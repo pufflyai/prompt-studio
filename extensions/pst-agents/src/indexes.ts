@@ -97,8 +97,9 @@ export const scheduledWakeIndex = {
     key: { path: ["key"], type: "string" },
     id: { path: ["id"], type: "string" },
     agentId: { path: ["agentId"], type: "string" },
+    deviceId: { path: ["deviceId"], type: "string" },
     createdAt: { path: ["createdAt"], type: "string" },
   },
-  equality: ["agentId"],
+  equality: ["agentId", "deviceId"],
   orderBy: [{ field: "createdAt", direction: "desc" }],
 } satisfies StorageRecordIndex;

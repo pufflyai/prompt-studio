@@ -120,7 +120,7 @@ async function resolveWorkspace(ctx: ExtensionContextBase, workspaceId?: string)
   return workspace;
 }
 
-export async function requireDevice(ctx: ExtensionContextBase, agent: Agent) {
+export async function requireDevice(ctx: ExtensionContextBase, agent: Pick<Agent, "deviceId">) {
   await requireLocalProject(ctx);
   if ((await ctx.workspaces.getCapacity()).deviceId !== agent.deviceId) {
     throw new Error("Use the device that runs Supervisor.");

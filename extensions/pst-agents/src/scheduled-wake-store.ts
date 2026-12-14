@@ -1,17 +1,19 @@
 import type { ExtensionContextBase, ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { type Agent, profileGeneration, requireDevice } from "./profiles";
-import { requireRecord, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { requireRecord, requireSaved, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 const scheduledWakeSchema = z.object({
   id: z.string(),
   agentId: z.string(),
+  deviceId: z.string(),
   profileGeneration: z.string(),
   createdAt: z.string(),
   key: z.string(),
   at: z.string(),
   promptHash: z.string(),
-  reservation: z.object({ attempt: z.int().positive(), reservedAt: z.string() }).optional(),
+  cancelled: z.literal(true).optional(),
+  reservation: z.object({ attempt: z.int().positive() }).optional(),
   job: z.object({ id: z.string(), attempt: z.int().positive() }).optional(),
 });
 
@@ -111,15 +113,23 @@ export async function reserveWakeAttempt(storage: ExtensionStorageApi, wakeId: s
   for (;;) {
     const { record, wake } = await readScheduledWake(storage, wakeId);
     if (!wake) throw new Error("Scheduled wake not found.");
+    if (wake.cancelled) throw new Error("This wake was cancelled. Use a new key to schedule a different wake.");
+    const owner = requireRecord(await readWakeOwner(storage, wake), "Supervisor deletion is in progress.");
     if (wake.reservation?.attempt === attempt) return { ...wake.reservation, job: wake.job };
     if (wake.reservation && wake.reservation.attempt > attempt) {
       throw new Error("A newer attempt already exists. Use wakes list to check it.");
     }
-    const reservation = { attempt, reservedAt: new Date().toISOString() };
+    const reservation = { attempt };
     try {
-      await saveRecords(storage, [
-        { recordId: record.recordId, expectedRevision: record.revision, set: { "/reservation": reservation } },
-      ]);
+      requireSaved(
+        await storage.records.commitIfCurrent({
+          operationId: crypto.randomUUID(),
+          edits: [
+            { recordId: owner.recordId, expectedRevision: owner.revision, set: {} },
+            { recordId: record.recordId, expectedRevision: record.revision, set: { "/reservation": reservation } },
+          ],
+        }),
+      );
       return { ...reservation, job: wake.job };
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
@@ -135,12 +145,34 @@ export async function rememberWakeAttempt(
 ) {
   for (;;) {
     const { record, wake } = await readScheduledWake(storage, wakeId);
-    if (!wake || (wake.job?.attempt ?? 0) >= attempt) return;
+    if (!wake || wake.cancelled || (wake.job?.attempt ?? 0) >= attempt) return;
     try {
       await saveRecords(storage, [
         { recordId: record.recordId, expectedRevision: record.revision, set: { "/job": { id: jobId, attempt } } },
       ]);
       return;
+    } catch (error) {
+      if (!(error instanceof StaleRevision)) throw error;
+    }
+  }
+}
+
+export async function cancelScheduledWakeRecord(ctx: ExtensionContextBase, wakeId: string) {
+  const { storage } = ctx;
+  for (;;) {
+    const { wake, record } = await readScheduledWake(storage, wakeId);
+    if (!wake) throw new Error("Scheduled wake not found.");
+    await requireDevice(ctx, wake);
+    if (wake.cancelled) return wake;
+    const run = await storage.records.read(storage.records.id(runKey(wakeId)));
+    if (run.exists && !run.deleted) throw new Error("This wake has already started. Open Supervisor Activity.");
+    // Fence both the submission and any new enqueue attempt before resolving the last host job.
+    try {
+      await saveRecords(storage, [
+        { recordId: run.recordId, expectedRevision: run.revision, deleted: true },
+        { recordId: record.recordId, expectedRevision: record.revision, set: { "": { ...wake, cancelled: true } } },
+      ]);
+      return wake;
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
     }

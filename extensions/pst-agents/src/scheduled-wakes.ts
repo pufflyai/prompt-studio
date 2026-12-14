@@ -13,6 +13,7 @@ import {
 import { wakeSchema } from "./run-schema";
 import { hash, loadRun, refreshRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
 import {
+  cancelScheduledWakeRecord,
   cancelWakeJobs,
   readScheduledWake,
   readWakeOwner,
@@ -24,14 +25,12 @@ import {
   scheduledWakeDispatchId,
   wakeAutomationInput,
 } from "./scheduled-wake-store";
-import { readMarkdown, runKey, saveRecords } from "./storage";
+import { readMarkdown, runKey } from "./storage";
 
 const scheduledWake = wakeSchema.pick({ agentId: true, key: true, prompt: true }).extend({
   at: z.iso.datetime({ offset: true }),
 });
 
-// The public host contract keeps completed automation jobs and their keys for 30 days.
-const jobRetentionMs = 30 * 24 * 60 * 60 * 1000;
 const wakeIdParam = params.text({ required: true, label: l10n("wakes.id", "Scheduled wake ID") });
 const wakeIdSchema = z.string().regex(/^[a-f0-9]{64}$/);
 
@@ -83,9 +82,7 @@ async function enqueueWake(ctx: CommandContext, wakeId: string, at: string, atte
   if (knownJob) {
     const job = await ctx.automation.get(knownJob.id);
     if (job) return { ...job, wakeId };
-  }
-  if (knownJob || Date.now() - Date.parse(reserved.reservedAt) >= jobRetentionMs) {
-    throw new Error("This attempt is out of the host's recovery window. Use wakes retry to try again.");
+    throw new Error("The host no longer has this attempt. Use wakes retry to try again.");
   }
   const job = await ctx.automation.enqueue(wakeAutomationInput(wakeId, at, attempt));
   await rememberWakeAttempt(ctx.storage, wakeId, job.id, attempt);
@@ -116,7 +113,8 @@ async function retryAttempt(ctx: CommandContext, wake: ScheduledWake) {
     if (job?.status === "queued" || job?.status === "running") return current.attempt;
     return current.attempt + 1;
   }
-  return Date.now() - Date.parse(current.reservedAt) >= jobRetentionMs ? current.attempt + 1 : current.attempt;
+  // An unconfirmed job can stay queued indefinitely. Recover by enqueue key before advancing.
+  return current.attempt;
 }
 
 export const scheduleWake = defineCommand({
@@ -147,6 +145,7 @@ export const scheduleWake = defineCommand({
       {
         id: wakeId,
         agentId,
+        deviceId: agent.deviceId,
         profileGeneration: generation,
         at,
         key: wake.key,
@@ -181,6 +180,7 @@ export const retryScheduledWake = defineCommand({
     const wakeId = wakeIdSchema.parse(input.wakeId);
     const { wake } = await readScheduledWake(ctx.storage, wakeId);
     if (!wake) throw new Error("Scheduled wake not found.");
+    await requireDevice(ctx, wake);
     await requirePendingWake(ctx, wakeId);
     const { agent } = await loadAgent(ctx.storage, wake.agentId);
     await requireDevice(ctx, agent);
@@ -204,8 +204,10 @@ export const listScheduledWakes = defineCommand({
   params: { cursor: params.text({ label: l10n("agents.cursor", "Page cursor") }) },
   async run(ctx, { cursor }) {
     await requireLocalProject(ctx);
+    const { deviceId } = await ctx.workspaces.getCapacity();
     const page = await ctx.storage.records.query({
       index: scheduledWakeIndex.name,
+      where: { field: "deviceId", op: "eq", value: deviceId },
       fields: ["id"],
       limit: 25,
       cursor,
@@ -214,7 +216,7 @@ export const listScheduledWakes = defineCommand({
       page.records.map(async ({ fields }) => {
         const wakeId = String(fields.id);
         const { wake } = await readScheduledWake(ctx.storage, wakeId);
-        if (!wake) return [];
+        if (!wake || wake.deviceId !== deviceId) return [];
         const record = await ctx.storage.records.read(ctx.storage.records.id(runKey(wakeId)));
         const requestId = !record.deleted && (await acceptedRequest(ctx, wakeId));
         const job = wake.job && (await ctx.automation.get(wake.job.id));
@@ -255,14 +257,7 @@ export const cancelScheduledWake = defineCommand({
   async run(ctx, input) {
     await requireLocalProject(ctx);
     const wakeId = wakeIdSchema.parse(input.wakeId);
-    const { wake } = await readScheduledWake(ctx.storage, wakeId);
-    if (!wake) throw new Error("Scheduled wake not found.");
-    const record = await ctx.storage.records.read(ctx.storage.records.id(runKey(wakeId)));
-    if (record.exists && !record.deleted) throw new Error("This wake has already started. Open Supervisor Activity.");
-    // The wake competes for this same record before it can reserve a Supervisor task.
-    if (!record.deleted) {
-      await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision: record.revision, deleted: true }]);
-    }
+    const wake = await cancelScheduledWakeRecord(ctx, wakeId);
     await cancelWakeJobs(ctx, wake);
     return { wakeId, status: "cancelled" as const };
   },

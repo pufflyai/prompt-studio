@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import type { AutomationRun, CommandContext } from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activitySubmit } from "./agent-ui";
@@ -143,6 +143,26 @@ test("choosing a Supervisor is explicit when the project has more than one profi
   expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([{ wakeId: wake.wakeId, agentId: other.id }]);
 });
 
+test("only the assigned device can list or cancel a Supervisor wake", async () => {
+  const f = await fixture();
+  const other = await seedLegacyAgent(f.ctx, f.agent, {
+    id: "legacy",
+    name: "Legacy",
+    identity: "Keep it short.",
+    deviceId: "other-device",
+  });
+  const own = await scheduleWake.run(f.ctx, { ...f.task, agentId: f.agent.id });
+  const getCapacity = f.ctx.workspaces.getCapacity;
+  f.ctx.workspaces.getCapacity = async () => ({ ...(await getCapacity()), deviceId: "other-device" });
+  const remote = await scheduleWake.run(f.ctx, { ...f.task, agentId: other.id });
+  f.ctx.workspaces.getCapacity = getCapacity;
+  expect((await listScheduledWakes.run(f.ctx, {})).items.map(({ wakeId }) => wakeId)).toEqual([own.wakeId]);
+  await expect(cancelScheduledWake.run(f.ctx, { wakeId: remote.wakeId })).rejects.toThrow(
+    "Use the device that runs Supervisor.",
+  );
+  expect(f.jobs.get(remote.id)?.status).toBe("queued");
+});
+
 test("a due wake submits one Supervisor task even when dispatch is retried", async () => {
   const f = await fixture();
   const prompt = "é".repeat(32_767);
@@ -174,6 +194,25 @@ test("an interrupted scheduling request can recover its saved task by wake ID", 
   expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ wakeId, status: "queued" });
   await dispatch(f.ctx, wakeId);
   expect(f.inputs.map(({ prompt }) => prompt)).toEqual([f.task.prompt]);
+});
+
+test("retry reuses an unconfirmed host job that is still queued after 30 days", async () => {
+  const f = await fixture();
+  setSystemTime(new Date("2026-01-01T10:00:00Z"));
+  try {
+    f.loseEnqueue();
+    await expect(scheduleWake.run(f.ctx, { ...f.task, at: "2026-03-02T10:00:00Z" })).rejects.toThrow(
+      "Automation response lost",
+    );
+    const { wakeId } = (await listScheduledWakes.run(f.ctx, {})).items[0]!;
+    setSystemTime(new Date("2026-02-01T10:00:00Z"));
+    expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ id: "job-1", status: "queued" });
+    await cancelScheduledWake.run(f.ctx, { wakeId });
+    expect(f.jobs.get("job-1")?.status).toBe("cancelled");
+    expect(f.enqueued).toHaveLength(1);
+  } finally {
+    setSystemTime();
+  }
 });
 
 test("a failed retry keeps the previous automation visible and a later retry recovers", async () => {
@@ -279,6 +318,62 @@ for (const action of ["cancel", "delete"] as const) {
     expect(f.inputs).toHaveLength(0);
   });
 }
+
+for (const action of ["cancel", "delete"] as const) {
+  test(`${action} fences a concurrent attempt before it can enqueue a host job`, async () => {
+    const f = await fixture();
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const commit = f.ctx.storage.records.commitIfCurrent;
+    f.ctx.storage.records.commitIfCurrent = async (group) => {
+      if (group.edits.some((edit) => edit.set?.["/reservation"])) {
+        held.resolve();
+        await release.promise;
+      }
+      return commit(group);
+    };
+    const pending = scheduleWake.run(f.ctx, f.task);
+    await held.promise;
+    try {
+      const { wakeId } = (await listScheduledWakes.run(f.ctx, {})).items[0]!;
+      if (action === "cancel") await cancelScheduledWake.run(f.ctx, { wakeId });
+      else await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision);
+    } finally {
+      release.resolve();
+    }
+    await expect(pending).rejects.toThrow();
+    expect(f.enqueued).toHaveLength(0);
+  });
+}
+
+test("cancellation also closes an attempt saved after reading the wake", async () => {
+  const f = await fixture();
+  f.failEnqueue();
+  await expect(scheduleWake.run(f.ctx, f.task)).rejects.toThrow("Automation unavailable");
+  const { wakeId } = (await listScheduledWakes.run(f.ctx, {})).items[0]!;
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const commit = f.ctx.storage.records.commit;
+  f.ctx.storage.records.commit = async (group) => {
+    if (group.edits.some((edit) => edit.deleted)) {
+      held.resolve();
+      await release.promise;
+    }
+    return commit(group);
+  };
+  const cancellation = cancelScheduledWake.run(f.ctx, { wakeId });
+  await held.promise;
+  try {
+    const first = await retryScheduledWake.run(f.ctx, { wakeId });
+    if (!("id" in first)) throw new Error("Expected a host job.");
+    f.jobs.get(first.id)!.status = "failed";
+    expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ id: "job-2", status: "queued" });
+  } finally {
+    release.resolve();
+  }
+  expect(await cancellation).toMatchObject({ status: "cancelled" });
+  expect(f.jobs.get("job-2")?.status).toBe("cancelled");
+});
 
 test("a wake belonging to a deleted Supervisor cannot start under its replacement", async () => {
   const f = await fixture();
