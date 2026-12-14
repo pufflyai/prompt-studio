@@ -151,7 +151,8 @@ export const deployedMachineLogs = defineCommand({
   async run(ctx, { machineId }) {
     const id = deployedMachineId(machineId)!;
     const access = await workspaceAccess(ctx, selectedWorkspaceSignIn(undefined, machineId));
-    const [testOutput, logs] = await Promise.all([readTestOutput(access, id), readWorkspaceLogs(access, id)]);
+    const output = readWorkspaceLogs(access, id);
+    const [testOutput, logs] = await Promise.all([readTestOutput(access, id, output), output]);
     return { machineId: id, testOutput, logs };
   },
 });

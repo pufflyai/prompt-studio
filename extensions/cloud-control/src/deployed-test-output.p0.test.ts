@@ -54,3 +54,22 @@ test("test output consumes each page and preserves stored-wins and live-message 
   expect(output).not.toContain("stale live output");
   expect(output).not.toContain("\x1b");
 });
+
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+
+test("a signed-in project job displays its bounded workspace log without a conversation", async () => {
+  const ctx = makeCommandContext({ params: {}, storage: createMemoryStorage(), projectId: "project" });
+  const session = {
+    accountId: "account",
+    deviceId: "device",
+    managerOrigin: "https://cloud.example.test",
+    generation: "a".repeat(43),
+  };
+  ctx.account.workspaceRequest = async (input) => {
+    if (input.path === "/v1/workspaces/machine")
+      return { status: 200, body: { metadata: { purpose: "remote-testing" } } };
+    expect(input.path).toBe("/v1/workspaces/machine/logs?limit=100");
+    return { status: 200, body: { items: [{ content: "make test passed" }], next_cursor: null } };
+  };
+  expect(await readTestOutput({ session, account: ctx.account }, "machine")).toBe("make test passed");
+});

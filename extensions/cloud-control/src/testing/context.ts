@@ -2,14 +2,14 @@ import { join } from "node:path";
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { diagnosticError } from "../command-diagnostics";
 import { publishBranchTemplate } from "./branch-templates";
+import { runnerConfig } from "./cloud-runner";
 import { collectRun } from "./collection";
-import { connectionApi } from "./connection";
+
 import { enqueueEnvironmentCleanup, resumeEnvironmentCleanups } from "./environment-cleanup";
 import { changed } from "./events";
-import { kitoStorage, kitoWorkflowPath } from "./kito-workflow";
+import { jobStorage } from "./project-job";
 import { enqueueRunLog } from "./run-log";
 import type { RunDeps } from "./runs";
-import { readSettings } from "./settings";
 import { gcsStorage } from "./storage";
 
 let cachedToken: { value: string; until: number } | undefined;
@@ -42,19 +42,22 @@ export async function readSavedLog(ctx: ExtensionContextBase, runId: string) {
   return ctx.extensionFiles.readText(`runs/${runId}.log`);
 }
 
-export async function checkAccess(ctx: ExtensionContextBase, kitoWorkflow: boolean) {
-  if (kitoWorkflow) await connectionApi(ctx.connections)({ method: "GET", path: `${kitoWorkflowPath}/status` });
-  else await googleToken(ctx);
+export async function checkAccess(ctx: ExtensionContextBase) {
+  await googleToken(ctx);
 }
 
-export async function runDeps(ctx: ExtensionContextBase, options: { recover?: boolean } = {}): Promise<RunDeps> {
-  const { settings, problems, kitoWorkflow } = readSettings(await ctx.settings.all());
+export async function runDeps(
+  ctx: ExtensionContextBase,
+  options: { recover?: boolean; runId?: string } = {},
+): Promise<RunDeps> {
+  const { settings, problems, api, binding } = await runnerConfig(ctx, options.runId);
   if (problems.length)
     throw diagnosticError("controller_setup", `Remote testing is not configured. ${problems.join(" ")}`);
   if (options.recover !== false) await resumeEnvironmentCleanups(ctx);
   return {
     projectId: ctx.projectId,
-    api: connectionApi(ctx.connections),
+    api,
+    binding,
     cleanupEnvironment: (input) => enqueueEnvironmentCleanup(ctx, input),
     collectRunLog: (runId) => enqueueRunLog(ctx, runId),
     recoverRun: (runId) =>
@@ -69,9 +72,8 @@ export async function runDeps(ctx: ExtensionContextBase, options: { recover?: bo
           throw error;
         }),
     publishTemplate: (kind, source, signal) => publishBranchTemplate(ctx, kind, source, signal),
-    kitoWorkflow,
-    storage: kitoWorkflow
-      ? kitoStorage(connectionApi(ctx.connections))
+    storage: binding
+      ? jobStorage(api)
       : gcsStorage({
           bucket: settings.storageBucket,
           signer: settings.signerAccount,

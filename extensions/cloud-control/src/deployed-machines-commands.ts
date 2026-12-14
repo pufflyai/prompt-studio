@@ -32,14 +32,16 @@ export const listDeployedMachines = defineCommand({
     const rows: DeployedMachineRow[] = [];
     for (const [index, machine] of machines.entries()) {
       if (dismissed[index]) continue;
+      const projectTemplate =
+        machine.template.name === "workspace-job" ? machine.metadata?.project_template : undefined;
       rows.push({
         id: machine.id,
         name: machine.external_id,
         state: machine.state,
         status: machineStateLabel(machine.state),
         reason: machine.reason_code ?? "",
-        template: machine.template.name,
-        version: machine.template.version,
+        template: projectTemplate || machine.template.name,
+        version: projectTemplate ? "" : machine.template.version,
         createdAt: machine.created_at,
         canStop: !isTerminal(machine) && machine.state !== "terminating",
         resource: projectDeployedMachineResource(ctx, machine, access),

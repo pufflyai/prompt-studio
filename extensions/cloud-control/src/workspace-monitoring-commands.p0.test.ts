@@ -113,6 +113,7 @@ test("monitoring detail and logs accept an account-scoped ID returned by monitor
   expect(await deployedMachineLogs.run(ctx, { machineId: id })).toMatchObject({ machineId: machine.id });
   expect(paths.sort()).toEqual([
     "/v1/workspaces/sample",
+    "/v1/workspaces/sample", // The output reader chooses the log source from the workspace purpose.
     "/v1/workspaces/sample/conversation/open",
     "/v1/workspaces/sample/conversation?limit=100",
     "/v1/workspaces/sample/logs?limit=100",

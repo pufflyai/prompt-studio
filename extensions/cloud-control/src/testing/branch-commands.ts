@@ -1,10 +1,12 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { diagnosticError } from "../command-diagnostics";
 import { publishBranchTemplate } from "./branch-templates";
+import { activeRunnerApi, usesSignedInRunner } from "./cloud-runner";
 import { startCollection } from "./collection";
 import { projectRoot, runDeps } from "./context";
+
 import { openPreview, requirePreviewBridge } from "./preview-bridge";
-import { previewCommand } from "./prompt-studio-preview";
+
 import { startRun } from "./runs";
 import { withSourceArchive } from "./source";
 
@@ -33,8 +35,8 @@ export const createBranchTemplate = defineCommand({
         { value: "tests", label: "Run tests", localizedLabel: l10n("remote-testing.run-tests", "Run tests") },
         {
           value: "preview",
-          label: "Run Prompt Studio",
-          localizedLabel: l10n("remote-testing.run-prompt-studio", "Run Prompt Studio"),
+          label: "Run project preview",
+          localizedLabel: l10n("remote-testing.run-project-preview", "Run project preview"),
         },
       ],
     }),
@@ -59,11 +61,12 @@ export const createBranchTemplate = defineCommand({
 
 export const runPromptStudio = defineCommand({
   id: "preview.run",
-  title: l10n("remote-testing.run-prompt-studio", "Run Prompt Studio"),
+  title: l10n("remote-testing.run-project-preview", "Run project preview"),
   cli: true,
   mutating: true,
   params: {
     ...sourceParams,
+    command: params.text({ label: l10n("remote-testing.preview-command", "Preview command") }),
     timeoutMinutes: params.number({
       label: l10n("remote-testing.preview-duration-in-minutes", "Preview duration in minutes"),
       default: 60,
@@ -73,16 +76,21 @@ export const runPromptStudio = defineCommand({
     const timeoutMinutes = input.timeoutMinutes ?? 60;
     if (timeoutMinutes < 1 || timeoutMinutes > 90)
       throw diagnosticError("preview_duration_invalid", "Choose a preview duration from 1 to 90 minutes.");
-    if ((await ctx.settings.all()).kitoWorkflow !== true) await requirePreviewBridge(ctx);
+    const deps = await runDeps(ctx);
+    if (!deps.binding) {
+      await requirePreviewBridge(ctx);
+      if (!input.command?.trim())
+        throw new Error("Pass --command to start the preview with an operator-managed template.");
+    }
     const { record } = await startRun(
-      await runDeps(ctx),
+      deps,
       {
         root: input.path || (await projectRoot(ctx)),
         ref: input.ref,
         base: input.base,
         kind: "preview",
+        command: input.command,
         timeoutMinutes,
-        command: previewCommand,
       },
       ctx.signal,
     );
@@ -97,7 +105,7 @@ export const runPromptStudio = defineCommand({
 
 export const openPromptStudio = defineCommand({
   id: "preview.open",
-  title: l10n("remote-testing.open-the-prompt-studio-preview", "Open the Prompt Studio preview"),
+  title: l10n("remote-testing.open-project-preview", "Open the project preview"),
   cli: true,
   params: {
     workspaceId: params.text({
@@ -106,6 +114,17 @@ export const openPromptStudio = defineCommand({
     }),
   },
   async run(ctx, { workspaceId }) {
-    return openPreview(ctx, workspaceId, (await ctx.settings.all()).kitoWorkflow === true);
+    const values = await ctx.settings.all();
+    if (!usesSignedInRunner(values)) return openPreview(ctx, workspaceId);
+    if (!/^[a-f0-9-]{36}$/.test(workspaceId)) throw new Error("Invalid workspace ID.");
+    const api = await activeRunnerApi(ctx);
+    const link = await api<{ url: string; expires_at: string }>({
+      method: "POST",
+      path: `/v1/workspaces/${workspaceId}/previews/web`,
+      signal: ctx.signal,
+    });
+    if (new URL(link.url).protocol !== "https:" || !(Date.parse(link.expires_at) > Date.now()))
+      throw new Error("Cloud returned an invalid preview.");
+    return { workspaceId, url: link.url, expiresAt: link.expires_at };
   },
 });

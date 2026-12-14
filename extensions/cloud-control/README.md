@@ -14,7 +14,7 @@ pst extensions add ./extensions/cloud-control --name cloud-control
 
 Sign in through **Settings → Cloud** or run `pst login`. The default deployment is `https://base.prompt.studio`. To connect to a self-hosted deployment, save its HTTPS origin in Cloud settings and sign in there. Confirming a switch signs out the previous account on this device and keeps local copies.
 
-Run `pst pstdio.cloud-control deployed read` to check the selected deployment and its workspace templates. To see the current devices, open **Your devices** and select **Refresh**. If the deployment grants your Cloud account monitoring access, the same sign-in opens Relay monitoring and the deployment metrics. The remote test runner needs its own setup as described below.
+Run `pst pstdio.cloud-control deployed read` to check the selected deployment and its workspace templates. To see the current devices, open **Your devices** and select **Refresh**. If the deployment grants your Cloud account monitoring access, the same sign-in opens Relay monitoring and the deployment metrics. Check workspace job availability separately with `pst pstdio.cloud-control status`.
 
 Cloud Control uses the extension ID `pstdio.cloud-control`. Previous installations keep their own settings, connections, templates and run history. Finish active runs there before disabling an old installation. Configure any operator connections in Cloud Control using the host's connection settings.
 
@@ -41,21 +41,21 @@ pst pstdio.cloud-control deployed monitoring-workspace --machine-id <workspace-i
 
 ## Tests and demos
 
-Configure the test runner connection using the [remote tests and previews guide](remote-testing.md). The bundled `run-cloud-tests` and `launch-cloud-demo` skills cover branch selection, commands, logs, and cleanup.
+Sign in to a deployment with workspace jobs enabled. Cloud Control uses that account by default. See the [remote tests and previews guide](remote-testing.md) for access and operator setup. The bundled `run-cloud-tests` and `launch-cloud-demo` skills cover branch selection, commands, logs, and cleanup.
 
 ```sh
 pst pstdio.cloud-control status
-pst pstdio.cloud-control run --path /absolute/repository --command "bun install --frozen-lockfile && bun run test" --wait false
-pst pstdio.cloud-control preview run --path /absolute/prompt-studio
+pst pstdio.cloud-control run --path /absolute/repository --wait false
+pst pstdio.cloud-control preview run --path /absolute/repository
 ```
 
-Each test run starts an isolated workspace by default and stops it after its result is collected. A kept workspace can be selected explicitly within the project that created it. Save the run ID and full log path. Do not stop another agent's workspaces.
+Each signed-in test or preview starts a disposable workspace. Manage either template in `.pstdio/cloud.json` or with `templates job-save`, `templates job-list` and `templates job-remove`. Save the run ID and full log path. Do not stop another agent's workspaces.
 
-## Preview URL helper
+## Optional preview URL helper for manual controllers
 
 Preview ingress is managed by the deployment operator. For deployments that use a local helper, provision it on the host and set **Preview URL helper** in Cloud Control settings. This device setting is shared across local projects. The helper is a TypeScript executable run with Bun. It accepts one workspace ID and prints JSON with `url` and `expiresAt`.
 
-The helper must verify the selected workspace, return HTTPS URLs with bounded access, support the app's extension assets, and expire sessions with the workspace. Keep its ingress configuration and credentials outside the repository. The preview launcher checks for a configured helper before allocating a machine. Bridge capacity varies by deployment; coordinate before replacing an active preview target.
+The helper must verify the selected workspace, return HTTPS URLs with bounded access, support the app's extension assets, and expire sessions with the workspace. Keep its ingress configuration and credentials outside the repository. Only operator deployments with host-managed previews require this helper. Bridge capacity varies by deployment; coordinate before replacing an active preview target.
 
 Use **Open app preview** from a ready preview machine, or:
 

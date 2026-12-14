@@ -10,7 +10,7 @@ export const connection = defineConnection({
   transport: "http",
   auth: { type: "bearer" },
   allowedMethods: ["GET", "POST"],
-  allowedPathPrefixes: ["/v1/templates", "/v1/workspaces", "/v1/kito-workflow"],
+  allowedPathPrefixes: ["/v1/templates", "/v1/workspaces"],
   check: { method: "GET", path: "/v1/templates?limit=1" },
 });
 
@@ -38,8 +38,9 @@ export class PocketCoderError extends Error {
     readonly status: number,
     message: string,
     readonly code?: string,
+    service = "PocketCoder",
   ) {
-    super(`PocketCoder HTTP ${status}: ${message}`);
+    super(`${service} HTTP ${status}: ${message}`);
   }
 }
 

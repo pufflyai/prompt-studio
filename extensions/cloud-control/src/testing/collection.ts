@@ -32,7 +32,7 @@ export const collectRun = defineCommand({
           )
           .catch(() => {}),
       );
-    } else if (!summary) summary = await awaitRun(await runDeps(ctx), record, ctx.signal);
+    } else if (!summary) summary = await awaitRun(await runDeps(ctx, { runId }), record, ctx.signal);
     if (summary && ["failed", "timed_out", "error"].includes(summary.status)) {
       ctx.logger.error("Remote test run failed", {
         projectId: ctx.projectId,

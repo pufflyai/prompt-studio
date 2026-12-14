@@ -5,8 +5,9 @@ import {
   l10n,
   params,
 } from "@pstdio/sdk/extensions";
+import { recoveryApi } from "./cloud-runner";
 import { resumeUnfinishedCollection } from "./collection";
-import { type Api, canRetryControllerRequest, connectionApi, waitForControllerPoll } from "./connection";
+import { type Api, canRetryControllerRequest, waitForControllerPoll } from "./connection";
 import { ownsEnvironment, readEnvironment, releaseEnvironment, stopEnvironment } from "./environments";
 import { changed, notifyRunChange } from "./events";
 import { handoffLegacyRun, recoverLegacyClaims } from "./legacy-claims";
@@ -111,7 +112,7 @@ export const cleanupEnvironmentCommand = defineCommand({
   },
   async run(ctx, input) {
     const result = await cleanupRunEnvironment(
-      { api: connectionApi(ctx.connections), store: ctx.storage },
+      { api: await recoveryApi(ctx, input.runId), store: ctx.storage },
       {
         ...input,
         stop: input.stop === true,

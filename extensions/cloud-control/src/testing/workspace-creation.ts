@@ -1,5 +1,6 @@
 import type { ExtensionContextBase, ExtensionStorageApi } from "@pstdio/sdk/extensions";
-import { type Api, connectionApi } from "./connection";
+import { type RunnerBinding, recoveryApi, runnerKey } from "./cloud-runner";
+import type { Api } from "./connection";
 import {
   type Claim,
   type Environment,
@@ -8,6 +9,7 @@ import {
   stopEnvironment,
   workspaceProjectKey,
 } from "./environments";
+import type { JobShape } from "./job-templates";
 import { TRANSFER_ALLOWANCE_SECONDS } from "./run-deadline";
 import type { Settings } from "./settings";
 
@@ -26,7 +28,7 @@ type Creation = {
   leaseUntil: number;
   abandoned?: true;
 };
-type CreationDeps = { api: Api; store: ExtensionStorageApi; projectId: string };
+type CreationDeps = { binding?: RunnerBinding; api: Api; store: ExtensionStorageApi; projectId: string };
 const creations = (store: ExtensionStorageApi) => store.collection<Creation>("workspace-creations");
 const needsRecovery = (intent: Creation) => intent.abandoned || intent.leaseUntil <= Date.now();
 
@@ -40,6 +42,7 @@ export async function createTrackedEnvironment(
   input: {
     runId: string;
     purpose?: Purpose;
+    job?: { template: JobShape; command: string; revision: string; sha256: string; timeoutSeconds: number };
     metadata?: Record<string, string>;
     adopt?: (environment: Environment) => Promise<void>;
   },
@@ -48,6 +51,7 @@ export async function createTrackedEnvironment(
   const purpose = input.purpose ?? "remote-testing";
   const externalId = `${purpose}-${input.runId}`;
   const intent: Creation = { externalId, runId: input.runId, purpose, leaseUntil: Date.now() + CREATION_LEASE_MS };
+  if (deps.binding) await deps.store.set(runnerKey(input.runId), deps.binding);
   const pending = creations(deps.store);
   if (!(await pending.createIfAbsent(externalId, intent))) throw new Error("Workspace creation is already recorded.");
   try {
@@ -55,17 +59,20 @@ export async function createTrackedEnvironment(
     if (Date.now() >= intent.leaseUntil) throw new Error("Workspace creation expired before submission.");
     const environment = await deps.api<Environment>({
       method: "POST",
-      path: "/v1/workspaces",
-      headers: { "Idempotency-Key": externalId },
-      body: {
-        external_id: externalId,
-        template: { name: settings.templateName, version: settings.templateVersion },
-        metadata: {
-          ...input.metadata,
-          purpose,
-          [workspaceProjectKey]: deps.projectId,
-        },
-      },
+      path: input.job ? "/v1/workspaces/jobs" : "/v1/workspaces",
+      headers: { "Idempotency-Key": input.job ? input.runId : externalId },
+      body: input.job
+        ? {
+            ...input.job,
+            runId: input.runId,
+            projectId: deps.projectId,
+            kind: purpose === "pstdio-preview" ? "preview" : "tests",
+          }
+        : {
+            external_id: externalId,
+            template: { name: settings.templateName, version: settings.templateVersion },
+            metadata: { ...input.metadata, purpose, [workspaceProjectKey]: deps.projectId },
+          },
       signal,
       timeoutMs: CREATE_TIMEOUT_MS,
     });
@@ -143,14 +150,21 @@ async function recoverCreation(deps: CreationDeps, candidate: Creation, signal?:
 }
 
 export async function recoverWorkspaceCreations(
-  ctx: Pick<ExtensionContextBase, "storage" | "connections" | "projectId" | "logger"> & { signal?: AbortSignal },
+  ctx: Pick<ExtensionContextBase, "storage" | "connections" | "projectId" | "logger"> & {
+    signal?: AbortSignal;
+    account?: ExtensionContextBase["account"];
+  },
 ) {
-  const api = connectionApi(ctx.connections);
-  const deps = {
-    api: (<T>(input: Parameters<Api>[0]) => api<T>({ ...input, timeoutMs: RECOVERY_REQUEST_TIMEOUT_MS })) satisfies Api,
-    store: ctx.storage,
-    projectId: ctx.projectId,
-  };
+  async function recover(intent: Creation) {
+    const api = await recoveryApi(ctx, intent.runId);
+    const deps = {
+      api: (<T>(input: Parameters<Api>[0]) =>
+        api<T>({ ...input, timeoutMs: RECOVERY_REQUEST_TIMEOUT_MS })) satisfies Api,
+      store: ctx.storage,
+      projectId: ctx.projectId,
+    };
+    return recoverCreation(deps, intent, ctx.signal);
+  }
   const pending = (await creations(ctx.storage).list()).filter(needsRecovery);
   let changed = false;
   for (let offset = 0; offset < pending.length; offset += RECOVERY_CONCURRENCY) {
@@ -158,7 +172,7 @@ export async function recoverWorkspaceCreations(
     const batch = pending.slice(offset, offset + RECOVERY_CONCURRENCY);
     const results = await Promise.all(
       batch.map((intent) =>
-        recoverCreation(deps, intent, ctx.signal).catch((error) => {
+        recover(intent).catch((error) => {
           ctx.logger.warn(`Could not recover workspace creation ${intent.externalId}: ${String(error)}`);
           return false;
         }),

@@ -10,7 +10,7 @@ import {
   stopDeployedWorkspace,
   stopDeployedWorkspaceWorker,
 } from "./deployed-machine";
-import { projectDeployedMachineResource } from "./deployed-machine-resource";
+import { canOpenDeployedPreview, projectDeployedMachineResource } from "./deployed-machine-resource";
 import { listDeployedMachines } from "./deployed-machines-commands";
 import { openDeployedPreview } from "./deployed-preview";
 import { dismissedDeployedMachineKey } from "./deployed-selection";
@@ -56,7 +56,7 @@ function fixture(state: ControllerMachine["state"], preview: boolean) {
         ) => {
           requests.push({ connection, path: request.path });
           const workspace = request.path.includes("?") ? { items: [machine], next_cursor: null } : machine;
-          const body = request.path.startsWith("/v1/kito-workflow/previews/") ? invitation : workspace;
+          const body = workspace;
           return { status: 200, headers: {}, body: body as TBody };
         },
       },
@@ -114,18 +114,6 @@ test("the machine list leaves out workspaces removed from Cloud Workspaces", asy
   expect(await f.row()).toBeDefined();
   await f.ctx.storage.set(dismissedDeployedMachineKey(f.machine.id), true);
   expect(await f.row()).toBeUndefined();
-});
-
-test("opens a ready preview through Cloud Workspaces' own test connection", async () => {
-  const f = fixture("ready", true);
-  f.machine.metadata.kito_workflow = "true";
-
-  expect(await openDeployedPreview.run(f.ctx, { machineId: f.machine.id })).toEqual(f.invitation);
-  expect(f.requests).toEqual([
-    { connection: "deployed-controller", path: `/v1/workspaces/${f.machine.id}` },
-    { connection: "pocketcoder", path: `/v1/kito-workflow/previews/${f.machine.id}` },
-  ]);
-  expect(f.opened).toEqual([{ kind: "href", href: f.invitation.url }]);
 });
 
 test("the signed-out host keeps the selected Cloud deployment and retained legacy links stay explicit", async () => {
@@ -354,4 +342,26 @@ test("a retained connection-backed workspace still opens while signed in to Clou
   expect(await workspaceAccess(f.ctx, selectedWorkspaceSignIn(retained))).toBe(f.ctx.connections);
   await openDeployedMachine.run({ ...f.ctx, resource: retained }, {});
   expect(f.requests).toHaveLength(1);
+});
+
+test("project test workspaces never offer a preview action", () => {
+  const { machine } = fixture("ready", false);
+  machine.metadata = { purpose: "remote-testing", project_template: "checks" };
+  expect(canOpenDeployedPreview(machine, true)).toBe(false);
+  machine.metadata = { purpose: "pstdio-preview", project_template: "docs" };
+  expect(canOpenDeployedPreview(machine, true)).toBe(true);
+});
+
+test.each([
+  "remote-testing",
+  "pstdio-preview",
+])("list shows the project template as a %s job changes state", async (purpose) => {
+  const { ctx, machine } = fixture("queued", false);
+  machine.template.name = "workspace-job";
+  machine.metadata = { purpose, project_template: "docs-project" };
+  for (const state of ["queued", "ready", "succeeded"] as const) {
+    machine.state = state;
+    const { rows } = await listDeployedMachines.run(ctx, {});
+    expect(rows[0]).toMatchObject({ id: machine.id, template: "docs-project", state });
+  }
 });

@@ -1,13 +1,20 @@
+import { RunnerSignInChangedBeforeDispatch } from "./cloud-runner";
 import { PocketCoderError } from "./connection";
 import type { EnvironmentCleanupInput } from "./environment-cleanup";
 import { persistResult } from "./result-persistence";
 import { runError } from "./run-result";
 import type { RunDeps, RunRecord, RunSummary } from "./runs";
 
-// The controller validates this registration before executions.accept. Other
-// conflicts and transport failures do not establish that submission was rejected.
-export function isDefinitiveSubmissionRejection(error: unknown) {
-  return error instanceof PocketCoderError && error.status === 409 && error.code === "attachment.unsupported";
+// These explicit rejections happen before dispatch. A generic outage or lost
+// response must keep the original claim until the receipt can be reconciled.
+export function isDefinitiveSubmissionRejection(error: unknown, submissionAttempted: boolean) {
+  if (!submissionAttempted) return false;
+  if (error instanceof RunnerSignInChangedBeforeDispatch) return true;
+  return (
+    error instanceof PocketCoderError &&
+    ((error.status === 409 && error.code === "attachment.unsupported") ||
+      (error.status === 503 && error.code === "runner.admission_paused"))
+  );
 }
 
 export async function saveSubmissionFailure(

@@ -1,13 +1,14 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { activeRunnerApi, runnerConfig } from "./cloud-runner";
 import { collectRun, startCollection, waitForCollection } from "./collection";
-import { connectionApi } from "./connection";
 import { changed, checkAccess, projectRoot, runDeps } from "./context";
 import { cleanupEnvironmentCommand, recoverEnvironmentCleanup } from "./environment-cleanup";
 import { isBusy, listEnvironments, readManagedEnvironment, stopEnvironment } from "./environments";
 import { notifyRunChange } from "./events";
+import { listJobTemplates, removeJobTemplate, saveJobTemplate } from "./job-templates";
 import { collectRunLog } from "./run-log";
 import { awaitRun, cancelRun, listRuns, readRun, startRun } from "./runs";
-import { readSettings } from "./settings";
+
 import { waitForRunSetup } from "./setup-claims";
 import { createTrackedEnvironment } from "./workspace-creation";
 
@@ -32,15 +33,16 @@ export const status = defineCommand({
     ),
   },
   async run(ctx) {
-    const { settings, problems, kitoWorkflow } = readSettings(await ctx.settings.all());
-    if (problems.length) return { available: false, problems };
     try {
-      const environments = await listEnvironments(connectionApi(ctx.connections), ctx.projectId);
-      await checkAccess(ctx, kitoWorkflow);
+      const { settings, problems, api, binding } = await runnerConfig(ctx);
+      if (problems.length) return { available: false, problems };
+      const environments = await listEnvironments(api, ctx.projectId);
+      if (!binding) await checkAccess(ctx);
       return {
         available: true,
-        template: `${settings.templateName}@${settings.templateVersion}`,
-        testCommand: settings.testCommand,
+        ...(binding
+          ? { limits: binding.limits, preview: binding.preview }
+          : { template: `${settings.templateName}@${settings.templateVersion}`, testCommand: settings.testCommand }),
         environments: await Promise.all(
           environments.map(async (item) => ({
             id: item.id,
@@ -142,7 +144,8 @@ export const showRun = defineCommand({
       record = await readRun(ctx.storage, record.runId);
     }
     if (record.summary) return record.summary;
-    if (record.stopAfterRun === undefined) return awaitRun(await runDeps(ctx), record, ctx.signal);
+    if (record.stopAfterRun === undefined)
+      return awaitRun(await runDeps(ctx, { runId: record.runId }), record, ctx.signal);
     return waitForCollection(ctx, record.runId, await startCollection(ctx, record.runId));
   },
 });
@@ -182,7 +185,7 @@ export const cancelRunCommand = defineCommand({
   params: runParams,
   async run(ctx, input) {
     const runId = runOf(input);
-    const canceled = await cancelRun(await runDeps(ctx), await readRun(ctx.storage, runId));
+    const canceled = await cancelRun(await runDeps(ctx, { runId }), await readRun(ctx.storage, runId));
     await ctx.events.emit(changed, {});
     return { runId, canceled };
   },
@@ -198,7 +201,8 @@ export const listEnvironmentsCommand = defineCommand({
     ),
   },
   async run(ctx) {
-    const { api, store } = await runDeps(ctx);
+    const api = await activeRunnerApi(ctx);
+    const store = ctx.storage;
     return Promise.all(
       (await listEnvironments(api, ctx.projectId)).map(async (item) => ({
         id: item.id,
@@ -223,6 +227,8 @@ export const createEnvironmentCommand = defineCommand({
   mutating: true,
   async run(ctx) {
     const deps = await runDeps(ctx);
+    if (deps.binding)
+      throw new Error("Cloud creates a fresh workspace for each test or preview. Use run or preview run.");
     const created = await createTrackedEnvironment(deps, deps.settings, { runId: crypto.randomUUID() }, ctx.signal);
     await notifyRunChange(deps);
     return { id: created.id, state: created.state };
@@ -248,7 +254,7 @@ export const stopEnvironmentCommand = defineCommand({
     }),
   },
   async run(ctx, input) {
-    const { api } = await runDeps(ctx);
+    const api = await activeRunnerApi(ctx);
     const id = input.environment || input.rowId;
     if (!input.all && !id) throw new Error("Pass --environment <id> or --all.");
     const environments = input.all
@@ -266,6 +272,9 @@ export const commands = [
   cleanupEnvironmentCommand,
   recoverEnvironmentCleanup,
   status,
+  listJobTemplates,
+  saveJobTemplate,
+  removeJobTemplate,
   run,
   showRun,
   collectRun,
