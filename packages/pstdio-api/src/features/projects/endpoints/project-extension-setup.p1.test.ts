@@ -3,9 +3,10 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { createPublishedToolActivation } from "../../../services/relay/published-tool-activation";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { installDefaultExtensions, syncInstalledExtensionsForProject } from "../../extensions/default-extensions";
-import { publishedOwner } from "../../extensions/publication/catalog";
+import { openPublishedCatalog, publishedOwner } from "../../extensions/publication/catalog";
 import { inProjectWorkspaceQueue, provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
 import { retryProjectExtensions, setupProjectExtensions } from "../project-extension-setup";
 import { initializeProjectWorkspace } from "../project-folder";
@@ -50,7 +51,47 @@ const extension = async (name: string, broken = false) => {
   return { source, installName: name, skipInstall: true };
 };
 
-test.each(["disabled", "removed", "deleted"])("a recovered folder keeps a %s published default off", async (choice) => {
+test("a removal learned after reconnect takes effect even when both selected sets are empty", async () => {
+  const { deps } = handle;
+  const { id } = await deps.projectService.create({ name: "Reconnected" });
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([await extension("shared-fixture")]);
+  await setupProjectExtensions(deps, id, true);
+  const enabled = async () =>
+    (await deps.extensionService.listEnabledSourcesForProject(id)).some(
+      ({ installedSource }) => installedSource.extension_id === "example.shared-fixture",
+    );
+  const catalog = await openPublishedCatalog(deps, id);
+  const activation = createPublishedToolActivation({
+    deps,
+    projectId: id,
+    signal: new AbortController().signal,
+    requiredOwners: () => {},
+  });
+  const apply = async () => {
+    activation.select(JSON.stringify((await catalog.transportInventory()).revisions));
+    await activation.done();
+    expect(activation.status()).toBeUndefined();
+  };
+  await apply();
+  expect(await enabled()).toBe(true);
+  await catalog.records.commit({
+    operationId: "publish",
+    edits: [{ recordId: "example.shared-fixture", replace: { revision: "a".repeat(64), enabled: true } }],
+  });
+  await catalog.records.commit({
+    operationId: "remove",
+    edits: [{ recordId: "example.shared-fixture", deleted: true }],
+  });
+  await apply();
+  expect(await enabled()).toBe(false);
+});
+
+test.each([
+  "disabled",
+  "removed",
+  "deleted",
+  "retry",
+])("a recovered folder preserves the published tool choice (%s)", async (choice) => {
   const { deps } = handle;
   const { id } = await deps.projectService.create({ name: "Published choice" });
   await deps.workspaceService.ensureDefault({ project_id: id, name: "Project folder" });
@@ -68,6 +109,7 @@ test.each(["disabled", "removed", "deleted"])("a recovered folder keeps a %s pub
         : { replace: { teamPolicyRevision: "policy-1", removed: true } };
     await records.commit({ operationId: "remove", edits: [{ recordId: "example.shared-fixture", ...removal }] });
   }
+  if (choice === "retry") await retryProjectExtensions(deps, id, true);
   const path = join(root, "folder");
   await mkdir(path);
   await initializeProjectWorkspace(deps, id, { provider_id: "pstdio.root", params: { path } }, undefined, {

@@ -144,7 +144,8 @@ export const setupProjectExtensions = async (
   deps: ProjectsRouteDeps,
   projectId: string,
   installDefaults: boolean,
-  preservedExtensionIds: Set<string> | "preserve-published" = new Set<string>(),
+  preservedExtensionIds = new Set<string>(),
+  preservePublished = false,
 ) => {
   const warnings = installDefaults ? await prepareDefaultProjectExtensions(deps) : [];
   const addWarning = (warning: ExtensionSetupWarning) => {
@@ -160,9 +161,10 @@ export const setupProjectExtensions = async (
     }),
   );
   await traceSetupPhase("project.extension_enable", { project_id: projectId }, async () => {
-    const preserved =
-      preservedExtensionIds === "preserve-published" ? await publishedChoices(deps, projectId) : preservedExtensionIds;
-    await enableDefaultProjectExtensions(deps, projectId, preserved);
+    if (preservePublished) {
+      for (const id of await publishedChoices(deps, projectId)) preservedExtensionIds.add(id);
+    }
+    await enableDefaultProjectExtensions(deps, projectId, preservedExtensionIds);
   });
   await adoptWorkspacesTool(deps, projectId);
 
@@ -174,7 +176,7 @@ export const recordNewProjectExtensionDefaults = async (deps: ProjectsRouteDeps,
   await deps.extensionService.recordDefaultSourceChoice(projectId, "pstdio.pstdio-terminal");
 };
 
-export const retryProjectExtensions = async (deps: ProjectsRouteDeps, projectId: string) => {
+export const retryProjectExtensions = async (deps: ProjectsRouteDeps, projectId: string, preservePublished = false) => {
   // Discovery can register disabled instances before first setup; only retries have prior choices to preserve.
   const existingInstances = await deps.extensionService.listProjectExtensionInstances(projectId);
   return setupProjectExtensions(
@@ -182,5 +184,6 @@ export const retryProjectExtensions = async (deps: ProjectsRouteDeps, projectId:
     projectId,
     true,
     new Set(existingInstances.map(({ installedSource }) => installedSource.extension_id)),
+    preservePublished,
   );
 };

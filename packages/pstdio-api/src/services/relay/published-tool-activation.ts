@@ -2,6 +2,7 @@ import { canonicalJson } from "pstdio-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { activatePublishedSet } from "../../features/extensions/publication/activate";
 import { openPublishedCatalog, publishedEntries } from "../../features/extensions/publication/catalog";
+import { publicationRemovalPlans } from "../../features/extensions/publication/effective-set";
 import { apiLogger } from "../../lib/logger";
 
 type Selected = Awaited<ReturnType<Awaited<ReturnType<typeof openPublishedCatalog>>["list"]>>;
@@ -23,6 +24,17 @@ export const createPublishedToolActivation = (input: {
   let failed: { key: string; delay: number; error: string } | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
 
+  const needsActivation = async (
+    key: string,
+    selected: Selected,
+    policy: Parameters<typeof publicationRemovalPlans>[3],
+  ) => {
+    if (key !== applied) return true;
+    // A publish and deletion while offline can leave the visible set unchanged.
+    const ids = new Set(selected.map(({ recordId }) => recordId));
+    return (await publicationRemovalPlans(deps, projectId, ids, policy, signal)).length > 0;
+  };
+
   const drain = async () => {
     while (desired !== undefined && !signal.aborted) {
       const candidate = desired;
@@ -40,7 +52,7 @@ export const createPublishedToolActivation = (input: {
         const selected = await catalog.list(policy);
         const selection = revision(selected);
         const key = canonicalJson([selection, policy]);
-        if (key !== applied) {
+        if (await needsActivation(key, selected, policy)) {
           const entries = publishedEntries(selected);
           await activatePublishedSet(deps, projectId, entries, signal, false, async () => {
             if (revision(await catalog.list()) !== selection)

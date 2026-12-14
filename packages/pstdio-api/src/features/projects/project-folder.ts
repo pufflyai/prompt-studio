@@ -156,6 +156,10 @@ const initializeLocalProjectWorkspace = async (
     if (!options.backgroundTools)
       return await configureProjectTools(deps, projectId, workspace, rootPath, setupExtensions, options);
 
+    // Later catalog activation and startup maintenance must preserve the same usable folder.
+    await deps.workspaceService.updateProviderProjection(workspace.id, {
+      provider_params_json: { ...workspace.provider_params_json, backgroundTools: true },
+    });
     const ready = (await deps.workspaceService.setSetupError(workspace.id, null)) ?? workspace;
     void inProjectWorkspaceQueue(deps, projectId, async () => {
       const current = await deps.workspaceService.getDefault(projectId);
@@ -210,7 +214,7 @@ const initializeWorkspace = async (
     return existing;
 
   if (!setupExtensions && (await firstCloudFolder(deps, projectId, initial, existing, options))) {
-    setupExtensions = () => setupProjectExtensions(deps, projectId, true, "preserve-published");
+    setupExtensions = () => setupProjectExtensions(deps, projectId, true, new Set(), true);
     options = { ...options, backgroundTools: true };
   }
   const restored =

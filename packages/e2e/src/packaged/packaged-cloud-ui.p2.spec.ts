@@ -190,7 +190,12 @@ test("built-in Cloud settings respect early access and manage devices and projec
     .toContain(project.id);
   await second.client.projects.chooseFolder(project.id, { path: second.folder, clone: false });
   await expect.poll(async () => (await second.client.projects.folder(project.id)).path).toBe(second.folder);
-  // App installation and project setup have separate steps; retain the five-second sync assertion.
+  // Choosing a folder no longer waits for tools. Keep the five-second sync assertion on a ready app.
+  await expect
+    .poll(async () => (await second.client.extensions.listCommands(project.id)).commands.map(({ id }) => id), {
+      timeout: 30_000,
+    })
+    .toContain("pstdio.planner.command.read-tickets");
   await test.step("Synchronize the ready second app", async () => {
     await expect
       .poll(async () => (await second.client.account.projectSyncStatus(project.id)).state, { intervals: [100] })

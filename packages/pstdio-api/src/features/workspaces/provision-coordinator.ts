@@ -52,8 +52,12 @@ const provisionWorkspaceFiles = async <W extends ProvisionWorkspace>(
     providerId: workspace.provider_id,
   } satisfies WorkspaceProvisionPayload;
   await hooks.ensureConfig(workspace.root_path!, projectDir ?? workspace.root_path!, workspace.id, projectId, deps);
-  const outcome = await hooks.fireProvision(deps, projectId, workspaceEvents.provision, payload);
-  return { payload, error: outcome.diagnostics?.[0]?.message ?? null };
+  try {
+    const outcome = await hooks.fireProvision(deps, projectId, workspaceEvents.provision, payload);
+    return { payload, error: outcome.diagnostics?.[0]?.message ?? null };
+  } catch (error) {
+    return { payload, error: error instanceof Error ? error.message : String(error) };
+  }
 };
 
 // Creation still publishes its real lifecycle transitions. The same gate serializes it with any
@@ -106,6 +110,12 @@ const maintainWorkspace = (
         { projectId, workspace, repoPath: workspace.root_path! },
         hooks,
       ));
+      if (message && workspace.provider_params_json?.backgroundTools === true) {
+        await deps.workspaceService.updateProviderProjection(id, {
+          provider_params_json: { ...workspace.provider_params_json, toolSetupError: message },
+        });
+        message = null;
+      }
     } catch (error) {
       message = error instanceof Error ? error.message : String(error);
     }
