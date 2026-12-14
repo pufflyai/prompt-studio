@@ -113,13 +113,17 @@ export const createRelayExtensionConnections = (input: {
 
   const download = async (config: RelayWorkbench) => {
     const { workbenchId } = config;
-    const { owners, enabled, announced } = await inventory(workbenchId);
+    const [{ owners, enabled, announced }, stored] = await Promise.all([
+      inventory(workbenchId),
+      deps.extensionStorageService.storedProjectExtensions(workbenchId),
+    ]);
+    for (const id of stored) if (!owners.has(id)) owners.set(id, id);
     if (!isCurrent(config)) return;
     // Document transport can start while the extension runtime is still preparing its sources.
     for (const id of owners.keys()) ensureDownload(config, id);
-    const activeIds = enabled.map(({ installedSource }) => installedSource.extension_id);
-    if (activeIds.some((id) => !announced.has(id)))
-      await deps.projectInfoService.write(workbenchId, { dataOwners: activeIds });
+    const localIds = [...new Set([...stored, ...enabled.map(({ installedSource }) => installedSource.extension_id)])];
+    if (localIds.some((id) => !announced.has(id)))
+      await deps.projectInfoService.write(workbenchId, { dataOwners: localIds });
     return owners;
   };
 

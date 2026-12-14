@@ -56,17 +56,30 @@ export const textFileIds = async (db: Reader, owner: StorageOwner) =>
     .map((row) => (JSON.parse(row.id) as [string, string])[1])
     .sort();
 
+/** Local data can predate first sync, even for an installed tool that is now disabled. */
+export const storedProjectExtensions = async (db: Reader, projectId: string) => {
+  const saved = await db
+    .selectDistinct({ id: storageOwners.extension_id })
+    .from(project_extensions)
+    .innerJoin(installed_extension_sources, eq(project_extensions.extension_ref, installed_extension_sources.id))
+    .innerJoin(
+      storageOwners,
+      and(
+        eq(storageOwners.project_id, projectId),
+        eq(storageOwners.extension_id, installed_extension_sources.extension_id),
+      ),
+    )
+    .innerJoin(storage_documents, eq(storage_documents.owner_id, storageOwners.id))
+    .where(eq(project_extensions.project_id, projectId));
+  return saved.map(({ id }) => id);
+};
+
 // A downloaded tool can have records here before it has an installed instance.
 export const dataOwners = async (db: Reader, projectId: string, legacyOwners: readonly string[] = []) => {
   const document = await readDocument(db, { workbenchId: projectId, extensionId: coreOwnerId }, projectInfoDocumentId);
   const info = readProjectInfo(document);
   document.destroy();
-  const installed = await db
-    .selectDistinct({ id: installed_extension_sources.extension_id })
-    .from(project_extensions)
-    .innerJoin(installed_extension_sources, eq(project_extensions.extension_ref, installed_extension_sources.id))
-    .where(eq(project_extensions.project_id, projectId));
-  const extensions = new Set(installed.map(({ id }) => id));
+  const extensions = new Set(await storedProjectExtensions(db, projectId));
   const internal = new Set([
     coreOwnerId,
     publishedExtensionsId,

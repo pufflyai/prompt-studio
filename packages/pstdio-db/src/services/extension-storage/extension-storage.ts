@@ -12,6 +12,7 @@ import { createNativeFileProjectionsDBService } from "./native-file-projections"
 import { resolveNativeRecordAddress } from "./native-source-address";
 import { createPersonalHistoryIndex } from "./personal-history-index";
 import { installRecordIndexes } from "./record-index-installation";
+import { storedProjectExtensions } from "./recovery-content";
 import { createRecoveryPoints } from "./recovery-points";
 import { getExtensionStorageOwner } from "./storage-owner";
 
@@ -56,6 +57,7 @@ export const createExtensionStorageDBService = (
     ) => resolveNativeRecordAddress(db, owner, input),
     installIndexes: (owners: Parameters<typeof installRecordIndexes>[1], validate: () => void = () => {}) =>
       installRecordIndexes(db, owners, validate),
+    storedProjectExtensions: (projectId: string) => storedProjectExtensions(db, projectId),
     recovery: createRecoveryPoints(db, documents, options),
     watch: documents.watch,
     flushStatistics: documents.flushStatistics,

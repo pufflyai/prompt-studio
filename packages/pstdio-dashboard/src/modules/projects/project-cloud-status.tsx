@@ -3,6 +3,7 @@ import { workbenchCommands } from "@pstdio/sdk/extensions";
 import { AlertMessage, PopoverHeader, ScrollArea, Tooltip } from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
 import { Cloud, CloudAlert, CloudCheck, CloudDownload, CloudOff, RefreshCw, Settings } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
@@ -21,6 +22,15 @@ import { useCloudProjectStates } from "./data/cloud-project-states";
 const viewId = "dashboard.projects.cloud-status";
 const detailsId = "dashboard.projects.cloud-status-details";
 
+const watchConnectivity = (changed: () => void) => {
+  window.addEventListener("online", changed);
+  window.addEventListener("offline", changed);
+  return () => {
+    window.removeEventListener("online", changed);
+    window.removeEventListener("offline", changed);
+  };
+};
+
 const useCloudProjectStatus = (projectId?: string) => {
   useCollectionSelection({ tables: ["workspaces"] });
   const workspace = [...getCollection("workspaces").state.values()].find(
@@ -36,8 +46,14 @@ const useCloudProjectStatus = (projectId?: string) => {
     params?.toolProvisionError;
   const { sync, error } = useCloudProjectStates(projectId ? [projectId] : [])(projectId ?? "");
   const setupPending = useProjectSetupPending(projectId);
+  const online = useSyncExternalStore(
+    watchConnectivity,
+    () => navigator.onLine,
+    () => true,
+  );
   return {
-    sync,
+    sync: online || !sync ? sync : { ...sync, state: "offline" as const, sources: [] },
+    online,
     error,
     setupPending,
     setupError: typeof setupError === "string" ? setupError : undefined,
@@ -47,11 +63,14 @@ const useCloudProjectStatus = (projectId?: string) => {
 
 const useCloudStatusPresentation = ({
   sync: state,
+  online,
   error,
   setupError,
   settingUp,
 }: ReturnType<typeof useCloudProjectStatus>) => {
   const { t } = useTranslation("projects");
+  if (!online)
+    return { label: t("cloudStatus.offline", { defaultValue: "Offline" }), icon: CloudOff, color: "fg.muted" };
   if (error || state?.away?.state === "held" || state?.replaced?.total)
     return {
       label: t("cloudStatus.attention", { defaultValue: "Sync needs attention" }),

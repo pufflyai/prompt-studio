@@ -1,8 +1,10 @@
+import { existsSync } from "node:fs";
 import { canonicalJson } from "pstdio-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { activatePublishedSet } from "../../features/extensions/publication/activate";
 import { openPublishedCatalog, publishedEntries } from "../../features/extensions/publication/catalog";
 import { publicationRemovalPlans } from "../../features/extensions/publication/effective-set";
+import { selectPublicationSource } from "../../features/extensions/publication/prepare-activation";
 import { apiLogger } from "../../lib/logger";
 
 type Selected = Awaited<ReturnType<Awaited<ReturnType<typeof openPublishedCatalog>>["list"]>>;
@@ -30,6 +32,15 @@ export const createPublishedToolActivation = (input: {
     policy: Parameters<typeof publicationRemovalPlans>[3],
   ) => {
     if (key !== applied) return true;
+    if (selected.length) {
+      const installed = await deps.extensionService.listProjectExtensionInstances(projectId);
+      for (const { recordId } of selected) {
+        const source = selectPublicationSource(
+          installed.filter(({ installedSource }) => installedSource.extension_id === recordId),
+        );
+        if (!source || !existsSync(source.installedSource.source_path)) return true;
+      }
+    }
     // A publish and deletion while offline can leave the visible set unchanged.
     const ids = new Set(selected.map(({ recordId }) => recordId));
     return (await publicationRemovalPlans(deps, projectId, ids, policy, signal)).length > 0;

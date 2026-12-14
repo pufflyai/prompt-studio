@@ -9,9 +9,13 @@ import { waitForProcessReady } from "../scripts/process-readiness";
 import { fixtureServerReady } from "../scripts/server-readiness";
 import { restorePackagedBrowserViewport } from "./packaged-browser-viewport";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
-import { createCloudAcceptanceFixture, signInCloudAcceptanceDevice } from "./packaged-cloud-acceptance.fixture";
+import {
+  type CloudAcceptanceDevice,
+  createCloudAcceptanceFixture,
+  signInCloudAcceptanceDevice,
+} from "./packaged-cloud-acceptance.fixture";
 import { buildBinary } from "./packaged-helpers";
-import { signInBrowser, stopProcess } from "./packaged-serve-helpers";
+import { runtimeAuthorization, signInBrowser, stopProcess } from "./packaged-serve-helpers";
 import { packagedAccountCode } from "./packaged-sync-identity.fixture";
 
 interface Resources {
@@ -54,6 +58,18 @@ const test = base.extend<{ resources: Resources }>({
 });
 test.use({ ignoreHTTPSErrors: true, launchOptions: PACKAGED_DASHBOARD_BROWSER });
 test.beforeAll(() => buildBinary());
+
+const toolsReady = async (device: CloudAcceptanceDevice, projectId: string) => {
+  const response = await fetch(`${device.host.baseUrl}/v1/workspaces?project_id=${projectId}`, {
+    headers: runtimeAuthorization(device.host.descriptor),
+  });
+  const workspaces = (await response.json()) as Array<{
+    is_default: boolean;
+    provider_params_json: { toolSetupPending?: unknown; toolSetupError?: string };
+  }>;
+  const params = workspaces.find((row) => row.is_default)?.provider_params_json;
+  return params && !params.toolSetupPending && !params.toolSetupError;
+};
 
 // Controlled-peer qualification of the built-in Cloud UI.
 test("built-in Cloud settings respect early access and manage devices and project sync without the Cloud extension", async ({
@@ -196,6 +212,7 @@ test("built-in Cloud settings respect early access and manage devices and projec
       timeout: 30_000,
     })
     .toContain("pstdio.planner.command.read-tickets");
+  await expect.poll(() => toolsReady(second, project.id), { timeout: 30_000 }).toBe(true);
   await test.step("Synchronize the ready second app", async () => {
     await expect
       .poll(async () => (await second.client.account.projectSyncStatus(project.id)).state, { intervals: [100] })
@@ -241,6 +258,12 @@ test("built-in Cloud settings respect early access and manage devices and projec
   const widget = page.getByRole("dialog", { name: "Cloud sync", exact: true });
   await expect(widget.getByText("Cloud UI renamed device", { exact: true })).toBeVisible();
   await expect(widget.getByText("This device", { exact: true })).toBeVisible();
+  await context.setOffline(true);
+  await expect(status).toHaveText("Offline");
+  await expect(widget.getByText("Online devices", { exact: true })).toBeHidden();
+  await context.setOffline(false);
+  await expect(status).toHaveText("Synced");
+  await expect(widget.getByText("Online devices", { exact: true })).toBeVisible();
   await fixture.peer.stop();
   await expect(status).toHaveText("Offline");
   await expect(widget.getByText("Online devices", { exact: true })).toBeHidden();

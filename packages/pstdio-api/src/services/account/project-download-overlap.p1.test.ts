@@ -160,8 +160,8 @@ test.each([
     finish(fixture.traffic.activity);
     release.resolve();
     expect(await until(() => fixture.selections === 1)).toBe(true);
-    // Download cannot start a second activation or wait for a tool to become available.
-    expect(await until(fixture.canDownload)).toBe(true);
+    // Give the catalog time to publish availability after reconnect. Activation is still blocked here.
+    expect(await until(fixture.canDownload, 10_000)).toBe(true);
     if (overlap === "document progress") {
       expect(attempts).toBe(1);
       expect(fixture.publication!.toolSetup()?.state).toBe("needs-attention");

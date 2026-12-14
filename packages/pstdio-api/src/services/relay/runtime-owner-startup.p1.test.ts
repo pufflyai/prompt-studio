@@ -41,7 +41,7 @@ test("a blocked extension start does not hold up another extension's Cloud saves
       { provider_id: "pstdio.root", params: { path: folder } },
       async () => [],
     );
-    for (const name of ["slow-notes", "independent-notes", "blocked-notes"]) {
+    for (const name of ["slow-notes", "independent-notes", "blocked-notes", "disabled-notes"]) {
       const path = createTestExtensionSource({ root, installName: name, name, displayName: name });
       const source = await loadExtensionSource(path);
       await app.deps.extensionService.enableInstalledSourceForProject({
@@ -55,6 +55,15 @@ test("a blocked extension start does not hold up another extension's Cloud saves
         version: "0.0.0",
       });
     }
+    const disabled = (await app.deps.extensionService.listProjectExtensionInstances(project.id)).find(
+      ({ installedSource }) => installedSource.install_name === "disabled-notes",
+    )!;
+    const disabledId = disabled.installedSource.extension_id;
+    const saved = await app.deps.extensionStorageService.open({
+      owner: { workbenchId: project.id, extensionId: disabledId },
+    });
+    await saved.records.commit({ operationId: "before-sync", edits: [{ recordId: "local", replace: "Unsent" }] });
+    await app.deps.extensionService.setProjectExtensionEnabled(disabled.instance.id, false);
     const snapshot = await app.deps.extensionRuntimeCatalog.get(project.id);
     expect(snapshot.enabledSources).toHaveLength(2);
     const slow = snapshot.enabledSources[1]!.installedSource.extension_id;
@@ -148,6 +157,8 @@ test("a blocked extension start does not hold up another extension's Cloud saves
     const activated = Date.now() + 2000;
     while (liveReaders.has(slow) && Date.now() < activated) await Bun.sleep(10);
     expect(liveReaders.has(slow)).toBe(false);
+    expect((await app.deps.projectInfoService.read(project.id)).dataOwners).toContain(disabledId);
+    expect((await runtime.status(project.id)).sources?.find(({ id }) => id === disabledId)?.pending).toBe(true);
   } finally {
     releaseCatalog.resolve();
     releaseFolder.resolve();

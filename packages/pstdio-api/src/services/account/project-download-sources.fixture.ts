@@ -17,8 +17,8 @@ import { nativeAccountFile } from "./native-account";
 import { createNativeStore } from "./native-store";
 import { createProjectCopyStore } from "./project-copy-store";
 
-export const until = async (ready: () => boolean | Promise<boolean>) => {
-  const deadline = Date.now() + 2000;
+export const until = async (ready: () => boolean | Promise<boolean>, timeoutMs = 2000) => {
+  const deadline = Date.now() + timeoutMs;
   while (!(await ready()) && Date.now() < deadline) await Bun.sleep(5);
   return ready();
 };

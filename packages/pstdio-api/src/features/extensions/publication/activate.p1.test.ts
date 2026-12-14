@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createPublishedToolActivation } from "../../../services/relay/published-tool-activation";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { createTestExtensionSource } from "../test-utils/create-test-extension-source";
@@ -209,8 +210,19 @@ test("catch-up restores an evicted published cache and retains extension data", 
     name: "unrelated",
     displayName: "Unrelated",
   });
-  const first = await stage(project.id, source);
-  await activatePublication(app.deps, project.id, first.publication, first.asset);
+  await stage(project.id, source);
+  const activation = createPublishedToolActivation({
+    deps: app.deps,
+    projectId: project.id,
+    signal: new AbortController().signal,
+    requiredOwners: () => {},
+  });
+  const catchUp = async () => {
+    activation.select("same publication");
+    await activation.done();
+    expect(activation.status()).toBeUndefined();
+  };
+  await catchUp();
   const previous = await installed(project.id);
   await app.deps.extensionStorageService.setKv({
     extension_instance_id: previous.instance.id,
@@ -220,7 +232,7 @@ test("catch-up restores an evicted published cache and retains extension data", 
     value_json: { keep: true },
   });
   await rm(previous.installedSource.source_path, { recursive: true, force: true });
-  await activatePublication(app.deps, project.id, first.publication, first.asset);
+  await catchUp();
   const repaired = await installed(project.id);
   expect(repaired.instance.id).not.toBe(previous.instance.id);
   expect(
