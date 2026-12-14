@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createSharedArtifactMount } from "../../../services/shared-files/artifact-mount";
 import { createTestApp } from "../../../test-utils/create-test-app";
+import { resolveLocalWorkspaceTarget } from "../../extensions/command-environment/workspace-target";
 import { inProjectWorkspaceQueue } from "../../workspaces/provision-coordinator";
 
 let app: Awaited<ReturnType<typeof createTestApp>>;
@@ -84,7 +85,9 @@ test("a downloaded project opens its folder while project tools are blocked or f
     });
     finish.resolve();
     await inProjectWorkspaceQueue(app.deps, project.id, async () => {});
-    expect((await app.deps.workspaceService.getDefault(project.id))?.setup_error).toBe("Project tool failed to load");
+    const folder = await resolveLocalWorkspaceTarget(app.deps, { projectId: project.id }, "file");
+    expect(folder.root).toBe(opened.root_path);
+    expect(folder.workspace.provider_params_json.toolSetupError).toBe("Project tool failed to load");
     expect((await open(project.id)).status).toBe(200);
   } finally {
     finish.resolve();

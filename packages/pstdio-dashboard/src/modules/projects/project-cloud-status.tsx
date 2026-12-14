@@ -27,7 +27,9 @@ const useCloudProjectStatus = (projectId?: string) => {
     (row) => row.project_id === projectId && isDefaultWorkspaceOnThisDevice(row),
   );
   const setupError =
-    workspace?.setup_error ?? (workspace?.provider_error_json as { message?: string } | undefined)?.message;
+    workspace?.setup_error ??
+    (workspace?.provider_error_json as { message?: string } | undefined)?.message ??
+    (workspace?.provider_params_json as { toolSetupError?: string } | undefined)?.toolSetupError;
   const { sync, error } = useCloudProjectStates(projectId ? [projectId] : [])(projectId ?? "");
   const setupPending = useProjectSetupPending(projectId);
   return {

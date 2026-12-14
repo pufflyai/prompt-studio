@@ -21,6 +21,7 @@ import {
 } from "../workspaces/workspace-provider-service";
 import type { ProjectsRouteDeps } from "./deps";
 import { restoreProjectArtifacts } from "./project-artifacts";
+import { setupProjectExtensions } from "./project-extension-setup";
 
 const creations = new Map<string, Promise<unknown>>();
 export const withFolderCreation = async <T>(path: string | null, create: () => Promise<T>) => {
@@ -117,8 +118,12 @@ const configureProjectTools = async (
       enable: options.restored ? (name) => installed.materialized.includes(name) : undefined,
     }),
   );
-  if (hasPendingRestoredFolderSetup(workspace)) {
-    const { [restoredFolderSetupPending]: _pending, ...params } = workspace.provider_params_json;
+  if (hasPendingRestoredFolderSetup(workspace) || workspace.provider_params_json.toolSetupError) {
+    const {
+      [restoredFolderSetupPending]: _pending,
+      toolSetupError: _error,
+      ...params
+    } = workspace.provider_params_json;
     await deps.workspaceService.updateProviderProjection(workspace.id, { provider_params_json: params });
   }
   deps.extensionRuntimeCatalog.invalidate({ projectId, reason: "runtime_refresh" });
@@ -155,9 +160,15 @@ const initializeLocalProjectWorkspace = async (
     void inProjectWorkspaceQueue(deps, projectId, async () => {
       const current = await deps.workspaceService.getDefault(projectId);
       if (current?.id !== ready.id || current.root_path !== rootPath || current.deleted_at) return;
-      await configureProjectTools(deps, projectId, current, rootPath, setupExtensions, options).catch(
-        (error: unknown) => recordSetupError(deps, current, error),
-      );
+      try {
+        await configureProjectTools(deps, projectId, current, rootPath, setupExtensions, options);
+      } catch (error) {
+        // The folder is usable. A tool retry must not disable unrelated file or process operations.
+        const { [restoredFolderSetupPending]: _pending, ...params } = current.provider_params_json;
+        await deps.workspaceService.updateProviderProjection(current.id, {
+          provider_params_json: { ...params, toolSetupError: error instanceof Error ? error.message : String(error) },
+        });
+      }
     }).catch((error: unknown) => {
       apiLogger.warn({ error, projectId, workspaceId: workspace.id }, "Cloud project tool setup could not finish");
     });
@@ -166,6 +177,25 @@ const initializeLocalProjectWorkspace = async (
     return recordSetupError(deps, workspace, error);
   }
 };
+
+// A downloaded project can get its first folder via Open, Choose Folder or an environment binding.
+// Set up this device's defaults only once, after the folder is usable.
+const firstCloudFolder = async (
+  deps: ProjectsRouteDeps,
+  projectId: string,
+  initial: CreateProjectInput["initial_workspace"],
+  existing: ProjectWorkspace | null | undefined,
+  options: WorkspaceSetupOptions,
+) => {
+  if (initial.provider_id !== rootProviderId || !existing || existing.root_path || existing.provider_ref_json)
+    return false;
+  return options.backgroundTools ?? (await deps.accountService.projectSyncStatus(projectId)).state !== "local";
+};
+
+const providerOperation = (workspace: ProjectWorkspace | null | undefined) =>
+  workspace &&
+  !isBuiltInProviderId(workspace.provider_id) &&
+  (workspace.provider_ref_json || workspace.provider_operation_id);
 
 const initializeWorkspace = async (
   deps: ProjectsRouteDeps,
@@ -179,14 +209,15 @@ const initializeWorkspace = async (
   if (options.onlyWhenNeeded && existing?.provider_id === initial.provider_id && isPreparedProjectWorkspace(existing))
     return existing;
 
+  if (!setupExtensions && (await firstCloudFolder(deps, projectId, initial, existing, options))) {
+    setupExtensions = () => setupProjectExtensions(deps, projectId, true);
+    options = { ...options, backgroundTools: true };
+  }
   const restored =
     initial.provider_id === rootProviderId && (options.restored || hasPendingRestoredFolderSetup(existing));
   const { [restoredFolderSetupPending]: _pending, ...providerParams } = initial.params;
   const remoteSetupError = initial.provider_id !== rootProviderId ? await extensionSetupError(setupExtensions) : null;
-  const hasProviderOperation =
-    existing &&
-    !isBuiltInProviderId(existing.provider_id) &&
-    (existing.provider_ref_json || existing.provider_operation_id);
+  const hasProviderOperation = providerOperation(existing);
   if (existing && hasProviderOperation && !remoteSetupError) {
     await reconcileProviderWorkspaces(deps, projectId, {
       workspaceId: existing.id,

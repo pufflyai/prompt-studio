@@ -101,7 +101,7 @@ export const createRelayExtensionConnections = (input: {
     await Promise.all(obsolete.map(([key, connection]) => stop(key, connection)));
   };
 
-  const reconcile = async (config: RelayWorkbench) => {
+  const download = async (config: RelayWorkbench) => {
     const { workbenchId } = config;
     const { owners, enabled, announced } = await inventory(workbenchId);
     if (!isCurrent(config)) return;
@@ -110,9 +110,15 @@ export const createRelayExtensionConnections = (input: {
     const activeIds = enabled.map(({ installedSource }) => installedSource.extension_id);
     if (activeIds.some((id) => !announced.has(id)))
       await deps.projectInfoService.write(workbenchId, { dataOwners: activeIds });
+    return owners;
+  };
+
+  const activate = async (config: RelayWorkbench, owners: Map<string, string>) => {
+    const { workbenchId } = config;
     const snapshot = await deps.extensionRuntimeCatalog.get(workbenchId);
     if (!isCurrent(config)) return;
     const workspace = await deps.workspaceService.getDefault(workbenchId);
+    if (!isCurrent(config)) return;
     const desired = new Map([...owners.keys()].map((id) => [id, downloadOnly]));
     for (const source of snapshot.enabledSources) {
       desired.set(source.installedSource.extension_id, extensionOwnerContextKey({ source, snapshot, workspace }));
@@ -133,7 +139,16 @@ export const createRelayExtensionConnections = (input: {
   return {
     connections,
     stop,
-    readOwners: async (projectId: string) => (await inventory(projectId)).owners,
-    reconcile,
+    readOwners: async (projectId: string) => {
+      const { owners, enabled } = await inventory(projectId);
+      // A completed download cannot certify uploads until the enabled owner has a writer.
+      const awaitingWriter = enabled.some(({ installedSource }) => {
+        const connection = connections.get(connectionKey(projectId, installedSource.extension_id));
+        return !connection || connection.contextKey === downloadOnly;
+      });
+      return { owners, awaitingWriter };
+    },
+    download,
+    activate,
   };
 };

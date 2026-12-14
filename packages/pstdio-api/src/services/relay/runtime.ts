@@ -65,7 +65,7 @@ interface RelayRuntimeInput {
 
 const createWorkbenchStatus =
   (input: {
-    readOwners(id: string): Promise<Map<string, string>>;
+    readOwners: ReturnType<typeof createRelayExtensionConnections>["readOwners"];
     toolSetup(id: string): ReturnType<ReturnType<typeof startPublishedExtensions>["toolSetup"]>;
     live: Map<string, LiveConnection>;
     coreOwners: { get(id: string): Parameters<typeof readOwnerStatus>[0] }[];
@@ -73,7 +73,7 @@ const createWorkbenchStatus =
   }) =>
   async (id: string) => {
     assertLiveAvailable(input.live.get(id));
-    const known = await input.readOwners(id);
+    const { owners: known, awaitingWriter } = await input.readOwners(id);
     const owners = [
       ...input.coreOwners.map((owner) => owner.get(id)),
       ...[...known.keys()].map((extensionId) => input.connections.get(JSON.stringify([id, extensionId]))),
@@ -84,6 +84,7 @@ const createWorkbenchStatus =
       [...known.keys()],
       [...known.values()],
     );
+    if (awaitingWriter && progress.state === "synced") progress.state = "waiting-to-sync";
     const toolSetup = input.toolSetup(id);
     return { ...progress, ...(toolSetup && { toolSetup }) };
   };
@@ -157,22 +158,46 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
     if (!controller.signal.aborted) input.statusChanged?.(workbenchId);
   };
   let retry: ReturnType<typeof setTimeout> | undefined;
-  const reconcileWorkbench = async (config: RelayWorkbench) => {
-    if (!isCurrent(config)) return;
-    for (const owners of lifecycleOwners) owners.ensure(config);
-    await extensions.reconcile(config);
-    statusChanged(config.workbenchId);
+  const retryDiscovery = (workbenchId: string) => {
+    if (controller.signal.aborted) return;
+    apiLogger.warn({ event: "relay.discovery.failed", workbenchId }, "Relay extension discovery will retry");
+    if (!retry)
+      retry = setTimeout(() => {
+        retry = undefined;
+        void refresh();
+      }, 1000);
+  };
+  // Serialize catalog work per project. A stalled tool cannot hold other downloads or retries.
+  const activations = new Map<RelayWorkbench, { next?: Map<string, string>; done: Promise<void> }>();
+  const scheduleActivation = (config: RelayWorkbench, owners: Map<string, string>) => {
+    const previous = activations.get(config);
+    if (previous) {
+      previous.next = owners;
+      return;
+    }
+    const job = { next: owners as Map<string, string> | undefined, done: Promise.resolve() };
+    activations.set(config, job);
+    job.done = (async () => {
+      try {
+        while (job.next && isCurrent(config)) {
+          const next = job.next;
+          job.next = undefined;
+          await extensions.activate(config, next).catch(() => retryDiscovery(config.workbenchId));
+          if (isCurrent(config)) statusChanged(config.workbenchId);
+        }
+      } finally {
+        activations.delete(config);
+      }
+    })();
   };
   const reconcile = async () => {
-    for (const [workbenchId, config] of [...workbenches])
-      await reconcileWorkbench(config).catch(() => {
-        apiLogger.warn({ event: "relay.discovery.failed", workbenchId }, "Relay extension discovery will retry");
-        if (!retry && !controller.signal.aborted)
-          retry = setTimeout(() => {
-            retry = undefined;
-            void refresh();
-          }, 1000);
-      });
+    for (const [workbenchId, config] of [...workbenches]) {
+      if (!isCurrent(config)) continue;
+      for (const owners of lifecycleOwners) owners.ensure(config);
+      const owners = await extensions.download(config).catch(() => retryDiscovery(workbenchId));
+      if (owners && isCurrent(config)) scheduleActivation(config, owners);
+      statusChanged(workbenchId);
+    }
   };
   const refresh = () => {
     dirty = true;
@@ -257,7 +282,7 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
       controller.abort();
       for (const owners of lifecycleOwners) owners.close();
       for (const connection of connections.values()) connection.close();
-      await Promise.all([running, updates.done()]);
+      await Promise.all([running, updates.done(), ...[...activations.values()].map((job) => job.done)]);
       for (const owners of lifecycleOwners) await owners.done();
       await Promise.all([...connections.values()].map((connection) => connection.done));
       await Promise.all([...live.values()].map((channel) => channel.done));

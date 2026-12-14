@@ -65,7 +65,7 @@ test.each([
   "document progress",
   "active activation",
   "completed activation",
-] as const)("Download preserves logical activation failure identity across %s during authority confirmation", async (overlap) => {
+] as const)("Download keeps tool retries separate across %s during authority confirmation", async (overlap) => {
   let entered = false;
   let attempts = 0;
   const release = Promise.withResolvers<void>();
@@ -89,8 +89,8 @@ test.each([
   });
   try {
     await fixture.host.deps.accountService.refresh();
-    fixture.traffic.activity.error = undefined;
-    finish(fixture.traffic.activity);
+    // Keep an actual data failure pending so Download has work to select.
+    expect(await until(async () => Boolean((await fixture.activity.status()).error))).toBe(true);
     finish(fixture.traffic.core);
     expect(
       await until(
@@ -123,7 +123,7 @@ test.each([
     expect(
       await until(
         async () =>
-          Boolean((await fixture.publication!.status()).needsAttention) && !(await fixture.publication!.status()).busy,
+          fixture.publication!.toolSetup()?.state === "needs-attention" && !(await fixture.publication!.status()).busy,
       ),
     ).toBe(true);
     expect(attempts).toBe(1);
@@ -139,7 +139,7 @@ test.each([
       expect(await until(async () => !(await fixture.publication!.status()).busy)).toBe(true);
       expect(await fixture.publication!.status()).toMatchObject({
         downloaded: true,
-        needsAttention: true,
+        needsAttention: false,
         error: undefined,
       });
       expect(attempts).toBe(1);
@@ -150,26 +150,29 @@ test.each([
         activate.resolve();
         expect(
           await until(
-            async () =>
-              !(await fixture.publication!.status()).needsAttention && !(await fixture.publication!.status()).busy,
+            async () => fixture.publication!.toolSetup() === undefined && !(await fixture.publication!.status()).busy,
           ),
         ).toBe(true);
       }
     }
     stop();
+    fixture.traffic.activity.error = undefined;
+    finish(fixture.traffic.activity);
     release.resolve();
     expect(await until(() => fixture.selections === 1)).toBe(true);
-    expect(await until(() => attempts === 2)).toBe(true);
-    if (overlap !== "completed activation") {
-      expect(await fixture.canDownload()).toBe(false);
-      expect((await fixture.download()).status).toBe(202);
-      expect(fixture.selections).toBe(1);
+    // Download cannot start a second activation or wait for a tool to become available.
+    expect(await until(fixture.canDownload)).toBe(true);
+    if (overlap === "document progress") {
+      expect(attempts).toBe(1);
+      expect(fixture.publication!.toolSetup()?.state).toBe("needs-attention");
+      await fixture.retry(fixture.id, "publications");
+      expect(await until(() => attempts === 2)).toBe(true);
     }
+    if (overlap !== "completed activation") expect(fixture.publication!.toolSetup()?.state).toBe("setting-up");
     activate.resolve();
     expect(
       await until(
-        async () =>
-          !(await fixture.publication!.status()).needsAttention && !(await fixture.publication!.status()).busy,
+        async () => fixture.publication!.toolSetup() === undefined && !(await fixture.publication!.status()).busy,
       ),
     ).toBe(true);
     expect(await until(fixture.canDownload)).toBe(true);

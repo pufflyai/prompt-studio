@@ -72,10 +72,12 @@ export const runWorkspaceProvisioning = async <W extends ProvisionWorkspace>(
     if (!input.background) await deps.workspaceService.setInitializing(workspace.id, true);
     try {
       const { payload, error } = await provisionWorkspaceFiles(deps, { ...input, workspace: current }, hooks);
-      const result = await deps.workspaceService.setSetupError(workspace.id, error);
-      if (!error) hooks.fireReadyAsync(deps, projectId, workspaceEvents.ready, payload);
+      if (error) throw new Error(error);
+      const result = await deps.workspaceService.setSetupError(workspace.id, null);
+      hooks.fireReadyAsync(deps, projectId, workspaceEvents.ready, payload);
       return (result ?? current) as W;
     } catch (error) {
+      if (input.background) throw error;
       const message = error instanceof Error ? error.message : String(error);
       return ((await deps.workspaceService.setSetupError(workspace.id, message)) ?? current) as W;
     }

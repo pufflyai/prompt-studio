@@ -4,9 +4,9 @@ Keep project data in sync between your computers. Cloud access is available to a
 
 ## Sign in
 
-Open **Settings → Cloud** and sign in in your browser. You can open Settings from the project picker even if you have no local projects. The project picker lists the Cloud projects available to that account. Select the existing project and choose its folder or let Prompt Studio manage one. A project marked **Cloud only** has no downloaded copy on this device. Choose **Download** on that entry.
+Open **Settings → Cloud → Cloud settings** and sign in in your browser. You can open Settings from the project picker even if you have no local projects. The project picker lists the Cloud projects available to that account. Select the existing project and choose its folder or let Prompt Studio manage one. A project marked **Cloud only** has no downloaded copy on this device. Choose **Download** on that entry.
 
-To stop syncing on this device, choose **Sign out** in **Settings → Cloud**. For a self-hosted deployment, set **Deployment URL** in **Settings → Cloud → Advanced** before signing in.
+To stop syncing on this device, choose **Sign out** in **Settings → Cloud → Cloud settings**. For a self-hosted deployment, set **Deployment URL** in **Settings → Cloud → Cloud settings → Advanced** before signing in.
 
 Cloud sign-in and project sync are built in. The **Prompt Studio Cloud** extension provides team administration and managed-extension settings. An account without early access cannot download or publish Cloud projects.
 
@@ -14,7 +14,7 @@ For a legacy project with an unpublished custom tool, sync once from an upgraded
 
 ## Sync a project
 
-To publish a local project, open **Settings → Cloud** and choose **Sync with Cloud**. The project keeps its local ID when it joins your account. Wait for **Synced** before relying on another computer's copy.
+To publish a local project, open **Settings → Cloud → Cloud settings** and choose **Sync with Cloud**. The project keeps its local ID when it joins your account. Wait for **Synced** before relying on another computer's copy.
 
 The status describes this project's current state:
 
@@ -44,11 +44,11 @@ stalls while waiting for a response, retry its source from **Sync activity**.
 
 ## Manage devices
 
-Open **Settings → Cloud → Your devices**. Choose **Rename**, enter a name and choose **Save**. Choose **Remove** to remove a device from the account. The current computer is marked **This device**.
+Open **Settings → Cloud → Cloud settings → Your devices**. Choose **Rename**, enter a name and choose **Save**. Choose **Remove** to remove a device from the account. The current computer is marked **This device**.
 
 ## Make a project local
 
-In **Settings → Cloud**, choose **Make local** and confirm. Syncing stops on this device immediately. Other devices discover the change when they refresh account membership; an idle device may take up to a minute. Each device keeps its copy.
+In **Settings → Cloud → Cloud settings**, choose **Make local** and confirm. Syncing stops on this device immediately. Other devices discover the change when they refresh account membership; an idle device may take up to a minute. Each device keeps its copy.
 
 Choose **Sync with Cloud** to enable syncing again. The copies merge. Where both copies changed the same thing, one change is kept.
 
@@ -76,7 +76,7 @@ An owner can remove a member, and a member can leave. The sole owner needs to tr
 
 ## Share a team project
 
-A team owner can open **Project access** in **Cloud management** for the owning team. Choose a project and grant access to the people who should edit it. A team member sees only projects shared with them. If an owner removes their own grant, they can still manage grants and can explicitly grant their access again.
+Open **Settings → Cloud → Teams**, choose the team, then open **Projects → Manage members** beside a project. Search for a member and select them to change their access. A team member sees only projects shared with them. If an owner removes their own grant, they can still manage grants and can explicitly grant their access again.
 
 Revoking project access stops new keys and access renewals. The previously issued access lasts until its expiry. Remaining devices fetch fresh keys before resuming sync with a new lease. Everyone keeps material previously downloaded. Device management, command access and personal sessions stay with their signed-in user.
 

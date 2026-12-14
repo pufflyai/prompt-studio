@@ -14,6 +14,8 @@ test("a blocked extension start does not hold up another extension's Cloud saves
   const root = await mkdtemp(join(tmpdir(), "cloud-owner-startup-"));
   const app = await createTestApp({ storageRoot: join(root, "home") });
   const peer = documentPeer();
+  const stalledPeer = documentPeer();
+  const releaseCatalog = Promise.withResolvers<void>();
   const releaseFolder = Promise.withResolvers<void>();
   const folderRequested = Promise.withResolvers<void>();
   let runtime: Awaited<ReturnType<typeof startRelayRuntime>> | undefined;
@@ -23,6 +25,8 @@ test("a blocked extension start does not hold up another extension's Cloud saves
   let blocked = false;
   try {
     const project = await app.deps.projectService.create({ name: "Independent downloads" });
+    const stalled = await app.deps.projectService.create({ name: "Blocked catalog" });
+    await app.deps.projectInfoService.write(stalled.id, { name: stalled.name, dataOwnerInventoryComplete: true });
     const folder = join(root, "checkout");
     await mkdir(folder);
     await initializeProjectWorkspace(
@@ -31,11 +35,11 @@ test("a blocked extension start does not hold up another extension's Cloud saves
       { provider_id: "pstdio.root", params: { path: folder } },
       async () => [],
     );
-    for (const name of ["slow-notes", "independent-notes"]) {
+    for (const name of ["slow-notes", "independent-notes", "blocked-notes"]) {
       const path = createTestExtensionSource({ root, installName: name, name, displayName: name });
       const source = await loadExtensionSource(path);
       await app.deps.extensionService.enableInstalledSourceForProject({
-        projectId: project.id,
+        projectId: name === "blocked-notes" ? stalled.id : project.id,
         sourcePath: path,
         extensionId: source.metadata.id,
         installName: name,
@@ -54,7 +58,7 @@ test("a blocked extension start does not hold up another extension's Cloud saves
     app.deps.accountService.status = async () => ({
       ...prior,
       login: { accountId: "owner", deviceId: environmentId, managerOrigin: peer.origin, relayOrigin: peer.origin },
-      cloudProjects: [project.id],
+      cloudProjects: [project.id, stalled.id],
       cloudProjectsLoaded: true,
     });
     app.deps.accountService.devices = async () => [];
@@ -66,6 +70,7 @@ test("a blocked extension start does not hold up another extension's Cloud saves
     // Exercise discovery order changing after the earlier catalog read.
     const getCatalog = app.deps.extensionRuntimeCatalog.get.bind(app.deps.extensionRuntimeCatalog);
     app.deps.extensionRuntimeCatalog.get = async (...args) => {
+      if (args[0] === stalled.id) await releaseCatalog.promise;
       const current = await getCatalog(...args);
       return { ...current, enabledSources: [...current.enabledSources].reverse() };
     };
@@ -84,6 +89,14 @@ test("a blocked extension start does not hold up another extension's Cloud saves
     updating = runtime.update([
       {
         accountId: "owner",
+        workbenchId: stalled.id,
+        environmentId,
+        managerOrigin: peer.origin,
+        relayOrigin: stalledPeer.origin,
+        renewalGrant: "fixture",
+      },
+      {
+        accountId: "owner",
         workbenchId: project.id,
         environmentId,
         managerOrigin: peer.origin,
@@ -91,18 +104,30 @@ test("a blocked extension start does not hold up another extension's Cloud saves
         renewalGrant: "fixture",
       },
     ]);
-    await folderRequested.promise;
+    await Promise.race([folderRequested.promise, Bun.sleep(2000)]);
+    expect(blocked).toBe(true);
     const end = Date.now() + 3000;
     while ((await records.outcome("independent"))?.state !== "synced" && Date.now() < end) await Bun.sleep(10);
     expect((await records.outcome("independent"))?.state).toBe("synced");
     expect(blocked).toBe(true);
+    // Download-only recovery cannot certify uploads from an enabled but unavailable tool.
+    const deadline = Date.now() + 3000;
+    while (!(await runtime.status(stalled.id)).offlineReady && Date.now() < deadline) await Bun.sleep(20);
+    const status = await runtime.status(stalled.id);
+    expect({
+      offlineReady: status.offlineReady,
+      state: status.state,
+      incomplete: status.sources?.filter((source) => !source.downloaded).map((source) => [source.id, source.error]),
+    }).toEqual({ offlineReady: true, state: "waiting-to-sync", incomplete: [] });
   } finally {
+    releaseCatalog.resolve();
     releaseFolder.resolve();
     start?.mockRestore();
     await updating;
     await runtime?.close();
     await app.close();
     await peer.close();
+    await stalledPeer.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 15000);
