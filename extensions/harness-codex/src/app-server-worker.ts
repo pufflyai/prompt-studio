@@ -154,7 +154,7 @@ export const createCodexWorker = (
     runInput.signal?.addEventListener("abort", abort, { once: true });
     try {
       runInput.signal?.throwIfAborted();
-      const id = await load(runInput, !command);
+      const id = await load(runInput, true);
       await prepareNativeRun(rpc, operation, id, runInput, command);
       runInput.signal?.throwIfAborted();
       if (closed) throw new Error("Codex owner disposed.");

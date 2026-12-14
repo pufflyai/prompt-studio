@@ -63,7 +63,9 @@ export const createAppServerTransport = (env: Record<string, string>, deps: Spaw
     // Unsubscribe acknowledges detachment before Codex finishes unloading the thread.
     const result = (await rpc.request("thread/unsubscribe", { threadId: id })) as { status?: string } | undefined;
     if (result?.status !== "unsubscribed") {
-      if (keepTransport && result?.status !== "notLoaded") throw new Error("Codex did not confirm thread unload.");
+      if (result?.status === "notLoaded") return;
+      if (keepTransport || owners.size !== 1) throw new Error("Codex did not confirm thread unload.");
+      disconnect();
       return;
     }
     // With no other owners we can retire the entire server and wait for its exit.
@@ -100,6 +102,14 @@ export const createAppServerTransport = (env: Record<string, string>, deps: Spaw
         throw new Error("Native Codex thread belongs to a different host session.");
       if (previous?.owner && previous.owner !== owner) throw new Error("Native Codex thread already has an owner.");
       threads.set(id, { identity, owner });
+    },
+    // A fork has no host owner until the caller receives its ID. Reserve it through native closure.
+    releaseCopy: async (id: string) => {
+      if (threads.has(id)) throw new Error("Native Codex copy already belongs to a session.");
+      const copy = { identity: "" };
+      threads.set(id, copy);
+      await releaseThread(id, copy, true);
+      threads.delete(id);
     },
     /** Keep the owner and shared connection while proving its native thread has unloaded. */
     unload: async (owner: Owner) => {

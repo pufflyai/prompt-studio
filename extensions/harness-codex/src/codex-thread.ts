@@ -35,11 +35,14 @@ export const createCodexThread = (
     if (unresolved)
       throw new Error("Native Codex execution is still in progress. Wait for its terminal state before retrying.");
   };
-  const unloadForInvocation = async () => {
+  const unloadForInvocation = async (signal?: AbortSignal) => {
     const revision = goalRevision;
     if (currentTurn || awaitingTurn)
       throw new Error("Cannot rotate invocation credentials while a native turn is active.");
-    const state = (await rpc.request("thread/goal/get", { threadId })) as { goal?: { status: string } | null };
+    const state = (await rpc.request("thread/goal/get", { threadId }, undefined, signal)) as {
+      goal?: { status: string } | null;
+    };
+    signal?.throwIfAborted();
     if (state.goal?.status === "active" || revision !== goalRevision || currentTurn || awaitingTurn)
       throw new Error("Cannot rotate invocation credentials while native work is active.");
     // Warm resume ignores shell policy overrides (ADR 0064). Keep the shared server, but
@@ -53,7 +56,8 @@ export const createCodexThread = (
     if (unresolved) await resolveUncertainTurn();
     const changed = rotateInvocation && (run.env?.PSTDIO_INVOCATION_TOKEN ?? "") !== invocationToken;
     if (loaded && !changed) return { run, id: threadId };
-    if (loaded) await unloadForInvocation();
+    if (loaded) await unloadForInvocation(run.signal);
+    run.signal?.throwIfAborted();
     return { run: { ...run, agentSessionId: threadId }, id: undefined };
   };
   const loadThread = async (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation = false) => {

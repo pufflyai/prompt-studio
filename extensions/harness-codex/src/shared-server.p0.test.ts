@@ -327,3 +327,61 @@ test("credential rotation preserves autonomous work and rejects a changing goal 
     p.calls.some((call) => ["thread/unsubscribe", "thread/goal/set", "turn/interrupt"].includes(call.method)),
   ).toBe(false);
 });
+
+test("an exclusive goal clears the preceding request's shell identity", async () => {
+  const p = setup();
+  const a = input("goal", "project");
+  const first = await p.runtime.run({ ...a, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "synthetic" } });
+  await first.stop();
+  await p.runtime.run(
+    { ...a, agentSessionId: first.agentSessionId! },
+    { method: "thread/goal/set", params: { status: "active", objective: "work" }, goal: true },
+  );
+  const resume = p.calls.find((call) => call.method === "thread/resume");
+  expect(resume?.params.config).toMatchObject({ "shell_environment_policy.set": { PSTDIO_INVOCATION_TOKEN: "" } });
+});
+
+test("cancelled goal inspection cannot unload a thread", async () => {
+  const p = setup();
+  const a = input("cancel", "project");
+  const worker = p.runtime.worker(a);
+  const id = await worker.load(a);
+  const held = p.holdNext("thread/goal/get");
+  const controller = new AbortController();
+  const result = worker
+    .load(
+      { ...a, agentSessionId: id, signal: controller.signal, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "synthetic" } },
+      true,
+    )
+    .catch((error) => error);
+  await held.requested;
+  controller.abort();
+  held.reply({ goal: null });
+  expect(await result).toBeInstanceOf(Error);
+  expect(p.calls.some((call) => call.method === "thread/unsubscribe")).toBe(false);
+});
+
+test("a session cannot be released for reuse without confirming unload on a shared server", async () => {
+  const p = setup();
+  const first = await p.runtime.run(input("a", "project"));
+  await first.stop();
+  await p.runtime.run(input("b", "project"));
+  const held = p.holdNext("thread/unsubscribe");
+  const result = p.runtime.releaseSession("project", "a").catch((error) => error);
+  await held.requested;
+  held.reply({ status: "notSubscribed" });
+  expect(await result).toBeInstanceOf(Error);
+});
+
+test("a copied thread waits for unload before becoming available for resume", async () => {
+  const p = setup();
+  const a = input("source", "project");
+  const first = await p.runtime.run(a);
+  const held = p.holdNext("thread/unsubscribe");
+  const copied = p.runtime.fork({ ...a, agentSessionId: first.agentSessionId! });
+  await held.requested;
+  held.reply({ status: "unsubscribed" });
+  expect(await Promise.race([copied, Bun.sleep(0).then(() => "pending")])).toBe("pending");
+  p.children[0].emit({ method: "thread/closed", params: { threadId: "forked-thread" } });
+  expect(await copied).toBe("forked-thread");
+});

@@ -158,7 +158,7 @@ export const createCodexRuntime = (deps: SpawnDeps = { spawnProcess: defaultSpaw
           })
           .then(async (response) => {
             const result = response as { thread: { id: string } };
-            await transport.request("thread/unsubscribe", { threadId: result.thread.id });
+            await transport.releaseCopy(result.thread.id);
             return result.thread.id;
           });
         return new Promise<string>((resolve, reject) => {
