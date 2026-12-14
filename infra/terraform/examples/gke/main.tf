@@ -32,6 +32,12 @@ variable "release" {
     chart           = string
     values_files    = list(string)
     source_revision = string
+    workspace_jobs = optional(object({
+      principal      = string
+      storage_secret = string
+      preview_origin = string
+      projects       = list(object({ profile_file = string, image = string, reservation_cents = number, reservation_minutes = number }))
+    }))
   })
   default = null
 }
@@ -71,6 +77,9 @@ module "cloud" {
     chart           = var.release.chart
     values          = [for path in var.release.values_files : file(path)]
     source_revision = var.release.source_revision
+    workspace_jobs = var.release.workspace_jobs == null ? null : merge(var.release.workspace_jobs, {
+      projects = [for p in var.release.workspace_jobs.projects : merge(p, { profile = file(p.profile_file) })]
+    })
   }
 
   support = var.support

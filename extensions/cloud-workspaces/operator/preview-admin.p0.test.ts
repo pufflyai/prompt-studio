@@ -69,39 +69,3 @@ test("reopening restores the webviews service and preserves the preview expiry",
     await rm(workDir, { recursive: true, force: true });
   }
 });
-
-test("fresh Cloud authorization discards all unused invitations from an expired lease", async () => {
-  const workDir = await mkdtemp(join(tmpdir(), "preview-lease-"));
-  const app = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => Response.json([{}]) });
-  const admin = createPreviewAdmin({
-    workDir,
-    runtimePath: join(workDir, "runtime.json"),
-    local: app.url.origin,
-    port: 0,
-    services: [{ port: app.port!, source: "process.exit(0)" }],
-  });
-  try {
-    const preview = {
-      workspaceId: "4feb9929-01f1-4e3e-ac7e-18ee36c7d501",
-      origin: "https://preview.example.test",
-      leased: true,
-    };
-    await Bun.write(join(workDir, "runtime.json"), JSON.stringify({ token: "fixture" }));
-    await Bun.write(join(workDir, "preview.json"), JSON.stringify({ ...preview, expiresAt: Date.now() - 1 }));
-    const stale = Bun.file(join(workDir, "invitations", "old"));
-    await Bun.write(stale, "");
-    const post = (path: string) =>
-      fetch(new URL(path, admin.url), {
-        method: "POST",
-        body: JSON.stringify({ ...preview, expiresAt: Date.now() + 60000 }),
-      });
-    expect((await post("/invite")).status).toBe(410);
-    expect((await post("/prepare")).status).toBe(425);
-    expect(await stale.exists()).toBe(false);
-    expect((await post("/invite")).status).toBe(200);
-  } finally {
-    await admin.stop();
-    await app.stop(true);
-    await rm(workDir, { recursive: true, force: true });
-  }
-});

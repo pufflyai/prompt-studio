@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createWorkspaceGateway } from "./workspaces/gateway";
-import { runnerSchema } from "./workspaces/runner";
+
+import { workspaceJobs } from "./workspaces/jobs";
 
 const address = z
   .url()
@@ -20,17 +21,6 @@ const publicOrigin = z
   .refine((url) => url.protocol === "https:" && !url.username && !url.password && url.href === `${url.origin}/`);
 const config = z
   .object({
-    WORKSPACES_RUNNER: z
-      .string()
-      .transform((value) => {
-        try {
-          return JSON.parse(value);
-        } catch {
-          throw new Error("Invalid runner configuration");
-        }
-      })
-      .pipe(runnerSchema)
-      .optional(),
     WORKSPACES_ACCOUNT_MANAGER_ORIGIN: address,
     WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN: address.optional(),
     WORKSPACES_CONTROLLER_ORIGIN: address,
@@ -46,18 +36,31 @@ const config = z
           .filter(Boolean),
       )
       .pipe(z.array(z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)).min(1)),
+    WORKSPACES_JOBS: z.string().optional(),
+    WORKSPACES_JOB_STORAGE: z.string().optional(),
     WORKSPACES_HOST: z.string().default("127.0.0.1"),
     WORKSPACES_PORT: z.coerce.number().int().min(1).max(65535).default(8080),
   })
   .parse(process.env);
+function configuredJobs() {
+  if (!config.WORKSPACES_JOBS) return;
+  try {
+    return workspaceJobs({
+      ...JSON.parse(config.WORKSPACES_JOB_STORAGE ?? ""),
+      templates: JSON.parse(config.WORKSPACES_JOBS),
+    });
+  } catch {
+    throw new Error("Invalid workspace job catalog or storage configuration");
+  }
+}
 const server = Bun.serve({
   hostname: config.WORKSPACES_HOST,
   port: config.WORKSPACES_PORT,
   maxRequestBodySize: 64 * 1024,
   idleTimeout: 50,
   fetch: createWorkspaceGateway({
+    jobs: configuredJobs(),
     managerOrigin: config.WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN ?? config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
-    runner: config.WORKSPACES_RUNNER,
     allowLaunch: config.WORKSPACES_ALLOW_LAUNCH,
     preview: config.WORKSPACES_PREVIEW_VIEW_ORIGIN && {
       api: new URL(new URL(config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN).origin),

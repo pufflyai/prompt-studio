@@ -36,3 +36,40 @@ On GKE, configure PocketCoder workers to use the module’s workspace node pool 
 Apply from the same directory and with the same backend for updates. Keep secret contents in the deployment's secret store and pass their Kubernetes names in the values files.
 
 For a fork or a separate hosting repository, pin the Terraform module source and app chart to reviewed revisions of this repository. Keep deployment-specific inputs in the hosting repository.
+
+## Project tests and previews
+
+Enabling `workspaces.allowLaunch` requires `release.workspace_jobs` in both examples.
+This registers ordinary workspaces with the existing controller. The project
+supplies commands, resources, template names and a preview port in
+[`.pstdio/cloud.json`](../../.pstdio/cloud.json). The deployment controls which
+profiles, image digests, storage and reservations it approves. Changing a command
+in a branch needs no Terraform update. Changing the port or resources does.
+
+Build [the job image](../workspace/Dockerfile) from the repository root with
+`docker build --platform linux/amd64 -f infra/workspace/Dockerfile -t "$IMAGE" .`
+and publish it to the deployment registry. Extend it with the tools a project
+needs. Pin the resulting digest in the release. The Workspaces image must
+contain both the gateway and the admission server from the same revision.
+
+Inside either example's `release` object, supply this block with deployment values.
+
+```hcl
+workspace_jobs = {
+  principal      = "workspaces-gateway"
+  storage_secret = "workspace-transfers"
+  preview_origin = "https://views.example.org"
+  projects = [{
+    profile_file        = "/checkout/.pstdio/cloud.json"
+    image               = "registry.example.org/workspace@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    reservation_minutes = 145
+    reservation_cents   = 100
+  }]
+}
+```
+
+- Replace the example digest and price. Budget for the entire workspace lifetime, including startup and cleanup. Direct module callers use `profile = file("/checkout/.pstdio/cloud.json")`.
+- Supply an existing gateway principal and `workspace-admission` sidecar in the values files. Terraform adds both templates to the gateway and their costs to the admission policy. It keeps existing workspace templates and uses the gateway image for admission.
+- Configure wildcard DNS, TLS and routing for the controller's public views. The origin must match `POCKETCODER_PUBLIC_VIEWS.origin`. Each preview uses its own hostname. Only the authenticated gateway issues links.
+- Provision a dedicated private S3-compatible bucket with short retention for `runs/`. Allow read, write and existence checks under that prefix. Ensure the worker and client can reach its HTTPS endpoint. Supply a Kubernetes Secret with a `storage.json` key containing `endpoint`, `region`, `bucket`, `accessKeyId` and `secretAccessKey`. Keep credentials out of Terraform, project files and workspace images.
+- Review a saved plan with launches closed first. Verify admission and the wildcard route before enabling launches. Follow the [smoke test](../workspace/README.md) for each registered project.

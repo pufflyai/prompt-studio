@@ -89,6 +89,11 @@ requested preview, and current authorization lifetime.
 
 ## Enable workspace creation
 
+Configure [project tests and previews](../terraform/README.md#project-tests-and-previews)
+in the Terraform release. Terraform renders the templates, permissions, admission
+reservations and gateway catalog. Keep the existing wildcard view ingress and
+supply the transfer Secret in the application namespace.
+
 Workspace creation starts disabled. Provision a separate workspace namespace,
 label its worker pool, and configure a controller launch policy that reserves
 capacity and spend before a workspace starts. Supply its URL and token Secret
@@ -164,15 +169,3 @@ Keep the reservation until the controller provides durable proof or the deployme
 operator fences the controller and records authoritative provider evidence of no
 running workload for that exact launch. Release only the matching slot and retain
 its monthly charges. Qualify this recovery before opening workspace creation.
-
-## Optional signed-in test runner
-
-Only enable this for a trusted development account. All devices on that account can submit repository commands and read its run logs. Leave `WORKSPACES_RUNNER` absent for ordinary deployments. The public development workspace is separate and cannot run this workload.
-
-1. Provision a dedicated [Docker test pool](../../documentation/guides/development/0024-cloud-test-workspaces.md) and [preview workflow](../../extensions/cloud-workspaces/operator/README.md). Use a separate principal and storage bucket for this account, with no other users or historical runs. The runner must accept the same scoped workflow credential on its controller and Kito routes. Keep runner workloads off application nodes. Include this pool in the shared 12-node maximum. Require live policy reconciliation on the runner controller at `/readyz`. Confirm workload quotas, automatic shutdown, storage expiry and the gateway's HTTPS access to the runner.
-2. Publish immutable, equipped versions of `remote-tests-branch` and `prompt-studio-preview-branch` through the operator process. Verify the runner credential can launch only those families. It needs `templates:read` for workflow verification, workspace inventory, launch, cancellation, request submission, receipts, execution cancellation, object signing and preview access. Template administration stays with the operator.
-3. Set `WORKSPACES_RUNNER` in the Workspaces runtime Secret. Supply one JSON object with `accountId` (the approved Cloud account), `origin` (the runner's HTTPS origin), `token` (the dedicated workflow credential), `testsVersion` and `previewVersion` (the pinned versions). Keep the object outside Git and Terraform outputs. Never reuse this principal or bucket for another account. The application chart already imports the runtime Secret.
-4. Roll out the reviewed gateway image through Terraform. Verify that an ordinary account cannot use the runner, then check status, a short test, log collection, cancellation and an isolated dashboard preview as the approved account. Check that the exact source revision ran and that all owned workspaces shut down. Keep invitation URLs out of shared logs.
-5. To pause new execution, disable workspace launches and drain outstanding runs before removing the runner configuration. To remove access immediately, revoke the dedicated workflow credential, stop affected workspaces through the operator and remove the configuration. Restart the gateway after changing its runtime Secret.
-
-The gateway checks the device grant on every call. The runner is dedicated to one account. Signed transfer URLs retain their own expiry after sign-out. Deploy the updated workflow and preview template together. Browser access ends within 60 seconds or at grant expiry, whichever comes first. Reopen through Cloud Control to obtain a new lease.

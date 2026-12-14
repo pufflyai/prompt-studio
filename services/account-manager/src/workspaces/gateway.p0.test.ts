@@ -13,7 +13,11 @@ function workspaceResponse(url: URL, previewOrigin?: string) {
       url: `https://${workspaceId.replaceAll("-", "")}-web.${previewOrigin}/.pc/open?token=fixture-only`,
       expires_at: new Date(Date.now() + 70_000).toISOString(),
     });
-  return Response.json({ id: workspaceId, deadline_at: new Date(Date.now() + 90_000).toISOString() });
+  return Response.json({
+    id: workspaceId,
+    external_id: `pstdio-preview-${job.runId}`,
+    deadline_at: new Date(Date.now() + 90_000).toISOString(),
+  });
 }
 
 function principalResponse(url: URL, init: RequestInit | undefined, onKey: () => void) {
@@ -31,7 +35,13 @@ function principalResponse(url: URL, init: RequestInit | undefined, onKey: () =>
   }
 }
 
-function fixture(previewOrigin?: string, allowLaunch = true, policyStatus = "ok", revokeOnKey = false) {
+function fixture(
+  previewOrigin?: string,
+  allowLaunch = true,
+  policyStatus = "ok",
+  revokeOnKey = false,
+  jobs?: Parameters<typeof createWorkspaceGateway>[0]["jobs"],
+) {
   let revoked = false;
   const calls: { url: string; token: string | null; body?: string }[] = [];
   const stub = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -59,6 +69,7 @@ function fixture(previewOrigin?: string, allowLaunch = true, policyStatus = "ok"
   const gateway = createWorkspaceGateway(
     {
       managerOrigin,
+      jobs,
       allowLaunch,
       ...(previewOrigin && { preview: { api: new URL(managerOrigin), views: new URL("https://views.fixture.net") } }),
       controller: {
@@ -189,4 +200,89 @@ test("refuses a stop when the device is revoked while the controller prepares it
   });
   expect(response.status).toBe(401);
   expect(calls.some(({ url }) => url.endsWith("/cancel"))).toBe(false);
+});
+
+const jobs = {
+  previewReady: async () => true,
+  templates: [{ name: "web-preview", version: "1.0.0", kind: "preview" as const }],
+  sign: (owner: string, runId: string, object: string, method: string) =>
+    `https://store.example/${owner}/${runId}/${object}?method=${method}`,
+};
+const job = {
+  runId: crypto.randomUUID(),
+  projectId: "one",
+  command: "python -m http.server 3000",
+  timeoutSeconds: 120,
+  revision: "a".repeat(40),
+  sha256: "b".repeat(64),
+  template: { name: "web-preview", version: "1.0.0" },
+  kind: "preview",
+};
+const launch = (body: unknown) => ({
+  method: "POST",
+  headers: { authorization: "Bearer workspace-grant", "idempotency-key": job.runId },
+  body: JSON.stringify(body),
+});
+test("project jobs create ordinary account workspaces with scoped source and result transfers", async () => {
+  const { call, calls } = fixture("views.fixture.net", true, "ok", false, jobs);
+  const response = await call("/v1/workspaces/jobs", launch(job));
+  expect(response.status).toBe(200);
+  expect(calls.at(-1)?.url).toBe(`${controllerOrigin}/v1/workspaces`);
+  const payload = JSON.parse(calls.at(-1)!.body!);
+  expect(payload.metadata).toMatchObject({
+    purpose: "pstdio-preview",
+    pstdio_cloud_workspaces_project_id: "one",
+    revision: job.revision,
+  });
+  expect(payload.launch_input.ready.url).toEndWith("/ready?method=PUT");
+  expect(payload.launch_input.command).toBe(job.command);
+  expect(payload.launch_input.source.url).toContain(`/fixture-account/${job.runId}/source?method=GET`);
+  expect(payload.launch_input.log.url).toEndWith("/log?method=PUT");
+  expect(payload.launch_input.result.url).toEndWith("/result?method=PUT");
+  expect(JSON.stringify(payload.metadata)).not.toContain("https://");
+  expect((await call(`/v1/workspaces/${workspaceId}/previews/web`, launch({}))).status).toBe(200);
+});
+test("jobs respect admission, active pins, project purpose and device revocation", async () => {
+  const path = "/v1/workspaces/jobs";
+  const { call } = fixture("views.fixture.net", true, "ok", false, jobs);
+  for (const body of [
+    { ...job, kind: "tests" },
+    { ...job, template: { ...job.template, version: "2.0.0" } },
+  ])
+    expect((await call(path, launch(body))).status).toBe(403);
+  expect((await call(path, launch({ ...job, source: { url: "https://other.invalid" } }))).status).toBe(400);
+  expect((await fixture("views.fixture.net", false, "ok", false, jobs).call(path, launch(job))).status).toBe(503);
+  expect((await fixture("views.fixture.net", true, "ok", true, jobs).call(path, launch(job))).status).toBe(401);
+});
+test("signed transfers only upload source or read this account's log and result", async () => {
+  const { call } = fixture("views.fixture.net", true, "ok", false, jobs);
+  const transfer = (object: string) => call("/v1/workspaces/transfers", launch({ runId: job.runId, object }));
+  expect((await (await transfer("source")).json()).url).toEndWith("/source?method=PUT");
+  expect((await (await transfer("log")).json()).url).toEndWith("/log?method=GET");
+  expect((await transfer("../another-project")).status).toBe(400);
+});
+
+test("a preview grant waits for the application port", async () => {
+  const { call, calls } = fixture("views.fixture.net", true, "ok", false, { ...jobs, previewReady: async () => false });
+  expect((await call(`/v1/workspaces/${workspaceId}/previews/web`, launch({}))).status).toBe(409);
+  expect(calls.some((c) => c.url.endsWith("/preview-grants"))).toBe(false);
+});
+
+import { workspaceJobs } from "./jobs";
+
+test("the storage signer isolates accounts and signs only the requested object", () => {
+  const signer = workspaceJobs({
+    templates: [...jobs.templates, { name: "checks", kind: "tests", version: "1" }],
+    endpoint: "https://objects.example.test",
+    region: "us-east-1",
+    bucket: "workspaces",
+    accessKeyId: "fixture",
+    secretAccessKey: "fixture-only",
+  });
+  const source = new URL(signer.sign("account-one", job.runId, "source", "PUT", 600));
+  expect(source.protocol).toBe("https:");
+  expect(source.pathname).toEndWith(`/${job.runId}/source`);
+  expect(source.searchParams.get("X-Amz-Expires")).toBe("600");
+  expect(source.pathname).not.toContain("account-one");
+  expect(new URL(signer.sign("account-two", job.runId, "source", "PUT", 600)).pathname).not.toBe(source.pathname);
 });

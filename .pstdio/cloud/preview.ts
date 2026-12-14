@@ -1,0 +1,64 @@
+// The workspace controller checks the preview grant and same-origin policy before
+// forwarding to loopback. Keep this disposable standalone app inside that workspace.
+import { apiWebSocket, createApp, resolveAppConfig } from "../../packages/pstdio-api/src/app";
+
+const views = new URL(process.env.WORKSPACE_PREVIEW_ORIGIN!);
+const port = Number(process.env.PORT);
+const local = `http://127.0.0.1:${port}`;
+const root = process.cwd();
+const dist = `${root}/packages/pstdio-dashboard/dist`;
+const assets = new Set(await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: dist, onlyFiles: true })));
+if (!assets.has("index.html")) throw new Error("Build the dashboard before starting the preview.");
+const dashboard = (await Bun.file(`${dist}/index.html`).text()).replace(
+  "<head>",
+  '<head><meta name="pstdio-preview-assets">',
+);
+const { app, close } = await createApp({
+  config: resolveAppConfig({ env: { ...process.env, PSTDIO_TERMINAL_ORIGINS: local } }),
+  host: { kind: "standalone" },
+});
+const project = await app.request(`${local}/v1/projects`, {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({
+    name: "Prompt Studio",
+    initial_workspace: { provider_id: "pstdio.root", params: { path: root } },
+  }),
+});
+if (!project.ok) {
+  await close();
+  throw new Error(`Could not open the preview checkout (HTTP ${project.status}).`);
+}
+
+Bun.serve({
+  hostname: "127.0.0.1",
+  port,
+  websocket: apiWebSocket,
+  idleTimeout: 0,
+  fetch(request, server) {
+    const url = new URL(request.url);
+    if (url.origin !== local) return new Response("Invalid host", { status: 403 });
+    const origin = request.headers.get("origin");
+    const headers = new Headers(request.headers);
+    if (origin) {
+      const host = URL.parse(origin)?.hostname;
+      if (!host) return new Response("Invalid origin", { status: 403 });
+      if (
+        origin !== `https://${host}` ||
+        !/^[a-f0-9]{32}-web$/.test(host.split(".")[0]!) ||
+        host.slice(host.indexOf(".") + 1) !== views.hostname
+      )
+        return new Response("Invalid origin", { status: 403 });
+      headers.set("origin", local);
+    } else if (!["GET", "HEAD"].includes(request.method) || headers.has("upgrade"))
+      return new Response("Missing origin", { status: 403 });
+    if (url.pathname.startsWith("/v1/") || url.pathname.startsWith("/runtime/") || url.pathname === "/readyz") {
+      return app.fetch(new Request(request, { headers }), server);
+    }
+    const asset = url.pathname.slice(1);
+    if (!assets.has(asset) || asset === "index.html")
+      return new Response(dashboard, { headers: { "Content-Type": "text/html;charset=utf-8" } });
+    const file = asset;
+    return new Response(Bun.file(`${dist}/${file}`), { headers: { "X-Content-Type-Options": "nosniff" } });
+  },
+});
