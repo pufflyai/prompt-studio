@@ -122,6 +122,8 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
       writeError = "restricted_action_thread_locked";
       const start = { kind: "start" as const, recipientId: "U456", text: "first" };
       expect(await transport.stream!({ target, action: start })).toEqual({ kind: "rejected" });
+      writeError = "channel_type_not_supported";
+      expect(await transport.stream!({ target, action: start })).toEqual({ kind: "rejected" });
       writeError = "message_not_in_streaming_state";
       expect(await transport.stream!({ target, action: { kind: "append", messageId, text: "late" } })).toEqual({
         kind: "rejected",

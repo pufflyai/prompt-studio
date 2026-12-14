@@ -169,6 +169,7 @@ export const openSlackOutbound = async ({
 
 const definitiveRejection = new Set([
   "channel_not_found",
+  "channel_type_not_supported",
   "not_in_channel",
   "is_archived",
   "invalid_auth",
