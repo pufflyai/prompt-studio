@@ -1,6 +1,6 @@
 import type { ExtensionContextBase, StorageQueryRecord, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { channelApprovalIndex, externalWorkspaceIndex } from "./indexes";
+import { channelApprovalIndex, externalWorkspaceIndex, scheduledWakeIndex } from "./indexes";
 import { learningIndex, policyKey } from "./learning-storage";
 import { type Agent, agentSchema, loadAgent, requireDevice, requireLocalProject } from "./profiles";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
@@ -214,7 +214,8 @@ async function eraseSettings(ctx: ExtensionContextBase, profile: StorageRecord, 
       profile = await records.read(profile.recordId);
     }
   }
-  for (const index of [routineIndex, channelApprovalIndex, learningIndex]) await erase(index.name, agent.id);
+  for (const index of [routineIndex, channelApprovalIndex, learningIndex, scheduledWakeIndex])
+    await erase(index.name, agent.id);
   const policy = await records.read(records.id(policyKey(agent.id)));
   if (policy.exists && !policy.deleted) {
     await requireDevice(ctx, agent);

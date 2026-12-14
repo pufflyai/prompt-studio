@@ -9,6 +9,7 @@ import {
   identityIndex,
   memoryIndex,
   runIndex,
+  scheduledWakeIndex,
 } from "./indexes";
 import { learningIndex } from "./learning-storage";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
@@ -16,7 +17,7 @@ import { configureAgent, createAgent, profileGeneration } from "./profiles";
 import { deleteAgent } from "./retention";
 import { routineFixture } from "./routine.test-fixture";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
-import { cancelScheduledWake, dispatchScheduledWake, scheduleWake } from "./scheduled-wakes";
+import { cancelScheduledWake, dispatchScheduledWake, listScheduledWakes, scheduleWake } from "./scheduled-wakes";
 
 function dispatch(ctx: CommandContext, input: Parameters<typeof dispatchScheduledWake.run>[1], runId = "wake") {
   return dispatchScheduledWake.run(
@@ -37,8 +38,13 @@ function dispatch(ctx: CommandContext, input: Parameters<typeof dispatchSchedule
         },
       },
     },
-    input,
+    { ...input, at: new Date(input.at).toISOString() },
   );
+}
+
+async function queueWake(ctx: CommandContext, input: Parameters<typeof scheduleWake.run>[1]) {
+  ctx.automation.enqueue = async () => ({ id: "job", status: "queued" }) as AutomationRun;
+  return scheduleWake.run(ctx, input);
 }
 
 test("Supervisor schedules a durable wake without starting a session", async () => {
@@ -56,6 +62,12 @@ test("Supervisor schedules a durable wake without starting a session", async () 
     notBefore: at,
   });
   await scheduleWake.run(f.ctx, input);
+  await expect(scheduleWake.run(f.ctx, { ...input, at: new Date().toISOString(), attempt: 2 })).rejects.toThrow(
+    "original time and task",
+  );
+  await expect(scheduleWake.run(f.ctx, { ...input, prompt: "Different decision.", attempt: 2 })).rejects.toThrow(
+    "original time and task",
+  );
   expect(enqueued).toHaveLength(2);
   expect(enqueued[0]).toEqual(enqueued[1]);
   expect(enqueued[0]).toMatchObject({
@@ -92,30 +104,32 @@ test("a due wake submits one Supervisor task even when the worker is retried", a
   const input = {
     agentId: f.agent.id,
     key: "next-decision",
-    profileGeneration: profileGeneration(f.agent),
     at: "2026-01-01T10:15:00Z",
     prompt: "Ask about exactly one pending decision.",
   };
+  await queueWake(f.ctx, input);
+  const workerInput = { ...input, profileGeneration: profileGeneration(f.agent) };
   f.loseResponse();
-  const first = await dispatch(f.ctx, input);
+  const first = await dispatch(f.ctx, workerInput);
   expect(first).toMatchObject({ status: "submitted", requestId: "r1" });
-  expect(await dispatch(f.ctx, input, "attempt-2")).toEqual(first);
+  expect(await dispatch(f.ctx, workerInput, "attempt-2")).toEqual(first);
   expect(f.inputs.map((task) => task.prompt)).toEqual([input.prompt]);
 });
 
 test("turning Supervisor off before the scheduled wake prevents the task", async () => {
   const f = await routineFixture();
+  const input = {
+    agentId: f.agent.id,
+    key: "off",
+    profileGeneration: profileGeneration(f.agent),
+    at: "2026-01-01T10:15:00Z",
+    prompt: "Ask about the next decision.",
+  };
+  const { profileGeneration: _, ...request } = input;
+  await queueWake(f.ctx, request);
   const state = await showAgentState(f.ctx, f.agent.id);
   await setAgentEnabled(f.ctx, f.agent.id, false, state.revision);
-  await expect(
-    dispatch(f.ctx, {
-      agentId: f.agent.id,
-      key: "off",
-      profileGeneration: profileGeneration(f.agent),
-      at: "2026-01-01T10:15:00Z",
-      prompt: "Ask about the next decision.",
-    }),
-  ).rejects.toThrow("Turn Supervisor On");
+  await expect(dispatch(f.ctx, input)).rejects.toThrow("Turn Supervisor On");
   expect(f.inputs).toHaveLength(0);
 });
 
@@ -150,8 +164,16 @@ test("a wake belonging to a deleted Supervisor cannot start under its replacemen
     identityIndex,
     memoryIndex,
     learningIndex,
+    scheduledWakeIndex,
   ]);
   const prior = profileGeneration(f.agent);
+  const input = {
+    agentId: f.agent.id,
+    key: "next-decision",
+    at: "2026-01-01T10:15:00Z",
+    prompt: "Ask about the next decision.",
+  };
+  await queueWake(f.ctx, input);
   await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision);
   const replacement = await createAgent(f.ctx, {
     workspaceId: f.agent.workspaceId,
@@ -161,28 +183,25 @@ test("a wake belonging to a deleted Supervisor cannot start under its replacemen
   });
   expect(replacement.id).toBe(f.agent.id);
   expect(profileGeneration(replacement)).not.toBe(prior);
-  await expect(
-    dispatch(f.ctx, {
-      agentId: replacement.id,
-      key: "next-decision",
-      profileGeneration: prior,
-      at: "2026-01-01T10:15:00Z",
-      prompt: "Ask about the next decision.",
-    }),
-  ).rejects.toThrow("earlier Supervisor profile");
+  await expect(dispatch(f.ctx, { ...input, profileGeneration: prior })).rejects.toThrow("Scheduled wake not found");
+  await expect(scheduleWake.run(f.ctx, input)).rejects.toThrow("deleted wake");
+  expect(await scheduleWake.run(f.ctx, { ...input, key: "new-supervisor-decision" })).toMatchObject({
+    status: "queued",
+  });
   expect(f.inputs).toHaveLength(0);
 });
 
 test("Activity shows the scheduled reply as Supervisor's own turn", async () => {
   const f = await routineFixture();
   await f.ctx.storage.records.defineIndexes([runIndex, routineIndex]);
-  const run = await dispatch(f.ctx, {
+  const input = {
     agentId: f.agent.id,
     key: "next-decision",
-    profileGeneration: profileGeneration(f.agent),
     at: "2026-01-01T10:15:00Z",
     prompt: "Check the workplan and ask about the next decision.",
-  });
+  };
+  await queueWake(f.ctx, input);
+  const run = await dispatch(f.ctx, { ...input, profileGeneration: profileGeneration(f.agent) });
   await expect(cancelScheduledWake.run(f.ctx, { wakeId: run.id })).rejects.toThrow("wake has already started");
   const reply = "**Which release should I prepare?**";
   const receipt = f.receipts.get(run.admissionKey!)!;
@@ -200,14 +219,22 @@ test("Activity shows the scheduled reply as Supervisor's own turn", async () => 
 
 test("cancellation wins the race before a scheduled task reserves Supervisor", async () => {
   const f = await routineFixture();
-  f.ctx.automation.enqueue = async () => ({ id: "queued", status: "queued" }) as AutomationRun;
+  await f.ctx.storage.records.defineIndexes([agentIndex, scheduledWakeIndex]);
   const input = {
     agentId: f.agent.id,
     key: "wake",
     at: "2026-01-01T10:15:00Z",
     prompt: "Check the workplan and ask about the next decision.",
   };
-  const { wakeId } = await scheduleWake.run(f.ctx, input);
+  const { wakeId } = await queueWake(f.ctx, input);
+  f.ctx.automation.get = async () => ({ id: "job", status: "queued" }) as AutomationRun;
+  f.ctx.automation.cancel = async (id) => {
+    expect(id).toBe("job");
+    return { id, status: "cancelled" } as AutomationRun;
+  };
+  expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
+    { wakeId, agentId: input.agentId, key: input.key, status: "queued" },
+  ]);
 
   const held = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -227,6 +254,7 @@ test("cancellation wins the race before a scheduled task reserves Supervisor", a
     release.resolve();
   }
   await expect(pending).rejects.toThrow();
+  expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([{ wakeId, status: "cancelled" }]);
   await expect(scheduleWake.run(f.ctx, { ...input, attempt: 2 })).rejects.toThrow("wake was cancelled");
   await expect(
     dispatch(f.ctx, { ...input, profileGeneration: profileGeneration(f.agent) }, "attempt-2"),

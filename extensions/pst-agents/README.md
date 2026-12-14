@@ -130,9 +130,9 @@ pst pstdio.agents wakes list
 pst pstdio.agents wakes cancel --wake-id <wake-id>
 ```
 
-Queued wakes survive a host restart. Supervisor needs to be on and available at the time of the wake. Cancel a wake using the returned `wakeId` before it starts a Supervisor task. The host job may remain visible in the queue until its deadline.
+Queued wakes survive a host restart. Supervisor needs to be on and available at the time of the wake. Cancel a wake using the `wakeId` shown by scheduling or by `wakes list`, before it starts a Supervisor task.
 
-If the scheduling response is lost, repeat the same profile, time, key, prompt, and attempt to recover it. If dispatch was interrupted, repeat the command with `--attempt 2` to retry the same wake. Use the next attempt number for a further explicit retry. The wake ID and its Supervisor task stay the same across attempts.
+If the scheduling response is lost, repeat the same profile, time, key, prompt, and attempt to recover it. If dispatch was interrupted, repeat the command with `--attempt 2` to retry the same wake. Use the next attempt number for a further explicit retry. The wake retains its original time, task, and Supervisor profile across attempts.
 
 ## Daily routines
 

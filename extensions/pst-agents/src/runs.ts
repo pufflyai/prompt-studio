@@ -35,8 +35,7 @@ export async function hash(input: string) {
 }
 
 export const wakeRunId = (agentId: string, key: string) => hash(JSON.stringify([agentId, key]));
-export const scheduledWakeRunId = (agentId: string, generation: string, key: string) =>
-  hash(JSON.stringify(["scheduled", agentId, generation, key]));
+export const scheduledWakeRunId = (agentId: string, key: string) => hash(JSON.stringify(["scheduled", agentId, key]));
 
 const flightId = (projectId: string, id: string) => `${projectId}/${id}`;
 
@@ -294,9 +293,7 @@ export async function wakeAgent(
   const { agent, record } = await loadAgent(ctx.storage, request.agentId);
   await requireDevice(ctx, agent);
   const [id, promptHash] = await Promise.all([
-    trigger.kind === "scheduled"
-      ? scheduledWakeRunId(agent.id, trigger.profileGeneration, request.key)
-      : wakeRunId(agent.id, request.key),
+    trigger.kind === "scheduled" ? scheduledWakeRunId(agent.id, request.key) : wakeRunId(agent.id, request.key),
     hash(prompt),
   ]);
   const previous = await ctx.storage.records.read(ctx.storage.records.id(runKey(id)));

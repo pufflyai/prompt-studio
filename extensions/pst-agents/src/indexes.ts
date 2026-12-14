@@ -88,3 +88,16 @@ export const channelApprovalIndex = {
   equality: ["agentId"],
   orderBy: [{ field: "channelId", direction: "asc" }],
 } satisfies StorageRecordIndex;
+
+// Keep wake keys with Supervisor history so retrying an old key cannot run a new task.
+export const scheduledWakeIndex = {
+  name: "scheduled-wakes",
+  keyPrefix: "scheduled-wake:",
+  fields: {
+    id: { path: ["id"], type: "string" },
+    agentId: { path: ["agentId"], type: "string" },
+    createdAt: { path: ["createdAt"], type: "string" },
+  },
+  equality: ["agentId"],
+  orderBy: [{ field: "createdAt", direction: "desc" }],
+} satisfies StorageRecordIndex;

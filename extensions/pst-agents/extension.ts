@@ -15,6 +15,7 @@ import {
   identityIndex,
   memoryIndex,
   runIndex,
+  scheduledWakeIndex,
 } from "./src/indexes";
 import { learningCompletionHook, learningDispatch, learningSchedule } from "./src/learning-automation";
 import { learningCommands } from "./src/learning-commands";
@@ -54,6 +55,7 @@ export default defineExtension({
     identityIndex,
     memoryIndex,
     runIndex,
+    scheduledWakeIndex,
     routineIndex,
     occurrenceIndex,
     learningIndex,
