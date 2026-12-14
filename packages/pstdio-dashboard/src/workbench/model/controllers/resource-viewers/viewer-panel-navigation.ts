@@ -52,7 +52,7 @@ export const navigatePanelViewer = (
     resource: request.resource,
     region: viewer.region,
     ...(binding?.kind === "binding" && binding.binding.cardinality === "many" ? { open } : {}),
-  };
+  } satisfies Omit<NavigationTargetPanel, "panel">;
   const target: NavigationTargetPanel = panel.kind === "shell-placement" ? { ...common, panel } : { ...common, panel };
   prepareWorkbenchNavigation(core, [target], {
     replace: viewer.widget,
