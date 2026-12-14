@@ -25,3 +25,19 @@ export async function recordExpired(
   ]);
   return updated;
 }
+
+export async function recoverMissingRunReceipt(
+  ctx: ExtensionContextBase,
+  saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
+) {
+  const { run, record } = saved;
+  if (!run.sessionId || isTerminalRequest(run)) return run;
+  const session = await ctx.sessions.get(run.sessionId);
+  if (!session) return recordExpired(ctx, saved);
+  if (run.triggerKind !== "scheduled") return run;
+  const { status } = session;
+  if (status !== "completed" && status !== "failed" && status !== "cancelled") return run;
+  const updated = { ...run, requestStatus: status } satisfies AgentRun;
+  await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision: record.revision, replace: updated }]);
+  return updated;
+}

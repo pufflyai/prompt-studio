@@ -10,7 +10,8 @@ export async function currentAdmissionOwner(ctx: ExtensionContextBase) {
 }
 
 export async function requireAdmissionOwner(ctx: ExtensionContextBase, run: AgentRun) {
-  if (run.triggerKind === "scheduled" && run.admissionOwner !== (await currentAdmissionOwner(ctx))) {
+  if (run.triggerKind !== "scheduled" || (run.requestId && run.sessionId)) return;
+  if (run.admissionOwner !== (await currentAdmissionOwner(ctx))) {
     throw new Error("Return to the original account or sign-in state to recover this wake.");
   }
 }

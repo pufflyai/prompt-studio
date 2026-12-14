@@ -471,6 +471,28 @@ test("an account change inside the host call cannot cause a second scheduled ses
   expect(f.inputs).toHaveLength(1);
 });
 
+test("a completed session accepted during an account switch releases Supervisor", async () => {
+  const f = await fixture();
+  const signedOut = f.ctx.account.status;
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    f.ctx.account.status = async () => ({ ...(await signedOut()), login: alternateLogin });
+    return submit(input);
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  expect(await dispatch(f.ctx, wakeId)).toMatchObject({ status: "submitted", requestId: "r1" });
+  f.ctx.account.status = signedOut;
+  f.ctx.sessions.submissions.get = async () => null;
+  f.ctx.sessions.submissions.submit = submit;
+  expect(
+    await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "other-work", prompt: "Check progress." }),
+  ).toMatchObject({
+    status: "submitted",
+  });
+  expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ requestStatus: "completed", requestId: "r1" });
+  expect(f.inputs).toHaveLength(2);
+});
+
 test("an unconfirmed submission can be dismissed after the host never received it", async () => {
   const f = await fixture();
   const submit = f.ctx.sessions.submissions.submit;
@@ -746,6 +768,13 @@ test("listing and retry keep a saved request ID when its receipt cannot be refre
     requestId: "r1",
     status: "succeeded",
   });
+  const opened: string[] = [];
+  f.ctx.sessions.get = async () => ({ id: "s1", title: "Supervisor", status: "completed" }) as never;
+  f.ctx.navigation.open = (target) => {
+    if (target.kind === "page" && target.resource) opened.push(target.resource.id);
+  };
+  await activityOpen.run(f.ctx, { itemId: wake.wakeId, agentId: f.agent.id });
+  expect(opened).toEqual(["s1"]);
 });
 
 test("Activity shows a scheduled reply and its accepted request survives loss of the host job", async () => {

@@ -10,7 +10,7 @@ import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
 import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace, requireProfileGeneration } from "./profiles";
 import { loadRoutine } from "./routine-store";
-import { isExpired, isTerminalRequest, recordExpired } from "./run-expiry";
+import { isExpired, isTerminalRequest, recordExpired, recoverMissingRunReceipt } from "./run-expiry";
 import {
   beginScheduledAdmission,
   currentAdmissionOwner,
@@ -83,11 +83,7 @@ export async function refreshRun(ctx: ExtensionContextBase, id: string) {
     if (isExpired(error)) return recordExpired(ctx, saved);
     throw error;
   }
-  if (!receipt) {
-    if (saved.run.sessionId && !isTerminalRequest(saved.run) && (await ctx.sessions.get(saved.run.sessionId)) === null)
-      return recordExpired(ctx, saved);
-    return saved.run;
-  }
+  if (!receipt) return recoverMissingRunReceipt(ctx, saved);
   return saveReceipt(ctx, saved, receipt);
 }
 

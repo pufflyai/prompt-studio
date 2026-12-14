@@ -247,7 +247,7 @@ async function refreshActivityRun(ctx: CommandContext, run: AgentRun) {
   try {
     return { run: await refreshRun(ctx, run.id) };
   } catch (error) {
-    if (!isScheduled || run.status !== "uncertain") throw error;
+    if (!isScheduled || (run.status !== "uncertain" && !run.sessionId)) throw error;
     return { run, receiptUnavailable: true };
   }
 }
