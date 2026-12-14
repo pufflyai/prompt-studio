@@ -28,6 +28,8 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
+            // Keep parallel module preloads below the preview relay's stream limit.
+            ...(process.env.WORKSPACE_PREVIEW_ORIGIN ? [{ name: "preview-shared", minShareCount: 2 }] : []),
             {
               // Preserve the UI library's lazy component boundary when bundling the app.
               name: "markdown-editor",
