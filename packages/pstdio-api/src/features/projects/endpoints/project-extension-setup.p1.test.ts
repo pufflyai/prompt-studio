@@ -7,6 +7,7 @@ import { createPublishedToolActivation } from "../../../services/relay/published
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { installDefaultExtensions, syncInstalledExtensionsForProject } from "../../extensions/default-extensions";
+import { withProjectExtensionChoices } from "../../extensions/project-extension-choices";
 import { openPublishedCatalog, publishedOwner } from "../../extensions/publication/catalog";
 import { inProjectWorkspaceQueue, provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
 import { ensureRecoveredWorkspace } from "../cloud-project-recovery";
@@ -122,6 +123,46 @@ test("a downloaded copy still sets up defaults when it becomes local before firs
     expect.objectContaining({ installedSource: expect.objectContaining({ extension_id: "example.default-fixture" }) }),
   );
   expect((await deps.workspaceService.getDefault(id))?.provider_params_json.toolSetupPending).toBeUndefined();
+});
+
+test("a skill toggle can finish provisioning while recovered repo discovery waits for the choice", async () => {
+  const { deps } = handle;
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
+  const { id } = await deps.projectService.create({ name: "Overlapping maintenance" });
+  const folder = join(root, "overlap");
+  const fixture = await extension("discovered");
+  await cp(fixture.source, join(folder, ".pstdio/extensions/discovered"), { recursive: true });
+  const installing = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const home = await initializeProjectWorkspace(
+    deps,
+    id,
+    { provider_id: "pstdio.root", params: { path: folder } },
+    async () => {
+      installing.resolve();
+      await finish.promise;
+      return [];
+    },
+    { backgroundTools: true },
+  );
+  await installing.promise;
+  try {
+    await withProjectExtensionChoices(deps.extensionService, id, async () => {
+      finish.resolve();
+      // Let the background continuation enqueue its next phase before the toggle requests provisioning.
+      await Bun.sleep(0);
+      const maintenance = inProjectWorkspaceQueue(deps, id, async () => true);
+      expect(await Promise.race([maintenance, Bun.sleep(1500).then(() => false)])).toBe(true);
+    });
+  } finally {
+    await pendingProjectTools(deps, home.id);
+  }
+  expect((await deps.workspaceService.getDefault(id))?.provider_params_json.toolSetupPending).toBeUndefined();
+  expect(
+    (await deps.extensionService.listProjectExtensionInstances(id)).find(
+      ({ installedSource }) => installedSource.extension_id === "example.discovered",
+    )?.instance.enabled,
+  ).toBe(false);
 });
 
 test("interrupted Cloud defaults resume without blocking workspace maintenance", async () => {

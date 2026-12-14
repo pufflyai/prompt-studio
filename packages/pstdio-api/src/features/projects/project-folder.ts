@@ -2,6 +2,7 @@ import { basename } from "node:path";
 import type { CreateProjectInput, ExtensionSetupWarning } from "pstdio-api-contracts";
 import { apiLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
+import { withProjectExtensionChoices } from "../extensions/project-extension-choices";
 import { inProjectWorkspaceQueue, runWorkspaceProvisioning } from "../workspaces/provision-coordinator";
 import { ensureWorkspaceConfig } from "../workspaces/workspace-config";
 import { PROVIDER_READY_TIMEOUT_MS } from "../workspaces/workspace-provider-creation";
@@ -144,27 +145,31 @@ const startProjectTools = (
     // Choice changes can await workspace provisioning. Never hold the workspace queue while installing defaults.
     const error = await extensionSetupError(setupExtensions);
     if (signal.aborted) return;
-    await inProjectWorkspaceQueue(deps, projectId, async () => {
-      const current = await currentFolder();
-      if (!current?.root_path) return;
-      const rootPath = current.root_path;
-      const failure =
-        error ??
-        (await extensionSetupError(async () => {
-          await configureProjectTools(deps, projectId, current, rootPath, undefined, options);
-          return [];
-        }));
-      const updated = await currentFolder();
-      if (!updated) return;
-      const {
-        toolSetupPending: _pending,
-        [restoredFolderSetupPending]: _restored,
-        ...params
-      } = updated.provider_params_json;
-      await deps.workspaceService.updateProviderProjection(updated.id, {
-        provider_params_json: failure ? { ...params, toolSetupError: failure } : params,
-      });
-    });
+    // Repo discovery writes extension choices. Use the same order as a skill toggle
+    // that owns the project choice while it waits for workspace provisioning.
+    await withProjectExtensionChoices(deps.extensionService, projectId, () =>
+      inProjectWorkspaceQueue(deps, projectId, async () => {
+        const current = await currentFolder();
+        if (!current?.root_path) return;
+        const rootPath = current.root_path;
+        const failure =
+          error ??
+          (await extensionSetupError(async () => {
+            await configureProjectTools(deps, projectId, current, rootPath, undefined, options);
+            return [];
+          }));
+        const updated = await currentFolder();
+        if (!updated) return;
+        const {
+          toolSetupPending: _pending,
+          [restoredFolderSetupPending]: _restored,
+          ...params
+        } = updated.provider_params_json;
+        await deps.workspaceService.updateProviderProjection(updated.id, {
+          provider_params_json: failure ? { ...params, toolSetupError: failure } : params,
+        });
+      }),
+    );
   };
   const setup = deps.projectService.trackSetup(() => deps.projectService.work.run(projectId, prepare));
   if (!setup) return;
