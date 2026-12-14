@@ -4,7 +4,7 @@ import {
   useWebviewScope,
   useWebviewVisibility,
 } from "@pstdio/sdk/extensions/react";
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useCloudContext } from "./cloud-context";
 import { createCloudQueries } from "./cloud-queries";
 import type { CloudProjectState } from "./project-state";
@@ -27,9 +27,10 @@ export const useCloud = (projectId: string | undefined, includeDevices: boolean,
   useWebviewScope(client.queries);
   const queries = createCloudQueries(client, projectId);
   const visible = useWebviewVisibility();
+  const preload = options?.preload === true;
   const shouldRead = (query: CloudRead) => {
     const { data, error } = query.getSnapshot();
-    return visible || (options?.preload === true && data === undefined && error === undefined);
+    return visible || (preload && data === undefined && error === undefined);
   };
   const account = useWebviewCommandQuery(queries.account, shouldRead(queries.account));
   const sync = useWebviewCommandQuery(
@@ -41,6 +42,13 @@ export const useCloud = (projectId: string | undefined, includeDevices: boolean,
   const devices = useScopedQueries(deviceQuery ? [deviceQuery] : [], deviceQuery && shouldRead(deviceQuery))[0];
   const projectQuery = projectId && sync.data?.offlineReady ? queries.projectState() : undefined;
   const project = useScopedQueries(projectQuery ? [projectQuery] : [], projectQuery && shouldRead(projectQuery))[0];
+  useEffect(() => {
+    if (!preload || !visible || !projectQuery) return;
+    // Folder preparation can finish while the details are closed and its preloaded read is detached.
+    const controller = new AbortController();
+    void projectQuery.refresh(controller.signal).catch(() => {});
+    return () => controller.abort();
+  }, [preload, visible, projectQuery]);
   const [refreshOwner, setRefreshOwner] = useState<{
     account: typeof queries.account;
     sync: typeof queries.projectSync;
