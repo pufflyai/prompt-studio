@@ -1,7 +1,8 @@
+import { Flex, HStack } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import { filterRowsByView } from "@pstdio/ui/collection-view-model";
 import { DataTable, type DataTableColumnType, type RowData, useDataTableViewStore } from "@pstdio/ui/data-table";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { DeployedMachineRow } from "./deployed-machines-commands";
 import type { Translate } from "./workspace-monitoring-ui";
 
@@ -26,6 +27,16 @@ const columnTypes = {
 const filterableColumns = ["state", "reason", "template"] as const;
 
 export function DeployedMachinesTable({ rows, locale, t, actions, onOpen, onShutdown }: DeployedMachinesTableProps) {
+  const pane = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const element = pane.current;
+    if (!element) return;
+    // Leave room for the expanded search field, Filter and Display even in a split pane.
+    const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < 640));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const filter = useDataTableViewStore(toolbarStorageKey, (view) => view.filter, { defaultSettings });
   const machines = new Map(rows?.map((row) => [row.id, row]));
   const resolveMachine = (row: RowData) => machines.get(String(row.id));
@@ -68,32 +79,39 @@ export function DeployedMachinesTable({ rows, locale, t, actions, onOpen, onShut
   if (noMatches) emptyTitle = t("cloud-workspaces.monitoring-no-workspaces", "No workspaces match these filters.");
 
   return (
-    <DataTable
-      data={data}
-      fullWidth
-      isReadOnly
-      toolbarActions={actions}
-      toolbarStorageKey={toolbarStorageKey}
-      selectionMode="none"
-      hiddenColumns={["id"]}
-      filterableColumns={[...filterableColumns]}
-      groupableColumns={["state", "template"]}
-      // The controller read already loads the list, so it can stay in one scroll area.
-      initialPageSize={Number.MAX_SAFE_INTEGER}
-      defaultSettings={defaultSettings}
-      compactHeaders={headers}
-      columnTypes={columnTypes}
-      columnRenderers={{ state: { type: "badge" } }}
-      getRowId={(row) => String(row.id)}
-      onRowClick={(row) => {
-        const machine = resolveMachine(row);
-        if (machine) onOpen(machine);
-      }}
-      getRowActions={(row) => {
-        const machine = resolveMachine(row);
-        return machine?.canStop ? [{ label: shutDown, destructive: true, onSelect: () => onShutdown(machine) }] : [];
-      }}
-      contentPlaceholder={emptyTitle ? <EmptyState title={emptyTitle} /> : undefined}
-    />
+    <Flex ref={pane} direction="column" flex="1" minH="0" minW="0">
+      {compact && actions && (
+        <HStack justify="end" flexWrap="wrap" flexShrink={0} gap="2xs" p="xs">
+          {actions}
+        </HStack>
+      )}
+      <DataTable
+        data={data}
+        fullWidth
+        isReadOnly
+        toolbarActions={compact ? undefined : actions}
+        toolbarStorageKey={toolbarStorageKey}
+        selectionMode="none"
+        hiddenColumns={["id"]}
+        filterableColumns={[...filterableColumns]}
+        groupableColumns={["state", "template"]}
+        // The controller read already loads the list, so it can stay in one scroll area.
+        initialPageSize={Number.MAX_SAFE_INTEGER}
+        defaultSettings={defaultSettings}
+        compactHeaders={headers}
+        columnTypes={columnTypes}
+        columnRenderers={{ state: { type: "badge" } }}
+        getRowId={(row) => String(row.id)}
+        onRowClick={(row) => {
+          const machine = resolveMachine(row);
+          if (machine) onOpen(machine);
+        }}
+        getRowActions={(row) => {
+          const machine = resolveMachine(row);
+          return machine?.canStop ? [{ label: shutDown, destructive: true, onSelect: () => onShutdown(machine) }] : [];
+        }}
+        contentPlaceholder={emptyTitle ? <EmptyState title={emptyTitle} /> : undefined}
+      />
+    </Flex>
   );
 }
