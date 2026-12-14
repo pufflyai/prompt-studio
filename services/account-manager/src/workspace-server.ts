@@ -1,3 +1,4 @@
+import { identitySchema } from "pstdio-sync-contracts";
 import { z } from "zod";
 import { createWorkspaceGateway } from "./workspaces/gateway";
 
@@ -38,6 +39,22 @@ const config = z
     WORKSPACES_PORT: z.coerce.number().int().min(1).max(65535).default(8080),
   })
   .parse(process.env);
+const monitoringConfig = z.strictObject({
+  origin: address.refine((value) => new URL(value).origin === value),
+  readerToken: z.string().min(32).max(512),
+  accounts: z.array(identitySchema).min(1),
+});
+
+async function loadMonitoring() {
+  const file = Bun.file("/run/secrets/workspaces-monitoring/config.json");
+  try {
+    if (await file.exists()) return monitoringConfig.parse(await file.json());
+  } catch {
+    console.warn("Cloud monitoring configuration is invalid");
+  }
+}
+
+const monitoring = await loadMonitoring();
 const server = Bun.serve({
   hostname: config.WORKSPACES_HOST,
   port: config.WORKSPACES_PORT,
@@ -46,6 +63,7 @@ const server = Bun.serve({
   fetch: createWorkspaceGateway({
     managerOrigin: config.WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN ?? config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
     allowLaunch: config.WORKSPACES_ALLOW_LAUNCH,
+    monitoring,
     preview: config.WORKSPACES_PREVIEW_VIEW_ORIGIN && {
       api: new URL(new URL(config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN).origin),
       views: config.WORKSPACES_PREVIEW_VIEW_ORIGIN,

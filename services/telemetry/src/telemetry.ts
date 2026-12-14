@@ -1,6 +1,6 @@
 import { serviceFailures as failures, type ServiceFailure } from "./failures";
 
-export type { ServiceFailure } from "./failures";
+export { type ServiceFailure, serviceFailures } from "./failures";
 export { createMetricRegistry } from "./metric-registry";
 export { createServiceMonitoring, type ServiceMonitoring } from "./monitoring";
 

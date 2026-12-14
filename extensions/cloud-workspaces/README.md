@@ -14,7 +14,7 @@ pst extensions add ./extensions/cloud-workspaces --name cloud-control
 
 Sign in through **Settings → Cloud** or run `pst login`. The default deployment is `https://base.prompt.studio`. To connect to a self-hosted deployment, save its HTTPS origin in Cloud settings and sign in there. Confirming a switch signs out the previous account on this device and keeps local copies.
 
-Run `pst pstdio.cloud-control deployed read` to check the selected deployment and its workspace templates. To see the current devices, open **Your devices** and select **Refresh**. Relay monitoring requires an operator-provided reader and the matching deployment ID. The remote test runner needs its own setup as described below.
+Run `pst pstdio.cloud-control deployed read` to check the selected deployment and its workspace templates. To see the current devices, open **Your devices** and select **Refresh**. If the deployment grants your Cloud account monitoring access, the same sign-in opens Relay monitoring and the deployment metrics. The remote test runner needs its own setup as described below.
 
 Cloud Control uses the extension ID `pstdio.cloud-control`. Previous installations keep their own settings, connections, templates and run history. Finish active runs there before disabling an old installation. Configure any operator connections in Cloud Control using the host's connection settings.
 
@@ -24,9 +24,9 @@ Open **Cloud Control** to see every connected workspace: the deployed controller
 
 ## Workspace Monitoring
 
-Open a workspace deployment and select **Monitoring**. The totals card shows distinct PSX extensions with an available stable release and personal accounts in Account Manager. These totals use the deployment’s read-only Relay monitoring connection. Accounts include disabled personal accounts and exclude team accounts. A missing metric appears as unavailable.
+Open a workspace deployment and select **Monitoring**. The cards show distinct PSX extensions with an available stable release and personal accounts in Account Manager. Accounts include disabled personal accounts and exclude team accounts. A missing metric appears as unavailable.
 
-**Estimated monthly cost** projects the workspace cost observed over the selected hour, day, or week to 30 days. The cost chart shows observed estimates within the selected range. Cost and workspace charts require a controller that exposes workspace activity. The workspace charts show running counts over the selected range and the current breakdown by template. The **Running nodes** chart shows Ready Kubernetes nodes over the same range using the Relay monitoring reader.
+**Estimated monthly cost** projects the workspace cost observed over the selected hour, day, or week to 30 days. The cost chart shows observed estimates within the selected range. Cost and workspace charts require a controller that exposes workspace activity. The workspace charts show running counts over the selected range and the current breakdown by template. The **Running nodes** chart shows Ready Kubernetes nodes over the same range using metrics from the selected Cloud deployment.
 
 Set **Default workspace hourly rate (USD)** in the extension settings to apply one rate across the controller. To enter different rates on controllers that report activity by template, use **Workspace hourly rates (USD)**. Enter a JSON object with template names and USD per ready hour, for example `{"app-preview": 0.22, "test-runner": 0.55}`. A rate applies to every version of that template and to retained activity. The estimate covers ready time. The dashboard labels unpriced usage and shows a partial subtotal when some rates are missing. Aggregate estimates with different template rates require activity by template.
 

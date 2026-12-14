@@ -1,6 +1,7 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
+import { checkConnection } from "./connection";
 import { readFailures } from "./failures";
-import { checkConnection, inputSchema, readSnapshot } from "./source";
+import { inputSchema, readSnapshot } from "./source";
 
 const inputs = {
   range: params.text({ defaultValue: "24h" }),

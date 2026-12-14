@@ -1,4 +1,3 @@
-export const connectionId = "relay-monitoring";
 export type WindowRange = "1h" | "24h" | "7d";
 export type Section = "Overview" | "Sync" | "Storage" | "Infrastructure" | "Failures";
 export type State = "ok" | "warning" | "critical" | "unknown" | "not-configured" | "unsupported";

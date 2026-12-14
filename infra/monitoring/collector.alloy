@@ -1,4 +1,4 @@
-// Runs inside the relay's private App Platform network. There is no public ingress.
+// Runs alongside Relay on the deployment's private network.
 prometheus.scrape "services" {
   targets = [
     {"__address__" = sys.env("RELAY_METRICS_TARGET"), "service" = "relay"},
@@ -8,8 +8,16 @@ prometheus.scrape "services" {
   scrape_timeout = "10s"
   forward_to = [prometheus.relabel.private.receiver]
 }
+discovery.relabel "psx" {
+  targets = [{"__address__" = "psx:80", "__tmp_direct_scrape" = sys.env("DEPLOYMENT_METRICS_SCRAPED_BY_PROMETHEUS")}]
+  rule {
+    action = "drop"
+    source_labels = ["__tmp_direct_scrape"]
+    regex = "true"
+  }
+}
 prometheus.scrape "psx" {
-  targets = [{"__address__" = "psx:80"}]
+  targets = discovery.relabel.psx.output
   metrics_path = "/api/catalog/metrics"
   scrape_interval = "30s"
   scrape_timeout = "10s"
@@ -25,6 +33,12 @@ otelcol.receiver.otlp "private" {
 otelcol.exporter.prometheus "private" { forward_to = [prometheus.relabel.private.receiver] }
 otelcol.exporter.loki "private" { forward_to = [loki.relabel.private.receiver] }
 prometheus.relabel "private" {
+  rule { action = "replace"
+    target_label = "__tmp_direct_scrape"
+    replacement = sys.env("DEPLOYMENT_METRICS_SCRAPED_BY_PROMETHEUS") }
+  rule { action = "drop"
+    source_labels = ["__name__", "__tmp_direct_scrape"]
+    regex = "pstdio_manager_user_accounts;true" }
   rule { action = "keep"
     source_labels = ["__name__"]
     regex = "pstdio_(relay|manager)_.+|pstdio_psx_available_extensions|up" }
@@ -32,7 +46,7 @@ prometheus.relabel "private" {
     target_label = "environment"
     replacement = sys.env("MONITORING_ENVIRONMENT") }
   rule { action = "labeldrop"
-    regex = "instance|job|exported_instance|exported_job|service_name" }
+    regex = "instance|job|exported_instance|exported_job|service_name|__tmp_direct_scrape" }
   forward_to = [prometheus.remote_write.monitoring.receiver]
 }
 prometheus.remote_write "monitoring" {

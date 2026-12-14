@@ -16,6 +16,8 @@ export const expressions = (environment: string, bin: number): Record<string, st
     return `(sum by(${group}) (${rows}) and on(${group}) (count by(${group}) (${rows}) == on(environment) group_left count by(environment) (${configuredAccounts})))`;
   };
   return {
+    counts: `{environment="${environment}",__name__=~"pstdio_psx_available_extensions|pstdio_manager_user_accounts"}`,
+    nodes: `sum(max by(node) (kube_node_status_condition{environment="${environment}",condition="Ready",status="true"}))`,
     latency: `max_over_time(pstdio_relay:latency_quantile_seconds${env}[${bin}s]) * 1000`,
     errors: `sum by (status) (increase(pstdio_relay_http_requests_total{environment="${environment}",operation!="health",status=~"4..|5.."}[${bin}s]))`,
     storage: `${accountTotal("pstdio_relay_storage_bytes", "environment,kind")} / 1073741824`,

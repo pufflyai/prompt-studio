@@ -1,78 +1,103 @@
 import { expect, test } from "bun:test";
-import type { ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { monitoringCommands } from "../workspace-monitoring-commands";
+import { checkConnection } from "./connection";
 import { readFailures } from "./failures";
 import { readSnapshot } from "./source";
 
-test("Relay observations and failure pages identify the selected deployment even while signed out", async () => {
+function fixture() {
   const ctx = makeCommandContext({ storage: createMemoryStorage(), projectId: "project", params: {} });
-  let origin = "https://first.example.test";
-  const deployment = () => ({ id: "production", managerOrigin: `${origin}/accounts` });
   ctx.workspaces.getDefault = async () => ({ id: "local", executionKind: "local", rootPath: "/project" });
-  ctx.account.deployment = async () => ({
-    deploymentOrigin: origin,
-    managerOrigin: deployment().managerOrigin,
-    activeManagerOrigin: null,
-  });
-  ctx.settings.all = async () => ({ relayMonitoringDeployment: deployment().id });
-  ctx.connections.request = async <T>(_id: string, input: Parameters<ExtensionConnectionsApi["request"]>[1]) => ({
-    status: 200,
-    headers: {
-      "x-pstdio-monitoring-deployment": deployment().id,
-      "x-pstdio-monitoring-manager-origin": deployment().managerOrigin,
+  let session = {
+    accountId: "operator",
+    deviceId: "local-device",
+    managerOrigin: "https://first.example.test/accounts",
+    generation: "first-sign-in",
+  };
+  let signedIn = true;
+  const deployment = () => ({ id: "production", managerOrigin: session.managerOrigin });
+  ctx.account.workspaceSession = async () => (signedIn ? session : null);
+  const health = () => ({ status: "ok", schemaVersion: 1, environment: "prod", deployment: deployment() });
+  const address = (path: string) => {
+    const prefix = "/v1/workspaces/monitoring";
+    expect(path.startsWith(`${prefix}/`)).toBe(true);
+    const url = new URL(path.slice(prefix.length), session.managerOrigin);
+    if (url.pathname !== "/health") {
+      expect(url.searchParams.get("deployment")).toBe(deployment().id);
+      expect(url.searchParams.get("environment")).toBe("prod");
+    }
+    return url;
+  };
+  const requests: URL[] = [];
+  ctx.account.workspaceRequest = async ({ expected, method, path }) => {
+    expect(method).toBe("GET");
+    expect(expected).toEqual(session);
+    const url = address(path);
+    requests.push(url);
+    if (url.pathname === "/failures") return { status: 200, body: [] };
+    return { status: 200, body: url.pathname === "/health" ? health() : { status: "success", data: { result: [] } } };
+  };
+  const select = (origin: string) => {
+    session = { ...session, managerOrigin: `${origin}/accounts`, generation: `session:${origin}` };
+  };
+  return {
+    ctx,
+    health,
+    deployment,
+    address,
+    requests,
+    select,
+    signOut: () => {
+      signedIn = false;
     },
-    body: (input.path === "/health"
-      ? { status: "ok", schemaVersion: 1, environment: "prod", deployment: deployment() }
-      : { status: "success", data: { result: [] } }) as T,
-  });
+  };
+}
+
+test("Relay observations and failure pages follow the selected Cloud sign-in without a reader connection", async () => {
+  const { ctx, deployment, requests, select, signOut } = fixture();
   const first = await readSnapshot(ctx, { section: "Failures" });
   const page = await readFailures(ctx, "24h");
   expect(first.deployment).toEqual(deployment());
   expect(page.deployment).toEqual(deployment());
-  origin = "https://second.example.test";
-  const second = await readSnapshot(ctx, { section: "Failures" });
-  expect(second.deployment).toEqual(deployment());
-  expect(second.deployment).not.toEqual(page.deployment);
-  ctx.settings.all = async () => ({ relayMonitoringDeployment: "other" });
+  select("https://second.example.test");
+  expect((await readSnapshot(ctx, { section: "Failures" })).deployment).toEqual(deployment());
+  expect((await checkConnection(ctx)).deployment).not.toEqual(page.deployment);
+  expect(await checkConnection(ctx)).not.toHaveProperty("session");
+  signOut();
+  const requestCount = requests.length;
   expect((await readSnapshot(ctx, {})).deployment).toBeUndefined();
+  expect(requests).toHaveLength(requestCount);
+});
+
+test("Cloud monitoring rejects mismatched or changed sign-ins", async () => {
+  const { ctx, health, select } = fixture();
+  const read = () => monitoringCommands["deployed.monitoring-counts"].run(ctx, {});
+  ctx.account.workspaceRequest = async () => ({
+    status: 200,
+    body: { ...health(), deployment: { id: "production", managerOrigin: "https://other.example.test/accounts" } },
+  });
+  expect(await read()).toEqual({ extensions: null, accounts: null });
+  ctx.account.workspaceRequest = async () => {
+    select("https://second.example.test");
+    return { status: 200, body: health() };
+  };
+  expect(await read()).toEqual({ extensions: null, accounts: null });
 });
 
 test("active node count uses the selected deployment's Ready telemetry and distinguishes zero from missing data", async () => {
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), projectId: "project", params: {} });
-  const deployment = { id: "production", managerOrigin: "https://cloud.example.test/accounts" };
-  ctx.workspaces.getDefault = async () => ({ id: "local", executionKind: "local", rootPath: "/project" });
-  ctx.account.deployment = async () => ({
-    deploymentOrigin: "https://cloud.example.test",
-    managerOrigin: deployment.managerOrigin,
-    activeManagerOrigin: null,
-  });
-  ctx.settings.all = async () => ({ relayMonitoringDeployment: deployment.id });
+  const { ctx, health, address, requests } = fixture();
   let count: string | undefined = "3";
-  let query = "";
-  const requests: URL[] = [];
-  let responseDeployment = deployment.id;
-  ctx.connections.request = async <T>(_id: string, input: Parameters<ExtensionConnectionsApi["request"]>[1]) => {
-    if (input.path === "/health") {
-      return {
-        status: 200,
-        headers: {} as Record<string, string>,
-        body: { status: "ok", schemaVersion: 1, environment: "prod", deployment } as T,
-      };
-    }
-    const url = new URL(input.path, "https://metrics.example.test");
+  let responseStatus = 200;
+  ctx.account.workspaceRequest = async ({ path }) => {
+    const url = address(path);
+    if (url.pathname === "/health") return { status: 200, body: health() };
     requests.push(url);
-    query = url.searchParams.get("query") ?? "";
+    expect(url.searchParams.get("view")).toBe("nodes");
     const start = Number(url.searchParams.get("start"));
     const end = Number(url.searchParams.get("end"));
     const step = Number(url.searchParams.get("step"));
-    expect(input.headers?.["x-pstdio-monitoring-deployment"]).toBe(deployment.id);
     return {
-      status: 200,
-      headers: {
-        "x-pstdio-monitoring-deployment": responseDeployment,
-        "x-pstdio-monitoring-manager-origin": deployment.managerOrigin,
-      },
+      status: responseStatus,
       body: {
         status: "success",
         data: {
@@ -80,7 +105,7 @@ test("active node count uses the selected deployment's Ready telemetry and disti
             count === undefined
               ? []
               : [
-                  url.pathname.endsWith("/query_range")
+                  url.searchParams.has("start")
                     ? {
                         metric: {},
                         values: [
@@ -92,18 +117,17 @@ test("active node count uses the selected deployment's Ready telemetry and disti
                     : { metric: {}, value: [1, count] },
                 ],
         },
-      } as T,
+      },
     };
   };
   const read = () => monitoringCommands["deployed.monitoring-active-nodes"].run(ctx, {});
   expect(await read()).toEqual({ activeNodes: 3 });
-  expect(query).toContain('kube_node_status_condition{environment="prod",condition="Ready",status="true"}');
   const history = await monitoringCommands["deployed.monitoring-active-nodes"].run(ctx, { range: "week" });
   const request = requests.at(-1)!;
   const start = Number(request.searchParams.get("start"));
   const end = Number(request.searchParams.get("end"));
   const step = Number(request.searchParams.get("step"));
-  expect(request.pathname).toBe("/prometheus/api/v1/query_range");
+  expect(request.pathname).toBe("/metrics");
   expect(end - start).toBe(7 * 24 * 3600);
   expect(history.activeNodes).toBeNull();
   expect(history.nodeHistory).toMatchObject({ start, end });
@@ -120,50 +144,30 @@ test("active node count uses the selected deployment's Ready telemetry and disti
   count = undefined;
   expect(await read()).toEqual({ activeNodes: null });
   count = "5";
-  responseDeployment = "other";
+  responseStatus = 502;
   expect(await read()).toEqual({ activeNodes: null });
   expect(await monitoringCommands["deployed.monitoring-active-nodes"].run(ctx, { range: "hour" })).toEqual({
     activeNodes: null,
   });
 });
 
-test("deployment counts use the selected reader and distinguish an absent count from zero", async () => {
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), projectId: "project", params: {} });
-  const deployment = { id: "production", managerOrigin: "https://cloud.example.test/accounts" };
-  ctx.workspaces.getDefault = async () => ({ id: "local", executionKind: "local", rootPath: "/project" });
-  ctx.account.deployment = async () => ({
-    deploymentOrigin: "https://cloud.example.test",
-    managerOrigin: deployment.managerOrigin,
-    activeManagerOrigin: null,
-  });
-  let monitoringDeployment = deployment.id;
-  ctx.settings.all = async () => ({ relayMonitoringDeployment: monitoringDeployment });
+test("deployment counts use signed-in Cloud monitoring and distinguish an absent count from zero", async () => {
+  const { ctx, health, address } = fixture();
   let samples = [
     { metric: { __name__: "pstdio_manager_user_accounts" }, value: [1, "0"] },
     { metric: { __name__: "pstdio_psx_available_extensions" }, value: [1, "12"] },
   ];
-  ctx.connections.request = async <T>(_id: string, input: Parameters<ExtensionConnectionsApi["request"]>[1]) => {
-    if (input.path !== "/health") {
-      const url = new URL(input.path, "https://metrics.example.test");
-      expect(url.pathname).toBe("/prometheus/api/v1/query");
-      expect(url.searchParams.get("query")).toContain('environment="prod"');
-      expect(input.headers?.["x-pstdio-monitoring-deployment"]).toBe(deployment.id);
-    }
-    return {
-      status: 200,
-      headers: {
-        "x-pstdio-monitoring-deployment": deployment.id,
-        "x-pstdio-monitoring-manager-origin": deployment.managerOrigin,
-      },
-      body: (input.path === "/health"
-        ? { status: "ok", schemaVersion: 1, environment: "prod", deployment }
-        : { status: "success", data: { result: samples } }) as T,
-    };
+  ctx.account.workspaceRequest = async ({ path }) => {
+    const url = address(path);
+    if (url.pathname === "/health") return { status: 200, body: health() };
+    expect(url.pathname).toBe("/metrics");
+    expect(url.searchParams.get("view")).toBe("counts");
+    return { status: 200, body: { status: "success", data: { result: samples } } };
   };
   const read = () => monitoringCommands["deployed.monitoring-counts"].run(ctx, {});
   expect(await read()).toEqual({ extensions: 12, accounts: 0 });
   samples = samples.slice(1);
   expect(await read()).toEqual({ extensions: 12, accounts: null });
-  monitoringDeployment = "other";
+  ctx.account.workspaceRequest = async () => ({ status: 403 });
   expect(await read()).toEqual({ extensions: null, accounts: null });
 });

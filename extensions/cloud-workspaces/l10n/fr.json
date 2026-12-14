@@ -8,8 +8,6 @@
   "cloud-workspaces.device-online": "En ligne",
   "cloud-workspaces.device-offline": "Hors ligne",
   "cloud-workspaces.relay-monitoring": "Surveillance du relais",
-  "cloud-workspaces.relay-deployment-id": "Identifiant du déploiement de surveillance du relais",
-  "cloud-workspaces.relay-deployment-id-description": "Identifiant fourni avec votre clé de lecture de la surveillance du relais.",
   "cloud-workspaces.read": "Lire les espaces de travail cloud",
   "cloud-workspaces.open": "Ouvrir les espaces de travail cloud",
   "cloud-workspaces.refresh": "Actualiser",
