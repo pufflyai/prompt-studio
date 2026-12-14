@@ -31,7 +31,8 @@ export const createPublishedToolActivation = (input: {
     selected: Selected,
     policy: Parameters<typeof publicationRemovalPlans>[3],
   ) => {
-    if (key !== applied) return true;
+    // Required packages are excluded from the ordinary catalog. Revalidate their local bytes on catch-up.
+    if (key !== applied || policy.some(({ required }) => required)) return true;
     if (selected.length) {
       const installed = await deps.extensionService.listProjectExtensionInstances(projectId);
       for (const { recordId } of selected) {

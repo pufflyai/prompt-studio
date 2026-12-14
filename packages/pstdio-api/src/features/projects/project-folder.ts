@@ -21,7 +21,7 @@ import {
 } from "../workspaces/workspace-provider-service";
 import type { ProjectsRouteDeps } from "./deps";
 import { restoreProjectArtifacts } from "./project-artifacts";
-import { retryProjectExtensions, setupProjectExtensions } from "./project-extension-setup";
+import { publishedChoices, retryProjectExtensions, setupProjectExtensions } from "./project-extension-setup";
 
 const creations = new Map<string, Promise<unknown>>();
 export const withFolderCreation = async <T>(path: string | null, create: () => Promise<T>) => {
@@ -100,14 +100,24 @@ const configureProjectTools = async (
   const defaults = await traceSetupPhase("project.defaults", context, () =>
     resolveDefaultExtensionsConfig(process.env),
   );
-  const installed = await traceSetupPhase("project.repo_extensions", context, () =>
+  const defaultsByName = new Map<string, string>();
+  await traceSetupPhase("project.repo_extensions", context, () =>
     installRepoDefaultExtensions({
       defaultExtensions: defaults.defaultExtensions,
       repoPath: rootPath,
       releaseRef: deps.extensionUpgradeService?.releaseRef,
-      registerInstalledSources: (installed) => registerInstalledExtensionSources(deps.extensionService, installed),
+      registerInstalledSources: async (installed) => {
+        await registerInstalledExtensionSources(deps.extensionService, installed);
+        for (const source of installed) defaultsByName.set(source.installName, source.metadata.id);
+      },
     }),
   );
+  // Repo defaults are installed after the user defaults. Respect shared choices before importing either copy.
+  const restricted = options.restored || options.backgroundTools;
+  if (restricted && defaultsByName.size) {
+    const choices = await publishedChoices(deps, projectId, [...defaultsByName.values()]);
+    for (const [name, id] of defaultsByName) if (choices.has(id)) defaultsByName.delete(name);
+  }
   await traceSetupPhase("project.repo_sync", context, () =>
     syncRepoExtensionsForProject({
       extensionService: deps.extensionService,
@@ -115,7 +125,7 @@ const configureProjectTools = async (
       projectId,
       repoPath: rootPath,
       // Only defaults this host just installed are trusted in a restored folder.
-      enable: options.restored || options.backgroundTools ? (name) => installed.materialized.includes(name) : undefined,
+      enable: restricted ? (name) => defaultsByName.has(name) : undefined,
     }),
   );
   if (

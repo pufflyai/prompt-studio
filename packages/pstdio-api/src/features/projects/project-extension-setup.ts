@@ -134,11 +134,10 @@ export const prepareDefaultProjectExtensions = async (deps: ProjectsRouteDeps) =
 };
 
 // Read selectors individually after discovery. A removed tool has a tombstone that list() omits.
-const publishedChoices = async (deps: ProjectsRouteDeps, projectId: string) => {
+export const publishedChoices = async (deps: ProjectsRouteDeps, projectId: string, ids: string[]) => {
   const catalog = await openPublishedCatalog(deps, projectId);
   const preserved = new Set<string>();
-  for (const { installedSource } of await deps.extensionService.listProjectExtensionInstances(projectId)) {
-    const id = installedSource.extension_id;
+  for (const id of new Set(ids)) {
     const selection = await catalog.records.read(id);
     if (selection.exists || selection.deleted) preserved.add(id);
   }
@@ -167,7 +166,9 @@ export const setupProjectExtensions = async (
   );
   await traceSetupPhase("project.extension_enable", { project_id: projectId }, async () => {
     if (preservePublished) {
-      for (const id of await publishedChoices(deps, projectId)) preservedExtensionIds.add(id);
+      const instances = await deps.extensionService.listProjectExtensionInstances(projectId);
+      const ids = instances.map(({ installedSource }) => installedSource.extension_id);
+      for (const id of await publishedChoices(deps, projectId, ids)) preservedExtensionIds.add(id);
     }
     await enableDefaultProjectExtensions(deps, projectId, preservedExtensionIds);
   });

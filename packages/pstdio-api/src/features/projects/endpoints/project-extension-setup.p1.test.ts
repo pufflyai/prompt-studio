@@ -160,6 +160,8 @@ test("interrupted Cloud defaults resume without blocking workspace maintenance",
 
 test.each([
   "disabled",
+  "repo disabled",
+  "repo removed",
   "removed",
   "deleted",
   "retry",
@@ -169,13 +171,17 @@ test.each([
   const { id } = await deps.projectService.create({ name: "Published choice" });
   await deps.workspaceService.ensureDefault({ project_id: id, name: "Project folder" });
   const fixture = await extension("shared-fixture");
+  if (choice.startsWith("repo ")) {
+    const path = join(fixture.source, "package.json");
+    await writeFile(path, JSON.stringify({ ...JSON.parse(await readFile(path, "utf8")), pstdio: { scope: "repo" } }));
+  }
   process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([fixture]);
   const { records } = await deps.extensionStorageService.open({ owner: publishedOwner(id) });
   await records.commit({
     operationId: "published-disabled",
     edits: [{ recordId: "example.shared-fixture", replace: { revision: "a".repeat(64), enabled: false } }],
   });
-  if (choice !== "disabled") {
+  if (!choice.endsWith("disabled")) {
     const removal =
       choice === "deleted"
         ? { deleted: true as const }
