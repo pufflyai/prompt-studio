@@ -144,11 +144,16 @@ interface Props {
 export function DecisionDemo({ rules, audit }: Props) {
   const [items, save] = useState<Decision[]>(examples);
   const [detail, show] = useState<Rule | "tabs">();
-  const [error, warn] = useState("");
   const title = detail === "tabs" ? "Tab overflow preview" : detail?.title;
   return (
     <>
-      {error && <AlertMessage status="error" title={error} onClose={() => warn("")} />}
+      {items
+        .filter((i) => i.pendingDiscard)
+        .map((i) => (
+          <AlertMessage key={i.id} status="info" title="Pending changes">
+            {i.pendingDiscard?.type === "discard" ? "Discard" : "Discard alternative for"} {i.idea}
+          </AlertMessage>
+        ))}
       <DecisionBoard
         demo
         rules={rules}
@@ -170,13 +175,12 @@ export function DecisionDemo({ rules, audit }: Props) {
           return next;
         }}
         change={async (item, change) => {
-          try {
-            const next = advance(item, change);
-            save(items.map((row) => (row.id === item.id ? next : row)));
-          } catch (e) {
-            warn(String(e));
-            throw e;
-          }
+          const type = change.type;
+          const next: Decision =
+            type === "discard" || type === "discard-alternative"
+              ? { ...item, pendingDiscard: { type, at: new Date().toISOString() } }
+              : advance(item, change);
+          save(items.map((row) => (row.id === item.id ? next : row)));
         }}
       />
       <Dialog.Root

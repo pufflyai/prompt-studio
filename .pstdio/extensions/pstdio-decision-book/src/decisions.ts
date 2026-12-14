@@ -73,6 +73,7 @@ export interface Decision {
   description?: string;
   createdAt?: string;
   serial?: number;
+  pendingDiscard?: { type: "discard" | "discard-alternative"; at: string };
   canonical?: Pick<Rule, "chapter" | "status" | "governing"> & {
     domain: string;
     group: "Core" | "Extensions";
@@ -172,6 +173,8 @@ export const advance = (item: Decision, input: Change): Decision => {
   const action = changeSchema.parse(input);
   const stage = nextStage(item, action);
   const next: Decision = { ...item, stage, history: [...item.history, { ...action, at: new Date().toISOString() }] };
+  // Pending requests apply only to the exact version the reviewer confirmed.
+  delete next.pendingDiscard;
   switch (action.type) {
     case "discard-alternative":
       return withoutAlternative(next, item);
@@ -240,20 +243,21 @@ function linkEvent(
 function linkedHistory(item: Decision, ref: string) {
   const rows: Precedent[] = [];
   let current: Precedent | undefined;
+  let previous = "propose";
   for (const [index, event] of item.history.entries()) {
-    if (event.type === "reopen") {
-      if (current) current.state = "reopened";
-      current = undefined;
-      continue;
-    }
     if (event.type === "propose" || event.type === "audit") {
       current = linkEvent(event, item.id, ref, index + 1);
       if (!current) continue;
       rows.push(current);
     }
-    if (!current || event.type === "discard-alternative" || event.type === "priority" || event.type === "keep")
+    if (!current || ["discard-alternative", "priority", "keep"].includes(event.type)) continue;
+    if (event.type === "reopen") {
+      current.state = "reopened";
+      current = undefined;
       continue;
-    current.state = event.type === "restore" ? "propose" : event.type;
+    }
+    if (["discard", "retire", "reject"].includes(event.type)) previous = current.state;
+    current.state = event.type === "restore" ? previous : event.type;
     if (event.feedback) current.correction = [current.correction, event.feedback].filter(Boolean).join("\n");
   }
   return rows;

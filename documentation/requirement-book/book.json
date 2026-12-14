@@ -3055,7 +3055,7 @@
       "chapter": 23,
       "title": "Author changes in chat",
       "level": 2,
-      "statement": "Use chat for authoring and editing, including moving rules. Revisit decisions and Suggest an idea sit at the right of the book tabs. A chat draft for an existing entry identifies its workspace and record. Idea and Revisit footers keep Discard and an icon button for chat visible. Only Revisit offers Skip. Discard actions use destructive button styles. Reviewers can accept ideas and verify evidence in the detail view. Explicit discard clears a saved draft and permits a new draft with the same identity.",
+      "statement": "Use chat for authoring and editing, including moving rules. Revisit decisions and Suggest an idea sit at the right of the book tabs. A chat draft for an existing entry identifies its workspace and record. Idea and Revisit footers keep Discard and an icon button for chat visible. Only Revisit offers Skip. Discard actions use destructive button styles and ask for confirmation. Confirming adds an entry or alternative removal to Pending changes. The entry stays unchanged until application. Reviewers can accept ideas and verify evidence in the detail view. Explicit discard clears a saved draft and permits a new draft with the same identity.",
       "rationale": "",
       "status": "accepted",
       "section": "Behavior",

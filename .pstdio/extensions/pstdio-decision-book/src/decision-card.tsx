@@ -1,4 +1,4 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, Dialog, HStack, Portal, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage, ScrollArea } from "@pstdio/ui";
 import { MarkdownPreview } from "@pstdio/ui/rich-text";
 import { ArrowUpRight, ClipboardCheck } from "lucide-react";
@@ -131,9 +131,7 @@ export function DecisionCard(props: Props) {
     }
   };
 
-  const discard = chat
-    ? () => chat(item, "Discard the alternative and retain the current choice.")
-    : () => change(item, { type: "discard-alternative" });
+  const [discard, confirm] = useState<"discard" | "discard-alternative">();
   const switchTo = chat
     ? () =>
         chat(
@@ -167,7 +165,7 @@ export function DecisionCard(props: Props) {
             rationale={p?.rationale ?? audit?.rationale}
             alternative={currentAlternative(item)}
             busy={busy}
-            {...(stage !== "discarded" && { discard, switchTo })}
+            {...(stage !== "discarded" && { discard: () => confirm("discard-alternative"), switchTo })}
           />
           {rule && <BookAcceptance conditions={rule.acceptance} />}
           {(evidence || audit) && (
@@ -182,7 +180,54 @@ export function DecisionCard(props: Props) {
         </Stack>
       </ScrollArea>
       {error && <AlertMessage status="error" title={error} onClose={() => warn("")} />}
-      <ReviewFooter {...props} busy={busy} preview={preview} check={check} />
+      <ReviewFooter {...props} discard={() => confirm("discard")} busy={busy} preview={preview} check={check} />
+      <Dialog.Root
+        role="alertdialog"
+        size="sm"
+        scrollBehavior="inside"
+        placement="center"
+        open={!!discard}
+        onOpenChange={({ open }) => {
+          if (!open) confirm(undefined);
+        }}
+      >
+        <Portal>
+          <Dialog.Backdrop />
+          <Dialog.Positioner>
+            <Dialog.Content overflowWrap="anywhere">
+              <Dialog.Header>
+                <Dialog.Title>
+                  {discard === "discard-alternative" ? "Discard alternative" : `Discard ${decisionId(item)}`}?
+                </Dialog.Title>
+              </Dialog.Header>
+              <Dialog.Body>
+                <Text fontWeight="medium" mb="sm">
+                  {titleOf(item)}
+                </Text>
+                <Dialog.Description>
+                  Add this removal to Pending changes? The entry stays unchanged until the request is applied.
+                </Dialog.Description>
+              </Dialog.Body>
+              <Dialog.Footer>
+                <Button size="sm" variant="outline" onClick={() => confirm(undefined)}>
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() => {
+                    if (discard) void change(item, { type: discard });
+                    confirm(undefined);
+                  }}
+                >
+                  Add to pending changes
+                </Button>
+              </Dialog.Footer>
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
     </Stack>
   );
 }

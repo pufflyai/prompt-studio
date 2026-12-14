@@ -7,6 +7,7 @@ import {
   type Change,
   capture,
   changeSchema,
+  currentAlternative,
   type Decision,
   normalizeDecision,
   type Proposal,
@@ -14,9 +15,18 @@ import {
   ruleRefs,
   tabCanvas,
 } from "./decisions";
-import { type Book, findRule } from "./model";
+import { type Book, findRule, removalOperations } from "./model";
 import { requireBook } from "./read";
-import { announce, commitEdits, digest, listRecords, readRecord, recordEdit, saveRecord } from "./records";
+import {
+  type Amendment,
+  announce,
+  commitEdits,
+  digest,
+  listRecords,
+  readRecord,
+  recordEdit,
+  saveRecord,
+} from "./records";
 import { readRepository, readWorkingText } from "./repository";
 
 interface CanvasBuild {
@@ -106,7 +116,71 @@ async function saveResolution(
   ]);
   await commitEdits(ctx.storage, edits);
 }
+async function stageLocalDiscard(
+  ctx: ExtensionContextBase,
+  input: Parameters<typeof load>[1],
+  type: "discard" | "discard-alternative",
+) {
+  const { item, revision } = await load(ctx, input);
+  if (item.pendingDiscard?.type === type) return;
+  if (item.pendingDiscard) throw new Error("Review the pending discard for this entry first.");
+  if (item.stage === "discarded" || (type === "discard-alternative" && !currentAlternative(item)))
+    throw new Error("This entry changed.");
+  await saveRecord(
+    ctx.storage,
+    "decision",
+    { ...item, pendingDiscard: { type, at: new Date().toISOString() } },
+    revision,
+  );
+}
+function hasRemoval(pending: Amendment[], id: string, alternative: boolean) {
+  return pending
+    .flatMap((a) => a.operations)
+    .some(
+      (op) =>
+        op.before?.ref === id &&
+        (op.type === "REMOVE" || (alternative && op.before.alternative && !op.after?.alternative)),
+    );
+}
 export const decisionCommands = {
+  "decisions.stage-discard": defineCommand({
+    id: "decisions.stage-discard",
+    title: l10n("book.stageDiscard", "Propose discarding an entry or alternative"),
+    mutating: true,
+    params: {
+      ...identify,
+      bookDigest: params.text({ required: true }),
+      alternative: params.boolean({ required: true }),
+    },
+    async run(ctx, input) {
+      const snapshot = await readRepository(ctx);
+      const { id, workspaceId, alternative } = input;
+      if (workspaceId !== snapshot.workspaceId || input.bookDigest !== snapshot.digest)
+        throw new Error("The book changed. Refresh before discarding.");
+      const book = requireBook(snapshot.book);
+      const before = findRule(book.rules, id);
+      const type = alternative ? "discard-alternative" : "discard";
+      if (!before) {
+        await stageLocalDiscard(ctx, input, type);
+      } else {
+        if (alternative && !before.alternative) throw new Error("No alternative to discard.");
+        const existing = await listRecords<Amendment>(ctx.storage, "suggestion");
+        const pending = existing.filter((a) => a.workspaceId === workspaceId && !a.appliedRevision);
+        if (hasRemoval(pending, id, alternative)) return;
+        const { alternative: removed, ...after } = before;
+        const amendment = prepareAmendment(book, snapshot, {
+          id: digest([workspaceId, id, type, snapshot.digest, pending.map((a) => a.id).sort()]),
+          title: alternative ? `Discard alternative for ${id}` : `Remove ${id} · ${before.title}`,
+          reason: alternative
+            ? `Remove “${removed}” and retain the current choice.`
+            : "Remove the entry and update incoming references.",
+          operations: alternative ? [{ type: "AMEND", before, after }] : removalOperations(book, before),
+        });
+        await saveRecord(ctx.storage, "suggestion", amendment);
+      }
+      await announce(ctx, workspaceId);
+    },
+  }),
   "decisions.capture": defineCommand({
     id: "decisions.capture",
     title: l10n("book.capture", "Capture an idea"),

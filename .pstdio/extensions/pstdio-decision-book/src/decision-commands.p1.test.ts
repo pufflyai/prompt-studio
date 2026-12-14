@@ -14,46 +14,53 @@ import { bookFixture } from "./model.fixture";
 import { readBook } from "./read";
 import { requestChanges } from "./request-changes";
 
+async function fixture(root: string, build: () => unknown) {
+  const run = async (input: { command: string[]; cwd?: string }) => {
+    const result = Bun.spawnSync(input.command, { cwd: input.cwd ?? root });
+    return { stdout: result.stdout.toString(), stderr: result.stderr.toString(), exitCode: result.exitCode };
+  };
+  const workspace = {
+    id: "local",
+    rootPath: root,
+    providerState: "ready",
+    executionKind: "local",
+    capabilities: { files: "write" },
+  };
+
+  const [ctx] = makeCommandArgs({
+    storage: createMemoryStorage(),
+    params: {},
+    overrides: {
+      invocation: { source: "dashboard" },
+      commands: { execute: async () => ({ ok: true, value: build() }) } as never,
+      process: { run },
+      workspaces: {
+        get: async () => workspace,
+        getDefault: async () => workspace,
+        list: async () => [workspace],
+      } as never,
+    },
+  });
+  const book = bookFixture();
+  book.rules[1].related.push(book.rules[0].ref);
+  await mkdir(join(root, "documentation/requirement-book"), { recursive: true });
+  await writeFile(join(root, BOOK_PATH), serializeBook(book));
+  await writeFile(join(root, "view.canvas.tsx"), "export const Example = () => 'First'");
+  for (const args of [
+    ["init", "-b", "main"],
+    ["add", "."],
+    ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Book"],
+  ]) {
+    expect((await run({ command: ["git", ...args] })).exitCode).toBe(0);
+  }
+  return { ctx, book, workspace };
+}
+
 test("visual review binds the workspace, preview and decision version without editing the rule", async () => {
   const root = await mkdtemp(join(tmpdir(), "decision-book-"));
   try {
-    const run = async (input: { command: string[]; cwd?: string }) => {
-      const result = Bun.spawnSync(input.command, { cwd: input.cwd ?? root });
-      return { stdout: result.stdout.toString(), stderr: result.stderr.toString(), exitCode: result.exitCode };
-    };
-    const workspace = {
-      id: "local",
-      rootPath: root,
-      providerState: "ready",
-      executionKind: "local",
-      capabilities: { files: "write" },
-    };
     let built: unknown = { status: "missing" };
-    const [ctx] = makeCommandArgs({
-      storage: createMemoryStorage(),
-      params: {},
-      overrides: {
-        invocation: { source: "dashboard" },
-        commands: { execute: async () => ({ ok: true, value: built }) } as never,
-        process: { run },
-        workspaces: {
-          get: async () => workspace,
-          getDefault: async () => workspace,
-          list: async () => [workspace],
-        } as never,
-      },
-    });
-    const book = bookFixture();
-    await mkdir(join(root, "documentation/requirement-book"), { recursive: true });
-    await writeFile(join(root, BOOK_PATH), serializeBook(book));
-    await writeFile(join(root, "view.canvas.tsx"), "export const Example = () => 'First'");
-    for (const args of [
-      ["init", "-b", "main"],
-      ["add", "."],
-      ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Book"],
-    ]) {
-      expect((await run({ command: ["git", ...args] })).exitCode).toBe(0);
-    }
+    const { ctx, book, workspace } = await fixture(root, () => built);
     const proposal = {
       ...tabProposal,
       ref: book.rules[0].ref,
@@ -208,6 +215,26 @@ test("visual review binds the workspace, preview and decision version without ed
     const movedPreview = await commands["decisions.preview"].run(ctx, { ...key, id: moved.id });
     expect(movedPreview.path).toBe("moved/sub/view.canvas.tsx");
     expect(movedPreview.resourceId).toBe("original/view.canvas.tsx");
+    const stage = (id: string, version = 0, alternative = false, bookDigest = current.bookDigest) =>
+      commands["decisions.stage-discard"].run(ctx, { id, workspaceId: "local", version, alternative, bookDigest });
+    await expect(stage(book.rules[0].ref, 0, false, "stale")).rejects.toThrow("changed");
+    await stage(book.rules[0].ref);
+    await stage(book.rules[0].ref);
+    await stage(second.id);
+    await stage(moved.id, 1, true);
+    const pending = await readBook(ctx);
+    const removals = pending.amendments.filter((a) => a.operations.some((op) => op.type === "REMOVE"));
+    expect(removals).toHaveLength(1);
+    expect(removals[0].operations[1].after?.related).toEqual([]);
+    expect(pending.rules).toEqual(book.rules);
+    expect(pending.discards).toHaveLength(2);
+    expect(pending.decisions.find((i) => i.id === second.id)?.stage).toBe("idea");
+    expect(pending.decisions.find((i) => i.id === moved.id)?.proposal?.alternative).toBe(proposal.alternative);
+    await request([...removals, ...pending.discards]);
+    expect(JSON.stringify(calls[2])).toContain("discard-alternative");
+    await commands["decisions.change"].run(ctx, { ...key, id: second.id, version: 0, change: { type: "discard" } });
+    expect((await readBook(ctx)).discards).toHaveLength(1);
+    await expect(request(pending.discards)).rejects.toThrow("current");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

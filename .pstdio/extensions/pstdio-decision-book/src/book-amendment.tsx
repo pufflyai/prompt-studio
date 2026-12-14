@@ -7,7 +7,7 @@ import type { BookClient } from "./client";
 import type { BookData } from "./read";
 import type { useAuthoring } from "./use-authoring";
 
-type Amendment = BookData["amendments"][number];
+type Amendment = BookData["amendments" | "discards"][number];
 interface Props {
   data: BookData;
   state: ReturnType<typeof useAuthoring>;
@@ -61,7 +61,7 @@ function Comparison({ item, data, state }: Omit<Props, "client"> & { item: Amend
 }
 export function PendingChanges({ data, state, client }: Props) {
   const [selected, set] = useState(new Map<string, string>());
-  const pending = data.amendments
+  const pending = [...data.amendments, ...data.discards]
     .filter((item) => !item.appliedRevision)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const checked = (item: Amendment) => selected.get(item.id) === item.digest;
@@ -122,6 +122,7 @@ export function PendingChanges({ data, state, client }: Props) {
               <Checkbox.Label overflowWrap="anywhere">{item.title}</Checkbox.Label>
             </Checkbox.Root>
             {item.issues.length > 0 && <Badge colorPalette="orange">Reconciliation required</Badge>}
+            {"local" in item && <Badge>Workspace</Badge>}
             {item.operations.map((op) => (
               <Badge key={op.after?.ref ?? op.before?.ref}>
                 {op.type} {op.after?.ref ?? op.before?.ref}

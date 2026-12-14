@@ -1,8 +1,8 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import type { Report } from "./conflicts";
-import { canonicalDecisions, numberExisting } from "./decision-list";
-import type { Decision } from "./decisions";
-import type { Amendment, Draft } from "./records";
+import { canonicalDecisions, decisionId, descriptionOf, numberExisting, titleOf } from "./decision-list";
+import { currentAlternative, type Decision } from "./decisions";
+import { type Amendment, type Draft, digest } from "./records";
 import { readRepository } from "./repository";
 
 export const readRecordGroups = async (ctx: ExtensionContextBase) => {
@@ -38,3 +38,26 @@ export const readIndex = async (ctx: ExtensionContextBase) => {
     ],
   };
 };
+
+export function pendingDiscard(item: Decision) {
+  const pending = item.pendingDiscard;
+  if (!pending) return [];
+  const local = { id: item.id, version: item.history.length, change: { type: pending.type } };
+  const label = pending.type === "discard" ? "Discard" : "Discard alternative for";
+  return [
+    {
+      id: `discard-${item.id}`,
+      digest: digest([local, pending.at]),
+      local,
+      updatedAt: pending.at,
+      title: `${label} ${decisionId(item)} · ${titleOf(item)}`,
+      reason:
+        pending.type === "discard"
+          ? `Archive this entry and retain its history. ${descriptionOf(item) ?? ""}`
+          : `Remove “${currentAlternative(item)}” and retain the current choice.`,
+      operations: [],
+      issues: [],
+      appliedRevision: null,
+    },
+  ];
+}

@@ -145,7 +145,9 @@ test("discard hides drafts and proposals, retaining the original identity, stage
     expect(restored.history.map((e) => e.type)).toEqual([...row.history.map((e) => e.type), "discard", "restore"]);
   }
   const approved = advance(proposal, { type: "approve", preview: "v1", replace: true });
-  expect(advance(advance(approved, { type: "discard" }), { type: "restore" }).stage).toBe("accepted");
+  const restored = advance(advance(approved, { type: "discard" }), { type: "restore" });
+  expect(restored.stage).toBe("accepted");
+  expect(precedents([restored], tabProposal.ref)).toEqual(precedents([approved], tabProposal.ref));
   expect(() => advance(idea, { type: "restore" })).toThrow();
 });
 

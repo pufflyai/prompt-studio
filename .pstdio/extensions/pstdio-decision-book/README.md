@@ -28,14 +28,15 @@ Open **Decision Book → Ideas** to start. The dashboard saves decisions per wor
 ### Try a review
 
 1. Choose **Suggest an idea** and describe a proposal to replace a clause. Ask the agent to link the rule and quote the exact clause. Visual proposals require a repository-relative `*.canvas.tsx` design. Enable UI Canvas and run `bun x pstdio-canvas watch` from the repository root to inspect it.
-2. Look for an orange fork in **Ideas**. Open the idea and follow the rule link under **References**. Use **Discard** to close the idea or **Accept** to record a decision. Inspect any linked Canvas before confirming. Accepting a competing proposal also stages a rule amendment.
+2. Look for an orange fork in **Ideas**. Open the idea and follow the rule link under **References**. Use **Discard** to propose removal or **Accept** to record a decision. Inspect any linked Canvas before confirming. Accepting a competing proposal also stages a rule amendment.
 3. In **Pending changes**, choose **Compare** to inspect the proposed changes. Select the proposals to apply and choose **Request change**. This starts one agent session for the selection. Reconcile stale content before application. The accepted rule stays in force until the change is merged.
 
 ### Manage ideas and decisions
 
 - Use **Revisit decisions** to review accepted entries. Discard, Skip and the chat icon stay in the footer. Skip leaves history untouched. The chat icon opens an unsent discussion.
-- **Discard** hides a workspace entry. Choose **Restore** on the entry or find it under **Ideas → Filter → Status → Discarded**. Restoration preserves its identity, history and prior acceptance. Accepting or discarding a versioned entry opens a chat draft for a reviewed rule change.
-- **Discard alternative** and **Switch to this idea** prepare chat drafts.
+- **Discard** and **Discard alternative** open a confirmation. Confirm to add the proposal to **Pending changes**. The entry stays unchanged until the proposal is applied. A rule removal includes updates to incoming references. A workspace discard applies to the version you reviewed. Changing that entry invalidates its pending request.
+- Applied workspace discards retain history. Restore the entry under **Ideas → Filter → Status → Discarded** to recover its prior acceptance.
+- Accepting a versioned proposal and choosing **Switch to this idea** prepare chat drafts.
 - Use **Display** to regroup decisions by domain or date. An accepted IDEA-094 becomes D-094. Open a decision to verify submitted evidence or request a fix. Evidence is part of the decision’s history. If the Canvas changed, choose **Reopen for design review** to return it to Ideas.
 - Visual approval and verification require the default project workspace and a successful Canvas build with a matching ID and at least one frame. The review digest covers the built preview revision, linked file and the two local implementation files for the tabs example.
 - **Conflicts** shows implementation mismatches and disagreements between accepted decisions. A proposal that challenges a rule stays in Ideas until accepted. An accepted disagreement appears while the original clause remains in force. A requested implementation fix remains until successful verification or withdrawal.

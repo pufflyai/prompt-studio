@@ -1,7 +1,7 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { canonicalDecisions, decisionId } from "./decision-list";
 import { type Book, operationIssues } from "./model";
-import { readRecordGroups } from "./read-index";
+import { pendingDiscard, readRecordGroups } from "./read-index";
 import { amendmentDigest } from "./records";
 import { readRepository } from "./repository";
 
@@ -54,6 +54,10 @@ export const readBook = async (
     reports:
       snapshot.revision === "accepted" ? [] : records.reports.filter((r) => r.workspaceId === snapshot.workspaceId),
     amendments,
+    discards:
+      snapshot.revision === "accepted"
+        ? []
+        : records.decisions.filter((i) => i.workspaceId === snapshot.workspaceId).flatMap(pendingDiscard),
     drafts: drafts.filter((item) => item.workspaceId === snapshot.workspaceId),
   };
 };

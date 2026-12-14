@@ -73,13 +73,8 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
       key={JSON.stringify([workspaceId, view, record?.id])}
       view={view}
       record={record}
-      navigate={(next, row, reviewAmendment, replace) =>
+      navigate={(row, reviewAmendment, replace) =>
         state.run(async () => {
-          if (!row) {
-            await openTab(next.toLowerCase());
-            if (record) await client.placement.close();
-            return;
-          }
           const kind = decisionKind(row);
           const label = decisionLabel(row);
           if (!state.source || (!replace && state.source.id !== row.id)) {
@@ -101,7 +96,19 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
       capture={(idea, proposal, audit, description) =>
         save(() => client.commands["decisions.capture"]({ workspaceId, idea, proposal, audit, description }))
       }
-      change={(item, change) => save(() => client.commands["decisions.change"]({ ...identify(item), change }))}
+      change={async (item, change) => {
+        if (change.type !== "discard" && change.type !== "discard-alternative")
+          return save(() => client.commands["decisions.change"]({ ...identify(item), change }));
+        await state.request(async () => {
+          await client.commands["decisions.stage-discard"]({
+            ...identify(item),
+            bookDigest: data.bookDigest,
+            alternative: change.type === "discard-alternative",
+          });
+          await openTab("pending");
+          await state.closeDialog();
+        });
+      }}
       inspect={async (item) => {
         const result = await client.commands["decisions.preview"](identify(item));
         await client.navigation.open({

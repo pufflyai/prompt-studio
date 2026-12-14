@@ -17,7 +17,7 @@ interface BoardProps extends DecisionActions {
   revisit?: boolean;
   view?: DecisionView;
   record?: Decision;
-  navigate?: (view: DecisionView, row?: Decision, reviewAmendment?: boolean, replace?: boolean) => void;
+  navigate?: (row: Decision, reviewAmendment?: boolean, replace?: boolean) => void;
   initialAudit?: Audit[];
   reports?: Report[];
   capture: (idea: string, proposal?: Proposal, audit?: Verdict, description?: string) => Promise<Decision>;
@@ -61,9 +61,8 @@ export function DecisionBoard(props: BoardProps) {
     warn("");
   };
   const show = (row: Decision, replace = false, amendment = false) => {
-    const target = decisionKind(row) === "idea" ? "Ideas" : "Decisions";
-    if (props.navigate) return props.navigate(target, row, amendment, replace);
-    open(target);
+    if (props.navigate) return props.navigate(row, amendment, replace);
+    open(decisionKind(row) === "idea" ? "Ideas" : "Decisions");
     select(row.id);
   };
   const crumbs = crumb(item, ticket);
@@ -97,7 +96,7 @@ export function DecisionBoard(props: BoardProps) {
       )}
       {item && (
         <DecisionCard
-          key={cardKey(item)}
+          key={`${cardKey(item)}:${props.snapshotKey}`}
           {...props}
           item={item}
           conflicts={conflicts.get(item.id) ?? []}

@@ -5,9 +5,9 @@ import { useState } from "react";
 import type { Props } from "./decision-card";
 import { pendingEvidence } from "./decisions";
 
-export function ReviewFooter(props: Props & { preview: string; check: () => Promise<boolean> }) {
-  const { item, skip, chat, change, busy, preview, check, count } = props;
-  const [confirm, set] = useState<"accept" | "verify" | "reopen" | "discard">();
+export function ReviewFooter(props: Props & { discard: () => void; preview: string; check: () => Promise<boolean> }) {
+  const { item, discard, skip, chat, change, busy, preview, check, count } = props;
+  const [confirm, set] = useState<"accept" | "verify" | "reopen">();
   const idea = item.stage === "idea";
   const evidence = pendingEvidence(item);
   const p = item.proposal;
@@ -18,7 +18,7 @@ export function ReviewFooter(props: Props & { preview: string; check: () => Prom
     else await change(item, { type: idea ? "approve" : "verify" });
   };
   const submit = () => {
-    if (confirm === "discard" || confirm === "reopen") return change(item, { type: confirm });
+    if (confirm === "reopen") return change(item, { type: confirm });
     if (confirm === "verify") return change(item, { type: "verify", preview: preview || undefined });
     return change(item, {
       type: "approve",
@@ -27,19 +27,10 @@ export function ReviewFooter(props: Props & { preview: string; check: () => Prom
       draftAmendment: !!p?.conflict,
     });
   };
-  const discard = () => {
-    if (item.canonical)
-      return chat?.(
-        item,
-        "Propose discarding this entry. Stage a removal with incoming reference updates and leave the working book unchanged.",
-      );
-    set("discard");
-  };
   const labels = {
     accept: "Confirm acceptance",
     verify: "Confirm verification",
     reopen: "Reopen as idea",
-    discard: "Discard",
   };
   const messages = {
     accept: p?.conflict
@@ -47,7 +38,6 @@ export function ReviewFooter(props: Props & { preview: string; check: () => Prom
       : "Accept this idea after reviewing its Canvas?",
     verify: "Does the implementation match the reviewed design?",
     reopen: "Withdraw acceptance and keep the review history?",
-    discard: "Discard this entry and retain its history?",
   };
   const archived = item.stage === "discarded";
   return (
@@ -69,7 +59,7 @@ export function ReviewFooter(props: Props & { preview: string; check: () => Prom
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => set(undefined)}>
             Cancel
           </Button>
-          <Button size="sm" variant={confirm === "discard" ? "destructive" : "solid"} disabled={busy} onClick={submit}>
+          <Button size="sm" disabled={busy} onClick={submit}>
             {labels[confirm]}
           </Button>
         </>
