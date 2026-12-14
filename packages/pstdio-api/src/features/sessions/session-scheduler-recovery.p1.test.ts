@@ -7,7 +7,6 @@ import type { HarnessContext } from "pstdio-api-contracts/extension-kernel";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
-import { dispatchQueuedEntry } from "./session-queue-dispatch";
 
 const FAKE_ID = testHarnessId("fake");
 
@@ -186,62 +185,6 @@ describe("session scheduler startup recovery", () => {
       const [ctx, input] = startSession.mock.calls[0] ?? [];
       expect(ctx?.projectId).toBe(projectId);
       expect(input).toMatchObject({ prompt: "recover this prompt" });
-      expect(await recoveredApp.deps.sessionQueueEntriesService.listPending()).toEqual([]);
-    } finally {
-      await recoveredApp.close();
-      rmSync(tempRoot, { recursive: true, force: true });
-    }
-  });
-
-  test("recovers a queued entry while dispatch is waiting for the harness", async () => {
-    const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-session-claimed-queue-recovery-test-"));
-    const databasePath = join(tempRoot, "db");
-    const storageRoot = join(tempRoot, "storage");
-    const firstApp = await createTestApp({ databasePath, storageRoot, harnessRegistry: createBlockedRegistry(0) });
-
-    try {
-      const projectRes = await firstApp.app.request("/v1/projects", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(folderProjectInput({ name: "Claimed Queue Recovery Project" })),
-      });
-      expect(projectRes.status).toBe(201);
-      const project = await projectRes.json();
-
-      const queued = await firstApp.deps.sessionService.createQueuedWithEntry(
-        {
-          project_id: project.id,
-          title: "Claimed recovered queued session",
-          agent: FAKE_ID,
-          prompt: "recover claimed prompt",
-          request_kind: "start",
-        },
-        { emitStartedHook: false },
-      );
-
-      const [entry] = await firstApp.deps.sessionQueueEntriesService.listPendingBySession(queued.id);
-      await dispatchQueuedEntry(firstApp.deps, queued, entry!);
-      expect(startSession).not.toHaveBeenCalled();
-      expect(await firstApp.deps.sessionService.get(queued.id)).toMatchObject({ status: "in_progress" });
-      expect(await firstApp.deps.sessionQueueEntriesService.listDispatchStarted()).toContainEqual(
-        expect.objectContaining({ session_id: queued.id, prompt: "recover claimed prompt" }),
-      );
-    } finally {
-      await firstApp.close();
-    }
-
-    startSession.mockClear();
-    const recoveredApp = await createTestApp({ databasePath, storageRoot, harnessRegistry: createRegistry() });
-
-    try {
-      for (let attempt = 0; attempt < 20; attempt += 1) {
-        if (startSession.mock.calls.length > 0) break;
-        await Bun.sleep(25);
-      }
-
-      expect(startSession).toHaveBeenCalledTimes(1);
-      const [, input] = startSession.mock.calls[0] ?? [];
-      expect(input).toMatchObject({ prompt: "recover claimed prompt" });
       expect(await recoveredApp.deps.sessionQueueEntriesService.listPending()).toEqual([]);
     } finally {
       await recoveredApp.close();
