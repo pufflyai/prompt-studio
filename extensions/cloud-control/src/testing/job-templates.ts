@@ -1,4 +1,5 @@
-import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
+import { changed } from "../resources";
 import type { BranchKind } from "./branch-templates";
 
 export const jobFile = ".pstdio/cloud.json";
@@ -65,7 +66,7 @@ function selectKind(kind: string): BranchKind {
   if (kind === "tests" || kind === "preview") return kind;
   throw new Error("Choose tests or preview.");
 }
-async function projectFile(ctx: CommandContext) {
+export async function projectFile(ctx: ExtensionContextBase) {
   const files = ctx.workspaceFiles ?? ctx.projectFiles;
   if (!files) throw new Error("Open a workspace with file access.");
   const content = (await files.exists(jobFile)) ? JSON.parse(await files.readText(jobFile)) : {};
@@ -106,6 +107,7 @@ export const saveJobTemplate = defineCommand({
     const file = await projectFile(ctx);
     file.entries[kind] = template;
     await file.save();
+    await ctx.events.emit(changed, {});
     return { path: jobFile, kind, name: template.name };
   },
 });
@@ -121,6 +123,7 @@ export const removeJobTemplate = defineCommand({
     if (!(kind in file.entries)) throw new Error(`No saved template for ${kind}.`);
     delete file.entries[kind];
     await file.save();
+    await ctx.events.emit(changed, {});
     return { path: jobFile, kind };
   },
 });

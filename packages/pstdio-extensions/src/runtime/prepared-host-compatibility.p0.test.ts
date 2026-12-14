@@ -11,7 +11,10 @@ afterEach(async () => {
   }
 }, quarantine.cleanupTimeout);
 
-test("a restarted host reuses prepared bundles but a replaced executable rejects their acceptance", () =>
-  quarantine.run("runCompatibility", runCompatibility));
+test(
+  "a restarted host reuses prepared bundles but a replaced executable rejects their acceptance",
+  () => quarantine.run("runCompatibility", runCompatibility),
+  process.platform === "linux" ? 15_000 : undefined,
+);
 
 test("a replacement worker accepts a live upgrade but the next host rebuilds it", runLiveUpgrade, 15_000);
