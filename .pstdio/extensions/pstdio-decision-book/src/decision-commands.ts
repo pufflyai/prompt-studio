@@ -240,10 +240,19 @@ export const decisionCommands = {
     title: l10n("book.decide", "Review a decision"),
     cli: true,
     mutating: true,
-    params: { ...identify, change: params.json<Change, { required: true }>({ required: true }) },
+    params: {
+      ...identify,
+      expectedDigest: params.text(),
+      change: params.json<Change, { required: true }>({ required: true }),
+    },
     async run(ctx, input) {
       const { item, revision } = await load(ctx, input);
       const change = changeSchema.parse(input.change);
+      const pending = pendingDiscard(item)[0];
+      if (input.expectedDigest !== undefined || (pending && ["discard", "discard-alternative"].includes(change.type))) {
+        if (!pending || pending.digest !== input.expectedDigest || pending.local.change.type !== change.type)
+          throw new Error("The pending discard changed. Review it again.");
+      }
       const next = advance(item, change);
       if (
         (change.type === "approve" || change.type === "verify") &&

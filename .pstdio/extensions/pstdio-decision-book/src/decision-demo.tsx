@@ -82,33 +82,9 @@ const examples = () => {
   return [
     drafts,
     tabExample("IDEA-103", "demo"),
-    capture(
-      "IDEA-102",
-      "demo",
-      "Preview a new screen before building it.",
-      "Show a working design before an agent starts coding so that the team can check layout and behavior early.",
-    ),
-
-    example(
-      101,
-      "Search",
-      "Search past decisions by ticket number.",
-      "Include related ticket numbers in search so that someone investigating a change can find the original decision.",
-      "Searching linked tickets improves discovery but may return more results.",
-      "Provide a dedicated ticket filter so that search results stay focused.",
-      "A ticket is a request for work in Planner. A developer investigating an old change may only know its ticket number, such as PS-1514. Today, searching the title alone can miss the decision if the wording changed.",
-      3,
-      undefined,
-      [],
-      true,
-    ),
-    capture(
-      "IDEA-100",
-      "demo",
-      "Explain why an agent chose an alternative.",
-      "Save the reason alongside each change so that the next reviewer can understand the choice.",
-    ),
-
+    capture("IDEA-102", "demo", "Preview a new screen before building it."),
+    capture("IDEA-101", "demo", "Search past decisions by ticket number."),
+    capture("IDEA-100", "demo", "Explain why an agent chose an alternative."),
     advance(review, { type: "fix", feedback: "Restarting the app lost the saved text." }),
     example(
       94,

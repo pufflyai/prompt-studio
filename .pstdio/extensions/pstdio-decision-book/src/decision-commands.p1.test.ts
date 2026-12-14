@@ -234,14 +234,18 @@ test("visual review binds the workspace, preview and decision version without ed
     expect(pending.decisions.find((i) => i.id === moved.id)?.proposal?.alternative).toBe(proposal.alternative);
     await request([...removals, ...pending.discards]);
     expect(JSON.stringify(calls[2])).toContain("discard-alternative");
-    await commands["decisions.change"].run(ctx, { ...key, id: second.id, version: 0, change: { type: "discard" } });
+    const apply = (entry: (typeof pending.discards)[number]) =>
+      commands["decisions.change"].run(ctx, { workspaceId: "local", expectedDigest: entry.digest, ...entry.local });
+    await apply(pending.discards.find((d) => d.local.id === second.id)!);
     expect((await readBook(ctx)).discards).toHaveLength(1);
     await expect(request(pending.discards)).rejects.toThrow("current");
     const local = (await readBook(ctx)).discards[0];
     const undo = () => commands["decisions.withdraw"].run(ctx, { ...key, id: moved.id, digest: local.digest });
     await undo();
     expect((await readBook(ctx)).discards).toHaveLength(0);
+    await expect(apply(local)).rejects.toThrow("changed");
     await stage(moved.id, 1);
+    await expect(apply(local)).rejects.toThrow("changed");
     await expect(undo()).rejects.toThrow("changed");
     await expect(request([local])).rejects.toThrow("current");
   } finally {
