@@ -130,7 +130,7 @@ pst pstdio.agents wakes list
 pst pstdio.agents wakes cancel --run-id <wake-id>
 ```
 
-The wake survives a host restart and starts a fresh Supervisor task when due. Supervisor needs to be on and available at that time. A wake belongs to the Supervisor configuration that scheduled it. The list shows the execution result if it cannot start. A retry of the scheduling command uses the same time, key, and prompt.
+The wake survives a host restart and starts a fresh Supervisor task when due. Supervisor needs to be on and available at that time. A wake belongs to the Supervisor configuration that scheduled it. Cancel a wake before it starts a Supervisor task. The list shows recent results and errors. If scheduling is interrupted, retry with the same time, key, and prompt while that time is still in the future. After it passes, check the list for the original wake.
 
 ## Daily routines
 

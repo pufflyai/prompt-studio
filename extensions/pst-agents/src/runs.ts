@@ -35,6 +35,7 @@ export async function hash(input: string) {
 }
 
 export const wakeRunId = (agentId: string, key: string) => hash(JSON.stringify([agentId, key]));
+export const scheduledWakeRunId = (jobId: string) => hash(JSON.stringify(["scheduled", jobId]));
 
 const flightId = (projectId: string, id: string) => `${projectId}/${id}`;
 
@@ -298,7 +299,10 @@ export async function wakeAgent(
   const prompt = request.prompt;
   const { agent, record } = await loadAgent(ctx.storage, request.agentId);
   await requireDevice(ctx, agent);
-  const [id, promptHash] = await Promise.all([wakeRunId(agent.id, request.key), hash(prompt)]);
+  const [id, promptHash] = await Promise.all([
+    trigger.kind === "scheduled" ? scheduledWakeRunId(trigger.jobId) : wakeRunId(agent.id, request.key),
+    hash(prompt),
+  ]);
   const previous = await ctx.storage.records.read(ctx.storage.records.id(runKey(id)));
   if (previous.deleted) throw new Error("This task key was erased. Start a new task with a new key.");
   if (previous.exists) {
