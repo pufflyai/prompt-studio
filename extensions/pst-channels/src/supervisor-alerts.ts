@@ -16,6 +16,7 @@ type Route = {
   projectId: string;
   deviceId: string;
   routineId: string;
+  routineRevision: string;
   destination: string;
   teamId: string;
   channelId: string;
@@ -26,7 +27,14 @@ const routeRecord = (storage: ExtensionStorageApi) => storage.records.read(stora
 const denied = () => channelError("access_denied", "This task cannot send Supervisor alerts.");
 const routineId = params.text({ required: true, label: l10n("alerts.routine", "Supervisor routine ID") });
 export const alertParams = {
-  routineId,
+  routineId: params.text({
+    required: true,
+    label: l10n("alerts.approval", "Supervisor routine ID@revision"),
+    description: l10n(
+      "alerts.reapprove",
+      "Review the routine first. Approve again after editing, pausing or resuming it.",
+    ),
+  }),
   audience: params.text({
     label: l10n("alerts.audience", "Slack workspace ID/channel ID"),
     description: l10n("alerts.example", "Copy both IDs from Destinations, for example T123/C123."),
@@ -43,7 +51,7 @@ export const configureAlerts = defineCommand({
   requiresOwnerConfirmation: true,
   cli: { path: ["alerts", "configure"] },
   params: alertParams,
-  async run(ctx, { routineId, destination, audience }) {
+  async run(ctx, { routineId: approval, destination, audience }) {
     const authority = requireTaskAuthority(ctx);
     ownerPrincipal(authority);
     const record = await routeRecord(ctx.storage);
@@ -51,10 +59,16 @@ export const configureAlerts = defineCommand({
     if (!alias) {
       if (!(await save(ctx.storage, record, { schema: 1, disabled: true }))) throw denied();
     } else {
+      const [routineId, routineRevision, extra] = approval
+        .trim()
+        .split("@")
+        .map((part) => part.trim());
       const { value: connection } = await readConnection(ctx.storage);
       const { value: target } = await readDestination(ctx.storage, alias);
       if (
-        !routineId.trim() ||
+        !routineId ||
+        !routineRevision ||
+        extra !== undefined ||
         !target?.audienceRevision ||
         audience?.trim() !== `${target.teamId}/${target.channelId}` ||
         !connection ||
@@ -68,6 +82,7 @@ export const configureAlerts = defineCommand({
         projectId: ctx.projectId,
         deviceId: authority.deviceId,
         routineId,
+        routineRevision,
         destination: alias,
         teamId: target.teamId,
         channelId: target.channelId,
@@ -120,10 +135,11 @@ export const queueAlert = defineCommand({
   title: l10n("alerts.send", "Queue a Supervisor alert"),
   params: {
     routineId,
+    routineRevision: params.text({ required: true, label: l10n("alerts.revision", "Routine revision") }),
     occurrenceId: params.text({ required: true, label: l10n("alerts.occurrence", "Routine occurrence") }),
     message: params.markdown({ required: true, label: l10n("send.message", "Message") }),
   },
-  async run(ctx, { routineId, occurrenceId, message }) {
+  async run(ctx, { routineId, routineRevision, occurrenceId, message }) {
     const authority = requireTaskAuthority(ctx);
     const { subject } = authority;
     if (
@@ -135,7 +151,12 @@ export const queueAlert = defineCommand({
     )
       throw denied();
     const current = await currentRoute(ctx.storage, ctx.projectId);
-    if (!current || current.route.deviceId !== authority.deviceId || current.route.routineId !== routineId)
+    if (
+      !current ||
+      current.route.deviceId !== authority.deviceId ||
+      current.route.routineId !== routineId ||
+      current.route.routineRevision !== routineRevision
+    )
       return { queued: false };
     const { route, revision, generation } = current;
     await stageDelivery(

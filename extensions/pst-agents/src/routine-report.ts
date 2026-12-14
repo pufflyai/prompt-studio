@@ -18,7 +18,10 @@ async function retainReply(
   edits.push({ recordId: record.recordId, expectedRevision: record.revision, set: { "/routineReply": preview } });
 }
 
-const notify = commandRef<{ routineId: string; occurrenceId: string; message: string }, { queued: boolean }>({
+const notify = commandRef<
+  { routineId: string; routineRevision: string; occurrenceId: string; message: string },
+  { queued: boolean }
+>({
   extensionId: "pstdio.channels",
   id: "supervisor-alert",
 });
@@ -49,7 +52,12 @@ export async function notifyChannel(
   if (!worker) return "defer";
   if (!ctx.invocation.authority) return "channel_unavailable";
   const result = await ctx.commands.execute(notify, {
-    params: { routineId: occurrence.routineId, occurrenceId: occurrence.id, message },
+    params: {
+      routineId: occurrence.routineId,
+      routineRevision: occurrence.revision,
+      occurrenceId: occurrence.id,
+      message,
+    },
   });
   if (!result.ok && result.status === "rejected" && result.code === "extension_overloaded") return "retry";
   return result.ok && result.value?.queued ? "channel_queued" : "channel_unavailable";

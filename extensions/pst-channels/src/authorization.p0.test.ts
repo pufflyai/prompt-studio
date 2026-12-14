@@ -149,6 +149,7 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   const input = {
     occurrenceId: "a".repeat(64),
     routineId: "routine",
+    routineRevision: "approved",
     message: "Release blocked. Approve the rollback?",
   };
   const worker = {
@@ -164,13 +165,28 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   const human = { ...ctx, invocation: { ...ctx.invocation, authority: owner } };
   expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: false });
   await expect(
-    commands.configureAlerts.run(automated, { destination: "daily", routineId: "routine", audience: "T123/C123" }),
+    commands.configureAlerts.run(automated, {
+      destination: "daily",
+      routineId: " routine@approved ",
+      audience: "T123/C123",
+    }),
   ).rejects.toThrow();
   await expect(
-    commands.configureAlerts.run(human, { destination: "daily", routineId: "routine", audience: "T123/C999" }),
+    commands.configureAlerts.run(human, {
+      destination: "daily",
+      routineId: " routine@approved ",
+      audience: "T123/C999",
+    }),
   ).rejects.toThrow();
-  await commands.configureAlerts.run(human, { destination: "daily", routineId: "routine", audience: "T123/C123" });
+  await commands.configureAlerts.run(human, {
+    destination: "daily",
+    routineId: " routine@approved ",
+    audience: "T123/C123",
+  });
   await expect(commands.queueAlert.run(human, input)).rejects.toThrow();
+  expect(await commands.queueAlert.run(automated, { ...input, routineRevision: "changed" })).toMatchObject({
+    queued: false,
+  });
   expect(await commands.queueAlert.run(automated, { ...input, routineId: "different" })).toMatchObject({
     queued: false,
   });

@@ -601,5 +601,9 @@ test.each([
   const settled = await activityList.run(ctx, { agentId: agent.id });
   expect(settled.items[0]?.answer?.text).toBe(activity);
   if (channel) expect(JSON.stringify(settled.items)).not.toContain(channel);
-  expect(sent).toEqual(channel ? [expect.objectContaining({ message: channel, routineId: routine.id })] : []);
+  expect(sent).toEqual(
+    channel
+      ? [expect.objectContaining({ message: channel, routineId: routine.id, routineRevision: routine.revision })]
+      : [],
+  );
 });

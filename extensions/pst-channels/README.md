@@ -31,9 +31,9 @@ All configuration and inspection commands use the `pst pstdio.channels` namespac
 
 ## Supervisor alerts
 
-Run `pst pstdio.agents routines list --agent-id project-agent` to find the ID of **Check project status**. In the authenticated workbench, choose **Open Slack tools → Authorization → Configure Supervisor alerts**. Enter the routine ID, saved destination alias and Slack workspace ID/channel ID from **Destinations** (for example `T123/C123`). Confirm which audience can receive the messages. Leave the alias empty and confirm to disable delivery.
+Run `pst pstdio.agents routines list --agent-id project-agent` to find the ID of **Check project status**. Review the prompt and revision with `pst pstdio.agents routines show --routine-id <id>`. In the authenticated workbench, choose **Open Slack tools → Authorization → Configure Supervisor alerts**. Enter `id@revision` from the reviewed routine, the saved destination alias and Slack workspace ID/channel ID from **Destinations** (for example `T123/C123`). Confirm which audience can receive the messages. Leave the alias empty and confirm to disable delivery.
 
-The selected routine can send one message per run. Supervisor decides when to alert you and what to say. A routine reply with no channel message stays in Activity. Use **Deliveries** to check Slack delivery. Changing the destination audience requires fresh approval.
+The selected routine can send one message per run. Supervisor decides when to alert you and what to say. A routine reply with no channel message stays in Activity. Use **Deliveries** to check Slack delivery. Changing the destination audience or editing, pausing or resuming the routine requires fresh approval.
 
 ## Delivery and recovery
 
