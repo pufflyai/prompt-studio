@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
-import { getWorkbenchLocalization } from "../../model/shared/localization";
 import { registerWorkbenchExtensionControlsRenderers } from "./controls-renderer-contributions";
 
 test("Settings queries pass the current display language for dynamic labels", async () => {
@@ -18,14 +17,10 @@ test("Settings queries pass the current display language for dynamic labels", as
     [{ id: "settings", extensionId: "owner.one", title: "Settings", queryHandlerId: "settings.query" }],
   );
   const renderer = getWorkbenchRenderers(workbench).getControlsRenderer("settings")!;
-  const i18n = getWorkbenchLocalization();
-  const previous = i18n.language;
-  try {
-    await i18n.changeLanguage("fr");
-    await renderer.executeQuery(undefined, new AbortController().signal, undefined, true);
-    expect(calls[0]).toMatchObject({ locale: "fr", supportsCredentialFields: true });
-  } finally {
-    await i18n.changeLanguage(previous);
-    registration.dispose();
-  }
+  await renderer.executeQuery(undefined, new AbortController().signal, undefined, true, "fr");
+  await renderer.executeQuery(undefined, new AbortController().signal, undefined, false, "ja");
+  expect(calls[0]).toMatchObject({ locale: "fr", supportsCredentialFields: true });
+  expect(calls[1]).toMatchObject({ locale: "ja" });
+  expect(calls[1]).not.toHaveProperty("supportsCredentialFields");
+  registration.dispose();
 });

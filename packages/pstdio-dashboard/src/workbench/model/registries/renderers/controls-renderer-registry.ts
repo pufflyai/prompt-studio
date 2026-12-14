@@ -54,6 +54,7 @@ export interface ControlsRendererContribution {
     signal: AbortSignal,
     pageParams?: import("@pstdio/sdk/extensions").PageParams,
     supportsCredentialFields?: boolean,
+    locale?: string,
   ): Promise<ControlsQueryResult> | ControlsQueryResult;
   /** Live-save a single control edit. Omit for explicit-apply or read-only panels. */
   updateValue?(input: ControlsUpdateValueInput): Promise<void> | void;

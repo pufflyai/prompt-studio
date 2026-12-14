@@ -107,6 +107,8 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const [pending, setPending] = useState(false);
   const changes = useRef(0);
   const supportsCredentials = canShowCredentials(contribution, Boolean(settingsPage?.credentialFields));
+  const { i18n } = useWorkbenchTranslation();
+  const locale = settingsPage ? i18n.resolvedLanguage : undefined;
   const query = {
     sourceId: contribution.id,
     queryScope: contribution.queryScope,
@@ -119,9 +121,15 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     workbench,
     ownerKey: rendererReadKey(placement),
     queryEvents: contribution.queryEvents,
-    load: (signal) => contribution.executeQuery(resource, signal, pageParams, supportsCredentials),
+    load: (signal) => contribution.executeQuery(resource, signal, pageParams, supportsCredentials, locale),
     subscribe: contribution.subscribe,
   });
+  const lastLocale = useRef(locale);
+  useEffect(() => {
+    if (lastLocale.current === locale) return;
+    lastLocale.current = locale;
+    void read.retry();
+  }, [locale, read.retry]);
   const row = { id: resource?.id ?? "controls", resource };
   const mutations = useCollectionOperations(workbench, query, [row]);
   const accepted = read.acceptedValue;

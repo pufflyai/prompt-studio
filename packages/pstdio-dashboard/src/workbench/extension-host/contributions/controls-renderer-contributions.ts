@@ -2,7 +2,6 @@ import type { WorkbenchExtensionControlsRendererRecord } from "pstdio-api-contra
 import { controlsQueryResultSchema } from "pstdio-api-contracts";
 import { text } from "pstdio-extensions/workbench";
 import type { Disposable, ResourceRef } from "../../model";
-import { getWorkbenchLocalization } from "../../model/shared/localization";
 import type { WorkbenchExtensionCommandContext } from "../host/workbench-extension-command";
 import { createExtensionSlot, executeWorkbenchExtensionCommand } from "../host/workbench-extension-command";
 
@@ -59,12 +58,10 @@ const registerControlsRenderer = (
       emptyTitle: localize(record.emptyTitle, ""),
       emptyDescription: localize(record.emptyDescription, ""),
       defaultValues: record.defaultValues,
-      executeQuery: async (resource, signal, pageParams, supportsCredentialFields) => {
+      executeQuery: async (resource, signal, pageParams, supportsCredentialFields, locale) => {
         const value = await run(
           record.queryHandlerId,
-          supportsCredentialFields
-            ? { supportsCredentialFields, locale: getWorkbenchLocalization().resolvedLanguage }
-            : {},
+          { ...(supportsCredentialFields && { supportsCredentialFields }), ...(locale && { locale }) },
           resource ?? adapter.resolveResource?.(record),
           signal,
           pageParams,

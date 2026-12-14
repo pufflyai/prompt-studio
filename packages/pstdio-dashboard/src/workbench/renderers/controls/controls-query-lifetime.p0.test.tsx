@@ -5,6 +5,7 @@ import { ParamEditor } from "@pstdio/ui/param-editor";
 import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers, type WorkbenchCore } from "../../model";
+import { getWorkbenchLocalization } from "../../model/shared/localization";
 import { settingsLeaveGuard } from "../../shell/settings/settings-leave-guard";
 import { type SettingsCredentialFieldsProps, SettingsPageContext } from "../../shell/settings/settings-page-context";
 import { useRendererRead } from "../use-renderer-read";
@@ -176,23 +177,27 @@ test("refresh updates untouched controls while keeping the revision of an unsave
   const core = createWorkbench();
   cores.push(core);
   const registry = getWorkbenchRenderers(core);
+  let language: string | undefined;
   let saved = { channel: "first", branch: "main", revision: "a" };
   const writes: unknown[] = [];
   const saving = Promise.withResolvers<void>();
   registry.registerControlsRenderer({
     id: "settings",
     title: "Settings",
-    executeQuery: () => ({
-      params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
-      groups: [
-        {
-          id: "workflow",
-          title: "Workflow",
-          params: [{ id: "branch", name: "Branch", type: "text", singleLine: true, defaultValue: "main" }],
-        },
-      ],
-      values: saved,
-    }),
+    executeQuery: (_resource, _signal, _params, _credentials, locale) => {
+      language = locale;
+      return {
+        params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
+        groups: [
+          {
+            id: "workflow",
+            title: "Workflow",
+            params: [{ id: "branch", name: "Branch", type: "text", singleLine: true, defaultValue: "main" }],
+          },
+        ],
+        values: saved,
+      };
+    },
     apply: async ({ values }) => {
       writes.push(values);
       await saving.promise;
@@ -215,6 +220,19 @@ test("refresh updates untouched controls while keeping the revision of an unsave
   await act(async () => {
     editor().onChange?.("channel", "mine");
   });
+  const localization = getWorkbenchLocalization();
+  const previous = localization.language;
+  try {
+    await act(async () => {
+      await localization.changeLanguage("fr");
+    });
+    expect(language).toBe("fr");
+    expect(editor().defaultValues?.channel).toBe("mine");
+  } finally {
+    await act(async () => {
+      await localization.changeLanguage(previous);
+    });
+  }
   saved = { channel: "other", branch: "trunk", revision: "b" };
   await act(async () => registry.refreshControlsRenderer("settings"));
   let submitted: void | Promise<void>;

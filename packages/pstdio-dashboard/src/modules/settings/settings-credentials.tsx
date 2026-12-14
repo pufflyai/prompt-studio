@@ -14,6 +14,7 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
   const {
     data: permission,
     isPending,
+    isRefetchError,
     refetch,
   } = useQuery({
     queryKey: key,
@@ -33,11 +34,17 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
     )
       throw new Error(t("projectSettings.extensionsPanel.environmentAccess.loadError"));
     const names = entries.map(([name]) => name);
-    const updated = await getApiClient().extensions.processEnvironment.grant(projectId, extensionId, {
-      sourceIdentity: identity,
-      names,
-      credentials: Object.fromEntries(entries.map(([name, input]) => [name, input.value])),
-    });
+    const updated = await getApiClient()
+      .extensions.processEnvironment.grant(projectId, extensionId, {
+        sourceIdentity: identity,
+        names,
+        credentials: Object.fromEntries(entries.map(([name, input]) => [name, input.value])),
+      })
+      .catch(async (error) => {
+        // A stale source must be reloaded before another grant can be issued.
+        await refetch();
+        throw error;
+      });
     client.setQueryData(key, updated);
   };
 
@@ -54,7 +61,7 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
     return () => onDraft(undefined);
   }, [scope, onDraft]);
   if (isPending) return <SettingsContentSkeleton />;
-  if (!permission?.storedNames || !names.length)
+  if (isRefetchError || !permission?.storedNames || !names.length)
     return (
       <Stack gap="xs" align="start">
         <Text role="alert" textStyle="paragraph/XS/regular">
