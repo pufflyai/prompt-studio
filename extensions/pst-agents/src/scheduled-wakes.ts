@@ -51,6 +51,7 @@ export const dispatchScheduledWake = defineCommand({
       throw new Error("Use wakes schedule to schedule a Supervisor wake.");
     }
     const { wake, record } = await readScheduledWake(ctx.storage, wakeId);
+    if (record.deleted) return { wakeId, status: "cancelled" as const };
     if (!wake) throw new Error("Scheduled wake not found.");
     if (Date.parse(wake.at) > Date.now()) throw new Error("This Supervisor wake is not due yet.");
     const prompt = await readMarkdown(ctx.storage, record.asset);
@@ -140,7 +141,7 @@ export const scheduleWake = defineCommand({
     await requirePendingWake(ctx, wakeId);
     const at = new Date(wake.at).toISOString();
     await saveScheduledWake(
-      ctx.storage,
+      ctx,
       {
         id: wakeId,
         agentId,
@@ -150,7 +151,7 @@ export const scheduleWake = defineCommand({
         promptHash: await hash(wake.prompt),
         createdAt: new Date().toISOString(),
       },
-      agent.identityRevision,
+      agent,
       wake.prompt,
     );
     const { wake: saved } = await readScheduledWake(ctx.storage, wakeId);

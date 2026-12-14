@@ -235,35 +235,42 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   expect(f.inputs).toHaveLength(1);
 });
 
-test("deletion wins against a wake waiting to publish its prompt", async () => {
-  const f = await fixture();
-  const held = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const commit = f.ctx.storage.records.commit;
-  f.ctx.storage.records.commit = async (group) => {
-    if (group.edits.some((edit) => edit.recordId.includes("scheduled-wake:"))) {
-      held.resolve();
-      await release.promise;
+for (const retainedSession of [false, true]) {
+  test(`deletion wins against wake publication with retained session = ${retainedSession}`, async () => {
+    const f = await fixture();
+    if (retainedSession) {
+      const run = await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "prior", prompt: "Check progress." });
+      f.receipts.get(run.admissionKey!)!.status = "completed";
     }
-    return commit(group);
-  };
-  const pending = scheduleWake.run(f.ctx, f.task);
-  await held.promise;
-  try {
-    expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({ deleted: true });
-  } finally {
-    release.resolve();
-  }
-  await expect(pending).rejects.toThrow();
-  expect((await listScheduledWakes.run(f.ctx, {})).items).toEqual([]);
-  expect(f.enqueued).toHaveLength(0);
-});
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const commit = f.ctx.storage.records.commit;
+    f.ctx.storage.records.commit = async (group) => {
+      if (group.edits.some((edit) => edit.recordId.includes("scheduled-wake:"))) {
+        held.resolve();
+        await release.promise;
+      }
+      return commit(group);
+    };
+    const pending = scheduleWake.run(f.ctx, f.task);
+    await held.promise;
+    try {
+      expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({ deleted: !retainedSession });
+    } finally {
+      release.resolve();
+    }
+    await expect(pending).rejects.toThrow();
+    expect((await listScheduledWakes.run(f.ctx, {})).items).toEqual([]);
+    expect(f.enqueued).toHaveLength(0);
+  });
+}
 
 test("a wake belonging to a deleted Supervisor cannot start under its replacement", async () => {
   const f = await fixture();
   const prior = profileGeneration(f.agent);
   const original = await scheduleWake.run(f.ctx, f.task);
   await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision);
+  expect(f.jobs.get(original.id)?.status).toBe("cancelled");
   const replacement = await createAgent(f.ctx, {
     workspaceId: f.agent.workspaceId,
     name: f.agent.name,
@@ -272,7 +279,7 @@ test("a wake belonging to a deleted Supervisor cannot start under its replacemen
   });
   expect(replacement.id).toBe(f.agent.id);
   expect(profileGeneration(replacement)).not.toBe(prior);
-  await expect(dispatch(f.ctx, original.wakeId)).rejects.toThrow("Scheduled wake not found");
+  expect(await dispatch(f.ctx, original.wakeId)).toMatchObject({ status: "cancelled" });
   await expect(scheduleWake.run(f.ctx, f.task)).rejects.toThrow("deleted wake");
   expect(await scheduleWake.run(f.ctx, { ...f.task, key: "new-supervisor-decision" })).toMatchObject({
     status: "queued",
@@ -283,7 +290,9 @@ test("a wake belonging to a deleted Supervisor cannot start under its replacemen
 test("Activity shows a scheduled reply and its accepted request survives loss of the host job", async () => {
   const f = await fixture();
   const wake = await scheduleWake.run(f.ctx, f.task);
-  const run = await dispatch(f.ctx, wake.wakeId);
+  const result = await dispatch(f.ctx, wake.wakeId);
+  expect(result).toHaveProperty("id", wake.wakeId);
+  const run = await readRun(f.ctx.storage, wake.wakeId);
   await expect(cancelScheduledWake.run(f.ctx, { wakeId: run.id })).rejects.toThrow("wake has already started");
   f.jobs.delete(wake.id);
   const expected = { wakeId: run.id, requestId: run.requestId, status: "succeeded" };

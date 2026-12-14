@@ -1,6 +1,7 @@
-import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import type { ExtensionContextBase, ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { identityKey, requireRecord, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { type Agent, profileGeneration, requireDevice } from "./profiles";
+import { requireRecord, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 const scheduledWakeSchema = z.object({
   id: z.string(),
@@ -34,12 +35,24 @@ export function requireMatchingWake(
   }
 }
 
-export async function saveScheduledWake(
-  storage: ExtensionStorageApi,
-  wake: ScheduledWake,
-  identityRevision: string,
-  prompt: string,
-) {
+export async function wakeOwnerRecord(storage: ExtensionStorageApi, agent: Agent) {
+  const generation = profileGeneration(agent);
+  const recordId = storage.records.id(`wake-owner:${agent.id}:${generation}`);
+  const existing = await storage.records.read(recordId);
+  if (!existing.exists) {
+    try {
+      await saveRecords(storage, [{ recordId, expectedRevision: existing.revision, replace: { generation } }]);
+    } catch (error) {
+      if (!(error instanceof StaleRevision)) throw error;
+    }
+  }
+  return storage.records.read(recordId);
+}
+
+export const scheduledWakeJobId = (record: StorageRecord) => scheduledWakeSchema.parse(record.value).job?.id;
+
+export async function saveScheduledWake(ctx: ExtensionContextBase, wake: ScheduledWake, agent: Agent, prompt: string) {
+  const { storage } = ctx;
   const saved = await readScheduledWake(storage, wake.id);
   if (saved.record.deleted) throw new Error("This key belongs to a deleted wake. Use a new key for a new wake.");
   if (saved.wake) {
@@ -47,14 +60,12 @@ export async function saveScheduledWake(
     return;
   }
   try {
-    const identity = requireRecord(
-      await storage.records.read(storage.records.id(identityKey(identityRevision))),
-      "Supervisor instructions are unavailable.",
-    );
+    const owner = requireRecord(await wakeOwnerRecord(storage, agent), "Supervisor deletion is in progress.");
     const asset = await stageMarkdown(storage, prompt);
-    // Deletion retires instruction revisions before sweeping scheduled wakes.
+    await requireDevice(ctx, agent);
+    // Guard the wake owner's lifetime without changing the profile revision used for session admission.
     await saveRecords(storage, [
-      { recordId: identity.recordId, expectedRevision: identity.revision, set: {} },
+      { recordId: owner.recordId, expectedRevision: owner.revision, set: {} },
       { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: wake, asset },
     ]);
   } catch (error) {

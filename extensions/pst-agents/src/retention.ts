@@ -5,6 +5,7 @@ import { learningIndex, policyKey } from "./learning-storage";
 import { type Agent, agentSchema, loadAgent, requireDevice, requireLocalProject } from "./profiles";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { readRun } from "./runs";
+import { scheduledWakeJobId, wakeOwnerRecord } from "./scheduled-wake-store";
 import { agentKey, identityKey, memoryKey, requireSaved, StaleRevision } from "./storage";
 
 const historyDays = 90;
@@ -236,11 +237,14 @@ export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, ex
   await ensureResolvedRuns(ctx, agent);
   if (!agent.deleting) {
     await requireDevice(ctx, agent);
+    const wakeOwner = await wakeOwnerRecord(ctx.storage, agent);
+    await requireDevice(ctx, agent);
     requireSaved(
       await ctx.storage.records.commitIfCurrent({
         operationId: crypto.randomUUID(),
         edits: [
           { recordId: profile.recordId, expectedRevision: profile.revision, set: { "": { ...agent, deleting: true } } },
+          { recordId: wakeOwner.recordId, expectedRevision: wakeOwner.revision, deleted: true },
         ],
       }),
     );
@@ -277,8 +281,12 @@ export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, ex
     removed += swept.removed;
   }
   profile = await ctx.storage.records.read(profile.recordId);
-  // A new wake is saved only while its instruction revision still belongs to the profile.
-  const wakes = await sweepErasedRecords(ctx, profile, scheduledWakeIndex.name, async () => true);
+  const wakes = await sweepErasedRecords(ctx, profile, scheduledWakeIndex.name, async (record) => {
+    const jobId = scheduledWakeJobId(record);
+    const job = jobId ? await ctx.automation.get(jobId) : undefined;
+    if (job?.status === "queued" || job?.status === "running") await ctx.automation.cancel(job.id);
+    return true;
+  });
   removed += wakes.removed;
   const retainedRuns = runs.retained + external.retained;
   if (retainedRuns) return { deleted: false, removed, retainedRuns, assetsCollected: false };
