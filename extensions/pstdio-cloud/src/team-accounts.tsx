@@ -13,13 +13,13 @@ const createProject = commandRef<{ teamAccountId: string }, void>({
   id: "dashboard.createProject",
 });
 
-export const TeamAccounts = (props: { account: AccountStatus }) => {
-  const { account } = props;
+export const TeamAccounts = (props: { account: AccountStatus; teamsEnabled: boolean }) => {
+  const { account, teamsEnabled } = props;
   const { client, t } = useCloudContext();
   const [selected, select] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const team = account.teamAccounts?.find(({ accountId }) => accountId === selected);
+  const team = teamsEnabled ? account.teamAccounts?.find(({ accountId }) => accountId === selected) : undefined;
   // A selection that leaves the account falls back to Personal in both the picker and the access label.
   const enabled = team ? team.features.relay : account.features?.relay;
   let access = t("access.comingSoon", "Coming soon");
@@ -33,7 +33,14 @@ export const TeamAccounts = (props: { account: AccountStatus }) => {
             <CloudIcon name="shield-check" />
             <Text textStyle="label/M/medium">{t("access.title", "Cloud access")}</Text>
           </HStack>
-          <TeamPicker teams={account.teamAccounts ?? []} selected={team?.accountId ?? ""} onSelect={select} personal />
+          {teamsEnabled && (
+            <TeamPicker
+              teams={account.teamAccounts ?? []}
+              selected={team?.accountId ?? ""}
+              onSelect={select}
+              personal
+            />
+          )}
           <Text color="fg.muted">{access}</Text>
           {team?.role === "owner" && enabled && (
             <Button

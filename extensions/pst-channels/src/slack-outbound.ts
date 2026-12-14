@@ -111,6 +111,7 @@ export const openSlackOutbound = async ({
     botUserId: auth.user_id,
     close: () => chat.shutdown(),
     async audience(target) {
+      if (target.botUserId !== auth.user_id) return false;
       const result = await checkThread(target.channelId);
       if (!result) return true;
       return result.kind === "rejected" ? false : "pending";
@@ -119,6 +120,7 @@ export const openSlackOutbound = async ({
       const { channelId: channel, threadTs } = target;
       if (target.teamId !== teamId || !slackChannelId.test(channel) || !threadTs || !slackMessageId.test(threadTs))
         return { kind: "rejected" };
+      if (target.botUserId !== auth.user_id) return { kind: "accessDenied" };
       const unavailable = await checkWrite(channel, authorize);
       if (unavailable) return unavailable;
       try {
@@ -153,6 +155,7 @@ export const openSlackOutbound = async ({
         return { kind: "rejected" };
       }
       if (target.threadTs) {
+        if (target.botUserId !== auth.user_id) return { kind: "accessDenied" };
         const unavailable = await checkWrite(target.channelId, authorize);
         if (unavailable) return unavailable;
       }
@@ -169,6 +172,9 @@ export const openSlackOutbound = async ({
 
 const definitiveRejection = new Set([
   "channel_not_found",
+  "channel_type_not_supported",
+  "cannot_reply_to_message",
+  "restricted_action_read_only_channel",
   "not_in_channel",
   "is_archived",
   "invalid_auth",

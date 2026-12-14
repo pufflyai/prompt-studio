@@ -37,6 +37,7 @@ const running: Connection = {
 };
 const root: SlackMessage = {
   appId: "A123",
+  botUserId: "U999",
   teamId: "T123",
   channelId: "C123",
   senderId: "U123",
@@ -169,7 +170,10 @@ test("a lost admission response is recovered, ordered replies reuse the one thre
   await drain({ ...running, generation: 2, runId: "restarted" });
   await drain({ ...running, generation: 2, runId: "restarted" });
   expect(posts).toEqual([
-    { target: { teamId: "T123", channelId: "C123", threadTs: root.threadTs, generation: 2 }, text: "Final text" },
+    {
+      target: { botUserId: "U999", teamId: "T123", channelId: "C123", threadTs: root.threadTs, generation: 2 },
+      text: "Final text",
+    },
   ]);
   await drain();
   await drain();

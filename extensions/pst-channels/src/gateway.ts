@@ -27,8 +27,8 @@ const stateDirectory = () => {
   return root;
 };
 
-const run = async () => {
-  const [teamId, generationText, appId] = process.argv.slice(2);
+export const runGatewayProgram = async (args: string[]) => {
+  const [teamId, generationText, appId] = args;
   const generation = Number(generationText);
   if (!teamId || !slackTeamId.test(teamId) || !Number.isSafeInteger(generation) || generation < 1) return 1;
   const report = (health: GatewayFrame["health"]) => {
@@ -95,5 +95,3 @@ const run = async () => {
   }
   return 0;
 };
-
-if (import.meta.main) process.exitCode = await run();

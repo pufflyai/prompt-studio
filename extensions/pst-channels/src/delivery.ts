@@ -1,6 +1,12 @@
 import type { GrantSubject } from "./authorization";
 
-export type SlackTarget = { teamId: string; channelId: string; generation: number; threadTs?: string };
+export type SlackTarget = {
+  teamId: string;
+  channelId: string;
+  generation: number;
+  threadTs?: string;
+  botUserId?: string;
+};
 export type DeliveryAuthorization = boolean | "pending";
 export type DeliveryStatus = "queued" | "sending" | "delivered" | "failed" | "uncertain" | "abandoned";
 
