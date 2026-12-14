@@ -517,6 +517,22 @@ test("an unconfirmed submission can be dismissed after the host never received i
   expect(f.inputs).toHaveLength(1);
 });
 
+test("a scheduled run that never reached submission can be dismissed after a sign-in change", async () => {
+  const f = await fixture();
+  f.ctx.workspaces.create = async () => {
+    throw new Error("Workspace transport unavailable");
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("no confirmed request");
+  const run = await readRun(f.ctx.storage, wakeId);
+  expect(run.submissionStarted).toBeUndefined();
+  const signedOut = f.ctx.account.status;
+  f.ctx.account.status = async () => ({ ...(await signedOut()), login: alternateLogin });
+  expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({ status: "abandoned" });
+  expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({ deleted: true });
+  expect(f.inputs).toHaveLength(0);
+});
+
 test("recovering a completed wake without a receipt keeps its session snapshots pinned", async () => {
   const f = await fixture();
   const submit = f.ctx.sessions.submissions.submit;
@@ -528,8 +544,11 @@ test("recovering a completed wake without a receipt keeps its session snapshots 
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
   const run = await readRun(f.ctx.storage, wakeId);
-  f.ctx.sessions.query = async () => ({
-    items: [{ id: "s1", status: "completed", workspaceId: run.contextWorkspaceId } as never],
+  f.ctx.sessions.query = async (input) => ({
+    items:
+      input?.workspaceId === run.contextWorkspaceId
+        ? [{ id: "s1", status: "completed", workspaceId: run.contextWorkspaceId } as never]
+        : [],
     nextCursor: null,
   });
   await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" });

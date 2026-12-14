@@ -14,13 +14,7 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
   if (projectRunStatus(run.projectId, run.id, run.status) !== "uncertain" || agent.activeRunId !== id) {
     throw new Error("Only the current uncertain run can be resolved.");
   }
-  if (dismissWake && run.admissionKey) {
-    await requireAdmissionOwner(ctx, run);
-    if (await ctx.sessions.submissions.get({ key: run.admissionKey })) {
-      throw new Error("A session was accepted. Retry the wake to recover its receipt.");
-    }
-  }
-  const result = await matchingSession(ctx, run, decision, dismissWake);
+  const result = dismissWake ? await sessionForDismissedWake(ctx, run) : await matchingSession(ctx, run, decision);
   const terminal = dismissWake ? terminalStatus(result?.status) : undefined;
   const updated = {
     ...run,
@@ -44,24 +38,37 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
   return updated;
 }
 
-async function matchingSession(
-  ctx: CommandContext,
-  run: AgentRun,
-  decision: "adopt" | "abandon",
-  dismissWake: boolean,
-) {
+async function sessionForDismissedWake(ctx: CommandContext, run: AgentRun) {
+  // Without a submission claim, clearing the profile pointer also fences any pending admission.
+  if (!run.submissionStarted) return;
+  await requireAdmissionOwner(ctx, run);
+  if (run.admissionKey && (await ctx.sessions.submissions.get({ key: run.admissionKey }))) {
+    throw new Error("A session was accepted. Retry the wake to recover its receipt.");
+  }
+  if (!run.contextWorkspaceId) throw new Error("The saved wake workspace is unavailable.");
+  const { items, nextCursor } = await ctx.sessions.query({
+    workspaceId: run.contextWorkspaceId,
+    limit: 2,
+    includeArchived: true,
+  });
+  const result = items[0];
+  if (
+    nextCursor ||
+    items.length > 1 ||
+    (result && (result.workspaceId !== run.contextWorkspaceId || !terminalStatus(result.status)))
+  ) {
+    throw new Error("A matching session may still be active. Check Sessions before dismissing this wake.");
+  }
+  return result;
+}
+
+async function matchingSession(ctx: CommandContext, run: AgentRun, decision: "adopt" | "abandon") {
   const { items, nextCursor } = await ctx.sessions.query({
     anchor: { type: runKind, id: run.id, projectId: ctx.projectId, extensionId: ctx.extensionId },
     limit: 2,
     includeArchived: true,
   });
   const result = items[0];
-  if (dismissWake) {
-    if (nextCursor || items.length > 1 || (result && !terminalStatus(result.status))) {
-      throw new Error("A matching session may still be active. Check Sessions before dismissing this wake.");
-    }
-    return result;
-  }
   const failedBeforeWorkspaceLink =
     result && !result.workspaceId && (result.status === "failed" || result.status === "cancelled");
   if (

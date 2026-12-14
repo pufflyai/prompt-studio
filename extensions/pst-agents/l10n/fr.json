@@ -39,7 +39,7 @@
   "agents.runsList": "Lister les exécutions de l’agent",
   "agents.runsOpen": "Ouvrir la session",
   "agents.runsReconcile": "Résoudre une exécution incertaine",
-  "agents.runsReconcileDescription": "Relier l’unique session correspondante ou abandonner une demande de lancement enregistrée avant sa soumission.",
+  "agents.runsReconcileDescription": "Résoudre un ancien réveil ou arrêter le suivi d’un réveil ponctuel après avoir recherché sa session.",
   "agents.runsShow": "Afficher l’exécution de l’agent",
   "agents.settings": "Paramètres",
   "agents.show": "Afficher Supervisor",

@@ -273,7 +273,7 @@ export const runsReconcile = defineCommand({
   title: l10n("agents.runsReconcile", "Resolve uncertain run"),
   description: l10n(
     "agents.runsReconcileDescription",
-    "Link the uniquely matching session, or abandon a wake saved before submission started.",
+    "Resolve a legacy wake or stop tracking a one-time wake after checking for its session.",
   ),
   cli: true,
   params: {
