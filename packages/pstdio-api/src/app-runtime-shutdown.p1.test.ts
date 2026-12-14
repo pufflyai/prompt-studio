@@ -60,6 +60,7 @@ const harnessShutdownCases: Array<
       dbFails?: boolean;
       projectSetupNeedsProcess?: boolean;
       projectSetupNeedsWorker?: boolean;
+      hookNeedsWorker?: boolean;
       harnessOutcome?: "rejected" | "timed_out";
     },
   ]
@@ -67,6 +68,7 @@ const harnessShutdownCases: Array<
   ["the runtime stops cleanly", {}],
   ["project setup waits for its extension-owned subprocess", { projectSetupNeedsProcess: true }],
   ["project setup waits for its backend worker", { projectSetupNeedsWorker: true }],
+  ["session and artifact hooks need worker shutdown", { hookNeedsWorker: true }],
   ["the runtime fails to stop", { runtimeFails: true }],
   ["runtime, process, and worker cleanup fail", { runtimeFails: true, stopFails: true }],
   ["runtime, process, worker, and database cleanup fail", { runtimeFails: true, stopFails: true, dbFails: true }],
@@ -88,6 +90,13 @@ test.each(
   const processDisposed = Promise.withResolvers<void>();
   const workerDisposed = Promise.withResolvers<void>();
   const order: string[] = [];
+  let drainedHooks = 0;
+  const drainHook = async () => {
+    if (!options.hookNeedsWorker) return;
+    await workerDisposed.promise;
+    await Bun.sleep(5);
+    drainedHooks++;
+  };
   const done = async () => {};
   const close = createAppCloser({
     harnessShutdownGraceMs: harnessOutcome === "timed_out" ? 0 : undefined,
@@ -120,14 +129,15 @@ test.each(
         if (stopFails) throw processFailure;
       },
     },
-    artifactMountWatch: { dispose: done },
+    artifactMountWatch: { dispose: drainHook },
     automationService: { close: done },
     terminalSupervisor: { dispose: done },
     closeDb: async () => {
+      if (options.hookNeedsWorker) expect(drainedHooks).toBe(2);
       order.push("database");
       if (dbFails) throw databaseFailure;
     },
-    closeSessionHooks: done,
+    closeSessionHooks: drainHook,
     closeAccount: async () => {
       order.push("account");
     },
@@ -163,6 +173,13 @@ test.each(
     expect(order).toEqual(["processes"]);
   } finally {
     releaseHarness.resolve();
+    if (options.hookNeedsWorker) {
+      try {
+        expect(await Promise.race([closing.then(() => "closed"), Bun.sleep(2200).then(() => "stuck")])).toBe("closed");
+      } finally {
+        workerDisposed.resolve();
+      }
+    }
     await closing;
   }
   const failure = await closing;

@@ -33,7 +33,7 @@ export const createProjectRuntimeExecutions = (onDeferredReady?: () => void) => 
       const current = currentExecution.getStore();
       if (current?.active && current.snapshot.project.id === projectId && active.has(current)) return current.snapshot;
     },
-    async pauseInstallation() {
+    async pauseInstallation(loadStartedAt = performance.now()) {
       if (blocked?.size) throw new Error("Extension index replacement is waiting for active commands.");
       installing = true;
       for (const execution of active) {
@@ -42,7 +42,7 @@ export const createProjectRuntimeExecutions = (onDeferredReady?: () => void) => 
       if (!active.size) return resume;
       // One deadline covers the entire drain, including nested work. Never install
       // indexes underneath a command that still owns the previous definitions.
-      waitingSince = performance.now();
+      waitingSince = loadStartedAt;
       const idle = Promise.withResolvers<void>();
       drained = idle.resolve;
       const timer = setTimeout(idle.resolve, INDEX_DRAIN_MS);
