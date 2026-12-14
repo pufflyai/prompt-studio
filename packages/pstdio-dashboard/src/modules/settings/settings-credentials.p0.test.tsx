@@ -3,6 +3,7 @@ import { Input } from "@chakra-ui/react";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import i18n from "@/i18n/config";
 import { getApiClient } from "@/lib/api";
 import { SettingsCredentials } from "./settings-credentials";
 
@@ -49,7 +50,11 @@ test.each(["outage", "rejected", "stale"])("credential saves stop before apply o
     input.value = "synthetic";
     await act(async () => tree!.root.findByType("input").props.onChange());
     await act(async () => {
-      await expect(draft!.save()).rejects.toThrow(scenario === "stale" ? "actionFailed" : "source changed");
+      await expect(draft!.save()).rejects.toThrow(
+        scenario === "stale"
+          ? i18n.t("projects:projectSettings.extensionsPanel.environmentAccess.actionFailed")
+          : "source changed",
+      );
     });
     if (scenario === "outage") {
       await act(async () => {
