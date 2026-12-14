@@ -169,6 +169,16 @@ function fixture(
 ) {
   let revoked = false;
   const versions = new Set<string>();
+  const launches = new Map<string, object>();
+  function handleLaunch(url: URL, init?: RequestInit) {
+    if (url.pathname !== "/v1/workspaces") return;
+    if (init?.method === "POST") {
+      const { metadata, external_id, template } = JSON.parse(String(init.body));
+      if (launches.has(external_id)) return Response.json({ error: { code: "idempotency.conflict" } }, { status: 409 });
+      launches.set(external_id, { id: workspaceId, external_id, metadata, template });
+    } else if (url.searchParams.has("external_id"))
+      return Response.json({ items: [launches.get(url.searchParams.get("external_id")!)], next_cursor: null });
+  }
   const calls: { url: string; token: string | null; body?: string }[] = [];
   const stub = (async (input: string | URL | Request, init?: RequestInit) => {
     const raw = input instanceof Request ? input.url : input;
@@ -199,7 +209,7 @@ function fixture(
         items: [{ name: "web-preview" }, ...[...versions].map((version) => ({ name: "workspace-job", version }))],
         next_cursor: "next",
       });
-    return workspaceResponse(url, previewOrigin);
+    return handleLaunch(url, init) ?? workspaceResponse(url, previewOrigin);
   }) as typeof fetch;
   const gateway = createWorkspaceGateway(
     {
@@ -477,4 +487,18 @@ test("launching a project never adds a manual launch option to the public templa
   const page = await call("/v1/templates?limit=2", { headers });
   expect(await page.json()).toEqual({ items: [{ name: "web-preview" }], next_cursor: "next" });
   expect((await call("/v1/templates/workspace-job", { headers })).status).toBe(404);
+});
+
+test("replayed launches recover the original job even after the transfer signatures change", async () => {
+  let generation = 0;
+  const { call } = fixture("views.fixture.net", true, "ok", false, {
+    ...jobs,
+    sign: () => `https://store.example/signed/${generation++}`,
+  });
+  const submit = (command: string) => call("/v1/workspaces/jobs", launch({ ...job, command }));
+  expect((await submit(job.command)).status).toBe(200);
+  const retry = await submit(job.command);
+  expect(retry.status).toBe(200);
+  expect((await retry.json()).id).toBe(workspaceId);
+  expect((await submit("make serve")).status).toBe(409);
 });

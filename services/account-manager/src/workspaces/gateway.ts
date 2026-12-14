@@ -3,7 +3,7 @@ import { z } from "zod";
 import { readBearer } from "../device-http";
 import { type ControllerOptions, createWorkspaceController } from "./controller";
 import { jobFamily } from "./job-template";
-import { jobRequest, type WorkspaceJobs } from "./jobs";
+import { jobRequest, submitJob, type WorkspaceJobs } from "./jobs";
 import {
   createWorkspaceMonitoring,
   type MonitoringPath,
@@ -219,7 +219,9 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
       if ((target.kind === "create" || target.kind === "job") && !(await admissionReady(signal)))
         return reply(503, { error: "Workspace launch unavailable" });
       return forwardResponse(
-        await checkedRequest(target.kind === "job" ? "/v1/workspaces" : `${url.pathname}${url.search}`, prepared),
+        target.kind === "job"
+          ? await submitJob(prepared, checkedRequest)
+          : await checkedRequest(`${url.pathname}${url.search}`, prepared),
         !!options.jobs && url.pathname === "/v1/templates",
       );
     });

@@ -97,6 +97,7 @@ export async function jobRequest(
       metadata: {
         purpose,
         project_template: template.name,
+        job_sha256: createHash("sha256").update(JSON.stringify(parsed.data)).digest("hex"),
         pstdio_cloud_workspaces_project_id: projectId,
         revision,
         source_sha256: sha256,
@@ -112,4 +113,30 @@ export async function jobRequest(
       },
     }),
   } satisfies RequestInit;
+}
+
+// Transfer signatures change between attempts. For an idempotency conflict,
+// only replay an exact match from this account, without exposing launch input.
+export async function submitJob(launch: RequestInit, request: (path: string, init?: RequestInit) => Promise<Response>) {
+  const result = await request("/v1/workspaces", launch);
+  if (result.status !== 409 || typeof launch.body !== "string") return result;
+  const conflict = await result
+    .clone()
+    .json()
+    .catch(() => null);
+  if (conflict?.error?.code !== "idempotency.conflict") return result;
+  const { external_id, metadata } = JSON.parse(launch.body);
+  const query = new URLSearchParams({ external_id, limit: "2" });
+  const lookup = await request(`/v1/workspaces?${query}`, { signal: launch.signal });
+  if (!lookup.ok) return lookup;
+  const page = await lookup.json();
+  const previous = page.items?.[0];
+  if (
+    page.next_cursor ||
+    page.items?.length !== 1 ||
+    previous?.external_id !== external_id ||
+    previous.metadata?.job_sha256 !== metadata.job_sha256
+  )
+    return result;
+  return reply(previous);
 }

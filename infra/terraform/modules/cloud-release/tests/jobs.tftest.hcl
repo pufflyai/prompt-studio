@@ -8,8 +8,7 @@ variables {
       workspaces = { allowLaunch = true, image = "registry.invalid/gateway@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
       pocketcoder = {
         extraEnv   = [{ name = "POCKETCODER_PUBLIC_VIEWS", value = jsonencode({ origin = "https://views.example.test" }) }]
-        templates  = { files = { "dev.json" = { metadata = { name = "dev" } } } }
-        principals = { config = { principals = [{ name = "gateway", templates = ["dev"], scopes = ["templates:read"] }, { name = "other", templates = ["dev"], scopes = ["templates:read"] }] } }
+        principals = { config = { principals = [{ name = "gateway", templates = [], scopes = ["templates:read"] }, { name = "other", templates = ["dev"], scopes = ["templates:read"] }] } }
         sidecars   = [{ name = "workspace-admission", env = [{ name = "TOKEN", valueFrom = { secretKeyRef = { name = "token", key = "key" } } }] }]
       }
     })]
@@ -31,6 +30,7 @@ run "infrastructure_without_project_templates" {
   command = plan
   assert {
     condition = (
+      !can(yamldecode(helm_release.cloud.values[0]).pocketcoder.templates) &&
       !can(yamldecode(helm_release.cloud.values[1]).pocketcoder.templates) &&
       !can(yamldecode(helm_release.cloud.values[1]).workspaces.jobs.templates) &&
       yamldecode(helm_release.cloud.values[1]).workspaces.jobs.policy.maxCpu == 4 &&
