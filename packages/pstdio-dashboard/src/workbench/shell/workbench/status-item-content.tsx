@@ -37,15 +37,9 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
     >
       {children}
       <Portal>
-        <Popover.Positioner>
-          <Popover.Content
-            aria-label={detail.title}
-            aria-hidden={open ? undefined : true}
-            inert={!open}
-            // The closed popover still lays out its iframe so it can report the content height.
-            hidden={false}
-            visibility={open ? "visible" : "hidden"}
-          >
+        {/* A closed popover still lays out its iframe so it can report its height. */}
+        <Popover.Positioner inert={!open} visibility={open ? undefined : "hidden"}>
+          <Popover.Content aria-label={detail.title} hidden={false}>
             <Popover.Body>
               <ViewActivityContext value={open}>
                 <UiScopeActivity active={open}>
