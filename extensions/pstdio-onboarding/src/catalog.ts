@@ -91,13 +91,13 @@ export const resolveWorkExtensionSections = (
   // Visiting newly added IDs also expands nested packs and deduplicates shared members.
   for (const id of selectedIds) {
     const members = packMembers(inventory, id);
-    if (members?.length) {
+    if (members) {
       for (const member of members) selectedIds.add(member);
     } else tools.push(id);
   }
   const installed = new Map<string, WorkExtensionInventory["extensions"][number]>();
   for (const entry of inventory.extensions) {
-    if (isHarness(entry.extensionId) || entry.extensionPack?.length) continue;
+    if (isHarness(entry.extensionId) || entry.extensionPack) continue;
     if (entry.enabled || !installed.has(entry.extensionId)) installed.set(entry.extensionId, entry);
   }
   const toAdd = new Map<string, ExtensionChoice>([
@@ -116,7 +116,7 @@ export const resolveWorkExtensionSections = (
       .filter(
         ({ extensionId, installName, installed: onDevice, extensionPack }) =>
           !onDevice &&
-          !extensionPack?.length &&
+          !extensionPack &&
           !isHarness(extensionId) &&
           (extensionId
             ? !installed.has(extensionId) && !toAdd.has(extensionId)

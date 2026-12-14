@@ -58,3 +58,13 @@ test("qualified catalog install names resolve packs and their tools without sepa
   expect(sections.extensionsToAdd.map(({ name }) => name)).toEqual(["Notebook"]);
   expect(sections.availableExtensions).toEqual([]);
 });
+
+test("a pack with no remaining members stays out of all tool lists", () => {
+  const empty = { installName: "empty", extensionId: "alice.empty", displayName: "Empty", extensionPack: [] };
+  const inventory = {
+    extensions: [{ ...empty, enabled: true }],
+    marketplace: [{ ...empty, installName: "more", extensionId: "alice.more" }],
+  };
+  const result = resolveWorkExtensionSections(["coding"], inventory, { coding: ["alice.empty"], planning: [] });
+  expect(result).toEqual({ extensionsToAdd: [], installedExtensions: [], availableExtensions: [] });
+});

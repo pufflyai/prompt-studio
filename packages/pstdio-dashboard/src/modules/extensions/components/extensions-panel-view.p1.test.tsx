@@ -319,6 +319,7 @@ test("hides packs from installed and available rows, search and bulk upgrades", 
         <ExtensionsPanelView
           extensions={[
             groupedExtension("notes", true, "global", false),
+            { ...groupedExtension("empty-kit", true, "global", false), extensionPack: [] },
             {
               ...groupedExtension("alpha-kit", true, "global", false),
               canUpgrade: true,
@@ -342,6 +343,7 @@ test("hides packs from installed and available rows, search and bulk upgrades", 
   const all = panel("");
   expect(all).toContain(">notes<");
   expect(all).toContain(">Zeta tool<");
+  expect(all).not.toContain("empty-kit");
   expect(all).not.toContain("alpha-kit");
   expect(all).not.toContain("beta-kit");
   expect(all).not.toContain("Available kit");

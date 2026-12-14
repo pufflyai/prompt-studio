@@ -4,7 +4,7 @@ export interface ExtensionFilters {
 
 export const defaultExtensionFilters: ExtensionFilters = { search: "" };
 
-export const isIndividualExtension = (entry: { extensionPack?: readonly string[] }) => !entry.extensionPack?.length;
+export const isIndividualExtension = (entry: { extensionPack?: readonly string[] }) => !entry.extensionPack;
 
 export const matchesExtensionSearch = (
   extension: { displayName: string; extensionId?: string; installName?: string; description?: string },

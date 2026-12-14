@@ -18,8 +18,14 @@ test("packs install shared members once and refuse cycles", async () => {
   await expect(installExtensionPack("alice.all", install)).rejects.toThrow("cycle");
 });
 
-test("older host packs skip retired members without changing independent packs", async () => {
-  const members = ["pstdio.reports", "alice.reports", "pstdio.planner"];
+test("older Coding packs skip removed members without changing independent packs", async () => {
+  const members = [
+    "pstdio.reports",
+    "alice.reports",
+    "pstdio.planner",
+    "pstdio.pstdio-artifacts",
+    "pstdio.pstdio-skill-browser",
+  ];
   const installed: string[] = [];
   const install = async (id: string) => {
     installed.push(id);
