@@ -26,6 +26,7 @@ export interface ControlsUpdateValueInput {
 }
 
 export interface ControlsApplyInput {
+  validateOnly?: boolean;
   values: ControlValueMap;
   resource?: ResourceRef;
 }
@@ -52,6 +53,8 @@ export interface ControlsRendererContribution {
     resource: ResourceRef | undefined,
     signal: AbortSignal,
     pageParams?: import("@pstdio/sdk/extensions").PageParams,
+    supportsCredentialFields?: boolean,
+    locale?: string,
   ): Promise<ControlsQueryResult> | ControlsQueryResult;
   /** Live-save a single control edit. Omit for explicit-apply or read-only panels. */
   updateValue?(input: ControlsUpdateValueInput): Promise<void> | void;

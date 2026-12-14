@@ -6,6 +6,7 @@ import {
   rememberedReleaseFingerprint,
 } from "../features/extensions/extension-upgrade-baseline";
 import { resolvePstdioHome } from "../features/extensions/install-extension-source";
+import { parseLinkedFolderRef } from "../features/extensions/linked-folder-source";
 import { isManagedCatalogSource, trustedCatalogEntry } from "../features/extensions/managed-catalog-source";
 import type { ExtensionService } from "./extension-upgrade-service";
 
@@ -16,6 +17,8 @@ export const findLocalProvider = async (
   projectId: string,
   current: UpgradeInstance,
 ) => {
+  // A linked folder is the source itself, so there is no separate local copy to choose.
+  if (parseLinkedFolderRef(current.installedSource.source_ref)) return undefined;
   if (current.instance.enabled && current.installedSource.source_kind === "local_path") {
     // Older hosts rediscovered catalog installs as local paths. The normal install
     // still verifies their exact original working tree before replacing any files.

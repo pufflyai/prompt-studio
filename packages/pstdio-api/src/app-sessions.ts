@@ -18,7 +18,6 @@ export const createAppSessions = (input: {
   let drainSessionQueue: (input?: { releasedSessionId?: string }) => Promise<void> = async () => {};
   const sessionService = createSessionService({
     sessionsDb: sessionsDBService,
-    removeInstructionFiles: (projectId, id) => deps().sessionInstructionFiles.removeSession(projectId, id),
     validateCreatedAnchors: (source, anchors) => validateLegacyAnchors(deps(), source, anchors),
     eventBus,
     ...sessionHooks,

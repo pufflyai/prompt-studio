@@ -12,7 +12,7 @@ import { ExtensionAutomationsPopover } from "./extension-automations-popover";
 import { ExtensionHealthPopover } from "./extension-health-popover";
 import { ExtensionIcon } from "./extension-icon";
 import { ExtensionIdentity } from "./extension-identity";
-import { ExtensionAuthorBadge, ExtensionScopeBadge } from "./extension-labels";
+import { ExtensionAuthorBadge, ExtensionLinkedFolderBadge, ExtensionScopeBadge } from "./extension-labels";
 import { wideExtensionPanel } from "./extension-layout";
 import { ExtensionManagementNotice } from "./extension-management-notice";
 import { ExtensionToggle } from "./extension-toggle";
@@ -157,7 +157,11 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
       </Box>
 
       <Box css={{ [wideExtensionPanel]: { width: "28" } }} maxW="full" minW="0" flexShrink="1">
-        <ExtensionAuthorBadge author={extension.author} />
+        {extension.linkedFolder ? (
+          <ExtensionLinkedFolderBadge path={extension.linkedFolder} />
+        ) : (
+          <ExtensionAuthorBadge author={extension.author} />
+        )}
       </Box>
       <Box css={{ [wideExtensionPanel]: { width: "28" } }} flexShrink="0">
         <ExtensionScopeBadge scope={extension.scope} />

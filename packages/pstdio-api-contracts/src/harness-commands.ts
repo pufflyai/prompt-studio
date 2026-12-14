@@ -82,7 +82,6 @@ export type HarnessOperation = z.infer<typeof harnessOperationSchema>;
 export type HarnessCommandContext = {
   sessionId: string;
   agentSessionId?: string;
-  instructionsPath?: string;
   cwd?: string;
   workspace?: HarnessWorkspaceContext;
   model?: string | null;

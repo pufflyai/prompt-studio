@@ -93,11 +93,21 @@
         "retryHint": "Vuelve a intentar la acción."
       },
       "dropZone": {
-        "title": "Suelta aquí una carpeta de extensión",
-        "hint": "El servidor la instala en el ámbito declarado por la extensión.",
+        "title": "Suelta aquí una carpeta de extensión para instalarla",
         "uploading": "Añadiendo {{name}}…",
         "failed": "No se pudo añadir la carpeta de la extensión",
-        "notFolder": "Suelta una carpeta, no un archivo."
+        "notFolder": "Suelta una carpeta, no un archivo.",
+        "choose": "Elegir carpeta",
+        "chooseTitle": "Elige una carpeta de extensión",
+        "install": "Instalar",
+        "choiceTitle": "Añadir {{name}}"
+      },
+      "linkFolder": {
+        "linking": "Vinculando {{name}}…",
+        "failed": "No se pudo vincular la carpeta compartida",
+        "badge": "Carpeta compartida",
+        "select": "Vincular carpeta",
+        "tooltip": "Sigue esta carpeta, por ejemplo una de OneDrive, y ofrece sus cambios como actualizaciones."
       },
       "automations": {
         "title": "Automatizaciones",
@@ -137,8 +147,10 @@
         "oauthAuthorizationFailed": "No se completó el inicio de sesión. Vuelve a intentar la conexión."
       },
       "environmentAccess": {
+        "credentials": "Credenciales",
+        "store": "Los valores se guardan en el gestor de credenciales del equipo donde se ejecuta el servidor de Prompt Studio conectado. {{extension}} podrá usarlos en este proyecto. Deja los campos en blanco para conservar los valores actuales.",
         "title": "Acceso al entorno",
-        "description": "Valores con nombre del entorno que inició Prompt Studio, que se pasan a los programas que inicia esta extensión. Permitir un nombre deja que esta extensión use su valor.",
+        "description": "Los programas que inicia esta extensión pueden usar los valores seleccionados del gestor de credenciales o del entorno de inicio de Prompt Studio. Revocar el acceso elimina las credenciales guardadas.",
         "notAllowed": "No permitido",
         "partlyAllowed": "{{count}} de {{total}} permitidos",
         "allowed": "Permitido",

@@ -40,10 +40,10 @@ export const createView = (Component: ComponentType, sizing: "page" | "popover" 
                   minH="0"
                   minW="0"
                   overflow="hidden"
-                  bg="bg"
+                  bg={sizing === "page" ? "bg" : undefined}
                   color="fg"
                 >
-                  <Content />
+                  {sizing === "page" ? <Content /> : <Component />}
                 </Box>
               </BenchmarksContext.Provider>
             </QueryClientProvider>

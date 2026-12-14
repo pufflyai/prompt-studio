@@ -20,11 +20,11 @@ const createDefaultState = (view: TreeRendererContribution): TreeRendererState =
   expandedSectionIds: [...(view.defaultExpandedSectionIds ?? [])],
 });
 
-// Section defaults are re-applied on every registration so a section that
-// should start expanded (e.g. a ticket's workspaces) stays expanded even when
-// an older persisted state predates it. Node expansion stays user-controlled.
-const mergeDefaultSections = (state: TreeRendererState, view: TreeRendererContribution): TreeRendererState => {
-  const missing = (view.defaultExpandedSectionIds ?? []).filter((id) => !state.expandedSectionIds.includes(id));
+// New defaults and selection reveals must respect explicit user collapses.
+const expandUncollapsedSections = (state: TreeRendererState, sectionIds: readonly string[]) => {
+  const missing = [...new Set(sectionIds)].filter(
+    (id) => !state.expandedSectionIds.includes(id) && !state.collapsedSectionIds?.includes(id),
+  );
   if (missing.length === 0) return state;
   return { ...state, expandedSectionIds: [...state.expandedSectionIds, ...missing] };
 };
@@ -39,6 +39,19 @@ const expandedState =
     const ids = toggleId(state[field], id, expanded);
     return ids === state[field] ? state : { ...state, [field]: ids };
   };
+
+const sectionExpansion = (sectionId: string, expanded: boolean) => (state: TreeRendererState) => {
+  const next = expandedState("expandedSectionIds", sectionId, expanded)(state);
+  const collapsed = state.collapsedSectionIds ?? [];
+  const collapsedSectionIds = toggleId(collapsed, sectionId, !expanded);
+  return collapsedSectionIds === collapsed ? next : { ...next, collapsedSectionIds };
+};
+
+const persistedStates = (state: TreeRendererStoreState) => ({
+  statesByTreeId: Object.fromEntries(
+    Object.entries(state.statesByTreeId).map(([id, { loading: _loading, ...tree }]) => [id, tree]),
+  ),
+});
 
 export const createTreeRendererRegistry = (input: CreateTreeRendererRegistryInput): TreeRendererRegistry => {
   const { rendererRegistry, persistence } = input;
@@ -83,15 +96,7 @@ export const createTreeRendererRegistry = (input: CreateTreeRendererRegistryInpu
     return fresh;
   };
 
-  const persistStates = () => {
-    if (!persistence) return;
-    const statesByTreeId: Record<string, TreeRendererState> = {};
-    for (const [id, state] of Object.entries(treeStore.getState().statesByTreeId)) {
-      const { loading: _loading, ...persistable } = state;
-      statesByTreeId[id] = persistable;
-    }
-    persistence.setTreeStates({ statesByTreeId });
-  };
+  const persistStates = () => persistence?.setTreeStates(persistedStates(treeStore.getState()));
 
   const updateState = (
     id: string,
@@ -131,7 +136,9 @@ export const createTreeRendererRegistry = (input: CreateTreeRendererRegistryInpu
         ...view,
       };
       const persistedState = snapshot.statesByTreeId[view.id];
-      const nextState = persistedState ? mergeDefaultSections(persistedState, view) : createDefaultState(view);
+      const nextState = persistedState
+        ? expandUncollapsedSections(persistedState, view.defaultExpandedSectionIds ?? [])
+        : createDefaultState(view);
 
       treeStore.setState(
         {
@@ -236,7 +243,12 @@ export const createTreeRendererRegistry = (input: CreateTreeRendererRegistryInpu
     },
     setSectionExpanded(id, sectionId, expanded, stateScope) {
       requireTree(id);
-      updateState(id, expandedState("expandedSectionIds", sectionId, expanded), "setSectionExpanded", stateScope);
+      updateState(id, sectionExpansion(sectionId, expanded), "setSectionExpanded", stateScope);
+    },
+
+    expandSections(id, sectionIds, stateScope) {
+      if (sectionIds.length === 0) return;
+      updateState(id, (state) => expandUncollapsedSections(state, sectionIds), "expandSections", stateScope);
     },
 
     setSelectedNode(id, nodeId, stateScope) {

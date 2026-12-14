@@ -15,6 +15,8 @@ test("Cloud status toggles and opens its app-wide settings with keyboard recover
   const detailsFrame = page.locator('iframe[title="Cloud details"]');
   const details = page.frameLocator('iframe[title="Cloud details"]');
   await expect(status.getByTestId("cloud-status-item")).toHaveText("Sign in");
+  await expect(details.getByText("Sign in", { exact: true })).toHaveCount(1);
+  await expect(detailsFrame).toBeHidden();
   await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
   await expect(details.getByRole("button", { name: "Cloud settings" })).toBeVisible();
   await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();

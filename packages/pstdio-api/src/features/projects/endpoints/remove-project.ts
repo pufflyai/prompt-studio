@@ -5,7 +5,7 @@ import { cloudMembershipUnverified } from "../../../services/account/account-sta
 import type { AppRouteHandler } from "../../../types";
 import { resolvePstdioHome } from "../../extensions/install-extension-source";
 import { removeProjectAfterProvisioning } from "../../workspaces/provision-coordinator";
-import { cleanupProjectArtifacts } from "../cleanup-project";
+import { cleanupProjectArtifacts, revokeProjectEnvironment } from "../cleanup-project";
 import type { ProjectsRouteDeps } from "../deps";
 import { notFoundResponseSchema } from "../dto";
 import { withFolderCreation } from "../project-folder";
@@ -64,22 +64,19 @@ const projectDeletionConflict = async (service: ProjectsRouteDeps["accountServic
 };
 
 const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: string | null) => {
-  const remove = async (prepareInstructionRemoval?: () => Promise<() => Promise<void>>) => {
+  const remove = async () => {
     await cleanupProjectArtifacts(deps, id, {
       removeProjectStorage: deps.fileService.removeProjectStorage,
     });
     const removeSecrets = await deps.extensionConnectionService.prepareProjectRemoval(id);
-    const finishInstructionRemoval = await prepareInstructionRemoval?.();
     await deps.projectService.delete(id);
-    await finishInstructionRemoval?.();
     return removeSecrets;
   };
   const removeConnectionSecrets = await deps.accountService.privateData.withProjectRemoval(id, () =>
-    removeProjectAfterProvisioning(deps, id, () =>
-      deps.sessionInstructionFiles ? deps.sessionInstructionFiles.withProjectRemoval(id, remove) : remove(),
-    ),
+    removeProjectAfterProvisioning(deps, id, () => deps.assetTransferService.withProjectRemoval(id, remove)),
   );
   if (!removeConnectionSecrets) return false;
+  await revokeProjectEnvironment(deps, id);
   await deps.accountService
     .forgetLocalProject(id)
     .catch((error) =>

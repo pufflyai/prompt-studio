@@ -90,11 +90,21 @@
         "failed": "Local changes refused"
       },
       "dropZone": {
-        "title": "Drop an extension folder here",
-        "hint": "The host installs it in the scope declared by the extension.",
+        "title": "Drop an extension folder here to install",
         "uploading": "Adding {{name}}…",
         "failed": "Could not add the extension folder",
-        "notFolder": "Drop a folder, not a single file."
+        "notFolder": "Drop a folder, not a single file.",
+        "choose": "Choose folder",
+        "chooseTitle": "Choose an extension folder",
+        "install": "Install",
+        "choiceTitle": "Add {{name}}"
+      },
+      "linkFolder": {
+        "linking": "Linking {{name}}…",
+        "failed": "Could not link the shared folder",
+        "badge": "Shared folder",
+        "select": "Link folder",
+        "tooltip": "Keeps following this folder, such as one in OneDrive, and offers its changes as updates."
       },
       "automations": {
         "title": "Automations",
@@ -134,8 +144,10 @@
         "actionFailed": "Connection action failed"
       },
       "environmentAccess": {
+        "credentials": "Credentials",
+        "store": "Saving stores these values in the credential manager on the computer running the connected Prompt Studio server and lets {{extension}} use them in this project. Leave fields blank to keep existing values.",
         "title": "Environment access",
-        "description": "Named values from the environment that started Prompt Studio, passed to programs this extension starts. Allowing a name lets this extension use its value.",
+        "description": "Programs this extension starts can use the selected values from the credential manager or the environment that started Prompt Studio. Revoking access removes saved credentials.",
         "notAllowed": "Not allowed",
         "partlyAllowed": "{{count}} of {{total}} allowed",
         "allowed": "Allowed",

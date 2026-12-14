@@ -47,7 +47,18 @@ export const popoverRecipe = defineSlotRecipe({
       },
       // Status bar widget details: the parts own their padding, so a scroll area reaches the right edge.
       widget: {
-        content: { px: "0", py: "0", gap: "0" },
+        content: {
+          "--status-widget-fill": "{colors.bg}",
+          bg: "var(--status-widget-fill)",
+          px: "0",
+          py: "0",
+          gap: "0",
+          width: "performance-popover",
+          maxW: "calc(100vw - var(--chakra-spacing-md) * 2)",
+          maxH: "70dvh",
+          overflow: "hidden",
+        },
+        body: { minH: "0", display: "flex", flexDirection: "column", "& iframe": { maxHeight: "70dvh" } },
       },
     },
     size: {

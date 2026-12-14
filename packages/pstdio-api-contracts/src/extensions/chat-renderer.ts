@@ -81,6 +81,8 @@ export const chatRendererSnapshotSchema = z.strictObject({
   controls: z.array(controlParamSchema).optional(),
   values: controlValuesSchema.optional(),
   streaming: z.boolean().optional(),
+  /** The current turn has finished while the run remains available for follow-ups and Stop. */
+  turnIdle: z.boolean().optional(),
   streamingStartedAt: z.number().optional(),
   readOnly: z.boolean().optional(),
   /** Disable queue edits independently while other execution controls remain usable. */

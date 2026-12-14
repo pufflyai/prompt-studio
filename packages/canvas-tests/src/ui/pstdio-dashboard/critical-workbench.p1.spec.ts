@@ -1,16 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-// Critical: reopening status details must preserve the loaded view and return focus on close.
-test("status details retain their state across closing and reopening", async ({ page }) => {
+// Critical: first open reveals prepared details, and closing pauses the view and restores focus.
+test("status details preload and retain their state across closing and reopening", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
     "packages/pstdio-workbench/src/react/workbench/workbench-status-bar.canvas.tsx#DetailPopover",
   );
   const trigger = preview.getByRole("button", { name: "Activity", exact: true });
-  await expect(preview.getByRole("button", { name: "Activity checked 0 times", includeHidden: true })).toHaveCount(0);
+  const initial = preview.getByRole("button", { name: "Activity checked 0 times", includeHidden: true });
+  await expect(initial).toHaveCount(1);
+  await expect(initial).toBeHidden();
   const ticks = preview.locator("[data-activity-ticks]");
-  await expect(ticks).toHaveCount(0);
+  await expect(ticks).toHaveAttribute("data-activity-ticks", "0");
   await trigger.click();
   await expect(preview.getByRole("button", { name: "Activity checked 0 times" })).toBeVisible();
   await expect(ticks).not.toHaveAttribute("data-activity-ticks", "0");

@@ -205,7 +205,12 @@ describe("harness registry project scope", () => {
         authorize: async (projectId, owner, names) => {
           expect(owner).toBe(source);
           expect(names).toEqual(granted(projectId, owner.extension_id));
-          return { start: (spawn) => spawn().value, release: () => {}, releaseUnused: () => {} };
+          return {
+            readCredentials: async () => ({}),
+            start: (spawn) => spawn().value,
+            release: () => {},
+            releaseUnused: () => {},
+          };
         },
       },
     });

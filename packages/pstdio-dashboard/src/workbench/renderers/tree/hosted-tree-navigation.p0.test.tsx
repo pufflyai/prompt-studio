@@ -705,8 +705,10 @@ test("browsing Sessions highlights the same navigation row regardless of what st
     { id: "conversations", nodes: [{ id: "current", label: "Current", resource: conversation }] },
   ];
   let active: unknown;
+  let scope: string | undefined;
   const Probe = () => {
     const state = useTreeViewState(w, "tree", undefined, undefined, true);
+    scope = state.stateScope;
     active = useTreeSelection(w, "tree", { ...state, sections, childrenByNodeId: {} }, state.stateScope);
     return null;
   };
@@ -755,6 +757,20 @@ test("browsing Sessions highlights the same navigation row regardless of what st
     await act(async () => w.pages.setNavigationLocation(null));
     await browseSessions();
     expect(active).toBe("current");
+    const trees = getWorkbenchRenderers(w);
+    const sessionsScope = scope;
+    expect(sessionsScope).toBeDefined();
+    expect(trees.getTreeState("tree", sessionsScope).expandedSectionIds).toContain("conversations");
+    await act(async () => trees.setSectionExpanded("tree", "conversations", false, sessionsScope));
+    await act(async () => {
+      await w.pageLocations.navigate({ kind: "page", page: page("home") });
+    });
+    expect(active).toBe("home");
+    await act(async () => {
+      w.pageLocations.navigate({ kind: "page", page: page("conversation"), resource: conversation });
+    });
+    expect(active).toBe("current");
+    expect(trees.getTreeState("tree", sessionsScope).expandedSectionIds).not.toContain("conversations");
   } finally {
     await act(async () => renderer?.unmount());
     await w.dispose();

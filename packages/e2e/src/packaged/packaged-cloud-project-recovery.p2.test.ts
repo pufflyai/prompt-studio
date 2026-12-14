@@ -92,8 +92,13 @@ test(
           .click();
         phase("project selected");
         const status = page.frameLocator('iframe[title="Prompt Studio Cloud"]').getByTestId("cloud-status-item");
-        const details = page.frameLocator('iframe[title="Cloud details"]');
-        await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
+        const detailsFrame = page.locator('iframe[title="Cloud details"]');
+        const details = detailsFrame.contentFrame();
+        const openDetails = async () => {
+          await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
+          await detailsFrame.click({ trial: true });
+        };
+        await openDetails();
         await details
           .getByRole("button", { name: "Retry sync", exact: true })
           // Fail inside the test allowance so the popover state is printed.
@@ -114,8 +119,14 @@ test(
         phase("initial setup pending; release failure");
         completeInitialSetup();
         await browserExpect.poll(() => preparationResponses).toEqual([500]);
-        await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
-        await details.getByRole("button", { name: "Retry setup", exact: true }).click();
+        await openDetails();
+        await details
+          .getByRole("button", { name: "Retry setup", exact: true })
+          .click({ timeout: 10_000 })
+          .catch(async (error: unknown) => {
+            console.error("Cloud preparation details:", await details.locator("body").innerText());
+            throw error;
+          });
         await browserExpect
           .poll(() => preparationRequests)
           .toHaveLength(2)
