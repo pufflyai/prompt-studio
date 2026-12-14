@@ -303,6 +303,12 @@ test("unconfirmed detachment cannot admit a replacement credential", async () =>
   await held.requested;
   held.reply({ status: "notSubscribed" });
   expect(await replacing).toBeInstanceOf(Error);
+  const retry = p.holdNext("thread/unsubscribe");
+  const same = p.runtime.run({ ...a, agentSessionId: first.agentSessionId! }).catch((error) => error);
+  const outcome = await Promise.race([retry.requested.then(() => "unload"), same.then(() => "dispatched")]);
+  expect(outcome).toBe("unload");
+  retry.reply({ status: "notSubscribed" });
+  expect(await same).toBeInstanceOf(Error);
   expect(p.calls.filter((call) => call.method === "thread/resume")).toHaveLength(0);
   expect(p.calls.filter((call) => call.method === "turn/start")).toHaveLength(1);
 });

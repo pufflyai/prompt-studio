@@ -49,6 +49,12 @@ const prepareQuestionRun = (
   const answer = input.questionResponse ? questions.prepare(input.questionResponse) : undefined;
   return { input: answer ? { ...input, prompt: answer.text } : input, accept: answer?.accept };
 };
+const changesCommandState = (message: import("./app-server-rpc").RpcMessage) =>
+  message.method?.startsWith("thread/goal/") ||
+  message.method === "turn/completed" ||
+  message.method === "thread/settings/updated" ||
+  (message.method === "item/completed" && (message.params?.item as { type?: string } | undefined)?.type === "plan");
+
 export const createCodexWorker = (
   input: StartSpawnInput,
   rpc: ReturnType<typeof createAppServerTransport>,
@@ -63,14 +69,7 @@ export const createCodexWorker = (
     receive: (message: import("./app-server-rpc").RpcMessage) => {
       thread.receive(message);
       active?.receive(message);
-      if (
-        message.method?.startsWith("thread/goal/") ||
-        message.method === "turn/completed" ||
-        message.method === "thread/settings/updated" ||
-        (message.method === "item/completed" &&
-          (message.params?.item as { type?: string } | undefined)?.type === "plan")
-      )
-        commandStateChanged?.();
+      if (changesCommandState(message)) commandStateChanged?.();
     },
     disconnect: () => {
       closed = true;
@@ -245,6 +244,8 @@ export const createCodexWorker = (
             return true;
           } catch (error) {
             closed = rpc.isClosed();
+            thread.unconfirmedRelease();
+            commandStateChanged?.();
             throw error;
           }
         },

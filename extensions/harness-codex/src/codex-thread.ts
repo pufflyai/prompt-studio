@@ -12,7 +12,7 @@ export const createCodexThread = (
 ) => {
   const ready = rpc.ready;
   let threadId: string | undefined;
-  let loaded = false;
+  let subscription: "detached" | "active" | "uncertain" = "detached";
   let invocationToken: string | undefined;
   let transcriptPath: string | null = null;
   let model: string | undefined;
@@ -47,8 +47,9 @@ export const createCodexThread = (
       throw new Error("Cannot rotate invocation credentials while native work is active.");
     // Warm resume ignores shell policy overrides (ADR 0064). Keep the shared server, but
     // wait for native thread/closed before using the cold resume path with the new policy.
+    subscription = "uncertain";
     await rpc.unload(owner);
-    loaded = false;
+    subscription = "detached";
     invocationToken = undefined;
     if (rpc.isClosed()) throw new Error("Codex worker disconnected during thread unload.");
   };
@@ -56,8 +57,8 @@ export const createCodexThread = (
     if (!threadId) return { run, id: undefined };
     if (unresolved) await resolveUncertainTurn();
     const changed = rotateInvocation && (run.env?.PSTDIO_INVOCATION_TOKEN ?? "") !== invocationToken;
-    if (loaded && !changed) return { run, id: threadId };
-    if (loaded) await unloadForInvocation(run.signal);
+    if (subscription === "active" && !changed) return { run, id: threadId };
+    if (subscription !== "detached") await unloadForInvocation(run.signal);
     run.signal?.throwIfAborted();
     // A cancelled or rejected first start has no saved rollout and the host has no ID to resume.
     if (!run.agentSessionId && !turnRevision && !goalRevision) {
@@ -101,11 +102,11 @@ export const createCodexThread = (
         const id = (value as { thread: { id: string } }).thread.id;
         rpc.claim(id, identity, owner);
         threadId = id;
-        loaded = true;
+        subscription = "active";
       },
     )) as { thread: { id: string; path: string | null; turns?: Turn[] }; model?: string };
     threadId = result.thread.id;
-    loaded = true;
+    subscription = "active";
     invocationToken = run.env?.PSTDIO_INVOCATION_TOKEN ?? "";
     transcriptPath = result.thread.path;
     model = result.model ?? run.model ?? undefined;
@@ -131,7 +132,10 @@ export const createCodexThread = (
     load,
     isIdle: () => !loading && !unresolved && !currentTurn && !awaitingTurn,
     id: () => threadId,
-    subscribedId: () => (loaded ? threadId : undefined),
+    subscribedId: () => (subscription === "active" ? threadId : undefined),
+    unconfirmedRelease: () => {
+      if (subscription === "active") subscription = "uncertain";
+    },
     model: () => model,
     transcriptPath: () => transcriptPath,
     markUncertain: () => {
