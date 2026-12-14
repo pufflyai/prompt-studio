@@ -20,18 +20,27 @@ const subscribeConnectivity = (listener: () => void) => {
 };
 const isOnline = () => navigator.onLine;
 
-export const useCloud = (projectId: string | undefined, includeDevices: boolean) => {
+type CloudRead = { getSnapshot(): { data?: unknown; error?: unknown } };
+
+export const useCloud = (projectId: string | undefined, screen: "status" | "details" | "settings") => {
   const { client } = useCloudContext();
   useWebviewScope(client.queries);
   const queries = createCloudQueries(client, projectId);
   const visible = useWebviewVisibility();
-  const account = useWebviewCommandQuery(queries.account, visible);
-  const sync = useWebviewCommandQuery(queries.projectSync, visible && account.data !== undefined);
+  const shouldRead = (query: CloudRead) => {
+    const { data, error } = query.getSnapshot();
+    return visible || (screen === "details" && data === undefined && error === undefined);
+  };
+  const account = useWebviewCommandQuery(queries.account, shouldRead(queries.account));
+  const sync = useWebviewCommandQuery(
+    queries.projectSync,
+    account.data !== undefined && shouldRead(queries.projectSync),
+  );
   const login = account.data?.login;
-  const deviceQuery = includeDevices && login ? queries.devices(login) : undefined;
-  const devices = useScopedQueries(deviceQuery ? [deviceQuery] : [], visible)[0];
+  const deviceQuery = screen !== "status" && login ? queries.devices(login) : undefined;
+  const devices = useScopedQueries(deviceQuery ? [deviceQuery] : [], deviceQuery && shouldRead(deviceQuery))[0];
   const projectQuery = projectId && sync.data?.offlineReady ? queries.projectState() : undefined;
-  const project = useScopedQueries(projectQuery ? [projectQuery] : [], visible)[0];
+  const project = useScopedQueries(projectQuery ? [projectQuery] : [], projectQuery && shouldRead(projectQuery))[0];
   const [refreshOwner, setRefreshOwner] = useState<{
     account: typeof queries.account;
     sync: typeof queries.projectSync;

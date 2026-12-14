@@ -21,7 +21,7 @@ import { useCloud } from "./use-cloud";
 
 const Status = (props: { projectId?: string }) => {
   const { projectId } = props;
-  const { data, online, error } = useCloud(projectId, false);
+  const { data, online, error } = useCloud(projectId, "status");
   return (
     <Button variant="ghost-static" size="xs" tabIndex={-1} h="100dvh" data-testid="cloud-status-item">
       <CloudLabel data={data} online={online} error={error} />
@@ -68,7 +68,7 @@ export const cloudView = (screen: "status" | "details" | "settings" | "team") =>
         return (
           <ChakraProvider value={psTheme}>
             <CloudContext value={{ client, t: context.t }}>
-              <Activity mode={visible ? "visible" : "hidden"}>{content}</Activity>
+              {screen === "details" ? content : <Activity mode={visible ? "visible" : "hidden"}>{content}</Activity>}
             </CloudContext>
           </ChakraProvider>
         );
