@@ -1,4 +1,4 @@
-import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { type AutomationRun, type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { wakePrompt } from "./commands";
 import { scheduledWakeIndex } from "./indexes";
@@ -247,7 +247,24 @@ export const listScheduledWakes = defineCommand({
         if (record.deleted) return [{ ...summary, status: "cancelled" as const, error: null }];
         const saved = await savedWakeOutcome(ctx, wakeId).catch(() => undefined);
         if (saved) return [{ ...summary, ...saved }];
-        const job = wake.job && (await ctx.automation.get(wake.job.id));
+        let job: AutomationRun | undefined;
+        if (wake.job) {
+          try {
+            job = await ctx.automation.get(wake.job.id);
+          } catch (error) {
+            return [
+              {
+                ...summary,
+                status: "unconfirmed" as const,
+                error: {
+                  code: "automation_lookup_failed",
+                  message: error instanceof Error ? error.message : "Could not check the scheduled wake.",
+                  retryable: true,
+                },
+              },
+            ];
+          }
+        }
         const status = job?.status ?? "unconfirmed";
         if (attempt !== wake.job?.attempt) {
           return [

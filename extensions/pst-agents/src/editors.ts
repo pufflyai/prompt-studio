@@ -229,7 +229,9 @@ const runView = defineView({
       const { run } = saved;
       await ownedAgent(ctx, run.agentId);
       const task =
-        run.status === "uncertain" && run.triggerKind === "scheduled" ? await loadTask(ctx.storage, saved) : undefined;
+        run.triggerKind === "scheduled" && (run.status === "uncertain" || run.status === "refused")
+          ? await loadTask(ctx.storage, saved)
+          : undefined;
       const retryable = Boolean(run.admissionKey && (run.triggerKind === "manual" || run.triggerKind === "scheduled"));
       const canAbandon = run.submissionStarted === false;
       const legacyDecision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;

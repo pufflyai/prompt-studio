@@ -249,21 +249,22 @@ export const activityOpen = defineCommand({
     const agent = await ownedAgent(ctx, input.agentId);
     const saved = await loadRun(ctx.storage, input.itemId);
     if (!saved || saved.run.agentId !== agent.id) throw new Error("This Activity item is unavailable.");
-    if (saved.run.admissionKey) {
-      const current = await refreshRun(ctx, saved.run.id);
-      if (current.sessionId) return openRunSession(ctx, current);
-      if (current.status === "refused")
-        throw new Error(current.reason ?? "The task was refused. Repair the reported problem, then send it again.");
-      if (current.triggerKind !== "manual" && current.triggerKind !== "scheduled") {
-        throw new Error("Acceptance for this scheduled task is still unconfirmed.");
-      }
+    const isScheduled = saved.run.triggerKind === "scheduled";
+    const run =
+      saved.run.admissionKey && !(isScheduled && saved.run.status === "refused")
+        ? await refreshRun(ctx, saved.run.id)
+        : saved.run;
+    if (run.sessionId) return openRunSession(ctx, run);
+    if (run.admissionKey && !isScheduled) {
+      if (run.status === "refused")
+        throw new Error(run.reason ?? "The task was refused. Repair the reported problem, then send it again.");
+      if (run.triggerKind !== "manual") throw new Error("Acceptance for this scheduled task is still unconfirmed.");
     }
-    if (saved.run.sessionId) return openRunSession(ctx, saved.run);
-    if (saved.run.status === "uncertain" || saved.run.status === "refused")
+    if (run.status === "uncertain" || run.status === "refused")
       ctx.navigation.open({
         kind: "dialog",
         page: runPage.ref,
-        resource: { id: saved.run.id, type: runKind, projectId: ctx.projectId, extensionId: ctx.extensionId },
+        resource: { id: run.id, type: runKind, projectId: ctx.projectId, extensionId: ctx.extensionId },
       });
   },
 });

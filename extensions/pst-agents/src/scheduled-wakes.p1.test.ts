@@ -1,7 +1,7 @@
 import { expect, setSystemTime, test } from "bun:test";
 import type { AutomationRun, CommandContext } from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { activityList, activitySubmit } from "./agent-ui";
+import { activityList, activityOpen, activitySubmit } from "./agent-ui";
 import { editorViews } from "./editors";
 import {
   agentIndex,
@@ -209,6 +209,28 @@ test("an interrupted scheduling request can recover its saved task by wake ID", 
   expect(f.inputs.map(({ prompt }) => prompt)).toEqual([f.task.prompt]);
 });
 
+test("listing keeps other wake IDs when a host job lookup fails", async () => {
+  const f = await fixture();
+  const first = await scheduleWake.run(f.ctx, f.task);
+  const get = f.ctx.automation.get;
+  f.ctx.automation.get = async (id) => {
+    if (id === first.id) throw new Error("Automation lookup unavailable");
+    return get(id);
+  };
+  f.loseEnqueue();
+  const next = { ...f.task, key: "another-topic" };
+  await expect(scheduleWake.run(f.ctx, next)).rejects.toThrow("Automation response lost");
+  const { items } = await listScheduledWakes.run(f.ctx, {});
+  expect(items.find(({ wakeId }) => wakeId === first.wakeId)).toMatchObject({
+    status: "unconfirmed",
+    error: { message: "Automation lookup unavailable" },
+  });
+  const second = items.find(({ key }) => key === next.key);
+  expect(second?.status).toBe("unconfirmed");
+  expect(typeof second?.wakeId).toBe("string");
+  expect(await retryScheduledWake.run(f.ctx, { wakeId: second!.wakeId })).toMatchObject({ status: "queued" });
+});
+
 test("retry reuses an unconfirmed host job that is still queued after 30 days", async () => {
   const f = await fixture();
   setSystemTime(new Date("2026-01-01T10:00:00Z"));
@@ -279,6 +301,19 @@ test("a confirmed admission refusal needs a new key instead of another dispatch 
   };
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("Enable the configured harness");
+  const opened: string[] = [];
+  f.ctx.navigation.open = (target) => {
+    if (target.kind === "dialog" && target.resource) opened.push(target.resource.id);
+  };
+  await activityOpen.run(f.ctx, { itemId: wakeId, agentId: f.agent.id });
+  expect(opened).toEqual([wakeId]);
+  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  if (editor?.kind !== "controls") throw new Error("Task reconciliation view is missing");
+  const review = await editor.query(f.ctx, {
+    renderer: { rendererId: "run-reconciliation", resource: { type: runKind, id: wakeId } },
+  });
+  expect(review).toHaveProperty("readOnly", true);
+  expect(review.params?.find(({ id }) => id === "saved-task")).toMatchObject({ value: f.task.prompt });
   f.jobs.delete("job-1");
   expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
     { wakeId, status: "refused", error: "Enable the configured harness." },
