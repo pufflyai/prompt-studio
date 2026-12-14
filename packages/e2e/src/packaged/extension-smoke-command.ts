@@ -29,7 +29,7 @@ function unexpectedExit(error: TestCommandError) {
     for (const check of report.checks) {
       if (check?.status !== "failed" || typeof check.id !== "string" || !smokeCheckIds.has(check.id)) continue;
       const deadline =
-        typeof check.message === "string" && check.message.startsWith("Dashboard readiness deadline exceeded");
+        typeof check.message === "string" && /^(?:Error: )?Dashboard readiness deadline exceeded\b/.test(check.message);
       failures.add(deadline ? `${check.id} (readiness deadline)` : check.id);
     }
   }
