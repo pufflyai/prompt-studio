@@ -6,6 +6,120 @@ const controllerOrigin = "http://controller.fixture.test";
 const workspaceId = "2aaea07d-92a5-4b52-870f-f882416517e4";
 const principalId = "9ac44220-a5fc-451d-8415-184a3f031307";
 
+test("serves Cloud monitoring through an approved device sign-in", async () => {
+  const origin = "http://monitoring.fixture.test";
+  const readerToken = "cloud-reader\\fixture";
+  const deployment = { id: "fixture-cloud", managerOrigin };
+  const prefix = "/v1/workspaces/monitoring";
+  let upstreamReads = 0;
+  let observedDeployment = deployment.id;
+  let observedEnvironment = "production";
+  let reflectReader = false;
+  const stub = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const headers = new Headers(init?.headers);
+    if (url.href === `${managerOrigin}/v1/workspace-access/check`) {
+      const grant = headers.get("authorization");
+      if (grant === "Bearer revoked-grant") return Response.json({}, { status: 401 });
+      return Response.json({
+        accountId: grant === "Bearer operator-grant" ? "operator" : "viewer",
+        deviceId: "fixture-device",
+        expiresAt: new Date(Date.now() + 120_000).toISOString(),
+      });
+    }
+    upstreamReads++;
+    expect(url.origin).toBe(origin);
+    expect(headers.get("authorization")).toBe(`Bearer ${readerToken}`);
+    if (url.pathname === "/health")
+      return Response.json({ status: "ok", deployment, environment: "production", schemaVersion: 1 });
+    expect(url.searchParams.has("deployment")).toBe(false);
+    expect(headers.get("x-pstdio-monitoring-deployment")).toBe(deployment.id);
+    expect(headers.get("x-pstdio-monitoring-manager-origin")).toBe(managerOrigin);
+    const identity = {
+      "x-pstdio-monitoring-deployment": observedDeployment,
+      "x-pstdio-monitoring-manager-origin": managerOrigin,
+      "x-monitoring-environment": observedEnvironment,
+    };
+    if (url.pathname === "/loki/api/v1/query_range") {
+      expect(url.searchParams.get("query")).toBe('{environment="production",service=~"relay|manager"}');
+      return Response.json(
+        {
+          status: "success",
+          data: {
+            result: [
+              {
+                stream: { service: "relay", accountId: "private-account" },
+                values: [
+                  [
+                    "1797220000000000001",
+                    '{"body":"sync_document_failed","attributes":{"cause":"DatabaseError:40001","context":"private-workspace"}}',
+                  ],
+                  ["1797220000000000000", "raw log line with private contents"],
+                ],
+              },
+            ],
+          },
+        },
+        { headers: identity },
+      );
+    }
+    expect(url.pathname).toBe("/prometheus/api/v1/query");
+    expect(url.searchParams.get("query")).toContain(
+      'kube_node_status_condition{environment="production",condition="Ready",status="true"}',
+    );
+    if (reflectReader)
+      return new Response(JSON.stringify({ status: readerToken }).replace("cloud", "clou\\u0064"), {
+        headers: identity,
+      });
+    return Response.json({ status: "success" }, { headers: identity });
+  }) as typeof fetch;
+  const gateway = createWorkspaceGateway(
+    {
+      managerOrigin,
+      allowLaunch: false,
+      controller: { origin: controllerOrigin, issuer: managerOrigin, operatorToken: "fixture", templates: [] },
+      monitoring: { origin, readerToken, accounts: ["operator"] },
+    },
+    stub,
+  );
+  const call = (path: string, token?: string, method = "GET") =>
+    gateway(
+      new Request(`https://workspaces.fixture.test${prefix}${path}`, {
+        method,
+        headers: token ? { authorization: `Bearer ${token}` } : undefined,
+      }),
+    );
+
+  expect((await call("/health")).status).toBe(401);
+  expect((await call("/health", "revoked-grant")).status).toBe(401);
+  expect((await call("/health", "viewer-grant")).status).toBe(403);
+  expect((await call("/write/metrics", "operator-grant", "POST")).status).toBe(404);
+  expect((await call("/prometheus/api/v1/query?query=metric", "operator-grant")).status).toBe(404);
+  expect((await call("/loki/api/v1/query_range?query=private", "operator-grant")).status).toBe(404);
+  expect((await call("/metrics?view=nodes", "operator-grant")).status).toBe(400);
+  const identity = `deployment=${deployment.id}&environment=production`;
+  expect((await call(`/metrics?view=nodes&query=raw&${identity}`, "operator-grant")).status).toBe(400);
+  expect((await call(`/metrics?view=toString&${identity}`, "operator-grant")).status).toBe(400);
+  expect(upstreamReads).toBe(0);
+  expect(await (await call("/health", "operator-grant")).json()).toMatchObject({ status: "ok", deployment });
+  const query = `/metrics?view=nodes&${identity}`;
+  expect(await (await call(query, "operator-grant")).json()).toEqual({ status: "success" });
+  const logs = `/failures?start=1797220000000000000&end=1797220060000000000&${identity}`;
+  expect((await call(`${logs}&query=raw`, "operator-grant")).status).toBe(400);
+  expect(await (await call(logs, "operator-grant")).json()).toEqual([
+    { timestamp: "1797220000000000001", service: "relay", code: "sync_document_failed", cause: "DatabaseError:40001" },
+    { timestamp: "1797220000000000000", service: "relay", code: "service_operation_failed" },
+  ]);
+  observedEnvironment = "different-environment";
+  expect((await call(query, "operator-grant")).status).toBe(502);
+  observedEnvironment = "production";
+  reflectReader = true;
+  expect((await call(query, "operator-grant")).status).toBe(502);
+  reflectReader = false;
+  observedDeployment = "different-cloud";
+  expect((await call(query, "operator-grant")).status).toBe(502);
+});
+
 function workspaceResponse(url: URL, previewOrigin?: string) {
   if (url.pathname.endsWith("/preview-grants")) return Response.json({}, { status: 201 });
   if (url.pathname.endsWith("/previews/web"))

@@ -223,6 +223,10 @@ spec:
             matchLabels:
               app.kubernetes.io/instance: {{ .Values.applicationRelease }}
               app.kubernetes.io/component: relay
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+              app.kubernetes.io/component: workspaces
       ports:
         - port: gateway
           protocol: TCP

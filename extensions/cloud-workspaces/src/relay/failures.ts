@@ -1,7 +1,7 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { openMonitoring } from "./connection";
 import { type WindowRange, windows } from "./model";
-import { checkConnection, checkDeployment, request } from "./source";
 
 const timestamp = z.string().regex(/^\d{19}$/);
 const cursorSchema = z.object({
@@ -11,27 +11,18 @@ const cursorSchema = z.object({
   managerOrigin: z.url(),
   seen: z.record(z.string().max(80), z.number().int().min(0).max(200)),
 });
-const fixedCode =
-  /^(request_exception|renewal_(database|signing|service)_failed|sync_(initialize|snapshot|replay|submit|recover|subscription|document|cleanup)_failed|project_deletion_handoff_failed|asset_operation_failed)$/;
-const causePart = "[A-Za-z0-9_.-]{1,48}(?::[A-Za-z0-9_.-]{1,48}){0,2}";
-const redactedCause = new RegExp(`^${causePart}(?:<-${causePart})?$`);
-const describeFailure = (line: string) => {
-  let code = line;
-  let cause: unknown;
-  try {
-    const entry = JSON.parse(line) as { body?: unknown; attributes?: { cause?: unknown } } | null;
-    if (typeof entry?.body === "string") {
-      code = entry.body;
-      cause = entry.attributes?.cause;
-    }
-  } catch {
-    /* Raw Loki encoding is also supported. */
-  }
-  if (!fixedCode.test(code)) return { code: "service_operation_failed" };
-  return typeof cause === "string" && redactedCause.test(cause) ? { code, cause } : { code };
-};
+const failures = z
+  .array(
+    z.object({
+      timestamp,
+      service: z.enum(["relay", "manager"]),
+      code: z.string().regex(/^[a-z_]{1,80}$/),
+      cause: z.string().max(300).optional(),
+    }),
+  )
+  .max(200);
 export const readFailures = async (ctx: CommandContext, range: WindowRange, before?: string) => {
-  const { deployment, environment } = await checkConnection(ctx);
+  const { deployment, query, assertCurrent } = await openMonitoring(ctx);
   const now = BigInt(Date.now()) * 1_000_000n;
   let cursor = {
     start: String(now - BigInt(windows[range]) * 1_000_000_000n),
@@ -56,40 +47,15 @@ export const readFailures = async (ctx: CommandContext, range: WindowRange, befo
   )
     throw new Error("Invalid failure window");
   const search = new URLSearchParams({
-    query: `{environment="${environment}",service=~"relay|manager"}`,
-    direction: "backward",
     start: cursor.start,
     end: before ? String(BigInt(cursor.end) + 1n) : cursor.end,
-    limit: "200",
   });
-  const body = z
-    .object({
-      status: z.literal("success"),
-      data: z.object({
-        result: z
-          .array(
-            z.object({
-              stream: z.object({ service: z.enum(["relay", "manager"]) }),
-              values: z.array(z.tuple([timestamp, z.string().max(4096)])).max(200),
-            }),
-          )
-          .max(50),
-      }),
-    })
-    .parse(await request(ctx, `/loki/api/v1/query_range?${search}`, deployment));
-  const page = body.data.result
-    .flatMap((stream) =>
-      stream.values.map(([timestamp, line]) => ({
-        timestamp,
-        service: stream.stream.service,
-        ...describeFailure(line),
-      })),
-    )
+  const page = failures
+    .parse(await query("/failures", search))
     .sort(
       (a, b) =>
         b.timestamp.localeCompare(a.timestamp) || a.service.localeCompare(b.service) || a.code.localeCompare(b.code),
-    )
-    .slice(0, 200);
+    );
   const skipped: Record<string, number> = {};
   const rows = page.filter((row) => {
     const key = `${row.service}:${row.code}`;
@@ -109,6 +75,6 @@ export const readFailures = async (ctx: CommandContext, range: WindowRange, befo
     page.length === 200 && oldest && !boundaryLimited
       ? Buffer.from(JSON.stringify({ ...cursor, end: oldest, seen })).toString("base64url")
       : null;
-  await checkDeployment(ctx, deployment);
+  await assertCurrent();
   return { deployment, rows, next, boundaryLimited, truncated: page.length === 200 };
 };
