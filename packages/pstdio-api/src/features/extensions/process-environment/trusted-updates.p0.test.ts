@@ -59,6 +59,29 @@ test("verified updates keep saved credentials without promoting environment acce
       });
     const first = create();
     const { sourceIdentity } = await first.read(project, id);
+    const local = { ...original, source_kind: "local_path" };
+    current = local;
+    await expect(
+      first.grant(project, id, { sourceIdentity, names: ["TOKEN"], credentials: { TOKEN: "stale" } }),
+    ).rejects.toThrow("source changed");
+    const localIdentity = (await first.read(project, id)).sourceIdentity;
+    await first.grant(project, id, {
+      sourceIdentity: localIdentity,
+      names: ["TOKEN"],
+      credentials: { TOKEN: "local" },
+    });
+    current = original;
+    await expect(
+      first.grant(project, id, { sourceIdentity: localIdentity, names: ["OTHER"], credentials: { OTHER: "stale" } }),
+    ).rejects.toThrow("source changed");
+    expect(await first.read(project, id)).toMatchObject({ stale: true, granted: [] });
+    await first.grant(project, id, { sourceIdentity, names: ["OTHER"], credentials: { OTHER: "verified" } });
+    expect([...stored.values()]).toEqual(["verified"]);
+    await expect(first.authorize(project, local, ["OTHER"])).rejects.toThrow("not granted");
+    await expect(first.grantedNames(project, local)).rejects.toMatchObject({
+      code: "process_environment_source_changed",
+    });
+    await first.revoke(project, id);
     await first.grant(project, id, {
       sourceIdentity,
       names: ["TOKEN", "OTHER", "ENV"],

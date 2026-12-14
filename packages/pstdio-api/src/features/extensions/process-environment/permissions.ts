@@ -1,6 +1,13 @@
-import { createHash } from "node:crypto";
 import type { GrantExtensionProcessEnvironmentInput } from "pstdio-api-contracts";
-import { type CheckedSource, effectiveGrant, requestedNames, verifiedOrigin } from "./credential-scope";
+import {
+  approvalIdentity,
+  type CheckedSource,
+  effectiveGrant,
+  prepareGrant,
+  processEnvironmentSourceIdentity,
+  requestedNames,
+  verifiedOrigin,
+} from "./credential-scope";
 import { type CredentialStore, environmentCredentials, systemCredentials } from "./credentials";
 import { grantKey, type ProcessEnvironmentGrant } from "./grant-file";
 import { grantStorage } from "./grant-storage";
@@ -38,11 +45,7 @@ interface Lease {
   revoked?: unknown;
 }
 
-// Content and location together: the same content installed elsewhere is a different source.
-export const processEnvironmentSourceIdentity = (source: ProcessEnvironmentSource) =>
-  createHash("sha256")
-    .update(JSON.stringify([source.source_path, source.source_hash]))
-    .digest("hex");
+export { processEnvironmentSourceIdentity };
 
 function checkSource(
   current: ProcessEnvironmentSource | undefined,
@@ -59,9 +62,9 @@ function checkSource(
 }
 
 const describe = (projectId: string, source: CheckedSource, saved?: ProcessEnvironmentGrant) => {
-  const identity = processEnvironmentSourceIdentity(source);
+  const identity = approvalIdentity(source);
   const requested = requestedNames(source);
-  const grant = effectiveGrant(source, identity, saved);
+  const grant = effectiveGrant(source, saved);
   return {
     extensionId: source.extension_id,
     projectId,
@@ -99,13 +102,9 @@ const sourceChecks = (input: SourceChecks) => {
   };
 
   const validateGrant = (projectId: string, extensionId: string, sourceIdentity: string, names: string[]) => {
-    let observed: CheckedSource | undefined;
     return async () => {
       const source = await requireSource(projectId, extensionId);
-      if (
-        processEnvironmentSourceIdentity(source) !== sourceIdentity ||
-        (observed && source.origin !== observed.origin)
-      )
+      if (approvalIdentity(source) !== sourceIdentity)
         throw new ProcessEnvironmentPermissionError(
           "process_environment_source_changed",
           `The ${extensionId} extension source changed after these names were shown. Review its requested names again.`,
@@ -117,7 +116,6 @@ const sourceChecks = (input: SourceChecks) => {
           "process_environment_not_requested",
           `${extensionId} does not request ${unrequested.join(", ")} in pstdio.processEnvironment.`,
         );
-      observed = source;
       return source;
     };
   };
@@ -156,19 +154,7 @@ export const createProcessEnvironmentPermissions = (
     const source = await validate?.();
     const map = await grants();
     const previous = map.get(key);
-    // A settings form submits only newly entered values. Merge with the current
-    // grant under the per-extension lock, never with a cached list from the UI.
-    if (next && source) {
-      const current = effectiveGrant(source, next.sourceIdentity, previous);
-      if (current && Object.keys(values).length) next.names = [...new Set([...current.names, ...next.names])];
-      if (source.origin) {
-        next.credentialScope = {
-          origin: source.origin,
-          requested: requestedNames(source),
-          accountSource: next.sourceIdentity,
-        };
-      }
-    }
+    if (next && source) prepareGrant(source, previous, next, values);
     const affected = [...(leases.get(key) ?? [])].filter(
       (lease) =>
         lease.identity !== next?.sourceIdentity ||
@@ -282,7 +268,7 @@ export const createProcessEnvironmentPermissions = (
       const map = await grants();
       const current = await findSource(projectId, extensionId, true);
       // From here to the lease nothing awaits, so a revocation either sees this lease or runs first.
-      const grant = current && effectiveGrant(current, identity, map.get(key));
+      const grant = current && effectiveGrant(current, map.get(key));
       const usable =
         !retiring.has(key) &&
         current !== undefined &&
@@ -295,7 +281,7 @@ export const createProcessEnvironmentPermissions = (
           `Environment access not granted: ${extensionId} needs ${missing.join(", ")} for this project and source. ${grantHint(extensionId)}`,
         );
 
-      const lease: Lease = { identity, names: namesToAuthorize };
+      const lease: Lease = { identity: approvalIdentity(current!), names: namesToAuthorize };
       const active = leases.get(key) ?? new Set();
       active.add(lease);
       leases.set(key, active);
@@ -341,7 +327,7 @@ export const createProcessEnvironmentPermissions = (
       const current = await findSource(projectId, extensionId, true);
       const identity = processEnvironmentSourceIdentity(source);
       checkSource(current, identity, extensionId);
-      const grant = current && effectiveGrant(current, identity, map.get(key));
+      const grant = current && effectiveGrant(current, map.get(key));
       if (!grant || retiring.has(key)) return [];
       const requested = requestedNames(source);
       return grant.names.filter((name) => requested.includes(name));

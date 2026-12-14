@@ -10,7 +10,7 @@ const grantSchema = z.object({
   names: z.array(z.string()),
   grantedAt: z.string(),
   credentialScope: z
-    .object({ origin: z.string(), requested: z.array(z.string()), accountSource: z.string() })
+    .object({ origin: z.string().nullable(), requested: z.array(z.string()), accountSource: z.string() })
     .optional(),
   secretRefs: z.record(z.string(), z.uuid()).optional(),
 });
