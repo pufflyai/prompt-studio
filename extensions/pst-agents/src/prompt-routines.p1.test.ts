@@ -3,7 +3,7 @@ import { routineFixture } from "./routine.test-fixture";
 import { configure, create } from "./routine-commands";
 import { executeOccurrence } from "./routine-execution";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
-import { loadRoutine, occurrenceKey, routineKey } from "./routine-store";
+import { loadRoutine, occurrenceKey, readRoutinePrompt, routineKey } from "./routine-store";
 import { configureRoutine, createRoutine, dispatchOccurrence } from "./routines";
 import { readMarkdown, saveRecords, stageMarkdown } from "./storage";
 import { projectStatusActivityPrompt, projectStatusCheck } from "./supervisor-defaults";
@@ -50,13 +50,18 @@ for (const { cadence, previousPrompt, expectedPrompt } of [
     });
     const { record } = await loadRoutine(f.ctx, routine.id);
     const dueAt = "2026-12-11T09:00:00.000Z";
-    const occurrence = await dispatchOccurrence(f.ctx, routine.id, dueAt, { manual: true });
-    expect(occurrence.status).toBe("submitted");
+    const [occurrence, duplicate] = await Promise.all([
+      dispatchOccurrence(f.ctx, routine.id, dueAt, { manual: true }),
+      dispatchOccurrence(f.ctx, routine.id, dueAt, { manual: true }),
+    ]);
+    expect(occurrence.id).toBe(duplicate.id);
+    expect(f.inputs).toHaveLength(1);
     expect(f.inputs[0]?.prompt).toBe(expectedPrompt);
-    expect(await loadRoutine(f.ctx, routine.id)).toMatchObject({
-      routine: { revision: routine.revision, cadence },
-      record: { asset: record.asset },
-    });
+    const current = await loadRoutine(f.ctx, routine.id);
+    expect(current.routine).toMatchObject({ cadence, nextDueAt: routine.nextDueAt, revision: occurrence.revision });
+    expect(current.routine.revision).not.toBe(routine.revision);
+    expect(await readRoutinePrompt(f.ctx.storage, current.record.asset)).toBe(expectedPrompt);
+    expect(await readRoutinePrompt(f.ctx.storage, record.asset)).toBe(previousPrompt);
   });
 }
 

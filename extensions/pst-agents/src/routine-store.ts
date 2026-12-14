@@ -28,10 +28,10 @@ export async function readRoutinePrompt(storage: ExtensionStorageApi, asset: Ass
   return routinePrompt.parse(payload.prompt);
 }
 
-export async function snapshotProjectCheckPrompt(storage: ExtensionStorageApi, asset: AssetReference) {
+export async function stageCurrentProjectCheckPrompt(storage: ExtensionStorageApi, asset: AssetReference) {
   const saved = await readRoutinePrompt(storage, asset);
   const current = currentProjectStatusPrompt(saved);
-  return current === saved ? asset : stageMarkdown(storage, JSON.stringify({ prompt: current }));
+  if (current !== saved) return stageMarkdown(storage, JSON.stringify({ prompt: current }));
 }
 
 export async function loadRoutine(ctx: ExtensionContextBase, id: string) {

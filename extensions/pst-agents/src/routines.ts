@@ -9,7 +9,7 @@ import {
   loadRoutine,
   type Occurrence,
   occurrenceKey,
-  snapshotProjectCheckPrompt,
+  stageCurrentProjectCheckPrompt,
   updateOccurrence,
 } from "./routine-store";
 import { hash, isTerminalRequest, refreshRun } from "./runs";
@@ -183,23 +183,27 @@ export async function dispatchOccurrence(
   const { routine, record, agent } = await loadRoutine(ctx, routineId);
   const due = new Date(dueAt);
   if (!Number.isFinite(due.getTime()) || due.toISOString() !== dueAt) throw new Error("Use an exact UTC occurrence.");
-  const id = await occurrenceId(routine, dueAt);
-  const existing = await loadOccurrence(ctx, id);
-  if (existing) return executeOccurrence(ctx, id);
+  const priorId = await occurrenceId(routine, dueAt);
+  if (await loadOccurrence(ctx, priorId)) return executeOccurrence(ctx, priorId);
   const { status, reason } = occurrenceDisposition(routine, agent.enabled, due, options.manual);
-  let asset = record.asset;
-  if (asset && status !== "skipped" && routine.name === projectStatusCheck.name) {
-    asset = await snapshotProjectCheckPrompt(ctx.storage, asset);
-  }
+  const updatedPrompt =
+    status === "ready" && record.asset && routine.name === projectStatusCheck.name
+      ? await stageCurrentProjectCheckPrompt(ctx.storage, record.asset)
+      : undefined;
+  // Approval and occurrence identity are both tied to the exact routine revision.
+  const revision = updatedPrompt ? crypto.randomUUID() : routine.revision;
+  const id = updatedPrompt ? await occurrenceId({ ...routine, revision }, dueAt) : priorId;
+  const asset = updatedPrompt ?? record.asset;
   const occurrence: Occurrence = {
     id,
     routineId,
     dueAt,
-    revision: routine.revision,
+    revision,
     status,
     ...(reason ? { reason } : {}),
   };
   const changes = {
+    ...(updatedPrompt ? { revision } : {}),
     ...(status === "ready" ? { activeOccurrenceId: id, active: true } : {}),
     ...(status === "coalesced" ? { pendingOccurrenceId: id } : {}),
     ...(!options.manual
@@ -212,6 +216,7 @@ export async function dispatchOccurrence(
         recordId: record.recordId,
         expectedRevision: record.revision,
         set: Object.fromEntries(Object.entries(changes).map(([key, value]) => [`/${key}`, value])),
+        ...(updatedPrompt ? { asset: updatedPrompt } : {}),
       },
       {
         recordId: ctx.storage.records.id(occurrenceKey(id)),
@@ -221,7 +226,12 @@ export async function dispatchOccurrence(
     ]);
   } catch (error) {
     if (!(error instanceof StaleRevision)) throw error;
-    if (!(await loadOccurrence(ctx, id))) throw error;
+    if (await loadOccurrence(ctx, id)) return executeOccurrence(ctx, id);
+    if (!updatedPrompt) throw error;
+    const latest = (await loadRoutine(ctx, routineId)).routine;
+    const committedId = await occurrenceId(latest, dueAt);
+    if (!(await loadOccurrence(ctx, committedId))) throw error;
+    return executeOccurrence(ctx, committedId);
   }
   return executeOccurrence(ctx, id);
 }

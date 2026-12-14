@@ -117,7 +117,7 @@ New Supervisors check the project every two hours, starting at midnight UTC. Whe
 
 Supervisor decides whether to include a separate message for an approved Channels destination. To enable delivery, [configure Supervisor alerts](../pst-channels/README.md#supervisor-alerts). Without approval the reply stays in Activity.
 
-Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing default project checks use the latest guidance on future wakes. Custom prompts and schedules come from your saved settings.
+Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing factory prompts update on the next project check. After a factory routine update, approve its new revision in Channels to resume alerts. Starting a new conversation updates older factory instructions. Custom prompts and instructions come from your saved settings.
 
 ## Daily routines
 
