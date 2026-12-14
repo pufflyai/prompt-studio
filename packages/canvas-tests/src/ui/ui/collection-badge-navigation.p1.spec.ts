@@ -44,10 +44,11 @@ test("a narrow list keeps the ticket title visible and its badges usable", async
   const narrow = frame.getByRole("button", { name: "Narrow list" });
   await narrow.evaluate((button: HTMLButtonElement) => button.click());
   const ticket = frame.getByRole("option", { name: "Open related work" });
-  expect(await ticket.getByText("Open related work").evaluate((label) => label.clientWidth)).toBeGreaterThan(50);
   await expect(workspace).toBeHidden();
   const more = ticket.getByRole("button", { name: "Show row properties" });
   await expect(more).toBeFocused();
+  // The resize observer collapses the badges before focus moves to the overflow button.
+  expect(await ticket.getByText("Open related work").evaluate((label) => label.clientWidth)).toBeGreaterThan(50);
   await more.press("Enter");
   const properties = frame.getByRole("dialog", { name: "Row properties" });
   const priority = properties.getByText("Medium priority");
