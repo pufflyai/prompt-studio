@@ -78,6 +78,18 @@ test("an amended audit entry needs its own verdict even if the question is uncha
     expect(normalizeDecision({ ...row, stage: "audited" as never }).stage).toBe(expected);
     expect(advance(advance(row, { type: "discard" }), { type: "restore" }).stage).toBe(expected);
   }
+  const rule = advance(capture(record.ref, "workspace", "Keep the tabs visible"), { type: "approve" });
+  const mismatch = act({
+    type: "audit",
+    source: { ...record, assessment: "conflict" },
+    verdict: "change",
+    feedback: "Keep all tabs visible",
+  });
+  const correction = advance(mismatch, { type: "propose", proposal: { ...tabProposal, conflict: "" } });
+  const accepted = advance(correction, { type: "approve", preview: "ready" });
+  const submitted = advance(accepted, { type: "submit", revision: "2", evidence: "All visible" });
+  expect(queue([rule, submitted], "Conflicts")).toEqual([rule]);
+  expect(queue([rule, advance(submitted, { type: "verify", preview: "ready" })], "Conflicts")).toEqual([]);
   expect(auditSchema.safeParse({ ...record, domain: "a".repeat(81) }).success).toBe(false);
   expect(auditKey(record)).not.toBe(auditKey({ ...record, evidence: "Revised" }));
   expect(auditKey(record)).toBe(auditKey({ ...record }));

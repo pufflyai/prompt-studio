@@ -30,7 +30,8 @@ export function conflictsFor(items: Decision[], reports: Report[] = []) {
       first?.type === "audit" &&
       first.source.assessment === "conflict" &&
       accepted.has(first.source.ref) &&
-      item.stage !== "discarded"
+      item.stage !== "discarded" &&
+      !item.history.some((event) => event.type === "verify")
     )
       add(first.source.ref, {
         evidence: [first.source.ticket, first.source.choice, first.source.evidence].join(" · "),

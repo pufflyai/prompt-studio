@@ -51,7 +51,7 @@ export function References({ rules, item, items, onRule, review, glossary, confl
           </Button>
         ))}
       </HStack>
-      <PullRequests urls={audit?.pullRequest ? [audit.pullRequest] : p?.pullRequests} />
+      <PullRequests urls={[...(audit?.pullRequest ? [audit.pullRequest] : []), ...(p?.pullRequests ?? [])]} />
       {links.map(([match, label, url]) => (
         <Link key={match} href={url} target="_blank" rel="noopener noreferrer" variant="underline">
           {label}
