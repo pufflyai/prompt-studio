@@ -20,13 +20,14 @@ const status: Record<Health, string> = {
   verified: "Connected",
   credential_unavailable:
     "Turn Slack off and save with both token fields blank. Then enter your tokens, turn Slack on and save.",
-  wrong_workspace: "The bot belongs to another workspace. Check the workspace ID.",
+  wrong_workspace:
+    "The bot belongs to another workspace. Turn Slack off and save. Correct the workspace ID, turn Slack on and save.",
   workspace_unavailable: "Open the project folder on the device where you connected Slack.",
   offline: "Offline",
 };
 const connectionSummary = (value?: Connection, supportsCredentials?: boolean) => {
   if (!supportsCredentials && value?.health === "credential_unavailable")
-    return "Update Prompt Studio to enter tokens here, or set the Slack environment variables before launch and grant access in Extensions.";
+    return "Turn Slack off and save. Update Prompt Studio to enter tokens here, or set the Slack environment variables before launch and grant access in Extensions. Then turn Slack on and save.";
   if (!value) return "Connect a workspace";
   if (value.health === "verified" && !value.inboundAppId)
     return "Connected for sending only. To receive messages, turn Slack off, save, then use Open Slack tools to configure inbound and restart.";
