@@ -1,5 +1,5 @@
 import { Box, Button, CloseButton, Dialog, Field, HStack, Input, Stack, Text } from "@chakra-ui/react";
-import { LogoLoader, Portal, resolveIconComponent } from "@pstdio/ui";
+import { Portal, resolveIconComponent } from "@pstdio/ui";
 import { type ReactNode, useState } from "react";
 import { type Client, ErrorMessage, LoadingIndicator, type ScreenProps, type Translate, useRead } from "./shared";
 
@@ -95,7 +95,6 @@ export function ChannelList({ t, dirty, data, onSave }: ChannelListProps) {
             size="sm"
             disabled={busy || (enabled && dirty)}
             loading={busy}
-            spinner={<LogoLoader boxSize="4" />}
             onClick={async () => {
               setBusy(true);
               try {

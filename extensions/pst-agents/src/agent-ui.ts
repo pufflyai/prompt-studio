@@ -5,7 +5,7 @@ import {
   type SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
-import { readAnswer, readSessionActions, readSessions, readTurnReceipt, taskText } from "./activity-details";
+import { readAnswers, readSessionActions, readSessions, readTurnReceipt, taskText } from "./activity-details";
 import { showAgentState } from "./agent-state";
 import { listChannels } from "./channel-management";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
@@ -101,6 +101,7 @@ export const activityList = defineCommand({
           : matchAgent,
     });
     const readSession = readSessions(ctx);
+    const readAnswer = readAnswers(ctx);
     const sessionActions = new Map<string, ReturnType<typeof readSessionActions>>();
     const actionsFor = (id: string) => {
       const existing = sessionActions.get(id);
@@ -123,7 +124,7 @@ export const activityList = defineCommand({
         const task = await taskText(ctx, saved, Boolean(session));
         const [answer, actions] =
           sessionId && receipt && !isLearning
-            ? await Promise.all([readAnswer(ctx, receipt), actionsFor(sessionId)])
+            ? await Promise.all([readAnswer(receipt), actionsFor(sessionId)])
             : [null, []];
         const routine = run.routineId ? await loadRoutine(ctx, run.routineId).catch(() => null) : null;
         return {

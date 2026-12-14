@@ -3,6 +3,7 @@ import { type AgentRun, type loadRun, loadTask, projectRunStatus } from "./runs"
 
 async function readAnswerMessage(ctx: ExtensionContextBase, sessionId: string, messageId: string) {
   let cursor: string | undefined;
+  let complete = true;
   // The host can return a continuation before it reaches the requested message.
   for (let pageIndex = 0; pageIndex < 8; pageIndex++) {
     const page = await ctx.sessions.history.read({ sessionId, messageId, cursor, limit: 1, maxBytes: 16_384 });
@@ -10,24 +11,52 @@ async function readAnswerMessage(ctx: ExtensionContextBase, sessionId: string, m
       (item) => item.messageId === messageId && item.role === "assistant" && item.excerpt.trim(),
     );
     if (message) return { message, complete: true };
-    if (page.items.length || !page.nextCursor) return { message: null, complete: page.coverage === "complete" };
+    complete &&= page.coverage === "complete";
+    if (page.items.length || !page.nextCursor) return { message: null, complete };
     cursor = page.nextCursor;
   }
   return { message: null, complete: false };
 }
 
-export async function readAnswer(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
-  if (receipt.status !== "completed") return null;
-  try {
-    for (const id of receipt.assistantMessageIds.slice(-16).reverse()) {
-      const { message, complete } = await readAnswerMessage(ctx, receipt.sessionId, id);
-      if (message) return { text: message.excerpt, truncated: message.truncated, createdAt: message.createdAt };
-      if (!complete) return null;
-    }
-  } catch {
-    // The session remains available to open if its history is temporarily unavailable.
+type Conversation = Awaited<ReturnType<ExtensionContextBase["sessions"]["getConversation"]>>;
+const excerptBytes = 4096;
+
+function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissionReceipt) {
+  const ids = new Set(receipt.assistantMessageIds);
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message.role !== "assistant" || !ids.has(message.id)) continue;
+    const text = message.parts
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("\n");
+    if (!text.trim()) continue;
+    // Match the history reader's UTF-8 excerpt limit without splitting a character.
+    const bytes = new TextEncoder().encode(text);
+    const excerpt = new TextDecoder().decode(bytes.subarray(0, excerptBytes), { stream: true });
+    return { text: excerpt, truncated: bytes.length > excerptBytes, createdAt: message.createdAt };
   }
   return null;
+}
+
+export function readAnswers(ctx: ExtensionContextBase) {
+  const conversations = new Map<string, Promise<Conversation | null>>();
+  return async (receipt: SessionSubmissionReceipt) => {
+    if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
+    const { sessionId } = receipt;
+    if (typeof ctx.sessions.history?.read === "function") {
+      for (const id of receipt.assistantMessageIds.slice(-16).reverse()) {
+        const result = await readAnswerMessage(ctx, sessionId, id).catch(() => null);
+        if (!result?.complete) break;
+        const { message } = result;
+        if (message) return { text: message.excerpt, truncated: message.truncated, createdAt: message.createdAt };
+      }
+    }
+    const pending = conversations.get(sessionId) ?? ctx.sessions.getConversation(sessionId).catch(() => null);
+    conversations.set(sessionId, pending);
+    const conversation = await pending;
+    return conversation && conversationAnswer(conversation, receipt);
+  };
 }
 
 export async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {

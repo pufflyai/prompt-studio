@@ -1,12 +1,5 @@
 import { readCollectionPage } from "@pstdio/sdk/data";
-import {
-  defineKeybinding,
-  defineNavigationItem,
-  definePage,
-  defineView,
-  l10n,
-  workbenchModes,
-} from "@pstdio/sdk/extensions";
+import { defineSettingsPanel, defineSettingsSection, defineView, l10n, workbenchSlots } from "@pstdio/sdk/extensions";
 import { bindingParams, inboundAppParams, inboundCommands } from "./bindings";
 import { channelCommands, destinationParams, resolveParams } from "./commands";
 import { configurationCommands } from "./configuration";
@@ -321,42 +314,18 @@ const conversations = defineView({
   },
 });
 
-const channelViews = [connectionView, destinations, grants, bindings, conversations, deliveries];
+export const channelViews = [connectionView, destinations, grants, bindings, conversations, deliveries];
 
-const channelsPage = definePage({
+export const channelsSection = defineSettingsSection({
   id: "channels",
   title: l10n("views.title", "Channels"),
-  path: "channels",
-  icon: "message-square",
-  mode: workbenchModes.project,
-  main: { kind: "panels", landing: connectionView.id, fixedTabs: true },
-  slots: channelViews.map((view, order) => ({
+});
+
+export const channelSettings = channelViews.map((view) =>
+  defineSettingsPanel({
     id: view.id,
-    region: "main" as const,
-    order,
-    tab: { query: () => ({ label: view.title }) },
-    item: { kind: "view" as const, view: view.ref, presence: "open" as const },
-  })),
-});
-
-const navigation = defineNavigationItem({
-  id: "channels",
-  label: l10n("views.title", "Channels"),
-  icon: "message-square",
-  owner: workbenchModes.project,
-  action: { kind: "page", page: channelsPage.ref },
-});
-
-export { channelViews };
-export const channelPages = [channelsPage];
-export const channelNavigation = [navigation];
-
-export const channelKeybindings = [
-  defineKeybinding({
-    id: "go-channels",
-    layer: "go",
-    key: "C",
-    sticky: true,
-    action: navigation.action,
+    view: view.ref,
+    slot: workbenchSlots.projectSettings,
+    section: channelsSection.ref,
   }),
-];
+);

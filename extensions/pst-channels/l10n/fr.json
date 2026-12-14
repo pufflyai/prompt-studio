@@ -34,6 +34,11 @@
   "grants.subjectSessionRequest": "Demande de session précise",
   "grants.subjectAutomation": "Exécution d’automatisation précise",
   "send.ownerTitle": "Envoyer un message Slack en tant que propriétaire du projet",
+  "views.connections": "Connexions",
+  "views.destinations": "Destinations",
+  "views.grants": "Autorisations",
+  "views.bindings": "Liaisons",
+  "views.conversations": "Conversations",
   "views.deliveries": "Envois",
   "views.error": "Problème",
   "views.title": "Canaux"

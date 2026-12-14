@@ -239,6 +239,73 @@ test("Activity shows only the final answer and actions for that request", async 
   });
 });
 
+test("Activity shows each turn's final reply when the host has no saved-history reader", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const first = await activitySubmit.run(ctx, { agentId: agent.id, key: "first", prompt: "Start" });
+  const initial = receipts.get(first.admissionKey!)!;
+  initial.status = "completed";
+  initial.assistantMessageIds = ["progress", "answer", "reasoning"];
+  const next = await activitySubmit.run(ctx, {
+    agentId: agent.id,
+    key: "next",
+    prompt: "Continue",
+    threadId: first.id,
+  });
+  const followUp = receipts.get(next.admissionKey!)!;
+  followUp.status = "completed";
+  followUp.assistantMessageIds = ["follow-up"];
+
+  ctx.sessions.history = undefined as never;
+  const session = (await ctx.sessions.get(initial.sessionId))!;
+  let reads = 0;
+  ctx.sessions.getConversation = async () => {
+    reads++;
+    return {
+      session,
+      messages: [
+        { id: "progress", role: "assistant", parts: [{ type: "text", text: "Working" }] },
+        { id: "answer", role: "assistant", createdAt: 123, parts: [{ type: "text", text: "First result" }] },
+        { id: "reasoning", role: "assistant", parts: [{ type: "reasoning", text: "Private" }] },
+        { id: "follow-up", role: "assistant", parts: [{ type: "text", text: "Second result" }] },
+        { id: "other", role: "assistant", parts: [{ type: "text", text: "Unrelated reply" }] },
+      ],
+    };
+  };
+  const { items } = await activityList.run(ctx, { agentId: agent.id });
+  expect(items.find((item) => item.id === first.id)?.answer).toEqual({
+    text: "First result",
+    createdAt: 123,
+    truncated: false,
+  });
+  expect(items.find((item) => item.id === next.id)?.answer?.text).toBe("Second result");
+  expect(reads).toBe(1);
+});
+
+test("Activity keeps a bounded final reply when saved history omits an oversized message", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "large", prompt: "Report" });
+  const receipt = receipts.get(turn.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["answer"];
+  ctx.sessions.history.read = async ({ sessionId }) => ({
+    items: [],
+    coverage: "partial",
+    unavailable: [{ sessionId, code: "oversized_message" }],
+    nextCursor: null,
+    scannedBytes: 70_000,
+  });
+  const session = (await ctx.sessions.get(receipt.sessionId))!;
+  const prefix = "a".repeat(4095);
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [{ id: "answer", role: "assistant", parts: [{ type: "text", text: prefix + "😀".repeat(17_000) }] }],
+  });
+  const { items } = await activityList.run(ctx, { agentId: agent.id });
+  expect(items[0]?.answer).toMatchObject({ text: prefix, truncated: true });
+});
+
 test("a removed thread cannot reserve the next Supervisor request", async () => {
   const f = await routineFixture();
   const first = await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "removed-thread", prompt: "Start" });

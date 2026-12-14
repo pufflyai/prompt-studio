@@ -1,17 +1,25 @@
 import { expect, test } from "bun:test";
-import { l10n } from "@pstdio/sdk/extensions";
+import { l10n, workbenchSlots } from "@pstdio/sdk/extensions";
 import extension from "../extension";
 import { resolveParams } from "./commands";
 
-test("the shared Go layer uses the same destination as the Channels navigation item", () => {
-  const page = extension.navigationItems?.find((item) => item.id === "channels");
-  expect(page?.action.kind).toBe("page");
-  expect(extension.keybindings?.find((item) => item.id === "go-channels")).toMatchObject({
-    layer: "go",
-    key: "C",
-    sticky: true,
-    action: page?.action,
-  });
+test("Channels exposes all six tools in Project Settings without a project navigation entry", () => {
+  const section = extension.settingsSections?.find((item) => item.id === "channels");
+  expect(section).toBeDefined();
+  const panels = extension.settingsPanels?.filter((item) => item.section?.id === section?.id);
+  expect(panels?.map((panel) => panel.view.id).sort()).toEqual([
+    "bindings",
+    "connections",
+    "conversations",
+    "deliveries",
+    "destinations",
+    "grants",
+  ]);
+  for (const panel of panels ?? []) {
+    expect(panel.slot).toEqual(workbenchSlots.projectSettings);
+    expect(extension.views?.find((view) => view.id === panel.view.id)?.body.kind).toBe("dataTable");
+  }
+  expect(extension).not.toHaveProperty("navigationItems");
 });
 
 test("delivery resolution keeps its stable values and has translated French choices", async () => {

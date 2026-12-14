@@ -10,7 +10,7 @@ In a linked local project, install this package with `pst extensions add /absolu
 
 1. Install a bot for a single Slack workspace. For sends, grant `chat:write` and invite the bot to the intended channel. Use a workspace-level bot token. Keep the token in the Prompt Studio launch environment as `CHANNELS_SLACK_BOT_TOKEN`.
 2. In Extensions, find Channels and allow that variable for the project and source. When you change the environment, restart Prompt Studio. Paste the token only into your environment configuration.
-3. Open **Channels**, then **Add Slack connection**, and enter the Slack workspace ID beginning with `T`. The current device and project folder own the connection.
+3. Open **Project Settings → Channels → Connections**, choose **Add Slack connection**, and enter the Slack workspace ID beginning with `T`. The current device and project folder own the connection.
 4. Choose **Verify and start Slack** on the connection row. **Verified** means Slack accepted the token and confirmed its workspace. Stop or restart from the same row. To correct the workspace ID, stop first and choose **Change Slack workspace**. The verification gateway runs while the local host and extension are active.
 5. Under **Destinations**, add a lowercase alias and the exact Slack channel or DM ID. Check who can see that destination before saving it. Use **Change Slack destination** to correct its channel ID.
 
@@ -62,7 +62,7 @@ Incoming payloads are staged before Slack receives an acknowledgement. Queue pre
 
 Open **Supervisor → Instructions → Channels**. Choose **Allow access** for a configured destination or **Add channel** to enter an exact app, workspace and channel ID. Review the audience before confirming. The approval includes the current identity and project memory. Review both before sharing them with everyone who can see that Slack thread. Private user memory is outside this integration.
 
-In **Channels**, enter the approved Supervisor ID in the binding and leave the harness and model blank. A thread stays on that agent and its dedicated session. Changing an approved Instructions or memory revision requires a renewed approval and binding. Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Supervisor extension stops the route and shows an unavailable target. Harness-only bindings work with Channels installed by itself.
+In **Project Settings → Channels → Bindings**, enter the approved Supervisor ID in the binding and leave the harness and model blank. A thread stays on that agent and its dedicated session. Changing an approved Instructions or memory revision requires a renewed approval and binding. Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Supervisor extension stops the route and shows an unavailable target. Harness-only bindings work with Channels installed by itself.
 
 The version 1 command contract uses the public Supervisor references `external-policy`, `external-fence-binding`, `external-start`, `external-continue`, and `external-receipt`. A project owner approves the target in Supervisor. When the owner changes a Slack binding, a verified Channels job looks up that approval or retires the previous binding. Session operations require the original Channels supervisor automation on the assigned device. Requests pin the approval revision, Slack installation, channel, thread and binding generation. A different audience creates a different session partition.
 

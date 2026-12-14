@@ -7,7 +7,7 @@ import { grantCommands } from "./src/grant-commands";
 import { inboxIndexes } from "./src/inbound-store";
 import { channelIndexes } from "./src/store";
 import { supervisorDestinations } from "./src/supervisor-destinations";
-import { channelKeybindings, channelNavigation, channelPages, channelViews } from "./src/views";
+import { channelSettings, channelsSection, channelViews } from "./src/views";
 
 export default defineExtension({
   commands: [
@@ -21,9 +21,9 @@ export default defineExtension({
   hooks: [connectionOpened],
   schedules: [connectionSchedule],
   views: [...channelViews, ...configurationViews],
-  pages: [...channelPages, ...configurationPages],
-  navigationItems: channelNavigation,
-  keybindings: channelKeybindings,
+  pages: configurationPages,
+  settingsSections: [channelsSection],
+  settingsPanels: channelSettings,
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   storageIndexes: [...channelIndexes, ...inboxIndexes],
   skills: [

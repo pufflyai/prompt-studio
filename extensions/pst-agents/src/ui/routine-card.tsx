@@ -1,5 +1,5 @@
 import { Box, Button, Card, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { LogoLoader, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import { resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { RichMessage } from "@pstdio/ui/rich-text";
 import type { Translate } from "./shared";
 
@@ -80,7 +80,6 @@ export function RoutineCard({
                 variant="outline"
                 borderRadius="xs"
                 loading={running}
-                spinner={<LogoLoader boxSize="4" />}
                 aria-busy={!!running}
                 aria-label={running ? t("routines.inProgress", "Run in progress") : t("routines.run", "Run now")}
                 disabled={busy || running || !routine.enabled}

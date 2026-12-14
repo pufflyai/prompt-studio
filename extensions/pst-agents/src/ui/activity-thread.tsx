@@ -1,5 +1,5 @@
-import { Button, HStack, IconButton, Text } from "@chakra-ui/react";
-import { Activity, LogoLoader, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import { Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
+import { Activity, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { RichMessage } from "@pstdio/ui/rich-text";
 import { Fragment } from "react";
 import { Files } from "./activity-files";
@@ -78,7 +78,7 @@ function Response({ item, view, divider }: { item: ActivityTurn; view: ActivityV
       {(!item.answer || item.status !== "completed") && (
         <HStack px="md" py="sm">
           <HStack role="status" gap="xs" color="fg.muted">
-            {isTyping(item.status) && <LogoLoader boxSize="4" flexShrink="0" />}
+            {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
             <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
           </HStack>
           {!item.answer && reflect}

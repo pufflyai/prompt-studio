@@ -1,5 +1,5 @@
 import { Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { LogoLoader, resolveIconComponent, ScrollArea, Tooltip } from "@pstdio/ui";
+import { resolveIconComponent, ScrollArea, Tooltip } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { ErrorMessage, LoadingIndicator, type Translate } from "./shared";
 
@@ -56,13 +56,7 @@ export function InstructionsHeader({
         <Button size="sm" variant="ghost" disabled={busy || !dirty} onClick={onReset}>
           {t("agents.reset", "Reset")}
         </Button>
-        <Button
-          size="sm"
-          loading={busy}
-          spinner={<LogoLoader boxSize="4" color="currentColor" />}
-          disabled={busy || !dirty}
-          onClick={onSave}
-        >
+        <Button size="sm" loading={busy} disabled={busy || !dirty} onClick={onSave}>
           {t("agents.save", "Save")}
         </Button>
       </HStack>

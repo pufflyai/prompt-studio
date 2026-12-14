@@ -8,6 +8,6 @@ Use qualified Channels commands in the linked local project.
 - Read setup and connection status with `pst pstdio.channels status`.
 - List configured aliases with `pst pstdio.channels destinations list`. An alias identifies a Slack channel or DM.
 - Inspect delivery state with `pst pstdio.channels deliveries list` and `pst pstdio.channels deliveries show --id <delivery-id>`.
-- Use the Channels workbench page to configure the connection and destinations. Leave the token in the environment hosting Prompt Studio. The owner grants the variable name `CHANNELS_SLACK_BOT_TOKEN` to this extension in Extensions.
+- Use **Project Settings → Channels** to configure the connection and destinations. Leave the token in the environment hosting Prompt Studio. The owner grants the variable name `CHANNELS_SLACK_BOT_TOKEN` to this extension in Extensions.
 - Production sends require a host that verifies the current task and an owner-issued grant for that task and destination. Check `pst pstdio.channels status` for `productionSendsAvailable` and use the exact grant ID with `pst pstdio.channels send`. Keep the same delivery key when retrying admission after a lost response. Keep tokens out of command arguments.
 - For an uncertain receipt, inspect Slack before recording the result. Confirm the exact message timestamp when found, or abandon the receipt. An unexpected response can follow a successful post.
