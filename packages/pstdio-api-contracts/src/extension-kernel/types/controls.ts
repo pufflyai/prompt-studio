@@ -6,6 +6,8 @@ import type { RendererContext, ResourceRef } from "./resources";
 export type ControlsResourceRef = ResourceRef;
 
 export interface ControlsQueryParams {
+  /** Current Settings display language for dynamic field labels and descriptions. */
+  locale?: string;
   /** The settings host supports credential inputs and a validation pass before saving. */
   supportsCredentialFields?: boolean;
   renderer: RendererContext;
