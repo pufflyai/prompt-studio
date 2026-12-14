@@ -46,7 +46,7 @@ release.
 | --- | --- | --- |
 | Account Manager | `DATABASE_URL`, `BETTER_AUTH_SECRET`, configured provider credentials, and managed-package storage inputs if used | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
 | Relay | `DATABASE_URL`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `RELAY_ACCESS_TRUST` | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
-| Workspaces | `WORKSPACES_CONTROLLER_OPERATOR_TOKEN` and `WORKSPACES_TEMPLATES` (comma-separated approved template names) | — |
+| Workspaces | `WORKSPACES_CONTROLLER_OPERATOR_TOKEN` and optional `WORKSPACES_TEMPLATES` (manual launch names, required only without workspace jobs) | — |
 | PSX when enabled | Retain the registry's database, storage and authentication inputs | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
 | PocketCoder | See the upstream chart's `store.database.urlSecret` and `keys.secretName` | Configured by the upstream subchart |
 
