@@ -1,4 +1,4 @@
-import { defineCommand, params, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { type CommandContext, defineCommand, params, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
 import { readActivityAnswers, readSessionActions, readSessions, readTurnReceipt, taskText } from "./activity-details";
 import { showAgentState } from "./agent-state";
@@ -241,6 +241,17 @@ export const routinesList = defineCommand({
   },
 });
 
+async function refreshActivityRun(ctx: CommandContext, run: AgentRun) {
+  const isScheduled = run.triggerKind === "scheduled";
+  if (!run.admissionKey || (isScheduled && run.status === "refused")) return { run };
+  try {
+    return { run: await refreshRun(ctx, run.id) };
+  } catch (error) {
+    if (!isScheduled || run.status !== "uncertain") throw error;
+    return { run, receiptUnavailable: true };
+  }
+}
+
 export const activityOpen = defineCommand({
   id: "ui.activity.open",
   title: "Open Activity item",
@@ -250,10 +261,7 @@ export const activityOpen = defineCommand({
     const saved = await loadRun(ctx.storage, input.itemId);
     if (!saved || saved.run.agentId !== agent.id) throw new Error("This Activity item is unavailable.");
     const isScheduled = saved.run.triggerKind === "scheduled";
-    const run =
-      saved.run.admissionKey && !(isScheduled && saved.run.status === "refused")
-        ? await refreshRun(ctx, saved.run.id)
-        : saved.run;
+    const { run, receiptUnavailable } = await refreshActivityRun(ctx, saved.run);
     if (run.sessionId) return openRunSession(ctx, run);
     if (run.admissionKey && !isScheduled) {
       if (run.status === "refused")
@@ -264,7 +272,13 @@ export const activityOpen = defineCommand({
       ctx.navigation.open({
         kind: "dialog",
         page: runPage.ref,
-        resource: { id: run.id, type: runKind, projectId: ctx.projectId, extensionId: ctx.extensionId },
+        resource: {
+          id: run.id,
+          type: runKind,
+          projectId: ctx.projectId,
+          extensionId: ctx.extensionId,
+          ...(receiptUnavailable ? { metadata: { receiptUnavailable: true } } : {}),
+        },
       });
   },
 });

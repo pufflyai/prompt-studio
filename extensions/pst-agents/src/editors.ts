@@ -240,7 +240,10 @@ const runView = defineView({
         ? "This wake was saved before it reached the session service."
         : "Prompt Studio could not confirm submission. Link the matching session when it appears.";
       if (retryable)
-        uncertainMessage = "Retry the saved task to recover an accepted request or safely submit it again.";
+        uncertainMessage =
+          renderer.resource?.metadata?.receiptUnavailable === true
+            ? "Prompt Studio could not check the session receipt. Review the saved task before retrying."
+            : "Retry the saved task to recover an accepted request or safely submit it again.";
       return {
         readOnly: run.status !== "uncertain" || Boolean(run.admissionKey && !retryable),
         params: [

@@ -11,6 +11,7 @@ import { changed } from "./events";
 import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace, requireProfileGeneration } from "./profiles";
 import { loadRoutine } from "./routine-store";
 import { isExpired, isTerminalRequest, recordExpired } from "./run-expiry";
+import { currentAdmissionOwner, requireAdmissionOwner } from "./run-owner";
 import {
   type AgentRun,
   checkRepeatedWake,
@@ -21,7 +22,7 @@ import {
   wakeSchema,
 } from "./run-schema";
 import { bindRunWorkspace } from "./run-workspace";
-import { readMarkdown, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { hash, readMarkdown, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 export const runKind = "persistent-agent-run";
 const admissions = new Map<string, Promise<AgentRun>>();
@@ -29,10 +30,7 @@ const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
 
 export type { AgentRun } from "./run-schema";
 
-export async function hash(input: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+export { hash } from "./storage";
 
 export const wakeRunId = (agentId: string, key: string) => hash(JSON.stringify([agentId, key]));
 export const scheduledWakeRunId = (agentId: string, key: string) => hash(JSON.stringify(["scheduled", agentId, key]));
@@ -64,12 +62,14 @@ function runRef(ctx: ExtensionContextBase, run: AgentRun): ResourceRef {
 }
 
 export { isTerminalRequest } from "./run-expiry";
+
 export async function refreshRun(ctx: ExtensionContextBase, id: string) {
   const saved = await loadRun(ctx.storage, id);
   if (!saved) throw new Error("Run not found.");
   const { agent } = await loadAgent(ctx.storage, saved.run.agentId);
   await requireDevice(ctx, agent);
   if (!saved.run.admissionKey) return runState(saved.run);
+  await requireAdmissionOwner(ctx, saved.run);
   let receipt: SessionSubmissionReceipt | null;
   try {
     receipt = await ctx.sessions.submissions.get({ key: saved.run.admissionKey });
@@ -189,6 +189,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
   const { agent } = await loadAgent(ctx.storage, run.agentId);
   let bound = saved;
   await requireDevice(ctx, agent);
+  await requireAdmissionOwner(ctx, run);
   ctx.signal.throwIfAborted();
   try {
     const prior = await ctx.sessions.submissions.get({ key: run.admissionKey });
@@ -230,6 +231,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
           ],
         },
       };
+      await requireAdmissionOwner(ctx, bound.run);
       return ctx.sessions.submissions.submit(input);
     });
     return receipt ? await saveReceipt(ctx, bound, receipt) : runState(bound.run);
@@ -311,6 +313,7 @@ export async function wakeAgent(
   const asset = await stageMarkdown(ctx.storage, prompt);
   const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash);
   if (request.attachments?.length) receipt.attachments = request.attachments;
+  if (trigger.kind === "scheduled") receipt.admissionOwner = await currentAdmissionOwner(ctx);
   await requireDevice(ctx, agent);
   ctx.signal.throwIfAborted();
   try {

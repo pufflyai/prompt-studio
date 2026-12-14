@@ -27,6 +27,7 @@ export const runSchema = z.strictObject({
   sessionId: z.string().nullable(),
   submissionStarted: z.boolean().optional(),
   admissionKey: z.string().optional(),
+  admissionOwner: z.string().optional(),
   agentName: z.string().optional(),
   deviceId: z.string().optional(),
   requestId: z.string().optional(),

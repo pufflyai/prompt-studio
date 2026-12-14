@@ -356,6 +356,15 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   f.loseResponse();
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("no confirmed request");
   expect((await readRun(f.ctx.storage, wakeId)).status).toBe("uncertain");
+  f.ctx.sessions.submissions.get = async () => {
+    throw new Error("Session receipt unavailable");
+  };
+  const opened: string[] = [];
+  f.ctx.navigation.open = (target) => {
+    if (target.kind === "dialog" && target.resource) opened.push(target.resource.id);
+  };
+  await activityOpen.run(f.ctx, { itemId: wakeId, agentId: f.agent.id });
+  expect(opened).toEqual([wakeId]);
   const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
   if (editor?.kind !== "controls") throw new Error("Task reconciliation view is missing");
   const review = await editor.query(f.ctx, {
@@ -369,6 +378,39 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   f.ctx.sessions.submissions.get = get;
   expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "succeeded", requestId: "r1" });
   expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ status: "submitted", requestId: "r1" });
+  expect(f.inputs).toHaveLength(1);
+});
+
+test("an uncertain scheduled submission cannot start again under a different account", async () => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  const get = f.ctx.sessions.submissions.get;
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.get = async () => null;
+  let submits = 0;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    if (++submits > 1) throw new Error("Submission transport unavailable");
+    return submit(input);
+  };
+  f.loseResponse();
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("no confirmed request");
+  const signedOut = f.ctx.account.status;
+  f.ctx.account.status = async () => ({
+    ...(await signedOut()),
+    login: {
+      accountId: "another-account",
+      managerOrigin: "https://account.example",
+      relayOrigin: "",
+      deviceId: "device",
+    },
+  });
+  f.ctx.sessions.submissions.submit = async () => {
+    throw new Error("A second session must not start");
+  };
+  await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("original account");
+  f.ctx.account.status = signedOut;
+  f.ctx.sessions.submissions.get = get;
+  expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "succeeded", requestId: "r1" });
   expect(f.inputs).toHaveLength(1);
 });
 
