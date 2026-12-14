@@ -13,6 +13,7 @@ export const ruleSchema = z
     level: z.number().int().min(0).max(3),
     statement: z.string().trim().min(1),
     rationale: z.string().default(""),
+    alternative: z.string().optional(),
     status: z.enum(["accepted", "proposed"]),
     section: z.string().default("Behavior"),
     acceptance: z.array(z.object({ statement: z.string().trim().min(1), tests: z.array(z.string()) })),

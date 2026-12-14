@@ -2,8 +2,9 @@ import "@pstdio/ui/style.css";
 import { Icon, Stack } from "@chakra-ui/react";
 import { ChakraProvider, psTheme, ResourceBadge, resolveIconComponent } from "@pstdio/ui";
 import { useState } from "react";
-import { BookBrowser } from "./book-browser";
-import { type Chapter, chapterReference, type Rule } from "./model";
+import { DecisionBoard } from "./decision-board";
+import { canonicalDecisions } from "./decision-list";
+import { type Chapter, chapterReference } from "./model";
 import { bookFixture } from "./model.fixture";
 import { resourceSpecs } from "./resource-catalog";
 
@@ -21,23 +22,19 @@ export function Documentation() {
   };
   book.rules = book.rules.map((rule) => ({ ...rule, section: "" }));
   const [selected, setSelected] = useState(book.rules[0].ref);
-  const [editor, setEditor] = useState<Rule | null>(null);
+  const items = canonicalDecisions("demo", book.chapters, book.rules);
   return (
     <ChakraProvider value={psTheme}>
       <Stack h="100dvh" minH="0" bg="bg" color="fg">
-        <BookBrowser
+        <DecisionBoard
           rules={book.rules}
-          chapters={book.chapters}
-          chapter={1}
-          selected={selected}
-          editor={editor}
-          onSelect={setSelected}
-          onOpen={setSelected}
-          onEdit={setEditor}
-          onRemove={() => {}}
-          onMove={() => {}}
-          onSave={() => setEditor(null)}
-          onCancel={() => setEditor(null)}
+          items={items}
+          record={items.find((item) => item.id === selected)}
+          onRule={setSelected}
+          busy={false}
+          inspect={async () => ""}
+          capture={async () => items[0]}
+          change={async () => {}}
         />
       </Stack>
     </ChakraProvider>

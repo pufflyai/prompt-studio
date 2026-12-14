@@ -24,7 +24,8 @@ function RuleVersion(props: VersionProps) {
             {rule.ref}
           </Text>
           <MarkdownPreview defaultState={rule.statement} isEditable={false} fullWidth />
-          {rule.rationale && <Text>{rule.rationale}</Text>}
+          {rule.rationale && <Text>Tradeoffs · {rule.rationale}</Text>}
+          {rule.alternative && <Text>Alternative · {rule.alternative}</Text>}
           <BookAcceptance conditions={rule.acceptance} />
           <HStack flexWrap="wrap" gap="xs">
             {[...rule.governing, ...rule.related].map((ref) => (

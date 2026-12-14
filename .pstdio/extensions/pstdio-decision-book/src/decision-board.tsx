@@ -4,13 +4,13 @@ import { useRef, useState } from "react";
 import { type Audit, auditKey, type Verdict } from "./audit";
 import { AuditVote } from "./audit-deck";
 import { type DecisionActions, DecisionCard } from "./decision-card";
-import { type AmendmentReview, DecisionFeed, useFeed } from "./decision-feed";
-import { cardKey, decisionId, newest } from "./decision-list";
+import { DecisionFeed, useFeed } from "./decision-feed";
+import { cardKey, decisionId, decisionKind, newest } from "./decision-list";
 import { DecisionShell } from "./decision-shell";
 import { type Change, type Decision, type DecisionView, type Proposal, queue, tabProposal, views } from "./decisions";
 import { IdeaActions } from "./idea-actions";
 
-interface BoardProps extends DecisionActions, AmendmentReview {
+interface BoardProps extends DecisionActions {
   items: Decision[];
   demo?: boolean;
   view?: DecisionView;
@@ -210,6 +210,7 @@ export function DecisionBoard(props: BoardProps) {
           cancel={() => open(view)}
           change={move}
           skip={remaining ? next : undefined}
+          review={(row) => open(decisionKind(row) === "idea" ? "Ideas" : "Decisions", row.id)}
           switchTo={(p) => create(p.question, undefined, p)}
         />
       )}

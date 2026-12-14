@@ -111,16 +111,6 @@ const examples = () => {
 
     review,
     example(
-      95,
-      "Navigation",
-      "Open the last active workspace.",
-      "Remember the workspace you last used so that you can continue where you left off.",
-      "Faster startup makes it easier to overlook which project is open.",
-      "Start at the project list so that people choose their workspace each time.",
-      "A workspace contains a working copy of a project. Someone who closes Prompt Studio in the middle of a task must otherwise find that same copy among several similarly named projects when they return.",
-      1,
-    ),
-    example(
       94,
       "Planner",
       "Keep ticket titles visible in narrow lists.",
@@ -131,17 +121,6 @@ const examples = () => {
       4,
       2910,
       ["RB 4.A.4", "RB 4.A.7"],
-    ),
-    example(
-      92,
-      "Chat",
-      "Queue follow-up messages by default.",
-      "Queue messages sent with Enter so that the agent finishes its current answer first. To send a correction immediately, use Command+Enter on Mac or Ctrl+Enter elsewhere when the agent supports it.",
-      "An accidental Enter leaves the current response intact. People have to learn a shortcut for urgent changes.",
-      "Show separate buttons for sending now and queuing a message.",
-      "In a chat with a coding agent, a person may type a second task while the agent is still working. Sending it immediately could interrupt the first task. A queue holds that message until the agent is ready.",
-      8,
-      2731,
     ),
     advance(
       example(
@@ -161,21 +140,11 @@ const examples = () => {
 interface Props {
   rules: Rule[];
   audit?: Audit[];
-  saved?: Decision[];
-  persist?: (items: Decision[]) => void;
 }
-export function DecisionDemo({ rules, audit, saved, persist }: Props) {
-  const [items, set] = useState<Decision[]>(saved ?? examples);
+export function DecisionDemo({ rules, audit }: Props) {
+  const [items, save] = useState<Decision[]>(examples);
   const [detail, show] = useState<Rule | "tabs">();
   const [error, warn] = useState("");
-  const save = (next: Decision[]) => {
-    try {
-      persist?.(next);
-    } catch {
-      warn("This browser could not save the demo. Changes will last until you reload.");
-    }
-    set(next);
-  };
   const title = detail === "tabs" ? "Tab overflow preview" : detail?.title;
   return (
     <>

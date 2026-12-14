@@ -73,14 +73,14 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
       setEditor(result.rule);
       setSelected(result.rule.ref);
     });
-  const save = (rule: Rule, reason: string) =>
+  const save = (rule: Rule, reason: string, before = editor) =>
     run(async () => {
-      if (!editor) throw new Error("Reload the current rule first.");
+      if (!before) throw new Error("Reload the current rule first.");
       await client.commands["amendments.create"]({
         workspaceId: data!.workspaceId,
         title: `Amend ${rule.title}`,
         reason,
-        operations: [{ type: "AMEND", before: editor, after: rule }],
+        operations: [{ type: "AMEND", before, after: rule }],
       });
       setEditor(null);
       await navigateReview();

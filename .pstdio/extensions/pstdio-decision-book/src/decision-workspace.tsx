@@ -1,3 +1,4 @@
+import { RuleTools } from "./book-browser";
 import type { BookClient } from "./client";
 import { DecisionBoard } from "./decision-board";
 import { decisionKind, decisionLabel } from "./decision-list";
@@ -17,6 +18,8 @@ interface Props {
 const identify = (item: Decision) => ({ workspaceId: item.workspaceId, id: item.id, version: item.history.length });
 export function DecisionWorkspace({ data, state, client, projectId, view, record }: Props) {
   const { workspaceId } = data;
+  const rule = record?.canonical && data.rules.find((r) => r.ref === record.id);
+  const chapter = state.source?.type === "chapter" ? state.chapter : undefined;
   // Show the saved result immediately, even while the updated book is still loading.
   const save = async (command: () => Promise<Decision>) => {
     const saved = (await state.request(command)) as Decision;
@@ -40,7 +43,7 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
           const kind = decisionKind(row);
           const label = decisionLabel(row);
           if (!state.source || state.source.id !== row.id)
-            return client.navigation.open(openTarget(kind, row.id, label, projectId));
+            return client.navigation.open(openTarget(kind, row.id, label, projectId, kind === "idea" || !!record));
           if (kind !== state.source.type) {
             const { resource, page } = resourceTarget(kind, row.id, label, projectId);
             await client.navigation.open({ kind: "viewer", operation: "replace", from: state.source, resource, page });
@@ -48,7 +51,8 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
           if (reviewAmendment) await openConflicts();
         })
       }
-      items={data.decisions}
+      tools={rule && <RuleTools rule={rule} chapters={data.chapters} state={state} />}
+      items={chapter ? data.decisions.filter((d) => d.canonical?.chapter === chapter) : data.decisions}
       busy={state.busy}
       rules={data.rules}
       onRule={state.open}
@@ -62,7 +66,15 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
       capture={(idea, proposal, audit, description) =>
         save(() => client.commands["decisions.capture"]({ workspaceId, idea, proposal, audit, description }))
       }
-      change={(item, change) => save(() => client.commands["decisions.change"]({ ...identify(item), change }))}
+      change={async (item, change) => {
+        if (rule && change.type === "discard-alternative")
+          return state.save(
+            { ...rule, alternative: undefined },
+            "Discard the alternative and retain the current decision.",
+            rule,
+          );
+        return save(() => client.commands["decisions.change"]({ ...identify(item), change }));
+      }}
       inspect={async (item) => {
         const result = await client.commands["decisions.preview"](identify(item));
         await client.navigation.open({

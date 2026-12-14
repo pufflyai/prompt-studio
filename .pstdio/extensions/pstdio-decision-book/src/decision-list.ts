@@ -1,3 +1,4 @@
+import type { KanbanRendererListItem as ListItem } from "@pstdio/ui/kanban-renderer";
 import { type Decision, isVisual, type Proposal } from "./decisions";
 import { type Chapter, chapterReference, type Rule } from "./model";
 
@@ -45,6 +46,8 @@ export const searchText = (item: Decision) =>
     decisionId(item),
     decisionId(item, true),
     titleOf(item),
+    item.proposal?.alternative,
+    item.proposal?.rationale,
     descriptionOf(item),
     domainOf(item),
     item.idea,
@@ -61,6 +64,17 @@ export function canonicalDecisions(workspaceId: string, chapters: Chapter[], rul
     workspaceId,
     idea: rule.title,
     description: rule.statement,
+    proposal: {
+      question: rule.title,
+      context: domains.get(rule.chapter)?.title ?? rule.section,
+      category: "Behavior",
+      choice: rule.statement,
+      rationale: rule.rationale,
+      alternative: rule.alternative,
+      ref: rule.ref,
+      conflict: "",
+      canvas: "",
+    },
     canonical: {
       chapter: rule.chapter,
       domain: domains.get(rule.chapter)?.title ?? rule.section,
@@ -125,3 +139,28 @@ export function bookGroups(items: Decision[], mode: string, now = new Date()) {
 // Passive updates still advance the command version, but should not remount an open editor.
 export const cardKey = (row: Decision) =>
   `${row.id}:${row.history.filter((event) => !["priority", "keep", "discard-alternative"].includes(event.type)).length}`;
+
+export function decisionTree(
+  groups: ReturnType<typeof bookGroups>,
+  render: (row: Decision) => ListItem,
+  reveal: boolean,
+) {
+  const items: ListItem[] = [];
+  const expanded: Record<string, boolean> = {};
+  for (const { area, label, rows } of groups) {
+    const id = JSON.stringify([area, label]);
+    const chapter = { id, title: label, countBadge: rows.length, isGroup: true, children: rows.map(render) };
+    expanded[id] = reveal || !area || !items.length;
+    if (!area) items.push(chapter);
+    else {
+      let parent = items.find((item) => item.id === area);
+      if (!parent) {
+        parent = { id: area, title: area, countBadge: 0, isGroup: true, children: [] };
+        items.push(parent);
+      }
+      parent.countBadge! += rows.length;
+      parent.children!.push(chapter);
+    }
+  }
+  return { items, expanded };
+}

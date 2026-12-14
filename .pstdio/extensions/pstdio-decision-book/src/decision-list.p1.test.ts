@@ -5,6 +5,7 @@ import {
   canonicalDecisions,
   cardKey,
   decisionId,
+  decisionTree,
   nextId,
   numberExisting,
 } from "./decision-list";
@@ -78,7 +79,17 @@ test("numbering keeps legacy identities stable when new items arrive in another 
 
 test("versioned decisions preserve proposed intent and never enter the idea review queue", () => {
   const { chapters, rules } = bookFixture();
-  const items = canonicalDecisions("w", chapters, [rules[0], { ...rules[1], status: "proposed" }]);
+  const items = canonicalDecisions("w", chapters, [
+    { ...rules[0], rationale: "Tradeoff", alternative: "Another option" },
+    { ...rules[1], status: "proposed" },
+  ]);
+  expect(items[0].proposal).toMatchObject({
+    choice: rules[0].statement,
+    context: "Workspaces",
+    rationale: "Tradeoff",
+    alternative: "Another option",
+    ref: rules[0].ref,
+  });
   expect(queue(items, "Decisions").map((row) => [decisionId(row), row.canonical?.status])).toEqual([
     ["RB 1.A.1", "accepted"],
     ["RB 1.A.2", "proposed"],
@@ -108,6 +119,18 @@ test("the hierarchy keeps chapter and reference numbers in order and preserves g
   ]);
   expect(groups.map((g) => g.area)).toEqual(["Core", "Core", "Extensions"]);
   expect(groups[0].label).toBe("RB2 · Workspaces");
+  const render = (row: typeof accepted) => ({ id: row.id, title: row.idea });
+  const { items: tree, expanded } = decisionTree(groups, render, false);
+  expect(tree.map((g) => [g.title, g.countBadge])).toEqual([
+    ["Core", 3],
+    ["Extensions", 1],
+  ]);
+  const [first, second] = tree[0].children!;
+  expect(first.children?.map((row) => row.id)).toEqual(["RB 2.A.2", "RB 2.A.10"]);
+  expect(expanded[first.id]).toBe(true);
+  expect(expanded[second.id]).toBe(false);
+  expect(decisionTree(groups, render, true).expanded[second.id]).toBe(true);
+  expect(decisionTree(bookGroups([accepted], "Domain"), render, false).items[0].children?.[0].id).toBe(accepted.id);
   expect(groups[0].rows[1].canonical).toMatchObject({ level: 3, governing: ["RB 2.A.2", "RB 1.A.3"] });
 });
 

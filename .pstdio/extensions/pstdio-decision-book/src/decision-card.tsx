@@ -1,12 +1,16 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
+import { MarkdownPreview } from "@pstdio/ui/rich-text";
 import { ArrowUpRight, Check, ClipboardCheck, ShieldCheck, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { TabPreview } from "./adaptive-tabs";
 import { AuditDetails } from "./audit-deck";
+
+import { RuleIdTag } from "./book-resource-tag";
 import { Confirm, isConfirmation } from "./decision-confirm";
 import { ConflictAlert, hasAmendment, Resolve } from "./decision-conflict";
-import { Choices, DecisionInfo, EntryHeading, type Panel, Section } from "./decision-details";
+import { Choices, competingIdeas, DecisionInfo, type Panel, Section } from "./decision-details";
+import type { AmendmentReview } from "./decision-feed";
 import { DecisionForm, seedProposal } from "./decision-form";
 import { LinkedText, PullRequests } from "./decision-links";
 import { alternativeDraft, authorityOf, decisionId, descriptionOf, titleOf } from "./decision-list";
@@ -15,7 +19,8 @@ import { type Change, currentAlternative, type Decision, type Proposal, tabCanva
 import { IdeaArchive } from "./idea-archive";
 import type { Rule } from "./model";
 
-export interface DecisionActions {
+export interface DecisionActions extends AmendmentReview {
+  tools?: ReactNode;
   rules: Rule[];
   busy: boolean;
   onRule: (ref: string) => void;
@@ -28,6 +33,7 @@ export interface Props extends DecisionActions {
   items: Decision[];
   ideaId?: boolean;
   cancel: () => void;
+  review: (row: Decision) => void;
   switchTo: (proposal: Proposal) => void;
   skip?: () => void;
 }
@@ -43,8 +49,11 @@ const stages = {
   retired: "Retired",
   verified: "Verified",
 };
-function Heading({ item, vote, ideaId, busy, change }: Props & { vote: (positive: boolean) => void }) {
+const canonicalLabel = (item: Decision) =>
+  `${item.canonical?.status === "accepted" ? "Accepted" : "Proposed"} · L${item.canonical?.level}`;
+function Heading({ item, tools, vote, ideaId, busy, change }: Props & { vote: (positive: boolean) => void }) {
   const { proposal: p, stage } = item;
+  const status = ideaId && stage === "review" ? "Ready for review" : stages[stage];
   const drag = useRef<number[]>([]);
   return (
     <Stack
@@ -63,35 +72,57 @@ function Heading({ item, vote, ideaId, busy, change }: Props & { vote: (positive
           vote(dx > 0);
       }}
     >
-      <EntryHeading
-        title={titleOf(item)}
-        metadata={
-          <>
-            <Text title={item.id}>{decisionId(item, ideaId)}</Text>
-            <HStack gap="xs">
-              <ShieldCheck size={14} />
-              <Text>{authorityOf(p)}</Text>
-            </HStack>
-            <Text>{ideaId && stage === "review" ? "Ready for review" : stages[stage]}</Text>
-            <IdeaArchive item={item} busy={busy} change={change} />
-          </>
-        }
-      >
-        {p?.context && stage !== "idea" && (
-          <Text textStyle="paragraph/M/regular" color="fg.muted" whiteSpace="pre-wrap">
-            <LinkedText text={p.context} />
-          </Text>
-        )}
-        {p && stage !== "idea" && (
-          <Text textStyle="paragraph/M/regular">
-            <LinkedText text={descriptionOf(item) ?? ""} />
-          </Text>
-        )}
-
-        {stage === "discarded" && !p && item.description && <Text>{item.description}</Text>}
-        <PullRequests urls={p?.pullRequests} />
-      </EntryHeading>
+      <HStack flexWrap="wrap" color="fg.muted" gap="sm" textStyle="label/S/medium">
+        {item.canonical ? <RuleIdTag reference={item.id} /> : <Text title={item.id}>{decisionId(item, ideaId)}</Text>}
+        <HStack gap="xs">
+          <ShieldCheck size={14} />
+          <Text>{authorityOf(p)}</Text>
+        </HStack>
+        <Text>{item.canonical ? canonicalLabel(item) : status}</Text>
+        <IdeaArchive item={item} busy={busy} change={change} />
+        {tools}
+      </HStack>
+      <Text as="h2" textStyle="heading/M">
+        <LinkedText text={titleOf(item)} />
+      </Text>
+      {p?.context && stage !== "idea" && (
+        <Text textStyle="paragraph/M/regular" color="fg.muted" whiteSpace="pre-wrap">
+          <LinkedText text={p.context} />
+        </Text>
+      )}
+      {p && stage !== "idea" && <Statement item={item} />}
+      {stage === "discarded" && !p && item.description && <Text>{item.description}</Text>}
+      <PullRequests urls={p?.pullRequests} />
     </Stack>
+  );
+}
+function Statement({ item }: { item: Decision }) {
+  const text = descriptionOf(item) ?? "";
+  const [expanded, set] = useState(false);
+  const long = text.length > 550;
+  const show = long && !expanded;
+  const content = item.canonical ? (
+    <MarkdownPreview defaultState={text} isEditable={false} fullWidth />
+  ) : (
+    <Text textStyle="paragraph/M/regular">
+      <LinkedText text={text} />
+    </Text>
+  );
+  return (
+    <>
+      {show ? (
+        <Text textStyle="paragraph/M/regular" lineClamp={4}>
+          <LinkedText text={text} />
+        </Text>
+      ) : (
+        content
+      )}
+      {long && (
+        <Button variant="ghost" size="xs" alignSelf="start" aria-expanded={expanded} onClick={() => set(!expanded)}>
+          {expanded ? "Show less" : "Read more"}
+        </Button>
+      )}
+    </>
   );
 }
 function Actions({
@@ -161,6 +192,7 @@ const canVote = (stage: Decision["stage"]) => stage === "proposed" || stage === 
 export function DecisionCard(props: Props) {
   const { item, change, busy, onRule, rules } = props;
   const { stage, proposal: p, history } = item;
+
   const [panel, show] = useState<Panel>("");
   const [feedback, note] = useState("");
   const set = (next: Panel) => {
@@ -259,6 +291,8 @@ export function DecisionCard(props: Props) {
           {error && <AlertMessage status="error" title={error} onClose={() => warn("")} />}
           {p && (
             <Choices
+              competing={competingIdeas(props)}
+              review={props.review}
               rationale={p.rationale}
               alternative={p.alternative}
               busy={busy}
@@ -274,7 +308,7 @@ export function DecisionCard(props: Props) {
       )}
       {!conflict && controls}
       <DecisionInfo {...props} />
-      {p && stage !== "idea" && <LinkedRules proposal={p} onRule={onRule} rules={rules} />}
+      {p && stage !== "idea" && <LinkedRules proposal={p} onRule={onRule} rules={rules} canonical={!!item.canonical} />}
     </Stack>
   );
 }

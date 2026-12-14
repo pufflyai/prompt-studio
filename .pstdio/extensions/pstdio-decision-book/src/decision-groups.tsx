@@ -1,84 +1,49 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
-import { Boxes, ChevronDown, ChevronRight, Layers } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { bookGroups } from "./decision-list";
+import { Stack } from "@chakra-ui/react";
+import { KanbanRendererList, type KanbanRendererListItem as ListItem } from "@pstdio/ui/kanban-renderer";
+import { Boxes, Layers } from "lucide-react";
+import { useState } from "react";
+import { bookGroups, decisionTree, newest } from "./decision-list";
 import type { Decision } from "./decisions";
 
-interface GroupProps {
-  title: string;
-  count: number;
-  children: ReactNode;
-  area?: boolean;
-  initial: boolean;
-  nested?: boolean;
+interface Props {
+  rows: Decision[];
+  mode?: string;
+  reveal: boolean;
+  render: (row: Decision) => ListItem;
+  tickets: ListItem[];
 }
-function Group({ title, count, children, area, initial, nested }: GroupProps) {
-  const [expanded, show] = useState(initial);
-  const Chevron = expanded ? ChevronDown : ChevronRight;
-  const Icon = title === "Core" ? Layers : Boxes;
+export function DecisionGroups({ rows, mode, reveal, render, tickets }: Props) {
+  const [changes, set] = useState<Record<string, boolean>>({});
+  const { items, expanded } = mode
+    ? decisionTree(bookGroups(rows, mode), render, reveal)
+    : { items: [...rows.sort(newest).map(render), ...tickets], expanded: {} };
+  for (const item of items) {
+    if (item.id === "Core") item.statusIcon = Layers;
+    if (item.id === "Extensions") item.statusIcon = Boxes;
+  }
+  const closed = Object.fromEntries(
+    [...rows.map((row) => row.id), ...tickets.map((ticket) => ticket.id)].map((id) => [id, false]),
+  );
   return (
-    <Stack gap="0" minW="0">
-      <Button
-        variant="ghost"
-        size="sm"
-        h="10"
-        aria-expanded={expanded}
-        onClick={() => show(!expanded)}
-        justifyContent="start"
-        position="sticky"
-        top={nested ? "10" : "0"}
-        zIndex={area ? 2 : 1}
-        bg={area ? "bg.muted" : "bg"}
-        borderBottomWidth="1px"
-        borderColor="border.subtle"
-        rounded="0"
-        ps={nested ? "lg" : "xs"}
-        minW="0"
-        title={title}
-      >
-        <Chevron />
-        {area && <Icon />}
-        <Text truncate textStyle="label/M/medium">
-          {title}
-        </Text>
-        <Text color="fg.muted" textStyle="label/S/regular">
-          {count}
-        </Text>
-      </Button>
-      {expanded && children}
+    <Stack
+      flex="1"
+      minH="0"
+      gap="0"
+      css={{
+        // Only preview children wrap. The renderer measures the resulting row height.
+        '& [id^="decision-preview-"]': {
+          height: "auto",
+          py: "sm",
+          color: "fg.muted",
+          "& p": { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+        },
+      }}
+    >
+      <KanbanRendererList
+        items={items}
+        expandedGroups={{ ...closed, ...expanded, ...changes }}
+        onExpandedGroupChange={(id, value) => set((prev) => ({ ...prev, [id]: value }))}
+      />
     </Stack>
   );
-}
-export function DecisionGroups({
-  rows,
-  mode,
-  reveal,
-  render,
-}: {
-  rows: Decision[];
-  mode: string;
-  reveal: boolean;
-  render: (row: Decision) => ReactNode;
-}) {
-  const groups = bookGroups(rows, mode);
-  return [...new Set(groups.map((g) => g.area))].map((area) => {
-    const items = groups.filter((g) => g.area === area);
-    const content = items.map((group) => (
-      <Group
-        key={group.label}
-        nested={!!area}
-        title={group.label}
-        count={group.rows.length}
-        initial={reveal || !area || group === groups[0]}
-      >
-        {group.rows.map(render)}
-      </Group>
-    ));
-    if (!area) return content;
-    return (
-      <Group key={area} title={area} count={items.reduce((sum, g) => sum + g.rows.length, 0)} area initial>
-        {content}
-      </Group>
-    );
-  });
 }

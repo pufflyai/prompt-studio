@@ -3,7 +3,7 @@ import type { WebviewHostProps } from "@pstdio/sdk/extensions";
 import { AlertMessage, DeleteConfirmationModal } from "@pstdio/ui";
 import { AdaptiveTabs } from "./adaptive-tabs";
 import { AuthoringForm } from "./authoring-form";
-import { BookBrowser } from "./book-browser";
+import { RuleEditor } from "./book-editor";
 import type { BookClient } from "./client";
 import { decisionKind } from "./decision-list";
 import { DecisionWorkspace } from "./decision-workspace";
@@ -32,7 +32,7 @@ export function BookApp(props: Props) {
         )}
       </Stack>
     );
-  const { resource, isRecord, record, decisions, view } = resolveView(data, hostProps);
+  const { resource, isRecord, record, view } = resolveView(data, hostProps);
   return (
     <Stack h="100dvh" minH="0" minW="0" gap="0" bg="bg" color="fg">
       {!resource && data.exists && (
@@ -56,7 +56,16 @@ export function BookApp(props: Props) {
           <Text>No canonical book exists in this revision.</Text>
         </Stack>
       ) : null}
-      {data.exists && decisions && (
+      {data.exists && state.editor && (
+        <RuleEditor
+          key={state.editor.ref}
+          rule={state.editor}
+          rules={data.rules}
+          onSave={state.save}
+          onCancel={() => state.setEditor(null)}
+        />
+      )}
+      {data.exists && !state.editor && (!isRecord || record) && (
         <DecisionWorkspace
           client={client}
           data={data}
@@ -66,24 +75,6 @@ export function BookApp(props: Props) {
           view={view}
         />
       )}
-      {data.exists && !decisions && (!isRecord || record) ? (
-        <BookBrowser
-          items={data.decisions}
-          rules={data.rules}
-          chapters={data.chapters}
-          onMove={state.move}
-          chapter={state.chapter}
-          selected={record?.id ?? state.selected}
-          list={resource?.type === "chapter"}
-          editor={state.editor}
-          onSelect={state.open}
-          onOpen={state.open}
-          onEdit={state.edit}
-          onRemove={state.setRemoving}
-          onSave={state.save}
-          onCancel={() => state.setEditor(null)}
-        />
-      ) : null}
       <DeleteConfirmationModal
         open={Boolean(state.removing)}
         onClose={() => state.setRemoving(null)}
@@ -114,13 +105,12 @@ export function BookApp(props: Props) {
 
 function resolveView(data: BookData, hostProps: WebviewHostProps) {
   const resource = hostProps.resource;
-  const isRecord = resource?.type === "idea" || resource?.type === "decision";
+  const isRecord = resource?.type === "idea" || resource?.type === "decision" || resource?.type === "requirement";
   const record = isRecord
     ? data.decisions.find((row) => row.id === resource.id && (resource.type !== "idea" || !row.canonical))
     : undefined;
-  const decisions = !resource || (record && !record.canonical);
   const review = String(hostProps.pageParams.review ?? "");
   const list = views.find((name) => name === review) ?? "Decisions";
   const view = record && decisionKind(record) === "idea" ? "Ideas" : list;
-  return { resource, isRecord, record, decisions, view };
+  return { resource, isRecord, record, view };
 }

@@ -1,19 +1,22 @@
 import { Button, Field, HStack, IconButton, Stack, Text, Textarea } from "@chakra-ui/react";
 import { SearchableMenu } from "@pstdio/ui";
 import { ChevronDown, Plus, X } from "lucide-react";
+import { BookAcceptance } from "./book-acceptance";
 import { RuleTag } from "./book-resource-tag";
 import { type Proposal, ruleRefs } from "./decisions";
 import type { Rule } from "./model";
 
 interface Props {
+  canonical?: boolean;
   rules: Rule[];
   proposal: Proposal;
   onRule: (ref: string) => void;
   edit?: (p: Proposal) => void;
 }
-export function LinkedRules({ rules, proposal: p, onRule, edit }: Props) {
-  const links = ruleRefs(p);
-  if (!links.length && !edit) return null;
+export function LinkedRules({ rules, proposal: p, onRule, edit, canonical }: Props) {
+  const rule = canonical && rules.find((r) => r.ref === p.ref);
+  const links = rule ? [...new Set([...rule.governing, ...rule.related])] : ruleRefs(p);
+  if (!links.length && !edit && !rule) return null;
   const update = (refs: string[]) => {
     const [ref = "", ...rest] = refs;
     edit?.({ ...p, ref, refs: rest, conflict: ref === p.ref ? p.conflict : "" });
@@ -57,6 +60,7 @@ export function LinkedRules({ rules, proposal: p, onRule, edit }: Props) {
           />
         )}
       </HStack>
+      {rule && <BookAcceptance conditions={rule.acceptance} />}
       {edit && links.length > 0 && (
         <Conflict
           rules={rules}

@@ -15,6 +15,8 @@ export function RuleEditor(props: EditorProps) {
   const [reason, setReason] = useState("");
   const [title, setTitle] = useState(rule.title);
   const [statement, setStatement] = useState(rule.statement);
+  const [rationale, setRationale] = useState(rule.rationale);
+  const [alternative, setAlternative] = useState(rule.alternative ?? "");
   const [acceptance, setAcceptance] = useState(rule.acceptance.map((item) => item.statement).join("\n"));
   const [related, setRelated] = useState(rule.related.join(", "));
   const references = related
@@ -39,6 +41,8 @@ export function RuleEditor(props: EditorProps) {
               ...rule,
               title: title.trim(),
               statement: statement.trim(),
+              rationale: rationale.trim(),
+              alternative: alternative.trim() || undefined,
               acceptance: acceptanceConditions(acceptance, rule.acceptance),
               related: references,
             },
@@ -68,6 +72,14 @@ export function RuleEditor(props: EditorProps) {
           <Field.Root required>
             <Field.Label>Requirement</Field.Label>
             <Textarea value={statement} onChange={(event) => setStatement(event.target.value)} />
+          </Field.Root>
+          <Field.Root>
+            <Field.Label>Tradeoffs</Field.Label>
+            <Textarea value={rationale} onChange={(e) => setRationale(e.target.value)} />
+          </Field.Root>
+          <Field.Root>
+            <Field.Label>Alternative</Field.Label>
+            <Textarea value={alternative} onChange={(e) => setAlternative(e.target.value)} />
           </Field.Root>
           <Field.Root required>
             <Field.Label>Reason for this change</Field.Label>

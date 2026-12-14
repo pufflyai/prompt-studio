@@ -10,15 +10,18 @@ interface TabsProps {
   select: (label: string) => void;
   name: string;
 }
-export function AdaptiveTabs({ labels, current, select, name }: TabsProps) {
+export function useWidth() {
   const node = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const [width, resize] = useState(0);
   useLayoutEffect(() => {
-    const el = node.current!;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
-    observer.observe(el);
+    const observer = new ResizeObserver(([entry]) => resize(entry.contentRect.width));
+    observer.observe(node.current!);
     return () => observer.disconnect();
   }, []);
+  return { node, width };
+}
+export function AdaptiveTabs({ labels, current, select, name }: TabsProps) {
+  const { node, width } = useWidth();
   const shown = visibleTabs(width, labels.length, labels.indexOf(current));
   const hidden = labels.filter((_, index) => !shown.includes(index));
   return (

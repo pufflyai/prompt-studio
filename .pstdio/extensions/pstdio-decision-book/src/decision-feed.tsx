@@ -13,8 +13,8 @@ import type { Audit } from "./audit";
 import { type AmendmentProps, BookAmendment } from "./book-amendment";
 import { ConflictAlert } from "./decision-conflict";
 import { DecisionGroups } from "./decision-groups";
-import { decisionId, descriptionOf, domainOf, matches, newest, titleOf } from "./decision-list";
-import { DecisionRow } from "./decision-row";
+import { bookGroups, decisionId, descriptionOf, domainOf, matches, titleOf } from "./decision-list";
+import { DecisionRow, decisionItem } from "./decision-row";
 import { DecisionToolbar } from "./decision-toolbar";
 import type { Decision, DecisionView } from "./decisions";
 
@@ -197,37 +197,37 @@ export function DecisionFeed(props: Props) {
   const decisions = list.flatMap((entry) => ("row" in entry ? [entry.row] : []));
   const ideas = view === "Ideas";
   const display = view === "Decisions" ? <Display feed={feed} /> : null;
-  const render = (row: Decision) => {
-    const status = ideas && row.stage === "review" ? "Ready for review" : rowStatus(row);
-    const conflict = row.stage === "proposed" && row.proposal?.conflict ? row.proposal : undefined;
-    return (
-      <Stack key={row.id} gap="xs" minW="0">
-        <DecisionRow
-          label={decisionId(row, ideas || undefined)}
-          status={properties.includes("Status") ? status : undefined}
-          title={titleOf(row)}
-          description={descriptionOf(row)}
-          visual={!!row.proposal?.canvas}
-          level={row.canonical?.level}
-          conflict={conflict?.ref}
-          context={[
-            properties.includes("Domain") && domainOf(row),
-            row.canonical?.governing.length && `Under ${row.canonical.governing.join(", ")}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-          open={() => select(row.id)}
-        />
-        {view === "Conflicts" && conflict && (
-          <ConflictAlert proposal={conflict} onRule={props.onRule}>
-            <Button size="sm" variant="outline" alignSelf="start" onClick={() => select(row.id)}>
-              Resolve conflict
-            </Button>
-          </ConflictAlert>
-        )}
-      </Stack>
-    );
-  };
+  const statusOf = (row: Decision) => (ideas && row.stage === "review" ? "Ready for review" : rowStatus(row));
+  const rowProps = (row: Decision) => ({
+    label: decisionId(row, ideas || undefined),
+    status: properties.includes("Status") ? statusOf(row) : undefined,
+    title: titleOf(row),
+    description: descriptionOf(row),
+    visual: !!row.proposal?.canvas,
+    level: row.canonical?.level,
+    conflict: row.stage === "proposed" && row.proposal?.conflict ? row.proposal.ref : undefined,
+    context: [
+      properties.includes("Domain") && domainOf(row),
+      row.canonical?.governing.length && `Under ${row.canonical.governing.join(", ")}`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    open: () => select(row.id),
+  });
+  const tickets = list.flatMap((entry) =>
+    "ticket" in entry
+      ? [
+          decisionItem(entry.id, {
+            label: entry.ticket.ticket,
+            title: entry.title,
+            description: entry.ticket.choice,
+            status: "Ready for review",
+            conflict: entry.ticket.assessment === "conflict" ? entry.ticket.ref : undefined,
+            open: () => pick(entry.ticket),
+          }),
+        ]
+      : [],
+  );
   return (
     <Stack w="full" minH="0" flex="1" gap="0">
       <DecisionToolbar
@@ -241,50 +241,56 @@ export function DecisionFeed(props: Props) {
         itemLabel={ideas ? "Idea" : "Decision"}
         optionsFor={(f) => (f.type.kind === "enum" && Array.isArray(f.type.options) ? f.type.options : [])}
       />
-      <ScrollArea flex="1" minH="0" contentProps={{ w: "full", minW: "0" }}>
-        <Stack gap="0" px="sm" py="xs">
-          {list.map(
-            (entry) =>
-              "amendment" in entry &&
-              props.onAmendment && (
-                <Stack key={entry.id} py="sm">
-                  <BookAmendment
-                    amendment={entry.amendment}
-                    rules={props.rules}
-                    onOpen={props.onRule}
-                    onAction={props.onAmendment}
-                  />
-                </Stack>
-              ),
-          )}
-          {ideas && decisions.sort(newest).map(render)}
-          {ideas &&
-            list.map(
+      {!list.length && <EmptyState size="sm" title={emptyLabel(view, rowsAvailable(props), query, filter)} />}
+      {list.length > 0 && view !== "Conflicts" && (
+        <DecisionGroups
+          key={JSON.stringify([mode, query.trim(), filter])}
+          mode={ideas ? undefined : mode}
+          rows={decisions}
+          tickets={tickets}
+          reveal={Boolean(query.trim()) || filter !== defaults(view)}
+          render={(row) => decisionItem(row.id, rowProps(row))}
+        />
+      )}
+      {list.length > 0 && view === "Conflicts" && (
+        <ScrollArea flex="1" minH="0" contentProps={{ w: "full", minW: "0" }}>
+          <Stack gap="0" px="sm" py="xs">
+            {list.map(
               (entry) =>
-                "ticket" in entry && (
-                  <DecisionRow
-                    key={entry.id}
-                    label={entry.ticket.ticket}
-                    conflict={entry.ticket.assessment === "conflict" ? entry.ticket.ref : undefined}
-                    title={entry.title}
-                    description={entry.ticket.choice}
-                    status="Ready for review"
-                    open={() => pick(entry.ticket)}
-                  />
+                "amendment" in entry &&
+                props.onAmendment && (
+                  <Stack key={entry.id} py="sm">
+                    <BookAmendment
+                      amendment={entry.amendment}
+                      rules={props.rules}
+                      onOpen={props.onRule}
+                      onAction={props.onAmendment}
+                    />
+                  </Stack>
                 ),
             )}
-          {!ideas && (
-            <DecisionGroups
-              key={JSON.stringify([mode, query.trim(), filter])}
-              mode={mode}
-              rows={decisions}
-              reveal={Boolean(query.trim()) || filter !== defaults(view)}
-              render={render}
-            />
-          )}
-          {!list.length && <EmptyState size="sm" title={emptyLabel(view, rowsAvailable(props), query, filter)} />}
-        </Stack>
-      </ScrollArea>
+            {bookGroups(decisions, "Date").map((group) => (
+              <details key={group.label} open>
+                <summary>
+                  {group.label} · {group.rows.length}
+                </summary>
+                {group.rows.map((row) => (
+                  <Stack key={row.id} gap="xs" pb="sm">
+                    <DecisionRow {...rowProps(row)} />
+                    {row.proposal && (
+                      <ConflictAlert proposal={row.proposal} onRule={props.onRule}>
+                        <Button size="sm" variant="outline" alignSelf="start" onClick={() => select(row.id)}>
+                          Resolve conflict
+                        </Button>
+                      </ConflictAlert>
+                    )}
+                  </Stack>
+                ))}
+              </details>
+            ))}
+          </Stack>
+        </ScrollArea>
+      )}
     </Stack>
   );
 }

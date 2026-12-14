@@ -3,7 +3,7 @@ import { Tooltip } from "@pstdio/ui";
 import { CollectionFilter, type CollectionFilterProps } from "@pstdio/ui/collection-view";
 import { Search, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { useWidth } from "./decision-shell";
+import { useWidth } from "./adaptive-tabs";
 
 interface Props extends CollectionFilterProps {
   actions?: ReactNode;
