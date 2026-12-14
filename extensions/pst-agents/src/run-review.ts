@@ -8,6 +8,9 @@ const resourceId = (renderer: RendererContext) => z.string().parse(renderer.reso
 function runReviewMessage(run: AgentRun, retryable: boolean, receiptUnavailable: boolean) {
   if (run.reason) return run.reason;
   if (run.status !== "uncertain") return run.status;
+  if (run.triggerKind === "scheduled" && !retryable) {
+    return "Check Sessions, then choose Stop tracking this wake to let Supervisor take new work.";
+  }
   if (receiptUnavailable)
     return "Prompt Studio could not check the session receipt. Review the saved task before retrying.";
   if (run.triggerKind === "scheduled" && run.submissionStarted) {

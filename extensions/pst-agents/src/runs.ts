@@ -80,20 +80,24 @@ function runRef(ctx: ExtensionContextBase, run: AgentRun): ResourceRef {
 export { isTerminalRequest } from "./run-expiry";
 
 export async function refreshRun(ctx: ExtensionContextBase, id: string) {
+  return (await refreshRunWithEvidence(ctx, id)).run;
+}
+
+async function refreshRunWithEvidence(ctx: ExtensionContextBase, id: string) {
   const saved = await loadRun(ctx.storage, id);
   if (!saved) throw new Error("Run not found.");
   const { agent } = await loadAgent(ctx.storage, saved.run.agentId);
   await requireDevice(ctx, agent);
-  if (!saved.run.admissionKey || saved.run.status === "abandoned") return runState(saved.run);
+  if (!saved.run.admissionKey || saved.run.status === "abandoned") return { run: runState(saved.run) };
   let receipt: SessionSubmissionReceipt | null;
   try {
     receipt = await ctx.sessions.submissions.get({ key: saved.run.admissionKey });
   } catch (error) {
-    if (isExpired(error)) return recordExpired(ctx, saved);
+    if (isExpired(error)) return { run: await recordExpired(ctx, saved) };
     throw new RunReceiptUnavailable(error);
   }
-  if (!receipt) return recoverMissingRunReceipt(ctx, saved);
-  return saveReceipt(ctx, saved, receipt);
+  if (!receipt) return { run: await recoverMissingRunReceipt(ctx, saved) };
+  return { run: await saveReceipt(ctx, saved, receipt), receipt };
 }
 
 async function saveReceipt(
@@ -134,10 +138,10 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
   if (admissions.has(flightId(ctx.projectId, activeRunId))) throw new AgentBusy("This agent is starting a request.");
   const saved = await readRun(ctx.storage, activeRunId);
   if (isTerminalRequest(saved) || saved.status === "abandoned" || saved.status === "refused") return;
-  const active = await refreshRun(ctx, activeRunId);
+  const { run: active, receipt } = await refreshForAvailability(ctx, saved);
   if (active.status === "refused") return;
   if (active.admissionKey) {
-    if (isTerminalRequest(active) || (await hasFinishedScheduledSession(ctx, active))) return;
+    if (isTerminalRequest(active) || (!receipt && (await hasFinishedScheduledSession(ctx, active)))) return;
     throw new AgentBusy("This agent already has an active request.");
   }
   if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
@@ -145,6 +149,15 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
   if (active.status === "submitted" && active.sessionId) {
     const session = await ctx.sessions.get(active.sessionId);
     if (session && activeStatuses.has(session.status)) throw new AgentBusy("This agent already has an active session.");
+  }
+}
+
+async function refreshForAvailability(ctx: ExtensionContextBase, saved: AgentRun) {
+  try {
+    return await refreshRunWithEvidence(ctx, saved.id);
+  } catch (error) {
+    if (!(error instanceof RunReceiptUnavailable) || saved.triggerKind !== "scheduled" || !saved.sessionId) throw error;
+    return { run: saved, receipt: undefined };
   }
 }
 

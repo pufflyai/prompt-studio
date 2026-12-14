@@ -536,6 +536,17 @@ test("an account change inside the host call cannot cause a second scheduled ses
   expect(f.inputs).toHaveLength(1);
 });
 
+test("an exact running receipt keeps Supervisor busy while session output finishes", async () => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await dispatch(f.ctx, wakeId);
+  f.ctx.sessions.get = async () => ({ status: "completed" }) as never;
+  await expect(
+    activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "other-work", prompt: "Check progress." }),
+  ).rejects.toThrow("active request");
+  expect(f.inputs).toHaveLength(1);
+});
+
 for (const status of ["completed", "disconnected"] as const) {
   test(`${status} sessions accepted during an account switch release Supervisor`, async () => {
     const f = await fixture();
@@ -548,7 +559,13 @@ for (const status of ["completed", "disconnected"] as const) {
     const { wakeId } = await scheduleWake.run(f.ctx, f.task);
     expect(await dispatch(f.ctx, wakeId)).toMatchObject({ status: "submitted", requestId: "r1" });
     f.ctx.account.status = signedOut;
-    f.ctx.sessions.submissions.get = async () => null;
+    const prior = await readRun(f.ctx.storage, wakeId);
+    const getReceipt = f.ctx.sessions.submissions.get;
+    f.ctx.sessions.submissions.get = async ({ key }) => {
+      if (key !== prior.admissionKey) return getReceipt({ key });
+      if (status === "disconnected") throw new Error("Receipt lookup unavailable");
+      return null;
+    };
     f.ctx.sessions.submissions.submit = submit;
     f.ctx.sessions.get = async () => ({ status }) as never;
     expect(
@@ -722,6 +739,9 @@ test("Activity still offers dismissal when it cannot read the saved wake task", 
   });
   expect(review.params?.find(({ id }) => id === "saved-task")).toMatchObject({
     value: "Prompt Studio could not verify the saved task.",
+  });
+  expect(review.params?.find(({ id }) => id === "admission")).toMatchObject({
+    value: expect.stringContaining("Stop tracking this wake"),
   });
   expect(review.params?.find(({ id }) => id === "decision")).toMatchObject({
     defaultValue: "abandon",
