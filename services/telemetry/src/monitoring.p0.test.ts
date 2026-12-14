@@ -138,3 +138,33 @@ test("monitoring opens no listener by default and rejects invalid explicit confi
   await monitoring.close();
   expect(() => createServiceMonitoring({ METRICS_PORT: "invalid", MONITORING_ENVIRONMENT: "test" }, "relay")).toThrow();
 });
+
+test("private scrapes survive a pending or failed account count", async () => {
+  const first = Promise.withResolvers<Record<string, number>>();
+  const second = Promise.withResolvers<Record<string, number>>();
+  let collect = first.promise;
+  let reads = 0;
+  const monitoring = createServiceMonitoring({ METRICS_PORT: "0", MONITORING_ENVIRONMENT: "test" }, "manager", () => {
+    reads += 1;
+    return collect;
+  });
+  try {
+    const endpoint = new URL("/metrics", monitoring.url!);
+    const scrape = async () => (await fetch(endpoint, { signal: AbortSignal.timeout(1000) })).text();
+    expect(await scrape()).toContain("pstdio_manager_uptime_seconds");
+    expect(await scrape()).not.toContain("pstdio_manager_user_accounts");
+    expect(reads).toBe(1);
+
+    collect = second.promise;
+    first.resolve({ user_accounts: 0 });
+    expect(await scrape()).toContain('pstdio_manager_user_accounts{environment="test",service="manager"} 0');
+    expect(reads).toBe(2);
+
+    second.reject(new Error("Database unavailable"));
+    const failed = await scrape();
+    expect(failed).not.toContain("pstdio_manager_user_accounts");
+    expect(failed).toContain("pstdio_manager_collection_failures_total");
+  } finally {
+    await monitoring.close();
+  }
+});

@@ -1,0 +1,96 @@
+import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import {
+  expectedCloudSignInParam,
+  getDeployed,
+  type WorkspaceAccess,
+  workspaceAccess,
+  workspaceAccountKey,
+  workspaceSignIn,
+} from "./deployed-controller";
+import { stopDeployedWorkspaceWorker } from "./deployed-machine";
+import { deployedMachineIdentity } from "./deployed-machine-resource";
+import { deployedMachineId, workspaceMutationSignIn } from "./lab-navigation";
+import { type ControllerMachine, isTerminal, machinePath } from "./machines";
+import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
+
+export function dismissedDeployedMachineKey(id: string, access?: WorkspaceAccess) {
+  const account = access ? workspaceAccountKey(access) : null;
+  return account ? `dismissed-deployed-machine:${account}:${id}` : `dismissed-deployed-machine:${id}`;
+}
+
+export const deployedSelectionWorker = defineCommand({
+  id: "deployed.machines-selected-worker",
+  title: l10n("cloud-workspaces.update-selected-machines-in-background", "Update selected machines in background"),
+  automation: true,
+  params: {
+    expectedCloudSignIn: expectedCloudSignInParam,
+    rowIds: params.list({ label: l10n("cloud-workspaces.selected-machines", "Selected machines"), required: true }),
+    remove: params.boolean({
+      label: l10n("cloud-workspaces.remove-from-cloud-workspaces", "Remove from Cloud Workspaces"),
+      default: false,
+    }),
+  },
+  async run(ctx, { rowIds, remove, expectedCloudSignIn }) {
+    const access = await workspaceAccess(ctx, expectedCloudSignIn ?? null);
+    const results = await Promise.allSettled(
+      rowIds.map(async (machineId) => {
+        const machine = await getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal);
+        if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
+        if (remove) {
+          await ctx.storage.set(dismissedDeployedMachineKey(machineId, access), true);
+          await ctx.resources.removed(deployedMachineIdentity(ctx, machineId, access));
+        }
+        await ctx.events.emit(changed, {});
+      }),
+    );
+    const failures = results.flatMap((result, index) =>
+      result.status === "rejected"
+        ? [`${rowIds[index]}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`]
+        : [],
+    );
+    if (failures.length) {
+      const message = `${failures.length} of ${rowIds.length} selected machines failed.\n${failures.join("\n")}`;
+      await ctx.notify.action({ title: "Could not update every machine", body: message, kind: "failed" });
+      throw new Error(message);
+    }
+    return { rowIds, removed: Boolean(remove) };
+  },
+});
+
+async function queueSelection(ctx: CommandContext, rowIds: string[], remove: boolean) {
+  const ids = [...new Set(rowIds)];
+  if (!ids.length) throw new Error("Select at least one machine.");
+  const access = await workspaceAccess(ctx, workspaceMutationSignIn(ctx.resource));
+  const run = await ctx.automation.enqueue({
+    command: deployedSelectionWorker.ref,
+    input: { params: { rowIds: ids, remove, expectedCloudSignIn: workspaceSignIn(access) } },
+    key: `deployed-selection:${crypto.randomUUID()}`,
+  });
+  return { rowIds: ids, runId: run.id };
+}
+
+export const deleteDeployedMachine = defineCommand({
+  id: "deployed.machine-delete",
+  title: l10n("cloud-workspaces.delete-machine", "Delete machine"),
+  mutating: true,
+  menus: [{ slot: deployedMachineActionsSlot, icon: "trash-2" }],
+  params: {
+    confirmed: params.boolean({ label: l10n("cloud-workspaces.confirm-delete", "Confirm delete"), default: false }),
+  },
+  confirmation: {
+    kind: "delete",
+    confirmedParam: "confirmed",
+    description: l10n(
+      "cloud-workspaces.this-stops-the-machine-and-removes-its-row-from-cloud-workspaces",
+      "This stops the machine and removes its row from Cloud Workspaces.",
+    ),
+    buttonLabel: l10n("cloud-workspaces.delete-machine", "Delete machine"),
+  },
+  async run(ctx, { confirmed }) {
+    if (ctx.resource?.type !== deployedMachineKind.id) throw new Error("Choose a deployed machine.");
+    if (!confirmed) throw new Error("Confirm that you want to delete this machine.");
+    return queueSelection(ctx, [deployedMachineId(ctx.resource.id)!], true);
+  },
+});
+
+export const deployedSelectionCommands = [deployedSelectionWorker, deleteDeployedMachine];

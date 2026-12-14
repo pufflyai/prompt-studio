@@ -4,12 +4,19 @@ import { readBearer } from "../device-http";
 import { type ControllerOptions, createWorkspaceController } from "./controller";
 import { jobFamily } from "./job-template";
 import { jobRequest, type WorkspaceJobs } from "./jobs";
+import {
+  createWorkspaceMonitoring,
+  type MonitoringPath,
+  monitoringPath,
+  type WorkspaceMonitoringOptions,
+} from "./monitoring";
 import { openWorkspacePreview, type WorkspacePreviewOrigins } from "./preview";
 
 export interface WorkspaceGatewayOptions {
   managerOrigin: string;
   controller: ControllerOptions;
   preview?: WorkspacePreviewOrigins;
+  monitoring?: WorkspaceMonitoringOptions;
   allowLaunch: boolean;
   jobs?: WorkspaceJobs;
 }
@@ -37,7 +44,8 @@ const reply = (status: number, body: unknown) =>
 type Operation =
   | { kind: "job" }
   | { kind: "read" | "create" | "stop" }
-  | { kind: "preview"; workspaceId: string; name: string };
+  | { kind: "preview"; workspaceId: string; name: string }
+  | { kind: "monitoring"; path: MonitoringPath };
 
 function jobPath(method: string, path: string) {
   return (
@@ -46,6 +54,8 @@ function jobPath(method: string, path: string) {
   );
 }
 function operation(method: string, path: string): Operation | undefined {
+  const monitor = monitoringPath(method, path);
+  if (monitor) return { kind: "monitoring", path: monitor };
   if (
     method === "GET" &&
     (path === "/v1/workspaces" ||
@@ -112,6 +122,8 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     { ...options.controller, templates: [...new Set([...options.controller.templates, ...names])] },
     request,
   );
+  const monitoring =
+    options.monitoring && createWorkspaceMonitoring(options.monitoring, options.controller.issuer, request);
   const checkUrl = `${options.managerOrigin}/v1/workspace-access/check`;
   const authorize = async (grant: string, signal: AbortSignal) => {
     const response = await request(checkUrl, {
@@ -140,7 +152,13 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
 
   type Identity = z.infer<typeof account>;
 
-  const forward = async (target: Operation, incoming: Request, identity: Identity, grant: string, url: URL) => {
+  const forward = async (
+    target: Exclude<Operation, { kind: "monitoring" }>,
+    incoming: Request,
+    identity: Identity,
+    grant: string,
+    url: URL,
+  ) => {
     const { signal } = incoming;
     if (target.kind === "create" && !options.allowLaunch)
       return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
@@ -214,6 +232,10 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
       if (!identity || Date.parse(identity.expiresAt) <= Date.now())
         return reply(401, { error: "Cloud sign-in required" });
 
+      if (target.kind === "monitoring") {
+        if (!monitoring) return reply(404, { error: "Cloud monitoring unavailable" });
+        return await monitoring(identity.accountId, target.path, url.search, incoming.signal);
+      }
       return await forward(target, incoming, identity, grant, url);
     } catch {
       return reply(503, { error: "Cloud Workspaces unavailable" });

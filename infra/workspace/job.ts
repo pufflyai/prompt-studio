@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { runCommand } from "../../extensions/cloud-workspaces/runtime/command";
-import { installSource } from "../../extensions/cloud-workspaces/runtime/source";
+import { runCommand } from "../../extensions/cloud-control/runtime/command";
+import { installSource } from "../../extensions/cloud-control/runtime/source";
 
 type Job = {
   runId: string;

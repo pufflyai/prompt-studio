@@ -1,4 +1,4 @@
 **
 !infra/workspace/job.ts
-!extensions/cloud-workspaces/runtime/command.ts
-!extensions/cloud-workspaces/runtime/source.ts
+!extensions/cloud-control/runtime/command.ts
+!extensions/cloud-control/runtime/source.ts
