@@ -62,6 +62,7 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
   const calls: [string, Record<string, FormDataEntryValue>][] = [];
   const messageId = "1710000000.000002";
   let external = false;
+  let isPrivate = true;
   let writeError: string | undefined;
   let onAudienceLookup = () => {};
   const server = Bun.serve({
@@ -73,7 +74,7 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
       if (method === "/api/conversations.info") {
         expect((await request.formData()).get("channel")).toBe("C123");
         onAudienceLookup();
-        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: external } });
+        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: external, is_private: isPrivate } });
       }
       calls.push([method, Object.fromEntries(await request.formData())]);
       if (writeError) return Response.json({ ok: false, error: writeError });
@@ -97,6 +98,7 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
         kind: "delivered",
         messageId,
       });
+      isPrivate = false;
       expect(await transport.stream!({ target, action: { kind: "append", messageId, text: "second" } })).toEqual({
         kind: "delivered",
         messageId,
