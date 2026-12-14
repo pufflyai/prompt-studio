@@ -101,8 +101,6 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const mutations = useCollectionOperations(workbench, query, [row]);
   const accepted = read.acceptedValue;
   const rowId = row.id;
-  // Save submits the entire form, including hidden revision values. Keep the
-  // original snapshot together until Save or Reset while status labels refresh.
   const hasSettingsSave = Boolean(settingsPage && contribution.apply);
   const dirty = Object.keys(state.changed).length > 0;
   const editingSettings = hasSettingsSave && !contribution.updateValue && dirty;
@@ -123,7 +121,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       ...previous,
       params: result.params ?? [],
       groups: result.groups ?? [],
-      values: editingSettings ? previous.values : mergeControlDraft(previous.values, saved, previous.changed),
+      values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
       readOnly: Boolean(result.readOnly),
       loading: false,
     }));

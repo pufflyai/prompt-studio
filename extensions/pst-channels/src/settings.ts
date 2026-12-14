@@ -48,7 +48,9 @@ const saveIds = async (
 
   // Save both IDs together. Only a new audience invalidates grants for the default destination.
   const connection = value ? { ...value, teamId } : await newSlackConnection(ctx, teamId);
-  const connectionEdit = { recordId: record.recordId, expectedRevision: record.revision, replace: connection };
+  // A group that creates a destination cannot use commitIfCurrent. Write the
+  // root JSON pointer so a concurrent Start also conflicts with a workspace edit.
+  const connectionEdit = { recordId: record.recordId, expectedRevision: record.revision, set: { "": connection } };
   const channelEdit = {
     recordId: destination.record.recordId,
     expectedRevision: destination.record.revision,

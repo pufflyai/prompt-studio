@@ -101,6 +101,25 @@ test("Slack setup rejects an invalid channel before saving and accepts a workspa
   await form.onApply(ctx, { renderer, values });
   expect(runs).toEqual(["slack:1"]);
   expect((await readDestination(storage, "default")).value).toBeUndefined();
+  const current = await form.query(ctx);
+  await form.onApply(ctx, { renderer, values: { ...current.values, channelId: "C234" } });
+  expect((await readDestination(storage, "default")).value).toMatchObject({ teamId: "T123", channelId: "C234" });
+  expect(runs).toEqual(["slack:1"]);
+});
+
+test("adding the first destination cannot move a concurrently started connection to another workspace", async () => {
+  const { ctx, storage } = await setup({ ...baseConnection, desired: false, health: "stopped", runId: null });
+  const form = channelSettings.body;
+  const values = { ...(await form.query(ctx)).values, teamId: "T234", channelId: "C234" };
+  const getCapacity = ctx.workspaces.getCapacity;
+  ctx.workspaces.getCapacity = async () => {
+    ctx.workspaces.getCapacity = getCapacity;
+    await connectionCommands.start.run(ctx, {});
+    return getCapacity();
+  };
+  await expect(form.onApply(ctx, { renderer, values })).rejects.toThrow("changed");
+  expect((await readConnection(storage)).value).toMatchObject({ desired: true, teamId: "T123" });
+  expect((await readDestination(storage, "default")).value).toBeUndefined();
 });
 
 test("an enabled connection with a finished offline worker starts a fresh generation", async () => {

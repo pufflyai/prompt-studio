@@ -171,18 +171,25 @@ test("native mutation admission spans peer cores and parameter variants for one 
   }
 });
 
-test("refresh cannot pair an unsaved settings edit with another user's saved revision", async () => {
+test("refresh updates untouched controls while keeping the revision of an unsaved settings edit", async () => {
   environment.IS_REACT_ACT_ENVIRONMENT = true;
   const core = createWorkbench();
   cores.push(core);
   const registry = getWorkbenchRenderers(core);
-  let saved = { channel: "first", revision: "a" };
+  let saved = { channel: "first", branch: "main", revision: "a" };
   const writes: unknown[] = [];
   registry.registerControlsRenderer({
     id: "settings",
     title: "Settings",
     executeQuery: () => ({
       params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
+      groups: [
+        {
+          id: "workflow",
+          title: "Workflow",
+          params: [{ id: "branch", name: "Branch", type: "text", singleLine: true, defaultValue: "main" }],
+        },
+      ],
       values: saved,
     }),
     apply: async ({ values }) => {
@@ -206,9 +213,9 @@ test("refresh cannot pair an unsaved settings edit with another user's saved rev
   await act(async () => {
     editor().onChange?.("channel", "mine");
   });
-  saved = { channel: "other", revision: "b" };
+  saved = { channel: "other", branch: "trunk", revision: "b" };
   await act(async () => registry.refreshControlsRenderer("settings"));
   await act(async () => settingsLeaveGuard(core).getActions()!.save());
-  expect(writes).toEqual([{ channel: "mine", revision: "a" }]);
+  expect(writes).toEqual([{ channel: "mine", branch: "trunk", revision: "a" }]);
   expect(editor().defaultValues).toEqual(saved);
 });
