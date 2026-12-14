@@ -6,7 +6,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { getApiClient } from "@/lib/api";
 import { SettingsCredentials } from "./settings-credentials";
 
-test.each([true, false])("a rejected credential save refreshes permissions (temporary outage: %s)", async (outage) => {
+test.each(["outage", "rejected", "stale"])("credential saves stop before apply on a %s response", async (scenario) => {
   const api = getApiClient().extensions.processEnvironment;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const key = ["extension-process-environment", "project", "test.tool"];
@@ -22,7 +22,8 @@ test.each([true, false])("a rejected credential save refreshes permissions (temp
   client.setQueryData(key, permission);
   const grant = spyOn(api, "grant").mockRejectedValue(new Error("source changed"));
   const get = spyOn(api, "get").mockResolvedValue({ ...permission, sourceIdentity: "new" });
-  if (outage) get.mockRejectedValueOnce(new Error("offline"));
+  if (scenario === "stale") grant.mockResolvedValueOnce({ ...permission, sourceIdentity: "new", stale: true });
+  if (scenario === "outage") get.mockRejectedValueOnce(new Error("offline"));
   let draft: { save(): Promise<void> } | undefined;
   const input = { value: "" };
   let tree: ReactTestRenderer | undefined;
@@ -48,9 +49,9 @@ test.each([true, false])("a rejected credential save refreshes permissions (temp
     input.value = "synthetic";
     await act(async () => tree!.root.findByType("input").props.onChange());
     await act(async () => {
-      await expect(draft!.save()).rejects.toThrow("source changed");
+      await expect(draft!.save()).rejects.toThrow(scenario === "stale" ? "actionFailed" : "source changed");
     });
-    if (outage) {
+    if (scenario === "outage") {
       await act(async () => {
         await Bun.sleep(10);
       });

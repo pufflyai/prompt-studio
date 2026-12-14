@@ -47,6 +47,13 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
         throw error;
       });
     client.setQueryData(key, updated);
+    // The enabled source can change while the host retires the previous credentials.
+    if (
+      updated.stale ||
+      updated.sourceIdentity !== identity ||
+      names.some((name) => !updated.granted.includes(name) || !updated.storedNames?.includes(name))
+    )
+      throw new Error(t("projectSettings.extensionsPanel.environmentAccess.actionFailed"));
   };
 
   const updateDraft = () => {
