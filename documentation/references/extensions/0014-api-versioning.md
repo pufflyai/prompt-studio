@@ -36,12 +36,12 @@ for publisher-neutral PSX discovery and full-ID `ctx.extensions.install` selecti
 These need the supporting host and published SDK; older calls retain their declared
 Git-origin catalog response. The same pending API step supports the `extensionPack` manifest field and exposes pack membership in PSX discovery. Pack authors must require `^0.6.6`; older published hosts do not install pack members.
 
-API 0.6.6 adds optional `turnIdle` to [native chat snapshots](0028-native-chat.md#snapshot-and-stream-handoff).
-The watch command receives `renderer.supportsTurnIdle` on hosts that accept this field.
-
 API 0.6.6 also adds the dashboard commands `workbenchCommands.readFeatureFlags` and
 `workbenchCommands.updateFeatureFlags`, plus `viewDataEvents.featureFlagsChanged`.
 Older hosts lack these commands. See [Contributions](0004-contribution-api.md).
+
+API 0.6.6 adds optional `turnIdle` to [native chat snapshots](0028-native-chat.md#snapshot-and-stream-handoff).
+The watch command receives `renderer.supportsTurnIdle` on hosts that accept this field.
 
 API 0.6.6 also lets a token-based HTTP connection declare a fixed endpoint with
 `baseUrl` and a custom credential header prefix with `auth.valuePrefix`. Use a
