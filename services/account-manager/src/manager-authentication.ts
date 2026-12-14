@@ -32,6 +32,7 @@ const googleSignInPolicy = (allowedEmails: string[] | undefined) => {
   if (!allowedEmails) return undefined;
   return {
     validateUserInfo({ source }) {
+      if (source.method === "oauth" && source.oauth?.providerId === "microsoft") return;
       const profile =
         source.method === "oauth" && source.oauth?.providerId === "google" ? source.oauth.profile : undefined;
       const email = teamInviteEmailSchema.safeParse(profile?.email);

@@ -41,7 +41,6 @@ const schema = z
     accessLifetimeSeconds: seconds,
   })
   .refine((value) => value.sessionUpdateAgeSeconds < value.sessionLifetimeSeconds)
-  .refine(({ allowedGoogleSignInEmails, microsoft }) => !allowedGoogleSignInEmails || !microsoft)
   .refine(
     ({ workspaceApiBaseUrl, origin, audience }) =>
       workspaceApiBaseUrl === undefined || (workspaceApiBaseUrl !== origin && workspaceApiBaseUrl !== audience),
