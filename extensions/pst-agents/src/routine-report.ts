@@ -1,26 +1,21 @@
-import { type CommandContext, commandRef } from "@pstdio/sdk/extensions";
-import { z } from "zod";
+import { type CommandContext, commandRef, type StorageGroup } from "@pstdio/sdk/extensions";
 import { confirmedReply } from "./activity-details";
+import { routineReport, visibleRoutineReply } from "./routine-reply";
 import type { Occurrence } from "./routine-store";
 import type { AgentRun } from "./run-schema";
+import { runKey } from "./storage";
 
-const reply = z.object({ activity: z.string().trim().min(1) });
-const report = z.strictObject({
-  ...reply.shape,
-  channel: z.string().trim().min(1).max(3000).nullish(),
-});
-
-export function routineReport(answer: { text: string; truncated: boolean } | null | undefined) {
-  if (!answer || answer.truncated) return;
-  const text = answer.text.trim();
-  const fenced = /^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i.exec(text);
-  try {
-    const parsed: unknown = JSON.parse(fenced?.[1] ?? text);
-    const activity = reply.safeParse(parsed).data?.activity;
-    if (activity) return { activity, channel: report.safeParse(parsed).data?.channel };
-  } catch {
-    return;
-  }
+async function retainReply(
+  ctx: CommandContext,
+  run: AgentRun,
+  answer: NonNullable<Awaited<ReturnType<typeof confirmedReply>>>,
+  edits: StorageGroup["edits"],
+) {
+  const preview = visibleRoutineReply(answer);
+  if (!preview) return;
+  const record = await ctx.storage.records.read(ctx.storage.records.id(runKey(run.id)));
+  if (!record.exists || record.deleted) return;
+  edits.push({ recordId: record.recordId, expectedRevision: record.revision, set: { "/routineReply": preview } });
 }
 
 const notify = commandRef<{ routineId: string; occurrenceId: string; message: string }, { queued: boolean }>({
@@ -28,7 +23,13 @@ const notify = commandRef<{ routineId: string; occurrenceId: string; message: st
   id: "supervisor-alert",
 });
 
-export async function notifyChannel(ctx: CommandContext, occurrence: Occurrence, run: AgentRun, worker: boolean) {
+export async function notifyChannel(
+  ctx: CommandContext,
+  occurrence: Occurrence,
+  run: AgentRun,
+  worker: boolean,
+  edits: StorageGroup["edits"],
+) {
   if (
     !run.admissionKey ||
     run.triggerKind !== "routine" ||
@@ -39,11 +40,13 @@ export async function notifyChannel(ctx: CommandContext, occurrence: Occurrence,
   const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey });
   if (!receipt || receipt.requestId !== run.requestId || receipt.sessionId !== run.sessionId) return;
   if (!receipt.assistantMessageIds.length) return;
-  if (!worker) return "defer";
   const answer = await confirmedReply(ctx, receipt);
-  if (answer === undefined) return "retry";
+  if (answer === undefined) return worker ? "retry" : "defer";
+  if (!answer) return;
+  await retainReply(ctx, run, answer, edits);
   const message = routineReport(answer)?.channel;
   if (!message) return;
+  if (!worker) return "defer";
   if (ctx.invocation.authority?.subject?.kind !== "automation") return "channel_unavailable";
   const result = await ctx.commands.execute(notify, {
     params: { routineId: occurrence.routineId, occurrenceId: occurrence.id, message },

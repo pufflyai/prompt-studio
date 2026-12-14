@@ -238,7 +238,7 @@ async function settleOccurrence(
     current.agent.enabled &&
     current.routine.revision === saved.occurrence.revision
   ) {
-    const notification = await notifyChannel(ctx, saved.occurrence, run, worker).catch(() =>
+    const notification = await notifyChannel(ctx, saved.occurrence, run, worker, edits).catch(() =>
       worker ? "retry" : "defer",
     );
     // Active occurrences are picked up by the next minute's scheduled worker.

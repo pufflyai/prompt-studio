@@ -1,4 +1,5 @@
 import type { ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { activityExcerpt, visibleRoutineReply } from "./routine-reply";
 import { type AgentRun, type loadRun, loadTask, projectRunStatus } from "./runs";
 
 async function readAnswerMessage(ctx: ExtensionContextBase, sessionId: string, messageId: string) {
@@ -48,14 +49,6 @@ export async function readAnswer(ctx: ExtensionContextBase, receipt: SessionSubm
 
 type Conversation = Awaited<ReturnType<ExtensionContextBase["sessions"]["getConversation"]>>;
 const reportBytes = 32 * 1024;
-export function activityExcerpt(text: string, limit = 4096) {
-  const bytes = new TextEncoder().encode(text.slice(0, limit + 1));
-  return {
-    text: new TextDecoder().decode(bytes.subarray(0, limit), { stream: true }),
-    truncated: bytes.length > limit,
-  };
-}
-
 function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissionReceipt, limit?: number) {
   const ids = new Set(receipt.assistantMessageIds);
   const covered = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
@@ -80,11 +73,11 @@ function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissi
 }
 
 // A cold or unavailable provider must not block other rows on the page.
-async function activityConversation(ctx: ExtensionContextBase, sessionId: string, timeoutMs: number) {
+async function activityConversation(read: Promise<Conversation>, timeoutMs: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      ctx.sessions.getConversation(sessionId),
+      read,
       new Promise<null>((resolve) => {
         timer = setTimeout(() => resolve(null), timeoutMs);
       }),
@@ -99,7 +92,7 @@ async function activityConversation(ctx: ExtensionContextBase, sessionId: string
 export async function confirmedReply(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
   if (receipt.status !== "completed" || receipt.exitCause !== "completed") return null;
   // The scheduled worker can wait for cold harness history without holding the Activity page.
-  const conversation = await activityConversation(ctx, receipt.sessionId, 15_000);
+  const conversation = await activityConversation(ctx.sessions.getConversation(receipt.sessionId), 15_000);
   return conversation ? conversationAnswer(conversation, receipt, reportBytes) : undefined;
 }
 
@@ -109,20 +102,21 @@ const activityLimits = (routine: boolean) =>
 export function readActivityAnswers(ctx: ExtensionContextBase) {
   // History flattens text across tool calls. Only the structured conversation
   // distinguishes a reply from progress followed by a tool and no reply.
-  const conversations = new Map<string, Promise<Conversation | null>>();
-  return async (receipt: SessionSubmissionReceipt, routine = false) => {
+  const conversations = new Map<string, Promise<Conversation>>();
+  return async (receipt: SessionSubmissionReceipt, routine = false, preview?: AgentRun["routineReply"]) => {
     if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
-    if (typeof ctx.sessions.getConversation === "function") {
-      const { sessionId } = receipt;
-      const limits = activityLimits(routine);
-      const pending = conversations.get(sessionId) ?? activityConversation(ctx, sessionId, limits.timeoutMs);
-      conversations.set(sessionId, pending);
-      const conversation = await pending;
-      const answer = conversation ? conversationAnswer(conversation, receipt, limits.bytes) : undefined;
-      if (answer !== undefined) return answer;
-    }
-    // Flattened history can mix progress with a private routing field.
-    return routine ? null : readAnswer(ctx, receipt);
+    if (routine && preview) return preview;
+
+    const { sessionId } = receipt;
+    const limits = activityLimits(routine);
+    const pending =
+      conversations.get(sessionId) ?? Promise.resolve().then(() => ctx.sessions.getConversation(sessionId));
+    conversations.set(sessionId, pending);
+    const conversation = await activityConversation(pending, limits.timeoutMs);
+    const answer = conversation ? conversationAnswer(conversation, receipt, limits.bytes) : undefined;
+    if (routine) return answer ? visibleRoutineReply(answer) : null;
+    if (answer !== undefined) return answer;
+    return readAnswer(ctx, receipt);
   };
 }
 

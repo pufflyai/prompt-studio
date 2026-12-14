@@ -1,13 +1,6 @@
 import { defineCommand, params, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
-import {
-  activityExcerpt,
-  readActivityAnswers,
-  readSessionActions,
-  readSessions,
-  readTurnReceipt,
-  taskText,
-} from "./activity-details";
+import { readActivityAnswers, readSessionActions, readSessions, readTurnReceipt, taskText } from "./activity-details";
 import { showAgentState } from "./agent-state";
 import { listChannels } from "./channel-management";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
@@ -31,7 +24,6 @@ import { readMemory } from "./memory";
 import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
-import { routineReport } from "./routine-report";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
 import { taskFiles } from "./run-schema";
 import { loadRun, openRunSession, refreshRun, runKind, wakeAgent } from "./runs";
@@ -41,17 +33,6 @@ const agentId = params.text({ required: true, label: "Supervisor" });
 const cursor = params.text({ label: "Page cursor" });
 const canReflectOnReceipt = (receipt: SessionSubmissionReceipt | null) =>
   receipt?.status === "completed" && receipt.exitCause === "completed";
-type Answer = Awaited<ReturnType<ReturnType<typeof readActivityAnswers>>>;
-
-function visibleAnswer(answer: Answer, isRoutine: boolean) {
-  if (!isRoutine || !answer) return answer;
-  const report = routineReport(answer);
-  if (report) return { ...answer, ...activityExcerpt(report.activity) };
-  // Keep plain replies from existing routines. Never expose a broken report or its private channel field.
-  if (/"(?:activity|channel)"\s*:/i.test(answer.text)) return null;
-  return { ...answer, ...activityExcerpt(answer.text) };
-}
-
 export const activitySubmit = defineCommand({
   id: "ui.activity.submit",
   title: wake.title,
@@ -139,7 +120,7 @@ export const activityList = defineCommand({
         const task = isRoutine ? "" : await taskText(ctx, saved, Boolean(session));
         const [answer, actions] =
           sessionId && receipt && !isLearning
-            ? await Promise.all([readAnswer(receipt, isRoutine), actionsFor(sessionId, isRoutine)])
+            ? await Promise.all([readAnswer(receipt, isRoutine, run.routineReply), actionsFor(sessionId, isRoutine)])
             : [null, []];
 
         return {
@@ -150,7 +131,7 @@ export const activityList = defineCommand({
           markdown: task,
           attachments: run.attachments,
           status,
-          answer: visibleAnswer(answer, isRoutine),
+          answer,
           actions: actions.filter((action) => action.requestId === receipt?.requestId),
           canReply: Boolean(state.enabled && session && !session.archived && run.deviceId === agent.deviceId),
           startsSession: Boolean(session && !run.threadId),

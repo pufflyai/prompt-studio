@@ -554,10 +554,17 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
     answer: { text: activity },
     canReply: true,
   });
-  for (let i = 0; i < 5; i++) await reconcileRoutine(ctx, routine.id);
+  if (choice !== "short") {
+    for (let i = 0; i < 5; i++) await reconcileRoutine(ctx, routine.id);
+    expect(await busy()).toBe(Boolean(channel));
+  }
   expect(sent).toHaveLength(0);
   await reconcileRoutine(worker, routine.id, true);
   expect((await reconcileRoutine(worker, routine.id, true)).active).toBe(false);
   expect(await busy()).toBe(false);
+  ctx.sessions.getConversation = async () => ({ session, messages: [] });
+  const settled = await activityList.run(ctx, { agentId: agent.id });
+  expect(settled.items[0]?.answer?.text).toBe(activity);
+  if (channel) expect(JSON.stringify(settled.items)).not.toContain(channel);
   expect(sent).toEqual(channel ? [expect.objectContaining({ message: channel, routineId: routine.id })] : []);
 });
