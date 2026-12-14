@@ -76,8 +76,8 @@ test("a resource page moves into tabs and reopening brings the same live editor 
   await expect(side.getByRole("tab")).toHaveCount(2);
 });
 
-// Critical: opening a resource must retain its receiving tab container and live native state.
-test("ordinary resource opens stay in the current tabbed page and Home has no tabs", async ({ page }) => {
+// Critical: explicit tab moves and ordinary opens both retain the live editor.
+test("an explicit move inserts a tab and an ordinary open uses the resource page", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
     "packages/pstdio-workbench/src/react/workbench/resource-pages.canvas.tsx#Interactive",
@@ -95,27 +95,43 @@ test("ordinary resource opens stay in the current tabbed page and Home has no ta
   await expect(side.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
   await preview.getByRole("button", { name: "Open tabbed page", exact: true }).click();
   await expect(header.getByRole("navigation", { name: "breadcrumb" })).toContainText("Collection");
-  await expect(tray.getByRole("tab", { name: /Companion/ })).toBeVisible();
+  const companion = tray.getByRole("tab", { name: /Companion/ });
+  await expect(companion).toBeVisible();
   expect((await header.boundingBox())!.y).toBeLessThan((await tray.boundingBox())!.y);
-  await preview.getByRole("button", { name: "Open A in Main", exact: true }).click();
+
+  const sideTab = side.getByRole("tab", { name: "Resource A", exact: true });
+  await sideTab.click({ button: "right" });
+  await preview.getByRole("menuitem", { name: "Move to Main", exact: true }).click();
   await expect(tray.getByRole("tab")).toHaveCount(2);
+  await expect(header.getByRole("navigation", { name: "breadcrumb" })).toContainText("Collection");
+  await expect(sideTab).toHaveCount(0);
+  const recordTab = tray.getByRole("tab", { name: "Resource A", exact: true });
+  await companion.click();
+  await expect(main.getByText("Companion content", { exact: true })).toBeVisible();
+  await recordTab.click();
   await expect(main.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
   await expect(main.locator('[data-resource-editor="A"]')).toHaveAttribute("data-editor-mount", mount!);
-  await expect(side.getByRole("tab", { name: /Resource A/ })).toHaveCount(0);
-  await preview.getByRole("button", { name: "Open B in Main", exact: true }).click();
-  await expect(tray.getByRole("tab")).toHaveCount(3);
-  await expect(main.getByRole("textbox", { name: "Draft for B" })).toBeVisible();
-  await tray.getByRole("tab", { name: /Companion/ }).click();
-  await tray.getByRole("tab", { name: /Resource A/ }).click();
+
+  await preview.getByRole("button", { name: "Open A in Main", exact: true }).click();
+  await expect(tray).toHaveCount(0);
+  await expect(header.locator("[data-workbench-page-drag-handle]")).toHaveText("Resource A");
   await expect(main.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
-  await expect(tray.getByRole("tab")).toHaveCount(3);
+  await expect(main.locator('[data-resource-editor="A"]')).toHaveAttribute("data-editor-mount", mount!);
+
+  await preview.getByRole("button", { name: "Open tabbed page", exact: true }).click();
+  await expect(companion).toBeVisible();
+  await expect(recordTab).toHaveCount(0);
+  await preview.getByRole("button", { name: "Open B in Main", exact: true }).click();
+  await expect(tray).toHaveCount(0);
+  await expect(header.locator("[data-workbench-page-drag-handle]")).toHaveText("Resource B");
+  await expect(main.getByRole("textbox", { name: "Draft for B" })).toBeVisible();
   await preview.getByRole("button", { name: "Open Home", exact: true }).click();
   await expect(tray).toHaveCount(0);
   await expect(header.locator("[data-workbench-page-drag-handle]")).toHaveText("Home");
 });
 
-// Critical: moving the default page must clear navigation and retain the receiving Main's tab behavior.
-test("moving Home clears its navigation selection and New record then opens in a tab", async ({ page }) => {
+// Critical: moving the default page clears navigation, and creation opens the destination's layout.
+test("moving Home clears its selection and New record opens the standalone record page", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
     "packages/pstdio-workbench/src/react/workbench/resource-pages.canvas.tsx#Interactive",
@@ -134,13 +150,20 @@ test("moving Home clears its navigation selection and New record then opens in a
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
   await page.mouse.up();
   await expect(side.getByRole("tab", { name: "Home", exact: true })).toBeVisible();
-  await expect(home).not.toHaveAttribute("aria-selected", "true");
+  await expect(home).toHaveAttribute("aria-selected", "false");
   await header.focus();
   await page.keyboard.press("Alt+Shift+N");
   const tray = main.locator('[data-workbench-tab-tray="main"]');
-  await expect(tray.getByRole("tab", { name: "Resource Created 1", exact: true })).toBeVisible();
+  await expect(tray).toHaveCount(0);
+  await expect(header.locator("[data-workbench-page-drag-handle]")).toHaveText("Resource Created 1");
   await expect(main.getByRole("textbox", { name: "Draft for Created 1" })).toBeVisible();
-  await expect(home).not.toHaveAttribute("aria-selected", "true");
+  // Main routes to a child of Home, so the Sidenav selects its ancestor while the Home view stays in Side.
+  await expect(header.getByRole("navigation", { name: "breadcrumb" })).toContainText("Home");
+  await expect(home).toHaveAttribute("aria-selected", "true");
+  await expect(side.getByRole("tab", { name: "Home", exact: true })).toBeVisible();
+  await preview.getByRole("button", { name: "Open tabbed page", exact: true }).click();
+  await expect(home).toHaveAttribute("aria-selected", "false");
+  await expect(side.getByRole("tab", { name: "Home", exact: true })).toBeVisible();
 });
 
 // Critical: dragging Main must not reveal closed auxiliary destinations.
