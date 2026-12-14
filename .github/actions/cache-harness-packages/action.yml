@@ -23,7 +23,8 @@ runs:
         set -euo pipefail
         if [[ "$RUNNER_OS" == Windows ]]; then
           # Keep the cache and temporary profiles on the same volume so Bun can hardlink packages.
-          export BUN_INSTALL_CACHE_DIR="$(bun -e 'console.log(require("node:path").join(require("node:os").tmpdir(), "harness-bun-cache"))')"
+          BUN_INSTALL_CACHE_DIR=$(bun -e 'console.log(require("node:path").join(require("node:os").tmpdir(), "harness-bun-cache"))')
+          export BUN_INSTALL_CACHE_DIR
         fi
         staging=$(mktemp -d)
         trap 'rm -rf -- "$staging"' EXIT
@@ -36,4 +37,5 @@ runs:
           cp "$source/package.json" "$source/bun.lock" "$staging/$harness/"
           (cd "$staging/$harness" && bun install --frozen-lockfile --ignore-scripts --production)
         done
-        echo "path=$(bun pm cache)" >> "$GITHUB_OUTPUT"
+        cache_path=$(bun pm cache)
+        printf 'path=%s\n' "$cache_path" >> "$GITHUB_OUTPUT"
