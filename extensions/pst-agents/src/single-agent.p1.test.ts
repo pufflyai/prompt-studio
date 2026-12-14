@@ -183,7 +183,12 @@ test("the native setup page supplies fields and applies the guarded public creat
   await agentSetupView.body.onApply(f.ctx, { renderer: {} as never, values: input });
   expect(targets[0]).toMatchObject({ kind: "page", page: { id: "agent" }, resource: { type: "persistent-agent" } });
   const saved = await f.storage.records.query({ index: "agents", fields: ["id"] });
-  expect((await readIdentity(f.storage, String(saved.records[0]!.fields.id))).markdown).toBe(supervisorInstructions);
+  const { markdown } = await readIdentity(f.storage, String(saved.records[0]!.fields.id));
+  expect(markdown).toBe(supervisorInstructions);
+  expect(markdown).toContain("Bring up one topic at a time.");
+  expect(markdown).toContain("start your reply with one direct question in bold Markdown");
+  expect(markdown).toContain("pst pstdio.agents wakes schedule");
+  expect(markdown).toContain("Give a comprehensive summary only when the user asks for one.");
   await expect(
     agentSetupView.body.onApply(f.ctx, { renderer: {} as never, values: { ...input, name: "Second" } }),
   ).rejects.toThrow("already has Supervisor");

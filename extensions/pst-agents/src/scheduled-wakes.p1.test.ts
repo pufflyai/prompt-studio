@@ -381,7 +381,7 @@ test("a confirmed admission refusal needs a new key instead of another dispatch 
   });
 });
 
-for (const command of ["list", "retry"] as const) {
+for (const command of ["schedule", "list", "retry"] as const) {
   test(`${command} reports an expired session even when the wake has an earlier request ID`, async () => {
     const f = await fixture();
     const { wakeId } = await scheduleWake.run(f.ctx, f.task);
@@ -389,7 +389,13 @@ for (const command of ["list", "retry"] as const) {
     f.ctx.sessions.submissions.get = async () => {
       throw new Error("expired_submission_key");
     };
-    if (command === "list") {
+    if (command === "schedule") {
+      expect(await scheduleWake.run(f.ctx, f.task)).toMatchObject({
+        wakeId,
+        status: "refused",
+        error: "The session was deleted. Start a new conversation.",
+      });
+    } else if (command === "list") {
       expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
         { wakeId, status: "refused", error: "The session was deleted. Start a new conversation." },
       ]);
@@ -397,7 +403,7 @@ for (const command of ["list", "retry"] as const) {
       await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("The session was deleted");
     }
     expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({
-      status: command === "list" ? "submitted" : "refused",
+      status: command === "retry" ? "refused" : "submitted",
       requestId: "r1",
     });
     expect(f.inputs).toHaveLength(1);
