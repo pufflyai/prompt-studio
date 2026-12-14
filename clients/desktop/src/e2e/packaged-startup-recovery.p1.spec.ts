@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { expect } from "@playwright/test";
 import { test } from "../testing/packaged-fixture";
 import { resumeProcess, suspendProcess } from "../testing/suspend-process";
@@ -50,13 +51,16 @@ test("keeps waiting for a slow runtime and opens automatically without replacing
     await page.clock.install({ time: clockStart });
     await page.clock.pauseAt(clockStart + 30_000);
     // Keep hydration paused until the prerendered notice has been checked.
-    const hydration = Promise.withResolvers<void>();
+    let hydrationRequested = false;
+    const allowHydration = Promise.withResolvers<void>();
     await page.route(/\/assets\/hydrate-.*\.js$/, async (route) => {
-      await hydration.promise;
+      hydrationRequested = true;
+      await allowHydration.promise;
       await route.continue();
     });
     try {
       await page.reload({ waitUntil: "commit" });
+      await expect.poll(() => hydrationRequested, { message: "Hydration module request was intercepted" }).toBe(true);
       await expect(status).toContainText("Opening Prompt Studio");
       await expect(copyLogs).not.toBeVisible();
       await page.evaluate(() => {
@@ -68,11 +72,13 @@ test("keeps waiting for a slow runtime and opens automatically without replacing
         };
       });
     } finally {
-      hydration.resolve();
+      allowHydration.resolve();
     }
 
     // Hydration loads asynchronously. Start advancing time after React arms the notice timer.
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.startupNoticeScheduled)).toBe("true");
+    // The main process still has to wait on the suspended owner in real time.
+    const runtimeWait = delay(11_000);
     await page.clock.runFor(9_000);
     await expect(copyLogs).not.toBeVisible();
     await expect(slowMessage).not.toBeVisible();
@@ -81,7 +87,9 @@ test("keeps waiting for a slow runtime and opens automatically without replacing
     await expect(slowMessage).toBeVisible();
     await expect(app.lifecyclePage.getByRole("status")).toHaveCount(1);
     await expect(app.lifecyclePage.getByRole("alert")).toHaveCount(0);
+    await page.clock.setSystemTime(Date.now());
     await page.clock.resume();
+    await runtimeWait;
     await copyLogs.click();
     await expect(copyLogs).toHaveText("Copied");
     expect(await app.lifecyclePage.evaluate(() => window.promptStudioDesktop.getStartupState())).toMatchObject({
