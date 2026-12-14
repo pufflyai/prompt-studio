@@ -17,6 +17,43 @@ export type UpgradeDestination = {
   repoPath?: string;
 };
 
+const hostRepository = "https://github.com/pufflyai/prompt-studio";
+const previousCloudControlPath = "extensions/cloud-workspaces";
+
+// A null successor marks a retired source whose projects do not migrate to a catalog entry.
+const retiredHostFolders = new Map([
+  [previousCloudControlPath, null],
+  ["extensions/git-workspaces", "pstdio.workspaces"],
+  ["extensions/remote-workspaces", null],
+  ["extensions/remote-testing", null],
+  ["extensions/pstdio-reports", null],
+]);
+const repositoryKey = (url: string) =>
+  url
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\.git$/, "")
+    .toLowerCase();
+
+export const parseUpgradeSource = (source: { extension_id?: string; source_ref: string | null }) => {
+  const parsed = parseExtensionSourceRef(source.source_ref);
+  if (
+    source.extension_id === "pstdio.cloud-control" &&
+    parsed?.path === previousCloudControlPath &&
+    repositoryKey(parsed.url) === hostRepository
+  )
+    return { ...parsed, path: "extensions/cloud-control" };
+  return parsed;
+};
+
+export const isRetiredHostSource = (catalog: ExtensionCatalog, parsed: ReturnType<typeof parseExtensionSourceRef>) => {
+  if (!parsed) return false;
+  const successor = retiredHostFolders.get(parsed.path);
+  if (successor === null) return repositoryKey(parsed.url) === hostRepository;
+  const entry = successor && selectExtensionCatalogEntry(catalog, successor);
+  return Boolean(entry && repositoryKey(entry.origin.url) === repositoryKey(parsed.url));
+};
+
 /** A null result blocks an ambiguous signed origin from falling back to the host release. */
 export const installedCatalogEntry = (
   catalog: ExtensionCatalog,
@@ -28,7 +65,7 @@ export const installedCatalogEntry = (
   );
   const named = known ?? selectExtensionCatalogEntry(catalog, source.install_name);
   if (named) return named;
-  const recorded = parseExtensionSourceRef(source.source_ref);
+  const recorded = parseUpgradeSource(source);
   if (!recorded) return undefined;
   const matches = catalog.extensions.filter(
     (entry) => !entry.extensionId && entry.origin.url === recorded.url && entry.origin.path === recorded.path,

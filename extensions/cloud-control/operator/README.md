@@ -1,6 +1,6 @@
 # Kito preview operator
 
-These sources own the Cloud Workspaces workflow service and workspace-side HTTPS bridge. Deploy them from the same revision as Cloud Workspaces. The controller continues to authorize workspace reads and the two declared `preview-admin` service operations. It receives no new general execution route. The workflow key, Google credentials, Kubernetes tokens, deployment addresses, manifests containing operator values, invitation links and built bundles stay outside Git.
+These sources own the Cloud Workspaces workflow service and workspace-side HTTPS bridge. Deploy them from the same revision as Cloud Control. The controller continues to authorize workspace reads and the two declared `preview-admin` service operations. It receives no new general execution route. The workflow key, Google credentials, Kubernetes tokens, deployment addresses, manifests containing operator values, invitation links and built bundles stay outside Git.
 
 ## Routing and authentication
 
@@ -53,7 +53,7 @@ The render updates the equipped workflow's service account, namespace Role/RoleB
 bun prepare-template.ts /private/approved-preview.json /private/isolated-preview.json
 ```
 
-5. Install the matching Cloud Workspaces source through the supported extension installation workflow. Preserve device connection bindings and the project's approved test/preview manifests. Enable **Kito API key** in Cloud Workspaces settings.
+5. Install the matching Cloud Control source through the supported extension installation workflow. Preserve device connection bindings and the project's approved test/preview manifests. Enable **Kito API key** in Cloud Control settings.
 6. Run and open two new previews through `pst pstdio.cloud-control preview run/open`. Verify distinct origins, valid TLS, invitation login, independent dashboard state, an extension view and simultaneous reloads in one browser profile. Stop one owned preview and verify its ingress/certificate disappear while the other remains usable. Keep links and expiry in private evidence. Do not stop other people's workspaces or use `--all`.
 
 ## Checks
@@ -61,9 +61,9 @@ bun prepare-template.ts /private/approved-preview.json /private/isolated-preview
 From the repository root:
 
 ```sh
-bun test extensions/cloud-workspaces/operator
-bun run --cwd extensions/cloud-workspaces typecheck
-bunx tsc --noEmit --project extensions/cloud-workspaces/operator/tsconfig.json
+bun test extensions/cloud-control/operator
+bun run --cwd extensions/cloud-control typecheck
+bunx tsc --noEmit --project extensions/cloud-control/operator/tsconfig.json
 ```
 
 The deployed browser check is required in addition to these tests: local fixtures cannot establish managed TLS issuance, Gateway propagation or Cloud Armor access. Report a pending certificate or unavailable app as incomplete verification.

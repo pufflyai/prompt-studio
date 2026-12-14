@@ -3,7 +3,7 @@ ARG WORKSPACE_IMAGE
 FROM node:26.7.0-bookworm-slim@sha256:4db36457f406501e6f608802e5da617e5fbd0e80b75901b6a09de1ae5a667d32 AS node
 FROM ${WORKSPACE_IMAGE} AS build
 USER root
-COPY extensions/cloud-workspaces/runtime /src/runtime
+COPY extensions/cloud-control/runtime /src/runtime
 RUN bun build /src/runtime/runner.ts --target bun --outfile /out/test-runner.js
 
 FROM ${WORKSPACE_IMAGE}

@@ -4,7 +4,7 @@ import { openCanvasPreview } from "../preview";
 test("Monitoring keeps its cards, histories, template bars, and cost in order across widths", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/cloud-workspaces/src/workspace-monitoring-dashboard.canvas.tsx#Overview",
+    "extensions/cloud-control/src/workspace-monitoring-dashboard.canvas.tsx#Overview",
   );
   const extensions = preview.getByRole("article", { name: "Extensions available on PSX" });
   const accounts = preview.getByRole("article", { name: "User accounts" });

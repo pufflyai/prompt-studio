@@ -7,7 +7,7 @@ Manage workspace deployments, run repository checks, and open app previews. Inst
 From the Prompt Studio checkout:
 
 ```sh
-pst extensions add ./extensions/cloud-workspaces --name cloud-control
+pst extensions add ./extensions/cloud-control --name cloud-control
 ```
 
 ## Connect a deployment
@@ -76,14 +76,14 @@ Local instances require Docker and a PocketCoder executable. Supply its absolute
 Local instance state lives in the host's private data directory. Runtime owner keys expire after one day and stay outside project files. Build a local Prompt Studio/Codex template with:
 
 ```sh
-bun extensions/cloud-workspaces/src/codex-template/prepare.ts /absolute/pocketcoder-checkout
+bun extensions/cloud-control/src/codex-template/prepare.ts /absolute/pocketcoder-checkout
 ```
 
 ## Validate
 
 ```sh
-bun run --cwd extensions/cloud-workspaces typecheck
-pst extensions check ./extensions/cloud-workspaces
+bun run --cwd extensions/cloud-control typecheck
+pst extensions check ./extensions/cloud-control
 ```
 
 Cloud smoke runs verify test collection, automatic shutdown, and runnable previews. Controller-specific Docker conformance tests belong in the PocketCoder repository.

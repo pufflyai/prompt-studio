@@ -150,7 +150,7 @@ export function WorkspaceMonitoringOverview({
               <Text color="fg.muted">
                 {t(
                   "cloud-workspaces.monitoring-cost-unavailable",
-                  "Set a default hourly rate in Cloud Workspaces settings. Different template rates require per-template activity from the controller.",
+                  "Set a default hourly rate in Cloud Control settings. Different template rates require per-template activity from the controller.",
                 )}
               </Text>
             )}

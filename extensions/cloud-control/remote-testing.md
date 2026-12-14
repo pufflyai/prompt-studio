@@ -1,6 +1,6 @@
 # Run remote tests and previews
 
-This guide configures the test runner and preview commands in [Cloud Workspaces](README.md).
+This guide configures the test runner and preview commands in [Cloud Control](README.md).
 
 A run uploads the working tree as Git sees it: committed files, uncommitted edits and new
 files that are not ignored. It starts an isolated test environment, runs the test
@@ -76,7 +76,7 @@ If the deployment uses a local helper, set **Preview URL helper** on the host be
 
 ## Kito previews
 
-Enable **Kito API key** in Cloud Workspaces settings when the deployment manages source storage and preview links. The test runner connection publishes approved branch templates, signs run-specific source and log URLs, and opens previews. Host credentials stay outside cloud workspaces.
+Enable **Kito API key** in Cloud Control settings when the deployment manages source storage and preview links. The test runner connection publishes approved branch templates, signs run-specific source and log URLs, and opens previews. Host credentials stay outside cloud workspaces.
 
 Each preview gets its own HTTPS hostname, cookie, dashboard login and application data. Run and open previews independently; there is no configured preview-count limit. Capacity depends on the deployment's compute, Gateway and certificate quotas. Opening the same workspace again creates a fresh one-use invitation without extending its existing session deadline. A new hostname can take several minutes to provision its certificate; `preview open` waits for verified HTTPS readiness and supports cancellation.
 
@@ -94,10 +94,10 @@ Connections are global on this device. Configure them once through any local pro
 1. Configure the test runner connection with the controller URL and a
    finite machine key for the `remote-testing` principal. The host keeps the key; it never
    reaches settings, the repository or a test environment.
-2. Set the test template version and command in Cloud Workspaces settings. For deployment-managed storage, enable **Kito API key**.
+2. Set the test template version and command in Cloud Control settings. For deployment-managed storage, enable **Kito API key**.
 3. For locally signed storage URLs, set the bucket and signer account and run `gcloud auth application-default login`. Your account needs object access to the bucket and permission to sign as the signer account. The cluster stage grants both to `remote_test_developers`.
 
-When updating an existing installation, let active runs finish collecting in the previous extension. Disable the previous extension after collection. Re-enter the test runner connection in Cloud Workspaces and set the project defaults there. Move approved branch template files to the new extension's `branch-templates` project folder where the deployment requires them. Cloud Workspaces starts its own test environments. Previously collected logs are readable at their saved paths.
+When moving from a predecessor extension with a different ID, let active runs finish before disabling that extension. Set up the test runner connection and project defaults in Cloud Control. Move approved branch templates into the new extension's `branch-templates` project folder where required. Previously collected logs remain at their saved paths. If you already use `pstdio.cloud-control`, the source directory move preserves that extension's settings, connections, and project defaults.
 
 Equipped test environments are Linux amd64 workspaces with Bun, Git, strace, Chromium, Docker CLI and Compose. Each has its own Docker daemon, workspace volume and image store. Uploads preserve self-contained Git history and comparison refs without host Git configuration, hooks or credentials. Clean `--ref` runs preserve the exact commit; working-tree edits become a child commit. Agent tests, including `test:review`, primarily run here. See [Docker test runtime setup](../../documentation/guides/development/0024-cloud-test-workspaces.md) to upgrade an older deployment.
 

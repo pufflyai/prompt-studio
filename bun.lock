@@ -253,7 +253,7 @@
         "typescript": "6.0.2",
       },
     },
-    "extensions/cloud-workspaces": {
+    "extensions/cloud-control": {
       "name": "cloud-control",
       "version": "0.1.0",
       "dependencies": {
@@ -3189,7 +3189,7 @@
 
     "cloud": ["cloud@workspace:extensions/pstdio-cloud"],
 
-    "cloud-control": ["cloud-control@workspace:extensions/cloud-workspaces"],
+    "cloud-control": ["cloud-control@workspace:extensions/cloud-control"],
 
     "clsx": ["clsx@2.1.1", "", {}, "sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA=="],
 
