@@ -15,8 +15,9 @@ export const useSettingsCredentials = (
   const Fields = page?.credentialFields;
   const { projectId, extensionId } = contribution.queryScope ?? {};
   const [draft, setDraft] = useState<{ save: () => Promise<void> }>();
+  const [awaitingApply, setAwaitingApply] = useState(false);
   const [revision, setRevision] = useState(0);
-  const reset = () => {
+  const clearInputs = () => {
     setDraft(undefined);
     setRevision((n) => n + 1);
   };
@@ -40,14 +41,19 @@ export const useSettingsCredentials = (
   }, [draft, readOnly, fields]);
   return {
     fields,
-    reset,
-    dirty: Boolean(draft),
+    reset() {
+      clearInputs();
+      setAwaitingApply(false);
+    },
+    applied: () => setAwaitingApply(false),
+    dirty: Boolean(draft) || awaitingApply,
     async save(resetForm: boolean, input: ControlsApplyInput) {
-      if (!draft || resetForm || !fields || !contribution.apply) return false;
+      if (!draft || resetForm || !fields || !contribution.apply) return awaitingApply;
       await contribution.apply({ ...input, validateOnly: true });
       if (current.current !== draft) throw new Error(workbenchText("correctInvalidSettings"));
       await draft.save();
-      reset();
+      clearInputs();
+      setAwaitingApply(true);
       return true;
     },
   };

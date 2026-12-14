@@ -204,6 +204,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
         },
         writeOptions,
       );
+      credentials.applied();
       const settled = reset
         ? workbench.views.reads.peek<ControlsQueryResult>(collectionReadIdentity(query))?.data
         : undefined;
@@ -265,7 +266,6 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
           renderParamField={renderParamField}
         />
         {credentials.fields}
-        {!dirty && actionError}
       </Stack>
     );
   return (

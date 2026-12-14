@@ -1,6 +1,6 @@
 import { Button, Input, Stack, Text } from "@chakra-ui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef } from "react";
+import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 import type { SettingsCredentialFieldsProps } from "@/workbench/public/react";
@@ -20,9 +20,38 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
   });
   const fields = useRef(new Map<string, HTMLInputElement>());
   const identity = permission?.sourceIdentity;
+  const names = permission?.requested.filter((name) => Object.hasOwn(props.labels, name)) ?? [];
+  const entered = () => Array.from(fields.current).filter(([, input]) => input.value.length > 0);
+  const save = async (expected: [string, HTMLInputElement][]) => {
+    const entries = entered();
+    if (
+      !identity ||
+      !entries.length ||
+      entries.length !== expected.length ||
+      expected.some(([name, input]) => fields.current.get(name) !== input)
+    )
+      throw new Error(t("projectSettings.extensionsPanel.environmentAccess.loadError"));
+    const names = entries.map(([name]) => name);
+    const updated = await getApiClient().extensions.processEnvironment.grant(projectId, extensionId, {
+      sourceIdentity: identity,
+      names,
+      credentials: Object.fromEntries(entries.map(([name, input]) => [name, input.value])),
+    });
+    client.setQueryData(key, updated);
+  };
+
+  const updateDraft = () => {
+    const inputs = entered();
+    onDraft(inputs.length ? { save: () => save(inputs) } : undefined);
+  };
+  const reconcile = useEffectEvent(updateDraft);
+  const scope = JSON.stringify([identity, names]);
+  // Keep the remaining inputs when a refresh removes a field from the same source.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scope is the effective set of mounted inputs.
   useLayoutEffect(() => {
-    if (identity) return () => onDraft(undefined);
-  }, [onDraft, identity]);
+    reconcile();
+    return () => onDraft(undefined);
+  }, [scope, onDraft]);
   if (isError && !permission)
     return (
       <Stack gap="xs" align="start">
@@ -34,28 +63,7 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
         </Button>
       </Stack>
     );
-  if (!permission?.storedNames || !permission.requested.length) return null;
-
-  const names = permission.requested.filter((name) => Object.hasOwn(props.labels, name));
-  if (!names.length) return null;
-  const entered = () => Array.from(fields.current).filter(([, input]) => input.value.length > 0);
-  const save = async (expected: [string, HTMLInputElement][]) => {
-    const entries = entered();
-    if (
-      !entries.length ||
-      entries.length !== expected.length ||
-      expected.some(([name, input]) => fields.current.get(name) !== input)
-    )
-      throw new Error(t("projectSettings.extensionsPanel.environmentAccess.loadError"));
-    const names = entries.map(([name]) => name);
-    const updated = await getApiClient().extensions.processEnvironment.grant(projectId, extensionId, {
-      sourceIdentity: permission.sourceIdentity,
-      names,
-      credentials: Object.fromEntries(entries.map(([name, input]) => [name, input.value])),
-    });
-    client.setQueryData(key, updated);
-  };
-
+  if (!permission?.storedNames || !names.length) return null;
   return (
     <Stack gap="sm" key={identity}>
       <Text textStyle="label/S/medium">{t("projectSettings.extensionsPanel.environmentAccess.credentials")}</Text>
@@ -75,10 +83,7 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
               if (input) fields.current.set(name, input);
               else fields.current.delete(name);
             }}
-            onChange={() => {
-              const inputs = entered();
-              onDraft(inputs.length ? { save: () => save(inputs) } : undefined);
-            }}
+            onChange={updateDraft}
           />
         </Stack>
       ))}

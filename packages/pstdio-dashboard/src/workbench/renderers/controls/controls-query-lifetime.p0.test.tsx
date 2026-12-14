@@ -239,6 +239,7 @@ test("settings save and reset credential-only edits outside extension values", a
   const registry = getWorkbenchRenderers(core);
   const writes: unknown[] = [];
   let readOnly = false;
+  let rejectApply = true;
   const CredentialFields = (_props: SettingsCredentialFieldsProps) => null;
   registry.registerControlsRenderer({
     id: "settings",
@@ -255,6 +256,7 @@ test("settings save and reset credential-only edits outside extension values", a
         writes.push("validate");
         return;
       }
+      if (rejectApply) throw new Error("apply failed");
       writes.push(values);
     },
   });
@@ -290,6 +292,12 @@ test("settings save and reset credential-only edits outside extension values", a
   expect(actions().dirty).toBe(false);
   expect(writes).toEqual([]);
   await enter();
+  await act(async () => {
+    await expect(Promise.resolve(actions().save())).rejects.toThrow("apply failed");
+  });
+  expect(writes).toEqual(["validate", "host"]);
+  expect(actions().dirty).toBe(true);
+  rejectApply = false;
   await act(async () => actions().save());
   expect(writes).toEqual(["validate", "host", { channel: "first" }]);
   expect(actions().dirty).toBe(false);
