@@ -25,6 +25,10 @@ Bun 1.4.4 exposes neither the PTY descriptor nor a foreground-group method. Its 
 Terminal API cannot call `tcgetpgrp`. Adding a native module only for this query would add
 platform builds and packaging work that the host does not otherwise need.
 
+The hosted Linux sandbox reports zero for both the terminal number and foreground
+group even while Bash owns a PTY. Reading the group through the system library
+also fails. The sandbox does expose the shell's session, threads and direct children.
+
 ## Temporary workaround
 
 As a temporary workaround, a small host helper reads Linux process metadata from `/proc`
@@ -38,10 +42,18 @@ support without a separately built native module. This replaces two short `ps` c
 probe: those children could exit between whole-app process enumeration and memory sampling.
 The native command read preserves aliases used for terminal titles. Failed reads remain unknown.
 Linux uses `fs/promises`; the title poll waits for one probe to settle before scheduling the next.
+When Linux reports both fields as zero, check for a sleeping, single-threaded PTY
+session leader with no children. Only an interactive shell with a current prompt
+marker can be idle under that check. Check the marker again after the asynchronous
+probe. Missing metadata and any children keep the session active. This can delay
+shutdown for background or stopped jobs in that sandbox. The fallback cannot
+identify a running command for the terminal title.
+
 Keep the platform boundary isolated in `terminal-foreground.ts` and its Darwin adapter.
 
 ## Removal
 
+Remove the sandbox check when its kernel supplies the foreground group.
 Replace this helper with Bun's foreground
 process API when one is available, then remove this ADR's workaround. Shell lifecycle
 markers remain necessary even with that API. Background and
