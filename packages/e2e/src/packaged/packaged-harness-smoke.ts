@@ -64,6 +64,21 @@ const setupEvents = async (home: string, name = "smoke.jsonl") => {
     .map((line) => JSON.parse(line) as { phase?: string; state?: string });
 };
 
+const reportHarnessDetection = async (home: string) => {
+  const log = Bun.file(join(home, "upgrade.jsonl"));
+  if (!(await log.exists())) return;
+  const events = (await log.text()).split("\n").slice(0, -1);
+  for (const line of events) {
+    const { event, harness_id, detection_id, phase, state, failure, duration_ms } = JSON.parse(line);
+    if (event === "harness.detection.phase" || event === "harness.detection.failed") {
+      console.log(JSON.stringify({ event, harness_id, detection_id, phase, state, failure, duration_ms }));
+    }
+    if (phase === "extension.dependencies" || phase === "default_extensions.checkout") {
+      console.log(JSON.stringify({ phase, state, duration_ms }));
+    }
+  }
+};
+
 const defaultsRegistered = async (home: string) =>
   (await setupEvents(home)).some((event) => event.phase === "default_extensions.active" && event.state === "completed");
 
@@ -288,6 +303,7 @@ supports_websockets = false
     );
   } finally {
     fixture.close();
+    await reportHarnessDetection(home);
   }
   console.log(
     "Codex and Claude Code listed models, replied to a message and handled a follow-up on the first launch after upgrade",

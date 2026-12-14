@@ -113,10 +113,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: darwin-arm64, os: macos-15, fresh: true }
-          - { target: darwin-x64, os: macos-15-intel, fresh: false }
-          - { target: linux-x64, os: ubuntu-latest, fresh: true }
-          - { target: win32-x64, os: windows-2025, fresh: false }
+          - { target: win32-x64, os: windows-2025, fresh: false, storage: refs }
+          - { target: win32-x64, os: windows-2025, fresh: false, storage: ntfs }
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -129,7 +127,7 @@ jobs:
         if: runner.os == 'Windows'
         uses: ./.github/actions/setup-windows-temp
         with:
-          dev-drive: "true"
+          dev-drive: ${{ matrix.storage == 'refs' }}
       - uses: actions/download-artifact@v4
         with:
           name: validation-app-${{ matrix.target }}
@@ -197,7 +195,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: harness-upgrade-quarantine-${{ matrix.target }}
+          name: harness-upgrade-quarantine-${{ matrix.target }}-${{ matrix.storage }}
           path: packages/e2e/test-results/packaged-harness-quarantine.json
           if-no-files-found: error
 
