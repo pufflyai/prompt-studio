@@ -27,6 +27,11 @@ export const domainOf = (item: Decision) =>
   item.canonical?.domain ?? item.proposal?.domain ?? auditOf(item)?.domain ?? item.proposal?.category ?? "General";
 export const lastActivity = (item: Decision) => item.history.at(-1)?.at ?? item.createdAt ?? "";
 export const newest = (left: Decision, right: Decision) => lastActivity(right).localeCompare(lastActivity(left));
+export function amendmentEvents(a: Pick<Amendment, "createdAt" | "updatedAt" | "appliedRevision">) {
+  const events = [{ label: "Proposed", at: a.createdAt }];
+  if (a.appliedRevision) events.unshift({ label: "Applied", at: a.updatedAt });
+  return events;
+}
 export function hasAmendment(item: Decision, amendments: Amendment[]) {
   const p = item.proposal;
   if (!p?.conflict) return false;

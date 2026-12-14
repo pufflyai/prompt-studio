@@ -40,6 +40,7 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
   return (
     <DecisionBoard
       chapter={chapter}
+      snapshotKey={`${data.head}:${data.bookDigest}`}
       statusTime={statusTime}
       revisit={revisit}
       glossary={(term) =>

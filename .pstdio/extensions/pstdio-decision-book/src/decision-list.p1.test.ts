@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  amendmentEvents,
   bookGroups,
   canonicalDecisions,
   cardKey,
@@ -144,4 +145,15 @@ test("discarding an alternative leaves the proposal, approval, conflict and past
     expect(precedents([next], original.proposal!.ref)).toEqual(precedents([original], original.proposal!.ref));
     expect(() => advance(next, { type: "discard-alternative" })).toThrow();
   }
+});
+
+test("reviewing an amendment preserves its proposal time and applying adds a separate event", () => {
+  const createdAt = "2026-12-14T09:00:00Z";
+  const updatedAt = "2026-12-14T10:00:00Z";
+  const amendment = { createdAt, updatedAt, appliedRevision: null };
+  expect(amendmentEvents(amendment)).toEqual([{ label: "Proposed", at: createdAt }]);
+  expect(amendmentEvents({ ...amendment, appliedRevision: "revision" })).toEqual([
+    { label: "Applied", at: updatedAt },
+    { label: "Proposed", at: createdAt },
+  ]);
 });

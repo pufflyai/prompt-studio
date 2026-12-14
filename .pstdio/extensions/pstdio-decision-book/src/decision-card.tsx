@@ -18,6 +18,7 @@ import type { BookData } from "./read";
 import { ReviewFooter } from "./review-footer";
 
 export interface DecisionActions {
+  snapshotKey?: string;
   statusTime?: BookClient["commands"]["status.time"];
   amendments?: BookData["amendments"];
   glossary?: (term: string) => void;

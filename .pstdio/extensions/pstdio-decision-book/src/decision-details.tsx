@@ -4,7 +4,7 @@ import { ArrowRightLeft, GitBranch, History, type LucideIcon, Scale } from "luci
 import { type ReactNode, useEffect, useState } from "react";
 import type { Props } from "./decision-card";
 import { LinkedText } from "./decision-links";
-import { decisionId } from "./decision-list";
+import { amendmentEvents, decisionId } from "./decision-list";
 import type { Decision } from "./decisions";
 
 export function Section({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
@@ -132,7 +132,7 @@ function RuleEvent({ item, statusTime }: Pick<Props, "item" | "statusTime">) {
     </Activity.Event>
   );
 }
-export function DecisionInfo({ item, amendments, statusTime }: Props) {
+export function DecisionInfo({ item, amendments, statusTime, snapshotKey }: Props) {
   const events = item.history
     .map((event, index) => ({ event, index }))
     .filter(({ event }) => event.type !== "priority")
@@ -146,16 +146,18 @@ export function DecisionInfo({ item, amendments, statusTime }: Props) {
           {item.canonical &&
             amendments
               ?.filter((a) => a.operations.some((op) => (op.before ?? op.after)?.ref === item.id))
-              .map((a) => (
-                <Activity.Event key={a.id} icon={<History size={12} />}>
-                  <Text>
-                    {a.appliedRevision ? "Applied" : "Proposed"} · {a.title}
-                  </Text>
-                  <EventTime at={a.updatedAt} />
-                  <Text>{a.reason}</Text>
-                </Activity.Event>
-              ))}
-          {item.canonical && <RuleEvent item={item} statusTime={statusTime} />}
+              .flatMap((a) =>
+                amendmentEvents(a).map(({ label, at }) => (
+                  <Activity.Event key={`${a.id}:${label}`} icon={<History size={12} />}>
+                    <Text>
+                      {label} · {a.title}
+                    </Text>
+                    <EventTime at={at} />
+                    {label === "Proposed" && <Text>{a.reason}</Text>}
+                  </Activity.Event>
+                )),
+              )}
+          {item.canonical && <RuleEvent key={snapshotKey} item={item} statusTime={statusTime} />}
           {events.map(({ event, index }) => (
             <Activity.Event key={index} icon={<History size={12} />}>
               <Stack gap="xs" textStyle="paragraph/S/regular">
