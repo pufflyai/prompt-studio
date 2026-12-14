@@ -12,7 +12,7 @@ export const createScheduleAdmission = async (
   const preferences = await deps.extensionAutomationPreferencesService.list(projectId);
   const instanceIds = instanceIdsByExtensionId(snapshot.enabledSources);
   return async (schedule: RuntimeScheduleRecord) => {
-    const definition = await readDeviceAutomation(deps, projectId, schedule.id);
+    const definition = await readDeviceAutomation(deps, projectId, schedule.id, snapshot);
     if (definition) {
       if (!definition.enabled || definition.deviceId !== (await deps.environmentService.get()).environmentId)
         return null;

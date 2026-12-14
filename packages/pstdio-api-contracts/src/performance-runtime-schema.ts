@@ -12,5 +12,6 @@ export const performanceRuntimeReadingSchema = z.object({
     queuedEvents: count,
     queuedBytes: count,
     extensionImports: count,
+    extensionCatalogWaitMs: count.optional(),
   }),
 });

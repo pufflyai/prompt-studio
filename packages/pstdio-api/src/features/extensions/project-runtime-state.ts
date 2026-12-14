@@ -17,6 +17,7 @@ export type ProjectState = {
   /** Last healthy snapshot re-published with a stale marker after a whole-load failure. */
   staleView: ProjectExtensionRuntimeSnapshot | null;
   loading: Promise<ProjectExtensionRuntimeSnapshot> | null;
+  loadStartedAt?: number;
   /** Source paths from the last read of enabled sources; drives reverse lookup. */
   knownSourcePaths: Set<string>;
   loadCount: number;
@@ -24,7 +25,7 @@ export type ProjectState = {
   executions: ReturnType<typeof createProjectRuntimeExecutions>;
 };
 
-const createProjectState = (): ProjectState => ({
+const createProjectState = (onDeferredReady: () => void): ProjectState => ({
   revision: 0,
   contributionRevision: 0,
   enablementRevision: 0,
@@ -39,7 +40,7 @@ const createProjectState = (): ProjectState => ({
   knownSourcePaths: new Set(),
   loadCount: 0,
   indexesUntrusted: false,
-  executions: createProjectRuntimeExecutions(),
+  executions: createProjectRuntimeExecutions(onDeferredReady),
 });
 
 export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason) => {
@@ -53,10 +54,16 @@ export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason
   state.dirtyReason = reason;
 };
 
-export const projectRuntimeState = (states: Map<string, ProjectState>, projectId: string) => {
+export const projectRuntimeState = (
+  states: Map<string, ProjectState>,
+  projectId: string,
+  onDeferredReady: () => void,
+) => {
   const existing = states.get(projectId);
   if (existing) return existing;
-  const created = createProjectState();
+  const created = createProjectState(() => {
+    if (states.get(projectId) === created && !readReadyRuntimeSnapshot(created)) onDeferredReady();
+  });
   states.set(projectId, created);
   return created;
 };
