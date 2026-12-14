@@ -113,7 +113,6 @@
   "itemMissing": "找不到項目",
   "selectSettingsEntry": "選擇設定項目",
   "selectSettingsHint": "在設定側邊欄選擇一個項目。",
-  "credentialsSavedSettingsFailed": "認證資料已儲存。請檢查其他設定後再試一次。{{detail}}",
   "correctInvalidSettings": "請修正無效設定後再儲存。",
   "sidePanel": "側邊面板",
   "openSidePanel": "開啟側邊面板",

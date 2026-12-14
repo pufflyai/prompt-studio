@@ -190,10 +190,8 @@
         "global": "Alla projekt"
       },
       "environmentAccess": {
-        "credentials": "Inloggningsuppgifter",
-        "store": "När du sparar lagras värdena i enhetens hanterare för inloggningsuppgifter och {{extension}} får använda dem i projektet. Lämna fälten tomma för att behålla befintliga värden.",
         "title": "Åtkomst till miljövariabler",
-        "description": "Program som tillägget startar kan använda de valda värdena från hanteraren för inloggningsuppgifter eller miljön där Prompt Studio startades. Om du återkallar åtkomsten tas sparade inloggningsuppgifter bort.",
+        "description": "Program som tillägget startar kan få miljövariabler från den miljö där Prompt Studio startades. Om du tillåter en variabel får tillägget använda dess värde.",
         "notAllowed": "Inte tillåtet",
         "partlyAllowed": "{{count}} av {{total}} tillåtna",
         "allowed": "Tillåtet",

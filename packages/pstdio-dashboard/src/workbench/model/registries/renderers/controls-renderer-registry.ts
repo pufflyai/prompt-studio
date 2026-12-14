@@ -26,7 +26,6 @@ export interface ControlsUpdateValueInput {
 }
 
 export interface ControlsApplyInput {
-  validateOnly?: boolean;
   values: ControlValueMap;
   resource?: ResourceRef;
 }

@@ -10,9 +10,9 @@ In a linked local project, install this package with `pst extensions add /absolu
 
 1. Install a bot for a single Slack workspace. For sends, grant `chat:write` and invite the bot to the intended channel.
 2. Open **Settings → Channels** and select **Slack**. Enter the workspace ID beginning with `T`. To set a default destination, add the channel or DM ID beginning with `C`, `G` or `D`. Check who can see that destination.
-3. Enter the workspace bot token in **Slack bot token**. To receive messages, also enter the Socket Mode token in **Socket Mode app token**. Choose **Save**. **Connected** means Slack verified the bot and workspace.
+3. On hosts with credential fields, enter the workspace bot token in **Slack bot token**. To receive messages, also enter the Socket Mode token in **Socket Mode app token**. Choose **Save**. **Connected** means Slack verified the bot and workspace.
 
-Prompt Studio stores the tokens in the host’s credential manager (Keychain on macOS) and grants Channels access for this project and source. Blank fields keep existing values. Turn **Enabled** off and save before replacing tokens or changing workspaces. Turn it back on to reconnect. To remove saved credentials, revoke environment access for Channels in Extensions. You can also supply `CHANNELS_SLACK_BOT_TOKEN` and `CHANNELS_SLACK_APP_TOKEN` in the Prompt Studio launch environment and allow their names in Extensions.
+Prompt Studio stores the tokens in the host’s credential manager (Keychain on macOS) and grants Channels access for this project and source. Blank fields keep existing values. Turn **Enabled** off and save before replacing tokens or changing workspaces. Turn it back on to reconnect. To remove saved credentials, revoke environment access for Channels in Extensions. If the fields are missing, update Prompt Studio or supply `CHANNELS_SLACK_BOT_TOKEN` and `CHANNELS_SLACK_APP_TOKEN` in the Prompt Studio launch environment and allow their names in Extensions.
 
 For additional destinations, task permissions, inbound messages or troubleshooting, run **Open Slack tools** from the command palette. **Conversations** shows which session handles a Slack thread. **Deliveries** shows whether Slack accepted a message and helps you recover an interrupted send.
 

@@ -19,7 +19,6 @@ import {
   machineTokensSettingsPanel,
   registerDashboardSettingsContributions,
 } from "./settings-contributions";
-import { SettingsCredentials } from "./settings-credentials";
 
 const createSettingsFooterNode = () => ({
   id: "dashboard.settings",
@@ -55,7 +54,6 @@ export const createSettingsModule = () =>
       registerDashboardSettingsContributions(ctx);
 
       const surface = createWorkbenchSettingsModule({
-        credentialFields: SettingsCredentials,
         resolveScopeId: (scope) => (scope === "project" ? getDashboardSelectedProjectId(ctx) : undefined),
       }).activate(ctx);
 

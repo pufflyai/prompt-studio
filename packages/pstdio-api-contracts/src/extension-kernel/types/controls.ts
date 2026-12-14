@@ -6,8 +6,6 @@ import type { RendererContext, ResourceRef } from "./resources";
 export type ControlsResourceRef = ResourceRef;
 
 export interface ControlsQueryParams {
-  /** The settings host supports credential inputs and a validation pass before saving. */
-  supportsCredentialFields?: boolean;
   renderer: RendererContext;
 }
 
@@ -18,9 +16,6 @@ export interface ControlsQueryResult {
   groups?: ControlGroup[];
   values?: ControlValueMap;
   readOnly?: boolean;
-  /** Requested process environment names and labels for host-managed inputs.
-   * Return only when supportsCredentialFields is true. Handle validateOnly on apply. */
-  credentialFields?: Record<string, string>;
 }
 
 export interface ControlsUpdateValueInput {
@@ -31,8 +26,6 @@ export interface ControlsUpdateValueInput {
 }
 
 export interface ControlsApplyInput {
-  /** Validate values without writing before the host saves credentials. */
-  validateOnly?: boolean;
   renderer: RendererContext;
   values: ControlValueMap;
 }

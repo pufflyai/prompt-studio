@@ -6,10 +6,9 @@ import type { PreferenceScope, SettingsRegistry, WorkbenchPanelRenderInput } fro
 import { WorkbenchTreeView } from "../../renderers/tree/tree-view";
 import { WorkbenchIcon } from "../shared/icon";
 import { SettingsLeaveWarning } from "./settings-leave-warning";
-import type { SettingsHostFields } from "./settings-page-context";
 import { SettingsSurfacePanel } from "./settings-surface-panel";
 import { useSettingsRevision } from "./use-settings-revision";
-export interface SettingsOverlayProps extends SettingsHostFields {
+export interface SettingsOverlayProps {
   input: WorkbenchPanelRenderInput;
   settings: SettingsRegistry;
   navTreeId: string;
@@ -40,7 +39,6 @@ export const SettingsOverlay = (props: SettingsOverlayProps) => {
   const content = (
     <Box flex="1" h="full" minH="0" minW="0">
       <SettingsSurfacePanel
-        credentialFields={props.credentialFields}
         key={resourceKey(resource)}
         input={input}
         settings={settings}
