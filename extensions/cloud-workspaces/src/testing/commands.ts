@@ -5,6 +5,7 @@ import { changed, checkAccess, projectRoot, runDeps } from "./context";
 import { cleanupEnvironmentCommand, recoverEnvironmentCleanup } from "./environment-cleanup";
 import { isBusy, listEnvironments, readManagedEnvironment, stopEnvironment } from "./environments";
 import { notifyRunChange } from "./events";
+import { listJobTemplates, removeJobTemplate, saveJobTemplate } from "./job-templates";
 import { collectRunLog } from "./run-log";
 import { awaitRun, cancelRun, listRuns, readRun, startRun } from "./runs";
 
@@ -40,7 +41,7 @@ export const status = defineCommand({
       return {
         available: true,
         ...(binding
-          ? { templates: binding.templates }
+          ? { limits: binding.limits, preview: binding.preview }
           : { template: `${settings.templateName}@${settings.templateVersion}`, testCommand: settings.testCommand }),
         environments: await Promise.all(
           environments.map(async (item) => ({
@@ -271,6 +272,9 @@ export const commands = [
   cleanupEnvironmentCommand,
   recoverEnvironmentCleanup,
   status,
+  listJobTemplates,
+  saveJobTemplate,
+  removeJobTemplate,
   run,
   showRun,
   collectRun,

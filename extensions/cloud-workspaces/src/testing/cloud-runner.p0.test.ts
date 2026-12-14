@@ -14,8 +14,7 @@ const session = {
   generation: "a".repeat(43),
 };
 const id = "4ee84dc4-afed-400c-bdd9-ae8a34c80812";
-const tests = { name: "remote-tests-branch", version: "1.2.0" };
-const preview = { name: "prompt-studio-preview-branch", version: "2.0.0" };
+const limits = { maxCpu: 4, maxMemoryGiB: 8, maxDiskGiB: 32 };
 function fixture(code = 200) {
   const ctx = makeCommandContext({ storage: createMemoryStorage(), projectId: "project", params: {} });
   ctx.settings.all = async () => ({});
@@ -29,10 +28,8 @@ function fixture(code = 200) {
         status: code,
         body: {
           available: true,
-          templates: [
-            { ...tests, kind: "tests" },
-            { ...preview, kind: "preview" },
-          ],
+          limits,
+          preview: true,
         },
       };
     if (input.path.includes("/previews/"))
@@ -49,9 +46,9 @@ function fixture(code = 200) {
   };
   return { ctx, calls };
 }
-test("Cloud login discovers pinned runner templates without operator credentials", async () => {
+test("Cloud login discovers workspace limits without operator credentials", async () => {
   const { ctx, calls } = fixture();
-  expect(await status.run(ctx, {})).toMatchObject({ available: true, templates: [tests, preview] });
+  expect(await status.run(ctx, {})).toMatchObject({ available: true, limits, preview: true });
   expect(calls.map((c) => c.path)).toEqual(["/v1/workspaces/jobs", "/v1/workspaces?limit=100"]);
   await expect(createEnvironmentCommand.run(ctx, {})).rejects.toThrow("fresh workspace");
   await openPromptStudio.run(ctx, { workspaceId: id });
@@ -61,7 +58,7 @@ test("missing hosted runner reports rollout separately from credentials", async 
   const { ctx, calls } = fixture(404);
   expect(await status.run(ctx, {})).toMatchObject({
     available: false,
-    problems: [expect.stringContaining("does not offer a test runner")],
+    problems: [expect.stringContaining("does not support project jobs")],
   });
   expect(calls).toHaveLength(1);
 });

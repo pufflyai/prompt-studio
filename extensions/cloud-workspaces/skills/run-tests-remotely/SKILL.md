@@ -13,4 +13,4 @@ Run `pst pstdio.cloud-control run --path /absolute/repository --ref <commit> --w
 
 Save the run and environment IDs. Collect the result with `pst pstdio.cloud-control runs show --run-id <runId>`. Reuse the same ID after interruptions. Inspect the saved log on failure. Report the revision, command, status, exit code and log path. Check the workspace ended in Cloud Control. Cancel only your own run with `pst pstdio.cloud-control runs cancel --run-id <runId>`.
 
-Signed-in workspaces are disposable. Manual controller configuration and reusable environments are described in [remote testing](../../remote-testing.md).
+Signed-in workspaces are disposable. Manual controller configuration and reusable environments are described in the Cloud Control remote testing guide.

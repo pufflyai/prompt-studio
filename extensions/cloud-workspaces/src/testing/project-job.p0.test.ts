@@ -5,10 +5,11 @@ import { join } from "node:path";
 import { localProcess } from "./process-fixture";
 import { projectJob } from "./project-job";
 
-const templates = [
-  { name: "docs-check", kind: "tests" as const, version: "1.2.0" },
-  { name: "docs-site", kind: "preview" as const, version: "1.2.1" },
-];
+const limits = { maxCpu: 4, maxMemoryGiB: 8, maxDiskGiB: 32 };
+const templates = {
+  tests: { name: "docs-check", cpu: "1", memory: "1Gi", diskGiB: 2 },
+  preview: { name: "docs-site", cpu: "500m", memory: "512Mi", diskGiB: 2, port: 4321 },
+};
 test("project commands and selected templates come from the requested revision", async () => {
   const root = await mkdtemp(join(tmpdir(), "project-template-"));
   const git = (...args: string[]) => {
@@ -21,19 +22,21 @@ test("project commands and selected templates come from the requested revision",
     await Bun.write(
       file,
       JSON.stringify({
-        tests: { name: "docs-check", command: "make check" },
-        preview: { name: "docs-site", command: "make serve" },
+        tests: { ...templates.tests, command: "make check" },
+        preview: { ...templates.preview, command: "make serve" },
       }),
     );
     git("add", ".");
     git("-c", "user.name=Test", "-c", "user.email=test@localhost", "commit", "-qm", "project");
-    await Bun.write(file, JSON.stringify({ tests: { name: "docs-check", command: "make changed" } }));
-    expect(await projectJob(localProcess, root, "HEAD", "preview", templates)).toEqual({
+    await Bun.write(file, JSON.stringify({ tests: { ...templates.tests, command: "make changed" } }));
+    expect(await projectJob(localProcess, root, "HEAD", "preview", limits)).toMatchObject({
       command: "make serve",
-      template: { name: "docs-site", version: "1.2.1" },
+      template: templates.preview,
     });
-    expect((await projectJob(localProcess, root, undefined, "tests", templates)).command).toBe("make changed");
-    await expect(projectJob(localProcess, root, "HEAD", "tests", templates.slice(1))).rejects.toThrow("docs-check");
+    expect((await projectJob(localProcess, root, undefined, "tests", limits)).command).toBe("make changed");
+    await expect(projectJob(localProcess, root, "HEAD", "tests", { ...limits, maxDiskGiB: 1 })).rejects.toThrow(
+      "limits",
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -58,7 +61,7 @@ for (const scenario of ["tests", "preview", "interrupted"] as const)
       valid = false;
     const purpose = kind === "preview" ? "pstdio-preview" : "remote-testing";
     const command = kind === "preview" ? "make serve" : "make test";
-    const template = templates.find((t) => t.kind === kind)!;
+    const template = templates[kind];
     ctx.settings.all = async () => ({});
     ctx.account.workspaceSession = async () => ({
       managerOrigin: "https://cloud.example.test",
@@ -68,7 +71,7 @@ for (const scenario of ["tests", "preview", "interrupted"] as const)
     });
     ctx.account.workspaceRequest = async (input) => {
       if (input.path === "/v1/workspaces/jobs") {
-        if (input.method === "GET") return { status: 200, body: { available: true, templates } };
+        if (input.method === "GET") return { status: 200, body: { available: true, limits, preview: true } };
         expect(uploaded).toBe(true);
         runId = input.idempotencyKey!;
         expect(input.body).toMatchObject({
@@ -76,7 +79,7 @@ for (const scenario of ["tests", "preview", "interrupted"] as const)
           command,
           runId,
           projectId: "my-project",
-          template: { name: template.name, version: template.version },
+          template,
         });
       } else if (input.path === `/v1/workspaces/${id}/cancel`) state = "canceled";
       else if (input.path.startsWith("/v1/workspaces?"))
@@ -106,7 +109,7 @@ for (const scenario of ["tests", "preview", "interrupted"] as const)
       };
     };
     try {
-      await Bun.write(join(root, ".pstdio/cloud.json"), JSON.stringify({ [kind]: { command, name: template.name } }));
+      await Bun.write(join(root, ".pstdio/cloud.json"), JSON.stringify({ [kind]: { command, ...template } }));
       for (const args of [
         ["init", "-q"],
         ["add", "."],

@@ -1,11 +1,13 @@
+import { createHash } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { ExtensionProcessApi } from "@pstdio/sdk/extensions";
-import type { BranchKind, TemplateRef } from "./branch-templates";
+import type { BranchKind } from "./branch-templates";
 import type { RunnerBinding } from "./cloud-runner";
 import type { Api } from "./connection";
 import { claimEnvironment, readManagedEnvironment, stopEnvironment } from "./environments";
 import { notifyRunChange } from "./events";
+import { type JobLimits, jobFile, parseJob } from "./job-templates";
 import { persistResult } from "./result-persistence";
 import { runDeadline, runTimeoutSeconds } from "./run-deadline";
 import { collectLog, timeoutSummary } from "./run-result";
@@ -15,16 +17,16 @@ import { withSourceArchive } from "./source";
 import type { RunStorage } from "./storage";
 import { createTrackedEnvironment } from "./workspace-creation";
 
-export type JobTemplate = TemplateRef & { kind: BranchKind };
-
 export async function projectJob(
   process: ExtensionProcessApi,
   root: string,
   ref: string | undefined,
   kind: BranchKind,
-  templates: JobTemplate[],
+  limits: JobLimits,
 ) {
-  const path = ".pstdio/cloud.json";
+  const path = jobFile;
+  if (!ref && !(await Bun.file(join(root, path)).exists()))
+    throw new Error(`Define a ${kind} template in ${path} or use templates job-save.`);
   if (!ref && (await realpath(join(root, path))) !== join(await realpath(root), path))
     throw new Error(`Use a regular file for ${path}`);
   const content = ref
@@ -34,15 +36,8 @@ export async function projectJob(
         })
       ).stdout
     : await Bun.file(join(root, path)).text();
-  const profile = JSON.parse(content)[kind];
-  if (!profile || typeof profile.command !== "string" || !profile.command.trim() || profile.command.length > 4096)
-    throw new Error(`Define a ${kind} command in ${path}.`);
-  const approved = templates.find((t) => t.kind === kind && t.name === profile.name);
-  if (!approved)
-    throw new Error(
-      `Cloud has no approved ${kind} template named ${profile.name}. Check the deployment’s workspace_jobs configuration.`,
-    );
-  return { command: profile.command as string, template: { name: approved.name, version: approved.version } };
+  const { command, ...template } = parseJob(kind, JSON.parse(content)[kind], limits);
+  return { command, template };
 }
 
 export function jobStorage(api: Api, request = fetch): RunStorage {
@@ -103,19 +98,24 @@ export async function startProjectJob(
     throw new Error("Cloud jobs use a fresh, disposable workspace for each run.");
   const runId = crypto.randomUUID();
   const kind = input.kind ?? "tests";
+  if (kind === "preview" && !binding.preview) throw new Error("Previews are disabled on this deployment.");
   return withSourceArchive(
     deps.process,
     input.root,
     input.ref,
     async (source) => {
-      const { template, command: defaultCommand } = await projectJob(
+      const { template: shape, command: defaultCommand } = await projectJob(
         deps.process,
         input.root,
         input.ref ? source.revision : undefined,
         kind,
-        binding.templates,
+        binding.limits,
       );
       const command = input.command?.trim() || defaultCommand;
+      const template = {
+        name: shape.name,
+        version: createHash("sha256").update(JSON.stringify({ kind, shape, command })).digest("hex").slice(0, 16),
+      };
       if (command.length > 4096) throw new Error("Command exceeds 4096 characters.");
       signal?.throwIfAborted();
       await deps.storage.upload(`sources/${runId}.tar.gz`, source.archive);
@@ -126,7 +126,7 @@ export async function startProjectJob(
         {
           runId,
           purpose: kind === "tests" ? "remote-testing" : "pstdio-preview",
-          job: { command, timeoutSeconds, revision: source.revision, sha256: source.sha256 },
+          job: { template: shape, command, timeoutSeconds, revision: source.revision, sha256: source.sha256 },
           async adopt(environment) {
             if (
               !(await claimEnvironment(deps.store, environment.id, runId, { until: Date.now() + 120000, stop: true }))

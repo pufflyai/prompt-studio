@@ -1,10 +1,10 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { workspaceAccountKey } from "../deployed-controller";
 import { type Api, connectionApi, PocketCoderError } from "./connection";
-import type { JobTemplate } from "./project-job";
+import type { JobLimits } from "./job-templates";
 import { readSettings, settingsSchema } from "./settings";
 
-export type RunnerBinding = { account: string; templates: JobTemplate[] };
+export type RunnerBinding = { account: string; limits: JobLimits; preview: boolean };
 type Context = Pick<ExtensionContextBase, "storage" | "connections"> & Partial<Pick<ExtensionContextBase, "account">>;
 
 export function usesSignedInRunner(values: Record<string, unknown>) {
@@ -23,7 +23,7 @@ export class RunnerSignInChangedBeforeDispatch extends PocketCoderError {}
 async function transport(ctx: Context, expected?: string) {
   const account = ctx.account;
   const session = await account?.workspaceSession?.();
-  if (!account || !session) throw new Error("Sign in to Cloud to use the test runner.");
+  if (!account || !session) throw new Error("Sign in to Cloud to run tests or previews.");
   const key = workspaceAccountKey({ account, session });
   if (!key || (expected && key !== expected))
     throw new Error("Switch back to the Cloud account and deployment that started this run.");
@@ -56,10 +56,7 @@ async function transport(ctx: Context, expected?: string) {
     input.signal?.throwIfAborted();
     if (response.status >= 200 && response.status < 300) return response.body as never;
     if (input.path === "/v1/workspaces/jobs") {
-      if (response.status === 404)
-        throw new Error(
-          "This Cloud deployment does not offer a test runner. Ask the operator to enable signed-in tests.",
-        );
+      if (response.status === 404) throw new Error("This Cloud deployment does not support project jobs.");
       if (response.status === 403) throw new Error("This Cloud account has no access to the test runner.");
     }
     if (response.status === 409 && input.path.endsWith("/previews/web"))
@@ -83,14 +80,17 @@ export async function recoveryApi(ctx: Context, runId: string) {
 }
 
 async function discover(api: Api, account: string): Promise<RunnerBinding> {
-  const { available, templates } = await api<{ available: boolean; templates: JobTemplate[] }>({
+  const { available, preview, limits } = await api<{ available: boolean; preview: boolean; limits: JobLimits }>({
     method: "GET",
     path: "/v1/workspaces/jobs",
   });
   if (!available) throw new Error("Cloud workspace launches are paused.");
-  if (!templates?.some((t) => t.kind === "tests") || !templates.some((t) => t.kind === "preview"))
-    throw new Error("Configure test and preview templates in Cloud.");
-  return { account, templates };
+  if (
+    !limits ||
+    ![limits.maxCpu, limits.maxMemoryGiB, limits.maxDiskGiB].every((n) => Number.isSafeInteger(n) && n > 0)
+  )
+    throw new Error("Missing Cloud workspace resource limits.");
+  return { account, limits, preview };
 }
 
 export async function runnerConfig(ctx: ExtensionContextBase, runId?: string) {

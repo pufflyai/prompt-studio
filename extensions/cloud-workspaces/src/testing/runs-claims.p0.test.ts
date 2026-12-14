@@ -55,7 +55,13 @@ test("Cloud rejects an unsupported run duration before provisioning", async () =
     throw new Error("The controller should not be called");
   }, createMemoryStorage());
   await expect(
-    startRun({ ...deps, binding: { account: "account", templates: [] } }, { root, timeoutMinutes: 121 }),
+    startRun(
+      {
+        ...deps,
+        binding: { account: "account", limits: { maxCpu: 4, maxMemoryGiB: 8, maxDiskGiB: 32 }, preview: true },
+      },
+      { root, timeoutMinutes: 121 },
+    ),
   ).rejects.toThrow("Cloud workspace commands can last at most 90 minutes.");
 });
 

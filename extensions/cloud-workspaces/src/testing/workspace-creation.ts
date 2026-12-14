@@ -9,6 +9,7 @@ import {
   stopEnvironment,
   workspaceProjectKey,
 } from "./environments";
+import type { JobShape } from "./job-templates";
 import { TRANSFER_ALLOWANCE_SECONDS } from "./run-deadline";
 import type { Settings } from "./settings";
 
@@ -41,7 +42,7 @@ export async function createTrackedEnvironment(
   input: {
     runId: string;
     purpose?: Purpose;
-    job?: { command: string; revision: string; sha256: string; timeoutSeconds: number };
+    job?: { template: JobShape; command: string; revision: string; sha256: string; timeoutSeconds: number };
     metadata?: Record<string, string>;
     adopt?: (environment: Environment) => Promise<void>;
   },
@@ -66,7 +67,6 @@ export async function createTrackedEnvironment(
             runId: input.runId,
             projectId: deps.projectId,
             kind: purpose === "pstdio-preview" ? "preview" : "tests",
-            template: { name: settings.templateName, version: settings.templateVersion },
           }
         : {
             external_id: externalId,

@@ -1,4 +1,13 @@
 {
+  "cloud-workspaces.job-list": "Lister les modèles de tâches du projet",
+  "cloud-workspaces.job-save": "Enregistrer un modèle de tâche du projet",
+  "cloud-workspaces.job-remove": "Supprimer un modèle de tâche du projet",
+  "cloud-workspaces.job-name": "Nom du modèle",
+  "cloud-workspaces.job-command": "Commande shell",
+  "cloud-workspaces.job-cpu": "Cœurs de processeur",
+  "cloud-workspaces.job-memory": "Mémoire (Mi ou Gi)",
+  "cloud-workspaces.job-disk": "Espace disque (GiB)",
+  "cloud-workspaces.job-port": "Port de l’aperçu",
   "cloud-workspaces.title": "Espaces de travail cloud",
   "cloud-workspaces.control": "Contrôle du cloud",
   "cloud-workspaces.devices": "Vos appareils",
