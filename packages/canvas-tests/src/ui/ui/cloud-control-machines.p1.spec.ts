@@ -103,3 +103,22 @@ test("Cloud Control logs retry the older page without removing loaded rows", asy
   await expect(oldest).toBeInViewport();
   await expect(newest).toBeAttached();
 });
+
+test("Machines keeps both actions reachable while searching in a narrow pane", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "extensions/cloud-control/src/deployed-machines-table.canvas.tsx#Machines",
+  );
+  await preview.getByRole("button", { name: "Narrow pane" }).click();
+  await preview.getByRole("button", { name: "Search this view" }).click();
+  const search = preview.getByRole("textbox", { name: "Search this view" });
+  await search.fill("web");
+  const action = preview.getByRole("status", { name: "Selected machine action" });
+  for (const label of ["Launch workspace", "Refresh"]) {
+    const button = preview.getByRole("button", { name: label });
+    await expect(button).toBeInViewport({ ratio: 0.99 });
+    await button.click();
+    await expect(action).toHaveText(label.split(" ")[0]);
+    await expect(search).toHaveValue("web");
+  }
+});
