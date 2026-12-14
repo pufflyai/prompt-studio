@@ -86,6 +86,27 @@ test("a removal learned after reconnect takes effect even when both selected set
   expect(await enabled()).toBe(false);
 });
 
+test("resuming Cloud tool setup never claims another workspace's folder", async () => {
+  const { deps } = handle;
+  const { id } = await deps.projectService.create({ name: "Other host" });
+  await deps.workspaceService.ensureDefault({ project_id: id, name: "Project folder" });
+  const path = join(root, "claimed");
+  await mkdir(join(path, ".pstdio"), { recursive: true });
+  const config = join(path, ".pstdio/config.json");
+  const original = JSON.stringify({ project_id: id, workspace_id: crypto.randomUUID() });
+  await writeFile(config, original);
+  const home = await initializeProjectWorkspace(deps, id, { provider_id: "pstdio.root", params: { path } }, undefined, {
+    backgroundTools: true,
+  });
+  expect(home.setup_error).toContain("already set up");
+  await resumeRestoredFolderSetup(deps, id);
+  await pendingProjectTools(deps, home.id);
+  expect(await readFile(config, "utf8")).toBe(original);
+  const retry = await handle.app.request(`/v1/projects/${id}/retry-setup`, { method: "POST" });
+  expect((await retry.json()).setup_error).toContain("already set up");
+  expect(await readFile(config, "utf8")).toBe(original);
+});
+
 test("interrupted Cloud defaults resume without blocking workspace maintenance", async () => {
   const { deps } = handle;
   const { id } = await deps.projectService.create({ name: "Interrupted" });

@@ -25,7 +25,9 @@ test(
           .filter({ has: field })
           .getByRole("button", { name: "Open", exact: true })
           .click();
-        await browserExpect.poll(async () => (await b.projects.folder(project.id)).path).toBe(chosenFolder);
+        await browserExpect
+          .poll(async () => (await b.projects.folder(project.id)).path, { timeout: 15_000 })
+          .toBe(chosenFolder);
         phase("project folder opened; Notes navigation");
         const installed = (await b.extensions.listProject(project.id)).extensions;
         browserExpect(installed.some(({ extensionId }) => extensionId === "pstdio.cloud")).toBe(false);
@@ -41,11 +43,11 @@ test(
         phase("editor visible; fill note");
         await editor.fill("Created on device B");
         phase("editor filled; await sidebar title");
-        // Coarse retry intervals can miss a title painted just before the same deadline.
+        // Allow the cold editor to submit its first change and refresh the sidebar over the live stream.
         await browserExpect
           .poll(() => sidebar.getByRole("option", { name: "Created on device B", exact: true }).isVisible(), {
             intervals: [50],
-            timeout: 5_000,
+            timeout: 15_000,
           })
           .toBe(true);
         phase("note authored; reload");

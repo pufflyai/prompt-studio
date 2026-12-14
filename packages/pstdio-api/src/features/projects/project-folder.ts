@@ -115,7 +115,7 @@ const configureProjectTools = async (
       projectId,
       repoPath: rootPath,
       // Only defaults this host just installed are trusted in a restored folder.
-      enable: options.restored ? (name) => installed.materialized.includes(name) : undefined,
+      enable: options.restored || options.backgroundTools ? (name) => installed.materialized.includes(name) : undefined,
     }),
   );
   if (
@@ -261,7 +261,7 @@ const cloudToolSetup = async (
       existing.provider_params_json.toolSetupPending === "retry"
         ? () => retryProjectExtensions(deps, projectId, true)
         : () => setupProjectExtensions(deps, projectId, true, new Set(), true),
-    options: { ...options, backgroundTools: true, restored: resume || options.restored },
+    options: { ...options, backgroundTools: true },
   };
 };
 

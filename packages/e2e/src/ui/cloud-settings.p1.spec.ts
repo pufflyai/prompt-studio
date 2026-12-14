@@ -28,5 +28,11 @@ test("Cloud offers sign-in immediately and keeps deployment selection under Adva
   await url.fill("http://invalid.example.test");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign in with Microsoft" })).toBeVisible();
+  const microsoft = page.getByRole("button", { name: "Sign in with Microsoft" });
+  await expect(microsoft).toBeVisible();
+  await page.route("**/v1/account/login", (route) =>
+    route.fulfill({ status: 400, json: { error: "Microsoft sign-in is unavailable." } }),
+  );
+  await microsoft.click();
+  await expect(page.getByRole("alert")).toContainText("Microsoft sign-in is unavailable.");
 });

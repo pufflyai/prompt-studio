@@ -159,6 +159,7 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
   let incomplete = false;
   let downloaded = false;
   let writable = true;
+  let awaitingRestore = false;
   const rejected = new Set<string>();
   const quarantine = async (failure: Parameters<RecordStreamInput["quarantine"]>[0]) => {
     incomplete = true;
@@ -364,6 +365,8 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
       if (!cursor.joined) cursor = await join(cursor);
       while (cursor) {
         const received = await read(cursor);
+        // A joined reader may hold the last copy, but only a writer can restore the missing stream.
+        awaitingRestore = !received && !writable && input.trackReadOnlyChanges === true;
         const next: RecordStreamCursor | null = writable ? await send(received, cursor) : null;
         if (!next) break;
         cursor = next;
@@ -372,7 +375,7 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
     },
     status: async () => ({
       downloaded,
-      pending: (writable || input.trackReadOnlyChanges === true) && (await store.pending()),
+      pending: awaitingRestore || ((writable || input.trackReadOnlyChanges === true) && (await store.pending())),
       needsAttention: incomplete,
     }),
   };

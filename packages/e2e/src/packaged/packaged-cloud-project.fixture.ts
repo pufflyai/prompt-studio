@@ -175,12 +175,14 @@ export const withCloudProject = async (
           ? await createProjectInBrowser(browser!, first!, sourceFolder)
           : await a.projects.create(folderProjectInput({ name: `Cloud ${kind}` }, sourceFolder));
       if (kind === "notes") {
+        // The dashboard acknowledges project creation before the initial tools are ready.
+        await a.projects.open(project.id);
         const seeded = await a.extensions.execute("pstdio.notes.command.notes.create", {
           projectId: project.id,
           params: { title: "From device A" },
           source: "api",
         });
-        expect(seeded.outcome.ok).toBe(true);
+        expect(seeded.outcome.ok, JSON.stringify(seeded.outcome)).toBe(true);
       }
       return project;
     };

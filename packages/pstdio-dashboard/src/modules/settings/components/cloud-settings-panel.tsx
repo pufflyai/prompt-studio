@@ -101,19 +101,23 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
     read: () => actions.deployment(),
   });
   const preferences = useScopedQuery(deployment);
+  const [actionError, setActionError] = useState<Error | null>(null);
+  const feedback = { onMutate: () => setActionError(null), onError: (error: Error) => setActionError(error) };
   const update = useMutation({
+    ...feedback,
     mutationFn: actions.selectDeployment,
     onSuccess: () => deployment.invalidate(),
   });
   const signIn = useMutation({
+    ...feedback,
     mutationFn: (provider: "google" | "microsoft") => actions.login(undefined, provider),
     onSuccess: ({ url }) => {
       window.open(url, "_blank", "noopener,noreferrer");
       deployment.invalidate();
     },
   });
-  const cancel = useMutation({ mutationFn: actions.cancelLogin });
-  const signOut = useMutation({ mutationFn: actions.logout });
+  const cancel = useMutation({ ...feedback, mutationFn: actions.cancelLogin });
+  const signOut = useMutation({ ...feedback, mutationFn: actions.logout });
   const saved = preferences.data;
   if (!saved) {
     return preferences.error ? (
@@ -132,7 +136,7 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
   const login = account?.login;
   const showProviders = !login || account?.signInRequired;
   const message =
-    (update.error ?? signIn.error ?? cancel.error ?? signOut.error)?.message ??
+    actionError?.message ??
     (account?.loginAttempt?.status === "failed"
       ? t("cloud.signInFailed", { defaultValue: "Sign-in did not complete. Try again." })
       : undefined);

@@ -50,7 +50,7 @@ export const retryProjectSetupHandler =
         id,
         initialWorkspaceSchema.parse({ provider_id: home.provider_id, params: home.provider_params_json }),
         () => retryProjectExtensions(deps, id, retryTools),
-        { onlyWhenNeeded: !retryTools, backgroundTools: retryTools, restored: retryTools },
+        { onlyWhenNeeded: !retryTools, backgroundTools: retryTools },
       );
       return c.json({ ...workspace, ...toExtensionWorkspace(workspace) }, 200);
     });
