@@ -187,7 +187,7 @@ export async function rememberWakeAttempt(
   }
 }
 
-export async function cancelScheduledWakeRecord(ctx: ExtensionContextBase, wakeId: string) {
+export async function cancelScheduledWakeRecord(ctx: ExtensionContextBase, wakeId: string): Promise<ScheduledWake> {
   const { storage } = ctx;
   for (;;) {
     const { wake, record } = await readScheduledWake(storage, wakeId);
