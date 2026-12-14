@@ -40,6 +40,7 @@ interface OverviewProps {
   counts?: DeploymentCounts;
   nodes?: NodeMonitoring;
   relay?: Snapshot | null;
+  relayCharts?: Snapshot | null;
   cost?: ComputeCostMonitoring;
   historyUnavailable?: boolean;
   notice?: ReactNode;
@@ -53,6 +54,7 @@ export function WorkspaceMonitoringOverview({
   counts,
   nodes,
   relay,
+  relayCharts,
   cost,
   historyUnavailable,
   notice,
@@ -137,7 +139,7 @@ export function WorkspaceMonitoringOverview({
           </SimpleGrid>
           {summary && <WorkspaceTemplateChart summary={summary} locale={locale} t={t} />}
           <WorkspaceComputeCost cost={cost} locale={locale} t={t} />
-          <RelayMonitoringOverview snapshot={relay} t={t} />
+          <RelayMonitoringOverview snapshot={relay} charts={relayCharts} t={t} />
         </Stack>
       </Stack>
     </ScrollArea>
@@ -156,6 +158,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
   const [nodes, setNodes] = useState<NodeMonitoring>();
   const [cost, setCost] = useState<ComputeCostMonitoring>();
   const [relay, setRelay] = useState<Snapshot | null>();
+  const [relayCharts, setRelayCharts] = useState<Snapshot | null>();
   const [error, setError] = useState<string>();
   const [dismissed, setDismissed] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -163,14 +166,22 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
   const relayRange = relayRanges[monitoringRange(range)];
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
   useEffect(() => {
-    const request = client.commands["relay.history"].query({ range: relayRange, section: "All" });
-    const polling = poll(
-      request,
+    const health = poll(
+      client.commands["relay.history"].query({ range: relayRange, section: "Health" }),
       setRelay,
       () => setRelay(null),
       () => {},
     );
-    return () => polling.stop();
+    const charts = poll(
+      client.commands["relay.history"].query({ range: relayRange, section: "Charts" }),
+      setRelayCharts,
+      () => setRelayCharts(null),
+      () => {},
+    );
+    return () => {
+      health.stop();
+      charts.stop();
+    };
   }, [client, relayRange, refresh]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
@@ -260,6 +271,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
         counts={counts}
         nodes={nodes}
         relay={relay}
+        relayCharts={relayCharts}
         cost={cost}
         historyUnavailable={!!error}
         notice={

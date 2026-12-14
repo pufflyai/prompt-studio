@@ -17,7 +17,9 @@ import {
 
 export const inputSchema = z.object({
   range: z.enum(["1h", "24h", "7d"]).default("24h"),
-  section: z.enum(["Overview", "Sync", "Storage", "Infrastructure", "Failures", "All"]).default("Overview"),
+  section: z
+    .enum(["Overview", "Sync", "Storage", "Infrastructure", "Failures", "Health", "Charts"])
+    .default("Overview"),
 });
 const sample = z.tuple([z.number().finite(), z.string().max(64)]);
 const resultSchema = z.object({
@@ -212,7 +214,8 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
     return resultSchema.parse(await readiness.query("/metrics", search)).data.result;
   };
   const selected = panelDefinitions.filter((panel) => visible[section].includes(panel.id));
-  const jobs = ["health", "status", "observed", ...selected.map(({ id }) => id)];
+  const healthQueries = section === "Charts" ? [] : ["health", "status", "observed"];
+  const jobs = [...healthQueries, ...selected.map(({ id }) => id)];
   const results = new Map<string, Series>();
   // Limit each read to two in-flight requests. The host binds both requests to the same sign-in.
   let next = 0;
@@ -235,6 +238,8 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
       ...(!results.has(panel.id) ? { error: "Query unavailable" } : {}),
     }),
   );
+  await readiness.assertCurrent();
+  if (section === "Charts") return snapshot;
   snapshot.checks = checks.map(([id, label]) => {
     const observed = Number(results.get("observed")?.find(({ metric }) => metric.check === id)?.value?.[1]);
     return {
@@ -273,7 +278,6 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
         }[points.get(time + step) ?? "unknown"],
       });
   }
-  await readiness.assertCurrent();
   return snapshot;
 };
 

@@ -37,6 +37,7 @@ Read workspace activity, account counts, and workspace details through the CLI.
 ```sh
 pst pstdio.cloud-control deployed monitoring-summary --range week
 pst pstdio.cloud-control deployed monitoring-counts
+pst pstdio.cloud-control deployed monitoring-compute-cost --range week
 pst pstdio.cloud-control deployed monitoring-workspaces --state failed
 pst pstdio.cloud-control deployed monitoring-workspace --machine-id <workspace-id>
 ```

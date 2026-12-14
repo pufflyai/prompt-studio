@@ -122,6 +122,7 @@ const activeNodes = defineCommand({
 const computeCost = defineCommand({
   id: "deployed.monitoring-compute-cost",
   title: l10n("cloud-workspaces.monitoring-compute-cost-command", "Estimate running GCP VM costs"),
+  cli: true,
   params: { range: rangeParam },
   run: (ctx, { range }) => readGcpComputeCost(ctx, monitoringWindow(range, Math.floor(Date.now() / 1000) * 1000)),
 });

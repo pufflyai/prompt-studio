@@ -1,5 +1,5 @@
 export type WindowRange = "1h" | "24h" | "7d";
-export type Section = "Overview" | "Sync" | "Storage" | "Infrastructure" | "Failures" | "All";
+export type Section = "Overview" | "Sync" | "Storage" | "Infrastructure" | "Failures" | "Health" | "Charts";
 export type State = "ok" | "warning" | "critical" | "unknown" | "not-configured" | "unsupported";
 export interface Point {
   time: number;
@@ -98,7 +98,8 @@ export const panelDefinitions = [
   { id: "deployments", title: "Observed relay builds", kind: "line", unit: "present" },
 ] as const;
 export const visible: Record<Section, readonly string[]> = {
-  All: panelDefinitions.map(({ id }) => id),
+  Health: [],
+  Charts: panelDefinitions.map(({ id }) => id),
   Overview: ["latency", "errors", "storage", "resources", "cleanup", "capacity"],
   Sync: ["sync", "live", "latency", "errors", "ingestion"],
   Storage: ["storage", "capacity", "blobs", "cleanup", "ingestion"],

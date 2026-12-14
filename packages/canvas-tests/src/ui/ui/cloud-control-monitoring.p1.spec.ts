@@ -74,6 +74,13 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
   await expect(templateChart.getByText("very-long-ar…te-name", { exact: true })).toBeVisible();
   await expect(templateChart.getByText("finished-preview", { exact: true })).toBeVisible();
   await expect(templateChart.getByText(/Dec 14, \d+:\d{2}/).first()).toBeVisible();
+  const templatePlot = templateChart.getByRole("img", { name: "Running workspaces by template" });
+  await templatePlot.focus();
+  await templatePlot.press("Home");
+  await templatePlot.press("ArrowRight");
+  const tooltip = templateChart.getByRole("status", { name: /test-runner: 1/ });
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toHaveAccessibleName(/finished-preview: 2/);
   for (const block of blocks.slice(2)) {
     const heading = block.getByRole("heading", { level: 2 });
     await heading.scrollIntoViewIfNeeded();

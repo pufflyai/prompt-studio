@@ -12,7 +12,7 @@ const from = to - 3_600_000;
 
 const relay = (queriedAt: number): Snapshot => ({
   range: "1h",
-  section: "All",
+  section: "Health",
   start: from / 1000,
   end: to / 1000,
   queriedAt,
@@ -59,6 +59,7 @@ const cost = estimateGcpComputeCost(
 
 export function Overview() {
   const [queriedAt] = useState(() => Date.now() / 1000);
+  const snapshot = relay(queriedAt);
   return (
     <ChakraProvider value={psTheme}>
       <Box h="3xl" minH="0" display="flex" flexDirection="column">
@@ -82,6 +83,7 @@ export function Overview() {
                 template: "test-runner",
                 points: [
                   { time: from, count: 0 },
+                  { time: (from + to) / 2, count: 1 },
                   { time: to, count: 3 },
                 ],
               },
@@ -105,7 +107,8 @@ export function Overview() {
             buckets: [{ from, to, runtimeMs: 7_200_000, costUsd: 1.5, unpricedRuntimeMs: 1_800_000 }],
           }}
           counts={{ extensions: 38, accounts: 127 }}
-          relay={relay(queriedAt)}
+          relay={{ ...snapshot, panels: [] }}
+          relayCharts={{ ...snapshot, section: "Charts", health: [] }}
           cost={cost}
           nodes={{
             activeNodes: 3,

@@ -103,13 +103,17 @@ export function WorkspaceTemplateChart({
               focus: focusGroupX,
               tooltip: {
                 use: tooltip,
-                content: (focused) => ({
-                  title: focused[0] && new Date(focused[0].datum.time).toLocaleString(locale),
-                  rows: focused.map(({ datum }) => ({
-                    label: datum.template,
-                    value: format.number.format(datum.count),
-                  })),
-                }),
+                content: ([focused]) => {
+                  if (!focused) return { rows: [] };
+                  const { time } = focused.datum;
+                  const rows = series.flatMap(({ template, points }) => {
+                    const end = points.at(-1);
+                    if (!end || time > end.time) return [];
+                    const sample = points.findLast((point) => point.time <= time);
+                    return sample ? [{ label: template, value: format.number.format(sample.count) }] : [];
+                  });
+                  return { title: new Date(time).toLocaleString(locale), rows };
+                },
               },
             },
           )}

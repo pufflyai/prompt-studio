@@ -116,9 +116,19 @@ test("failure pages continue after a full batch at one timestamp", async () => {
   expect(second).toMatchObject({ rows: [older], next: null });
 });
 
-test("the monitoring dashboard can fetch all Relay charts in one snapshot", async () => {
+test("health refresh fetches only health observations while a separate snapshot fetches all Relay charts", async () => {
   const { ctx, requests } = fixture();
-  const snapshot = await readSnapshot(ctx, { section: "All" });
+  const health = await readSnapshot(ctx, { section: "Health" });
+  expect(health.panels).toHaveLength(0);
+  expect(
+    requests
+      .map((url) => url.searchParams.get("view"))
+      .filter(Boolean)
+      .sort(),
+  ).toEqual(["health", "observed", "status"]);
+  requests.length = 0;
+  const snapshot = await readSnapshot(ctx, { section: "Charts" });
+  expect(snapshot.health).toHaveLength(0);
   expect(snapshot.panels.map(({ id }) => id)).toEqual([
     "latency",
     "errors",
@@ -134,6 +144,7 @@ test("the monitoring dashboard can fetch all Relay charts in one snapshot", asyn
     "deployments",
   ]);
   expect(requests.filter(({ pathname }) => pathname === "/health")).toHaveLength(1);
+  expect(requests).toHaveLength(snapshot.panels.length + 1);
 });
 
 test("the GCP estimate distinguishes a disabled monitoring gateway from an empty VM inventory", async () => {

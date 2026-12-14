@@ -24,6 +24,7 @@
   "cloud-workspaces.relay-health-warning": "Avertissement",
   "cloud-workspaces.relay-health-healthy": "Opérationnel",
   "cloud-workspaces.relay-health-history": "Évolution de l’état du relais",
+  "cloud-workspaces.relay-charts-unavailable": "Les graphiques Relay sont indisponibles.",
   "cloud-workspaces.relay-health-unavailable": "La surveillance du relais est indisponible.",
   "cloud-workspaces.relay-no-observations": "Aucune observation sur cette période.",
   "cloud-workspaces.relay-request-failures": "Échecs des requêtes du relais",
