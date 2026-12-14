@@ -1,12 +1,13 @@
 import { Button, Field, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus } from "@pstdio/sdk/client";
+import { accountEvents } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { AlertMessage, ItemSection, ReadErrorRecovery, SettingsContentSkeleton } from "@pstdio/ui";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
-import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
+import { getDashboardAccountStatusQuery, getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { CloudDevices } from "./cloud-devices";
 import { CloudProjectControls } from "./cloud-project-controls";
@@ -93,21 +94,22 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
   const runtime = getRuntimeCollections();
   const statusQuery = getDashboardAccountStatusQuery(runtime);
   const { data: account } = useScopedQuery(statusQuery);
-  const cache = useQueryClient();
   const actions = getRuntimeApiClient(runtime).account;
-  const queryKey = ["cloud-deployment", String(runtime.id), account?.login?.managerOrigin];
-  const preferences = useQuery({ queryKey, queryFn: () => actions.deployment() });
+  const deployment = getDashboardScopedQueries(runtime).query({
+    id: "account.deployment",
+    dependsOn: [accountEvents.changed.id],
+    read: () => actions.deployment(),
+  });
+  const preferences = useScopedQuery(deployment);
   const update = useMutation({
     mutationFn: actions.selectDeployment,
-    onSuccess: (next) => {
-      cache.setQueryData(queryKey, next);
-    },
+    onSuccess: () => deployment.invalidate(),
   });
   const signIn = useMutation({
     mutationFn: (provider: "google" | "microsoft") => actions.login(undefined, provider),
     onSuccess: ({ url }) => {
       window.open(url, "_blank", "noopener,noreferrer");
-      void cache.invalidateQueries({ queryKey });
+      deployment.invalidate();
     },
   });
   const cancel = useMutation({ mutationFn: actions.cancelLogin });
@@ -117,7 +119,7 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
     return preferences.error ? (
       <ReadErrorRecovery
         title={preferences.error.message}
-        retry={() => void preferences.refetch()}
+        retry={() => deployment.invalidate()}
         retryLabel={t("runtimeSettings.retry")}
       />
     ) : (
@@ -172,6 +174,7 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
       </Stack>
       {!pending && <CloudConnectedSettings account={account} projectId={projectId} />}
       <CloudManagerSettings
+        key={JSON.stringify([saved.deploymentOrigin, saved.activeManagerOrigin, login?.accountId])}
         selection={saved}
         disabled={busy || pending}
         save={(deploymentOrigin, confirmed, onSuccess) => update.mutate({ deploymentOrigin, confirmed }, { onSuccess })}

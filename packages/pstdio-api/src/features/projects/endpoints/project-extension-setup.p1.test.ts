@@ -50,7 +50,7 @@ const extension = async (name: string, broken = false) => {
   return { source, installName: name, skipInstall: true };
 };
 
-test("a recovered folder preserves a disabled published tool that also ships by default", async () => {
+test.each(["disabled", "removed", "deleted"])("a recovered folder keeps a %s published default off", async (choice) => {
   const { deps } = handle;
   const { id } = await deps.projectService.create({ name: "Published choice" });
   await deps.workspaceService.ensureDefault({ project_id: id, name: "Project folder" });
@@ -61,6 +61,13 @@ test("a recovered folder preserves a disabled published tool that also ships by 
     operationId: "published-disabled",
     edits: [{ recordId: "example.shared-fixture", replace: { revision: "a".repeat(64), enabled: false } }],
   });
+  if (choice !== "disabled") {
+    const removal =
+      choice === "deleted"
+        ? { deleted: true as const }
+        : { replace: { teamPolicyRevision: "policy-1", removed: true } };
+    await records.commit({ operationId: "remove", edits: [{ recordId: "example.shared-fixture", ...removal }] });
+  }
   const path = join(root, "folder");
   await mkdir(path);
   await initializeProjectWorkspace(deps, id, { provider_id: "pstdio.root", params: { path } }, undefined, {

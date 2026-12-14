@@ -13,6 +13,7 @@ import {
 } from "../extensions/default-extensions";
 import { withProjectExtensionChoices } from "../extensions/project-extension-choices";
 import { createProjectExtensionLifecycle } from "../extensions/project-extension-lifecycle";
+import { openPublishedCatalog } from "../extensions/publication/catalog";
 import type { ProjectsRouteDeps } from "./deps";
 
 const enableDefaultPack = (deps: ProjectsRouteDeps, projectId: string, preserved: Set<string>, instanceId: string) =>
@@ -127,11 +128,23 @@ export const prepareDefaultProjectExtensions = async (deps: ProjectsRouteDeps) =
   return warnings;
 };
 
+// Read selectors individually after discovery. A removed tool has a tombstone that list() omits.
+const publishedChoices = async (deps: ProjectsRouteDeps, projectId: string) => {
+  const catalog = await openPublishedCatalog(deps, projectId);
+  const preserved = new Set<string>();
+  for (const { installedSource } of await deps.extensionService.listProjectExtensionInstances(projectId)) {
+    const id = installedSource.extension_id;
+    const selection = await catalog.records.read(id);
+    if (selection.exists || selection.deleted) preserved.add(id);
+  }
+  return preserved;
+};
+
 export const setupProjectExtensions = async (
   deps: ProjectsRouteDeps,
   projectId: string,
   installDefaults: boolean,
-  preservedExtensionIds = new Set<string>(),
+  preservedExtensionIds: Set<string> | "preserve-published" = new Set<string>(),
 ) => {
   const warnings = installDefaults ? await prepareDefaultProjectExtensions(deps) : [];
   const addWarning = (warning: ExtensionSetupWarning) => {
@@ -146,9 +159,11 @@ export const setupProjectExtensions = async (
       projectId,
     }),
   );
-  await traceSetupPhase("project.extension_enable", { project_id: projectId }, () =>
-    enableDefaultProjectExtensions(deps, projectId, preservedExtensionIds),
-  );
+  await traceSetupPhase("project.extension_enable", { project_id: projectId }, async () => {
+    const preserved =
+      preservedExtensionIds === "preserve-published" ? await publishedChoices(deps, projectId) : preservedExtensionIds;
+    await enableDefaultProjectExtensions(deps, projectId, preserved);
+  });
   await adoptWorkspacesTool(deps, projectId);
 
   return warnings;

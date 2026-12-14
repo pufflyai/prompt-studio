@@ -7,7 +7,6 @@ import {
   registerInstalledExtensionSources,
   resolveDefaultExtensionsConfig,
 } from "../extensions/default-extensions";
-import { openPublishedCatalog } from "../extensions/publication/catalog";
 import { syncRepoExtensionsForProject } from "../extensions/repo-extensions";
 import { inProjectWorkspaceQueue, runWorkspaceProvisioning } from "../workspaces/provision-coordinator";
 import { ensureWorkspaceConfig } from "../workspaces/workspace-config";
@@ -211,11 +210,7 @@ const initializeWorkspace = async (
     return existing;
 
   if (!setupExtensions && (await firstCloudFolder(deps, projectId, initial, existing, options))) {
-    setupExtensions = async () => {
-      const catalog = await openPublishedCatalog(deps, projectId);
-      const { ownerIds } = await catalog.transportInventory();
-      return setupProjectExtensions(deps, projectId, true, new Set(ownerIds));
-    };
+    setupExtensions = () => setupProjectExtensions(deps, projectId, true, "preserve-published");
     options = { ...options, backgroundTools: true };
   }
   const restored =

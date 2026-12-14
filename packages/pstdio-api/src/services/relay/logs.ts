@@ -96,7 +96,7 @@ export const createRelayLogs = (input: {
       const initialized = await Promise.all([...entries.values()]);
       return {
         downloaded: true,
-        pending: !input.readOnly && (await input.service.pending(input.owner)),
+        pending: await input.service.pending(input.owner),
         needsAttention: initialized.some((entry) => entry.error !== undefined),
       };
     },
