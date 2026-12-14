@@ -5,6 +5,7 @@ import type {
   ResourceRef,
   StorageRecord,
 } from "@pstdio/sdk/extensions";
+import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { agentWorkspaceProvider } from "./agent-workspace";
 import { supportsSupervisorHarness } from "./profiles";
 import { type AgentRun, runSchema } from "./run-schema";
@@ -84,4 +85,22 @@ export async function readRunWorkspaceSessions(
     }
     return { items: [], nextCursor: null };
   }
+}
+
+export async function openRunSession(ctx: ExtensionContextBase, run: AgentRun) {
+  if (!run.sessionId) throw new Error("This run has no confirmed session.");
+  const session = await ctx.sessions.get(run.sessionId);
+  if (!session) throw new Error("This session is unavailable.");
+  ctx.navigation.open({
+    kind: "page",
+    page: sessionBrowser.pages.session,
+    resource: {
+      type: "session",
+      id: session.id,
+      extensionId: "pstdio",
+      projectId: ctx.projectId,
+      label: session.title,
+      device: session.device,
+    },
+  });
 }

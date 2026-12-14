@@ -1,6 +1,13 @@
 import { type CommandContext, defineCommand, params, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
-import { readActivityAnswers, readSessionActions, readSessions, readTurnReceipt, taskText } from "./activity-details";
+import {
+  readActivityAnswers,
+  readActivityTurn,
+  readSessionActions,
+  readSessions,
+  readTurnReceipt,
+  taskText,
+} from "./activity-details";
 import { showAgentState } from "./agent-state";
 import { listChannels } from "./channel-management";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
@@ -113,10 +120,7 @@ export const activityList = defineCommand({
         const saved = await loadRun(ctx.storage, String(fields.id));
         if (!saved || saved.run.agentId !== agent.id) throw new Error("This Activity item is unavailable.");
         const run = saved.run;
-        const { receipt, status } = await readTurnReceipt(ctx, run, readSession);
-        const sessionId = receipt?.sessionId ?? run.sessionId;
-        const needsResolution = !sessionId && ["uncertain", "refused"].includes(run.status);
-        const session = sessionId ? await readSession(sessionId) : null;
+        const { receipt, status, sessionId, session, needsResolution } = await readActivityTurn(ctx, run, readSession);
         const isLearning = run.triggerKind === "learning";
         const isRoutine = run.triggerKind === "routine";
         const isAutomated = isRoutine || run.triggerKind === "scheduled";

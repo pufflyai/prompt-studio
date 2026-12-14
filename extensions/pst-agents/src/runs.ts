@@ -5,10 +5,16 @@ import type {
   ResourceRef,
   SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
-import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
-import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace, requireProfileGeneration } from "./profiles";
+import {
+  type Agent,
+  agentRef,
+  loadAgent,
+  requireDevice,
+  requireExecutionWorkspace,
+  requireProfileGeneration,
+} from "./profiles";
 import { loadRoutine } from "./routine-store";
 import {
   hasFinishedScheduledSession,
@@ -23,6 +29,7 @@ import {
   beginScheduledAdmission,
   currentAdmissionOwner,
   requireAdmissionOwner,
+  requireScheduledSnapshot,
   unconfirmedScheduledAdmission,
   WakeAdmissionOwnerMismatch,
 } from "./run-owner";
@@ -202,7 +209,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     }
     await requireAdmissionOwner(ctx, run);
     const receipt = await withEnabledAgent(ctx, run.agentId, async ({ agent, record }) => {
-      if (run.triggerKind === "scheduled") requireProfileGeneration(run.profileGeneration, agent);
+      if (run.triggerKind === "scheduled") requireScheduledSnapshot(run, agent);
       const submission = {
         key,
         precondition: { recordId: record.recordId, revision: record.revision },
@@ -322,7 +329,14 @@ export async function wakeAgent(
   ctx.signal.throwIfAborted();
   try {
     await saveRecords(ctx.storage, [
-      { recordId: record.recordId, expectedRevision: record.revision, set: { "/activeRunId": id } },
+      {
+        recordId: record.recordId,
+        expectedRevision: record.revision,
+        set:
+          trigger.kind === "scheduled"
+            ? { "": { ...(record.value as Agent), activeRunId: id } }
+            : { "/activeRunId": id },
+      },
       { recordId: previous.recordId, expectedRevision: previous.revision, replace: receipt, asset },
     ]);
   } catch (error) {
@@ -358,20 +372,4 @@ export async function retrySavedRun(
 
 export { reconcileRun } from "./legacy-runs";
 
-export async function openRunSession(ctx: ExtensionContextBase, run: AgentRun) {
-  if (!run.sessionId) throw new Error("This run has no confirmed session.");
-  const session = await ctx.sessions.get(run.sessionId);
-  if (!session) throw new Error("This session is unavailable.");
-  ctx.navigation.open({
-    kind: "page",
-    page: sessionBrowser.pages.session,
-    resource: {
-      type: "session",
-      id: session.id,
-      extensionId: "pstdio",
-      projectId: ctx.projectId,
-      label: session.title,
-      device: session.device,
-    },
-  });
-}
+export { openRunSession } from "./run-workspace";

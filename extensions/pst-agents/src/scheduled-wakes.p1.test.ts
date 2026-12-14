@@ -208,6 +208,26 @@ test("a due wake submits one Supervisor task even when dispatch is retried", asy
   expect(f.inputs.map((task) => task.prompt)).toEqual([prompt]);
 });
 
+test("an edit during wake reservation prevents submission with stale settings", async () => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  const stage = f.ctx.storage.assets.stage;
+  f.ctx.storage.assets.stage = async (input) => {
+    f.ctx.storage.assets.stage = stage;
+    await configureAgent(f.ctx, {
+      agentId: f.agent.id,
+      expectedRevision: f.agent.configRevision,
+      name: f.agent.name,
+      harness: { ...f.agent.harness, model: "updated-model" },
+    });
+    return stage(input);
+  };
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("revision changed");
+  expect(f.inputs).toHaveLength(0);
+  expect(await dispatch(f.ctx, wakeId)).toMatchObject({ status: "submitted" });
+  expect(f.inputs[0]?.target).toMatchObject({ harness: { model: "updated-model" } });
+});
+
 test("turning Supervisor off before the scheduled wake prevents the task", async () => {
   const f = await fixture();
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
@@ -1113,6 +1133,22 @@ test("listing and retry keep a saved request ID when its receipt cannot be refre
   expect(opened).toEqual(["s1"]);
 });
 
+test("Activity preserves a wake's completed status after its session is deleted", async () => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await dispatch(f.ctx, wakeId);
+  const run = await readRun(f.ctx.storage, wakeId);
+  f.receipts.get(run.admissionKey!)!.status = "completed";
+  await refreshRun(f.ctx, wakeId);
+  f.ctx.sessions.submissions.get = async () => {
+    throw new Error("expired_submission_key");
+  };
+  f.ctx.sessions.get = async () => null;
+  expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
+    { id: wakeId, status: "completed", needsResolution: false, canReply: false },
+  ]);
+});
+
 test("Activity shows a scheduled reply and its accepted request survives loss of the host job", async () => {
   const f = await fixture();
   const wake = await scheduleFixtureWake(f.ctx, f.task);
@@ -1146,7 +1182,7 @@ test("cancellation wins the race before a scheduled task reserves Supervisor", a
   const release = Promise.withResolvers<void>();
   const commit = f.ctx.storage.records.commit;
   f.ctx.storage.records.commit = async (group) => {
-    if (group.edits.some((edit) => edit.set?.["/activeRunId"])) {
+    if (group.edits.some((edit) => edit.recordId === f.ctx.storage.records.id(`run:${wakeId}`) && edit.replace)) {
       held.resolve();
       await release.promise;
     }

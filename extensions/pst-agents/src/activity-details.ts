@@ -1,5 +1,6 @@
 import type { ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { activityExcerpt, routineReport, visibleRoutineReply } from "./routine-reply";
+import { isExpired, isTerminalRequest } from "./run-expiry";
 import { type AgentRun, type loadRun, loadTask, projectRunStatus } from "./runs";
 
 async function readAnswerMessage(ctx: ExtensionContextBase, sessionId: string, messageId: string) {
@@ -156,15 +157,35 @@ export async function readTurnReceipt(ctx: ExtensionContextBase, run: AgentRun, 
     return { receipt: null, status: run.status };
   }
   if (run.admissionKey) {
-    const saved = await ctx.sessions.submissions.get({ key: run.admissionKey }).catch(() => null);
-    const receipt =
-      saved?.key === run.admissionKey && saved.projectId === run.projectId && saved.deviceId === run.deviceId
-        ? saved
-        : null;
-    return { receipt, status: savedAdmissionStatus(receipt, run.status) };
+    try {
+      const saved = await ctx.sessions.submissions.get({ key: run.admissionKey });
+      const receipt =
+        saved?.key === run.admissionKey && saved.projectId === run.projectId && saved.deviceId === run.deviceId
+          ? saved
+          : null;
+      return { receipt, status: savedAdmissionStatus(receipt, run.status) };
+    } catch (error) {
+      if (run.triggerKind === "scheduled" && isExpired(error)) {
+        const status = isTerminalRequest(run) ? (run.requestStatus ?? run.status) : "refused";
+        return { receipt: null, status, sessionExpired: true };
+      }
+      return { receipt: null, status: savedAdmissionStatus(null, run.status) };
+    }
   }
   const session = run.sessionId ? await readSession(run.sessionId) : null;
   return { receipt: null, status: session?.status ?? projectRunStatus(ctx.projectId, run.id, run.status) };
+}
+
+export async function readActivityTurn(
+  ctx: ExtensionContextBase,
+  run: AgentRun,
+  readSession: ReturnType<typeof readSessions>,
+) {
+  const { receipt, status, sessionExpired } = await readTurnReceipt(ctx, run, readSession);
+  const sessionId = sessionExpired ? null : (receipt?.sessionId ?? run.sessionId);
+  const needsResolution = !sessionId && (status === "refused" || run.status === "uncertain");
+  const session = sessionId ? await readSession(sessionId) : null;
+  return { receipt, status, sessionId, session, needsResolution };
 }
 
 export async function taskText(

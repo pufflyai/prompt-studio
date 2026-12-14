@@ -1,4 +1,5 @@
 import type { ExtensionContextBase, StorageRecord } from "@pstdio/sdk/extensions";
+import { type Agent, requireProfileGeneration } from "./profiles";
 import { type AgentRun, runSchema } from "./run-schema";
 import { hash, requireSaved } from "./storage";
 
@@ -15,6 +16,20 @@ export async function requireAdmissionOwner(ctx: ExtensionContextBase, run: Agen
   if (run.triggerKind !== "scheduled" || (run.requestId && run.sessionId)) return;
   if (run.admissionOwner !== (await currentAdmissionOwner(ctx))) {
     throw new WakeAdmissionOwnerMismatch("Return to the original account or sign-in state to recover this wake.");
+  }
+}
+
+export function requireScheduledSnapshot(run: AgentRun, agent: Agent) {
+  requireProfileGeneration(run.profileGeneration, agent);
+  if (
+    run.configRevision !== agent.configRevision ||
+    run.identityRevision !== agent.identityRevision ||
+    run.memoryRevision !== agent.memoryRevision ||
+    run.learningPolicyRevision !== agent.learningPolicyRevision
+  ) {
+    const error = new Error("Supervisor settings changed before this wake could start.");
+    error.name = "SessionCreateRefused";
+    throw error;
   }
 }
 
