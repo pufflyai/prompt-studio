@@ -64,11 +64,29 @@ const removeWorkFolders = async (out: string) => {
     if (name.startsWith(".work-")) await rm(join(out, name), { recursive: true, force: true });
 };
 
-export const replaceManifest = (source: string, target: string) => rename(source, target);
+const manifestSharingRetryDelays = [10, 20, 40, 80, 160];
 
-const writeManifest = async (out: string, manifest: CanvasBuildManifest) => {
+export const replaceManifest = async (source: string, target: string) => {
+  // A Windows reader can briefly block replacement of the existing manifest.
+  let attempt = 0;
+  for (;;) {
+    try {
+      await rename(source, target);
+      return;
+    } catch (error) {
+      const delay = manifestSharingRetryDelays[attempt++];
+      const code = (error as NodeJS.ErrnoException).code;
+      if (process.platform !== "win32" || delay === undefined || !["EPERM", "EACCES", "EBUSY"].includes(code ?? "")) {
+        throw error;
+      }
+      await Bun.sleep(delay);
+    }
+  }
+};
+
+const writeManifest = async (out: string, workdir: string, manifest: CanvasBuildManifest) => {
   // Readers see the old manifest or the new one, never a partly written file.
-  const temporary = join(out, `manifest.${randomUUID()}.json`);
+  const temporary = join(workdir, "manifest.json");
   await writeFile(temporary, `${JSON.stringify(manifest, null, 2)}\n`);
   await replaceManifest(temporary, join(out, "manifest.json"));
 };
@@ -94,7 +112,7 @@ const build = async (root: string, out: string, previous: CanvasBuildManifest | 
       frames: await archiveBuild({ root, out, staging: join(workdir, "dist"), metafile, canvases }),
       inputs: await readInputs(root, collectInputs(root, read, canvases, failedFiles), startedAt),
     };
-    await writeManifest(out, manifest);
+    await writeManifest(out, workdir, manifest);
     await removeUnusedModules(out, [manifest, previous]);
     return manifest;
   } finally {
