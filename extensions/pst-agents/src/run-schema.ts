@@ -19,6 +19,7 @@ export const runSchema = z.strictObject({
   threadId: z.string().optional(),
   contextWorkspaceId: z.string().optional(),
   configRevision: z.string(),
+  profileGeneration: z.string().optional(),
   identityRevision: z.string(),
   memoryRevision: z.string(),
   learningPolicyRevision: z.string().optional(),
@@ -78,7 +79,7 @@ export function checkRepeatedWake(run: AgentRun, promptHash: string, { threadId,
 export type RunTrigger =
   | { kind: "manual" | "learning" }
   | { kind: "routine"; routineId: string; routineRevision: string }
-  | { kind: "scheduled"; configRevision: string; jobId: string };
+  | { kind: "scheduled"; profileGeneration: string; jobId: string };
 
 export function createRunIntent(
   projectId: string,
@@ -111,6 +112,7 @@ export function createRunIntent(
     admissionKey: `agent-run:${id}`,
     deviceId: agent.deviceId,
     triggerKind: trigger.kind,
+    ...(trigger.kind === "scheduled" ? { profileGeneration: trigger.profileGeneration } : {}),
     ...(trigger.kind === "routine" ? { routineId: trigger.routineId, routineRevision: trigger.routineRevision } : {}),
   };
 }

@@ -2,11 +2,20 @@ import { expect, test } from "bun:test";
 import type { AutomationRun, CommandContext } from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activitySubmit } from "./agent-ui";
-import { runIndex } from "./indexes";
+import {
+  agentIndex,
+  channelApprovalIndex,
+  externalWorkspaceIndex,
+  identityIndex,
+  memoryIndex,
+  runIndex,
+} from "./indexes";
+import { learningIndex } from "./learning-storage";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
-import { configureAgent } from "./profiles";
+import { configureAgent, createAgent, profileGeneration } from "./profiles";
+import { deleteAgent } from "./retention";
 import { routineFixture } from "./routine.test-fixture";
-import { routineIndex } from "./routine-indexes";
+import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { cancelScheduledWake, dispatchScheduledWake, scheduleWake } from "./scheduled-wakes";
 
 function dispatch(ctx: CommandContext, input: Parameters<typeof dispatchScheduledWake.run>[1], runId = "wake") {
@@ -52,18 +61,17 @@ test("Supervisor schedules a durable wake without starting a session", async () 
   expect(enqueued[0]).toMatchObject({
     command: dispatchScheduledWake.ref,
     notBefore: at,
-    input: { params: { ...input, configRevision: f.agent.configRevision } },
+    input: { params: { ...input, profileGeneration: profileGeneration(f.agent) } },
   });
-  await expect(dispatch(f.ctx, { ...input, configRevision: f.agent.configRevision })).rejects.toThrow("not due");
-  const updated = await configureAgent(f.ctx, {
+  await expect(dispatch(f.ctx, { ...input, profileGeneration: profileGeneration(f.agent) })).rejects.toThrow("not due");
+  await configureAgent(f.ctx, {
     agentId: f.agent.id,
     expectedRevision: f.agent.configRevision,
     name: f.agent.name,
     harness: { ...f.agent.harness, model: "different-model" },
   });
   await scheduleWake.run(f.ctx, input);
-  expect(enqueued[2]?.key).toBe(enqueued[0]?.key);
-  expect(enqueued[2]?.input?.params?.configRevision).toBe(updated.configRevision);
+  expect(enqueued[2]).toEqual(enqueued[0]);
   expect(f.inputs).toHaveLength(0);
 });
 
@@ -84,7 +92,7 @@ test("a due wake submits one Supervisor task even when the worker is retried", a
   const input = {
     agentId: f.agent.id,
     key: "next-decision",
-    configRevision: f.agent.configRevision,
+    profileGeneration: profileGeneration(f.agent),
     at: "2026-01-01T10:15:00Z",
     prompt: "Ask about exactly one pending decision.",
   };
@@ -103,7 +111,7 @@ test("turning Supervisor off before the scheduled wake prevents the task", async
     dispatch(f.ctx, {
       agentId: f.agent.id,
       key: "off",
-      configRevision: f.agent.configRevision,
+      profileGeneration: profileGeneration(f.agent),
       at: "2026-01-01T10:15:00Z",
       prompt: "Ask about the next decision.",
     }),
@@ -111,33 +119,53 @@ test("turning Supervisor off before the scheduled wake prevents the task", async
   expect(f.inputs).toHaveLength(0);
 });
 
-test("a wake scheduled for an earlier configuration cannot start under a different one", async () => {
+test("an overdue retry can recover a one-time wake on the host", async () => {
   const f = await routineFixture();
-  const prior = f.agent.configRevision;
-  await configureAgent(f.ctx, {
-    agentId: f.agent.id,
-    expectedRevision: prior,
+  const completed = { id: "wake", status: "succeeded" } as AutomationRun;
+  const at = new Date(Date.now() - 1000).toISOString();
+  f.ctx.automation.enqueue = async (input) => {
+    expect(input.notBefore).toBe(at);
+    expect(input.input?.params).toMatchObject({ at, key: "next-decision" });
+    return completed;
+  };
+  expect(
+    await scheduleWake.run(f.ctx, { agentId: f.agent.id, key: "next-decision", at, prompt: "Follow up." }),
+  ).toEqual(completed);
+  expect(f.inputs).toHaveLength(0);
+});
+
+test("a wake belonging to a deleted Supervisor cannot start under its replacement", async () => {
+  const f = await routineFixture();
+  await f.ctx.storage.records.defineIndexes([
+    agentIndex,
+    runIndex,
+    routineIndex,
+    occurrenceIndex,
+    channelApprovalIndex,
+    externalWorkspaceIndex,
+    identityIndex,
+    memoryIndex,
+    learningIndex,
+  ]);
+  const prior = profileGeneration(f.agent);
+  await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision);
+  const replacement = await createAgent(f.ctx, {
     workspaceId: f.agent.workspaceId,
     name: f.agent.name,
-    harness: { ...f.agent.harness, model: "different-model" },
+    harness: f.agent.harness,
+    identity: "New Supervisor instructions.",
   });
-  await expect(
-    scheduleWake.run(f.ctx, {
-      agentId: f.agent.id,
-      key: "next-decision",
-      at: "2026-01-01T10:15:00Z",
-      prompt: "Ask about the next decision.",
-    }),
-  ).rejects.toThrow("wake time has passed");
+  expect(replacement.id).toBe(f.agent.id);
+  expect(profileGeneration(replacement)).not.toBe(prior);
   await expect(
     dispatch(f.ctx, {
-      agentId: f.agent.id,
+      agentId: replacement.id,
       key: "next-decision",
-      configRevision: prior,
+      profileGeneration: prior,
       at: "2026-01-01T10:15:00Z",
       prompt: "Ask about the next decision.",
     }),
-  ).rejects.toThrow("Supervisor configuration changed");
+  ).rejects.toThrow("earlier Supervisor profile");
   expect(f.inputs).toHaveLength(0);
 });
 
@@ -147,7 +175,7 @@ test("Activity shows the scheduled reply as Supervisor's own turn", async () => 
   const run = await dispatch(f.ctx, {
     agentId: f.agent.id,
     key: "next-decision",
-    configRevision: f.agent.configRevision,
+    profileGeneration: profileGeneration(f.agent),
     at: "2026-01-01T10:15:00Z",
     prompt: "Check the workplan and ask about the next decision.",
   });
@@ -196,7 +224,7 @@ test("cancellation wins the race before a scheduled task reserves Supervisor", a
   const pending = dispatch(f.ctx, {
     agentId: f.agent.id,
     key: "wake",
-    configRevision: f.agent.configRevision,
+    profileGeneration: profileGeneration(f.agent),
     at: "2026-01-01T10:15:00Z",
     prompt: "Check the workplan and ask about the next decision.",
   });

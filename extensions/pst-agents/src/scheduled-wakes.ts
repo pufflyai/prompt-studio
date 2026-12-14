@@ -1,8 +1,7 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { requireEnabledAgent } from "./agent-state";
 import { wakePrompt } from "./commands";
-import { projectAgents, requireLocalProject } from "./profiles";
+import { loadAgent, profileGeneration, projectAgents, requireDevice, requireLocalProject } from "./profiles";
 import { wakeSchema } from "./run-schema";
 import { retrySavedRun, scheduledWakeRunId, wakeAgent, wakeRunId } from "./runs";
 import { runKey, saveRecords } from "./storage";
@@ -10,7 +9,9 @@ import { runKey, saveRecords } from "./storage";
 const scheduledWake = wakeSchema.pick({ agentId: true, key: true, prompt: true }).extend({
   at: z.iso.datetime({ offset: true }),
 });
-const dispatchInput = scheduledWake.extend({ configRevision: z.string().min(1) });
+const dispatchInput = scheduledWake.extend({ profileGeneration: z.string().min(1) });
+// The host keeps terminal job keys for 30 days. Older requests can no longer be replayed safely.
+const wakeRecoveryWindowMs = 30 * 24 * 60 * 60 * 1000;
 const dispatchId = "wakes.dispatch";
 const dispatchCommandId = `pstdio.agents.command.${dispatchId}`;
 
@@ -27,10 +28,10 @@ export const dispatchScheduledWake = defineCommand({
   automation: true,
   params: {
     ...settings,
-    configRevision: params.text({ required: true, label: l10n("agents.expectedRevision", "Current revision") }),
+    profileGeneration: params.text({ required: true }),
   },
   async run(ctx, input) {
-    const { agentId, at, key, prompt, configRevision } = dispatchInput.parse(input);
+    const { agentId, at, key, prompt, profileGeneration } = dispatchInput.parse(input);
     if (Date.parse(at) > Date.now()) throw new Error("This Supervisor wake is not due yet.");
     const subject = ctx.invocation.authority?.subject;
     if (subject?.kind !== "automation" || subject.commandRef !== dispatchCommandId) {
@@ -39,7 +40,7 @@ export const dispatchScheduledWake = defineCommand({
     const run = await wakeAgent(
       ctx,
       { agentId, key, prompt },
-      { kind: "scheduled", configRevision, jobId: subject.runId },
+      { kind: "scheduled", profileGeneration, jobId: subject.runId },
     );
     // The host may have accepted the task before its submission response was lost.
     const receipt = run.status === "uncertain" ? await retrySavedRun(ctx, run.id, "scheduled") : run;
@@ -65,13 +66,14 @@ export const scheduleWake = defineCommand({
     }
     const wake = scheduledWake.parse({ ...input, agentId });
     const when = new Date(wake.at);
-    if (when.getTime() <= Date.now())
-      throw new Error("The wake time has passed. Use wakes list to check earlier wakes.");
-    const { agent } = await requireEnabledAgent(ctx, wake.agentId);
+    if (when.getTime() <= Date.now() - wakeRecoveryWindowMs)
+      throw new Error("This wake time is outside the recovery window.");
+    const { agent } = await loadAgent(ctx.storage, wake.agentId);
+    await requireDevice(ctx, agent);
     const at = when.toISOString();
     return ctx.automation.enqueue({
       command: dispatchScheduledWake.ref,
-      input: { params: { ...wake, at, configRevision: agent.configRevision } },
+      input: { params: { ...wake, at, profileGeneration: profileGeneration(agent) } },
       key: await wakeRunId(wake.agentId, wake.key),
       notBefore: at,
     });

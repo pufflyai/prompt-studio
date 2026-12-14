@@ -8,7 +8,7 @@ import type {
 import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
-import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { agentRef, loadAgent, profileGeneration, requireDevice, requireExecutionWorkspace } from "./profiles";
 import { loadRoutine } from "./routine-store";
 import { isExpired, isTerminalRequest, recordExpired } from "./run-expiry";
 import {
@@ -182,9 +182,9 @@ async function routineAdmissionGuard(ctx: CommandContext, run: AgentRun) {
   return { recordId: current.record.recordId, revision: current.record.revision };
 }
 
-function requireScheduledConfiguration(expected: string, current: string) {
+function requireScheduledProfile(expected: string | undefined, current: string) {
   if (expected === current) return;
-  const error = new Error("Supervisor configuration changed. Schedule a new wake.");
+  const error = new Error("This wake belongs to an earlier Supervisor profile.");
   error.name = "SessionCreateRefused";
   throw error;
 }
@@ -202,7 +202,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     if (prior) return await saveReceipt(ctx, saved, prior);
     if (run.requestId) return runState(run);
     const receipt = await withEnabledAgent(ctx, run.agentId, async ({ agent, record }) => {
-      if (run.triggerKind === "scheduled") requireScheduledConfiguration(run.configRevision, agent.configRevision);
+      if (run.triggerKind === "scheduled") requireScheduledProfile(run.profileGeneration, profileGeneration(agent));
       const submission = {
         key,
         precondition: { recordId: record.recordId, revision: record.revision },
@@ -310,7 +310,7 @@ export async function wakeAgent(
     checkRepeatedWake(existing.run, promptHash, request);
     return admitSavedRun(ctx, existing);
   }
-  if (trigger.kind === "scheduled") requireScheduledConfiguration(trigger.configRevision, agent.configRevision);
+  if (trigger.kind === "scheduled") requireScheduledProfile(trigger.profileGeneration, profileGeneration(agent));
   await requireEnabledAgent(ctx, agent.id);
   await ensureAvailable(ctx, agent.activeRunId);
   const thread = request.threadId ? await replyThread(ctx, agent.id, agent.deviceId, request.threadId) : undefined;
