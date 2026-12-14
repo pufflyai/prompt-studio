@@ -1,3 +1,4 @@
+import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { GroupCommit } from "pstdio-sync/records";
 import type { Asset, StorageRecord, TeamExtensionPolicy } from "pstdio-sync-contracts";
 import { canonicalPublicationRecords } from "./identity-records";
@@ -98,11 +99,13 @@ export const createPublicationCatalog = (input: {
       return ordinaryPublicationAllowed(policy, id, selected.value) ? resolve(selected, records) : null;
     },
     async transportInventory() {
-      const current = await records.list();
+      // Conflicting selectors block activation, but both histories are still downloadable.
+      const current = await input.records.list();
+      const ids = current
+        .filter((record) => !record.recordId.startsWith("package:") && !record.deleted && !publicationRemoved(record))
+        .map(({ recordId }) => canonicalExtensionId(recordId));
       return {
-        ownerIds: current
-          .filter((record) => !record.recordId.startsWith("package:") && !record.deleted && !publicationRemoved(record))
-          .map(({ recordId }) => recordId),
+        ownerIds: [...new Set(ids)],
         revisions: current.map(({ recordId, revision }) => [recordId, revision]),
       };
     },

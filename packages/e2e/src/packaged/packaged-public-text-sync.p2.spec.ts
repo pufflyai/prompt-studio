@@ -98,6 +98,14 @@ for (const presentation of ["native", "installed"] as const) {
       })
       .toBe(true);
     await second.client.projects.chooseFolder(project.id, { path: secondFolder, clone: false });
+    // The local editor and its file mounts prepare independently of the project download.
+    await expect
+      .poll(async () => (await second.client.extensions.listCommands(project.id)).commands.map(({ id }) => id), {
+        timeout: 30_000,
+      })
+      .toEqual(
+        expect.arrayContaining(["paper.public-text-source.command.seed", "ink.public-text-editor.command.seed"]),
+      );
     await expect
       .poll(async () => (await second.client.account.projectSyncStatus(project.id)).state, { timeout: 30_000 })
       .toBe("synced");

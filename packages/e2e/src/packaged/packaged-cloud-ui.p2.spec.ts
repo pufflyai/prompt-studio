@@ -143,6 +143,16 @@ test("built-in Cloud settings respect early access and manage devices and projec
   await expect(status).toBeHidden();
   expect((await first.client.account.status()).login?.accountId).toBe(microsoftAccount);
   await expect(settings.getByText("Cloud sync is unavailable for this account.", { exact: true })).toBeVisible();
+  await settings.getByRole("button", { name: "Advanced", exact: true }).click();
+  await settings.getByRole("textbox", { name: "Deployment URL" }).fill("https://other.example.test");
+  const saveDeployment = settings.getByRole("button", { name: "Save", exact: true });
+  await saveDeployment.click();
+  const confirmDeployment = settings.getByRole("button", { name: "Sign out and switch deployment", exact: true });
+  await expect(confirmDeployment).toBeVisible();
+  await saveDeployment.click();
+  await expect(confirmDeployment).toBeVisible();
+  expect((await first.client.account.status()).login?.accountId).toBe(microsoftAccount);
+  await settings.getByRole("button", { name: "Advanced", exact: true }).click();
   // Device ownership is independent of Cloud sync entitlement.
   await settings.getByRole("button", { name: "Your devices", exact: true }).click();
   await expect(settings.getByRole("button", { name: "Rename", exact: true })).toHaveCount(1);

@@ -25,8 +25,7 @@ const CloudManagerSettings = ({
   const [confirmation, setConfirmation] = useState<{ current: string; target: string | null }>();
   const current = selection.activeManagerOrigin;
   const origin = draft ?? selection.deploymentOrigin ?? new URL(selection.managerOrigin).origin;
-  const submit = (target: string | null) => {
-    const confirmed = Boolean(confirmation && current === confirmation.current && confirmation.target === target);
+  const submit = (target: string | null, confirmed = false) => {
     if (current && !confirmed) return setConfirmation({ current, target });
     save(target, confirmed, () => {
       setConfirmation(undefined);
@@ -62,7 +61,7 @@ const CloudManagerSettings = ({
           </Button>
         </HStack>
         {confirmation && confirmation.current === current && (
-          <Button disabled={disabled} onClick={() => submit(confirmation.target)}>
+          <Button disabled={disabled} onClick={() => submit(confirmation.target, true)}>
             {t("cloud.switch", { defaultValue: "Sign out and switch deployment" })}
           </Button>
         )}

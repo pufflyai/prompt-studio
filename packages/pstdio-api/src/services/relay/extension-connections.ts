@@ -68,21 +68,33 @@ export const createRelayExtensionConnections = (input: {
   const ensureActive = async (config: RelayWorkbench, context: Parameters<typeof extensionOwnerContextKey>[0]) => {
     if (!isCurrent(config)) return;
     const { source, snapshot, workspace } = context;
-    const key = connectionKey(config.workbenchId, source.installedSource.extension_id);
-    const current = connections.get(key);
-    if (current) {
+    const extensionId = source.installedSource.extension_id;
+    const key = connectionKey(config.workbenchId, extensionId);
+    ensureDownload(config, extensionId);
+    const current = connections.get(key)!;
+    if (current.contextKey !== downloadOnly) {
       const files = workspace?.provider_capabilities_json?.files;
       if (workspace && (!files || files === "write")) current.resumeArtifactWatches?.();
       return;
     }
+    let replacing = false;
     const connection = await startRelayExtension({
       ...core(config),
       deps,
       source,
       snapshot,
       contextKey: extensionOwnerContextKey(context),
+      // Keep the reader during preparation, then drain it before the writer starts.
+      // Its map entry reserves this slot against concurrent download refreshes.
+      beforeStart: async () => {
+        replacing = true;
+        current.close();
+        await current.done;
+        if (!isCurrent(config)) throw new Error("Project connection changed during setup");
+      },
     }).catch((error: unknown) => {
-      if (isCurrent(config)) ensureDownload(config, source.installedSource.extension_id);
+      if (replacing && connections.get(key) === current) connections.delete(key);
+      if (isCurrent(config)) ensureDownload(config, extensionId);
       throw error;
     });
     if (isCurrent(config)) connections.set(key, connection);
@@ -96,7 +108,8 @@ export const createRelayExtensionConnections = (input: {
     const obsolete = [...connections].filter(
       ([, connection]) =>
         connection.owner.workbenchId === workbenchId &&
-        connection.contextKey !== desired.get(connection.owner.extensionId),
+        connection.contextKey !== desired.get(connection.owner.extensionId) &&
+        (connection.contextKey !== downloadOnly || !desired.has(connection.owner.extensionId)),
     );
     await Promise.all(obsolete.map(([key, connection]) => stop(key, connection)));
   };

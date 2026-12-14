@@ -7,6 +7,7 @@ import { documentPeer } from "../../features/extensions/publication/document-pee
 import { createTestExtensionSource } from "../../features/extensions/test-utils/create-test-extension-source";
 import { initializeProjectWorkspace } from "../../features/projects/project-folder";
 import { createTestApp } from "../../test-utils/create-test-app";
+import * as coreRecords from "./core-records";
 import * as extensionOwner from "./extension-owner";
 import { startRelayRuntime } from "./runtime";
 
@@ -22,9 +23,14 @@ test("a blocked extension start does not hold up another extension's Cloud saves
   let updating: Promise<void> | undefined;
   const startExtension = extensionOwner.startRelayExtension;
   let start: ReturnType<typeof spyOn<typeof extensionOwner, "startRelayExtension">> | undefined;
+  const startReader = coreRecords.startCoreRecordSync;
+  const readers = spyOn(coreRecords, "startCoreRecordSync");
+  const liveReaders = new Set<string>();
   let blocked = false;
   try {
     const project = await app.deps.projectService.create({ name: "Independent downloads" });
+    // This fixture has a complete owner list. Avoid downloading the whole legacy catalog.
+    await app.deps.projectInfoService.write(project.id, { name: project.name, dataOwnerInventoryComplete: true });
     const stalled = await app.deps.projectService.create({ name: "Blocked catalog" });
     await app.deps.projectInfoService.write(stalled.id, { name: stalled.name, dataOwnerInventoryComplete: true });
     const folder = join(root, "checkout");
@@ -74,6 +80,18 @@ test("a blocked extension start does not hold up another extension's Cloud saves
       const current = await getCatalog(...args);
       return { ...current, enabledSources: [...current.enabledSources].reverse() };
     };
+    readers.mockImplementation((input) => {
+      const reader = startReader(input);
+      if (input.ownerId !== slow) return reader;
+      liveReaders.add(slow);
+      return {
+        ...reader,
+        close: () => {
+          liveReaders.delete(slow);
+          reader.close();
+        },
+      };
+    });
     runtime = await startRelayRuntime({ deps: app.deps });
     start = spyOn(extensionOwner, "startRelayExtension").mockImplementation(async (input) => {
       // Delay one identified owner at its entry, before its folder preparation.
@@ -106,23 +124,35 @@ test("a blocked extension start does not hold up another extension's Cloud saves
     ]);
     await Promise.race([folderRequested.promise, Bun.sleep(2000)]);
     expect(blocked).toBe(true);
+    expect(liveReaders.has(slow)).toBe(true);
+    await runtime.retry(project.id);
+    expect(liveReaders.has(slow)).toBe(true);
     const end = Date.now() + 3000;
     while ((await records.outcome("independent"))?.state !== "synced" && Date.now() < end) await Bun.sleep(10);
     expect((await records.outcome("independent"))?.state).toBe("synced");
     expect(blocked).toBe(true);
     // Download-only recovery cannot certify uploads from an enabled but unavailable tool.
     const deadline = Date.now() + 3000;
-    while (!(await runtime.status(stalled.id)).offlineReady && Date.now() < deadline) await Bun.sleep(20);
-    const status = await runtime.status(stalled.id);
+    let status = await runtime.status(stalled.id);
+    // The local copy can be ready just before the last owner finishes its initial pass.
+    while ((!status.offlineReady || status.state === "first-download-incomplete") && Date.now() < deadline) {
+      await Bun.sleep(20);
+      status = await runtime.status(stalled.id);
+    }
     expect({
       offlineReady: status.offlineReady,
       state: status.state,
       incomplete: status.sources?.filter((source) => !source.downloaded).map((source) => [source.id, source.error]),
     }).toEqual({ offlineReady: true, state: "waiting-to-sync", incomplete: [] });
+    releaseFolder.resolve();
+    const activated = Date.now() + 2000;
+    while (liveReaders.has(slow) && Date.now() < activated) await Bun.sleep(10);
+    expect(liveReaders.has(slow)).toBe(false);
   } finally {
     releaseCatalog.resolve();
     releaseFolder.resolve();
     start?.mockRestore();
+    readers.mockRestore();
     await updating;
     await runtime?.close();
     await app.close();

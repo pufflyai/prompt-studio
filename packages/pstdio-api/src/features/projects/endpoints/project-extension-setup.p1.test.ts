@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { installDefaultExtensions, syncInstalledExtensionsForProject } from "../../extensions/default-extensions";
-import { provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
+import { publishedOwner } from "../../extensions/publication/catalog";
+import { inProjectWorkspaceQueue, provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
 import { retryProjectExtensions, setupProjectExtensions } from "../project-extension-setup";
 import { initializeProjectWorkspace } from "../project-folder";
 
@@ -48,6 +49,31 @@ const extension = async (name: string, broken = false) => {
   );
   return { source, installName: name, skipInstall: true };
 };
+
+test("a recovered folder preserves a disabled published tool that also ships by default", async () => {
+  const { deps } = handle;
+  const { id } = await deps.projectService.create({ name: "Published choice" });
+  await deps.workspaceService.ensureDefault({ project_id: id, name: "Project folder" });
+  const fixture = await extension("shared-fixture");
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([fixture]);
+  const { records } = await deps.extensionStorageService.open({ owner: publishedOwner(id) });
+  await records.commit({
+    operationId: "published-disabled",
+    edits: [{ recordId: "example.shared-fixture", replace: { revision: "a".repeat(64), enabled: false } }],
+  });
+  const path = join(root, "folder");
+  await mkdir(path);
+  await initializeProjectWorkspace(deps, id, { provider_id: "pstdio.root", params: { path } }, undefined, {
+    backgroundTools: true,
+  });
+  await inProjectWorkspaceQueue(deps, id, async () => {});
+  const instances = await deps.extensionService.listProjectExtensionInstances(id);
+  expect(
+    instances.find(({ installedSource }) => installedSource.extension_id === "example.shared-fixture")?.instance
+      .enabled,
+  ).toBe(false);
+  expect((await deps.workspaceService.getDefault(id))?.provider_params_json.toolSetupError).toBeUndefined();
+});
 
 const open = (initial_workspace: { provider_id: string; params: Record<string, unknown> }) =>
   handle.app.request("/v1/projects", {
