@@ -391,7 +391,6 @@
   "mode": "모드",
   "goToDestination": "{{name}}(으)로 이동",
   "runtime": "런타임",
-  "experimental": "실험 기능",
   "projectFolder": "프로젝트 폴더",
   "template": "템플릿",
   "templates": "템플릿",

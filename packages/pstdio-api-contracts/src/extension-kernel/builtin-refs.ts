@@ -1,3 +1,4 @@
+import type { FeatureFlags } from "../settings";
 import { commandRef } from "./refs";
 import { dockedWorkbenchRegions, type ResourceKindDefinition } from "./types/composition";
 import type { ContributionKind } from "./types/contribution-identity";
@@ -160,6 +161,14 @@ export const workbenchCommands = {
   revealWorkspaceEntry: commandRef<{ path: string }, void>({
     extensionId: "pstdio",
     id: "workbench.workspace.revealEntry",
+  }),
+  readFeatureFlags: commandRef<{ includePending?: boolean }, FeatureFlags>({
+    extensionId: "pstdio",
+    id: "workbench.featureFlags.read",
+  }),
+  updateFeatureFlags: commandRef<Partial<FeatureFlags>, FeatureFlags>({
+    extensionId: "pstdio",
+    id: "workbench.featureFlags.update",
   }),
   recentResources: commandRef<
     Record<string, never>,

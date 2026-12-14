@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import * as worktrees from "pstdio-wt";
 import { namedSourceRef } from "../features/extensions/install-extension-source";
 import { createExtensionUpgradeService, type ExtensionUpgradeServiceDeps } from "./extension-upgrade-service";
 
@@ -15,6 +16,14 @@ const source = (name: string, commit: string) => ({
 });
 const canvas = source("canvas", ref);
 const instance = { id: "instance", scope_id: "project", enabled: true };
+
+// Exercise the release resolver even when the runner cannot launch system Git.
+let restoreGit: () => void;
+beforeEach(() => {
+  const git = spyOn(worktrees, "isGitAvailable").mockResolvedValue(true);
+  restoreGit = () => git.mockRestore();
+});
+afterEach(() => restoreGit());
 
 const createService = (overrides: Partial<ExtensionUpgradeServiceDeps> = {}) =>
   createExtensionUpgradeService({

@@ -391,7 +391,6 @@
   "mode": "modo",
   "goToDestination": "Ir a {{name}}",
   "runtime": "Entorno de ejecución",
-  "experimental": "Experimental",
   "projectFolder": "Carpeta del proyecto",
   "template": "Plantilla",
   "templates": "Plantillas",

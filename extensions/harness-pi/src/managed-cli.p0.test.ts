@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { piBunCommand, readManagedPiVersion, resolvePiCommand } from "./cli";
@@ -34,6 +34,53 @@ test("Windows Pi npm shims use their existing script with Bun", () => {
     }).command.at(-1),
   ).toBe(entry);
 });
+
+test("a compiled host starts the bundled Pi when there is no Pi on PATH", () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-compiled-"));
+  try {
+    mkdirSync(join(root, "src"));
+    for (const file of ["cli.ts", "managed-preload.ts"]) {
+      copyFileSync(new URL(file, import.meta.url), join(root, "src", file));
+    }
+
+    const packageRoot = join(root, "node_modules/@earendil-works/pi-coding-agent");
+    mkdirSync(join(packageRoot, "dist"), { recursive: true });
+    writeFileSync(
+      join(packageRoot, "package.json"),
+      JSON.stringify({
+        name: "@earendil-works/pi-coding-agent",
+        version: "0.79.10",
+        bin: { pi: "dist/cli.js" },
+        exports: { ".": { import: "./dist/index.js" } },
+      }),
+    );
+    writeFileSync(join(packageRoot, "dist/index.js"), "export {};");
+    writeFileSync(join(packageRoot, "dist/cli.js"), 'console.log("0.79.10");');
+
+    const launcher = join(root, "launcher.ts");
+    const probe = join(root, "probe.ts");
+    const executable = join(root, process.platform === "win32" ? "compiled.exe" : "compiled");
+    writeFileSync(launcher, "await import(process.argv[2]!);");
+    writeFileSync(
+      probe,
+      `
+      import { readManagedPiVersion, resolvePiCommand } from "./src/cli.ts";
+      const { command, env } = resolvePiCommand({ which: () => null });
+      const child = Bun.spawnSync(command, { env: { ...process.env, ...env } });
+      if (child.exitCode !== 0) throw new Error(child.stderr.toString());
+      console.log(JSON.stringify({ version: readManagedPiVersion(command, env), output: child.stdout.toString().trim() }));
+      `,
+    );
+
+    const build = Bun.spawnSync([process.execPath, "build", "--compile", launcher, "--outfile", executable]);
+    expect(build.exitCode, build.stderr.toString()).toBe(0);
+    const run = Bun.spawnSync([executable, probe]);
+    expect(run.exitCode, run.stderr.toString()).toBe(0);
+    expect(JSON.parse(run.stdout.toString())).toEqual({ version: "0.79.10", output: "0.79.10" });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 15_000);
 
 const managedBundle = () => {
   const root = mkdtempSync(join(tmpdir(), "pi-metadata-"));

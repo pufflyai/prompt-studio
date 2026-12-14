@@ -1,4 +1,5 @@
-import { expect, type FrameLocator, type Page, test } from "@playwright/test";
+import { expect, type FrameLocator, type Page } from "@playwright/test";
+import { managedTest, test } from "./helpers/team-feature";
 import { teamSettingsFixture } from "./helpers/team-settings-fixture";
 
 const teamAction = async (frame: FrameLocator, name: string) => {
@@ -17,6 +18,22 @@ const cloudSurface = async (page: Page) => {
   await expect.poll(async () => (await native.count()) + (await frame.count())).toBeGreaterThan(0);
   return (await native.count()) ? page : page.frameLocator('iframe[title="Cloud settings"]');
 };
+
+test("turning off Teams closes the open administration view and keeps Cloud available", async ({ page, request }) => {
+  const fixture = await teamSettingsFixture(page, request);
+  await fixture.open("Teams");
+  const frame = page.locator('iframe[title="Teams"]');
+  await expect(frame).toBeVisible();
+  expect((await request.patch("/v1/settings", { data: { teams_enabled: false } })).ok()).toBe(true);
+  await expect(frame).toHaveCount(0);
+  await page.getByRole("option", { name: "Settings", exact: true }).click();
+  const navigation = page.getByRole("region", { name: "Settings navigation" });
+  await expect(navigation.getByRole("option", { name: "Cloud settings", exact: true })).toBeVisible();
+  const teams = navigation.getByRole("option", { name: "Teams", exact: true });
+  await expect(teams).toHaveCount(0);
+  expect((await request.patch("/v1/settings", { data: { teams_enabled: true } })).ok()).toBe(true);
+  await expect(teams).toBeVisible();
+});
 
 test("Team settings creates and selects a team from its header menu", async ({ page, request }) => {
   const fixture = await teamSettingsFixture(page, request, { hasTeam: false });
@@ -75,98 +92,98 @@ test("an owner invites with a desktop code and removes a member from the same Te
   expect(fixture.writes.map(({ op }) => op)).toEqual(["inviteCode", "removeMember"]);
 });
 
-test("managed settings selects a verified source instance and releases its current policy selection", async ({
-  page,
-  request,
-}) => {
-  // Critical: the owner writes the current project instance and a selection fence through the public bridge.
-  const fixture = await teamSettingsFixture(page, request);
-  const settings = await fixture.open("Managed extensions");
-  const checkbox = settings.getByRole("checkbox", { name: "Manage Prompt Studio Cloud", exact: true });
-  await expect(checkbox).toBeEnabled();
-  await checkbox.press("Space");
-  await expect(checkbox).toBeChecked();
-  expect(fixture.writes[0]).toMatchObject({
-    op: "manageExtension",
-    accountId: fixture.team.accountId,
-    projectId: fixture.projectId,
-    expectedSelection: null,
-  });
-  const installed = await request.get(`/v1/projects/${fixture.projectId}/extensions`);
-  expect(installed.ok()).toBe(true);
-  const extensions: { extensionId: string; version?: string }[] = (await installed.json()).extensions;
-  const version = extensions.find(({ extensionId }) => extensionId === "pstdio.cloud")?.version;
-  expect(version).toBeTruthy();
-  await settings
-    .getByRole("row")
-    .filter({ hasText: "Prompt Studio Cloud" })
-    .getByRole("button", { name: "Row actions", exact: true })
-    .click();
-  await expect(
-    settings.getByRole("menuitem", { name: `Use version ${version} from this project`, exact: true }),
-  ).toBeVisible();
-  await settings
-    .getByRole("menuitem", { name: `Use version ${version} from this project`, exact: true })
-    .press("Escape");
-  await checkbox.press("Space");
-  await expect(checkbox).not.toBeChecked();
-  expect(fixture.writes[1]).toEqual({
-    op: "unmanageExtension",
-    accountId: fixture.team.accountId,
-    extensionId: "pstdio.cloud",
-    expectedSelection: "managed-selection",
-  });
-});
+managedTest(
+  "managed settings selects a verified source instance and releases its current policy selection",
+  async ({ page, request }) => {
+    // Critical: the owner writes the current project instance and a selection fence through the public bridge.
+    const fixture = await teamSettingsFixture(page, request);
+    const settings = await fixture.open("Managed extensions");
+    const checkbox = settings.getByRole("checkbox", { name: "Manage Prompt Studio Cloud", exact: true });
+    await expect(checkbox).toBeEnabled();
+    await checkbox.press("Space");
+    await expect(checkbox).toBeChecked();
+    expect(fixture.writes[0]).toMatchObject({
+      op: "manageExtension",
+      accountId: fixture.team.accountId,
+      projectId: fixture.projectId,
+      expectedSelection: null,
+    });
+    const installed = await request.get(`/v1/projects/${fixture.projectId}/extensions`);
+    expect(installed.ok()).toBe(true);
+    const extensions: { extensionId: string; version?: string }[] = (await installed.json()).extensions;
+    const version = extensions.find(({ extensionId }) => extensionId === "pstdio.cloud")?.version;
+    expect(version).toBeTruthy();
+    await settings
+      .getByRole("row")
+      .filter({ hasText: "Prompt Studio Cloud" })
+      .getByRole("button", { name: "Row actions", exact: true })
+      .click();
+    await expect(
+      settings.getByRole("menuitem", { name: `Use version ${version} from this project`, exact: true }),
+    ).toBeVisible();
+    await settings
+      .getByRole("menuitem", { name: `Use version ${version} from this project`, exact: true })
+      .press("Escape");
+    await checkbox.press("Space");
+    await expect(checkbox).not.toBeChecked();
+    expect(fixture.writes[1]).toEqual({
+      op: "unmanageExtension",
+      accountId: fixture.team.accountId,
+      extensionId: "pstdio.cloud",
+      expectedSelection: "managed-selection",
+    });
+  },
+);
 
-test("members see managed policy read-only and retain project access and ownership handover controls", async ({
-  page,
-  request,
-}) => {
-  // Critical: owner-only team policy must not suppress full ordinary project-member capabilities.
-  const fixture = await teamSettingsFixture(page, request, {
-    role: "member",
-    required: true,
-    ownership: { id: "ownership-offer", ownerUserId: "alex", recipientUserId: "riley" },
-  });
-  const managed = await fixture.open("Managed extensions");
-  const checkbox = managed.getByRole("checkbox", { name: "Manage Prompt Studio Cloud", exact: true });
-  await expect(checkbox).toBeChecked();
-  await expect(checkbox).toBeDisabled();
-  const team = await fixture.open("Teams");
-  await expect(team.getByRole("button", { name: "Invite members", exact: true })).toHaveCount(0);
-  await expect(team.getByRole("button", { name: "Remove Alex Morgan", exact: true })).toHaveCount(0);
-  const cloud = await fixture.open("Teams");
-  await cloud.getByRole("tab", { name: "Projects", exact: true }).click();
-  await cloud.getByRole("button", { name: "Manage members for Team settings journey", exact: true }).click();
-  await projectMember(cloud, "Alex Morgan").click();
-  await cloud
-    .getByRole("dialog", { name: /^Revoke access for/ })
-    .getByRole("button", { name: "Revoke access", exact: true })
-    .click();
-  await expect(projectMember(cloud, "Alex Morgan")).toContainText("No access");
-  await page
-    .getByRole("region", { name: "Settings navigation" })
-    .getByRole("option", { name: "Cloud settings", exact: true })
-    .click();
-  await expect((await cloudSurface(page)).getByRole("button", { name: "Make local", exact: true })).toBeEnabled();
-  expect(fixture.writes[0]).toEqual({
-    op: "setProjectAccess",
-    accountId: fixture.team.accountId,
-    workbenchId: fixture.projectId,
-    userId: "alex",
-    granted: false,
-  });
-  await fixture.open("Teams");
-  await teamAction(team, "Team actions");
-  await team.getByRole("button", { name: "Accept ownership", exact: true }).click();
-  await expect(team.getByRole("button", { name: "Invite members", exact: true })).toBeVisible();
-  expect(fixture.writes[1]).toEqual({
-    op: "answerOwnership",
-    accountId: fixture.team.accountId,
-    offerId: "ownership-offer",
-    decision: "accept",
-  });
-});
+managedTest(
+  "members see managed policy read-only and retain project access and ownership handover controls",
+  async ({ page, request }) => {
+    // Critical: owner-only team policy must not suppress full ordinary project-member capabilities.
+    const fixture = await teamSettingsFixture(page, request, {
+      role: "member",
+      required: true,
+      ownership: { id: "ownership-offer", ownerUserId: "alex", recipientUserId: "riley" },
+    });
+    const managed = await fixture.open("Managed extensions");
+    const checkbox = managed.getByRole("checkbox", { name: "Manage Prompt Studio Cloud", exact: true });
+    await expect(checkbox).toBeChecked();
+    await expect(checkbox).toBeDisabled();
+    const team = await fixture.open("Teams");
+    await expect(team.getByRole("button", { name: "Invite members", exact: true })).toHaveCount(0);
+    await expect(team.getByRole("button", { name: "Remove Alex Morgan", exact: true })).toHaveCount(0);
+    const cloud = await fixture.open("Teams");
+    await cloud.getByRole("tab", { name: "Projects", exact: true }).click();
+    await cloud.getByRole("button", { name: "Manage members for Team settings journey", exact: true }).click();
+    await projectMember(cloud, "Alex Morgan").click();
+    await cloud
+      .getByRole("dialog", { name: /^Revoke access for/ })
+      .getByRole("button", { name: "Revoke access", exact: true })
+      .click();
+    await expect(projectMember(cloud, "Alex Morgan")).toContainText("No access");
+    await page
+      .getByRole("region", { name: "Settings navigation" })
+      .getByRole("option", { name: "Cloud settings", exact: true })
+      .click();
+    await expect((await cloudSurface(page)).getByRole("button", { name: "Make local", exact: true })).toBeEnabled();
+    expect(fixture.writes[0]).toEqual({
+      op: "setProjectAccess",
+      accountId: fixture.team.accountId,
+      workbenchId: fixture.projectId,
+      userId: "alex",
+      granted: false,
+    });
+    await fixture.open("Teams");
+    await teamAction(team, "Team actions");
+    await team.getByRole("button", { name: "Accept ownership", exact: true }).click();
+    await expect(team.getByRole("button", { name: "Invite members", exact: true })).toBeVisible();
+    expect(fixture.writes[1]).toEqual({
+      op: "answerOwnership",
+      accountId: fixture.team.accountId,
+      offerId: "ownership-offer",
+      decision: "accept",
+    });
+  },
+);
 
 for (const role of ["owner", "member"] as const) {
   test(`a team ${role} can manage project access while relay is disabled`, async ({ page, request }) => {
@@ -282,7 +299,7 @@ test("editing an invite code while inspection is pending cannot approve a differ
   }
 });
 
-test("Cloud groups settings and a team's members, extensions and projects", async ({ page, request }) => {
+managedTest("Cloud groups settings and a team's members, extensions and projects", async ({ page, request }) => {
   // Critical: team project access and policy must remain reachable through the consolidated Teams entry.
   const fixture = await teamSettingsFixture(page, request);
   const navigation = page.getByRole("region", { name: "Settings navigation" });

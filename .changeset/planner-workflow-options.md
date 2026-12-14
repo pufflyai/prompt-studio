@@ -1,5 +1,4 @@
 ---
-"planner": patch
 "pstdio": patch
 "@pstdio/ui": patch
 ---

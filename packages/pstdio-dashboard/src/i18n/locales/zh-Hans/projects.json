@@ -222,7 +222,7 @@
       "noMatches": "没有与搜索匹配的扩展。",
       "clearSearch": "清除搜索",
       "management": {
-        "required": "团队所有者要求安装此扩展。可在“设置 → 受管理的扩展”中管理要求。",
+        "required": "团队所有者要求安装此扩展。",
         "source": "团队项目需要此来源。更新和移除由项目所有者管理。",
         "unavailable": "请连接 Cloud 以验证扩展管理设置。"
       }

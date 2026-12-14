@@ -3,8 +3,39 @@ import type { KeyboardEvent, PointerEvent } from "react";
 import { act, create as createRenderer, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, floatingSidePanelPreferences } from "../../model";
 import { sidePanelBubblePreferences } from "../../model/controllers/side-panel/side-panel-bubble";
+import { workbenchText } from "../../model/shared/localization";
 import { useFloatingPanelGesture } from "./use-floating-panel-gesture";
 import { useSidePanelPosition } from "./use-side-panel-position";
+
+test("the alignment menu offers distinct directions and selects the center", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const workbench = createWorkbench();
+  let position!: ReturnType<typeof useSidePanelPosition>;
+  let renderer: ReactTestRenderer | undefined;
+  const Capture = () => {
+    position = useSidePanelPosition(workbench);
+    return null;
+  };
+  try {
+    await act(async () => {
+      renderer = createRenderer(<Capture />);
+    });
+    expect(position.actions.map((action) => action.label)).toEqual(
+      ["statusAlignLeft", "statusAlignCenter", "statusAlignRight"].map((key) => workbenchText(key)),
+    );
+    await act(async () => {
+      await position.actions.find((action) => action.label === workbenchText("statusAlignCenter"))!.onClick();
+    });
+    expect(workbench.preferences.getValue(sidePanelBubblePreferences.alignment)).toBe("center");
+    expect(position.actions.filter((action) => action.isSelected).map((action) => action.key)).toEqual(["center"]);
+  } finally {
+    await act(async () => renderer?.unmount());
+    await workbench.dispose();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
 
 for (const action of ["move", "resize", "align"] as const) {
   test(`keyboard ${action} cannot save a frame during a cancelled pointer gesture`, async () => {
