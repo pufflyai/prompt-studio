@@ -308,7 +308,11 @@ export const runsRetry = defineCommand({
   id: "runs.retry",
   title: l10n("agents.runsRetry", "Retry the saved task"),
   params: { runId },
-  run: (ctx, input) => retrySavedRun(ctx, input.runId, "manual", "scheduled"),
+  async run(ctx, input) {
+    const run = await retrySavedRun(ctx, input.runId, "manual", "scheduled");
+    await changed(ctx, run.agentId).catch(() => undefined);
+    return run;
+  },
 });
 
 export const commands = [

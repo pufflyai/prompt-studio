@@ -193,6 +193,8 @@ export const scheduleWake = defineCommand({
       agent,
       wake.prompt,
     );
+    const outcome = await savedWakeOutcome(ctx, wakeId);
+    if (outcome?.status === "succeeded") return { wakeId, ...outcome };
     const { wake: saved } = await readScheduledWake(ctx.storage, wakeId);
     return enqueueWake(ctx, wakeId, at, saved?.reservation?.attempt ?? 1);
   },

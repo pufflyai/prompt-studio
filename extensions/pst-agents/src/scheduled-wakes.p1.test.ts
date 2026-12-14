@@ -2,7 +2,7 @@ import { expect, setSystemTime, test } from "bun:test";
 import type { AutomationRun, CommandContext } from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit } from "./agent-ui";
-import { runsReconcile } from "./commands";
+import { runsReconcile, runsRetry } from "./commands";
 import { editorViews } from "./editors";
 import { runsStop } from "./history-commands";
 import {
@@ -118,7 +118,7 @@ test("scheduling a wake preserves the original time, task and profile without st
   const before = await loadAgent(f.ctx.storage, f.agent.id);
   const at = new Date(Date.now() + 60_000).toISOString();
   const input = { ...f.task, at };
-  const wake = await scheduleWake.run(f.ctx, input);
+  const wake = await scheduleFixtureWake(f.ctx, input);
   expect(wake).toMatchObject({ id: "job-1", status: "queued", notBefore: at });
   expect(await scheduleWake.run(f.ctx, input)).toEqual(wake);
   await expect(scheduleWake.run(f.ctx, f.task)).rejects.toThrow("original time and task");
@@ -137,6 +137,12 @@ test("scheduling a wake preserves the original time, task and profile without st
   expect(await scheduleWake.run(f.ctx, input)).toEqual(wake);
   expect(f.inputs).toHaveLength(0);
 });
+
+async function scheduleFixtureWake(ctx: CommandContext, input: Parameters<typeof scheduleWake.run>[1]) {
+  const wake = await scheduleWake.run(ctx, input);
+  if (!("id" in wake)) throw new Error("Expected a host automation job.");
+  return wake;
+}
 
 function enqueuedWakeParams(enqueued: Awaited<ReturnType<typeof fixture>>["enqueued"]) {
   return enqueued.map(({ input }) => input?.params);
@@ -166,7 +172,7 @@ test("choosing a Supervisor is explicit when the project has more than one profi
   const f = await fixture();
   const other = await seedLegacyAgent(f.ctx, f.agent, { id: "legacy", name: "Legacy", identity: "Keep it short." });
   await expect(scheduleWake.run(f.ctx, f.task)).rejects.toThrow("Provide --agent-id");
-  const wake = await scheduleWake.run(f.ctx, { ...f.task, agentId: other.id });
+  const wake = await scheduleFixtureWake(f.ctx, { ...f.task, agentId: other.id });
   expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([{ wakeId: wake.wakeId, agentId: other.id }]);
 });
 
@@ -178,10 +184,10 @@ test("only the assigned device can list or cancel a Supervisor wake", async () =
     identity: "Keep it short.",
     deviceId: "other-device",
   });
-  const own = await scheduleWake.run(f.ctx, { ...f.task, agentId: f.agent.id });
+  const own = await scheduleFixtureWake(f.ctx, { ...f.task, agentId: f.agent.id });
   const getCapacity = f.ctx.workspaces.getCapacity;
   f.ctx.workspaces.getCapacity = async () => ({ ...(await getCapacity()), deviceId: "other-device" });
-  const remote = await scheduleWake.run(f.ctx, { ...f.task, agentId: other.id });
+  const remote = await scheduleFixtureWake(f.ctx, { ...f.task, agentId: other.id });
   f.ctx.workspaces.getCapacity = getCapacity;
   expect((await listScheduledWakes.run(f.ctx, {})).items.map(({ wakeId }) => wakeId)).toEqual([own.wakeId]);
   await expect(cancelScheduledWake.run(f.ctx, { wakeId: remote.wakeId })).rejects.toThrow(
@@ -193,7 +199,7 @@ test("only the assigned device can list or cancel a Supervisor wake", async () =
 test("a due wake submits one Supervisor task even when dispatch is retried", async () => {
   const f = await fixture();
   const prompt = "é".repeat(32_767);
-  const wake = await scheduleWake.run(f.ctx, { ...f.task, prompt });
+  const wake = await scheduleFixtureWake(f.ctx, { ...f.task, prompt });
   expect(enqueuedWakeParams(f.enqueued)).toEqual([{ wakeId: wake.wakeId }]);
   f.loseResponse();
   const first = await dispatch(f.ctx, wake.wakeId);
@@ -225,7 +231,7 @@ test("an interrupted scheduling request can recover its saved task by wake ID", 
 
 test("listing keeps other wake IDs when a host job lookup fails", async () => {
   const f = await fixture();
-  const first = await scheduleWake.run(f.ctx, f.task);
+  const first = await scheduleFixtureWake(f.ctx, f.task);
   const get = f.ctx.automation.get;
   f.ctx.automation.get = async (id) => {
     if (id === first.id) throw new Error("Automation lookup unavailable");
@@ -283,7 +289,7 @@ test("retry reuses an unconfirmed host job that is still queued after 30 days", 
 
 test("retry re-arms a known queued host job without creating a second job", async () => {
   const f = await fixture();
-  const wake = await scheduleWake.run(f.ctx, f.task);
+  const wake = await scheduleFixtureWake(f.ctx, f.task);
   const enqueue = f.ctx.automation.enqueue;
   const keys: string[] = [];
   f.ctx.automation.enqueue = async (input) => {
@@ -300,7 +306,7 @@ test("retry re-arms a known queued host job without creating a second job", asyn
 
 test("a failed retry keeps the previous automation visible and a later retry recovers", async () => {
   const f = await fixture();
-  const first = await scheduleWake.run(f.ctx, f.task);
+  const first = await scheduleFixtureWake(f.ctx, f.task);
   f.jobs.get(first.id)!.status = "failed";
   f.loseEnqueue();
   await expect(retryScheduledWake.run(f.ctx, { wakeId: first.wakeId })).rejects.toThrow("Automation response lost");
@@ -552,6 +558,35 @@ test("stopping a scheduled run redirects to the current session without cancelli
   expect(stopped).toEqual([]);
 });
 
+test("retrying a saved wake through Activity publishes the final refusal", async () => {
+  const f = await fixture();
+  f.ctx.workspaces.create = async () => {
+    throw new Error("Workspace transport unavailable");
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("no confirmed request");
+  const state = await showAgentState(f.ctx, f.agent.id);
+  await setAgentEnabled(f.ctx, f.agent.id, false, state.revision);
+  const activityUpdates: string[] = [];
+  f.ctx.events.emit = async () => {
+    activityUpdates.push((await readRun(f.ctx.storage, wakeId)).status);
+    return { delivered: 1 };
+  };
+  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  if (editor?.kind !== "controls" || !editor.onApply) throw new Error("Task reconciliation view is missing");
+  f.ctx.commands.execute = async (command, input) => {
+    if (command.id !== runsRetry.id) throw new Error("Unexpected command");
+    return { ok: true, status: "success", value: (await runsRetry.run(f.ctx, input.params as never)) as never };
+  };
+  await expect(
+    editor.onApply(f.ctx, {
+      renderer: { rendererId: "run-reconciliation", resource: { type: runKind, id: wakeId } },
+      values: { decision: "retry" },
+    }),
+  ).rejects.toThrow("Turn Supervisor On");
+  expect(activityUpdates).toEqual(["refused"]);
+});
+
 test("an unconfirmed submission can be dismissed after the host never received it", async () => {
   const f = await fixture();
   const submit = f.ctx.sessions.submissions.submit;
@@ -757,7 +792,7 @@ test("deleting the wake workspace still allows dismissing an unconfirmed submiss
   };
   expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({ status: "abandoned" });
   f.ctx.sessions.submissions.submit = submit;
-  const next = await scheduleWake.run(f.ctx, { ...f.task, key: "another-topic" });
+  const next = await scheduleFixtureWake(f.ctx, { ...f.task, key: "another-topic" });
   expect(await dispatch(f.ctx, next.wakeId)).toMatchObject({ status: "submitted" });
 });
 
@@ -952,7 +987,7 @@ test("cancellation also closes an attempt saved after reading the wake", async (
 test("a wake belonging to a deleted Supervisor cannot start under its replacement", async () => {
   const f = await fixture();
   const prior = profileGeneration(f.agent);
-  const original = await scheduleWake.run(f.ctx, f.task);
+  const original = await scheduleFixtureWake(f.ctx, f.task);
   await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision);
   expect(f.jobs.get(original.id)?.status).toBe("cancelled");
   const replacement = await createAgent(f.ctx, {
@@ -973,7 +1008,7 @@ test("a wake belonging to a deleted Supervisor cannot start under its replacemen
 
 test("listing and retry keep a saved request ID when its receipt cannot be refreshed", async () => {
   const f = await fixture();
-  const wake = await scheduleWake.run(f.ctx, f.task);
+  const wake = await scheduleFixtureWake(f.ctx, f.task);
   await dispatch(f.ctx, wake.wakeId);
   f.jobs.get(wake.id)!.status = "failed";
   f.ctx.sessions.submissions.get = async () => {
@@ -997,7 +1032,7 @@ test("listing and retry keep a saved request ID when its receipt cannot be refre
 
 test("Activity shows a scheduled reply and its accepted request survives loss of the host job", async () => {
   const f = await fixture();
-  const wake = await scheduleWake.run(f.ctx, f.task);
+  const wake = await scheduleFixtureWake(f.ctx, f.task);
   const result = await dispatch(f.ctx, wake.wakeId);
   expect(result).toHaveProperty("id", wake.wakeId);
   const run = await readRun(f.ctx.storage, wake.wakeId);
@@ -1006,6 +1041,8 @@ test("Activity shows a scheduled reply and its accepted request survives loss of
   const expected = { wakeId: run.id, requestId: run.requestId, status: "succeeded" };
   expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([expected]);
   expect(await retryScheduledWake.run(f.ctx, { wakeId: run.id })).toMatchObject(expected);
+  expect(await scheduleWake.run(f.ctx, f.task)).toMatchObject(expected);
+  expect(f.enqueued).toHaveLength(1);
   const reply = "**Which release should I prepare?**";
   const receipt = f.receipts.get(run.admissionKey!)!;
   receipt.status = "completed";
