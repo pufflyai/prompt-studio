@@ -11,7 +11,7 @@ import {
   requireProfileGeneration,
 } from "./profiles";
 import { isTerminalRequest } from "./run-expiry";
-import { unconfirmedScheduledAdmission } from "./run-owner";
+import { requireAdmissionOwner, unconfirmedScheduledAdmission } from "./run-owner";
 import { type AgentRun, wakeSchema } from "./run-schema";
 import { hash, loadRun, refreshRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
 import {
@@ -199,7 +199,10 @@ async function recoverWakeDispatch(ctx: CommandContext, wakeId: string) {
   }
   if (run?.requestId) return { wakeId, requestId: run.requestId, status: "succeeded" as const };
   if (run?.sessionId) return { wakeId, sessionId: run.sessionId, status: "succeeded" as const };
-  if (run?.submissionStarted) throw new Error(unconfirmedScheduledAdmission);
+  if (run?.submissionStarted) {
+    await requireAdmissionOwner(ctx, run);
+    throw new Error(unconfirmedScheduledAdmission);
+  }
 }
 
 export const retryScheduledWake = defineCommand({

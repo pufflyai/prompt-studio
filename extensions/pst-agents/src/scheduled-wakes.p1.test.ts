@@ -19,7 +19,7 @@ import { configureAgent, createAgent, loadAgent, profileGeneration } from "./pro
 import { deleteAgent } from "./retention";
 import { routineFixture } from "./routine.test-fixture";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
-import { readRun, runKind } from "./runs";
+import { readRun, refreshRun, runKind } from "./runs";
 import {
   cancelScheduledWake,
   dispatchScheduledWake,
@@ -453,12 +453,18 @@ test("an account change inside the host call cannot cause a second scheduled ses
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
   const signedOut = f.ctx.account.status;
   const submit = f.ctx.sessions.submissions.submit;
+  const alternateAccount = async () => ({ ...(await signedOut()), login: alternateLogin });
+  const sessionReceipts = new Map<string, Awaited<ReturnType<typeof submit>>>();
   let submissions = 0;
-  f.ctx.sessions.submissions.get = async () => null;
+  let receiptAvailable = false;
+  f.ctx.sessions.submissions.get = async ({ key }) => {
+    if (!receiptAvailable || !(await f.ctx.account.status()).login) return null;
+    return sessionReceipts.get(key) ?? null;
+  };
   f.ctx.sessions.submissions.submit = async (input) => {
     if (++submissions === 1) {
-      f.ctx.account.status = async () => ({ ...(await signedOut()), login: alternateLogin });
-      await submit(input);
+      f.ctx.account.status = alternateAccount;
+      sessionReceipts.set(input.key, await submit(input));
       throw new Error("Submission response lost");
     }
     return submit({ ...input, key: `another-account:${input.key}` });
@@ -467,6 +473,9 @@ test("an account change inside the host call cannot cause a second scheduled ses
   f.ctx.account.status = signedOut;
   await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("could not confirm");
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
+  receiptAvailable = true;
+  f.ctx.account.status = alternateAccount;
+  expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "succeeded", requestId: "r1" });
   expect(submissions).toBe(1);
   expect(f.inputs).toHaveLength(1);
 });
@@ -624,6 +633,7 @@ test("Activity shows the reply when an exact receipt returns after dismissal", a
   const receipt = f.receipts.get(run.admissionKey!)!;
   receipt.status = "completed";
   receipt.assistantMessageIds = ["reply"];
+  expect(await refreshRun(f.ctx, wakeId)).toMatchObject({ status: "abandoned" });
   const reply = "**Which decision should I bring up next?**";
   f.ctx.sessions.getConversation = async () => ({
     session: (await f.ctx.sessions.get(receipt.sessionId))!,

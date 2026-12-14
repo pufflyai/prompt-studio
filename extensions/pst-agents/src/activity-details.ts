@@ -157,7 +157,10 @@ export async function readTurnReceipt(ctx: ExtensionContextBase, run: AgentRun, 
   }
   if (run.admissionKey) {
     const saved = await ctx.sessions.submissions.get({ key: run.admissionKey }).catch(() => null);
-    const receipt = saved?.projectId === run.projectId && saved.deviceId === run.deviceId ? saved : null;
+    const receipt =
+      saved?.key === run.admissionKey && saved.projectId === run.projectId && saved.deviceId === run.deviceId
+        ? saved
+        : null;
     return { receipt, status: savedAdmissionStatus(receipt, run.status) };
   }
   const session = run.sessionId ? await readSession(run.sessionId) : null;

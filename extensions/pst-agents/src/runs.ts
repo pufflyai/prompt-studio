@@ -74,8 +74,7 @@ export async function refreshRun(ctx: ExtensionContextBase, id: string) {
   if (!saved) throw new Error("Run not found.");
   const { agent } = await loadAgent(ctx.storage, saved.run.agentId);
   await requireDevice(ctx, agent);
-  if (!saved.run.admissionKey) return runState(saved.run);
-  await requireAdmissionOwner(ctx, saved.run);
+  if (!saved.run.admissionKey || saved.run.status === "abandoned") return runState(saved.run);
   let receipt: SessionSubmissionReceipt | null;
   try {
     receipt = await ctx.sessions.submissions.get({ key: saved.run.admissionKey });
@@ -93,7 +92,9 @@ async function saveReceipt(
   receipt: SessionSubmissionReceipt,
 ) {
   const run = saved.run;
+  if (run.status === "abandoned") return run;
   if (
+    receipt.key !== run.admissionKey ||
     receipt.projectId !== run.projectId ||
     receipt.deviceId !== run.deviceId ||
     (run.requestId && (receipt.requestId !== run.requestId || receipt.sessionId !== run.sessionId))
@@ -175,7 +176,6 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
   const { agent } = await loadAgent(ctx.storage, run.agentId);
   let bound = saved;
   await requireDevice(ctx, agent);
-  await requireAdmissionOwner(ctx, run);
   ctx.signal.throwIfAborted();
   try {
     const prior = await ctx.sessions.submissions.get({ key: run.admissionKey });
@@ -184,6 +184,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     if (run.triggerKind === "scheduled" && run.submissionStarted) {
       return { ...runState(run), reason: unconfirmedScheduledAdmission };
     }
+    await requireAdmissionOwner(ctx, run);
     const receipt = await withEnabledAgent(ctx, run.agentId, async ({ agent, record }) => {
       if (run.triggerKind === "scheduled") requireProfileGeneration(run.profileGeneration, agent);
       const submission = {
