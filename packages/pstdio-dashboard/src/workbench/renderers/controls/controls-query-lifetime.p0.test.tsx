@@ -178,6 +178,7 @@ test("refresh updates untouched controls while keeping the revision of an unsave
   const registry = getWorkbenchRenderers(core);
   let saved = { channel: "first", branch: "main", revision: "a" };
   const writes: unknown[] = [];
+  const saving = Promise.withResolvers<void>();
   registry.registerControlsRenderer({
     id: "settings",
     title: "Settings",
@@ -194,6 +195,7 @@ test("refresh updates untouched controls while keeping the revision of an unsave
     }),
     apply: async ({ values }) => {
       writes.push(values);
+      await saving.promise;
     },
   });
   const editor = () => tree!.root.findByType(ParamEditor).props as ComponentProps<typeof ParamEditor>;
@@ -215,7 +217,17 @@ test("refresh updates untouched controls while keeping the revision of an unsave
   });
   saved = { channel: "other", branch: "trunk", revision: "b" };
   await act(async () => registry.refreshControlsRenderer("settings"));
-  await act(async () => settingsLeaveGuard(core).getActions()!.save());
+  let submitted: void | Promise<void>;
+  await act(async () => {
+    submitted = settingsLeaveGuard(core).getActions()!.save();
+  });
+  const blockedDuringSave = editor().readOnly;
+  await act(async () => {
+    saving.resolve();
+    await submitted;
+  });
+  expect(blockedDuringSave).toBe(true);
+  expect(editor().readOnly).toBe(false);
   expect(writes).toEqual([{ channel: "mine", branch: "trunk", revision: "a" }]);
   expect(editor().defaultValues).toEqual(saved);
 });

@@ -231,7 +231,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
         <ControlsContent
           state={read.value ? state : initialState}
           contribution={contribution}
-          readOnly={readOnly}
+          readOnly={readOnly || pending}
           onChange={handleChange}
           renderParamField={renderParamField}
         />
