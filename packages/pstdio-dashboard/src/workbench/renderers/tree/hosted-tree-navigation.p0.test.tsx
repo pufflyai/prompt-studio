@@ -211,6 +211,45 @@ test("a static folder Files slot opens the standalone document page instead of s
   }
 });
 
+test("a folder menu enters a different mode even when its destination uses the same document renderer", async () => {
+  const w = folderWorkbench();
+  try {
+    w.modes.registerMode({ id: "other-mode", activate() {} });
+    w.pages.registerPage({
+      ...w.pages.getPage("home")!,
+      id: "other-home",
+      ref: page("other-home"),
+      path: "other-home",
+      modeId: "other-mode",
+    });
+    w.pages.registerPage({
+      ...w.pages.getPage("files")!,
+      id: "alternate",
+      ref: page("alternate"),
+      path: "alternate",
+      modeId: "other-mode",
+      parentId: "other-home",
+    });
+    await w.navigation.openTarget({
+      kind: "page",
+      page: page("folder"),
+      resource: { ...file(""), metadata: {} },
+      region: "side",
+      open: "pin",
+    });
+    const owner = w.layout.getLayout().regions.side.widgets[0]!;
+    await selectFolderFile(w, owner, "side", page("alternate"));
+    expect(w.pages.store.getState().activeModeId).toBe("other-mode");
+    expect(w.pages.store.getState().location).toMatchObject({
+      page: page("alternate"),
+      resource: file("src/other.ts"),
+    });
+    expect(w.pages.getContent()?.viewId).toBe("file");
+  } finally {
+    await w.dispose();
+  }
+});
+
 // The selection and row navigation WorkbenchTreeView composes, without its DOM-only chrome.
 const MenuTree = (props: {
   workbench: ReturnType<typeof filesWorkbench>;

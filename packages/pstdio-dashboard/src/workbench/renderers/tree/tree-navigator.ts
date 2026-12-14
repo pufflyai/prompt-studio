@@ -29,6 +29,7 @@ const isOwnerDocumentTarget = (
   // A tabbed page can preview the same document renderer as its standalone page.
   // Static Main slots remain page followers; only an independent viewer can switch.
   return (
+    source?.modeId === destination.modeId &&
     source?.document?.metadataKey === destination.document.metadataKey &&
     owner.viewId === contributionRefId(destination.main.view) &&
     owner.placementIdentity !== undefined &&
