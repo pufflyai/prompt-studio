@@ -23,7 +23,9 @@ const status: Record<Health, string> = {
   workspace_unavailable: "Open the project folder on the device where you connected Slack.",
   offline: "Offline",
 };
-const connectionSummary = (value?: Connection) => {
+const connectionSummary = (value?: Connection, supportsCredentials?: boolean) => {
+  if (!supportsCredentials && value?.health === "credential_unavailable")
+    return "Update Prompt Studio to enter tokens here, or set the Slack environment variables before launch and grant access in Extensions.";
   if (!value) return "Connect a workspace";
   if (value.health === "verified" && !value.inboundAppId)
     return "Connected for sending only. To receive messages, turn Slack off, save, then use Open Slack tools to configure inbound and restart.";
@@ -137,7 +139,7 @@ export const channelSettings = defineView({
             title: "Slack",
             collapsible: true,
             defaultCollapsed: !value && !input?.supportsCredentialFields,
-            description: connectionSummary(value),
+            description: connectionSummary(value, input?.supportsCredentialFields),
             params: [
               {
                 id: "teamId",

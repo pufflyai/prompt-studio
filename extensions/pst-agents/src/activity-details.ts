@@ -45,29 +45,37 @@ function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissi
       .filter((part) => part.type === "text")
       .map((part) => part.text)
       .join("\n");
-    if (!text.trim()) continue;
+    if (!text.trim()) {
+      if (afterTool > 0) return null;
+      continue;
+    }
     // Match the history reader's UTF-8 excerpt limit without splitting a character.
-    const bytes = new TextEncoder().encode(text);
+    const bytes = new TextEncoder().encode(text.slice(0, excerptBytes + 1));
     const excerpt = new TextDecoder().decode(bytes.subarray(0, excerptBytes), { stream: true });
     return { text: excerpt, truncated: bytes.length > excerptBytes, createdAt: message.createdAt };
   }
-  return null;
+  return undefined;
 }
 
 export function readActivityAnswers(ctx: ExtensionContextBase) {
+  // History flattens text across tool calls. Only the structured conversation
+  // distinguishes a reply from progress followed by a tool and no reply.
   const conversations = new Map<string, Promise<Conversation | null>>();
   return async (receipt: SessionSubmissionReceipt) => {
     if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
-    const answer = await readAnswer(ctx, receipt);
-    // Saved history joins text across tools with newlines. A single complete
-    // line needs no further read. Otherwise prefer the actual post-tool parts.
-    if (answer && !answer.truncated && !answer.text.includes("\n")) return answer;
-    if (typeof ctx.sessions.getConversation !== "function") return answer;
-    const { sessionId } = receipt;
-    const pending = conversations.get(sessionId) ?? ctx.sessions.getConversation(sessionId).catch(() => null);
-    conversations.set(sessionId, pending);
-    const conversation = await pending;
-    return (conversation && conversationAnswer(conversation, receipt)) ?? answer;
+    if (typeof ctx.sessions.getConversation === "function") {
+      const { sessionId } = receipt;
+      const pending =
+        conversations.get(sessionId) ??
+        Promise.resolve()
+          .then(() => ctx.sessions.getConversation(sessionId))
+          .catch(() => null);
+      conversations.set(sessionId, pending);
+      const conversation = await pending;
+      const answer = conversation ? conversationAnswer(conversation, receipt) : undefined;
+      if (answer !== undefined) return answer;
+    }
+    return readAnswer(ctx, receipt);
   };
 }
 

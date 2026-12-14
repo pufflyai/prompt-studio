@@ -331,6 +331,36 @@ test.each([true, false])("Activity skips pre-tool text in saved history (truncat
   expect(await read()).toMatchObject({ text: excerpt, truncated });
 });
 
+test.each([true, false])("Activity never reports pre-tool progress as a final answer (split %s)", async (split) => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "tools", prompt: "Check" });
+  const receipt = receipts.get(turn.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = split ? ["progress", "tool"] : ["progress"];
+  const session = (await ctx.sessions.get(receipt.sessionId))!;
+  const progress = { type: "text" as const, text: "Working" };
+  const tool = { type: "tool" as const, tool: "sample" };
+  ctx.sessions.history.read = async ({ sessionId }) => ({
+    items: [{ sessionId, messageId: "progress", role: "assistant", excerpt: "Working", truncated: false }],
+    coverage: "complete",
+    unavailable: [],
+    nextCursor: null,
+    scannedBytes: 120,
+  });
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: split
+      ? [
+          { id: "progress", role: "assistant", parts: [progress] },
+          { id: "tool", role: "assistant", parts: [tool] },
+        ]
+      : [{ id: "progress", role: "assistant", parts: [progress, tool] }],
+  });
+  const { items } = await activityList.run(ctx, { agentId: agent.id });
+  expect(items[0]?.answer).toBeNull();
+});
+
 test("Activity keeps a bounded final reply when saved history omits an oversized message", async () => {
   const { ctx, agent, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex]);

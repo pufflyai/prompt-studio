@@ -95,6 +95,11 @@ test("choosing Slack saves the connection and optional channel and starts verifi
   expect(runs).toEqual(["slack:1"]);
 });
 
+test("older hosts explain how to supply missing credentials", async () => {
+  const { ctx } = await setup({ ...baseConnection, health: "credential_unavailable" });
+  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Extensions");
+});
+
 test("a verified bot connection explains when receiving Slack messages still needs setup", async () => {
   const { ctx } = await setup({ ...baseConnection, health: "verified" });
   expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Open Slack tools");
