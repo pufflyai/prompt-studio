@@ -243,7 +243,8 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
     writable = (await input.canWrite?.()) ?? true;
     if (!writable) {
       await read();
-      (await mergeLocal())?.destroy();
+      // Only a writer can found a seeded document when the relay has no history yet.
+      if (!store.initialHistory || !isEmptyDocument(remote)) (await mergeLocal())?.destroy();
       if (input.trackReadOnlyChanges) await acknowledge();
       downloaded = !incomplete;
       return;

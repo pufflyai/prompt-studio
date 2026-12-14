@@ -53,6 +53,8 @@ const CloudSyncSource = ({ projectId, source }: { projectId: string; source: Pro
       return { Icon: CircleAlert, label: t("cloudStatus.sourceError", { defaultValue: "Needs attention" }) };
     if (!source.connected) return { Icon: WifiOff, label: t("cloudStatus.offline", { defaultValue: "Offline" }) };
     if (working) return { Icon: RefreshCw, label: t("cloudStatus.syncing", { defaultValue: "Syncing" }) };
+    if (source.pending)
+      return { Icon: CloudUpload, label: t("cloudStatus.pending", { defaultValue: "Waiting to sync" }) };
     return { Icon: CircleCheck, label: t("cloudStatus.synced", { defaultValue: "Synced" }) };
   };
   const { Icon, label } = presentation();

@@ -84,14 +84,14 @@ test("a downloaded project opens its folder while project tools are blocked or f
       project_id: project.id,
     });
     finish.resolve();
-    await pendingProjectTools(app.deps, project.id);
+    await pendingProjectTools(app.deps, workspace.id);
     const folder = await resolveLocalWorkspaceTarget(app.deps, { projectId: project.id }, "file");
     expect(folder.root).toBe(opened.root_path);
     expect(folder.workspace.provider_params_json.toolSetupError).toBe("Project tool failed to load");
     expect((await open(project.id)).status).toBe(200);
   } finally {
     finish.resolve();
-    await pendingProjectTools(app.deps, project.id);
+    await pendingProjectTools(app.deps, workspace.id);
     app.deps.accountService.projectSyncStatus = status;
     app.deps.extensionRuntimeCatalog.get = catalog;
   }

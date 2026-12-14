@@ -186,7 +186,7 @@ test("referenced blob roots upload before publication and download before local 
   }
 });
 
-const textDevice = async (relay: ReturnType<typeof relayFixture>["relay"], source?: string) => {
+const textDevice = async (relay: ReturnType<typeof relayFixture>["relay"], source?: string, readOnly = false) => {
   const state = memoryDocumentState(new Y.Doc());
   const store: DocumentStore = { transaction: async (_owner, action) => action(state) };
   Object.assign(store, {
@@ -216,6 +216,8 @@ const textDevice = async (relay: ReturnType<typeof relayFixture>["relay"], sourc
     space,
     documentId,
     relay,
+    canWrite: readOnly ? async () => false : undefined,
+    trackReadOnlyChanges: readOnly,
     quarantine: async (f) => void rejected.push(f),
   });
   return {
@@ -230,6 +232,20 @@ const textDevice = async (relay: ReturnType<typeof relayFixture>["relay"], sourc
     },
   };
 };
+
+test("a local text seed waits for its writer when there is no remote history", async () => {
+  const { relay, writes, states } = relayFixture();
+  const local = await textDevice(relay, "Offline text", true);
+  try {
+    await local.sync.synchronize();
+    expect(await local.sync.status()).toMatchObject({ downloaded: true, pending: true });
+    expect(local.text().toString()).toBe("Offline text");
+    expect(writes).toHaveLength(0);
+    expect(states).toHaveLength(0);
+  } finally {
+    local.close();
+  }
+});
 
 test("different imported histories retain an encrypted recovery copy and keep local text pending", async () => {
   const f = relayFixture();

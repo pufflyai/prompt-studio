@@ -108,7 +108,9 @@ for (const legacy of [false, true])
         edits: [{ recordId: "private-note", replace: "Unsent" }],
       });
       expect(await until(async () => ((await syncStatus())?.pendingItems ?? 0) > 0)).toBe(true);
-      expect((await syncStatus())?.state).toBe("waiting-to-sync");
+      const waiting = await syncStatus();
+      expect(waiting?.state).toBe("waiting-to-sync");
+      expect(waiting?.sources?.find(({ id }) => id === owner.extensionId)?.pending).toBe(true);
       expect((await records.read("private-note")).exists).toBe(false);
     } finally {
       stop.abort();

@@ -77,6 +77,7 @@ export interface ProjectSyncSource {
   completedAt?: string;
   connected: boolean;
   busy: boolean;
+  pending?: boolean;
   downloaded: boolean;
   download?: { completed: number; total: number | null };
   error?: string;

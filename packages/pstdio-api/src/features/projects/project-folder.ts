@@ -146,8 +146,8 @@ const recordSetupError = async (deps: ProjectsRouteDeps, workspace: ProjectWorks
   workspace;
 
 const toolJobs = new WeakMap<ProjectsRouteDeps["workspaceService"], Map<string, Promise<void>>>();
-export const pendingProjectTools = (deps: ProjectsRouteDeps, projectId: string) =>
-  toolJobs.get(deps.workspaceService)?.get(projectId);
+export const pendingProjectTools = (deps: ProjectsRouteDeps, workspaceId: string) =>
+  toolJobs.get(deps.workspaceService)?.get(workspaceId);
 
 const startProjectTools = (
   deps: ProjectsRouteDeps,
@@ -158,14 +158,15 @@ const startProjectTools = (
 ) => {
   const jobs = toolJobs.get(deps.workspaceService) ?? new Map<string, Promise<void>>();
   toolJobs.set(deps.workspaceService, jobs);
-  if (jobs.has(projectId)) return;
+  if (jobs.has(ready.id)) return;
   const currentFolder = async () => {
     const home = await deps.workspaceService.getDefault(projectId);
     return home?.id === ready.id && home.root_path === ready.root_path && !home.deleted_at ? home : null;
   };
-  const prepare = async () => {
+  const prepare = async (signal: AbortSignal) => {
     // Choice changes can await workspace provisioning. Never hold the workspace queue while installing defaults.
     const error = await extensionSetupError(setupExtensions);
+    if (signal.aborted) return;
     await inProjectWorkspaceQueue(deps, projectId, async () => {
       const current = await currentFolder();
       if (!current?.root_path) return;
@@ -188,13 +189,15 @@ const startProjectTools = (
       });
     });
   };
+  const setup = deps.projectService.trackSetup(() => deps.projectService.work.run(projectId, prepare));
+  if (!setup) return;
   jobs.set(
-    projectId,
-    prepare()
+    ready.id,
+    setup
       .catch((error: unknown) => {
         apiLogger.warn({ error, projectId, workspaceId: ready.id }, "Cloud project tool setup could not finish");
       })
-      .finally(() => jobs.delete(projectId)),
+      .finally(() => jobs.delete(ready.id)),
   );
 };
 
@@ -206,7 +209,7 @@ const initializeLocalProjectWorkspace = async (
   setupExtensions?: () => Promise<ExtensionSetupWarning[]>,
   options: WorkspaceSetupOptions = {},
 ) => {
-  if (options.backgroundTools && pendingProjectTools(deps, projectId)) return workspace;
+  if (options.backgroundTools && pendingProjectTools(deps, workspace.id)) return workspace;
   await deps.workspaceService.setInitializing(workspace.id, true);
   try {
     if (options.backgroundTools) {

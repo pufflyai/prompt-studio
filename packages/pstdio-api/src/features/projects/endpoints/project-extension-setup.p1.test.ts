@@ -108,16 +108,27 @@ test("interrupted Cloud defaults resume without blocking workspace maintenance",
   await started.promise;
   try {
     expect(home.provider_params_json.toolSetupPending).toBe(true);
+    let drained = false;
+    let stopped = false;
+    const removal = deps.projectService.work.drain(id).then(() => {
+      drained = true;
+    });
+    const shutdown = deps.projectService.drainSetups().then(() => {
+      stopped = true;
+    });
     await inProjectWorkspaceQueue(deps, id, async () => {});
+    expect({ drained, stopped }).toEqual({ drained: false, stopped: false });
+    finish.resolve();
+    await Promise.all([removal, shutdown]);
   } finally {
     finish.resolve();
-    await pendingProjectTools(deps, id);
+    await pendingProjectTools(deps, home.id);
   }
   // Restore the durable state as it was when the host exited mid-install.
   await deps.workspaceService.updateProviderProjection(home.id, { provider_params_json: home.provider_params_json });
   process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([await extension("default-fixture")]);
   await resumeRestoredFolderSetup(deps, id);
-  await pendingProjectTools(deps, id);
+  await pendingProjectTools(deps, home.id);
   expect((await deps.workspaceService.getDefault(id))?.provider_params_json.toolSetupPending).toBeUndefined();
   expect(await deps.extensionService.listEnabledSourcesForProject(id)).toContainEqual(
     expect.objectContaining({ installedSource: expect.objectContaining({ extension_id: "example.default-fixture" }) }),
@@ -171,7 +182,7 @@ test.each([
     const response = await handle.app.request(`/v1/projects/${id}/retry-setup`, { method: "POST" });
     expect(response.status).toBe(200);
   }
-  await pendingProjectTools(deps, id);
+  await pendingProjectTools(deps, folder.id);
   const instances = await deps.extensionService.listProjectExtensionInstances(id);
   expect(
     instances.find(({ installedSource }) => installedSource.extension_id === "example.shared-fixture")?.instance
