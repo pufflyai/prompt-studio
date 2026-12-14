@@ -41,28 +41,56 @@ test("keeps waiting for a slow runtime and opens automatically without replacing
     suspendedPid = runtime.pid;
 
     app = await launchPackagedWindow(home, recoveryEnvironment);
-    await expect(app.lifecyclePage.getByRole("status")).toContainText("Opening Prompt Studio");
-    // Exercise the prerendered notice before its client module has hydrated.
-    await app.lifecyclePage.route(/\/assets\/hydrate-.*\.js$/, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+    const page = app.lifecyclePage;
+    const status = page.getByRole("status");
+    const copyLogs = status.getByRole("button", { name: "Copy diagnostics", exact: true });
+    const slowMessage = page.getByText("This is taking longer than usual", { exact: true });
+    await expect(status).toContainText("Opening Prompt Studio");
+
+    const clockStart = Date.now();
+    await page.clock.install({ time: clockStart });
+    await page.clock.pauseAt(clockStart + 30_000);
+    // Keep hydration paused until the prerendered notice has been checked.
+    let hydrationRequested = false;
+    const allowHydration = Promise.withResolvers<void>();
+    await page.route(/\/assets\/hydrate-.*\.js$/, async (route) => {
+      hydrationRequested = true;
+      await allowHydration.promise;
       await route.continue();
     });
-    await app.lifecyclePage.reload();
-    await expect(app.lifecyclePage.getByRole("status")).toContainText("Opening Prompt Studio");
-    const copyLogs = app.lifecyclePage
-      .getByRole("status")
-      .getByRole("button", { name: "Copy diagnostics", exact: true });
-    const slowMessage = app.lifecyclePage.getByText("This is taking longer than usual", { exact: true });
-    // The notice is prerendered. Advancing a paused clock before hydration can
-    // finish before React installs its timer, so observe the real notice interval.
-    await delay(9_000);
+    try {
+      await page.reload({ waitUntil: "commit" });
+      await expect.poll(() => hydrationRequested, { message: "Hydration module request was intercepted" }).toBe(true);
+      await expect(status).toContainText("Opening Prompt Studio");
+      await expect(copyLogs).not.toBeVisible();
+      await page.evaluate(() => {
+        const renderer: Window = window;
+        const schedule = renderer.setTimeout.bind(renderer);
+        renderer.setTimeout = (handler, timeout, ...args) => {
+          const timer = schedule(handler, timeout, ...args);
+          if (timeout === 10_000) document.documentElement.dataset.startupNoticeScheduled = "true";
+          return timer;
+        };
+      });
+    } finally {
+      allowHydration.resolve();
+    }
+
+    // Hydration loads asynchronously. Start advancing time after React arms the notice timer.
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.startupNoticeScheduled)).toBe("true");
+    // The main process still has to wait on the suspended owner in real time.
+    const runtimeWait = delay(11_000);
+    await page.clock.runFor(9_000);
     await expect(copyLogs).not.toBeVisible();
     await expect(slowMessage).not.toBeVisible();
-    await delay(2_000);
+    await page.clock.runFor(2_000);
     await expect(copyLogs).toBeVisible();
     await expect(slowMessage).toBeVisible();
     await expect(app.lifecyclePage.getByRole("status")).toHaveCount(1);
     await expect(app.lifecyclePage.getByRole("alert")).toHaveCount(0);
+    await page.clock.setSystemTime(Date.now());
+    await page.clock.resume();
+    await runtimeWait;
     await copyLogs.click();
     await expect(copyLogs).toHaveText("Copied");
     expect(await app.lifecyclePage.evaluate(() => window.promptStudioDesktop.getStartupState())).toMatchObject({

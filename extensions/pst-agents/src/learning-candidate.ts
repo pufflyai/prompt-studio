@@ -2,7 +2,14 @@ import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { changed } from "./events";
 import { type LearningOwnerContext, requireLearningOwner } from "./learning-authority";
-import { policyRecord, readLearning, reviewFile, updateReview } from "./learning-storage";
+import {
+  cancelLearning,
+  policyRecord,
+  readLearning,
+  reviewExpired,
+  reviewFile,
+  updateReview,
+} from "./learning-storage";
 import { type MemoryOperation, planMemory, readMemory } from "./memory";
 import { loadAgent, requireDevice } from "./profiles";
 import { memoryKey, readMarkdown, requireSaved, StaleRevision, saveRecords, stageMarkdown } from "./storage";
@@ -86,9 +93,15 @@ export async function publishCandidate(ctx: ExtensionContextBase, id: string, te
       after: prepared.result.markdown,
     }),
   );
-  const { policy, record: policySnapshot } = await policyRecord(ctx, saved.review.agentId);
-  if (!policy.enabled || policy.revision !== saved.review.policyRevision)
-    throw new Error("Learning policy changed during review.");
+  const { agent, agentRecord, policy, record: policySnapshot } = await policyRecord(ctx, saved.review.agentId);
+  if (
+    !policy.enabled ||
+    policy.revision !== saved.review.policyRevision ||
+    agent.configRevision !== saved.review.configRevision ||
+    agent.identityRevision !== saved.review.identityRevision
+  )
+    return cancelLearning(ctx, id);
+  if (reviewExpired(saved.review)) return cancelLearning(ctx, id);
   const review = {
     ...saved.review,
     state: "pending" as const,
@@ -99,23 +112,32 @@ export async function publishCandidate(ctx: ExtensionContextBase, id: string, te
   await saveRecords(ctx.storage, [
     { recordId: snapshotId, replace: { ...prepared.metadata, pendingLearning: true }, asset: prepared.asset },
   ]);
-  const result = await ctx.storage.records.commitIfCurrent({
-    operationId: crypto.randomUUID(),
-    edits: [
-      { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: review, asset },
-      {
-        recordId: policySnapshot.recordId,
-        expectedRevision: policySnapshot.revision,
-        set: { "/revision": policy.revision },
-      },
-    ],
-  });
+  const expired = reviewExpired(saved.review);
+  const result = expired
+    ? null
+    : await ctx.storage.records.commitIfCurrent({
+        operationId: crypto.randomUUID(),
+        edits: [
+          { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: review, asset },
+          {
+            recordId: policySnapshot.recordId,
+            expectedRevision: policySnapshot.revision,
+            set: { "/revision": policy.revision },
+          },
+          {
+            recordId: agentRecord.recordId,
+            expectedRevision: agentRecord.revision,
+            set: { "/configRevision": agent.configRevision },
+          },
+        ],
+      });
   // A thrown error may hide a committed proposal. Only a confirmed refusal permits eager cleanup.
   if (!result) {
     const snapshot = await ctx.storage.records.read(snapshotId);
     await saveRecords(ctx.storage, [
       { recordId: snapshotId, expectedRevision: snapshot.revision, deleted: true, asset: null },
     ]);
+    if (expired) return cancelLearning(ctx, id);
   }
   requireSaved(result);
   await changed(ctx, review.agentId);
@@ -168,8 +190,8 @@ export async function decideLearning(
     return review;
   }
   await requireFreshProposal(ctx, saved);
-  const { policy, record } = await policyRecord(ctx, agent.id);
-  if (!policy.enabled || policy.revision !== saved.review.policyRevision)
+  const { policy, record, enabledForApproval } = await policyRecord(ctx, agent.id);
+  if (!enabledForApproval || policy.revision !== saved.review.policyRevision)
     throw new Error("Learning is disabled or its policy changed. Reject this proposal and request a new review.");
   if (agent.memoryRevision !== input.expectedMemoryRevision) throw new StaleRevision();
   const snapshot = await ctx.storage.records.read(
