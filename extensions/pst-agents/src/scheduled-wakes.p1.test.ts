@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
 import type { AutomationRun } from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
+import { activityList } from "./agent-ui";
+import { runIndex } from "./indexes";
+import { configureAgent } from "./profiles";
 import { routineFixture } from "./routine.test-fixture";
+import { routineIndex } from "./routine-indexes";
 import { cancelScheduledWake, dispatchScheduledWake, scheduleWake } from "./scheduled-wakes";
 
 test("Supervisor schedules a durable wake without starting a session", async () => {
@@ -24,9 +28,11 @@ test("Supervisor schedules a durable wake without starting a session", async () 
   expect(enqueued[0]).toMatchObject({
     command: dispatchScheduledWake.ref,
     notBefore: at,
-    input: { params: input },
+    input: { params: { ...input, configRevision: f.agent.configRevision } },
   });
-  await expect(dispatchScheduledWake.run(f.ctx, input)).rejects.toThrow("not due");
+  await expect(dispatchScheduledWake.run(f.ctx, { ...input, configRevision: f.agent.configRevision })).rejects.toThrow(
+    "not due",
+  );
   expect(f.inputs).toHaveLength(0);
 });
 
@@ -35,6 +41,7 @@ test("a due wake submits one Supervisor task even when the worker is retried", a
   const input = {
     agentId: f.agent.id,
     key: "next-decision",
+    configRevision: f.agent.configRevision,
     at: "2026-01-01T10:15:00Z",
     prompt: "Ask about exactly one pending decision.",
   };
@@ -53,11 +60,58 @@ test("turning Supervisor off before the scheduled wake prevents the task", async
     dispatchScheduledWake.run(f.ctx, {
       agentId: f.agent.id,
       key: "off",
+      configRevision: f.agent.configRevision,
       at: "2026-01-01T10:15:00Z",
       prompt: "Ask about the next decision.",
     }),
   ).rejects.toThrow("Turn Supervisor On");
   expect(f.inputs).toHaveLength(0);
+});
+
+test("a wake scheduled for an earlier configuration cannot start under a different one", async () => {
+  const f = await routineFixture();
+  const prior = f.agent.configRevision;
+  await configureAgent(f.ctx, {
+    agentId: f.agent.id,
+    expectedRevision: prior,
+    workspaceId: f.agent.workspaceId,
+    name: f.agent.name,
+    harness: { ...f.agent.harness, model: "different-model" },
+  });
+  await expect(
+    dispatchScheduledWake.run(f.ctx, {
+      agentId: f.agent.id,
+      key: "next-decision",
+      configRevision: prior,
+      at: "2026-01-01T10:15:00Z",
+      prompt: "Ask about the next decision.",
+    }),
+  ).rejects.toThrow("Supervisor configuration changed");
+  expect(f.inputs).toHaveLength(0);
+});
+
+test("Activity shows the scheduled reply as Supervisor's own turn", async () => {
+  const f = await routineFixture();
+  await f.ctx.storage.records.defineIndexes([runIndex, routineIndex]);
+  const run = await dispatchScheduledWake.run(f.ctx, {
+    agentId: f.agent.id,
+    key: "next-decision",
+    configRevision: f.agent.configRevision,
+    at: "2026-01-01T10:15:00Z",
+    prompt: "Check the workplan and ask about the next decision.",
+  });
+  const reply = "**Which release should I prepare?**";
+  const receipt = f.receipts.get(run.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["reply"];
+  f.ctx.sessions.getConversation = async () => ({
+    session: (await f.ctx.sessions.get(receipt.sessionId))!,
+    messages: [{ id: "reply", role: "assistant", parts: [{ type: "text", text: reply }] }],
+  });
+  const activity = await activityList.run(f.ctx, { agentId: f.agent.id });
+  expect(activity.items).toMatchObject([
+    { actor: { name: f.agent.name }, isAutomated: true, markdown: "", answer: { text: reply } },
+  ]);
 });
 
 test("cancel only accepts jobs owned by the scheduled wake command", async () => {

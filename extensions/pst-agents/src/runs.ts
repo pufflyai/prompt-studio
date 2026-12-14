@@ -181,6 +181,13 @@ async function routineAdmissionGuard(ctx: CommandContext, run: AgentRun) {
   return { recordId: current.record.recordId, revision: current.record.revision };
 }
 
+function requireScheduledConfiguration(expected: string, current: string) {
+  if (expected === current) return;
+  const error = new Error("Supervisor configuration changed. Schedule a new wake.");
+  error.name = "SessionCreateRefused";
+  throw error;
+}
+
 async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
   const { run } = saved;
   if (!run.admissionKey || run.status === "refused" || run.status === "abandoned") return runState(run);
@@ -193,7 +200,8 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     const prior = await ctx.sessions.submissions.get({ key: run.admissionKey });
     if (prior) return await saveReceipt(ctx, saved, prior);
     if (run.requestId) return runState(run);
-    const receipt = await withEnabledAgent(ctx, run.agentId, async ({ record }) => {
+    const receipt = await withEnabledAgent(ctx, run.agentId, async ({ agent, record }) => {
+      if (run.triggerKind === "scheduled") requireScheduledConfiguration(run.configRevision, agent.configRevision);
       const submission = {
         key,
         precondition: { recordId: record.recordId, revision: record.revision },
@@ -298,6 +306,7 @@ export async function wakeAgent(
     checkRepeatedWake(existing.run, promptHash, request);
     return admitSavedRun(ctx, existing);
   }
+  if (trigger.kind === "scheduled") requireScheduledConfiguration(trigger.configRevision, agent.configRevision);
   await requireEnabledAgent(ctx, agent.id);
   await ensureAvailable(ctx, agent.activeRunId);
   const thread = request.threadId ? await replyThread(ctx, agent.id, agent.deviceId, request.threadId) : undefined;
@@ -331,9 +340,13 @@ export async function wakeAgent(
   return admitSavedRun(ctx, saved);
 }
 
-export async function retrySavedRun(ctx: CommandContext, runId: string, trigger: "manual" | "routine") {
+export async function retrySavedRun(
+  ctx: CommandContext,
+  runId: string,
+  ...triggers: NonNullable<AgentRun["triggerKind"]>[]
+) {
   const saved = await loadRun(ctx.storage, runId);
-  if (!saved?.run.admissionKey || saved.run.triggerKind !== trigger) {
+  if (!saved?.run.admissionKey || !saved.run.triggerKind || !triggers.includes(saved.run.triggerKind)) {
     throw new Error("This saved run cannot be retried here.");
   }
   return admitSavedRun(ctx, saved);

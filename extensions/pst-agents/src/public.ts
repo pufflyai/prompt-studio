@@ -11,7 +11,7 @@ export interface AgentRunV1 {
   identityRevision: string;
   memoryRevision: string;
   learningPolicyRevision?: string;
-  triggerKind?: "manual" | "routine" | "learning";
+  triggerKind?: "manual" | "routine" | "scheduled" | "learning";
   routineId?: string;
   status: "submitting" | "submitted" | "uncertain" | "refused" | "abandoned";
   sessionId: string | null;

@@ -127,8 +127,8 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
       <Activity.Comment
         bg="bg.subtle"
         shadow="xs"
-        actor={first.isRoutine ? { name: view.name } : first.actor}
-        timestamp={<Stamp at={(first.isRoutine && first.answer?.createdAt) || first.createdAt} />}
+        actor={first.isAutomated ? { name: view.name } : first.actor}
+        timestamp={<Stamp at={(first.isAutomated && first.answer?.createdAt) || first.createdAt} />}
         actions={
           session && (
             <Tooltip content={openLabel}>
@@ -148,7 +148,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
         composer={canReply && <MessageComposer view={view} threadId={id} />}
         replies={
           <>
-            {!first.isRoutine && <Response item={first} view={view} />}
+            {!first.isAutomated && <Response item={first} view={view} />}
             {rest.map((item) => (
               <Fragment key={item.id}>
                 <Activity.Reply
@@ -171,7 +171,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
             {t("agents.earlier", "Earlier messages")}
           </Button>
         )}
-        {first.isRoutine ? (
+        {first.isAutomated ? (
           <Response item={first} view={view} root />
         ) : (
           <>

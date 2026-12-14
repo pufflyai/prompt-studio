@@ -588,7 +588,7 @@ test.each([
   }
   const { items } = await activityList.run(ctx, { agentId: agent.id });
   expect(items[0]).toMatchObject({
-    isRoutine: true,
+    isAutomated: true,
     markdown: "",
     actor: { name: agent.name },
     answer: { text: activity },

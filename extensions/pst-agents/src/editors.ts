@@ -226,7 +226,7 @@ const runView = defineView({
     async query(ctx, { renderer }) {
       const run = await readRun(ctx.storage, resourceId(renderer));
       await ownedAgent(ctx, run.agentId);
-      const retryable = Boolean(run.admissionKey && run.triggerKind === "manual");
+      const retryable = Boolean(run.admissionKey && (run.triggerKind === "manual" || run.triggerKind === "scheduled"));
       const canAbandon = run.submissionStarted === false;
       const legacyDecision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;
       const decision = retryable ? { value: "retry", label: "Retry the saved task" } : legacyDecision;

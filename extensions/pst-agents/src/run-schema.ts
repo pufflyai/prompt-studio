@@ -33,7 +33,7 @@ export const runSchema = z.strictObject({
     .enum(["accepted", "queued", "running", "awaiting-input", "completed", "failed", "cancelled"])
     .optional(),
   exitCause: z.string().optional(),
-  triggerKind: z.enum(["manual", "routine", "learning"]).optional(),
+  triggerKind: z.enum(["manual", "routine", "scheduled", "learning"]).optional(),
   routineId: z.string().optional(),
   routineRevision: z.string().optional(),
   routineReply: z
@@ -75,11 +75,10 @@ export function checkRepeatedWake(run: AgentRun, promptHash: string, { threadId,
   }
 }
 
-export interface RunTrigger {
-  kind: "manual" | "routine" | "learning";
-  routineId?: string;
-  routineRevision?: string;
-}
+export type RunTrigger =
+  | { kind: "manual" | "learning" }
+  | { kind: "routine"; routineId: string; routineRevision: string }
+  | { kind: "scheduled"; configRevision: string };
 
 export function createRunIntent(
   projectId: string,
@@ -112,7 +111,6 @@ export function createRunIntent(
     admissionKey: `agent-run:${id}`,
     deviceId: agent.deviceId,
     triggerKind: trigger.kind,
-    ...(trigger.routineId ? { routineId: trigger.routineId } : {}),
-    ...(trigger.routineRevision ? { routineRevision: trigger.routineRevision } : {}),
+    ...(trigger.kind === "routine" ? { routineId: trigger.routineId, routineRevision: trigger.routineRevision } : {}),
   };
 }

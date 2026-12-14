@@ -308,7 +308,7 @@ export const runsRetry = defineCommand({
   id: "runs.retry",
   title: l10n("agents.runsRetry", "Retry the saved task"),
   params: { runId },
-  run: (ctx, input) => retrySavedRun(ctx, input.runId, "manual"),
+  run: (ctx, input) => retrySavedRun(ctx, input.runId, "manual", "scheduled"),
 });
 
 export const commands = [

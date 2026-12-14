@@ -11,7 +11,7 @@ export interface ActivityTurn {
   id: string;
   threadId: string;
   actor: { name: string };
-  isRoutine?: boolean;
+  isAutomated?: boolean;
   createdAt: string;
   markdown: string;
   attachments?: ActivityFile[];

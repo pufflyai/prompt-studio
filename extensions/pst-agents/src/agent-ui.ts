@@ -99,8 +99,8 @@ export const activityList = defineCommand({
     const readSession = readSessions(ctx);
     const readAnswer = readActivityAnswers(ctx);
     const sessionActions = new Map<string, ReturnType<typeof readSessionActions>>();
-    const actionsFor = (id: string, routine: boolean) => {
-      if (routine) return [];
+    const actionsFor = (id: string, automated: boolean) => {
+      if (automated) return [];
       const existing = sessionActions.get(id);
       if (existing) return existing;
       const reading = readSessionActions(ctx, id);
@@ -119,17 +119,18 @@ export const activityList = defineCommand({
         const session = sessionId ? await readSession(sessionId) : null;
         const isLearning = run.triggerKind === "learning";
         const isRoutine = run.triggerKind === "routine";
-        const task = isRoutine ? "" : await taskText(ctx, saved, Boolean(session));
+        const isAutomated = isRoutine || run.triggerKind === "scheduled";
+        const task = isAutomated ? "" : await taskText(ctx, saved, Boolean(session));
         const [answer, actions] =
           sessionId && receipt && !isLearning
-            ? await Promise.all([readAnswer(receipt, isRoutine, run.routineReply), actionsFor(sessionId, isRoutine)])
+            ? await Promise.all([readAnswer(receipt, isRoutine, run.routineReply), actionsFor(sessionId, isAutomated)])
             : [savedAnswer(run, Boolean(session), receipt), []];
 
         return {
           id: run.id,
           threadId: run.threadId ?? run.id,
           createdAt: run.createdAt,
-          actor: { name: isRoutine ? agent.name : "You" },
+          actor: { name: isAutomated ? agent.name : "You" },
           markdown: task,
           attachments: run.attachments,
           status,
@@ -138,7 +139,7 @@ export const activityList = defineCommand({
           canReply: Boolean(state.enabled && session && !session.archived && run.deviceId === agent.deviceId),
           startsSession: Boolean(session && !run.threadId),
           isLearning,
-          isRoutine,
+          isAutomated,
           canReflect: learning && run.triggerKind !== "learning" && canReflectOnReceipt(receipt),
           canOpen: Boolean(session) || needsResolution,
           needsResolution,
@@ -253,7 +254,7 @@ export const activityOpen = defineCommand({
       if (current.sessionId) return openRunSession(ctx, current);
       if (current.status === "refused")
         throw new Error(current.reason ?? "The task was refused. Repair the reported problem, then send it again.");
-      if (current.triggerKind !== "manual") {
+      if (current.triggerKind !== "manual" && current.triggerKind !== "scheduled") {
         throw new Error("Acceptance for this scheduled task is still unconfirmed.");
       }
     }
