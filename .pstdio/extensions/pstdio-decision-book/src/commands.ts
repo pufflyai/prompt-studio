@@ -1,6 +1,7 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { amendmentCommands, saveAmendment } from "./amendments";
+import { conflictCommands } from "./conflict-commands";
 import { decisionCommands } from "./decision-commands";
 import { precedents } from "./decisions";
 import { draftCommands, submitDraft } from "./draft-commands";
@@ -47,6 +48,7 @@ const createChapter = defineCommand({
 export const commands = {
   "amendments.request": requestChanges,
   ...decisionCommands,
+  ...conflictCommands,
   ...amendmentCommands,
   ...bookCommands,
   ...draftCommands,

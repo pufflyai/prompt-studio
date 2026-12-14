@@ -21,7 +21,7 @@ function RuleVersion(props: VersionProps) {
         <>
           <Text textStyle="label/M/medium">{rule.title}</Text>
           <Text textStyle="paragraph/XS/regular" color="fg.muted">
-            {rule.ref} · Chapter {rule.chapter} · {rule.section} · L{rule.level} · {rule.status}
+            {rule.ref} · Chapter {rule.chapter} · {rule.section} · {rule.status}
           </Text>
           <MarkdownPreview defaultState={rule.statement} isEditable={false} fullWidth />
           {rule.rationale && <Text>Tradeoffs · {rule.rationale}</Text>}
@@ -61,6 +61,11 @@ export function BookOperation(props: OperationProps) {
       <HStack gap="sm">
         <Badge>{operation.type}</Badge>
         <Text textStyle="label/S/medium">{operation.after?.ref ?? operation.before?.ref}</Text>
+        {operation.before && operation.after && operation.before.level !== operation.after.level && (
+          <Text>
+            Detail level {operation.before.level} → {operation.after.level}
+          </Text>
+        )}
       </HStack>
       <SimpleGrid columns={{ base: 1, md: 2 }} gap="sm">
         <RuleVersion label="Draft baseline" rule={operation.before} onOpen={onOpen} />

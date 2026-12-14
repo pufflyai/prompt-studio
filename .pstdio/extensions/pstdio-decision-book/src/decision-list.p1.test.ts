@@ -16,9 +16,9 @@ const accepted = advance(proposed, { type: "approve", preview: "example", replac
 const rejected = advance(proposed, { type: "reject", feedback: "Leave as is." });
 test("Ideas combines proposals and drafts and the default Book shows only approved choices", () => {
   const items = [proposed, accepted, rejected, capture("new", "w", "Reduce clutter")];
-  expect(queue(items, "Ideas").map((item) => item.stage)).toEqual(["proposed", "idea"]);
+  expect(queue(items, "Ideas").map((item) => item.stage)).toEqual(["idea", "idea"]);
   expect(queue(items, "Decisions")).toEqual([accepted]);
-  expect(queue(items, "Decisions", true)).toEqual([accepted, rejected]);
+  expect(queue(items, "Decisions", true)).toEqual([accepted]);
   expect(decisionId(accepted)).toBe("D-104");
   expect(decisionId(proposed)).toBe("IDEA-104");
 });
@@ -33,13 +33,13 @@ test("date groups use the local day of last activity and the domain is independe
 });
 test("only approved decisions may be reaffirmed", () => {
   expect(() => advance(proposed, { type: "keep" })).toThrow();
-  expect(advance(accepted, { type: "keep" }).stage).toBe("approved");
+  expect(advance(accepted, { type: "keep" }).stage).toBe("accepted");
 });
 test("revisiting pending evidence keeps the evidence and lets a reviewer retire with a reason", () => {
   const pending = advance(accepted, { type: "submit", revision: "example", evidence: "All controls are reachable." });
-  expect(advance(pending, { type: "keep" }).stage).toBe("review");
+  expect(advance(pending, { type: "keep" }).stage).toBe("accepted");
   expect(() => advance(pending, { type: "retire", feedback: "" })).toThrow();
-  expect(advance(pending, { type: "retire", feedback: "Replaced." }).stage).toBe("retired");
+  expect(advance(pending, { type: "retire", feedback: "Replaced." }).stage).toBe("discarded");
 });
 test("proposal links must point to GitHub pull requests", () => {
   const item = capture("id", "w", "Hide old drafts");
@@ -69,7 +69,7 @@ test("numbering keeps legacy identities stable when new items arrive in another 
   expect(rows[1].id).toBe("zz");
 });
 
-test("versioned decisions preserve proposed intent and never enter the idea review queue", () => {
+test("versioned proposals stay ideas until accepted", () => {
   const { chapters, rules } = bookFixture();
   const items = canonicalDecisions("w", chapters, [
     { ...rules[0], rationale: "Tradeoff", alternative: "Another option" },
@@ -84,9 +84,8 @@ test("versioned decisions preserve proposed intent and never enter the idea revi
   });
   expect(queue(items, "Decisions").map((row) => [decisionId(row), row.canonical?.status])).toEqual([
     ["RB 1.A.1", "accepted"],
-    ["RB 1.A.2", "proposed"],
   ]);
-  expect(queue(items, "Ideas", true)).toEqual([]);
+  expect(queue(items, "Ideas", true)).toEqual([items[1]]);
   expect(bookGroups(items, "Domain")[0].label).toBe("Workspaces");
 });
 
@@ -123,7 +122,7 @@ test("the hierarchy keeps chapter and reference numbers in order and preserves g
   expect(expanded[second.id]).toBe(false);
   expect(decisionTree(groups, render, true).expanded[second.id]).toBe(true);
   expect(decisionTree(bookGroups([accepted], "Domain"), render, false).items[0].children?.[0].id).toBe(accepted.id);
-  expect(groups[0].rows[1].canonical).toMatchObject({ level: 3, governing: ["RB 2.A.2", "RB 1.A.3"] });
+  expect(groups[0].rows[1].canonical).toMatchObject({ governing: ["RB 2.A.2", "RB 1.A.3"] });
 });
 
 test("discarding an alternative leaves the proposal, approval, conflict and past choices intact", () => {

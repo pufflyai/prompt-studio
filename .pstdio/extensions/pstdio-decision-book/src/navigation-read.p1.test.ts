@@ -99,7 +99,7 @@ test("book review retains current labels and stored history without separate rev
     expect((await decision.resolve.run(ctx, { reference: ref }))?.label).toContain(book.rules[0].title);
     expect((await decision.resolve.run(ctx, { reference: approved.id }))?.label).toContain("D-001");
     expect((await idea.resolve.run(ctx, { reference: approved.id }))?.label).toContain("D-001");
-    expect(await idea.resolve.run(ctx, { reference: ref })).toBeNull();
+    expect((await idea.resolve.run(ctx, { reference: ref }))?.label).toContain(book.rules[0].title);
     expect(
       (
         await bookMenu.query!(ctx, {

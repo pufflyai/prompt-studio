@@ -24,7 +24,7 @@ const recordEntry = (data: ResourceData, row: Decision) => ({
 export function resolveEntry(data: ResourceData, type: BookResourceType, id?: string) {
   if (type === "idea" || type === "decision") {
     const row = data.decisions.find((item) => item.id === id);
-    if (!row || (type === "idea" && row.canonical)) return;
+    if (!row) return;
     return recordEntry(data, row);
   }
   return resourceEntries(data, type).find((entry) => entry.id === id);

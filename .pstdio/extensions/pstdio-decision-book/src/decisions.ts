@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pullRequest, verdictSchema } from "./audit";
+import { conflictsFor } from "./conflicts";
 import type { Rule } from "./model";
 
 export const views = ["Decisions", "Ideas", "Conflicts"] as const;
@@ -72,21 +73,11 @@ export interface Decision {
   description?: string;
   createdAt?: string;
   serial?: number;
-  canonical?: Pick<Rule, "chapter" | "status" | "level" | "governing"> & {
+  canonical?: Pick<Rule, "chapter" | "status" | "governing"> & {
     domain: string;
     group: "Core" | "Extensions";
   };
-  stage:
-    | "canonical"
-    | "idea"
-    | "discarded"
-    | "proposed"
-    | "approved"
-    | "review"
-    | "verified"
-    | "rejected"
-    | "retired"
-    | "audited";
+  stage: "idea" | "accepted" | "discarded";
   proposal?: Proposal;
   preview?: string;
   history: ((Change | { type: "priority"; selected: boolean }) & {
@@ -118,40 +109,46 @@ const checkProposal = (p: Proposal) => {
     throw new Error("Choose a project-relative .canvas.tsx file.");
   if (p.conflict && !p.ref) throw new Error("Link the conflicting rule.");
 };
-const targets: Record<Change["type"], Partial<Record<Decision["stage"], Decision["stage"]>>> = {
-  "discard-alternative": {
-    proposed: "proposed",
-    approved: "approved",
-    review: "review",
-    verified: "verified",
-    rejected: "rejected",
-    retired: "retired",
-    audited: "audited",
-  },
-  discard: { idea: "discarded", proposed: "discarded" },
-  restore: { discarded: "idea" },
-  keep: { approved: "approved", verified: "verified", review: "review" },
-  audit: { idea: "audited" },
-  propose: { idea: "proposed" },
-  approve: { proposed: "approved" },
-  reject: { proposed: "rejected" },
-  submit: { approved: "review" },
-  fix: { review: "approved" },
-  verify: { review: "verified" },
-  retire: { review: "retired", approved: "retired", verified: "retired" },
-  reopen: {
-    approved: "idea",
-    verified: "idea",
-    retired: "idea",
-    rejected: "idea",
-    proposed: "idea",
-    review: "idea",
-    audited: "idea",
-  },
+// Read the earlier review stages without rewriting stored events or changing their versions.
+export function normalizeDecision(item: Decision): Decision {
+  const prior: string = item.stage;
+  if (["approved", "verified", "review", "audited"].includes(prior)) return { ...item, stage: "accepted" };
+  if (["retired", "rejected"].includes(prior)) return { ...item, stage: "discarded" };
+  if (prior === "proposed") return { ...item, stage: "idea" };
+  return item;
+}
+
+export const pendingEvidence = (item: Decision) => {
+  const event = [...item.history]
+    .reverse()
+    .find((e) => ["submit", "fix", "verify", "approve", "reopen"].includes(e.type));
+  return event?.type === "submit" ? event : undefined;
 };
-const previousStage = (item: Decision) => {
-  const prior = [...item.history].reverse().find((event) => event.type === "propose" || event.type === "reopen");
-  return prior?.type === "propose" ? "proposed" : "idea";
+const transitions: Partial<Record<Change["type"], Partial<Record<Decision["stage"], Decision["stage"]>>>> = {
+  approve: { idea: "accepted" },
+  audit: { idea: "accepted" },
+  propose: { idea: "idea" },
+  reject: { idea: "discarded" },
+  discard: { idea: "discarded", accepted: "discarded" },
+  retire: { accepted: "discarded" },
+  submit: { accepted: "accepted" },
+  verify: { accepted: "accepted" },
+  fix: { accepted: "accepted" },
+  keep: { accepted: "accepted" },
+  "discard-alternative": { idea: "idea", accepted: "accepted" },
+  reopen: { accepted: "idea", discarded: "idea" },
+};
+const nextStage = (item: Decision, action: Change) => {
+  if (item.canonical) throw new Error("Propose a change to the versioned rule in chat.");
+  if (action.type === "restore" && item.stage === "discarded") {
+    const last = [...item.history].reverse().find((e) => ["approve", "audit", "propose", "reopen"].includes(e.type));
+    return last?.type === "approve" || last?.type === "audit" ? "accepted" : "idea";
+  }
+  if ((action.type === "fix" || action.type === "verify") && !pendingEvidence(item))
+    throw new Error("Submit evidence before reviewing it.");
+  const stage = transitions[action.type]?.[item.stage];
+  if (!stage) throw new Error("This decision has changed. Check its current stage.");
+  return stage;
 };
 export function currentAlternative(item: Decision) {
   if (item.proposal) return item.proposal.alternative;
@@ -169,15 +166,12 @@ function withoutAlternative(next: Decision, item: Decision) {
 }
 export const advance = (item: Decision, input: Change): Decision => {
   const action = changeSchema.parse(input);
-  const stage = targets[action.type][item.stage];
-  if (!stage) throw new Error("This decision has changed. Check its current stage.");
+  const stage = nextStage(item, action);
   const next: Decision = { ...item, stage, history: [...item.history, { ...action, at: new Date().toISOString() }] };
   switch (action.type) {
     case "discard-alternative":
       return withoutAlternative(next, item);
-    case "restore":
-      next.stage = previousStage(item);
-      break;
+
     case "audit":
       if (item.history.length) throw new Error("Audit a new item.");
       if (action.verdict === "change" && !action.feedback) throw new Error("Describe the correction.");
@@ -202,20 +196,17 @@ export const advance = (item: Decision, input: Change): Decision => {
   }
   return next;
 };
-export const isApproved = (item: Decision) => ["approved", "verified", "review"].includes(item.stage);
-export const queue = (items: Decision[], view: DecisionView, all = false) =>
-  items.filter((item) => {
-    if (item.canonical) return view === "Decisions";
-    if (view === "Ideas")
-      return (
-        (all && item.stage === "discarded") ||
-        item.stage === "idea" ||
-        item.stage === "proposed" ||
-        item.stage === "review"
-      );
-    if (view === "Conflicts") return item.stage === "proposed" && Boolean(item.proposal?.conflict);
-    return isApproved(item) || (all && ["retired", "rejected", "audited"].includes(item.stage));
-  });
+export const isApproved = (item: Decision) => item.stage === "accepted";
+export function queue(
+  items: Decision[],
+  view: DecisionView,
+  all = false,
+  conflicts = view === "Conflicts" ? conflictsFor(items) : undefined,
+) {
+  if (view === "Conflicts") return items.filter((item) => isApproved(item) && conflicts?.has(item.id));
+  if (view === "Decisions") return items.filter(isApproved);
+  return items.filter((item) => item.stage === "idea" || (all && item.stage === "discarded"));
+}
 export const tabExample = (id: string, workspaceId: string) =>
   advance(capture(id, workspaceId, "Make every open tab reachable without scrolling."), {
     type: "propose",

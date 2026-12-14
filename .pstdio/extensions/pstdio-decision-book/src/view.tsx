@@ -21,7 +21,7 @@ function View(props: {
     </ChakraProvider>
   );
 }
-export type BookTab = "Decisions" | "Ideas" | "Conflicts" | "Pending changes";
+export type BookTab = "Decisions" | "Ideas" | "Conflicts" | "Pending changes" | "Glossary";
 export const bookView = (tab?: BookTab) =>
   defineExtensionView({
     async render(context) {

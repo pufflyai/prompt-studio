@@ -15,11 +15,11 @@ const act = (c: Change) => advance(idea, c);
 test("changes to visual systems need a Canvas and an explicit review", () => {
   expect(() => act({ type: "propose", proposal: { ...tabProposal, canvas: "" } })).toThrow(/Canvas/);
   const item = act({ type: "propose", proposal: tabProposal });
-  expect(queue([item], "Conflicts")).toHaveLength(1);
+  expect(queue([item], "Conflicts")).toHaveLength(0);
   expect(() => advance(item, { type: "approve", feedback: "Fits" })).toThrow(/Canvas/);
   expect(() => advance(item, { type: "approve", feedback: "Fits", preview: "a" })).toThrow(/conflict/);
   const selected = advance(item, { type: "approve", feedback: "Fits", preview: "a", replace: true });
-  expect(selected.stage).toBe("approved");
+  expect(selected.stage).toBe("accepted");
   expect(queue([selected], "Ideas")).toHaveLength(0);
   expect(() => advance(selected, { type: "verify", feedback: "ok", preview: "a" })).toThrow();
   const test = advance(selected, {
@@ -27,13 +27,13 @@ test("changes to visual systems need a Canvas and an explicit review", () => {
     evidence: "At 280px, the fifth tab is visible",
     revision: "build-123",
   });
-  expect(queue([test], "Ideas")).toHaveLength(1);
+  expect(queue([test], "Ideas")).toHaveLength(0);
   expect(() => advance(test, { type: "verify", feedback: "good", preview: "b" })).toThrow(/changed/);
   const retry = advance(test, { type: "fix", feedback: "Long names clip" });
-  expect(retry.stage).toBe("approved");
+  expect(retry.stage).toBe("accepted");
   expect(retry.history.at(-1)?.feedback).toBe("Long names clip");
   const verified = advance(test, { type: "verify", feedback: "No scrolling", preview: "a" });
-  expect(advance(verified, { type: "retire", feedback: "Superseded" }).stage).toBe("retired");
+  expect(advance(verified, { type: "retire", feedback: "Superseded" }).stage).toBe("discarded");
 });
 
 test("reopening retains the rejected choice, alternatives and correction", () => {
@@ -126,6 +126,34 @@ test("discard hides drafts and proposals, retaining the original identity, stage
     expect(restored.history.map((e) => e.type)).toEqual([...row.history.map((e) => e.type), "discard", "restore"]);
   }
   const approved = advance(proposal, { type: "approve", preview: "v1", replace: true });
-  expect(() => advance(approved, { type: "discard" })).toThrow();
+  expect(advance(advance(approved, { type: "discard" }), { type: "restore" }).stage).toBe("accepted");
   expect(() => advance(idea, { type: "restore" })).toThrow();
+});
+
+test("an idea can be accepted without extra workflow stages", () => {
+  const accepted = act({ type: "approve" });
+  expect(queue([idea, accepted], "Decisions")).toEqual([accepted]);
+  expect(queue([idea, accepted], "Ideas")).toEqual([idea]);
+});
+
+test("only accepted disagreements and implementation mismatches enter Conflicts", () => {
+  const subject = act({ type: "propose", proposal: tabProposal });
+  const target = {
+    ...idea,
+    id: tabProposal.ref,
+    stage: "accepted" as const,
+    canonical: { chapter: 4, domain: "UI", group: "Core" as const, status: "accepted" as const, governing: [] },
+    proposal: { ...tabProposal, choice: tabProposal.conflict, conflict: "" },
+  };
+  const choice = advance(subject, { type: "approve", preview: "ready", replace: true });
+  expect(queue([target, subject], "Conflicts")).toEqual([]);
+  expect(queue([target, choice], "Conflicts")).toEqual([choice]);
+  expect(
+    queue([{ ...target, proposal: { ...target.proposal, choice: tabProposal.choice } }, choice], "Conflicts"),
+  ).toEqual([]);
+  const submission = advance(choice, { type: "submit", revision: "1", evidence: "Screenshot" });
+  const mismatch = advance(submission, { type: "fix", feedback: "Tab is missing" });
+  expect(queue([mismatch], "Conflicts")).toEqual([mismatch]);
+  const fixed = advance(mismatch, { type: "submit", revision: "2", evidence: "Tab visible" });
+  expect(queue([advance(fixed, { type: "verify", preview: "ready" })], "Conflicts")).toEqual([]);
 });

@@ -51,6 +51,8 @@ export const readBook = async (
           )),
       ...canonicalDecisions(snapshot.workspaceId, snapshot.book?.chapters ?? [], rules),
     ],
+    reports:
+      snapshot.revision === "accepted" ? [] : records.reports.filter((r) => r.workspaceId === snapshot.workspaceId),
     amendments,
     drafts: drafts.filter((item) => item.workspaceId === snapshot.workspaceId),
   };

@@ -20,7 +20,7 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
       .open(
         props.resource?.type !== "requirement"
           ? openTarget(
-              "decision",
+              rule.status === "accepted" ? "decision" : "idea",
               rule.ref,
               `${rule.ref} ${rule.title}`,
               props.projectId!,

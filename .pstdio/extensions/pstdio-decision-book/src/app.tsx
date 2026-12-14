@@ -5,6 +5,7 @@ import { PendingChanges } from "./book-amendment";
 import type { BookClient } from "./client";
 import { decisionKind } from "./decision-list";
 import { DecisionWorkspace } from "./decision-workspace";
+import { Glossary } from "./glossary";
 import type { BookData } from "./read";
 import { useAuthoring } from "./use-authoring";
 import type { BookTab } from "./view";
@@ -29,6 +30,12 @@ export function BookApp(props: Props) {
         ) : (
           <Text>Loading decision book…</Text>
         )}
+      </Stack>
+    );
+  if (props.tab === "Glossary")
+    return (
+      <Stack h="100dvh" bg="bg" color="fg">
+        <Glossary term={String(hostProps.pageParams.term ?? "")} />
       </Stack>
     );
   const { isRecord, record } = resolveView(data, hostProps);
@@ -67,8 +74,6 @@ export function BookApp(props: Props) {
 function resolveView(data: BookData, hostProps: WebviewHostProps) {
   const resource = hostProps.resource;
   const isRecord = resource?.type === "idea" || resource?.type === "decision" || resource?.type === "requirement";
-  const record = isRecord
-    ? data.decisions.find((row) => row.id === resource.id && (resource.type !== "idea" || !row.canonical))
-    : undefined;
+  const record = isRecord ? data.decisions.find((row) => row.id === resource.id) : undefined;
   return { isRecord, record };
 }

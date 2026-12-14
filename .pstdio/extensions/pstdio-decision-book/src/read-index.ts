@@ -1,4 +1,5 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
+import type { Report } from "./conflicts";
 import { canonicalDecisions, numberExisting } from "./decision-list";
 import type { Decision } from "./decisions";
 import type { Amendment, Draft } from "./records";
@@ -15,6 +16,7 @@ export const readRecordGroups = async (ctx: ExtensionContextBase) => {
     amendments: values<Amendment & { evidence?: unknown }>("suggestion").map(
       ({ evidence: _evidence, ...item }) => item,
     ),
+    reports: values<Report>("conflict"),
     decisions: numberExisting(values<Decision>("decision")),
     drafts: records.flatMap<Draft>((record) => {
       const value = record.value as unknown as { kind: string; value: Draft };

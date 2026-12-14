@@ -109,7 +109,7 @@ const examples = () => {
       "Save the reason alongside each change so that the next reviewer can understand the choice.",
     ),
 
-    review,
+    advance(review, { type: "fix", feedback: "Restarting the app lost the saved text." }),
     example(
       94,
       "Planner",

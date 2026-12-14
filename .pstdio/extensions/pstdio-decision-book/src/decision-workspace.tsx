@@ -27,14 +27,25 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
     state.cacheDecision(saved);
     return saved;
   };
-  const openTab = (id: string) =>
+  const openTab = (id: string, term?: string) =>
     client.navigation.open({
       kind: "compound",
-      targets: [bookTarget, { kind: "panel", panel: { kind: "page-slot", page: bookTarget.page, id } }],
+      targets: [
+        { ...bookTarget, params: { term: term ?? "" } },
+        { kind: "panel", panel: { kind: "page-slot", page: bookTarget.page, id } },
+      ],
     });
   return (
     <DecisionBoard
+      chapter={chapter}
       revisit={revisit}
+      glossary={(term) =>
+        state.run(async () => {
+          await openTab("glossary", term);
+          await state.closeDialog();
+        })
+      }
+      reports={data.reports}
       chat={(item, instruction) =>
         state.run(async () => {
           await client.navigation.open({
@@ -58,23 +69,27 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
       key={JSON.stringify([workspaceId, view, record?.id])}
       view={view}
       record={record}
-      navigate={(next, row, reviewAmendment) =>
+      navigate={(next, row, reviewAmendment, replace) =>
         state.run(async () => {
-          if (!row) return openTab(next.toLowerCase());
+          if (!row) {
+            await openTab(next.toLowerCase());
+            if (record) await client.placement.close();
+            return;
+          }
           const kind = decisionKind(row);
           const label = decisionLabel(row);
-          if (!state.source || state.source.id !== row.id) {
+          if (!state.source || (!replace && state.source.id !== row.id)) {
             await client.navigation.open(openTarget(kind, row.id, label, projectId, kind === "idea" || !!record));
             return state.closeDialog();
           }
-          if (kind !== state.source.type) {
+          if (kind !== state.source.type || row.id !== state.source.id) {
             const { resource, page } = resourceTarget(kind, row.id, label, projectId);
             await client.navigation.open({ kind: "viewer", operation: "replace", from: state.source, resource, page });
           }
           if (reviewAmendment) await openTab("pending");
         })
       }
-      items={chapter ? data.decisions.filter((d) => d.canonical?.chapter === chapter) : data.decisions}
+      items={data.decisions}
       busy={state.busy}
       rules={data.rules}
       onRule={state.open}

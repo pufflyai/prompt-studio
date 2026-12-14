@@ -1,5 +1,5 @@
 import { Box, Stack } from "@chakra-ui/react";
-import { Breadcrumb, type BreadcrumbItem, ScrollArea } from "@pstdio/ui";
+import { Breadcrumb, type BreadcrumbItem } from "@pstdio/ui";
 
 import type { ReactNode } from "react";
 import { AdaptiveTabs } from "./adaptive-tabs";
@@ -29,16 +29,7 @@ export function DecisionShell({ view, open, crumbs, demo, children }: Props) {
               <Breadcrumb items={[{ title: view, onClick: () => open(view) }, ...crumbs]} />
             </Stack>
           )}
-          <ScrollArea
-            key={JSON.stringify([view, ...crumbs.map((c) => c.title)])}
-            flex="1"
-            minH="0"
-            contentProps={{ w: "full", minW: "0" }}
-          >
-            <Stack gap="md" minW="0" px="md" py="lg" w="full" maxW="4xl" mx="auto">
-              {children}
-            </Stack>
-          </ScrollArea>
+          {children}
         </Stack>
       )}
     </Stack>

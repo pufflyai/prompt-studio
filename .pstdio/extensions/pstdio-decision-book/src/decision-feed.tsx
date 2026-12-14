@@ -1,4 +1,4 @@
-import { Button, HStack, IconButton, Stack, Tabs, Text } from "@chakra-ui/react";
+import { Button, IconButton, Stack, Tabs, Text } from "@chakra-ui/react";
 import { EmptyState, Tooltip } from "@pstdio/ui";
 import {
   type CollectionFilterProps,
@@ -8,8 +8,9 @@ import {
   type ViewFilterGroup,
 } from "@pstdio/ui/collection-view";
 import { Settings2 } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Audit } from "./audit";
+import type { Conflict } from "./conflicts";
 import { DecisionGroups } from "./decision-groups";
 import { decisionId, domainOf, matches, titleOf } from "./decision-list";
 import { decisionItem } from "./decision-row";
@@ -19,49 +20,26 @@ import type { Decision, DecisionView } from "./decisions";
 interface Props {
   view: DecisionView;
   rows: Decision[];
+  conflicts: Map<string, Conflict[]>;
   feed: ReturnType<typeof useFeed>;
   select: (id: string) => void;
   tickets: Audit[];
   pick: (source: Audit) => void;
 }
-const canonicalStatus = (row: Decision) => (row.canonical?.status === "accepted" ? "Accepted" : "Proposed");
-const stages = {
-  canonical: "",
-  discarded: "Discarded",
-  proposed: "Ready for review",
-  idea: "Draft",
-  retired: "Retired",
-  audited: "Reviewed",
-  approved: "Approved",
-  verified: "Verified",
-  review: "Check evidence",
-  rejected: "Rejected",
-};
-const rowStatus = (row: Decision) => (row.canonical ? canonicalStatus(row) : stages[row.stage]);
-const activeStatuses = ["Approved", "Accepted", "Proposed", "Check evidence", "Verified"];
-const visibleDecisions: ViewFilterGroup = {
-  conjunction: "and",
-  rules: [{ attributeId: "status", condition: "is-any-of", value: activeStatuses }],
-};
 const field = (id: string, label: string, values: string[]) => ({
   id,
   label,
   filterable: true,
   type: { kind: "enum" as const, options: [...new Set(values)].sort().map((value) => ({ value, label: value })) },
 });
-const defaults = (page: DecisionView) => (page === "Decisions" ? visibleDecisions : EMPTY_VIEW_FILTER);
-export function useFeed(view: DecisionView) {
-  const [mode, sort] = useState(view === "Decisions" ? "Hierarchy" : "Date");
-  const [properties, display] = useState(["Status"]);
-  const [filter, setFilter] = useState<ViewFilterGroup>(() => defaults(view));
-  useLayoutEffect(() => {
-    setFilter(defaults(view));
-    sort(view === "Decisions" ? "Hierarchy" : "Date");
-  }, [view]);
-  return { mode, sort, properties, display, filter, setFilter, clear: () => setFilter(defaults(view)) };
+export function useFeed() {
+  const [mode, sort] = useState("Hierarchy");
+  const [showDomain, display] = useState(false);
+  const [filter, setFilter] = useState<ViewFilterGroup>(EMPTY_VIEW_FILTER);
+  return { mode, sort, showDomain, display, filter, setFilter };
 }
 function Display({ feed }: { feed: Props["feed"] }) {
-  const { mode, sort, properties, display } = feed;
+  const { mode, sort, showDomain, display } = feed;
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, show] = useState(false);
   return (
@@ -90,53 +68,43 @@ function Display({ feed }: { feed: Props["feed"] }) {
               ))}
             </Tabs.List>
           </Tabs.Root>
-          <Text textStyle="label/S/medium">Properties</Text>
-          <HStack gap="xs">
-            {["Status", "Domain"].map((key) => (
-              <Button
-                variant={properties.includes(key) ? "subtle" : "ghost"}
-                key={key}
-                size="xs"
-                aria-pressed={properties.includes(key)}
-                onClick={() => display((prev) => (prev.includes(key) ? prev.filter((v) => v !== key) : [...prev, key]))}
-              >
-                {key}
-              </Button>
-            ))}
-          </HStack>
+          <Button
+            size="xs"
+            variant={showDomain ? "subtle" : "ghost"}
+            aria-pressed={showDomain}
+            onClick={() => display(!showDomain)}
+          >
+            Show domain
+          </Button>
         </Stack>
       </ViewBarPopover>
     </>
   );
 }
-function entries({ rows, tickets, view, feed }: Props, query: string) {
+function entries({ rows, tickets, view, feed, conflicts }: Props, query: string) {
   const ideas = view === "Ideas";
-  const decisions = rows.map((row) => {
-    const draft = row.stage === "idea";
-    let status = rowStatus(row);
-    if (ideas && row.stage !== "discarded") status = draft ? "Draft" : "Ready for review";
-    return { id: row.id, title: titleOf(row), row, attributes: { status, domain: domainOf(row), source: "Idea" } };
-  });
+  const decisions = rows.map((row) => ({
+    id: row.id,
+    title: titleOf(row),
+    row,
+    attributes: { status: row.stage === "discarded" ? "Discarded" : "Active", domain: domainOf(row), source: "Idea" },
+  }));
   const audits = tickets.map((ticket, index) => ({
     id: `ticket-${index}`,
     title: ticket.title,
     ticket,
-    attributes: { status: "Ready for review", domain: ticket.domain ?? "General", source: "Ticket" },
+    attributes: { status: "Active", domain: ticket.domain ?? "General", source: "Ticket" },
   }));
   const all = [...decisions, ...audits];
-  const availableStatuses = view === "Decisions" ? activeStatuses : [];
   const fields: CollectionFilterProps["fields"] = [
-    field(
-      "status",
-      "Status",
-      all.map((e) => e.attributes.status).concat(ideas ? ["Draft", "Ready for review"] : availableStatuses),
-    ),
     field(
       "domain",
       "Domain",
       all.map((e) => e.attributes.domain),
     ),
   ];
+  if (ideas && rows.some((r) => r.stage === "discarded"))
+    fields.push(field("status", "Status", ["Active", "Discarded"]));
   if (ideas && tickets.length) fields.push(field("source", "Source", ["Idea", "Ticket"]));
   const showDiscarded = feed.filter.rules.some(
     (rule) =>
@@ -149,7 +117,11 @@ function entries({ rows, tickets, view, feed }: Props, query: string) {
     .filter((entry) => showDiscarded || entry.attributes.status !== "Discarded")
     .filter((entry) =>
       "row" in entry
-        ? matches(entry.row, query)
+        ? matches(entry.row, query) ||
+          (view === "Conflicts" &&
+            JSON.stringify(conflicts.get(entry.id) ?? [])
+              .toLowerCase()
+              .includes(query.trim().toLowerCase()))
         : JSON.stringify(entry.ticket).toLowerCase().includes(query.trim().toLowerCase()),
     );
   return { fields, list: filterRowsByView(results, feed.filter, fields) };
@@ -164,31 +136,32 @@ function emptyLabel(view: DecisionView, available: number | boolean, query: stri
 }
 export function DecisionFeed(props: Props) {
   const { view, feed, select, pick } = props;
-  const { mode, properties, filter, setFilter } = feed;
+  const { mode, showDomain, filter, setFilter } = feed;
   const [query, search] = useState("");
   const { fields, list } = entries(props, query);
   const decisions = list.flatMap((entry) => ("row" in entry ? [entry.row] : []));
   const ideas = view === "Ideas";
   const display = view === "Decisions" ? <Display feed={feed} /> : null;
-  const statusOf = (row: Decision) => (ideas && row.stage === "review" ? "Ready for review" : rowStatus(row));
-  const domain = (row: Decision) => (properties.includes("Domain") ? domainOf(row) : undefined);
-  const rowProps = (row: Decision) => ({
-    label: decisionId(row, ideas || undefined),
-    status: properties.includes("Status") ? statusOf(row) : undefined,
-    title: titleOf(row),
-    visual: !!row.proposal?.canvas,
-    level: row.canonical?.level,
-    conflict: row.stage === "proposed" && row.proposal?.conflict ? row.proposal.ref : undefined,
-    domain: view === "Conflicts" ? row.proposal?.ref : domain(row),
-    open: () => select(row.id),
-  });
+  const rowProps = (row: Decision) => {
+    const issues = props.conflicts.get(row.id);
+    const type = issues?.map((issue) => issue.other ?? "Implementation").join(", ");
+    const domain = showDomain || (ideas && row.canonical) ? domainOf(row) : undefined;
+    const conflict = ideas && row.stage === "idea" && row.proposal?.conflict ? row.proposal.ref : undefined;
+    return {
+      label: decisionId(row),
+      title: titleOf(row),
+      visual: !!row.proposal?.canvas,
+      conflict: view === "Conflicts" ? type : conflict,
+      domain: view === "Conflicts" ? type : domain,
+      open: () => select(row.id),
+    };
+  };
   const tickets = list.flatMap((entry) =>
     "ticket" in entry
       ? [
           decisionItem(entry.id, {
             label: entry.ticket.ticket,
             title: entry.title,
-            status: "Ready for review",
             conflict: entry.ticket.assessment === "conflict" ? entry.ticket.ref : undefined,
             open: () => pick(entry.ticket),
           }),
@@ -214,7 +187,7 @@ export function DecisionFeed(props: Props) {
           mode={view === "Decisions" ? mode : undefined}
           rows={decisions}
           tickets={tickets}
-          reveal={Boolean(query.trim()) || filter !== defaults(view)}
+          reveal={Boolean(query.trim()) || filter.rules.length > 0}
           render={(row) => decisionItem(row.id, rowProps(row))}
         />
       )}

@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
 import { saveAmendment } from "./amendments";
+import { conflictCommands } from "./conflict-commands";
+import { conflictsFor } from "./conflicts";
 import { decisionCommands as commands } from "./decision-commands";
 import { hasAmendment } from "./decision-list";
 import { tabProposal } from "./decisions";
@@ -84,6 +86,12 @@ test("visual review binds the workspace, preview and decision version without ed
       await expect(inspect()).rejects.toThrow("Canvas build");
     }
     built = { status: "ready", canvas };
+    await expect(
+      commands["decisions.preview"].run(
+        { ...ctx, workspaces: { ...ctx.workspaces, getDefault: async () => ({ ...workspace, id: "other" }) } as never },
+        key,
+      ),
+    ).rejects.toThrow("workspace");
     const { preview } = await inspect();
     const approve = { ...key, change: { type: "approve" as const, replace: true, draftAmendment: true, preview } };
     await expect(commands["decisions.change"].run({ ...ctx, invocation: { source: "cli" } }, approve)).rejects.toThrow(
@@ -100,7 +108,7 @@ test("visual review binds the workspace, preview and decision version without ed
     expect((await readBook(ctx)).amendments).toHaveLength(0);
     approve.change.preview = (await inspect()).preview;
     const saved = await commands["decisions.change"].run(ctx, approve);
-    expect(saved.stage).toBe("approved");
+    expect(saved.stage).toBe("accepted");
     await expect(commands["decisions.change"].run(ctx, approve)).rejects.toThrow("Refresh");
     const after = await readBook(ctx);
     expect(after.decisions[0].history).toHaveLength(2);
@@ -163,6 +171,26 @@ test("visual review binds the workspace, preview and decision version without ed
     expect((await readBook(ctx, { query: "D-001" })).decisions[0].id).toBe(item.id);
     const second = await commands["decisions.capture"].run(ctx, { workspaceId: "local", idea: "Another choice" });
     expect(second.id).toBe("IDEA-002");
+    const report = (decision: string, other?: string) =>
+      conflictCommands["conflicts.report"].run(ctx, {
+        workspaceId: "local",
+        decision,
+        other,
+        evidence: "Unexpected result",
+      });
+    await expect(report(second.id)).rejects.toThrow("accepted");
+    await expect(report(saved.id, second.id)).rejects.toThrow("accepted");
+    const issue = await report(book.rules[0].ref);
+    const pair = await report(book.rules[0].ref, saved.id);
+    const current = await readBook(ctx);
+    expect(conflictsFor(current.decisions, current.reports).get(book.rules[0].ref)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ report: issue.id }),
+        expect.objectContaining({ other: saved.id, report: pair.id }),
+      ]),
+    );
+    await conflictCommands["conflicts.resolve"].run(ctx, { workspaceId: "local", id: issue.id });
+    expect((await readBook(ctx)).reports.map((r) => r.id)).toEqual([pair.id]);
     expect((await readBook(ctx, { query: "narrow tabs" })).decisions).toHaveLength(1);
 
     await mkdir(join(root, ".canvas"));

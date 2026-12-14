@@ -8,6 +8,7 @@ import {
   capture,
   changeSchema,
   type Decision,
+  normalizeDecision,
   type Proposal,
   proposalSchema,
   ruleRefs,
@@ -48,7 +49,10 @@ async function buildRevision(ctx: ExtensionContextBase, root: string, path: stri
     throw new Error(`No usable Canvas build for ${path}. Enable UI Canvas and rebuild the project before reviewing.`);
   return { id: canvas.id, revision: canvas.items[0].preview.revision };
 }
-const inspect = async (ctx: ExtensionContextBase, root: string, proposal: Proposal) => {
+const inspect = async (ctx: ExtensionContextBase, root: string, proposal: Proposal, workspaceId: string) => {
+  const home = await ctx.workspaces.getDefault();
+  if (home?.id !== workspaceId || (home.rootPath ?? home.root_path) !== root)
+    throw new Error("Review this Canvas in the project’s default workspace so the build matches the decision.");
   const path = proposal.canvas;
   const paths =
     path === tabCanvas
@@ -76,7 +80,7 @@ const load = async (ctx: ExtensionContextBase, input: { workspaceId: string; id:
   const { record, value } = await readRecord<Decision>(ctx.storage, "decision", input.id);
   if (!value || value.workspaceId !== input.workspaceId || value.history.length !== input.version)
     throw new Error("Decision changed or unavailable. Refresh before reviewing.");
-  return { item: value, revision: record.revision };
+  return { item: normalizeDecision(value), revision: record.revision };
 };
 
 async function saveResolution(
@@ -142,7 +146,7 @@ export const decisionCommands = {
       const { item } = await load(ctx, input);
       if (!item.proposal?.canvas) throw new Error("Link a Canvas first.");
       const { root } = await readRepository(ctx, item.workspaceId);
-      return inspect(ctx, root, item.proposal);
+      return inspect(ctx, root, item.proposal, item.workspaceId);
     },
   }),
   "decisions.change": defineCommand({
@@ -167,7 +171,7 @@ export const decisionCommands = {
       if (
         (change.type === "approve" || change.type === "verify") &&
         next.proposal?.canvas &&
-        change.preview !== (await inspect(ctx, snapshot.root, next.proposal)).preview
+        change.preview !== (await inspect(ctx, snapshot.root, next.proposal, item.workspaceId)).preview
       )
         throw new Error("Canvas changed. Review the current design again.");
       if (change.type === "approve" && change.draftAmendment) await saveResolution(ctx, snapshot, next, revision);

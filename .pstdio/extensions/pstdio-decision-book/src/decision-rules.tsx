@@ -1,27 +1,64 @@
-import { HStack, Stack } from "@chakra-ui/react";
-import { BookAcceptance } from "./book-acceptance";
+import { Button, HStack, Link, Text } from "@chakra-ui/react";
+import { BookOpen, Link2 } from "lucide-react";
 import { RuleTag } from "./book-resource-tag";
-import { type Proposal, ruleRefs } from "./decisions";
-import type { Rule } from "./model";
+import type { Props } from "./decision-card";
+import { Section } from "./decision-details";
+import { PullRequests } from "./decision-links";
+import { auditOf, decisionId, descriptionOf, titleOf } from "./decision-list";
+import { precedents, ruleRefs } from "./decisions";
+import { termsFor } from "./glossary";
 
-interface Props {
-  canonical?: boolean;
-  rules: Rule[];
-  proposal: Proposal;
-  onRule: (ref: string) => void;
-}
-export function LinkedRules({ rules, proposal: p, onRule, canonical }: Props) {
-  const rule = canonical && rules.find((r) => r.ref === p.ref);
-  const links = rule ? [...new Set([...rule.governing, ...rule.related])] : ruleRefs(p);
-  if (!links.length && !rule) return null;
+export function References({ rules, item, items, onRule, review, glossary, conflicts }: Props) {
+  const p = item.proposal;
+  const audit = auditOf(item);
+  const rule = item.canonical && rules.find((r) => r.ref === item.id);
+  const refs = rule ? [...rule.governing, ...rule.related] : ruleRefs(p);
+  if (audit) refs.push(audit.ref);
+  const linked = new Set((rule ? [item.id] : refs).flatMap((ref) => precedents(items, ref).map((row) => row.id)));
+  for (const conflict of conflicts) if (conflict.other) linked.add(conflict.other);
+  const related = items.filter((row) => row.id !== item.id && linked.has(row.id));
+  const content = [titleOf(item), descriptionOf(item), p?.context, p?.rationale, p?.alternative].join(" ");
+  const links = [...content.matchAll(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g)];
+  const terms = termsFor(
+    [
+      item.stage === "accepted" ? "Decision" : "Idea",
+      rule && "Rule",
+      p?.canvas && "Canvas",
+      p?.conflict && "Conflict",
+      content,
+    ].join(" "),
+  );
   return (
-    <Stack gap="sm">
+    <Section label="References" icon={Link2}>
       <HStack gap="xs" flexWrap="wrap">
-        {links.map((ref) => (
+        {[...new Set(refs)].map((ref) => (
           <RuleTag key={ref} reference={ref} title={rules.find((r) => r.ref === ref)?.title} onOpen={onRule} />
         ))}
+        {related.map((row) => (
+          <Button key={row.id} variant="outline" size="xs" maxW="full" onClick={() => review(row)}>
+            <Text truncate>
+              {decisionId(row)} · {titleOf(row)}
+            </Text>
+          </Button>
+        ))}
       </HStack>
-      {rule && <BookAcceptance conditions={rule.acceptance} />}
-    </Stack>
+      <PullRequests urls={audit?.pullRequest ? [audit.pullRequest] : p?.pullRequests} />
+      {links.map(([match, label, url]) => (
+        <Link key={match} href={url} target="_blank" rel="noopener noreferrer" variant="underline">
+          {label}
+        </Link>
+      ))}
+      {glossary && (
+        <HStack gap="sm" flexWrap="wrap" textStyle="label/S/regular">
+          <BookOpen size={14} />
+          <Text>Glossary</Text>
+          {terms.map((term) => (
+            <Link as="button" key={term} variant="underline" onClick={() => glossary(term)}>
+              {term}
+            </Link>
+          ))}
+        </HStack>
+      )}
+    </Section>
   );
 }

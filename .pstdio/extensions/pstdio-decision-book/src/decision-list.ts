@@ -1,5 +1,5 @@
 import type { KanbanRendererListItem as ListItem } from "@pstdio/ui/kanban-renderer";
-import type { Decision, Proposal } from "./decisions";
+import { type Decision, normalizeDecision } from "./decisions";
 import { type Chapter, chapterReference, type Rule } from "./model";
 import type { Amendment } from "./records";
 
@@ -8,6 +8,7 @@ export const nextId = (items: Decision[]) =>
   `IDEA-${String(items.reduce((max, row) => Math.max(max, storedNumber(row) ?? 0), items.length) + 1).padStart(3, "0")}`;
 // Old records keep their storage keys. Assign their display numbers before filtering or grouping.
 export function numberExisting(rows: Decision[]) {
+  rows = rows.map(normalizeDecision);
   const old = rows
     .filter((row) => !storedNumber(row))
     .map((row) => row.id)
@@ -15,10 +16,7 @@ export function numberExisting(rows: Decision[]) {
   const legacy = new Map(old.map((id, i) => [id, i + 1]));
   return rows.map((row) => (storedNumber(row) ? row : { ...row, serial: legacy.get(row.id) }));
 }
-export function decisionId(
-  row: Decision,
-  idea = row.stage === "discarded" || row.stage === "idea" || row.stage === "proposed",
-) {
+export function decisionId(row: Decision, idea = row.stage !== "accepted") {
   if (row.canonical) return row.id;
   return `${idea ? "IDEA" : "D"}-${String(storedNumber(row) ?? 0).padStart(3, "0")}`;
 }
@@ -29,8 +27,6 @@ export const domainOf = (item: Decision) =>
   item.canonical?.domain ?? item.proposal?.domain ?? auditOf(item)?.domain ?? item.proposal?.category ?? "General";
 export const lastActivity = (item: Decision) => item.history.at(-1)?.at ?? item.createdAt ?? "";
 export const newest = (left: Decision, right: Decision) => lastActivity(right).localeCompare(lastActivity(left));
-export const authorityOf = (p?: Proposal) => (p?.canvas ? "Human approval" : (p?.authority ?? "Human approval"));
-
 export function hasAmendment(item: Decision, amendments: Amendment[]) {
   const p = item.proposal;
   if (!p?.conflict) return false;
@@ -85,15 +81,13 @@ export function canonicalDecisions(workspaceId: string, chapters: Chapter[], rul
       domain: domains.get(rule.chapter)?.title ?? rule.section,
       group: domains.get(rule.chapter)?.group ?? "Core",
       status: rule.status,
-      level: rule.level,
       governing: rule.governing,
     },
-    stage: "canonical",
+    stage: rule.status === "accepted" ? "accepted" : "idea",
     history: [],
   }));
 }
-export const decisionKind = (row: Decision) =>
-  ["idea", "proposed", "discarded"].includes(row.stage) ? ("idea" as const) : ("decision" as const);
+export const decisionKind = (row: Decision) => (row.stage !== "accepted" ? ("idea" as const) : ("decision" as const));
 export const decisionLabel = (row: Decision) => {
   const title = row.canonical ? `${row.canonical.domain} · ${titleOf(row)}` : titleOf(row);
   return `${decisionId(row)} ${title}`;

@@ -68,12 +68,14 @@ export const tabs = [
   webview("ideas", "Ideas", "./ideas-view.ts", header.ref),
   webview("conflicts", "Conflicts", "./conflicts-view.ts", header.ref),
   webview("pending", "Pending changes", "./pending-view.ts"),
+  webview("glossary", "Glossary", "./glossary-view.ts"),
 ];
 export const page = definePage({
   id: "book",
   title: l10n("book.title", "Decision Book"),
   icon: "book-open",
   path: "book",
+  params: { term: { type: "string" } },
   mode: workbenchModes.project,
   main: { kind: "panels", landing: "decisions", fixedTabs: true },
   slots: tabs.map((tab, order) => ({

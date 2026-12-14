@@ -44,5 +44,8 @@
   "book.amendment.cancel-application": "Annuler une application en attente",
   "book.amendment.discard": "Supprimer une modification locale",
   "book.settings.workspace": "Espace de travail du cahier",
-  "book.settings.target-branch": "Branche cible des exigences approuvées"
+  "book.settings.target-branch": "Branche cible des exigences approuvées",
+  "book.glossary": "Glossaire",
+  "book.report": "Signaler un conflit",
+  "book.resolveConflict": "Résoudre un conflit signalé"
 }
