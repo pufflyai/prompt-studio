@@ -5,7 +5,7 @@ import {
   type SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
-import { readAnswers, readSessionActions, readSessions, readTurnReceipt, taskText } from "./activity-details";
+import { readActivityAnswers, readSessionActions, readSessions, readTurnReceipt, taskText } from "./activity-details";
 import { showAgentState } from "./agent-state";
 import { listChannels } from "./channel-management";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
@@ -101,7 +101,7 @@ export const activityList = defineCommand({
           : matchAgent,
     });
     const readSession = readSessions(ctx);
-    const readAnswer = readAnswers(ctx);
+    const readAnswer = readActivityAnswers(ctx);
     const sessionActions = new Map<string, ReturnType<typeof readSessionActions>>();
     const actionsFor = (id: string) => {
       const existing = sessionActions.get(id);

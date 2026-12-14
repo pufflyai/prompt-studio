@@ -18,6 +18,18 @@ async function readAnswerMessage(ctx: ExtensionContextBase, sessionId: string, m
   return { message: null, complete: false };
 }
 
+// Callers outside Activity only read bounded, saved history.
+export async function readAnswer(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
+  if (receipt.status !== "completed" || typeof ctx.sessions.history?.read !== "function") return null;
+  for (const id of receipt.assistantMessageIds.slice(-16).reverse()) {
+    const result = await readAnswerMessage(ctx, receipt.sessionId, id).catch(() => null);
+    if (!result?.complete) return null;
+    const { message } = result;
+    if (message) return { text: message.excerpt, truncated: message.truncated, createdAt: message.createdAt };
+  }
+  return null;
+}
+
 type Conversation = Awaited<ReturnType<ExtensionContextBase["sessions"]["getConversation"]>>;
 const excerptBytes = 4096;
 
@@ -39,19 +51,13 @@ function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissi
   return null;
 }
 
-export function readAnswers(ctx: ExtensionContextBase) {
+export function readActivityAnswers(ctx: ExtensionContextBase) {
   const conversations = new Map<string, Promise<Conversation | null>>();
   return async (receipt: SessionSubmissionReceipt) => {
     if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
+    const answer = await readAnswer(ctx, receipt);
+    if (answer) return answer;
     const { sessionId } = receipt;
-    if (typeof ctx.sessions.history?.read === "function") {
-      for (const id of receipt.assistantMessageIds.slice(-16).reverse()) {
-        const result = await readAnswerMessage(ctx, sessionId, id).catch(() => null);
-        if (!result?.complete) break;
-        const { message } = result;
-        if (message) return { text: message.excerpt, truncated: message.truncated, createdAt: message.createdAt };
-      }
-    }
     const pending = conversations.get(sessionId) ?? ctx.sessions.getConversation(sessionId).catch(() => null);
     conversations.set(sessionId, pending);
     const conversation = await pending;
