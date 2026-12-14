@@ -41,17 +41,17 @@ pst pstdio.cloud-control deployed monitoring-workspace --machine-id <workspace-i
 
 ## Tests and demos
 
-Sign in to a deployment with an approved runner. Cloud Control uses that account by default. See the [remote tests and previews guide](remote-testing.md) for access and operator setup. The bundled `run-cloud-tests` and `launch-cloud-demo` skills cover branch selection, commands, logs, and cleanup.
+Sign in to a deployment with approved project test and preview templates. Cloud Control uses that account by default. See the [remote tests and previews guide](remote-testing.md) for access and operator setup. The bundled `run-cloud-tests` and `launch-cloud-demo` skills cover branch selection, commands, logs, and cleanup.
 
 ```sh
 pst pstdio.cloud-control status
-pst pstdio.cloud-control run --path /absolute/repository --command "bun install --frozen-lockfile && bun run test" --wait false
-pst pstdio.cloud-control preview run --path /absolute/prompt-studio
+pst pstdio.cloud-control run --path /absolute/repository --wait false
+pst pstdio.cloud-control preview run --path /absolute/repository
 ```
 
-Each test run starts an isolated workspace by default and stops it after its result is collected. A kept workspace can be selected explicitly within the project that created it. Save the run ID and full log path. Do not stop another agent's workspaces.
+Each signed-in test or preview starts a disposable workspace. The project supplies both commands in `.pstdio/cloud.json`. Save the run ID and full log path. Do not stop another agent's workspaces.
 
-## Preview URL helper
+## Optional preview URL helper for manual controllers
 
 Preview ingress is managed by the deployment operator. For deployments that use a local helper, provision it on the host and set **Preview URL helper** in Cloud Control settings. This device setting is shared across local projects. The helper is a TypeScript executable run with Bun. It accepts one workspace ID and prints JSON with `url` and `expiresAt`.
 

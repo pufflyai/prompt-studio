@@ -1,7 +1,5 @@
 import type { CommandContext, ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { diagnosticError } from "../command-diagnostics";
-import { connectionApi } from "./connection";
-import { openKitoPreview } from "./kito-workflow";
 
 export async function requirePreviewBridge(ctx: ExtensionContextBase) {
   const path = (await ctx.settings.all()).previewBridgePath;
@@ -12,8 +10,7 @@ export async function requirePreviewBridge(ctx: ExtensionContextBase) {
   return path;
 }
 
-export async function openPreview(ctx: CommandContext, workspaceId: string, deploymentManaged: boolean) {
-  if (deploymentManaged) return openKitoPreview(connectionApi(ctx.connections), workspaceId, ctx.signal);
+export async function openPreview(ctx: CommandContext, workspaceId: string) {
   const bridge = await requirePreviewBridge(ctx);
   const result = await ctx.process.run({ command: ["bun", bridge, workspaceId], timeoutMs: 10 * 60_000 });
   if (result.exitCode !== 0)

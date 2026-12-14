@@ -1,17 +1,15 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { workspaceAccountKey } from "../deployed-controller";
-import type { TemplateRef } from "./branch-templates";
 import { type Api, connectionApi, PocketCoderError } from "./connection";
+import type { JobTemplate } from "./project-job";
 import { readSettings, settingsSchema } from "./settings";
 
-type Templates = { tests: TemplateRef; preview: TemplateRef };
-export type RunnerBinding = Templates & { account: string };
+export type RunnerBinding = { account: string; templates: JobTemplate[] };
 type Context = Pick<ExtensionContextBase, "storage" | "connections"> & Partial<Pick<ExtensionContextBase, "account">>;
 
 export function usesSignedInRunner(values: Record<string, unknown>) {
-  const { settings, kitoWorkflow } = readSettings(values);
+  const { settings } = readSettings(values);
   return (
-    !kitoWorkflow &&
     !settings.templateVersion &&
     !settings.storageBucket &&
     !settings.signerAccount &&
@@ -51,19 +49,21 @@ async function transport(ctx: Context, expected?: string) {
     const response = await account.workspaceRequest({
       expected: await currentSession(),
       method: input.method,
-      path: "/v1/workspaces/runner" + input.path.slice(3),
+      path: input.path,
       body: input.body,
       idempotencyKey: input.headers?.["Idempotency-Key"],
     });
     input.signal?.throwIfAborted();
     if (response.status >= 200 && response.status < 300) return response.body as never;
-    if (input.path === "/v1/status") {
+    if (input.path === "/v1/workspaces/jobs") {
       if (response.status === 404)
         throw new Error(
           "This Cloud deployment does not offer a test runner. Ask the operator to enable signed-in tests.",
         );
       if (response.status === 403) throw new Error("This Cloud account has no access to the test runner.");
     }
+    if (response.status === 409 && input.path.endsWith("/previews/web"))
+      throw new Error("The preview is still starting or has expired. Check the workspace status and try again.");
     const error = response.body as { error?: { message?: string; code?: string } } | null;
     throw new PocketCoderError(
       response.status,
@@ -83,19 +83,14 @@ export async function recoveryApi(ctx: Context, runId: string) {
 }
 
 async function discover(api: Api, account: string): Promise<RunnerBinding> {
-  const { available, tests, preview } = await api<Templates & { available: boolean }>({
+  const { available, templates } = await api<{ available: boolean; templates: JobTemplate[] }>({
     method: "GET",
-    path: "/v1/status",
+    path: "/v1/workspaces/jobs",
   });
-  if (!available) throw new Error("Cloud test runner launches are paused.");
-  if (
-    tests?.name !== "remote-tests-branch" ||
-    !tests.version ||
-    preview?.name !== "prompt-studio-preview-branch" ||
-    !preview.version
-  )
-    throw new Error("The Cloud test runner is missing its approved templates.");
-  return { account, tests, preview };
+  if (!available) throw new Error("Cloud workspace launches are paused.");
+  if (!templates?.some((t) => t.kind === "tests") || !templates.some((t) => t.kind === "preview"))
+    throw new Error("Configure test and preview templates in Cloud.");
+  return { account, templates };
 }
 
 export async function runnerConfig(ctx: ExtensionContextBase, runId?: string) {
@@ -105,13 +100,8 @@ export async function runnerConfig(ctx: ExtensionContextBase, runId?: string) {
     return { ...readSettings(values), api: connectionApi(ctx.connections), binding: undefined };
   const { api, key } = await transport(ctx, saved?.account);
   const binding = saved ?? (await discover(api, key));
-  const config = readSettings({
-    ...(saved ? {} : values),
-    templateName: binding.tests.name,
-    templateVersion: binding.tests.version,
-    kitoWorkflow: true,
-  });
-  return { ...config, api, binding };
+  const { settings } = readSettings(saved ? {} : values);
+  return { settings, problems: [], api, binding };
 }
 
 export async function activeRunnerApi(ctx: ExtensionContextBase) {

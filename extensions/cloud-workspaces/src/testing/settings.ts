@@ -9,13 +9,6 @@ export interface Settings {
 }
 
 export const settingsSchema = {
-  kitoWorkflow: {
-    type: "boolean",
-    title: l10n("remote-testing.kito-workflow.title", "Kito API key"),
-    scope: "project",
-    default: false,
-    description: l10n("remote-testing.kito-workflow.description", "Use Kito for source storage and preview links."),
-  },
   templateName: {
     type: "string",
     title: l10n("remote-testing.template", "Template"),
@@ -74,8 +67,7 @@ export const settingsSchema = {
   },
 } as const;
 
-export function readSettings(values: Partial<Record<keyof Settings | "kitoWorkflow", unknown>>) {
-  const kitoWorkflow = values.kitoWorkflow === true;
+export function readSettings(values: Partial<Record<keyof Settings, unknown>>) {
   const text = (key: keyof Settings) => {
     const value = values[key] ?? settingsSchema[key].default;
     return typeof value === "string" ? value.trim() : "";
@@ -89,10 +81,10 @@ export function readSettings(values: Partial<Record<keyof Settings | "kitoWorkfl
     signerAccount: text("signerAccount"),
   };
   const required: (keyof Settings)[] = ["templateName", "templateVersion", "testCommand"];
-  if (!kitoWorkflow) required.push("storageBucket", "signerAccount");
+  required.push("storageBucket", "signerAccount");
   const problems = required
     .filter((key) => !settings[key])
     .map((key) => `Set the ${settingsSchema[key].title.default} setting.`);
   if (!(settings.timeoutMinutes > 0)) problems.push("Set a positive Timeout (minutes) setting.");
-  return { settings, problems, kitoWorkflow };
+  return { settings, problems };
 }

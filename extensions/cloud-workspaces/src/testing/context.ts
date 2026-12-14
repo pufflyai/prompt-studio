@@ -4,10 +4,10 @@ import { diagnosticError } from "../command-diagnostics";
 import { publishBranchTemplate } from "./branch-templates";
 import { runnerConfig } from "./cloud-runner";
 import { collectRun } from "./collection";
-import { connectionApi } from "./connection";
+
 import { enqueueEnvironmentCleanup, resumeEnvironmentCleanups } from "./environment-cleanup";
 import { changed } from "./events";
-import { kitoStorage, kitoWorkflowPath } from "./kito-workflow";
+import { jobStorage } from "./project-job";
 import { enqueueRunLog } from "./run-log";
 import type { RunDeps } from "./runs";
 import { gcsStorage } from "./storage";
@@ -42,16 +42,15 @@ export async function readSavedLog(ctx: ExtensionContextBase, runId: string) {
   return ctx.extensionFiles.readText(`runs/${runId}.log`);
 }
 
-export async function checkAccess(ctx: ExtensionContextBase, kitoWorkflow: boolean) {
-  if (kitoWorkflow) await connectionApi(ctx.connections)({ method: "GET", path: `${kitoWorkflowPath}/status` });
-  else await googleToken(ctx);
+export async function checkAccess(ctx: ExtensionContextBase) {
+  await googleToken(ctx);
 }
 
 export async function runDeps(
   ctx: ExtensionContextBase,
   options: { recover?: boolean; runId?: string } = {},
 ): Promise<RunDeps> {
-  const { settings, problems, kitoWorkflow, api, binding } = await runnerConfig(ctx, options.runId);
+  const { settings, problems, api, binding } = await runnerConfig(ctx, options.runId);
   if (problems.length)
     throw diagnosticError("controller_setup", `Remote testing is not configured. ${problems.join(" ")}`);
   if (options.recover !== false) await resumeEnvironmentCleanups(ctx);
@@ -72,12 +71,9 @@ export async function runDeps(
           ctx.logger.error(`Could not admit collector for uncertain submission ${runId}: ${String(error)}`);
           throw error;
         }),
-    publishTemplate: binding
-      ? async (kind) => binding[kind]
-      : (kind, source, signal) => publishBranchTemplate(ctx, kind, source, signal),
-    kitoWorkflow,
-    storage: kitoWorkflow
-      ? kitoStorage(api)
+    publishTemplate: (kind, source, signal) => publishBranchTemplate(ctx, kind, source, signal),
+    storage: binding
+      ? jobStorage(api)
       : gcsStorage({
           bucket: settings.storageBucket,
           signer: settings.signerAccount,

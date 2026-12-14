@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { makeCommandContext } from "@pstdio/sdk/testing";
 import { openPromptStudio } from "./branch-commands";
-import { recoveryApi } from "./cloud-runner";
+import { recoveryApi, runnerKey } from "./cloud-runner";
 import { createEnvironmentCommand, status } from "./commands";
 import { runDeps } from "./context";
 import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
@@ -24,14 +24,24 @@ function fixture(code = 200) {
   ctx.account.workspaceRequest = async (input) => {
     expect(input.expected).toEqual(session);
     calls.push(input);
-    if (input.path.endsWith("/status")) return { status: code, body: { available: true, tests, preview } };
+    if (input.path.endsWith("/jobs") && input.method === "GET")
+      return {
+        status: code,
+        body: {
+          available: true,
+          templates: [
+            { ...tests, kind: "tests" },
+            { ...preview, kind: "preview" },
+          ],
+        },
+      };
     if (input.path.includes("/previews/"))
       return {
         status: 200,
         body: {
           workspaceId: id,
           url: "https://preview.example.test",
-          expiresAt: new Date(Date.now() + 30000).toISOString(),
+          expires_at: new Date(Date.now() + 30000).toISOString(),
         },
       };
     if (input.method === "POST") return { status: 200, body: { id, state: "queued" } };
@@ -41,22 +51,11 @@ function fixture(code = 200) {
 }
 test("Cloud login discovers pinned runner templates without operator credentials", async () => {
   const { ctx, calls } = fixture();
-  expect(await status.run(ctx, {})).toMatchObject({ available: true, template: "remote-tests-branch@1.2.0" });
-  expect(calls.map((c) => c.path)).toEqual([
-    "/v1/workspaces/runner/status",
-    "/v1/workspaces/runner/workspaces?limit=100",
-  ]);
-  const deps = await runDeps(ctx, { recover: false });
-  expect(await deps.publishTemplate?.("preview", { revision: "head", sha256: "sha" })).toEqual(preview);
-  await createEnvironmentCommand.run(ctx, {});
-  expect(calls.at(-1)).toMatchObject({
-    method: "POST",
-    path: "/v1/workspaces/runner/workspaces",
-    idempotencyKey: expect.stringMatching(/^remote-testing-/),
-    body: { template: tests },
-  });
+  expect(await status.run(ctx, {})).toMatchObject({ available: true, templates: [tests, preview] });
+  expect(calls.map((c) => c.path)).toEqual(["/v1/workspaces/jobs", "/v1/workspaces?limit=100"]);
+  await expect(createEnvironmentCommand.run(ctx, {})).rejects.toThrow("fresh workspace");
   await openPromptStudio.run(ctx, { workspaceId: id });
-  expect(calls.at(-1)?.path).toBe("/v1/workspaces/runner/kito-workflow/previews/" + id);
+  expect(calls.at(-1)?.path).toBe(`/v1/workspaces/${id}/previews/web`);
 });
 test("missing hosted runner reports rollout separately from credentials", async () => {
   const { ctx, calls } = fixture(404);
@@ -75,8 +74,8 @@ test("an explicit operator configuration never falls through to Cloud", async ()
 
 test("recovery stays with the original account and deployment even after settings change", async () => {
   const { ctx, calls } = fixture();
-  await createEnvironmentCommand.run(ctx, {});
-  const runId = calls.at(-1)!.idempotencyKey!.slice("remote-testing-".length);
+  const runId = crypto.randomUUID();
+  await ctx.storage.set(runnerKey(runId), (await runDeps(ctx, { recover: false })).binding!);
   ctx.settings.all = async () => ({ storageBucket: "operator" });
   const before = calls.length;
   ctx.account.workspaceSession = async () => ({ ...session, managerOrigin: "https://another.example.test/accounts" });
@@ -86,16 +85,16 @@ test("recovery stays with the original account and deployment even after setting
   expect(calls).toHaveLength(before);
   ctx.account.workspaceSession = async () => session;
   const deps = await runDeps(ctx, { runId, recover: false });
-  expect(deps.kitoWorkflow).toBe(true);
+  expect(deps.binding).toBeDefined();
   const api = await recoveryApi(ctx, runId);
   await api({ method: "POST", path: `/v1/workspaces/${id}/cancel` });
-  expect(calls.slice(before).map((c) => c.path)).toEqual([`/v1/workspaces/runner/workspaces/${id}/cancel`]);
+  expect(calls.slice(before).map((c) => c.path)).toEqual([`/v1/workspaces/${id}/cancel`]);
 });
 
 test("collectors refresh the owner login, ignore broken launch preferences and refuse other accounts", async () => {
-  const { ctx, calls } = fixture();
-  await createEnvironmentCommand.run(ctx, {});
-  const runId = calls.at(-1)!.idempotencyKey!.slice("remote-testing-".length);
+  const { ctx } = fixture();
+  const runId = crypto.randomUUID();
+  await ctx.storage.set(runnerKey(runId), (await runDeps(ctx, { recover: false })).binding!);
   const launch = await runDeps(ctx, { recover: false });
   const collecting = await runDeps(ctx, { runId, recover: false });
   const refreshed = { ...session, generation: "b".repeat(43) };

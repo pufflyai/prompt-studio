@@ -56,7 +56,7 @@ function fixture(state: ControllerMachine["state"], preview: boolean) {
         ) => {
           requests.push({ connection, path: request.path });
           const workspace = request.path.includes("?") ? { items: [machine], next_cursor: null } : machine;
-          const body = request.path.startsWith("/v1/kito-workflow/previews/") ? invitation : workspace;
+          const body = workspace;
           return { status: 200, headers: {}, body: body as TBody };
         },
       },
@@ -114,18 +114,6 @@ test("the machine list leaves out workspaces removed from Cloud Workspaces", asy
   expect(await f.row()).toBeDefined();
   await f.ctx.storage.set(dismissedDeployedMachineKey(f.machine.id), true);
   expect(await f.row()).toBeUndefined();
-});
-
-test("opens a ready preview through Cloud Workspaces' own test connection", async () => {
-  const f = fixture("ready", true);
-  f.machine.metadata.kito_workflow = "true";
-
-  expect(await openDeployedPreview.run(f.ctx, { machineId: f.machine.id })).toEqual(f.invitation);
-  expect(f.requests).toEqual([
-    { connection: "deployed-controller", path: `/v1/workspaces/${f.machine.id}` },
-    { connection: "pocketcoder", path: `/v1/kito-workflow/previews/${f.machine.id}` },
-  ]);
-  expect(f.opened).toEqual([{ kind: "href", href: f.invitation.url }]);
 });
 
 test("the signed-out host keeps the selected Cloud deployment and retained legacy links stay explicit", async () => {

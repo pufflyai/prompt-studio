@@ -33,14 +33,15 @@ export const status = defineCommand({
   },
   async run(ctx) {
     try {
-      const { settings, problems, kitoWorkflow, api, binding } = await runnerConfig(ctx);
+      const { settings, problems, api, binding } = await runnerConfig(ctx);
       if (problems.length) return { available: false, problems };
       const environments = await listEnvironments(api, ctx.projectId);
-      if (!binding) await checkAccess(ctx, kitoWorkflow);
+      if (!binding) await checkAccess(ctx);
       return {
         available: true,
-        template: `${settings.templateName}@${settings.templateVersion}`,
-        testCommand: settings.testCommand,
+        ...(binding
+          ? { templates: binding.templates }
+          : { template: `${settings.templateName}@${settings.templateVersion}`, testCommand: settings.testCommand }),
         environments: await Promise.all(
           environments.map(async (item) => ({
             id: item.id,
@@ -225,6 +226,8 @@ export const createEnvironmentCommand = defineCommand({
   mutating: true,
   async run(ctx) {
     const deps = await runDeps(ctx);
+    if (deps.binding)
+      throw new Error("Cloud creates a fresh workspace for each test or preview. Use run or preview run.");
     const created = await createTrackedEnvironment(deps, deps.settings, { runId: crypto.randomUUID() }, ctx.signal);
     await notifyRunChange(deps);
     return { id: created.id, state: created.state };

@@ -45,10 +45,10 @@ export const openDeployedPreview = defineCommand({
     if (!canOpenDeployedPreview(machine))
       throw diagnosticError(
         "preview_workspace_unavailable",
-        "Choose a ready workspace started with Run Prompt Studio.",
+        "Choose a ready workspace started with Run project preview.",
       );
 
-    const preview = await openPreview(ctx, machine.id, machine.metadata?.kito_workflow === "true");
+    const preview = await openPreview(ctx, machine.id);
     ctx.navigation.open({ kind: "href", href: preview.url });
     return preview;
   },

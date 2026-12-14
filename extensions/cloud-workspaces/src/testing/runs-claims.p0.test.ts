@@ -50,13 +50,13 @@ function runDeps(api: Api, store: ReturnType<typeof createMemoryStorage>) {
   } satisfies RunDeps;
 }
 
-test("Kito rejects an unsupported run duration before provisioning", async () => {
+test("Cloud rejects an unsupported run duration before provisioning", async () => {
   const deps = runDeps(async () => {
     throw new Error("The controller should not be called");
   }, createMemoryStorage());
-  await expect(startRun({ ...deps, kitoWorkflow: true }, { root, timeoutMinutes: 121 })).rejects.toThrow(
-    "Kito test runs can last at most 120 minutes.",
-  );
+  await expect(
+    startRun({ ...deps, binding: { account: "account", templates: [] } }, { root, timeoutMinutes: 121 }),
+  ).rejects.toThrow("Cloud workspace commands can last at most 90 minutes.");
 });
 
 test.each([

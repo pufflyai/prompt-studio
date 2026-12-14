@@ -1,6 +1,6 @@
 import type { ExtensionProcessApi, ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import type { BranchKind, BranchSource, TemplateRef } from "./branch-templates";
-import { type RunnerBinding, runnerKey } from "./cloud-runner";
+import type { RunnerBinding } from "./cloud-runner";
 import { type Api, canRetryControllerRequest, waitForControllerPoll } from "./connection";
 import type { EnvironmentCleanupInput } from "./environment-cleanup";
 import {
@@ -12,6 +12,7 @@ import {
   waitUntilReady,
 } from "./environments";
 import { notifyRunChange } from "./events";
+import { collectProjectJob, startProjectJob } from "./project-job";
 import { persistResult } from "./result-persistence";
 import { readCollectionReceipt, readCollectionState } from "./run-collection-state";
 import { runTimeoutSeconds, TRANSFER_ALLOWANCE_SECONDS } from "./run-deadline";
@@ -32,7 +33,7 @@ export interface RunDeps {
   recoverRun?(runId: string): Promise<unknown>;
   publishTemplate?(kind: BranchKind, source: BranchSource, signal?: AbortSignal): Promise<TemplateRef>;
   storage: RunStorage;
-  kitoWorkflow?: boolean;
+
   store: ExtensionStorageApi;
   process: ExtensionProcessApi;
   settings: Settings;
@@ -48,6 +49,7 @@ export type RunCollectionDeps = Pick<RunDeps, "api" | "store" | "saveLog" | "cha
   };
 
 export interface RunRecord {
+  projectId?: string;
   runId: string;
   environmentId: string;
   requestId: string;
@@ -84,12 +86,6 @@ export interface RunSummary {
 const sources = (runId: string) => `sources/${runId}.tar.gz`;
 const logs = (runId: string) => `logs/${runId}.log`;
 
-function previewMetadata(kind: BranchKind, kitoWorkflow?: boolean) {
-  const metadata: Record<string, string> = {};
-  if (kind === "preview" && kitoWorkflow) metadata.kito_workflow = "true";
-  return metadata;
-}
-
 async function claimRunSetup(
   store: ExtensionStorageApi,
   environmentId: string,
@@ -116,9 +112,13 @@ export async function startRun(
   },
   signal?: AbortSignal,
 ) {
+  if (deps.binding) return startProjectJob(deps, deps.binding, input, signal);
+  return startOperatorRun(deps, input, signal);
+}
+async function startOperatorRun(deps: RunDeps, input: Parameters<typeof startRun>[1], signal?: AbortSignal) {
   const runId = crypto.randomUUID();
   const command = input.command?.trim() || deps.settings.testCommand;
-  const timeoutSeconds = runTimeoutSeconds(input.timeoutMinutes ?? deps.settings.timeoutMinutes, deps.kitoWorkflow);
+  const timeoutSeconds = runTimeoutSeconds(input.timeoutMinutes ?? deps.settings.timeoutMinutes);
   const kind = input.kind ?? "tests";
   const publish = kind === "preview" || input.branchTemplate || input.ref !== undefined;
   if (publish && input.environmentId) throw new Error("A branch template needs a new environment.");
@@ -155,7 +155,7 @@ export async function startRun(
           runId,
           purpose: kind === "preview" ? "pstdio-preview" : "remote-testing",
           ...(template && {
-            metadata: { ...previewMetadata(kind, deps.kitoWorkflow), revision, source_sha256: sha256 },
+            metadata: { revision, source_sha256: sha256 },
           }),
           adopt: claimSetup,
         },
@@ -242,8 +242,7 @@ export async function startRun(
   }
 }
 
-async function readReusableEnvironment(deps: RunDeps, requested: string, runId: string, signal?: AbortSignal) {
-  if (deps.binding) await deps.store.set(runnerKey(runId), deps.binding);
+async function readReusableEnvironment(deps: RunDeps, requested: string, _runId: string, signal?: AbortSignal) {
   const selected = await readManagedEnvironment(deps.api, requested, deps.projectId, signal);
   if (await isCreatingEnvironment(deps.store, selected))
     throw new Error("Wait for this environment's creation to finish before reusing it.");
@@ -293,7 +292,16 @@ export async function checkRun(
 ) {
   const initial = await readCollectionState(deps, record, signal, retryTransient);
   if (initial.summary || initial.setup) return initial.summary;
-  const observed = await readCollectionReceipt(deps, initial.record, signal, retryTransient);
+  if (initial.record.projectId) return collectProjectJob(deps, initial.record, signal);
+  return collectOperatorRun(deps, initial.record, signal, retryTransient);
+}
+async function collectOperatorRun(
+  deps: RunCollectionDeps,
+  record: RunRecord,
+  signal: AbortSignal | undefined,
+  retryTransient: boolean,
+) {
+  const observed = await readCollectionReceipt(deps, record, signal, retryTransient);
   record = observed.record;
   if (observed.summary || observed.setup) return observed.summary;
   const { receipt, missingSubmission } = observed;
@@ -317,6 +325,15 @@ export async function checkRun(
 }
 
 export async function cancelRun(deps: RunDeps, record: RunRecord) {
+  if (record.projectId) {
+    if (record.summary) return false;
+    const workspace = await readManagedEnvironment(deps.api, record.environmentId, record.projectId);
+    if (workspace.external_id !== `${workspace.metadata.purpose}-${record.runId}`)
+      throw new Error("Workspace does not match the saved run.");
+    if (["canceled", "succeeded", "failed", "expired", "preserved"].includes(workspace.state)) return false;
+    await stopEnvironment(deps.api, record.environmentId);
+    return true;
+  }
   const receipt = await deps.api<Receipt>({ method: "GET", path: requestPath(record) });
   if (receipt.finalizedAt) return false;
   if (receipt.cancel) return true;

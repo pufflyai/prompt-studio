@@ -41,6 +41,7 @@ export async function createTrackedEnvironment(
   input: {
     runId: string;
     purpose?: Purpose;
+    job?: { command: string; revision: string; sha256: string; timeoutSeconds: number };
     metadata?: Record<string, string>;
     adopt?: (environment: Environment) => Promise<void>;
   },
@@ -57,17 +58,21 @@ export async function createTrackedEnvironment(
     if (Date.now() >= intent.leaseUntil) throw new Error("Workspace creation expired before submission.");
     const environment = await deps.api<Environment>({
       method: "POST",
-      path: "/v1/workspaces",
-      headers: { "Idempotency-Key": externalId },
-      body: {
-        external_id: externalId,
-        template: { name: settings.templateName, version: settings.templateVersion },
-        metadata: {
-          ...input.metadata,
-          purpose,
-          [workspaceProjectKey]: deps.projectId,
-        },
-      },
+      path: input.job ? "/v1/workspaces/jobs" : "/v1/workspaces",
+      headers: { "Idempotency-Key": input.job ? input.runId : externalId },
+      body: input.job
+        ? {
+            ...input.job,
+            runId: input.runId,
+            projectId: deps.projectId,
+            kind: purpose === "pstdio-preview" ? "preview" : "tests",
+            template: { name: settings.templateName, version: settings.templateVersion },
+          }
+        : {
+            external_id: externalId,
+            template: { name: settings.templateName, version: settings.templateVersion },
+            metadata: { ...input.metadata, purpose, [workspaceProjectKey]: deps.projectId },
+          },
       signal,
       timeoutMs: CREATE_TIMEOUT_MS,
     });
