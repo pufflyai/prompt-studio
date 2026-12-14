@@ -126,7 +126,7 @@ describe("GET /workspaces/:id/files", () => {
       join(root, ".gitmodules"),
       `[submodule "module"]\n\tpath = module\n\turl = ${relative(root, outside).replaceAll("\\", "/")}\n`,
     );
-    await git(root, ["add", ".gitmodules"]);
+    await git(root, ["add", "--force", ".gitmodules"]);
     await git(root, ["update-index", "--add", "--cacheinfo", `160000,${commit},module`]);
     writeFileSync(join(root, "module/debug.tmp"), "Submodule ignored file");
     const matches = new Map((await list("", "debug")).map((entry) => [entry.path, entry.git_ignored]));
