@@ -30,6 +30,17 @@ export function Overview() {
           buckets: [{ from, to, runtimeMs: 7_200_000, costUsd: 1.5, unpricedRuntimeMs: 0 }],
         }}
         counts={{ extensions: 38, accounts: 127 }}
+        nodes={{
+          activeNodes: 3,
+          nodeHistory: {
+            start: from / 1000,
+            end: to / 1000,
+            points: [2, 2, 3, 5, null, null, 4, 3, 3].map((value, index) => ({
+              time: (from + ((to - from) * index) / 8) / 1000,
+              value,
+            })),
+          },
+        }}
         locale="en"
         range="hour"
         t={(_key, fallback, args) => fallback.replace(/{{(.*?)}}/g, (match, name) => String(args?.[name] ?? match))}
