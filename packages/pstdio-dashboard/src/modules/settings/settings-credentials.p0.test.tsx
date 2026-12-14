@@ -57,6 +57,7 @@ test.each(["outage", "rejected", "stale"])("credential saves stop before apply o
       });
       expect(tree!.root.findAllByType(Input)).toHaveLength(1);
       expect(tree!.root.findByProps({ role: "alert" })).toBeDefined();
+      expect(tree!.root.findByType(Input).props.disabled).toBe(false);
       await expect(draft!.save()).rejects.toThrow();
       expect(grant).toHaveBeenCalledTimes(1);
       await act(async () => {

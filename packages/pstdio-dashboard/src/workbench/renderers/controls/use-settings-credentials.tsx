@@ -22,7 +22,13 @@ export const useSettingsCredentials = (
     setRevision((n) => n + 1);
   };
   const fields =
-    Fields && labels && projectId && extensionId && contribution.apply && !contribution.updateValue ? (
+    Fields &&
+    labels &&
+    Object.keys(labels).length > 0 &&
+    projectId &&
+    extensionId &&
+    contribution.apply &&
+    !contribution.updateValue ? (
       <Fields
         key={JSON.stringify([projectId, extensionId, revision])}
         projectId={projectId}

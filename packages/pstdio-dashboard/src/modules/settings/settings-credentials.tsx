@@ -94,7 +94,7 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
             aria-label={props.labels[name]}
             type="password"
             autoComplete="new-password"
-            disabled={disabled || isRefetchError}
+            disabled={disabled}
             placeholder={permission.storedNames?.includes(name) ? "••••••••" : undefined}
             ref={(input) => {
               if (input) fields.current.set(name, input);
