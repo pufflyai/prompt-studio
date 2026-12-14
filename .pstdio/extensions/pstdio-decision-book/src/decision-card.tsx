@@ -1,9 +1,10 @@
-import { Button, Field, HStack, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
 import { ArrowUpRight, Check, ClipboardCheck, ShieldCheck, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { TabPreview } from "./adaptive-tabs";
 import { AuditDetails } from "./audit-deck";
+import { Confirm, isConfirmation } from "./decision-confirm";
 import { ConflictAlert, hasAmendment, Resolve } from "./decision-conflict";
 import { Choices, DecisionInfo, type Panel, Section } from "./decision-details";
 import { DecisionForm, seedProposal } from "./decision-form";
@@ -121,6 +122,11 @@ function Actions({
   if (!voting && !live) return null;
   return (
     <HStack gap="sm" flexWrap="wrap" justify="end" borderTopWidth="1px" borderColor="border.subtle" pt="md">
+      {review && item.proposal?.canvas && (
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => toggle("Reopen")}>
+          Reopen for design review…
+        </Button>
+      )}
       {voting && (
         <HStack>
           <Button variant="outline" size="sm" disabled={busy} onClick={() => vote(false)}>
@@ -149,7 +155,6 @@ function Actions({
   );
 }
 const canVote = (stage: Decision["stage"]) => stage === "proposed" || stage === "review";
-const confirmation = { Approve: "Confirm review", Correct: "Send correction", Retire: "Confirm retirement" };
 export function DecisionCard(props: Props) {
   const { item, change, busy, onRule, rules } = props;
   const { stage, proposal: p, history } = item;
@@ -160,6 +165,22 @@ export function DecisionCard(props: Props) {
     show(next);
   };
   const { vote, check, error, warn, preview, checking } = usePreview(props, set);
+  if (panel === "Reopen")
+    return (
+      <Stack gap="md">
+        <Text>
+          Reopen {decisionId(item)} as an idea? This withdraws local approval and preserves the review history.
+        </Text>
+        <HStack>
+          <Button size="sm" variant="ghost" onClick={() => set("")}>
+            Cancel
+          </Button>
+          <Button size="sm" disabled={busy} onClick={() => change(item, { type: "reopen" })}>
+            Reopen as idea
+          </Button>
+        </HStack>
+      </Stack>
+    );
   if (panel === "Switch")
     return (
       <Stack gap="md">
@@ -191,20 +212,19 @@ export function DecisionCard(props: Props) {
       </Stack>
     );
   const conflict = stage === "proposed" && p?.conflict;
-  const controls =
-    panel === "Correct" || panel === "Approve" || panel === "Retire" ? (
-      <Confirm
-        item={item}
-        panel={panel}
-        busy={busy || checking}
-        feedback={feedback}
-        set={set}
-        note={note}
-        decide={decide}
-      />
-    ) : (
-      <Actions {...props} busy={busy || checking} vote={vote} toggle={toggle} />
-    );
+  const controls = isConfirmation(panel) ? (
+    <Confirm
+      item={item}
+      panel={panel}
+      busy={busy || checking}
+      feedback={feedback}
+      set={set}
+      note={note}
+      decide={decide}
+    />
+  ) : (
+    <Actions {...props} busy={busy || checking} vote={vote} toggle={toggle} />
+  );
   return (
     <Stack gap="lg" minW="0" overflowWrap="anywhere">
       <Heading {...props} busy={busy || checking} vote={vote} />
@@ -282,6 +302,10 @@ function usePreview({ item, inspect, busy, skip, change }: Props, set: (name: Pa
     try {
       seen("");
       const hash = await inspect(item);
+      if (stage === "review" && item.preview && item.preview !== hash) {
+        warn("The Canvas has changed since approval. Reopen this decision to review the new design.");
+        return;
+      }
       seen(hash);
       if (confirm) set("Approve");
     } catch (e) {
@@ -303,46 +327,4 @@ function usePreview({ item, inspect, busy, skip, change }: Props, set: (name: Pa
     set("Approve");
   };
   return { vote, check, error, warn, preview, checking };
-}
-
-interface ConfirmProps {
-  item: Decision;
-  panel: keyof typeof confirmation;
-  feedback: string;
-  busy: boolean;
-  set: (value: Panel) => void;
-  note: (value: string) => void;
-  decide: () => void;
-}
-function Confirm({ item, panel, busy, feedback, set, note, decide }: ConfirmProps) {
-  const { stage, proposal: p } = item;
-  const conflict = stage === "proposed" && !!p?.conflict;
-  let label = panel === "Approve" && p?.canvas ? "I reviewed the preview" : confirmation[panel];
-  if (conflict) label = panel === "Approve" ? "Approve and draft change" : "Confirm and close";
-  return (
-    <Stack gap="md">
-      {panel === "Approve" && p?.conflict && stage === "proposed" && (
-        <Text>Approval drafts a change to {p.ref}. The current rule stays in force until merge.</Text>
-      )}
-      <Field.Root>
-        <Field.Label>{panel === "Approve" ? "Optional feedback" : "Reason"}</Field.Label>
-        <Textarea
-          autoFocus
-          rows={2}
-          maxLength={4000}
-          value={feedback}
-          onChange={(event) => note(event.target.value)}
-          placeholder="Feedback for future agents"
-        />
-      </Field.Root>
-      <HStack justify="end" flexWrap="wrap">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => set("")}>
-          Cancel
-        </Button>
-        <Button size="sm" variant="solid" disabled={busy || (panel !== "Approve" && !feedback.trim())} onClick={decide}>
-          {label}
-        </Button>
-      </HStack>
-    </Stack>
-  );
 }

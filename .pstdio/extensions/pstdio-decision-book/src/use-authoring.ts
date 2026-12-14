@@ -2,7 +2,7 @@ import type { WebviewHostProps } from "@pstdio/sdk/extensions";
 import { useEffect, useState } from "react";
 import type { FormMode } from "./authoring-form";
 import type { BookClient } from "./client";
-import { chapterReference, findRule, type Rule } from "./model";
+import { chapterReference, findRule, type Rule, removalOperations } from "./model";
 import { resourceSelection } from "./resource-catalog";
 import { ruleSelectionTarget } from "./targets";
 import { useBook } from "./use-book";
@@ -17,6 +17,7 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
   const section = route.section;
   const [selected, setSelected] = useState(resource);
   const [editor, setEditor] = useState<Rule | null>(null);
+  const [removing, setRemoving] = useState<Rule | null>(null);
   const [form, setForm] = useState<FormMode | null>(null);
   const routeForm = String(props.pageParams.form ?? "");
   const ready = Boolean(data);
@@ -92,6 +93,24 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
       });
       await navigateReview();
     });
+  const remove = () =>
+    run(async () => {
+      if (!removing) return;
+      const current = await client.commands.read({ workspaceId: data!.workspaceId, revision: "working" });
+      const target = findRule(current.rules, removing.ref);
+      if (!target) throw new Error("The rule was removed on the working branch.");
+      await client.commands.suggest({
+        workspaceId: current.workspaceId,
+        title: `Remove ${target.title}`,
+        reason: "Explicit removal requested from the requirement preview, including incoming reference updates.",
+        operations: removalOperations(
+          { version: 1, chapters: current.chapters, rules: current.rules, retired: current.retired },
+          target,
+        ),
+      });
+      setRemoving(null);
+      await navigateReview();
+    });
   const formSaved = () => {
     book.refresh();
     if (form === "rule") run(navigateReview);
@@ -102,6 +121,9 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
     setSelected,
     editor,
     setEditor,
+    removing,
+    setRemoving,
+    remove,
     form,
     setForm,
 

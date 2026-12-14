@@ -87,6 +87,15 @@ test("book review retains current labels, read counts and stored history", async
     });
     expect((await decision.resolve.run(ctx, { reference: ref }))?.label).toContain(book.rules[0].title);
     expect((await decision.resolve.run(ctx, { reference: approved.id }))?.label).toContain("D-001");
+    expect((await idea.resolve.run(ctx, { reference: approved.id }))?.label).toContain("D-001");
+    expect(await idea.resolve.run(ctx, { reference: ref })).toBeNull();
+    expect(
+      (
+        await bookMenu.query!(ctx, {
+          renderer: { resource: { type: "idea", id: approved.id }, pageParams: {} },
+        } as never)
+      ).label,
+    ).toContain("D-001");
     await saveRecord(storage, "decision", tabExample("IDEA-002", "workspace"));
     await saveRecord(storage, "decision", tabExample("IDEA-003", "other"));
     const ideas = await idea.search.query(ctx, { query: "every tab", limit: 10 } as never);

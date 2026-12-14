@@ -35,6 +35,7 @@ export function Documentation() {
           onSelect={setSelected}
           onOpen={setSelected}
           onEdit={setEditor}
+          onRemove={() => {}}
           onMove={() => {}}
           onSave={() => setEditor(null)}
           onCancel={() => setEditor(null)}

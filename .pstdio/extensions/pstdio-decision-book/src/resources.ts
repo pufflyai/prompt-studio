@@ -10,7 +10,7 @@ import {
 import { bookMenu } from "./book-menu";
 import { readIndex } from "./read-index";
 import { changed } from "./records";
-import { resourceEntries, resourceSpecs } from "./resource-catalog";
+import { resolveEntry, resourceEntries, resourceSpecs } from "./resource-catalog";
 
 import { resourceTarget, ruleTarget } from "./targets";
 export const resourceContributions = resourceSpecs.map((spec) => {
@@ -21,7 +21,7 @@ export const resourceContributions = resourceSpecs.map((spec) => {
     params: { reference: params.text({ resolvedFrom: "resource" }) },
     async run(ctx, input) {
       const data = await readIndex(ctx);
-      const entry = resourceEntries(data, spec.id).find((item) => item.id === (input.reference ?? ctx.resource?.id));
+      const entry = resolveEntry(data, spec.id, input.reference ?? ctx.resource?.id);
       return entry ? resourceTarget(spec.id, entry.id, entry.label, ctx.projectId).resource : null;
     },
   });

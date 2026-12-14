@@ -22,16 +22,25 @@ interface ResourceData {
     operations: { before: Rule | null; after: Rule | null }[];
   }[];
 }
+const recordEntry = (data: ResourceData, row: Decision) => ({
+  id: row.id,
+  label: decisionLabel(row),
+  text: searchText(row),
+  chapter: row.canonical?.chapter ?? data.rules.find((r) => r.ref === row.proposal?.ref)?.chapter ?? 1,
+});
+
+// The storage ID survives approval and reopening. Existing links should follow it across both resource kinds.
+export function resolveEntry(data: ResourceData, type: BookResourceType, id?: string) {
+  if (type === "idea" || type === "decision") {
+    const row = data.decisions.find((item) => item.id === id);
+    if (!row || (type === "idea" && row.canonical)) return;
+    return recordEntry(data, row);
+  }
+  return resourceEntries(data, type).find((entry) => entry.id === id);
+}
 export const resourceEntries = (data: ResourceData, type: BookResourceType) => {
   if (type === "idea" || type === "decision")
-    return data.decisions
-      .filter((row) => decisionKind(row) === type)
-      .map((row) => ({
-        id: row.id,
-        label: decisionLabel(row),
-        text: searchText(row),
-        chapter: row.canonical?.chapter ?? data.rules.find((r) => r.ref === row.proposal?.ref)?.chapter ?? 1,
-      }));
+    return data.decisions.filter((row) => decisionKind(row) === type).map((row) => recordEntry(data, row));
   if (type === "requirement")
     return data.rules.map((rule) => ({
       id: rule.ref,
@@ -66,7 +75,7 @@ export const resourceSelection = (
   pageParams: Record<string, unknown>,
 ) => {
   const spec = resourceSpecs.find((item) => item.id === resource?.type);
-  const entry = data && spec ? resourceEntries(data, spec.id).find((item) => item.id === resource?.id) : undefined;
+  const entry = data && spec ? resolveEntry(data, spec.id, resource?.id) : undefined;
   const review = String(pageParams.review ?? "");
   const section: Section | null =
     spec?.section ?? (["Findings", "Suggestions"].includes(review) ? (review as Section) : null);

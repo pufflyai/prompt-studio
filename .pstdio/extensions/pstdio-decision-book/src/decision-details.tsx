@@ -6,7 +6,7 @@ import type { Props } from "./decision-card";
 import { LinkedText } from "./decision-links";
 import { type Decision, precedents, ruleRefs } from "./decisions";
 
-export type Panel = "Switch" | "Approve" | "Correct" | "Retire" | "";
+export type Panel = "Switch" | "Reopen" | "Approve" | "Correct" | "Retire" | "";
 export function Section({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
   return (
     <Stack gap="xs" as="section">

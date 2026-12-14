@@ -1,7 +1,7 @@
 import { IconButton as ActionIconButton, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { ScrollArea, SearchableMenu } from "@pstdio/ui";
 import { MarkdownPreview } from "@pstdio/ui/rich-text";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 
 import { BookAcceptance } from "./book-acceptance";
 import { RuleEditor } from "./book-editor";
@@ -19,6 +19,7 @@ interface BrowserProps {
   onSelect: (ref: string) => void;
   onOpen: (ref: string) => void;
   onEdit: (rule: Rule) => void;
+  onRemove: (rule: Rule) => void;
   onSave: (rule: Rule, reason: string) => void;
   onCancel: () => void;
 }
@@ -29,6 +30,7 @@ interface PreviewProps {
   rules: Rule[];
   onOpen: (ref: string) => void;
   onEdit: (rule: Rule) => void;
+  onRemove: (rule: Rule) => void;
 }
 function RulePreview(props: PreviewProps) {
   const { rule, rules, chapters, onMove, onOpen, onEdit } = props;
@@ -61,6 +63,15 @@ function RulePreview(props: PreviewProps) {
           />
           <ActionIconButton aria-label="Edit rule" size="xs" variant="ghost" onClick={() => onEdit(rule)}>
             <Pencil />
+          </ActionIconButton>
+          <ActionIconButton
+            aria-label="Propose removal"
+            size="xs"
+            variant="ghost"
+            colorPalette="red"
+            onClick={() => props.onRemove(rule)}
+          >
+            <Trash2 />
           </ActionIconButton>
         </HStack>
       </HStack>
@@ -122,6 +133,7 @@ export function BookBrowser(props: BrowserProps) {
       onMove={onMove}
       onOpen={onOpen}
       onEdit={onEdit}
+      onRemove={props.onRemove}
     />
   );
 }

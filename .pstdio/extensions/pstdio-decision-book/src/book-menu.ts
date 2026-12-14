@@ -1,14 +1,13 @@
 import type { PlacementTabPresentation } from "@pstdio/sdk/extensions";
 import { readIndex } from "./read-index";
-import { resourceEntries, resourceSelection, resourceSpecs } from "./resource-catalog";
+import { resolveEntry, resourceSelection, resourceSpecs } from "./resource-catalog";
 
 export const bookMenu: PlacementTabPresentation = {
   async query(ctx, { renderer }) {
     const data = renderer.resource ? await readIndex(ctx) : undefined;
     const { chapter } = resourceSelection(data, renderer.resource, renderer.pageParams ?? {});
     const spec = resourceSpecs.find((item) => item.id === renderer.resource?.type);
-    const entry =
-      data && spec ? resourceEntries(data, spec.id).find((item) => item.id === renderer.resource?.id) : undefined;
+    const entry = data && spec ? resolveEntry(data, spec.id, renderer.resource?.id) : undefined;
     let label = renderer.resource?.label ?? "Decision Book";
     if (entry) label = spec?.id === "requirement" ? `${entry.id} ${entry.label}` : entry.label;
     return {

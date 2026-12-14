@@ -3042,7 +3042,7 @@
       "chapter": 23,
       "title": "Register book resources",
       "level": 2,
-      "statement": "Every rule appears as a decision with its original reference, content and intent status. Ideas and decisions have distinct resource kinds, global search results, direct links and native breadcrumbs. The book uses a flat view selector without a nested navigation tree, extra header or workspace picker. Chapter, rule, finding and suggestion links remain resolvable.",
+      "statement": "Every rule appears as a decision with its original reference, content and intent status. Ideas and decisions have distinct resource kinds, global search results, direct links and native breadcrumbs. The book uses a flat view selector without a nested navigation tree, extra header or workspace picker. The extension also resolves its chapter, rule, finding and suggestion links.",
       "rationale": "",
       "status": "accepted",
       "section": "Behavior",

@@ -1,6 +1,6 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import type { WebviewHostProps } from "@pstdio/sdk/extensions";
-import { AlertMessage, ScrollArea } from "@pstdio/ui";
+import { AlertMessage, DeleteConfirmationModal, ScrollArea } from "@pstdio/ui";
 import { AdaptiveTabs } from "./adaptive-tabs";
 import { AuthoringForm } from "./authoring-form";
 import { BookBrowser } from "./book-browser";
@@ -93,10 +93,19 @@ export function BookApp(props: Props) {
           onSelect={state.open}
           onOpen={state.open}
           onEdit={state.edit}
+          onRemove={state.setRemoving}
           onSave={state.save}
           onCancel={() => state.setEditor(null)}
         />
       ) : null}
+      <DeleteConfirmationModal
+        open={Boolean(state.removing)}
+        onClose={() => state.setRemoving(null)}
+        headline={`Propose removing ${state.removing?.ref ?? "rule"}?`}
+        notificationText="Inspect the rule removal and incoming reference changes in Suggestions before applying them to the working branch."
+        buttonText="Create removal suggestion"
+        onDelete={state.remove}
+      />
       {state.form && (
         <AuthoringForm
           key={JSON.stringify([data.workspaceId, state.form, state.chapter])}
@@ -120,7 +129,9 @@ export function BookApp(props: Props) {
 function resolveView(data: BookData, hostProps: WebviewHostProps, section: boolean) {
   const resource = hostProps.resource;
   const isRecord = resource?.type === "idea" || resource?.type === "decision";
-  const record = isRecord ? data.decisions.find((row) => row.id === resource.id) : undefined;
+  const record = isRecord
+    ? data.decisions.find((row) => row.id === resource.id && (resource.type !== "idea" || !row.canonical))
+    : undefined;
   const decisions = (!resource && !section) || (record && !record.canonical);
   const review = String(hostProps.pageParams.review ?? "");
   const list = views.find((name) => name === review) ?? "Decisions";
