@@ -60,6 +60,8 @@ export const finalSlackText = (
   limit = maxSlackMessageLength,
 ) => {
   const ids = new Set(receipt.assistantMessageIds);
+  const seen = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
+  if (receipt.assistantMessageIds.some((id) => !seen.has(id))) return "";
   let last: ConversationMessages[number] | undefined;
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];

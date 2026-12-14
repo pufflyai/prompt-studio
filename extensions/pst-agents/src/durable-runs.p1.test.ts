@@ -514,7 +514,15 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
   });
   const stale = await activityList.run(ctx, { agentId: agent.id });
   expect(stale.items[0]?.answer).toBeNull();
-  expect((await reconcileRoutine(worker, routine.id)).active).toBe(true);
+  expect((await reconcileRoutine(worker, routine.id, true)).active).toBe(true);
+  for (const invalid of ["", "a".repeat(3001), 42]) {
+    const text = JSON.stringify({ source: "routine", activity, channel: invalid });
+    ctx.sessions.getConversation = async () => ({
+      session,
+      messages: [{ id: "answer", role: "assistant", parts: [{ type: "text", text }] }],
+    });
+    expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
+  }
   ctx.sessions.getConversation = async () => ({
     session,
     messages: [
@@ -529,9 +537,9 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
     answer: { text: activity },
     canReply: true,
   });
-  await reconcileRoutine(ctx, routine.id);
+  for (let i = 0; i < 5; i++) await reconcileRoutine(ctx, routine.id);
   expect(sent).toHaveLength(0);
-  await reconcileRoutine(worker, routine.id);
-  expect((await reconcileRoutine(worker, routine.id)).active).toBe(false);
+  await reconcileRoutine(worker, routine.id, true);
+  expect((await reconcileRoutine(worker, routine.id, true)).active).toBe(false);
   expect(sent).toEqual(channel ? [expect.objectContaining({ message: channel, routineId: routine.id })] : []);
 });

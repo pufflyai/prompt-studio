@@ -529,7 +529,10 @@ test.each([
   ]);
 });
 
-test("a terminal tool followed by reasoning cannot leak the earlier progress to Slack", async () => {
+test.each([
+  true,
+  false,
+])("a terminal tool followed by reasoning cannot leak progress (tool present: %s)", async (complete) => {
   const { storage, ctx, drain, finish, posts } = await setup();
   await acceptInbound(storage, root);
   await drain();
@@ -539,6 +542,7 @@ test("a terminal tool followed by reasoning cannot leak the earlier progress to 
     { id: "tool", role: "assistant", parts: [{ type: "tool", tool: "sample" }] },
     { id: "trailing", role: "assistant", parts: [{ type: "reasoning", text: "private" }] },
   );
+  if (!complete) messages.splice(-2, 1);
   finish(0, ["first", "tool", "trailing"]);
   await drain();
   await drain();

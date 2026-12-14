@@ -4,8 +4,9 @@ import { confirmedReply } from "./activity-details";
 import type { Occurrence } from "./routine-store";
 import type { AgentRun } from "./run-schema";
 
+const reply = z.object({ activity: z.string().trim().min(1) });
 const report = z.strictObject({
-  activity: z.string().trim().min(1),
+  ...reply.shape,
   channel: z.string().trim().min(1).max(3000).nullish(),
 });
 
@@ -14,7 +15,9 @@ export function routineReport(answer: { text: string; truncated: boolean } | nul
   const text = answer.text.trim();
   const fenced = /^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i.exec(text);
   try {
-    return report.safeParse(JSON.parse(fenced?.[1] ?? text)).data;
+    const parsed: unknown = JSON.parse(fenced?.[1] ?? text);
+    const activity = reply.safeParse(parsed).data?.activity;
+    if (activity) return { activity, channel: report.safeParse(parsed).data?.channel };
   } catch {
     return;
   }
@@ -25,7 +28,7 @@ const notify = commandRef<{ routineId: string; occurrenceId: string; message: st
   id: "supervisor-alert",
 });
 
-export async function notifyChannel(ctx: CommandContext, occurrence: Occurrence, run: AgentRun) {
+export async function notifyChannel(ctx: CommandContext, occurrence: Occurrence, run: AgentRun, worker: boolean) {
   if (
     !run.admissionKey ||
     run.triggerKind !== "routine" ||
@@ -36,11 +39,12 @@ export async function notifyChannel(ctx: CommandContext, occurrence: Occurrence,
   const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey });
   if (!receipt || receipt.requestId !== run.requestId || receipt.sessionId !== run.sessionId) return;
   if (!receipt.assistantMessageIds.length) return;
+  if (!worker) return "defer";
   const answer = await confirmedReply(ctx, receipt);
   if (answer === undefined) return "retry";
   const message = routineReport(answer)?.channel;
   if (!message) return;
-  if (ctx.invocation.authority?.subject?.kind !== "automation") return "retry";
+  if (ctx.invocation.authority?.subject?.kind !== "automation") return "channel_unavailable";
   const result = await ctx.commands.execute(notify, {
     params: { routineId: occurrence.routineId, occurrenceId: occurrence.id, message },
   });

@@ -53,7 +53,7 @@ function visibleAnswer(answer: Answer, isRoutine: boolean) {
   const report = routineReport(answer);
   if (report) return { ...answer, ...activityExcerpt(report.activity) };
   // Keep plain replies from existing routines. Never expose a broken report or its private channel field.
-  if (/\{\s*"(?:activity|channel)"/i.test(answer.text)) return null;
+  if (/^\s*(?:`{3}(?:json)?\s*)?\{|"(?:activity|channel)"\s*:/i.test(answer.text)) return null;
   return { ...answer, ...activityExcerpt(answer.text) };
 }
 

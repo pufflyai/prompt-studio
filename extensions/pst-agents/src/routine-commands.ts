@@ -142,7 +142,7 @@ const worker = defineCommand({
   automation: true,
   params: { routineId },
   async run(ctx, input) {
-    await reconcileRoutine(ctx, input.routineId);
+    await reconcileRoutine(ctx, input.routineId, true);
     const { routine } = await loadRoutine(ctx, input.routineId);
     if (routine.enabled && routine.nextDueAt <= new Date().toISOString())
       await dispatchOccurrence(ctx, routine.id, routine.nextDueAt);

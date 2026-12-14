@@ -211,7 +211,11 @@ export async function dispatchOccurrence(
   return executeOccurrence(ctx, id);
 }
 
-async function settleOccurrence(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadOccurrence>>>) {
+async function settleOccurrence(
+  ctx: CommandContext,
+  saved: NonNullable<Awaited<ReturnType<typeof loadOccurrence>>>,
+  worker: boolean,
+) {
   if (!saved.occurrence.runId) throw new Error("The submitted occurrence has no request receipt.");
   const run = await refreshRun(ctx, saved.occurrence.runId);
   if (!isTerminalRequest(run)) return;
@@ -234,8 +238,11 @@ async function settleOccurrence(ctx: CommandContext, saved: NonNullable<Awaited<
     current.agent.enabled &&
     current.routine.revision === saved.occurrence.revision
   ) {
-    const notification = await notifyChannel(ctx, saved.occurrence, run).catch(() => "retry");
+    const notification = await notifyChannel(ctx, saved.occurrence, run, worker).catch(() =>
+      worker ? "retry" : "defer",
+    );
     // Active occurrences are picked up by the next minute's scheduled worker.
+    if (notification === "defer") return;
     if (notification === "retry") {
       const attempts = saved.occurrence.notificationAttempts ?? 0;
       if (attempts < 3) {
@@ -248,7 +255,7 @@ async function settleOccurrence(ctx: CommandContext, saved: NonNullable<Awaited<
   await updateOccurrence(ctx, saved, { status, reason }, edits);
 }
 
-export async function reconcileRoutine(ctx: CommandContext, id: string) {
+export async function reconcileRoutine(ctx: CommandContext, id: string, worker = false) {
   let current = await loadRoutine(ctx, id);
   if (!current.routine.activeOccurrenceId) return current.routine;
   let saved = await loadOccurrence(ctx, current.routine.activeOccurrenceId);
@@ -258,7 +265,7 @@ export async function reconcileRoutine(ctx: CommandContext, id: string) {
     saved = (await loadOccurrence(ctx, saved.occurrence.id))!;
   }
   if (saved.occurrence.status === "submitted") {
-    await settleOccurrence(ctx, saved);
+    await settleOccurrence(ctx, saved, worker);
     saved = (await loadOccurrence(ctx, saved.occurrence.id))!;
   }
   if (["checking", "ready", "submitted"].includes(saved.occurrence.status)) return current.routine;
