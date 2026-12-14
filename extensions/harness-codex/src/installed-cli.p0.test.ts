@@ -202,3 +202,74 @@ describe.if(enabled)("installed Codex CLI", () => {
     expect(await other.readMessages(otherId)).toEqual([]);
   });
 });
+
+describe.if(enabled)("installed Codex delegated task environment", () => {
+  test("cold rotation changes synthetic shell credentials without replacing another session's transport", async () => {
+    const home = mkdtempSync(join(tmpdir(), "codex-credential-home-"));
+    const waiting = new Map<string, { output: string; complete: (value: string) => void }>();
+    let ownedSpawns = 0;
+    const observers: ReturnType<typeof createInterface>[] = [];
+    const owned = createCodexRuntime({
+      spawnProcess: (...args) => {
+        ownedSpawns++;
+        const child = defaultSpawnProcess(...args);
+        const observer = createInterface({ input: child.stdout });
+        observers.push(observer);
+        observer.on("line", (line) => {
+          const message = JSON.parse(line);
+          const request = waiting.get(message.params?.threadId);
+          if (!request) return;
+          if (message.method === "item/completed" && message.params.item?.type === "commandExecution")
+            request.output = message.params.item.aggregatedOutput ?? "";
+          if (message.method === "turn/completed") {
+            waiting.delete(message.params.threadId);
+            request.complete(request.output);
+          }
+        });
+        child.onExit.then(() => observer.close());
+        return child;
+      },
+    });
+    const input = (sessionId: string, token: string) => ({
+      prompt: "",
+      events: events(),
+      cwd: home,
+      env: {
+        CODEX_HOME: home,
+        PSTDIO_SESSION_ID: sessionId,
+        PSTDIO_PROJECT_ID: "credential-fixture",
+        PSTDIO_INVOCATION_TOKEN: token,
+      },
+    });
+    const shell = async (worker: ReturnType<typeof owned.worker>, threadId: string) => {
+      const result = Promise.withResolvers<string>();
+      waiting.set(threadId, { output: "", complete: result.resolve });
+      await worker.request("thread/shellCommand", {
+        threadId,
+        command: "printf '%s' \"$PSTDIO_INVOCATION_TOKEN\"",
+        timeoutMs: 5000,
+      });
+      return result.promise;
+    };
+    try {
+      const firstInput = input("request-session", "synthetic-a");
+      const worker = owned.worker(firstInput);
+      const id = await worker.load(firstInput);
+      const otherInput = input("unrelated-session", "synthetic-other");
+      const other = owned.worker(otherInput);
+      const otherId = await other.load(otherInput);
+      expect(await shell(worker, id)).toBe("synthetic-a");
+      const resumed = { ...input("request-session", "synthetic-b"), agentSessionId: id };
+      expect(await worker.load(resumed, true)).toBe(id);
+      expect(await shell(worker, id)).toBe("synthetic-b");
+      expect(await shell(other, otherId)).toBe("synthetic-other");
+      expect(await worker.load({ ...resumed, env: { ...resumed.env, PSTDIO_INVOCATION_TOKEN: "" } }, true)).toBe(id);
+      expect(await shell(worker, id)).toBe("");
+      expect(ownedSpawns).toBe(1);
+    } finally {
+      await owned.dispose();
+      for (const observer of observers) observer.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 15_000);
+});
