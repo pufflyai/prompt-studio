@@ -114,7 +114,10 @@ test("ordered resource allocation keeps its local floor and converges offline co
   }
 });
 
-test("a pending replacement exposes only its optimistic aliases while keeping the confirmed claim", async () => {
+// Opening two PGlite replicas and synchronizing their repairs can exceed five seconds on macOS.
+const macReplicaTimeout = process.platform === "darwin" ? 10_000 : undefined;
+
+const verifyPendingAliases = async () => {
   const f = await pair(2, true);
   try {
     const [first, second] = f.devices;
@@ -165,7 +168,13 @@ test("a pending replacement exposes only its optimistic aliases while keeping th
   } finally {
     await f.close();
   }
-});
+};
+
+test(
+  "a pending replacement exposes only its optimistic aliases while keeping the confirmed claim",
+  verifyPendingAliases,
+  macReplicaTimeout,
+);
 
 test("discarding a core projection preserves confirmed number claims for later collision repair", async () => {
   const f = await pair(1, true);
@@ -258,7 +267,7 @@ test("a first tombstone download retains prefix floors and arbitrary core JSON s
   }
 });
 
-test("canonical number repair ignores this replica's unsubmitted higher allocation", async () => {
+const verifyCanonicalRepair = async () => {
   const f = await pair();
   try {
     const [first, second] = f.devices;
@@ -287,7 +296,13 @@ test("canonical number repair ignores this replica's unsubmitted higher allocati
   } finally {
     await f.close();
   }
-});
+};
+
+test(
+  "canonical number repair ignores this replica's unsubmitted higher allocation",
+  verifyCanonicalRepair,
+  macReplicaTimeout,
+);
 
 test("resource number changes and events roll back together and replacing a number retains its floor", async () => {
   const f = await pair();
@@ -479,7 +494,7 @@ const numberBoundary = (limit: "record" | "group") => {
 
 for (const limit of ["record", "group"] as const) {
   // The group case exercises a full 4 MiB commit boundary across two PGlite replicas.
-  const timeout = limit === "group" && process.platform === "linux" ? 10_000 : undefined;
+  const groupTimeout = process.platform === "linux" ? 10_000 : macReplicaTimeout;
   const name = `number repair crossing the ${limit} limit suppresses pending optimism and refuses the atomic group`;
   const verifyBoundary = async () => {
     const f = await pair(2, true);
@@ -537,7 +552,7 @@ for (const limit of ["record", "group"] as const) {
       await f.close();
     }
   };
-  test(name, verifyBoundary, timeout);
+  test(name, verifyBoundary, limit === "group" ? groupTimeout : undefined);
 }
 
 for (const limit of ["record", "group"] as const) {
@@ -623,7 +638,7 @@ test("a later independent enlargement does not spend an earlier group's byte bud
   }
 });
 
-test("a previously renumbered pending claim retains its original collateral repair budget", async () => {
+const verifyCollateralBudget = async () => {
   const f = await pair(2, true);
   try {
     const [first, second] = f.devices;
@@ -666,7 +681,13 @@ test("a previously renumbered pending claim retains its original collateral repa
   } finally {
     await f.close();
   }
-});
+};
+
+test(
+  "a previously renumbered pending claim retains its original collateral repair budget",
+  verifyCollateralBudget,
+  macReplicaTimeout,
+);
 
 test("a core writer restores its ordered receipt graph after complete relay loss", async () => {
   const f = await pair(3);
