@@ -36,15 +36,7 @@
     "failedToSetDefaultModel": "無法設定預設模型",
     "defaultsLabel": "預設代理程式與模型"
   },
-  "betaFeatures": {
-    "title": "測試版功能",
-    "description": "試用測試版功能。此設定適用於連線到此安裝執行個體的所有專案和儀表板。",
-    "notifications": "通知",
-    "notificationsDescription": "工作需要你處理或完成時顯示通知。",
-    "machineTokens": "機器權杖",
-    "machineTokensDescription": "建立專案權杖，讓其他裝置連線至此安裝執行個體。",
-    "loading": "正在載入設定…"
-  },
+  "machineTokens": "機器權杖",
   "developerTools": {
     "title": "開發者工具",
     "description": "用於檢查此應用程式執行情況的工具。這些設定只會儲存在此裝置上。"

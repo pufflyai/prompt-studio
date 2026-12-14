@@ -12,9 +12,6 @@
     "pstdio.workspaces",
     "pstdio.pstdio-terminal",
     "pstdio.planner",
-    "pstdio.reports",
-    "pstdio.artifacts",
-    "pstdio.pstdio-skill-browser",
     "pstdio.base-themes"
   ],
   "private": true,

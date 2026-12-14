@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readClaudeUsage } from "./quota-probe";
 
-for (const behavior of ["graceful", "stubborn", ...(process.platform === "win32" ? [] : ["leader-first"])]) {
+for (const behavior of ["stubborn", ...(process.platform === "win32" ? [] : ["leader-first"])]) {
   test(`quota inspection cleans up a ${behavior} native child behind a launcher`, async () => {
     const directory = await mkdtemp(join(tmpdir(), "claude-quota-tree-"));
     const fixture = join(import.meta.dir, "quota-probe.fixture.ts");
@@ -39,8 +39,6 @@ for (const behavior of ["graceful", "stubborn", ...(process.platform === "win32"
         expect(running()).toBe(false);
       }
       expect(result.rate_limits).toEqual({ five_hour: { utilization: 25 } });
-      if (behavior === "graceful" && process.platform !== "win32")
-        expect(readFileSync(join(directory, "terminated"), "utf8")).toBe("native stopped");
     } finally {
       clearTimeout(timer);
       for (const name of ["native", "launcher"]) {

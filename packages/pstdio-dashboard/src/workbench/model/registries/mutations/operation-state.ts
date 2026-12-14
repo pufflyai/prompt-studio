@@ -145,6 +145,9 @@ export const initialPreview = <T>(
 const recoverySourceCommand = ({ sourceCommand, error }: Entry) =>
   typeof sourceCommand === "function" ? sourceCommand(error) : sourceCommand;
 
+const pendingPreview = ({ preview, recoveryAttempt }: Entry): OperationPreview =>
+  recoveryAttempt ? { ...preview, checking: true } : preview;
+
 export const snapshotForOperations = (entries: Iterable<Entry>, owner: string): OperationSnapshot => {
   const pending: OperationPreview[] = [];
   const recovery: OperationRecovery[] = [];
@@ -153,7 +156,7 @@ export const snapshotForOperations = (entries: Iterable<Entry>, owner: string): 
     const { preview } = entry;
     const status = recoveryStatus(preview.status);
     const retired = entry.controller.signal.aborted;
-    if (!retired && preview.status !== "rejected") pending.push(preview);
+    if (!retired && preview.status !== "rejected") pending.push(pendingPreview(entry));
     if (status) {
       const { id, projectId, title, domain } = preview;
       recovery.push({

@@ -160,13 +160,14 @@ export const registerSettings = (input: InternalRegisterWorkbenchExtensionContri
     disposables.push(input.workbench.preferences.registerSchema({ properties }, { ownerId }));
   }
 
+  const registerPanel = input.registerSettingsPanel ?? input.workbench.settings.registerPanel;
   const panels = [...input.metadata.settingsPanels].sort(
     (left, right) => left.extensionId.localeCompare(right.extensionId) || left.id.localeCompare(right.id),
   );
   for (const [index, panel] of panels.entries()) {
     if (panel.slotId === "extension.settings") continue;
     disposables.push(
-      input.workbench.settings.registerPanel({
+      registerPanel({
         id: panel.id,
         title: text(panel.title, panel.id),
         icon: panel.icon,

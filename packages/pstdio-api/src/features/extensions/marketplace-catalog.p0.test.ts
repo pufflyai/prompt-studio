@@ -22,7 +22,7 @@ const entry = (installName: string) => ({
 });
 
 describe("extension catalog", () => {
-  test("identifies every downloadable extension with its manifest ID and icon", () => {
+  test("identifies every downloadable extension with its manifest ID, icon and pack members", () => {
     for (const extension of catalogData.extensions) {
       const manifest = JSON.parse(
         readFileSync(join(import.meta.dir, "../../../../..", extension.origin.path, "package.json"), "utf8"),
@@ -30,7 +30,18 @@ describe("extension catalog", () => {
       expect(extension.extensionId).toBe(canonicalExtensionId(`${manifest.publisher}.${manifest.name}`));
       expect(typeof extension.icon).toBe("string");
       expect(extension.icon).toBe(manifest.icon);
+      expect(extension.extensionPack).toEqual(manifest.extensionPack);
     }
+  });
+
+  test("keeps Artifacts and Skill Browser optional for Coding", () => {
+    const coding = catalogData.extensions.find(({ extensionId }) => extensionId === "pstdio.code");
+    expect(coding?.extensionPack).toEqual([
+      "pstdio.workspaces",
+      "pstdio.pstdio-terminal",
+      "pstdio.planner",
+      "pstdio.base-themes",
+    ]);
   });
 
   test("rejects duplicate install names", () => {

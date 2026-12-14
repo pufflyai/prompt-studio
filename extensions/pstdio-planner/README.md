@@ -10,9 +10,9 @@ Planner is not installed by default. Open **Settings → Project → Extensions*
 pst extensions add pstdio-planner
 ```
 
-Agents publish implementation and independent review outcomes to the ticket’s core Activity feed. Keep the [Reports compatibility extension](../pstdio-reports/README.md) only while reading or migrating historical evidence.
+Agents publish implementation and independent review outcomes to the ticket’s core Activity feed.
 
-Ticket navigation groups linked resources by their owning resource type, including Workspaces, Sessions, Pull requests, Notes, and Reports. Type groups keep their contents visible while additional links load in bounded pages. Attached ticket files show their content without ticket Activity or Needs attention controls; returning to the ticket restores those controls.
+Ticket navigation groups linked resources by their owning resource type, including Workspaces, Sessions, Pull requests, and Notes. Type groups keep their contents visible while additional links load in bounded pages. Attached ticket files show their content without ticket Activity or Needs attention controls; returning to the ticket restores those controls.
 
 
 ## What Planner adds

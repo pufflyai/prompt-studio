@@ -8,15 +8,15 @@ The workbench navigates only to explicit targets. This page lists the target kin
 
 | Target | Effect |
 | --- | --- |
-| `page` | Opens Main by default, or the requested auxiliary panel. A resource with one representable Main renderer becomes a tab in the current tabbed container; otherwise activates its page and mode and updates location, URL, history, breadcrumbs and restore state. |
+| `page` | Activates the destination page and mode in Main, using the destination page’s declared presentation. Updates location, URL, history, breadcrumbs and restore state. An explicit auxiliary destination opens the resource there when allowed. |
 | `panel` | Opens one active page slot or mode placement without changing the location. |
 | `command` | Executes one command target. |
 | `href` | Opens an external URL. |
 | `compound` | Prepares page and panel steps against proposed state, then publishes the final state with at most one history entry. |
 
-A page target may carry `resource`, `section` or `position`, `open`, and contextual `parent`. A panel target may carry `resource` and `open`. Both may specify `region: "main" | "side" | "secondary"`; an auxiliary page target requires a resource. Targets do not carry activation callbacks.
+A page target may carry `resource`, `section` or `position`, `open`, and contextual `parent`. A panel target may carry `resource` and `open`. The `open` intent controls tab retention where supported. A single-instance page view ignores that intent when opened in Main. Both may specify `region: "main" | "side" | "secondary"`; an auxiliary page target requires a resource. Targets do not carry activation callbacks.
 
-Resource tabs keep their semantic page context without changing the receiving container's route. Pages with multiple Main views or static landings open their complete page. Explicit page-location navigation, URL loads, Back/Forward and Main-body drops keep their full-page meaning; tab-strip drops follow the receiving container.
+Moving a view into an existing tab strip follows that strip’s presentation. A resource tab there keeps its semantic page context and the receiving page keeps its route. Sidenav clicks, URL loads, Back/Forward, and drops on the Main page body or breadcrumb header open the destination page in its declared presentation.
 
 [Native chat views](../extensions/0028-native-chat.md) use those same page and panel
 targets. Their action bindings capture the current placement, so conversion does
@@ -139,7 +139,7 @@ Global panel controls render in the web navigation header: closed Sidenav recove
 
 The matching shell methods enforce the same permissions. The Main page header holds history, breadcrumbs and page actions. Dedicated pages put their view-menu controls in this header. Tabbed pages place the tab tray above the selected view and its menu header. Dedicated pages have no tab or close action. Their current breadcrumb and empty header space move the individual live page. Their menu offers the same operation. The current breadcrumb uses grab/grabbing cursors, while ancestor links and controls keep their own gestures. Whole tabbed containers cannot drop onto tab strips. Legacy header setters cannot override the page's presentation. Optional panels collapse when their last tab leaves or closes.
 
-Normal page opening targets Main, so a resource already in Side moves into Main. Resource creation follows that same receiving presentation, including a tabbed Main left without an active page after moving its content away. Page and panel targets can specify `region: "main" | "side" | "secondary"`. An auxiliary page target requires a resource and presents its semantic view with its page parameters, document and section context. A page in another mode enters its owning mode; a denied same-mode auxiliary opening preserves the source. Canonical resource identity prevents duplicates, while the requested page/view determines the renderer. Source-following Properties views do not reserve a resource. Dedicated pages without a compatible `panelView` receive a private portable placement; extensions do not need an additional declaration to support movement. A multi-view resource page can preview its declared landing view in an auxiliary panel.
+Normal page opening targets Main, so a resource already in Side moves into Main. Resource creation uses the destination page’s presentation. A panel’s Add control targets that panel. Page and panel targets can specify `region: "main" | "side" | "secondary"`. An auxiliary page target requires a resource and presents its semantic view with its page parameters, document and section context. A page in another mode enters its owning mode; a denied same-mode auxiliary opening preserves the source. Canonical resource identity prevents duplicates, while the requested page/view determines the renderer. Source-following Properties views do not reserve a resource. Dedicated pages without a compatible `panelView` receive a private portable placement; extensions do not need an additional declaration to support movement. A multi-view resource page can preview its declared landing view in an auxiliary panel.
 
 Resource references, including ticket links and related-resource links, default to a Side preview. They keep Main and existing pins in place. When a person follows a link from a Side preview, the workbench keeps the source as a regular Side tab and opens the target as a preview. Related resources also offers **Open in Main**. Single-instance panel bindings use their normal replacement behavior without a retention intent; many-resource bindings default to preview. Explicit multi-result openers retain their requested pins so later results do not replace earlier ones. Navigation entries, resource creation and explicit Main drops retain their own destination behavior. Navigation selection follows Main: moving Home out clears its selected entry until Home returns.
 
@@ -177,4 +177,4 @@ Workspaces declares its own ordinary page references for its grouped list, Files
 
 Bare workspace references use the project’s configured public resource opener. Workspaces owns its normal page references and capability-to-page choices. An ordinary extension can present the same core resource kind through its own declared pages. Core keeps ownership of workspace data and file services.
 
-*Updated at: 2026-11-27*
+*Updated at: 2026-12-13*

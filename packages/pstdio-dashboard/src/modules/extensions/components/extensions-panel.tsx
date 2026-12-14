@@ -19,6 +19,7 @@ import { useWorkbenchReadNotice } from "@/workbench/public/react";
 import { AvailableExtensionDetail } from "./available-extension-detail";
 import { marketplaceActionKey } from "./extension-actions";
 import { ExtensionDetailContainer } from "./extension-detail-container";
+import { isIndividualExtension } from "./extension-filters";
 
 import { ExtensionReplacementConfirmation } from "./extension-replacement-confirmation";
 import { extensionUpgradeAgentAvailable, openExtensionUpgradeAgentDraft } from "./extension-upgrade-agent-draft";
@@ -198,10 +199,17 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
       />
     </>
   );
-  const marketplaceContributions = useMarketplaceExtensionContributions(
-    projectId,
-    selectedMarketplaceName ?? undefined,
+  const extensions = extensionsQuery.data?.extensions ?? [];
+  const marketplace = extensionsQuery.data?.marketplace ?? [];
+  const catalogKey = selectedMarketplaceName ? marketplaceActionKey(selectedMarketplaceName) : undefined;
+  const detailId = selectedInstanceId ?? (catalogKey && actions.installedIds[catalogKey]);
+  const selected = extensions.find((extension) => extension.id === detailId && isIndividualExtension(extension));
+  const selectedMarketplace = marketplace.find(
+    (extension) =>
+      extension.installName === selectedMarketplaceName && !extension.installed && isIndividualExtension(extension),
   );
+
+  const marketplaceContributions = useMarketplaceExtensionContributions(projectId, selectedMarketplace?.installName);
 
   if (extensionsQuery.isLoading) {
     return <LoadingState />;
@@ -218,15 +226,6 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
       </Stack>
     );
   }
-
-  const extensions = extensionsQuery.data?.extensions ?? [];
-  const marketplace = extensionsQuery.data?.marketplace ?? [];
-  const catalogKey = selectedMarketplaceName ? marketplaceActionKey(selectedMarketplaceName) : undefined;
-  const detailId = selectedInstanceId ?? (catalogKey && actions.installedIds[catalogKey]);
-  const selected = extensions.find((extension) => extension.id === detailId);
-  const selectedMarketplace = marketplace.find(
-    (extension) => extension.installName === selectedMarketplaceName && !extension.installed,
-  );
 
   if (selected) {
     const action = actions.actions[selected.id];

@@ -120,6 +120,24 @@ export const checkConnection = async (ctx: CommandContext) => {
     environment: body.environment,
   };
 };
+export async function readActiveNodes(ctx: CommandContext) {
+  try {
+    const { backends, deployment, environment } = await checkConnection(ctx);
+    if (backends?.metrics === false) return null;
+    const series = `kube_node_status_condition{environment="${environment}",condition="Ready",status="true"}`;
+    const search = new URLSearchParams({ query: `sum(max by(node) (${series}))` });
+    const body = await request(ctx, `/prometheus/api/v1/query?${search}`, deployment);
+    await checkDeployment(ctx, deployment);
+    const { result } = resultSchema.parse(body).data;
+    const sample = result.length === 1 ? result[0]?.value?.[1] : undefined;
+    const count = sample?.trim() ? Number(sample) : NaN;
+    return Number.isSafeInteger(count) && count >= 0 ? count : null;
+  } catch {
+    ctx.signal.throwIfAborted();
+    return null;
+  }
+}
+
 const label = (id: string, metric: Record<string, string>) => {
   if (id === "latency")
     return (

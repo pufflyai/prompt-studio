@@ -1,5 +1,13 @@
 # pstdio-workspaces
 
+## 0.4.0
+
+_2026-12-13_
+
+### Minor Changes
+
+- 3cebf49: Show linked resources in a workspace tab using each resource owner's icon and open action.
+
 ## 0.3.4
 
 _2026-12-13_

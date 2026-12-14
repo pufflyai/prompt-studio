@@ -11,11 +11,16 @@ import { createSettingsModule } from "./module";
 describe("createSettingsModule", () => {
   afterEach(() => getWriter("settings")!.remove("global"));
 
-  test("shows the Machine tokens panel only while its beta switch is on", () => {
+  test("shows the Machine tokens panel only while its flag is on", () => {
     const workbench = createWorkbench();
     const registration = workbench.registerModule(createSettingsModule());
     const machineTokens = () => workbench.settings.listPanels().find((panel) => panel.id === "machine-tokens");
-    const settings = { max_concurrent_sessions: null, notifications_enabled: false };
+    const settings = {
+      max_concurrent_sessions: null,
+      notifications_enabled: false,
+      teams_enabled: false,
+      managed_extensions_enabled: false,
+    };
 
     expect(machineTokens()).toBeUndefined();
     receiveSettings({ ...settings, machine_tokens_enabled: true });
@@ -23,6 +28,31 @@ describe("createSettingsModule", () => {
     receiveSettings({ ...settings, machine_tokens_enabled: false });
     expect(machineTokens()).toBeUndefined();
     registration.dispose();
+  });
+
+  test("widget commands expose only flags and reject unrelated settings", async () => {
+    const workbench = createWorkbench();
+    workbench.registerModule(createSettingsModule());
+    const flags = {
+      notifications_enabled: true,
+      machine_tokens_enabled: false,
+      teams_enabled: true,
+      managed_extensions_enabled: false,
+    };
+    receiveSettings({ ...flags, max_concurrent_sessions: 3 });
+    try {
+      expect(await workbench.commands.executeCommand("workbench.featureFlags.read")).toEqual(flags);
+      for (const patch of [
+        {},
+        { max_concurrent_sessions: 1 },
+        { teams_enabled: "false" },
+        { teams_enabled: true, extra: true },
+      ]) {
+        await expect(workbench.commands.executeCommand("workbench.featureFlags.update", patch)).rejects.toThrow();
+      }
+    } finally {
+      await workbench.dispose();
+    }
   });
 
   test("registers the settings command", () => {
@@ -182,4 +212,64 @@ describe("createSettingsModule", () => {
     expect(projectPanels).toContain(`${extensionId}.settings-panel.ticket-tags`);
     expect(projectPanels.at(-1)).toBe("danger-zone");
   });
+});
+
+test("feature flag updates persist one switch and recover from a rejected write", async () => {
+  const flags = {
+    notifications_enabled: false,
+    machine_tokens_enabled: false,
+    teams_enabled: false,
+    managed_extensions_enabled: false,
+  };
+  let saved = { ...flags, max_concurrent_sessions: 3 };
+  const writes: unknown[] = [];
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      if (request.method === "PATCH") {
+        const input = await request.json();
+        writes.push(input);
+        if (writes.length === 1) {
+          started.resolve();
+          await release.promise;
+          return Response.json({ error: "Save failed" }, { status: 422 });
+        }
+        saved = { ...saved, ...input };
+      }
+      return Response.json(saved);
+    },
+  });
+  const runtime = globalThis as typeof globalThis & { __PSTDIO_CONFIG__?: { apiBaseUrl: string } };
+  const previous = runtime.__PSTDIO_CONFIG__;
+  runtime.__PSTDIO_CONFIG__ = { apiBaseUrl: server.url.origin };
+  const workbench = createWorkbench();
+  try {
+    workbench.registerModule(createSettingsModule());
+    const read = () => workbench.commands.executeCommand("workbench.featureFlags.read");
+    const patch = { machine_tokens_enabled: true };
+    const write = () => workbench.commands.executeCommand("workbench.featureFlags.update", patch);
+    expect(await read()).toEqual(flags);
+    const first = write();
+    await started.promise;
+    expect(await read()).toEqual(flags);
+    const preview = () => workbench.commands.executeCommand("workbench.featureFlags.read", { includePending: true });
+    expect(await preview()).toEqual({ ...flags, ...patch });
+    release.resolve();
+    await expect(first).rejects.toThrow("Save failed");
+    expect(await preview()).toEqual(flags);
+    expect(await read()).toEqual(flags);
+    expect(workbench.settings.getPanel("machine-tokens")).toBeUndefined();
+    expect(await write()).toEqual({ ...flags, ...patch });
+    expect(writes).toEqual([patch, patch]);
+    expect(workbench.settings.getPanel("machine-tokens")).toBeDefined();
+  } finally {
+    await workbench.dispose();
+    getWriter("settings")?.remove("global");
+    if (previous) runtime.__PSTDIO_CONFIG__ = previous;
+    else delete runtime.__PSTDIO_CONFIG__;
+    release.resolve();
+    server.stop(true);
+  }
 });

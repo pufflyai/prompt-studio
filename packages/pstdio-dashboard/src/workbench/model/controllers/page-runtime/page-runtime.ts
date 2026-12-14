@@ -43,6 +43,7 @@ import { toWidgetPlacement } from "./page-view-instance";
 import { registerPortablePagePanel } from "./portable-page-panel";
 import { selectedMainLayout } from "./selected-main-layout";
 import { syncOwnedPanelMenus } from "./sync-owned-panel-menus";
+import { withoutTransferredMainTabs } from "./transferred-main-tabs";
 import { connectTrayPreviewRemoval } from "./tray-preview-removal";
 export interface ConnectWorkbenchPageRuntimeInput {
   getPanelMenuOpen?(widgetId: string): boolean | undefined;
@@ -134,18 +135,19 @@ const applyPageState = (
   const defaultLayout = !previous.activeModeId ? input.layout.getLayout() : input.layout.store.getInitialState().layout;
   const modeChanged = previous.activeModeId !== state.activeModeId || previous.projectId !== state.projectId;
   const modeLayout = state.activeModeId ? input.loadModeLayout?.(state.projectId, state.activeModeId) : undefined;
-  const destination = input.loadPageLayout?.(state);
+  const savedPage = input.loadPageLayout?.(state);
+  const destination = savedPage && withoutTransferredMainTabs(input.layout, savedPage);
   const pageLayout = source === "selection" ? selectedMainLayout(input.layout.getLayout(), destination) : destination;
   const restoresMode = isModeReturn(previous, state, modeChanged, modeLayout);
   if (source !== "scope-restore") {
-    const beforePreviewRemoval = input.layout.getLayout();
+    const outgoing = () => withoutTransferredMainTabs(input.layout, input.layout.getLayout());
+    const beforePreviewRemoval = outgoing();
     if (modeChanged && previous.activeModeId)
       input.saveModeLayout?.(previous.projectId, previous.activeModeId, input.layout.getLayout());
     if (source !== "selection")
-      for (const preview of departingPagePreviews(state, previous, input.layout.getLayout()))
+      for (const preview of departingPagePreviews(state, previous, beforePreviewRemoval))
         input.layout.removeWidgetPlacement(preview.widgetId);
-    if (pageContextChanged(state, previous))
-      input.savePageMain?.(previous, input.layout.getLayout(), beforePreviewRemoval);
+    if (pageContextChanged(state, previous)) input.savePageMain?.(previous, outgoing(), beforePreviewRemoval);
   }
   activateWorkbenchPageMode(input.modes, state.activeModeId, () => {
     // Scope listeners must apply the destination mode's panel policy to its saved layout.

@@ -34,7 +34,6 @@ export const e2eExtension = (name: string) => {
 };
 
 // Each extension is also an e2e devDependency, so CI runs e2e for pull requests that change it.
-// pstdio-reports stays out so the Marketplace lifecycle spec can install it.
 const e2eDefaultExtensions = [
   e2eExtension("pstdio-cloud"),
   e2eExtension("pstdio-home"),
@@ -62,4 +61,8 @@ export const PSTDIO_E2E_PLANNER_EXTENSION = JSON.stringify({
 
 // Build a PSTDIO_DEFAULT_EXTENSIONS payload that installs only the named extensions, so a CLI
 // test's first `projects create` skips the npm install of extensions it never exercises.
-export const e2eExtensions = (...names: string[]) => JSON.stringify({ defaultExtensions: names.map(e2eExtension) });
+export const e2eExtensions = (...names: string[]) =>
+  JSON.stringify({
+    // The frozen packaged Planner helper still requests the retired Reports source.
+    defaultExtensions: names.filter((name) => name !== "pstdio-reports").map(e2eExtension),
+  });

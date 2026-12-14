@@ -28,7 +28,6 @@
     "pstdio-logging",
     "pstdio-paths",
     "dev",
-    "relay-monitor",
     "pstdio-scripts",
     "pstdio-storage",
     "pstdio-sync",

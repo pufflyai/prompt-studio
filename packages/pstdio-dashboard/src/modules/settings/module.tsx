@@ -1,20 +1,19 @@
 import { workbenchText } from "@/i18n/workbench-text";
-import { subscribeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
-import { machineTokensEnabled } from "@/shared/settings/synced-settings";
+import { registerFlaggedPanel } from "@/shared/settings/flagged-panel";
 import {
   dashboardNavigationSections,
   registerDashboardNavigationContribution,
 } from "@/shared/workbench/dashboard-navigation-contribution";
 import { toDisposables } from "@/shared/workbench/disposable";
 import {
-  type Disposable,
   standardResourceIcons,
   type WorkbenchModuleContext,
   type WorkbenchModuleContribution,
   workbenchCommandPaletteMenuPath,
 } from "@/workbench/public/index";
 import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
+import { registerFeatureFlagCommands } from "./feature-flag-commands";
 import {
   dashboardSettingsDefaultPanel,
   machineTokensSettingsPanel,
@@ -77,25 +76,11 @@ export const createSettingsModule = () =>
 
       const unsubscribeProject = subscribeDashboardSelectedProject(ctx, () => ctx.settings.refresh());
 
-      let machineTokensPanel: Disposable | undefined;
-      const syncMachineTokensPanel = () => {
-        const enabled = machineTokensEnabled();
-        if (enabled && !machineTokensPanel) machineTokensPanel = ctx.settings.registerPanel(machineTokensSettingsPanel);
-        if (!enabled && machineTokensPanel) {
-          machineTokensPanel.dispose();
-          machineTokensPanel = undefined;
-        }
-      };
-      const unsubscribeSettings = subscribeCollections((change) => {
-        if (!change || change.table === "settings") syncMachineTokensPanel();
-      });
-      syncMachineTokensPanel();
-
       return [
         ...toDisposables(surface),
         { dispose: unsubscribeProject },
-        { dispose: unsubscribeSettings },
-        { dispose: () => machineTokensPanel?.dispose() },
+        registerFeatureFlagCommands(ctx),
+        registerFlaggedPanel(ctx, machineTokensSettingsPanel, ["machine_tokens_enabled"]),
       ];
     },
   }) satisfies WorkbenchModuleContribution;

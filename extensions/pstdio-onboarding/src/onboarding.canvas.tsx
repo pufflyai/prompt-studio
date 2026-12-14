@@ -62,7 +62,7 @@ export const InstalledWork: Story = {
   args: {
     info: {
       ...info,
-      installedExtensions: [...info.installedExtensions, "pstdio.planner", "pstdio.reports", "pstdio.artifacts"],
+      installedExtensions: [...info.installedExtensions, "pstdio.planner", "pstdio.artifacts"],
     },
   },
 };
