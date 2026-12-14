@@ -26,11 +26,13 @@ Open **Cloud Control** to see every connected workspace: the deployed controller
 
 Open a workspace deployment and select **Monitoring**. The cards show distinct PSX extensions with an available stable release and personal accounts in Account Manager. Accounts include disabled personal accounts and exclude team accounts. A missing metric appears as unavailable.
 
-**Estimated monthly cost** projects the workspace cost observed over the selected hour, day, or week to 30 days. The cost chart shows observed estimates within the selected range. Cost and workspace charts require a controller that exposes workspace activity. The workspace charts show running counts over the selected range and the current breakdown by template. The **Running nodes** chart shows Ready Kubernetes nodes over the same range using metrics from the selected Cloud deployment.
+The workspace charts show running counts over the selected range and current counts by template. **Running nodes** shows Ready Kubernetes nodes over the same range. **Relay health** includes latency, request failures, storage, and resource usage from the selected Cloud deployment.
 
-Set **Default workspace hourly rate (USD)** in the extension settings to apply one rate across the controller. To enter different rates on controllers that report activity by template, use **Workspace hourly rates (USD)**. Enter a JSON object with template names and USD per ready hour, for example `{"app-preview": 0.22, "test-runner": 0.55}`. A rate applies to every version of that template and to retained activity. The estimate covers ready time. The dashboard labels unpriced usage and shows a partial subtotal when some rates are missing. Aggregate estimates with different template rates require activity by template.
+**Estimated monthly cost** projects 730 hours of VM compute at the observed size and mix of the deployment’s GKE service and workspace pools. The chart shows hourly compute cost over the selected range. The estimate uses Google’s published on-demand E2 rates by machine type and region. It requires the updated GKE collector and account-manager gateway and excludes disks, networking, billing discounts, and cluster management fees. Missing inventory or unsupported pricing leaves the affected interval unavailable.
 
-Read the same data through the CLI:
+The workspace detail view and CLI workspace summaries use configured workspace rates for ready time. Set **Default workspace hourly rate (USD)** for one controller-wide rate or use **Workspace hourly rates (USD)** for rates by template, such as `{"app-preview": 0.22, "test-runner": 0.55}`. Each template rate applies to every version and to retained activity. Aggregate estimates with different template rates require activity by template.
+
+Read workspace activity, account counts, and workspace details through the CLI.
 
 ```sh
 pst pstdio.cloud-control deployed monitoring-summary --range week
