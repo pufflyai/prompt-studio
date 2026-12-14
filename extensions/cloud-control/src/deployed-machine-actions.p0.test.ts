@@ -10,7 +10,7 @@ import {
   stopDeployedWorkspace,
   stopDeployedWorkspaceWorker,
 } from "./deployed-machine";
-import { projectDeployedMachineResource } from "./deployed-machine-resource";
+import { canOpenDeployedPreview, projectDeployedMachineResource } from "./deployed-machine-resource";
 import { listDeployedMachines } from "./deployed-machines-commands";
 import { openDeployedPreview } from "./deployed-preview";
 import { dismissedDeployedMachineKey } from "./deployed-selection";
@@ -342,4 +342,12 @@ test("a retained connection-backed workspace still opens while signed in to Clou
   expect(await workspaceAccess(f.ctx, selectedWorkspaceSignIn(retained))).toBe(f.ctx.connections);
   await openDeployedMachine.run({ ...f.ctx, resource: retained }, {});
   expect(f.requests).toHaveLength(1);
+});
+
+test("project test workspaces never offer a preview action", () => {
+  const { machine } = fixture("ready", false);
+  machine.metadata = { purpose: "remote-testing", project_template: "checks" };
+  expect(canOpenDeployedPreview(machine, true)).toBe(false);
+  machine.metadata = { purpose: "pstdio-preview", project_template: "docs" };
+  expect(canOpenDeployedPreview(machine, true)).toBe(true);
 });

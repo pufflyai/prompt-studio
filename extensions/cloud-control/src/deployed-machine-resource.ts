@@ -4,7 +4,10 @@ import { type ControllerMachine, isTerminal } from "./machines";
 import { deployedMachineKind } from "./resources";
 
 export function canOpenDeployedPreview(machine: ControllerMachine, cloudAccount = false) {
-  if (cloudAccount) return machine.state === "ready";
+  if (cloudAccount) {
+    const testOnly = machine.metadata?.purpose === "remote-testing" && !!machine.metadata.project_template;
+    return machine.state === "ready" && !testOnly;
+  }
   return (
     machine.state === "ready" &&
     machine.metadata?.purpose === "pstdio-preview" &&
