@@ -18,36 +18,18 @@ async function fixture() {
     },
   };
   await f.ctx.storage.records.defineIndexes([agentIndex, memoryIndex, runIndex, learningIndex]);
-  const target = {
-    contractVersion: 1 as const,
-    id: "qualified-v1:retention",
-    label: "Inert retention review",
-    harness: { harnessId: "review-only", model: "exact-review-model" },
-  };
-  const cancelled: string[] = [];
   const enqueued: string[] = [];
-  const noInference = async () => {
-    throw new Error("No native inference in this fixture");
-  };
-  f.ctx.sessions.restricted = {
-    qualifiedTarget: async () => target,
-    qualifiedTargets: async () => ({ items: [target], nextCursor: null }),
-    capability: async () => ({ contractVersion: 1, supported: true }),
-    source: noInference,
-    submit: noInference,
-    get: async () => null,
-    output: async () => null,
-    cancel: async ({ key }) => {
-      cancelled.push(key);
-    },
+  const lookedUpReceipts: string[] = [];
+  const get = f.ctx.sessions.submissions.get;
+  f.ctx.sessions.submissions.get = async (input) => {
+    lookedUpReceipts.push(input.key);
+    return get(input);
   };
   await configureLearning(f.ctx, {
     agentId: f.agent.id,
     expectedRevision: "off",
     enabled: true,
     maxReviewsPerDay: 10,
-    reviewHarnessId: target.harness.harnessId,
-    reviewTargetId: target.id,
   });
   const submit = f.ctx.sessions.submissions.submit;
   f.ctx.sessions.submissions.submit = async (input) => {
@@ -72,7 +54,7 @@ async function fixture() {
     identity: "Foreign approved instructions",
     deviceId: "other-device",
   });
-  return { ...f, foreign, run, cancelled, enqueued };
+  return { ...f, foreign, run, enqueued, lookedUpReceipts };
 }
 
 for (const kind of ["pending", "admitting", "terminal", "snapshot"] as const)
@@ -161,7 +143,7 @@ for (const kind of ["pending", "admitting", "terminal", "snapshot"] as const)
     await learningDispatch.run(f.ctx, {});
 
     expect(await Promise.all(foreignRecordIds.map((id) => storage.records.read(id)))).toEqual(before);
-    expect(f.cancelled.filter((key) => key.startsWith("learning:foreign-"))).toEqual([]);
+    expect(f.lookedUpReceipts.filter((key) => key.startsWith("learning:foreign-"))).toEqual([]);
     const local = await storage.records.read(ids[0]!);
     if (kind === "pending" || kind === "admitting")
       expect(local.value).toMatchObject({ state: kind === "pending" ? "expired" : "cancelled" });

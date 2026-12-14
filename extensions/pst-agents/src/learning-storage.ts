@@ -1,24 +1,23 @@
-import type { ExtensionContextBase, StorageRecordIndex } from "@pstdio/sdk/extensions";
+import type { ExtensionContextBase, SessionSubmissionReceipt, StorageRecordIndex } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { changed } from "./events";
 import { type LearningOwnerContext, requireLearningOwner } from "./learning-authority";
-import { chooseReviewHarness, reviewHarnessSchema } from "./learning-targets";
 import { loadAgent, requireDevice } from "./profiles";
 import { readMarkdown, requireRecord, requireSaved, StaleRevision, saveRecords } from "./storage";
 
 export const learningKind = "agent-learning";
 export const reviewKey = (id: string) => `learning:${id}`;
 export const policyKey = (id: string) => `learning-policy:${id}`;
-export const policySchema = z.strictObject({
+export const policySchema = z.object({
   agentId: z.string(),
   revision: z.string(),
   enabled: z.boolean(),
   maxReviewsPerDay: z.number().int().min(1).max(10),
   day: z.string(),
   used: z.number().int().nonnegative(),
-  reviewHarness: reviewHarnessSchema.optional(),
+  sessionConfigRevision: z.string().optional(),
 });
-export const reviewSchema = z.strictObject({
+export const reviewSchema = z.object({
   id: z.string(),
   agentId: z.string(),
   revision: z.string(),
@@ -32,7 +31,6 @@ export const reviewSchema = z.strictObject({
   identityRevision: z.string(),
   memoryRevision: z.string(),
   sourceMemoryRevision: z.string(),
-  reviewHarness: reviewHarnessSchema.optional(),
   mode: z.enum(["automatic", "reflect"]),
   key: z.string(),
   state: z.enum([
@@ -91,7 +89,16 @@ export async function policyRecord(ctx: ExtensionContextBase, agentId: string) {
           day: "",
           used: 0,
         };
-  return { agent, agentRecord, record, policy };
+  // Consent for a previous executor or earlier Supervisor configuration does not authorize ordinary sessions.
+  return {
+    agent,
+    agentRecord,
+    record,
+    policy: {
+      ...policy,
+      enabled: policy.enabled && policy.sessionConfigRevision === agent.configRevision,
+    },
+  };
 }
 export async function readPolicy(ctx: ExtensionContextBase, agentId: string) {
   return (await policyRecord(ctx, agentId)).policy;
@@ -141,19 +148,44 @@ export async function cancelLearning(ctx: ExtensionContextBase, id: string) {
           cancellationPending: true,
           reason: "Cancellation requested; awaiting host acknowledgement.",
         });
-  // The host fences this key even when submission has not reached it yet.
-  if (ctx.sessions.restricted) {
-    await ctx.sessions.restricted.cancel({ key: reviewKey(id) });
-    const current = await readLearning(ctx, id);
-    if (current.review.cancellationPending)
-      return updateReview(ctx, current, {
-        state: "cancelled",
-        cancellationPending: false,
-        reason: "The restricted review was cancelled.",
-      });
-  }
-  return review;
+  await stopReviewSession(ctx, review);
+  const current = await readLearning(ctx, id);
+  if (!current.review.cancellationPending) return current.review;
+  return updateReview(ctx, current, {
+    state: "cancelled",
+    cancellationPending: false,
+    reason: "The learning review was cancelled.",
+  });
 }
+
+export function checkReviewReceipt(
+  ctx: ExtensionContextBase,
+  review: LearningReview,
+  receipt: SessionSubmissionReceipt,
+) {
+  if (
+    receipt.projectId !== ctx.projectId ||
+    receipt.deviceId !== review.deviceId ||
+    receipt.key !== reviewKey(review.id) ||
+    receipt.sessionId === review.sourceSessionId ||
+    (review.reviewSessionId && review.reviewSessionId !== receipt.sessionId) ||
+    (review.reviewRequestId && review.reviewRequestId !== receipt.requestId)
+  )
+    throw new Error("The review receipt belongs to a different project, device or request.");
+}
+
+export async function stopReviewSession(ctx: ExtensionContextBase, review: LearningReview) {
+  // The review revision is checked at host admission. Once cancelled, an absent
+  // receipt means submission cannot subsequently create a session.
+  const receipt = await ctx.sessions.submissions.get({ key: reviewKey(review.id) }).catch((error: unknown) => {
+    if (error instanceof Error && error.message === "expired_submission_key") return null;
+    throw error;
+  });
+  if (!receipt) return;
+  checkReviewReceipt(ctx, review, receipt);
+  if (!["completed", "failed", "cancelled"].includes(receipt.status)) await ctx.sessions.stop(receipt.sessionId);
+}
+
 export async function configureLearning(
   ctx: LearningOwnerContext,
   input: {
@@ -161,21 +193,17 @@ export async function configureLearning(
     expectedRevision: string;
     enabled: boolean;
     maxReviewsPerDay: number;
-    reviewHarnessId?: string;
-    reviewTargetId?: string;
   },
 ) {
   requireLearningOwner(ctx);
-  const { record, policy, agentRecord } = await policyRecord(ctx, input.agentId);
+  const { agent, record, policy, agentRecord } = await policyRecord(ctx, input.agentId);
   if (input.expectedRevision !== policy.revision) throw new StaleRevision();
-  // expectedRevision is the command guard, not persisted policy data.
-  const reviewHarness = await chooseReviewHarness(ctx, policy.reviewHarness, input);
-  const { expectedRevision: _expected, reviewHarnessId: _harness, reviewTargetId: _target, ...configuration } = input;
-  const { reviewHarness: _previous, ...preserved } = policy;
+  const { sessionConfigRevision: _previous, ...preserved } = policy;
   const updated = policySchema.parse({
     ...preserved,
-    ...configuration,
-    ...(reviewHarness ? { reviewHarness } : {}),
+    enabled: input.enabled,
+    maxReviewsPerDay: input.maxReviewsPerDay,
+    ...(input.enabled ? { sessionConfigRevision: agent.configRevision } : {}),
     revision: crypto.randomUUID(),
   });
   // The host checks the Agent record revision inside its admission transaction.

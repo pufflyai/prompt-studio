@@ -1,7 +1,7 @@
 import type { ExtensionContextBase, StorageQueryRecord, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { channelApprovalIndex, externalWorkspaceIndex } from "./indexes";
-import { learningIndex, policyKey, reviewKey, reviewSchema } from "./learning-storage";
+import { learningIndex, policyKey, reviewSchema, stopReviewSession } from "./learning-storage";
 import { type Agent, agentSchema, loadAgent, requireDevice, requireLocalProject } from "./profiles";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { readRun } from "./runs";
@@ -196,9 +196,7 @@ async function cancelReviews(ctx: ExtensionContextBase, index: string, batch: St
     const review = reviewSchema.parse(row.value);
     if (!review.cancellationPending && !["admitting", "queued", "running", "cancelling"].includes(review.state))
       continue;
-    if (!ctx.sessions.restricted)
-      throw new Error("Resume deletion when the review executor can cancel active reviews.");
-    await ctx.sessions.restricted.cancel({ key: reviewKey(review.id) });
+    await stopReviewSession(ctx, review);
   }
 }
 
