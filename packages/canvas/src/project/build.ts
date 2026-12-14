@@ -64,11 +64,13 @@ const removeWorkFolders = async (out: string) => {
     if (name.startsWith(".work-")) await rm(join(out, name), { recursive: true, force: true });
 };
 
+export const replaceManifest = (source: string, target: string) => rename(source, target);
+
 const writeManifest = async (out: string, manifest: CanvasBuildManifest) => {
   // Readers see the old manifest or the new one, never a partly written file.
   const temporary = join(out, `manifest.${randomUUID()}.json`);
   await writeFile(temporary, `${JSON.stringify(manifest, null, 2)}\n`);
-  await rename(temporary, join(out, "manifest.json"));
+  await replaceManifest(temporary, join(out, "manifest.json"));
 };
 
 const build = async (root: string, out: string, previous: CanvasBuildManifest | undefined) => {
