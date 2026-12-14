@@ -1,5 +1,5 @@
 import type { ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { activityExcerpt, visibleRoutineReply } from "./routine-reply";
+import { activityExcerpt, routineReport, visibleRoutineReply } from "./routine-reply";
 import { type AgentRun, type loadRun, loadTask, projectRunStatus } from "./runs";
 
 async function readAnswerMessage(ctx: ExtensionContextBase, sessionId: string, messageId: string) {
@@ -49,7 +49,16 @@ export async function readAnswer(ctx: ExtensionContextBase, receipt: SessionSubm
 
 type Conversation = Awaited<ReturnType<ExtensionContextBase["sessions"]["getConversation"]>>;
 const reportBytes = 32 * 1024;
-function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissionReceipt, limit?: number) {
+function joinAnswer(parts: string[], routine: boolean) {
+  // Providers can split a JSON string across adjacent text parts.
+  if (routine && parts.length > 1) {
+    const joined = parts.join("");
+    if (routineReport(activityExcerpt(joined, reportBytes))) return joined;
+  }
+  return parts.join("\n");
+}
+
+function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissionReceipt, routine: boolean) {
   const ids = new Set(receipt.assistantMessageIds);
   const covered = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
   if (receipt.assistantMessageIds.some((id) => !covered.has(id))) return undefined;
@@ -58,16 +67,16 @@ function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissi
     if (message.role !== "assistant" || !ids.has(message.id)) continue;
     let afterTool = message.parts.length;
     while (afterTool > 0 && message.parts[afterTool - 1]?.type !== "tool") afterTool--;
-    const text = message.parts
+    const parts = message.parts
       .slice(afterTool)
       .filter((part) => part.type === "text")
-      .map((part) => part.text)
-      .join("\n");
+      .map((part) => part.text);
+    const text = joinAnswer(parts, routine);
     if (!text.trim()) {
       if (afterTool > 0) return null;
       continue;
     }
-    return { ...activityExcerpt(text, limit), createdAt: message.createdAt };
+    return { ...activityExcerpt(text, routine ? reportBytes : undefined), createdAt: message.createdAt };
   }
   return undefined;
 }
@@ -93,11 +102,8 @@ export async function confirmedReply(ctx: ExtensionContextBase, receipt: Session
   if (receipt.status !== "completed" || receipt.exitCause !== "completed") return null;
   // The scheduled worker can wait for cold harness history without holding the Activity page.
   const conversation = await activityConversation(ctx.sessions.getConversation(receipt.sessionId), 15_000);
-  return conversation ? conversationAnswer(conversation, receipt, reportBytes) : undefined;
+  return conversation ? conversationAnswer(conversation, receipt, true) : undefined;
 }
-
-const activityLimits = (routine: boolean) =>
-  routine ? { timeoutMs: 4000, bytes: reportBytes } : { timeoutMs: 1500, bytes: 4096 };
 
 export function readActivityAnswers(ctx: ExtensionContextBase) {
   // History flattens text across tool calls. Only the structured conversation
@@ -108,12 +114,11 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     if (routine && preview) return preview;
 
     const { sessionId } = receipt;
-    const limits = activityLimits(routine);
     const pending =
       conversations.get(sessionId) ?? Promise.resolve().then(() => ctx.sessions.getConversation(sessionId));
     conversations.set(sessionId, pending);
-    const conversation = await activityConversation(pending, limits.timeoutMs);
-    const answer = conversation ? conversationAnswer(conversation, receipt, limits.bytes) : undefined;
+    const conversation = await activityConversation(pending, routine ? 4000 : 1500);
+    const answer = conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
     if (routine) return answer ? visibleRoutineReply(answer) : null;
     if (answer !== undefined) return answer;
     return readAnswer(ctx, receipt);

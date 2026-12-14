@@ -544,11 +544,11 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
     });
     expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
   }
+  const report = JSON.stringify({ activity, channel });
+  const chunks = choice === "multibyte" ? [report.slice(0, 15), report.slice(15, -5), report.slice(-5)] : [report];
   ctx.sessions.getConversation = async () => ({
     session,
-    messages: [
-      { id: "answer", role: "assistant", parts: [{ type: "text", text: JSON.stringify({ activity, channel }) }] },
-    ],
+    messages: [{ id: "answer", role: "assistant", parts: chunks.map((text) => ({ type: "text" as const, text })) }],
   });
   if (choice === "short") {
     const read = ctx.sessions.getConversation;
@@ -566,6 +566,7 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
     canReply: true,
   });
   if (choice !== "short") {
+    if (channel) expect((await reconcileRoutine(ctx, routine.id, true)).active).toBe(true);
     for (let i = 0; i < 5; i++) await reconcileRoutine(ctx, routine.id);
     expect(await busy()).toBe(Boolean(channel));
   }

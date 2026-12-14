@@ -255,7 +255,14 @@ async function settleOccurrence(
   await updateOccurrence(ctx, saved, { status, reason }, edits);
 }
 
-export async function reconcileRoutine(ctx: CommandContext, id: string, worker = false) {
+const dispatchWorkers = new Set([
+  "pstdio.agents.command.routines.dispatch",
+  "pstdio.agents.command.routines.dispatch-batch",
+]);
+
+export async function reconcileRoutine(ctx: CommandContext, id: string, dispatch = false) {
+  const subject = ctx.invocation.authority?.subject;
+  const worker = dispatch && subject?.kind === "automation" && dispatchWorkers.has(subject.commandRef);
   let current = await loadRoutine(ctx, id);
   if (!current.routine.activeOccurrenceId) return current.routine;
   let saved = await loadOccurrence(ctx, current.routine.activeOccurrenceId);
