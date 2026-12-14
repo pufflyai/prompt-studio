@@ -158,6 +158,16 @@ export const scheduleWake = defineCommand({
   },
 });
 
+async function recoverWakeDispatch(ctx: CommandContext, wakeId: string) {
+  let run = (await loadRun(ctx.storage, wakeId))?.run;
+  if (run?.status === "uncertain") run = await refreshRun(ctx, wakeId);
+  if (run?.requestId) return { wakeId, requestId: run.requestId, status: "succeeded" as const };
+  if (run?.status === "refused" || run?.status === "abandoned") {
+    const reason = run.reason ?? "Supervisor did not accept the previous request.";
+    throw new Error(`${reason} Schedule a new wake with a new key after resolving the issue.`);
+  }
+}
+
 export const retryScheduledWake = defineCommand({
   id: "wakes.retry",
   title: l10n("wakes.retry", "Retry a scheduled Supervisor wake"),
@@ -172,14 +182,15 @@ export const retryScheduledWake = defineCommand({
     const { agent } = await loadAgent(ctx.storage, wake.agentId);
     await requireDevice(ctx, agent);
     requireProfileGeneration(wake.profileGeneration, agent);
-    let run = (await loadRun(ctx.storage, wakeId))?.run;
-    if (run?.status === "uncertain") run = await refreshRun(ctx, wakeId);
-    if (run?.requestId) return { wakeId, requestId: run.requestId, status: "succeeded" as const };
-    if (run?.status === "refused" || run?.status === "abandoned") {
-      const reason = run.reason ?? "Supervisor did not accept the previous request.";
-      throw new Error(`${reason} Schedule a new wake with a new key after resolving the issue.`);
+    const accepted = await recoverWakeDispatch(ctx, wakeId);
+    if (accepted) return accepted;
+    const attempt = await retryAttempt(ctx, wake);
+    const recoveringUnconfirmed = attempt === wake.reservation?.attempt && attempt !== wake.job?.attempt;
+    const job = await enqueueWake(ctx, wakeId, wake.at, attempt);
+    if (recoveringUnconfirmed && ["failed", "rejected", "cancelled"].includes(job.status)) {
+      return (await recoverWakeDispatch(ctx, wakeId)) ?? enqueueWake(ctx, wakeId, wake.at, attempt + 1);
     }
-    return enqueueWake(ctx, wakeId, wake.at, await retryAttempt(ctx, wake));
+    return job;
   },
 });
 

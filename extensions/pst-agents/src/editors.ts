@@ -230,9 +230,11 @@ const runView = defineView({
       const canAbandon = run.submissionStarted === false;
       const legacyDecision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;
       const decision = retryable ? { value: "retry", label: "Retry the saved task" } : legacyDecision;
-      const uncertainMessage = canAbandon
+      let uncertainMessage = canAbandon
         ? "This wake was saved before it reached the session service."
         : "Prompt Studio could not confirm submission. Link the matching session when it appears.";
+      if (retryable)
+        uncertainMessage = "Retry the saved task to recover an accepted request or safely submit it again.";
       return {
         readOnly: run.status !== "uncertain" || Boolean(run.admissionKey && !retryable),
         params: [

@@ -189,6 +189,18 @@ test("a failed retry keeps the previous automation visible and a later retry rec
   expect(f.enqueued.map(({ key }) => key)).toEqual([`${first.wakeId}:1`, `${first.wakeId}:2`]);
 });
 
+test("retry recovers an unseen failed automation and schedules one new attempt", async () => {
+  const f = await fixture();
+  f.loseEnqueue();
+  await expect(scheduleWake.run(f.ctx, f.task)).rejects.toThrow("Automation response lost");
+  f.jobs.get("job-1")!.status = "failed";
+  const { wakeId } = (await listScheduledWakes.run(f.ctx, {})).items[0]!;
+  expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ id: "job-2", wakeId });
+  expect(f.enqueued.map(({ key }) => key)).toEqual([`${wakeId}:1`, `${wakeId}:2`]);
+  expect(await dispatch(f.ctx, wakeId, "job-2")).toMatchObject({ status: "submitted", requestId: "r1" });
+  expect(f.inputs).toHaveLength(1);
+});
+
 test("a confirmed admission refusal needs a new key instead of another dispatch attempt", async () => {
   const f = await fixture();
   f.ctx.sessions.submissions.submit = async () => {
