@@ -1,0 +1,29 @@
+name: Cache locked harness packages
+description: Fetch pinned harness packages before running a packaged availability probe.
+inputs:
+  source-path:
+    description: Checkout containing the harness lockfiles.
+    default: "."
+  upgrade-only:
+    description: Fetch only the Codex and Claude Code packages used by the upgrade smoke.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        HARNESS_SOURCE_PATH: ${{ inputs.source-path }}
+        UPGRADE_ONLY: ${{ inputs.upgrade-only }}
+      run: |
+        set -euo pipefail
+        staging=$(mktemp -d)
+        trap 'rm -rf -- "$staging"' EXIT
+        harnesses=(harness-codex harness-claude-code)
+        if [[ "$UPGRADE_ONLY" != true ]]; then harnesses+=(harness-open-code); fi
+        for harness in "${harnesses[@]}"; do
+          source="$HARNESS_SOURCE_PATH/extensions/$harness"
+          if [[ ! -f "$source/bun.lock" ]]; then continue; fi
+          mkdir "$staging/$harness"
+          cp "$source/package.json" "$source/bun.lock" "$staging/$harness/"
+          (cd "$staging/$harness" && bun install --frozen-lockfile --ignore-scripts --production)
+        done
