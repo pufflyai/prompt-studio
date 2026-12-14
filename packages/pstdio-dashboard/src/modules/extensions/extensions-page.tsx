@@ -11,6 +11,7 @@ import {
 } from "@/shared/workbench/dashboard-navigation-contribution";
 import type { WorkbenchModuleContext, WorkbenchPanelRenderInput } from "@/workbench/public/index";
 import { useWorkbenchStore } from "@/workbench/public/react";
+import { isIndividualExtension } from "./components/extension-filters";
 import { ExtensionsPageHeader } from "./components/extensions-page-header";
 import { ExtensionsPanel } from "./components/extensions-panel";
 
@@ -61,7 +62,11 @@ export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
       const installed = data?.extensions.find((entry) => resource.id === `installed:${entry.id}`);
       const available = data?.marketplace.find((entry) => resource.id === `marketplace:${entry.installName}`);
       const extension = installed ?? available;
-      return extension ? { ...resource, label: extension.displayName } : resource;
+      if (!extension) return resource;
+      return {
+        ...resource,
+        label: isIndividualExtension(extension) ? extension.displayName : workbenchText("extensions"),
+      };
     },
     subscribe: (listener) =>
       getDashboardQueryClient()

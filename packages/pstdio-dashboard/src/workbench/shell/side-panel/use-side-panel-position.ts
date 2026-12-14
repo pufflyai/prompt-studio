@@ -56,7 +56,7 @@ export const useSidePanelPosition = (workbench: WorkbenchCore, inset = `${floati
     },
     actions: sidePanelAlignments.map((value) => ({
       key: value,
-      label: translate(value === "left" ? "statusAlignLeft" : "statusAlignRight"),
+      label: translate({ left: "statusAlignLeft", center: "statusAlignCenter", right: "statusAlignRight" }[value]),
       isSelected: alignment === value,
       onClick: () => save(value),
     })),

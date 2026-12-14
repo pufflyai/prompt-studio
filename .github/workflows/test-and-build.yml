@@ -296,7 +296,7 @@ jobs:
             const desktop = plan.runs.some((run) => run.runner === "desktop");
             if (process.env.DIAGNOSTIC_PREBUILT_DESKTOP === "true" && !plan.runs.every((run) => run.runner === "desktop"))
               throw new Error("Cached desktop diagnostics require desktop test files.");
-            const chromium = plan.runs.some((run) => ["app", "packaged-cli"].includes(run.runner) || (run.runner === "desktop" && process.platform === "linux"));
+            const chromium = plan.runs.some((run) => ["app", "component", "packaged-cli"].includes(run.runner) || (run.runner === "desktop" && process.platform === "linux"));
             await Bun.write(process.env.GITHUB_OUTPUT, `chromium=${chromium}\ndesktop=${desktop}\n`);
           '
       - name: Install Chromium prerequisites for the selected tests
@@ -322,6 +322,8 @@ jobs:
           path: |
             test-results/ci
             packages/e2e/test-results
+            packages/canvas-tests/test-results
+            packages/canvas-tests/playwright-report
             clients/desktop/test-results
           if-no-files-found: error
   scope:
@@ -1347,8 +1349,6 @@ jobs:
       - name: Require the affected native platform
         run: bun -e 'if (process.platform !== "darwin" || process.arch !== "arm64") throw new Error("Native UI quarantine requires macOS ARM64");'
       - uses: ./.github/actions/setup-ci-cache
-      - name: "[phase:build] Build source UI test dependencies"
-        run: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
       - name: Install native Chromium
         run: bunx playwright@1.60.0 install chromium
       - name: Run every registered native UI case without retries
@@ -1356,7 +1356,7 @@ jobs:
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: quarantine-ui-native
-          prebuilt: "true"
+          prebuilt: "false"
           display: "false"
       - name: "[phase:report-transfer] Preserve native UI quarantine evidence"
         if: always()
@@ -1366,6 +1366,8 @@ jobs:
           path: |
             packages/e2e/test-results
             packages/e2e/playwright-report
+            packages/canvas-tests/test-results
+            packages/canvas-tests/playwright-report
             test-results/quarantine
           if-no-files-found: warn
       - name: Require committed generated outputs to match their source

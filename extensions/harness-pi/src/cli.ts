@@ -7,7 +7,14 @@ export const piBunCommand = (entry: string) => ({
   env: { BUN_BE_BUN: "1" },
 });
 
-const managedPi = () => join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "cli.js");
+const managedPi = () => {
+  // Prepared extensions keep the CLI beside the source. Compiled hosts can resolve that file directly.
+  const installedEntry = fileURLToPath(
+    new URL("../node_modules/@earendil-works/pi-coding-agent/dist/cli.js", import.meta.url),
+  );
+  if (existsSync(installedEntry)) return installedEntry;
+  return join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "cli.js");
+};
 
 export const resolvePiCommand = (
   input: {

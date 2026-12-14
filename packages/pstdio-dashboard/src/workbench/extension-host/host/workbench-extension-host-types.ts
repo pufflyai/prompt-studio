@@ -7,6 +7,7 @@ import type {
   MenuItem,
   MenuPath,
   ResourceKindContribution,
+  ViewSettingsPanel,
   WorkbenchCommandExecutionContext,
   WorkbenchModuleContext,
   WorkbenchPanelRenderInput,
@@ -83,6 +84,7 @@ export interface RegisterWorkbenchExtensionContributionsInput extends ChatComman
   treeSources?: RegisterWorkbenchExtensionTreeRenderersInput["treeSources"];
   renderTreeNodeEndContent?: RegisterWorkbenchExtensionTreeRenderersInput["renderNodeEndContent"];
   renderWebview?(input: WorkbenchPanelRenderInput): unknown;
+  registerSettingsPanel?: (panel: ViewSettingsPanel) => Disposable;
   settingsSectionId?: string;
   settingsSectionTitle?: string;
   /** Local command responses publish their refresh events before the host returns them. */

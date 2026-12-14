@@ -227,7 +227,7 @@
       "noMatches": "Ninguna extensión coincide con tu búsqueda.",
       "clearSearch": "Borrar búsqueda",
       "management": {
-        "required": "La persona propietaria del equipo requiere esta extensión. Gestiona los requisitos en Configuración → Extensiones administradas.",
+        "required": "La persona propietaria del equipo requiere esta extensión.",
         "source": "Un proyecto del equipo requiere este origen. Su propietario gestiona las actualizaciones y la eliminación.",
         "unavailable": "Conéctate a Cloud para verificar los controles de extensiones."
       }

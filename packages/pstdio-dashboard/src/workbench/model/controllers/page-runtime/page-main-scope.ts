@@ -1,8 +1,11 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
+import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
 import type { WorkbenchPageContribution } from "../../registries/pages/page-registry-types";
 import { historicalResourceRef } from "../../shared/contributions/resource-identity";
 import type { WorkbenchPagePersistenceScopeInput } from "../../workbench-core-types";
 import { collectionMainOwner } from "./collection-main-owner";
+import { pageLayoutContext } from "./page-main-tabs";
 
 export const mainScope = (
   context: WorkbenchPagePersistenceScopeInput,
@@ -28,4 +31,9 @@ export const createPageMainScopes = (
     return mainScope(owner.context, owner.page, owner.page?.main.kind === "panels" && !owner.page.resource, identityId);
   };
   return { pageMainOwner, pageMainScope };
+};
+
+export const activeMainTrayScope = (state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>) => {
+  const { pageMainScope } = createPageMainScopes(() => Object.values(state.pages));
+  return pageMainScope(pageLayoutContext(state), state.pages[state.activePageId ?? ""]);
 };

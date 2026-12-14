@@ -55,15 +55,15 @@ const openExistingSessionInMain = async (page: Page, row: Locator, sessionId: st
 };
 const startNewSessionInViewer = async (page: Page, preview: Locator, workspaceName: string) => {
   const workspaceUrl = page.url();
+  const main = page.locator('[data-workbench-panel="main"]');
   await preview.focus();
   await page.keyboard.press("ControlOrMeta+Alt+s");
-  const draft = page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "New session", exact: true });
-  await expect(draft).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversations\/new\?resource=/);
+  await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("New session");
+  await expect(main.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Select workspace", exact: true })).toHaveText(workspaceName);
+  await page.goBack();
   await expect(page).toHaveURL(workspaceUrl);
-  await expect(
-    page.locator('[data-workbench-panel="main"]').getByRole("button", { name: "Select workspace", exact: true }),
-  ).toHaveText(workspaceName);
-  await draft.getByRole("button", { name: "Close New session", exact: true }).click();
   await expect(preview).toBeVisible();
   await preview.focus();
   await page.keyboard.press("Shift+F10");

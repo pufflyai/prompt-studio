@@ -391,7 +391,6 @@
   "mode": "模式",
   "goToDestination": "转到{{name}}",
   "runtime": "运行环境",
-  "experimental": "实验功能",
   "projectFolder": "项目文件夹",
   "template": "模板",
   "templates": "模板",

@@ -5,6 +5,7 @@ import { createWorkbench } from "../../model";
 import {
   createResourceViewerFixture,
   viewerPage,
+  viewerPanel,
   viewerResource,
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
@@ -142,7 +143,7 @@ test.each([
 });
 
 for (const type of ["record", "draft"])
-  test(`creating a ${type} in a tabbed Main after its page moved keeps the resource in a tab`, async () => {
+  test(`creating a ${type} after the Main page moved opens the destination page`, async () => {
     const { w } = createResourceViewerFixture({ homePage: true });
     w.movePanel(w.pages.getContent()!.widgetId, "side");
     expect(w.pages.store.getState().activePageId).toBeUndefined();
@@ -166,13 +167,17 @@ for (const type of ["record", "draft"])
       },
       "create",
     );
-    expect(w.pages.store.getState().activePageId).toBeUndefined();
-    expect(w.layout.getActivePanel("main")?.resource).toMatchObject({ id: "created", type });
-    expect(w.pages.getContent()).toBeUndefined();
+    expect(w.pages.store.getState().activePageId).toBe("reader");
+    expect(w.pages.getContent()?.resource).toMatchObject({ id: "created", type });
   });
 
-for (const region of ["main", "side", "secondary"] as const)
-  test(`a resource creation result honors its Add destination: ${region}`, async () => {
+for (const [region, source] of [
+  ["main", undefined],
+  ["main", "panel-add"],
+  ["side", "panel-add"],
+  ["secondary", "panel-add"],
+] as const)
+  test(`a resource creation result uses the declared page or an explicit Add destination (${region}, ${source})`, async () => {
     const { w } = createResourceViewerFixture();
     const location = w.pages.store.getState().location;
     await executeWorkbenchExtensionCommandResponse(
@@ -194,10 +199,169 @@ for (const region of ["main", "side", "secondary"] as const)
         }),
       },
       "create",
-      { region },
+      { region, source },
     );
-    expect(w.pages.store.getState().location).toEqual(location);
-    expect(w.layout.getActivePanel(region)?.resource?.id).toBe("created");
+    if (source === "panel-add") {
+      expect(w.pages.store.getState().location).toEqual(location);
+      expect(w.layout.getActivePanel(region)?.resource?.id).toBe("created");
+    } else {
+      expect(w.pages.store.getState().activePageId).toBe("reader");
+      expect(w.pages.getContent()?.resource?.id).toBe("created");
+    }
+  });
+
+test.each([false, true])("a Main Add continues after its own result changes the tray (nested=%s)", async (nested) => {
+  const { w, openMain } = createResourceViewerFixture({ tabs: true, homePage: true });
+  const page = (id: string) => ({
+    kind: "page" as const,
+    page: viewerPage("reader"),
+    resource: viewerResource(id),
+    open: "pin" as const,
+  });
+  const executeCommand = (id: string) => ({
+    outcome: {
+      ok: true,
+      status: "success",
+      navigationRequests:
+        id === "create-first"
+          ? [page("first")]
+          : [
+              nested
+                ? { kind: "command", target: { command: { kind: "command", id: "create-first" } } }
+                : page("first"),
+              page("second"),
+            ],
+    },
+  });
+  const context = { projectId: "project", workbench: w, executeCommand };
+  w.commands.registerCommand(
+    { id: "create-first", label: "Create first" },
+    { execute: (_args, invocation) => executeWorkbenchExtensionCommand(context, "create-first", invocation) },
+  );
+  await openMain("original");
+  await executeWorkbenchExtensionCommandResponse(context, "create", { region: "main", source: "panel-add" });
+  expect(w.pages.store.getState().location?.resource?.id).toBe("second");
+});
+
+test.each([
+  false,
+  true,
+])("a Main Add preserves the next page's layout across tray owners (compound=%s)", async (compound) => {
+  const { w } = createResourceViewerFixture();
+  w.pages.registerPage({ ...w.pages.getPage("home")!, id: "another", ref: viewerPage("another"), path: "another" });
+  const targets = [
+    { kind: "page", page: viewerPage("another") },
+    { kind: "page", page: viewerPage("reader"), resource: viewerResource("new") },
+  ];
+  await executeWorkbenchExtensionCommandResponse(
+    {
+      projectId: "project",
+      workbench: w,
+      executeCommand: () => ({
+        outcome: {
+          ok: true,
+          status: "success",
+          navigationRequests: compound ? [{ kind: "compound", targets }] : targets,
+        },
+      }),
+    },
+    "create",
+    { region: "main", source: "panel-add" },
+  );
+  expect(w.pages.store.getState().activePageId).toBe("reader");
+  expect(w.pages.getContent()?.resource?.id).toBe("new");
+});
+
+for (const compound of [false, true])
+  test(`a Main Add keeps a panel's default region after changing trays (compound=${compound})`, async () => {
+    const { w } = createResourceViewerFixture();
+    w.pages.registerPage({ ...w.pages.getPage("home")!, id: "another", ref: viewerPage("another"), path: "another" });
+    const targets = [
+      { kind: "page", page: viewerPage("another") },
+      { kind: "panel", panel: viewerPanel, resource: viewerResource("new") },
+    ];
+    await executeWorkbenchExtensionCommandResponse(
+      {
+        projectId: "project",
+        workbench: w,
+        executeCommand: () => ({
+          outcome: {
+            ok: true,
+            status: "success",
+            navigationRequests: compound ? [{ kind: "compound", targets }] : targets,
+          },
+        }),
+      },
+      "create",
+      { region: "main", source: "panel-add" },
+    );
+    expect(w.layout.getActivePanel("side")?.resource?.id).toBe("new");
+  });
+
+test("a Main Add preserves standalone presentation after switching the same page to a different resource", async () => {
+  const { w, openMain } = createResourceViewerFixture({ tabs: true, homePage: true });
+  w.pages.registerPage({
+    ...w.pages.getPage("reader")!,
+    id: "note",
+    ref: viewerPage("note"),
+    path: "note",
+    main: { kind: "view", view: { kind: "view", id: "reader" }, cardinality: "one", presentation: "page" },
+  });
+  await openMain("original");
+  await executeWorkbenchExtensionCommandResponse(
+    {
+      projectId: "project",
+      workbench: w,
+      executeCommand: () => ({
+        outcome: {
+          ok: true,
+          status: "success",
+          navigationRequests: [
+            { kind: "page", page: viewerPage("reader"), resource: viewerResource("new-reader") },
+            { kind: "page", page: viewerPage("note"), resource: viewerResource("new-note") },
+          ],
+        },
+      }),
+    },
+    "create",
+    { region: "main", source: "panel-add" },
+  );
+  expect(w.pages.store.getState().activePageId).toBe("note");
+  expect(w.pages.getContent()?.resource?.id).toBe("new-note");
+});
+
+for (const afterFirstResult of [false, true])
+  test(`a Main Add leaves a newly opened tab tray alone (after first result=${afterFirstResult})`, async () => {
+    const { w } = createResourceViewerFixture();
+    w.pages.registerPage({ ...w.pages.getPage("home")!, id: "another", ref: viewerPage("another"), path: "another" });
+    const openAnother = () => w.navigation.openPage({ page: viewerPage("another") });
+    if (afterFirstResult) {
+      const subscription = w.navigation.onDidOpenTarget(() => {
+        subscription.dispose();
+        void openAnother();
+      });
+    }
+    const pending = Promise.withResolvers<unknown>();
+    const result = executeWorkbenchExtensionCommandResponse(
+      { projectId: "project", workbench: w, executeCommand: () => pending.promise },
+      "create",
+      { region: "main", source: "panel-add" },
+    );
+    if (!afterFirstResult) await openAnother();
+    pending.resolve({
+      outcome: {
+        ok: true,
+        status: "success",
+        navigationRequests: ["first", "second"].map((id) => ({
+          kind: "page",
+          page: viewerPage("reader"),
+          resource: viewerResource(id),
+        })),
+      },
+    });
+    await result;
+    expect(w.pages.store.getState().activePageId).toBe("another");
+    expect(w.layout.listPanelInstances("main")).toHaveLength(0);
   });
 
 const setupPage = () => {
@@ -280,6 +444,7 @@ describe("executeWorkbenchExtensionCommand", () => {
       { id: "second", label: "Create tool" },
       {
         execute: (_args, context) => {
+          expect(context?.source).toBe("panel-add");
           workbench.shellPlacements.openPlacement({ placementId: "tool", region: context?.region });
         },
       },
@@ -302,7 +467,7 @@ describe("executeWorkbenchExtensionCommand", () => {
         }),
       },
       "create-tool",
-      { region: "secondary" },
+      { region: "secondary", source: "panel-add" },
     );
     expect(workbench.layout.getActivePanel("secondary")).toBeDefined();
     expect(workbench.layout.listPanelInstances("side")).toEqual([]);

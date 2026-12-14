@@ -303,3 +303,51 @@ test.each([false, true])("shows conflict controls only with a confirmed edit (%s
   expect(markup.includes('data-testid="extension-upgrade-conflict"')).toBe(localEditsConfirmed);
   expect(markup.includes("Choose version")).toBe(!localEditsConfirmed);
 });
+
+test("hides packs from installed and available rows, search and bulk upgrades", () => {
+  const extensionPack = ["example.notes"];
+  const available = {
+    installName: "zeta",
+    displayName: "Zeta tool",
+    description: "",
+    installed: false,
+    origin: { kind: "git" as const, url: "https://example.com/tools", path: "tools", ref: "main" },
+  };
+  const panel = (search: string) =>
+    renderToStaticMarkup(
+      <ChakraProvider value={psTheme}>
+        <ExtensionsPanelView
+          extensions={[
+            groupedExtension("notes", true, "global", false),
+            { ...groupedExtension("empty-kit", true, "global", false), extensionPack: [] },
+            {
+              ...groupedExtension("alpha-kit", true, "global", false),
+              canUpgrade: true,
+              updateAvailable: true,
+              extensionPack,
+            },
+            {
+              ...groupedExtension("beta-kit", false, "global", false),
+              canUpgrade: true,
+              updateAvailable: true,
+              extensionPack,
+            },
+          ]}
+          marketplace={[available, { ...available, installName: "kit", displayName: "Available kit", extensionPack }]}
+          diagnostics={[]}
+          automations={[]}
+          filters={{ search }}
+        />
+      </ChakraProvider>,
+    );
+  const all = panel("");
+  expect(all).toContain(">notes<");
+  expect(all).toContain(">Zeta tool<");
+  expect(all).not.toContain("empty-kit");
+  expect(all).not.toContain("alpha-kit");
+  expect(all).not.toContain("beta-kit");
+  expect(all).not.toContain("Available kit");
+  expect(all).not.toContain("extensions-upgrade-all");
+  expect(panel("Zeta")).not.toContain("extensions-empty");
+  expect(panel("kit")).toContain("extensions-empty");
+});

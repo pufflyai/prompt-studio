@@ -76,6 +76,7 @@ export const folder = definePage({
   parent: workspaces.ref,
   resource,
   document: workspaceFileDocument,
+  params: { "workspace-view": { type: "string", default: "folder", values: ["folder"] } },
   main: { kind: "panels", landing: "files", empty: summaryView.ref },
   slots: [filesSlot, relatedResourcesSlot],
 });

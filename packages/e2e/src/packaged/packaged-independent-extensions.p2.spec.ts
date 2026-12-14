@@ -14,7 +14,7 @@ import { startRegistryWireFixture } from "./registry-wire.fixture";
 test.beforeAll(() => {
   if (!process.env.E2E_PACKAGED_BINARY_PATH) buildBinary();
 });
-test("a published extension pack shows its members and installs them through Extensions", async () => {
+test("Extensions lists individual tools before and after a published pack is installed", async () => {
   const root = await mkdtemp(join(tmpdir(), "packaged-pack-ui-"));
   const registry =
     process.env.E2E_PSX_REAL_SERVICE === "1" ? await startRegistryService() : await startRegistryWireFixture();
@@ -70,20 +70,20 @@ test("a published extension pack shows its members and installs them through Ext
     await signInBrowser(page, host.descriptor);
     await page.goto(`${host.baseUrl}/projects/${project.id}`);
     await page.getByRole("option", { name: "Extensions", exact: true }).click();
-    await page.getByText("Writing pack", { exact: true }).filter({ visible: true }).click();
-    const available = page.getByTestId("available-extension-detail").filter({ visible: true });
-    await expect(available.getByTestId("extension-pack-members")).toContainText("pstdio.notes");
-    await available.getByTestId("available-extension-install").click();
+    const notesRow = page.getByText("Notes", { exact: true });
+    const packLabel = page.getByText("Writing pack", { exact: true });
     await expect(
-      page.getByTestId("extension-detail").filter({ visible: true }).getByTestId("extension-pack-members"),
-    ).toContainText("pstdio.notes");
-    expect(
-      await runPackagedAsync(["pstdio.notes", "version", "--project-id", project.id], repo, {
-        PSTDIO_HOME: home,
-        PSTDIO_API_URL: host.baseUrl,
-        PSTDIO_API_TOKEN: host.descriptor.token,
-      }),
-    ).toContain("1.0.0");
+      page.getByTestId("marketplace-extension-entry").filter({ has: notesRow, visible: true }),
+    ).toBeVisible();
+    await expect(packLabel).toHaveCount(0);
+    const env = { PSTDIO_HOME: home, PSTDIO_API_URL: host.baseUrl, PSTDIO_API_TOKEN: host.descriptor.token };
+    await runPackagedAsync(["extensions", "add", "pstdio.writing"], repo, env);
+    await page.reload();
+    await expect(page.getByTestId("extension-entry").filter({ has: notesRow, visible: true })).toBeVisible();
+    await expect(packLabel).toHaveCount(0);
+    expect(await runPackagedAsync(["pstdio.notes", "version", "--project-id", project.id], repo, env)).toContain(
+      "1.0.0",
+    );
     await page.screenshot({ path: test.info().outputPath("installed-extension-pack.png") });
   } finally {
     await browser?.close();
