@@ -1,6 +1,7 @@
-import { basename } from "node:path";
+import { basename, join, resolve } from "node:path";
 import type { ExtensionSetupWarning } from "pstdio-api-contracts";
 import { matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
+import { resolvePstdioHome } from "pstdio-paths";
 import { apiLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { adoptWorkspacesTool } from "../extensions/adopt-workspaces-tool";
@@ -59,7 +60,7 @@ const enableDefaultProjectExtensions = async (
   deps: ProjectsRouteDeps,
   projectId: string,
   existingExtensionIds: Set<string>,
-  published: Set<string>,
+  recoveredChoices: Set<string> | undefined,
 ) => {
   const defaults = await resolveDefaultExtensionsConfig();
   const names = new Set(
@@ -71,6 +72,7 @@ const enableDefaultProjectExtensions = async (
   for (const { instance, installedSource } of extensions) {
     const pack = (installedSource.manifest_json as { extensionPack?: string[] } | null)?.extensionPack;
     if (
+      recoveredChoices?.has(installedSource.extension_id) ||
       (instance.enabled && !pack) ||
       ![...names].some((name) =>
         matchesExtensionInstallName(
@@ -80,15 +82,20 @@ const enableDefaultProjectExtensions = async (
       )
     )
       continue;
-    // A pending default pack can retry a partial install, never override a shared selection.
+    // Restored repo folders have a separate, restricted discovery pass.
     if (
-      published.has(installedSource.extension_id) ||
-      (!pack && existingExtensionIds.has(installedSource.extension_id))
+      recoveredChoices &&
+      resolve(installedSource.source_path) !== join(resolvePstdioHome(), "extensions", installedSource.install_name)
     )
       continue;
     try {
       if (pack) await enableDefaultPack(deps, projectId, existingExtensionIds, instance.id);
-      else await deps.extensionService.setProjectExtensionEnabled(instance.id, true);
+      else if (recoveredChoices) {
+        // Discovery creates disabled instances before validation. Only adopt a device default
+        // after validation succeeds and if no one has chosen a provider or disabled it.
+        await deps.extensionService.adoptDefaultSourceForProject(projectId, installedSource.id);
+      } else if (!existingExtensionIds.has(installedSource.extension_id))
+        await deps.extensionService.setProjectExtensionEnabled(instance.id, true);
     } catch (error) {
       // Discovery has already enabled the required provider. Leave alternate copies off.
       if (!(error instanceof AlwaysEnabledExtensionError)) throw error;
@@ -171,7 +178,7 @@ export const setupProjectExtensions = async (
     }),
   );
   await traceSetupPhase("project.extension_enable", { project_id: projectId }, async () => {
-    let published = new Set<string>();
+    let published: Set<string> | undefined;
     if (preservePublished) {
       const instances = await deps.extensionService.listProjectExtensionInstances(projectId);
       const ids = instances.map(({ installedSource }) => installedSource.extension_id);

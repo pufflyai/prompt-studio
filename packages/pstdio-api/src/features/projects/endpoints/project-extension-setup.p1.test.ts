@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createPublishedToolActivation } from "../../../services/relay/published-tool-activation";
 import { createTestApp } from "../../../test-utils/create-test-app";
+import { expectRejection } from "../../../test-utils/expect-rejection";
 import { installDefaultExtensions, syncInstalledExtensionsForProject } from "../../extensions/default-extensions";
 import { openPublishedCatalog, publishedOwner } from "../../extensions/publication/catalog";
 import { inProjectWorkspaceQueue, provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
@@ -538,4 +539,31 @@ test("new projects run opened hooks after installing their default extensions ex
   handle.deps.extensionRuntimeCatalog.invalidate({ projectId: project.id, reason: "runtime_refresh" });
   await handle.deps.extensionRuntimeCatalog.activate(project.id);
   expect(await readFile(join(folder, "opened.txt"), "utf8")).toBe("1");
+});
+
+test.each([false, true])("recovery retries an unfinished default unless explicitly disabled (%s)", async (disable) => {
+  const { deps } = handle;
+  const { id } = await deps.projectService.create({ name: "Interrupted adoption" });
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([await extension("partial"), await extension("next")]);
+  const catalog = deps.extensionRuntimeCatalog;
+  const validate = catalog.validateResourcePrefixes;
+  catalog.validateResourcePrefixes = async (target, source) => {
+    if (source.extension_id === "example.partial") throw new Error("Prefix in use");
+    await validate(target, source);
+  };
+  try {
+    await expectRejection(setupProjectExtensions(deps, id, true, new Set(), true)).toThrow("Prefix in use");
+  } finally {
+    catalog.validateResourcePrefixes = validate;
+  }
+  const lookup = async (name: string) =>
+    (await deps.extensionService.listProjectExtensionInstances(id)).find(
+      ({ installedSource }) => installedSource.extension_id === `example.${name}`,
+    )!.instance;
+  const partial = await lookup("partial");
+  expect(partial.enabled).toBe(false);
+  if (disable) await deps.extensionService.setProjectExtensionEnabled(partial.id, false);
+  expect(await retryProjectExtensions(deps, id, true)).toEqual([]);
+  expect((await lookup("partial")).enabled).toBe(!disable);
+  expect((await lookup("next")).enabled).toBe(true);
 });
