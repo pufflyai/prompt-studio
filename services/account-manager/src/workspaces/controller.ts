@@ -136,7 +136,11 @@ export function createWorkspaceController(options: ControllerOptions, request = 
       return false;
     }
     const item = await response.json();
-    return item.name === manifest.metadata.name && item.version === manifest.spec.version && item.status === "active";
+    return (
+      item.name === manifest.metadata.name &&
+      item.version === manifest.spec.version &&
+      (item.status === "active" || item.status === "available")
+    );
   }
   return { withCredential, publishRuntime };
 }

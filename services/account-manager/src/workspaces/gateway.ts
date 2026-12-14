@@ -53,7 +53,9 @@ function jobPath(method: string, path: string) {
     (path === "/v1/workspaces/transfers" && method === "POST")
   );
 }
-function operation(method: string, path: string): Operation | undefined {
+function operation(method: string, path: string, jobs: boolean): Operation | undefined {
+  if (jobs && jobPath(method, path)) return { kind: "job" };
+  if (jobs && path === `/v1/templates/${jobFamily}`) return;
   const monitor = monitoringPath(method, path);
   if (monitor) return { kind: "monitoring", path: monitor };
   if (
@@ -102,10 +104,17 @@ async function prepareRequest(
   return { method, signal };
 }
 
-async function forwardResponse(upstream: Response) {
+async function forwardResponse(upstream: Response, filterJobVersions = false) {
   if (upstream.status >= 500) {
     await upstream.body?.cancel();
     return reply(502, { error: "Workspace controller unavailable" });
+  }
+  if (filterJobVersions && upstream.ok) {
+    const page = await upstream.json();
+    return reply(upstream.status, {
+      ...page,
+      items: page.items.filter((item: { name: string }) => item.name !== jobFamily),
+    });
   }
   return new Response(upstream.body, {
     status: upstream.status,
@@ -211,6 +220,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
         return reply(503, { error: "Workspace launch unavailable" });
       return forwardResponse(
         await checkedRequest(target.kind === "job" ? "/v1/workspaces" : `${url.pathname}${url.search}`, prepared),
+        !!options.jobs && url.pathname === "/v1/templates",
       );
     });
   };
@@ -218,10 +228,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
   return async (incoming: Request) => {
     const url = new URL(incoming.url);
     if (incoming.method === "GET" && url.pathname === "/health") return reply(200, { ok: true });
-    const target =
-      options.jobs && jobPath(incoming.method, url.pathname)
-        ? { kind: "job" as const }
-        : operation(incoming.method, url.pathname);
+    const target = operation(incoming.method, url.pathname, !!options.jobs);
     if (!target) return reply(404, { error: "Not found" });
     if (url.search.length > 4096) return reply(400, { error: "Workspace query too large" });
     const grant = readBearer(incoming);

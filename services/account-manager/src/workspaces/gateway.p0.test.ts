@@ -149,6 +149,17 @@ function principalResponse(url: URL, init: RequestInit | undefined, onKey: () =>
   }
 }
 
+function publishedRuntime(body: string, versions: Set<string>) {
+  const { manifest } = JSON.parse(body);
+  const version = manifest.spec.version;
+  const existing = versions.has(version);
+  versions.add(version);
+  return Response.json(
+    { name: manifest.metadata.name, version, status: existing ? "available" : "active" },
+    { status: existing ? 200 : 201 },
+  );
+}
+
 function fixture(
   previewOrigin?: string,
   allowLaunch = true,
@@ -157,6 +168,7 @@ function fixture(
   jobs?: Parameters<typeof createWorkspaceGateway>[0]["jobs"],
 ) {
   let revoked = false;
+  const versions = new Set<string>();
   const calls: { url: string; token: string | null; body?: string }[] = [];
   const stub = (async (input: string | URL | Request, init?: RequestInit) => {
     const raw = input instanceof Request ? input.url : input;
@@ -179,13 +191,14 @@ function fixture(
     if (managed) return managed;
     if (url.pathname === "/v1/templates" && init?.method === "POST") {
       expect(token).toBe("Bearer fixture-operator-key");
-      const { manifest } = JSON.parse(String(init.body));
-      return Response.json(
-        { name: manifest.metadata.name, version: manifest.spec.version, status: "active" },
-        { status: 201 },
-      );
+      return publishedRuntime(String(init.body), versions);
     }
     expect(token).toBe("Bearer scoped-controller-key");
+    if (url.pathname === "/v1/templates")
+      return Response.json({
+        items: [{ name: "web-preview" }, ...[...versions].map((version) => ({ name: "workspace-job", version }))],
+        next_cursor: "next",
+      });
     return workspaceResponse(url, previewOrigin);
   }) as typeof fetch;
   const gateway = createWorkspaceGateway(
@@ -455,4 +468,13 @@ test("two unrelated projects supply their own templates without changing the dep
   expect(launches[0].template).toEqual(launches[1].template);
   expect(launches.map((c) => c.metadata.project_template)).toEqual(["docs-build", "calculator-ci"]);
   expect(calls.filter((c) => c.url.endsWith("/v1/templates")).every((c) => !c.body?.includes("docs-build"))).toBe(true);
+});
+
+test("launching a project never adds a manual launch option to the public template catalog", async () => {
+  const { call } = fixture("views.fixture.net", true, "ok", false, jobs);
+  expect((await call("/v1/workspaces/jobs", launch(job))).status).toBe(200);
+  const headers = { authorization: "Bearer workspace-grant" };
+  const page = await call("/v1/templates?limit=2", { headers });
+  expect(await page.json()).toEqual({ items: [{ name: "web-preview" }], next_cursor: "next" });
+  expect((await call("/v1/templates/workspace-job", { headers })).status).toBe(404);
 });
