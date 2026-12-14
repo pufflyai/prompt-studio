@@ -111,3 +111,49 @@ test("a relay disconnect during first download shows Offline and offers retry", 
   await expect(widget.getByRole("button", { name: "Retry sync", exact: true })).toBeVisible();
   await expect(widget.getByText("Online devices", { exact: true })).toBeHidden();
 });
+
+test("a local project can retry background tool setup without a Cloud account", async ({ page, request }) => {
+  const response = await request.post(`${uiOrigin}/v1/projects`, {
+    data: folderProjectInput({ name: "Local tool recovery" }),
+  });
+  expect(response.ok()).toBe(true);
+  const { id } = await response.json();
+  let attempts = 0;
+  let pending = false;
+  await page.route(`**/v1/workspaces?projectId=${id}`, async (route) => {
+    const response = await route.fetch();
+    const rows = await response.json();
+    for (const row of rows) {
+      if (!row.is_default || attempts >= 2) continue;
+      const failure = attempts ? { toolProvisionError: "Provisioning failed" } : { toolSetupError: "Download failed" };
+      Object.assign(
+        row.provider_params_json,
+        { backgroundTools: true },
+        pending ? { toolSetupPending: "retry" } : failure,
+      );
+      pending = false;
+    }
+    await route.fulfill({ response, json: rows });
+  });
+  await page.route(`**/v1/projects/${id}/retry-setup`, async (route) => {
+    attempts++;
+    pending = true;
+    await route.continue();
+  });
+  await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
+  await page.goto(`/projects/${id}/`);
+  await page.getByRole("option", { name: "Settings", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Settings navigation" })
+    .getByRole("option", { name: "Project folder", exact: true })
+    .click();
+  const panel = page.getByRole("dialog", { name: "Project folder", exact: true });
+  await expect(panel.getByText("Download failed", { exact: true })).toBeVisible();
+  await expect(panel.getByText(/Agents and extension commands cannot run/)).toHaveCount(0);
+  const retry = panel.getByRole("button", { name: "Retry setup", exact: true });
+  await retry.click();
+  await expect(panel.getByText("Provisioning failed", { exact: true })).toBeVisible();
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  expect(attempts).toBe(2);
+});
