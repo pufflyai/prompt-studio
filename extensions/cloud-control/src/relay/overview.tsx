@@ -45,6 +45,9 @@ export function RelayMonitoringOverview({ snapshot, t }: RelayMonitoringOverview
           {t("cloud-workspaces.relay-health", "Relay health")}
         </Text>
         {connected && <Chip>{labels[health]}</Chip>}
+        <Text textStyle="label/XS" color="fg.muted">
+          UTC
+        </Text>
       </Flex>
       {snapshot === undefined && (
         <Text role="status" color="fg.muted">
@@ -77,7 +80,7 @@ export function RelayMonitoringOverview({ snapshot, t }: RelayMonitoringOverview
                   {panel?.points.some(({ value }) => value !== null) ? (
                     <SeriesChart panel={{ ...panel, title: titles[id] }} domain={domain} />
                   ) : (
-                    <Text color="fg.muted">{panel?.error ?? noObservation}</Text>
+                    <EmptyState title={panel?.error ?? noObservation} />
                   )}
                 </Stack>
               );

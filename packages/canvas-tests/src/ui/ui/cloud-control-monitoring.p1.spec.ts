@@ -79,6 +79,7 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
   await costDetail.scrollIntoViewIfNeeded();
   await expect(costDetail).toBeInViewport();
   const relayHeader = relay.getByRole("heading", { name: "Relay health", exact: true }).locator("..");
+  await expect(relayHeader.getByText("UTC", { exact: true })).toBeVisible();
   await expect(relayHeader.getByText("Warning", { exact: true })).toBeVisible();
   const metrics = ["Relay health over time", "Relay request latency", "Relay request failures"];
   for (const name of metrics) {
