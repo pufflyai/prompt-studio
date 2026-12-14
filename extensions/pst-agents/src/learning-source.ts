@@ -2,11 +2,34 @@ import type { ExtensionContextBase, StorageRecord } from "@pstdio/sdk/extensions
 import { sourceFileSchema } from "./learning-candidate";
 import type { LearningReview } from "./learning-storage";
 import { readMemory } from "./memory";
+import { readRun } from "./runs";
 import { readMarkdown } from "./storage";
 
 const bytes = (text: string) => new TextEncoder().encode(text).byteLength;
 
+export async function requireSourceReceipt(ctx: ExtensionContextBase, review: LearningReview) {
+  const run = await readRun(ctx.storage, review.sourceRunId);
+  if (!run.admissionKey || run.projectId !== ctx.projectId || run.agentId !== review.agentId)
+    throw new Error("The completed task has no matching session receipt.");
+  const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey });
+  if (
+    !receipt ||
+    receipt.key !== run.admissionKey ||
+    receipt.projectId !== ctx.projectId ||
+    receipt.deviceId !== review.deviceId ||
+    receipt.sessionId !== review.sourceSessionId ||
+    receipt.requestId !== review.sourceRequestId ||
+    receipt.status !== "completed" ||
+    receipt.exitCause !== "completed"
+  )
+    throw new Error("The review source does not match the completed request.");
+
+  return receipt;
+}
+
 export async function sourceContext(ctx: ExtensionContextBase, review: LearningReview) {
+  const receipt = await requireSourceReceipt(ctx, review);
+  const answerIds = new Set(receipt.assistantMessageIds);
   const messages = new Map<string, string>();
   let cursor: string | undefined;
   for (let pageIndex = 0; pageIndex < 8; pageIndex++) {
@@ -17,8 +40,10 @@ export async function sourceContext(ctx: ExtensionContextBase, review: LearningR
       maxBytes: 16 * 1024,
     });
     for (const item of page.items) {
-      if (item.sessionId === review.sourceSessionId && item.requestId === review.sourceRequestId && item.excerpt.trim())
-        messages.set(item.messageId, item.excerpt);
+      if (item.sessionId !== receipt.sessionId || !item.excerpt.trim()) continue;
+      const belongsToRequest =
+        item.role === "user" ? item.requestId === receipt.requestId : answerIds.has(item.messageId);
+      if (belongsToRequest) messages.set(item.messageId, item.excerpt);
     }
     if (!page.nextCursor) break;
     cursor = page.nextCursor;

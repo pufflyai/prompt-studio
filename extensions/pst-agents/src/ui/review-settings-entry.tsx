@@ -25,6 +25,7 @@ function ReviewForm({
       const updated = await client.commands["learning.configure"]({
         agentId,
         expectedRevision: base.revision,
+        expectedConfigRevision: base.configRevision,
         enabled,
         maxReviewsPerDay: Number(limit),
       });

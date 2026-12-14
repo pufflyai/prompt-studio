@@ -2,7 +2,14 @@ import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { changed } from "./events";
 import { type LearningOwnerContext, requireLearningOwner } from "./learning-authority";
-import { policyRecord, readLearning, reviewFile, updateReview } from "./learning-storage";
+import {
+  cancelLearning,
+  policyRecord,
+  readLearning,
+  reviewExpired,
+  reviewFile,
+  updateReview,
+} from "./learning-storage";
 import { type MemoryOperation, planMemory, readMemory } from "./memory";
 import { loadAgent, requireDevice } from "./profiles";
 import { memoryKey, readMarkdown, requireSaved, StaleRevision, saveRecords, stageMarkdown } from "./storage";
@@ -89,6 +96,7 @@ export async function publishCandidate(ctx: ExtensionContextBase, id: string, te
   const { policy, record: policySnapshot } = await policyRecord(ctx, saved.review.agentId);
   if (!policy.enabled || policy.revision !== saved.review.policyRevision)
     throw new Error("Learning policy changed during review.");
+  if (reviewExpired(saved.review)) return cancelLearning(ctx, id);
   const review = {
     ...saved.review,
     state: "pending" as const,
@@ -168,8 +176,8 @@ export async function decideLearning(
     return review;
   }
   await requireFreshProposal(ctx, saved);
-  const { policy, record } = await policyRecord(ctx, agent.id);
-  if (!policy.enabled || policy.revision !== saved.review.policyRevision)
+  const { policy, record, enabledForApproval } = await policyRecord(ctx, agent.id);
+  if (!enabledForApproval || policy.revision !== saved.review.policyRevision)
     throw new Error("Learning is disabled or its policy changed. Reject this proposal and request a new review.");
   if (agent.memoryRevision !== input.expectedMemoryRevision) throw new StaleRevision();
   const snapshot = await ctx.storage.records.read(

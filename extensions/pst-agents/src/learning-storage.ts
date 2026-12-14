@@ -54,6 +54,7 @@ export const reviewSchema = z.object({
   appliedRevision: z.string().optional(),
 });
 export type LearningReview = z.infer<typeof reviewSchema>;
+export const reviewExpired = (review: LearningReview) => Date.now() - Date.parse(review.createdAt) >= 600_000;
 
 export const learningIndex = {
   name: "agent-learning",
@@ -94,14 +95,13 @@ export async function policyRecord(ctx: ExtensionContextBase, agentId: string) {
     agent,
     agentRecord,
     record,
-    policy: {
-      ...policy,
-      enabled: policy.enabled && policy.sessionConfigRevision === agent.configRevision,
-    },
+    enabledForApproval: policy.enabled,
+    policy: { ...policy, enabled: policy.enabled && policy.sessionConfigRevision === agent.configRevision },
   };
 }
 export async function readPolicy(ctx: ExtensionContextBase, agentId: string) {
-  return (await policyRecord(ctx, agentId)).policy;
+  const { agent, policy } = await policyRecord(ctx, agentId);
+  return { ...policy, configRevision: agent.configRevision };
 }
 export async function readLearning(ctx: ExtensionContextBase, id: string) {
   const record = requireRecord(
@@ -140,18 +140,10 @@ export async function updateReview(
 export async function cancelLearning(ctx: ExtensionContextBase, id: string) {
   const saved = await readLearning(ctx, id);
   if (!["admitting", "queued", "running", "cancelling", "cancelled"].includes(saved.review.state)) return saved.review;
-  const review =
-    saved.review.state === "cancelling" || saved.review.state === "cancelled"
-      ? saved.review
-      : await updateReview(ctx, saved, {
-          state: "cancelling",
-          cancellationPending: true,
-          reason: "Cancellation requested; awaiting host acknowledgement.",
-        });
-  await stopReviewSession(ctx, review);
-  const current = await readLearning(ctx, id);
-  if (!current.review.cancellationPending) return current.review;
-  return updateReview(ctx, current, {
+  if (saved.review.state === "cancelled" && !saved.review.cancellationPending) return saved.review;
+  // This invalidates the review before any later submission or memory publication.
+  // An ordinary session may already have a different request running on it.
+  return updateReview(ctx, saved, {
     state: "cancelled",
     cancellationPending: false,
     reason: "The learning review was cancelled.",
@@ -174,30 +166,20 @@ export function checkReviewReceipt(
     throw new Error("The review receipt belongs to a different project, device or request.");
 }
 
-export async function stopReviewSession(ctx: ExtensionContextBase, review: LearningReview) {
-  // The review revision is checked at host admission. Once cancelled, an absent
-  // receipt means submission cannot subsequently create a session.
-  const receipt = await ctx.sessions.submissions.get({ key: reviewKey(review.id) }).catch((error: unknown) => {
-    if (error instanceof Error && error.message === "expired_submission_key") return null;
-    throw error;
-  });
-  if (!receipt) return;
-  checkReviewReceipt(ctx, review, receipt);
-  if (!["completed", "failed", "cancelled"].includes(receipt.status)) await ctx.sessions.stop(receipt.sessionId);
-}
-
 export async function configureLearning(
   ctx: LearningOwnerContext,
   input: {
     agentId: string;
     expectedRevision: string;
+    expectedConfigRevision: string;
     enabled: boolean;
     maxReviewsPerDay: number;
   },
 ) {
   requireLearningOwner(ctx);
   const { agent, record, policy, agentRecord } = await policyRecord(ctx, input.agentId);
-  if (input.expectedRevision !== policy.revision) throw new StaleRevision();
+  if (input.expectedRevision !== policy.revision || input.expectedConfigRevision !== agent.configRevision)
+    throw new StaleRevision();
   const { sessionConfigRevision: _previous, ...preserved } = policy;
   const updated = policySchema.parse({
     ...preserved,
@@ -232,11 +214,11 @@ export async function configureLearning(
     try {
       await cancelLearning(ctx, String(row.fields.id));
     } catch {
-      /* The pending receipt is retried by the dispatcher. */
+      /* The dispatcher retries reviews under the superseded policy. */
     }
   }
   await changed(ctx, input.agentId);
-  return updated;
+  return { ...updated, configRevision: agent.configRevision };
 }
 
 export async function saveLearningAdmission(

@@ -28,6 +28,7 @@ async function fixture() {
   await configureLearning(f.ctx, {
     agentId: f.agent.id,
     expectedRevision: "off",
+    expectedConfigRevision: f.agent.configRevision,
     enabled: true,
     maxReviewsPerDay: 10,
   });

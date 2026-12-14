@@ -17,8 +17,44 @@ import { collectLearning } from "./learning-retention";
 import { cancelLearning, configureLearning, learningIndex, readLearning, readPolicy } from "./learning-storage";
 
 import { applyMemory, readMemory } from "./memory";
-import { createAgent, loadAgent } from "./profiles";
-import { agentKey, memoryKey } from "./storage";
+import { type Agent, createAgent, loadAgent } from "./profiles";
+import { agentKey, memoryKey, runKey } from "./storage";
+
+async function seedForeground(
+  storage: ReturnType<typeof createMemoryStorage>,
+  agent: Agent,
+  sourceReceipt: SessionSubmissionReceipt,
+  createdAt: string,
+) {
+  await storage.records.commit({
+    operationId: "seed-foreground",
+    edits: [
+      {
+        recordId: storage.records.id(runKey("foreground")),
+        replace: {
+          id: "foreground",
+          projectId: "project",
+          agentId: agent.id,
+          createdAt: createdAt,
+          promptHash: "fixture",
+          harness: agent.harness.harnessId,
+          workspaceId: agent.workspaceId,
+          configRevision: agent.configRevision,
+          identityRevision: agent.identityRevision,
+          memoryRevision: agent.memoryRevision,
+          triggerKind: "manual",
+          status: "submitted",
+          sessionId: sourceReceipt.sessionId,
+          requestId: sourceReceipt.requestId,
+          requestStatus: "completed",
+          exitCause: "completed",
+          admissionKey: sourceReceipt.key,
+          deviceId: sourceReceipt.deviceId,
+        },
+      },
+    ],
+  });
+}
 
 async function fixture() {
   const storage = createMemoryStorage();
@@ -46,6 +82,16 @@ async function fixture() {
     exitCause: "completed",
   };
   const reviewSession = (key: string) => `review-session:${key}`;
+  const sourceReceipt: SessionSubmissionReceipt = {
+    key: "agent-run:foreground",
+    projectId: "project",
+    deviceId: "device",
+    sessionId: "source-session",
+    requestId: "source-request",
+    status: "completed",
+    exitCause: "completed",
+    assistantMessageIds: ["source-answer"],
+  };
   const submissionsApi = {
     submit: async (input: SessionSubmissionInput) => {
       await beforeSubmit?.();
@@ -57,8 +103,10 @@ async function fixture() {
       admittedKeys.add(input.key);
       return { ...receipt, key: input.key, sessionId: reviewSession(input.key) };
     },
-    get: async ({ key }: { key: string }) =>
-      admittedKeys.has(key) ? { ...receipt, key, sessionId: reviewSession(key) } : null,
+    get: async ({ key }: { key: string }) => {
+      if (key === sourceReceipt.key) return sourceReceipt;
+      return admittedKeys.has(key) ? { ...receipt, key, sessionId: reviewSession(key) } : null;
+    },
   };
   const history: SessionHistoryApi = {
     search: async () => ({ items: [], nextCursor: null, coverage: "complete", unavailable: [], scannedBytes: 0 }),
@@ -72,6 +120,13 @@ async function fixture() {
                 messageId: "message-1",
                 role: "user",
                 excerpt: "Use public APIs",
+                truncated: false,
+              },
+              {
+                sessionId,
+                messageId: "source-answer",
+                role: "assistant",
+                excerpt: "The implementation reused a shared helper.",
                 truncated: false,
               },
             ]
@@ -154,12 +209,12 @@ async function fixture() {
     harness: { harnessId: "pstdio.harness-open-code.harness.opencode", model: "fixture/normal" },
     workspaceId: "workspace",
   });
+  await seedForeground(storage, agent, sourceReceipt, sourceCreatedAt);
   return {
     ctx,
     agent,
     submissions,
     cancelled,
-    reviewSession,
     changeConfig: async () => {
       const current = await storage.records.read(storage.records.id(agentKey(agent.id)));
       await storage.records.commit({
@@ -191,9 +246,11 @@ async function fixture() {
       sourceLearningPolicyRevision = revision;
     },
     enable: async (maxReviewsPerDay = 10) => {
+      const current = await readPolicy(ctx, agent.id);
       const policy = await configureLearning(ctx, {
         agentId: agent.id,
-        expectedRevision: (await readPolicy(ctx, agent.id)).revision,
+        expectedRevision: current.revision,
+        expectedConfigRevision: current.configRevision,
         enabled: true,
         maxReviewsPerDay,
       });
@@ -222,6 +279,11 @@ describe("ordinary session review", () => {
             requestId: "other-request",
             excerpt: "Unrelated task text",
           },
+          {
+            ...page.items[1]!,
+            messageId: "other-answer",
+            excerpt: "Unrelated answer text",
+          },
         ],
       };
     };
@@ -233,7 +295,9 @@ describe("ordinary session review", () => {
         prompt: expect.stringContaining("Use public APIs"),
       }),
     ]);
+    expect(f.submissions[0]!.prompt).toContain("The implementation reused a shared helper.");
     expect(f.submissions[0]!.prompt).not.toContain("Unrelated task text");
+    expect(f.submissions[0]!.prompt).not.toContain("Unrelated answer text");
   });
 
   test("accepts a fenced JSON answer from the review session and rejects truncated history", async () => {
@@ -260,7 +324,9 @@ describe("ordinary session review", () => {
     expect((await processLearning(f.ctx, truncated!.id)).state).toBe("failed");
     expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
   });
+});
 
+describe("ordinary review consent and recovery", () => {
   test("legacy opt-in requires the owner to enable ordinary reviews", async () => {
     const f = await fixture();
     await f.ctx.storage.records.commit({
@@ -296,6 +362,22 @@ describe("ordinary session review", () => {
     expect((await processLearning(f.ctx, review!.id)).state).toBe("cancelled");
     expect(await admitLearning(f.ctx, "foreground")).toBeNull();
     expect(f.submissions).toHaveLength(0);
+  });
+
+  test("stale Learning settings cannot enable reviews with changed Supervisor settings", async () => {
+    const f = await fixture();
+    const policy = await f.enable();
+    await f.changeConfig();
+    await expect(
+      configureLearning(f.ctx, {
+        agentId: f.agent.id,
+        expectedRevision: policy.revision,
+        expectedConfigRevision: policy.configRevision,
+        enabled: true,
+        maxReviewsPerDay: 3,
+      }),
+    ).rejects.toThrow();
+    expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(false);
   });
 
   test("saving new consent does not opt previous tasks in to automatic review", async () => {
@@ -356,6 +438,7 @@ describe("ordinary session review", () => {
       await configureLearning(f.ctx, {
         agentId: f.agent.id,
         expectedRevision: policy.revision,
+        expectedConfigRevision: policy.configRevision,
         enabled: false,
         maxReviewsPerDay: 10,
       });
@@ -388,7 +471,7 @@ describe("ordinary session review", () => {
     expect((await loadAgent(f.ctx.storage, f.agent.id)).agent.enabled).toBe(false);
     expect(f.submissions).toHaveLength(1);
   });
-  test("disabling learning stops only the accepted review session", async () => {
+  test("disabling learning discards the review result without stopping the ordinary session", async () => {
     const f = await fixture();
     const policy = await f.enable();
     const review = await admitLearning(f.ctx, "foreground");
@@ -397,12 +480,86 @@ describe("ordinary session review", () => {
     await configureLearning(f.ctx, {
       agentId: f.agent.id,
       expectedRevision: policy.revision,
+      expectedConfigRevision: policy.configRevision,
       enabled: false,
       maxReviewsPerDay: 10,
     });
-    expect(f.cancelled).toEqual([f.reviewSession(`learning:${review!.id}`)]);
-    expect((await readLearning(f.ctx, review!.id)).review.state).toBe("cancelled");
+    f.setReviewStatus("completed");
+    expect((await processLearning(f.ctx, review!.id)).state).toBe("cancelled");
+    expect(f.cancelled).toHaveLength(0);
+    expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
   });
+});
+
+test("a lost review receipt cannot cause resubmission when the source receipt also becomes unavailable", async () => {
+  const f = await fixture();
+  await f.enable();
+  const review = await admitLearning(f.ctx, "foreground");
+  const submit = f.ctx.sessions.submissions.submit;
+  const get = f.ctx.sessions.submissions.get;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    await submit(input);
+    f.ctx.sessions.submissions.get = async () => null;
+    throw new Error("Lost response after account changed");
+  };
+  expect((await processLearning(f.ctx, review!.id)).state).toBe("running");
+  await processLearning(f.ctx, review!.id);
+  expect(f.submissions).toHaveLength(1);
+  f.ctx.sessions.submissions.get = get;
+  expect((await processLearning(f.ctx, review!.id)).state).toBe("pending");
+});
+
+for (const stage of ["source-session", "review-session"] as const) {
+  test(`crossing the review deadline while reading ${stage} cannot start work or publish a late proposal`, async () => {
+    const f = await fixture();
+    await f.enable();
+    const review = await admitLearning(f.ctx, "foreground");
+    const now = Date.now;
+    const read = f.ctx.sessions.history.read;
+    f.ctx.sessions.history.read = async (input) => {
+      const page = await read(input);
+      if (input.sessionId.startsWith(stage)) Date.now = () => Date.parse(review!.createdAt) + 600_001;
+      return page;
+    };
+    try {
+      expect((await processLearning(f.ctx, review!.id)).state).toBe("cancelled");
+      expect(f.submissions).toHaveLength(stage === "source-session" ? 0 : 1);
+      expect(f.cancelled).toHaveLength(0);
+    } finally {
+      Date.now = now;
+    }
+  });
+}
+
+test("an existing proposal stays approvable when legacy consent no longer enables new ordinary reviews", async () => {
+  const f = await fixture();
+  const policy = await f.enable();
+  const review = await admitLearning(f.ctx, "foreground");
+  const pending = await processLearning(f.ctx, review!.id);
+  await f.ctx.storage.records.commit({
+    operationId: "legacy-review-policy",
+    edits: [
+      {
+        recordId: f.ctx.storage.records.id(`learning-policy:${f.agent.id}`),
+        replace: {
+          agentId: f.agent.id,
+          revision: policy.revision,
+          enabled: true,
+          day: "",
+          used: 0,
+          maxReviewsPerDay: 10,
+        },
+      },
+    ],
+  });
+  expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(false);
+  await decideLearning(f.ctx, {
+    proposalId: pending.id,
+    expectedRevision: pending.revision,
+    expectedMemoryRevision: pending.memoryRevision,
+    decision: "approve",
+  });
+  expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("Use public APIs");
 });
 
 describe("approval-only learning", () => {
@@ -500,6 +657,7 @@ describe("approval-only learning", () => {
       await configureLearning(f.ctx, {
         agentId: f.agent.id,
         expectedRevision: p.revision,
+        expectedConfigRevision: p.configRevision,
         enabled: false,
         maxReviewsPerDay: 10,
       });
@@ -589,6 +747,7 @@ describe("owner-only learning changes", () => {
         configureLearning(ctx, {
           agentId: f.agent.id,
           expectedRevision: policy.revision,
+          expectedConfigRevision: policy.configRevision,
           enabled: false,
           maxReviewsPerDay: 1,
         }),
@@ -818,36 +977,29 @@ describe("learning publication races", () => {
     await second;
     expect((await readLearning(f.ctx, r!.id)).review.state).toBe("pending");
   });
-  test("one failed cancellation cannot prevent other reviews from being cancelled", async () => {
+  test("one failed cancellation write cannot prevent other reviews from being cancelled", async () => {
     const f = await fixture();
-    await f.enable();
+    const policy = await f.enable();
     const first = await admitLearning(f.ctx, "foreground", { mode: "reflect", key: "one" });
     const second = await admitLearning(f.ctx, "foreground", { mode: "reflect", key: "two" });
-    f.setReviewStatus("running");
-    await processLearning(f.ctx, first!.id);
-    await processLearning(f.ctx, second!.id);
-    const firstSession = f.reviewSession(`learning:${first!.id}`);
-    const secondSession = f.reviewSession(`learning:${second!.id}`);
-    const attempts: string[] = [];
-    f.ctx.sessions.stop = async (sessionId) => {
-      attempts.push(sessionId);
-      if (sessionId === firstSession) throw new Error("inert cancellation failure");
+    const firstRecord = f.ctx.storage.records.id(`learning:${first!.id}`);
+    const commit = f.ctx.storage.records.commitIfCurrent;
+    f.ctx.storage.records.commitIfCurrent = async (input) => {
+      if (input.edits.some(({ recordId }) => recordId === firstRecord)) throw new Error("inert storage failure");
+      return commit(input);
     };
-    const policy = await readPolicy(f.ctx, f.agent.id);
     await configureLearning(f.ctx, {
       agentId: f.agent.id,
       expectedRevision: policy.revision,
+      expectedConfigRevision: policy.configRevision,
       enabled: false,
       maxReviewsPerDay: 10,
     });
-    expect(attempts).toContain(secondSession);
-    expect((await readLearning(f.ctx, first!.id)).review).toMatchObject({
-      state: "cancelling",
-      cancellationPending: true,
-    });
+    expect((await readLearning(f.ctx, first!.id)).review.state).toBe("queued");
     expect((await readLearning(f.ctx, second!.id)).review.state).toBe("cancelled");
-    await learningDispatch.run(f.ctx, {});
-    expect(attempts.filter((sessionId) => sessionId === firstSession)).toHaveLength(2);
+    f.ctx.storage.records.commitIfCurrent = commit;
+    expect((await processLearning(f.ctx, first!.id)).state).toBe("cancelled");
+    expect(f.submissions).toHaveLength(0);
   });
 });
 
@@ -898,9 +1050,18 @@ test("failed newest cancellations cannot starve older cleanup receipts", async (
   await f.enable();
   const base = await admitLearning(f.ctx, "foreground");
   const attempts = new Set<string>();
-  f.ctx.sessions.submissions.get = async ({ key }) => {
+  const possibleRecords = new Map(
+    Array.from({ length: 51 }, (_, index) => {
+      const key = `learning:cancellation-${index}`;
+      return [f.ctx.storage.records.id(key), key] as const;
+    }),
+  );
+  const commit = f.ctx.storage.records.commitIfCurrent;
+  f.ctx.storage.records.commitIfCurrent = async (input) => {
+    const key = input.edits.map(({ recordId }) => possibleRecords.get(recordId)).find(Boolean);
+    if (!key) return commit(input);
     attempts.add(key);
-    throw new Error("inert failure");
+    throw new Error("inert storage failure");
   };
   for (let index = 0; index < 51; index++) {
     const id = `cancellation-${index}`;
@@ -959,6 +1120,7 @@ test("durable source catch-up reviews tasks from the enabled policy after early 
   await configureLearning(f.ctx, {
     agentId: f.agent.id,
     expectedRevision: "off",
+    expectedConfigRevision: f.agent.configRevision,
     enabled: true,
     maxReviewsPerDay: 10,
   });
@@ -1000,6 +1162,7 @@ for (const change of ["disable", "resave"] as const)
       changing = configureLearning(f.ctx, {
         agentId: f.agent.id,
         expectedRevision: policy.revision,
+        expectedConfigRevision: policy.configRevision,
         enabled: change !== "disable",
         maxReviewsPerDay: 10,
       });

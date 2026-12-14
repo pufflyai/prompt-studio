@@ -18,6 +18,7 @@ export const configureLearningCommand = defineCommand({
   params: {
     agentId,
     expectedRevision: params.text({ required: true, label: "Observed learning policy revision" }),
+    expectedConfigRevision: params.text({ required: true, label: "Observed Supervisor configuration revision" }),
     enabled: params.boolean({ required: true, label: "Review completed tasks" }),
     maxReviewsPerDay: params.number({ required: true, label: "Daily review limit" }),
   },

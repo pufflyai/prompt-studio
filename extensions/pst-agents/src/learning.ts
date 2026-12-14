@@ -3,16 +3,16 @@ import { readAnswer } from "./activity-details";
 import { withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
 import { publishCandidate } from "./learning-candidate";
-import { reviewPrompt, sourceContext } from "./learning-source";
+import { requireSourceReceipt, reviewPrompt, sourceContext } from "./learning-source";
 import {
   cancelLearning,
   checkReviewReceipt,
   type LearningReview,
   policyRecord,
   readLearning,
+  reviewExpired,
   reviewKey,
   saveLearningAdmission,
-  stopReviewSession,
   updateReview,
 } from "./learning-storage";
 import { requireExecutionWorkspace } from "./profiles";
@@ -176,7 +176,7 @@ export async function processLearning(ctx: ExtensionContextBase, id: string) {
     saved = await readLearning(ctx, id);
   }
   if (!["queued", "running"].includes(saved.review.state)) return saved.review;
-  if (Date.now() - Date.parse(saved.review.createdAt) >= 600000) return cancelLearning(ctx, id);
+  if (reviewExpired(saved.review)) return cancelLearning(ctx, id);
   const observed = await currentPolicy(ctx, saved.review);
   if (!observed) return cancelLearning(ctx, id);
   try {
@@ -189,7 +189,7 @@ export async function processLearning(ctx: ExtensionContextBase, id: string) {
     }
     if (!accepted && (saved.review.state !== "running" || saved.review.reviewRequestId)) return saved.review;
     const prompt = accepted ? "" : await reviewPrompt(ctx, saved);
-    if (!(await currentPolicy(ctx, saved.review))) return cancelLearning(ctx, id);
+    if (!(await currentPolicy(ctx, saved.review)) || reviewExpired(saved.review)) return cancelLearning(ctx, id);
     // Accepted exact requests remain recoverable while the Agent is Off.
     const receipt = accepted ?? (await submitReview(ctx, saved, prompt));
     return await settleAdmittedReview(ctx, saved.review, receipt);
@@ -233,11 +233,7 @@ async function settleAdmittedReview(
   checkReviewReceipt(ctx, review, receipt);
   if (!(await currentPolicy(ctx, review))) return cancelLearning(ctx, review.id);
   let saved = await readLearning(ctx, review.id);
-  if (saved.review.state !== "running") {
-    if (saved.review.state === "cancelling" || saved.review.state === "cancelled")
-      await stopReviewSession(ctx, saved.review);
-    return saved.review;
-  }
+  if (saved.review.state !== "running") return saved.review;
   if (!saved.review.reviewRequestId) {
     await updateReview(ctx, saved, { reviewSessionId: receipt.sessionId, reviewRequestId: receipt.requestId });
     saved = await readLearning(ctx, review.id);
@@ -254,7 +250,9 @@ async function submitReview(
   return withEnabledAgent(ctx, review.agentId, async ({ agent, record }) => {
     if (agent.configRevision !== review.configRevision || agent.identityRevision !== review.identityRevision)
       throw new StaleRevision();
-    if (!(await currentPolicy(ctx, review))) throw new StaleRevision();
+    // A login change can move submission keys to another namespace. Check the original receipt before retrying.
+    await requireSourceReceipt(ctx, review);
+    if (!(await currentPolicy(ctx, review)) || reviewExpired(review)) throw new StaleRevision();
     return ctx.sessions.submissions.submit({
       key: reviewKey(review.id),
       target: {
@@ -273,7 +271,7 @@ async function submitReview(
 async function processFailure(ctx: ExtensionContextBase, id: string, error: unknown) {
   const saved = await readLearning(ctx, id);
   if (!["running", "queued"].includes(saved.review.state)) return saved.review;
-  if (!(await currentPolicy(ctx, saved.review))) return cancelLearning(ctx, id);
+  if (!(await currentPolicy(ctx, saved.review)) || reviewExpired(saved.review)) return cancelLearning(ctx, id);
   if (error instanceof StaleRevision) return saved.review;
   return updateReview(ctx, saved, {
     reason: "Review progress is unavailable. The same request will be checked again within its time limit.",
@@ -292,7 +290,8 @@ async function settleReview(ctx: ExtensionContextBase, saved: Awaited<ReturnType
   if (terminal.status !== "completed" || terminal.exitCause !== "completed") return saved.review;
   const output = await readAnswer(ctx, terminal);
   if (!output && terminal.assistantMessageIds.length) return saved.review;
-  if (!(await currentPolicy(ctx, saved.review))) return cancelLearning(ctx, saved.review.id);
+  if (!(await currentPolicy(ctx, saved.review)) || reviewExpired(saved.review))
+    return cancelLearning(ctx, saved.review.id);
   try {
     if (!output || output.truncated) throw new Error("The review answer is missing or incomplete.");
     const text = output.text.trim();
