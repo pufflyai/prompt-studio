@@ -168,6 +168,24 @@ describe("saved environment credentials", () => {
     expect([...stored.values()]).toEqual(["project-2"]);
   });
 
+  test("restart retries cleanup after a failed stop during project deletion", async () => {
+    const { permissions, create, source, sources, stored } = setup();
+    const id = "acme.agent";
+    const project = "project-1";
+    const { sourceIdentity } = await permissions.read(project, id);
+    await permissions.grant(project, id, { names: ["GH_TOKEN"], credentials: { GH_TOKEN: "private" }, sourceIdentity });
+    const lease = await permissions.authorize(project, source("hash-1"), ["GH_TOKEN"]);
+    startLease(lease, async () => {
+      throw new Error("stop failed");
+    });
+    sources.delete(project);
+    await expect(permissions.revokeProject(project)).rejects.toThrow("Could not stop");
+    lease.release();
+    expect(stored.size).toBe(1);
+    await create().reconcile(async (id) => sources.has(id));
+    expect(stored.size).toBe(0);
+  });
+
   test("lost credential store entries fail closed with the unavailable code", async () => {
     const { permissions, stored, source } = setup();
     const { sourceIdentity } = await permissions.read("project-1", "acme.agent");

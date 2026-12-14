@@ -358,7 +358,12 @@ export const createProcessEnvironmentPermissions = (input: {
       return grant.names.filter((name) => requested.includes(name));
     },
   };
-  return permissions;
+  const reconcile = async (exists: (projectId: string) => Promise<boolean>) => {
+    const projects = new Set<string>();
+    for (const grant of (await grants()).values()) if (grant.secretRefs) projects.add(grant.projectId);
+    for (const projectId of projects) if (!(await exists(projectId))) await revokeProject(projectId);
+  };
+  return { ...permissions, reconcile };
 };
 
 export type ProcessEnvironmentPermissions = ReturnType<typeof createProcessEnvironmentPermissions>;

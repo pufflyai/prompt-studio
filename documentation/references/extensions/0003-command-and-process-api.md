@@ -193,8 +193,7 @@ await ctx.diagnostics.capture({
 
 A child started with `ctx.process` gets a small set of runtime variables, such as `PATH` and
 `HOME`, plus the `env` you pass. It never gets the rest of the host environment. To pass a value
-the user keeps in the environment that starts Prompt Studio, such as a provider key, request it by
-name:
+such as a provider key, request it by name.
 
 1. List the name in `package.json` under `pstdio.processEnvironment`. See
    [Manifest and installation](0002-manifest-and-installation.md#host-environment-names).
@@ -211,12 +210,18 @@ exact extension source. The call then fails, and no child starts, when:
 - a name is not in `pstdio.processEnvironment` (`process_environment_not_requested`);
 - the user has not allowed the name for this project, or the extension source changed since they
   did (`process_environment_not_granted`);
-- the host environment does not have the variable (`process_environment_unavailable`);
+- the host cannot supply the variable (`process_environment_unavailable`);
 - `env` also sets the name. `env` cannot replace a value requested with `envFromHost`.
+
+A value saved in a project Settings credential field takes precedence over the launch
+environment. The host stores it in the operating system credential manager, scoped to this
+project and source. If that entry is missing or locked, the child cannot start. Unlock the
+credential manager or enter the value again in Settings. Revoking environment access in
+Extensions removes the saved entry.
 
 Processes the host starts for a harness or a workspace provider in a project, such as an
 availability check or a model list, get the names the user allowed for that extension and source in
-that project without asking. A name the host environment does not have is left out. Outside a
+that project without asking. A name with neither a saved entry nor a launch value is omitted. Outside a
 project, for example at startup, they get none.
 
 The value goes into the child's environment, and no `ctx` API returns it. The backend's own
