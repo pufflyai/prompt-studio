@@ -1,5 +1,13 @@
 # channels
 
+## 0.2.1
+
+_2026-12-14_
+
+### Patch Changes
+
+- 94228b8: Start Slack connections from the bundled Channels runtime so published installs include the gateway's dependencies.
+
 ## 0.2.0
 
 _2026-12-13_
