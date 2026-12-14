@@ -23,17 +23,13 @@ export function AdaptiveTabs({ labels, current, select, name }: TabsProps) {
   const hidden = labels.filter((_, index) => !shown.includes(index));
   return (
     <Tabs.Root ref={node} size="sm" minW="0" w="full" value={current} onValueChange={({ value }) => select(value)}>
-      <Tabs.List aria-label={name} minW="0" py="0">
+      <Tabs.List aria-label={name} minW="0" minH="7">
         {shown.map((index) => {
           const label = labels[index];
           return (
             <Tabs.Trigger
               key={label}
               value={label}
-              px="sm"
-              py="0"
-              minH="0"
-              h="7"
               minW="0"
               flexShrink="1"
               title={label}
@@ -55,7 +51,7 @@ export function AdaptiveTabs({ labels, current, select, name }: TabsProps) {
               searchPlaceholder="Find a tab"
               emptyState="No tabs"
               trigger={
-                <Button size="xs" w="full" minW="0" px="0" variant="ghost" aria-label="More tabs">
+                <Button size="2xs" w="full" minW="0" px="0" variant="ghost" aria-label="More tabs">
                   <Ellipsis />
                 </Button>
               }
@@ -78,7 +74,7 @@ export function TabPreview({ open }: { open?: () => void }) {
   const [active, select] = useState("Overview");
   return (
     <Stack gap="0" minW="0" rounded="md" bg="bg.subtle" borderWidth="1px" borderColor="border.subtle">
-      <HStack px="sm" py="xs" justify="space-between" flexWrap="wrap">
+      <HStack px="sm" py="2xs" justify="space-between" flexWrap="wrap">
         {open ? (
           <Button size="sm" variant="ghost" onClick={open} aria-label="Open Canvas">
             <PanelsTopLeft />
@@ -89,7 +85,7 @@ export function TabPreview({ open }: { open?: () => void }) {
           <Text textStyle="label/S/medium">Canvas</Text>
         )}
         <Tabs.Root size="sm" variant="subtle" value={width} onValueChange={({ value }) => resize(value)}>
-          <Tabs.List aria-label="Preview width">
+          <Tabs.List aria-label="Preview width" minH="7">
             {[
               ["Wide", "100%"],
               ["Compact", "320px"],
@@ -102,7 +98,7 @@ export function TabPreview({ open }: { open?: () => void }) {
           </Tabs.List>
         </Tabs.Root>
       </HStack>
-      <Stack px="md" pt="lg" pb="2xl" align="center">
+      <Stack px="sm" py="xs" align="center">
         <Stack
           gap="0"
           w={width}
@@ -115,7 +111,7 @@ export function TabPreview({ open }: { open?: () => void }) {
           shadow="sm"
         >
           <AdaptiveTabs labels={sections} current={active} select={select} name="Preview tabs" />
-          <HStack gap="sm" px="md" py="lg" aria-live="polite">
+          <HStack gap="sm" px="sm" py="xs" aria-live="polite">
             <Box color="purple.500">
               <Layers size={16} />
             </Box>
