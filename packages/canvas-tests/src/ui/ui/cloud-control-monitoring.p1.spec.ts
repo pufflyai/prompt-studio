@@ -14,7 +14,7 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
   const workspaces = section("Running workspaces");
   const nodes = section("Running nodes");
   const templates = section("Running workspaces by template");
-  const cost = section("Estimated monthly cost · partial");
+  const cost = section("Estimated monthly cost");
   const relay = preview.getByRole("region", { name: "Relay health" });
   const blocks = [extensions, accounts, workspaces, nodes, templates, cost, relay];
   const positions = () =>
@@ -30,8 +30,8 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
   await expect(preview.getByRole("article")).toHaveCount(2);
   await expect(extensions).toContainText("38");
   await expect(accounts).toContainText("127");
-  await expect(templates.getByRole("listitem").filter({ hasText: "test-runner" })).toBeVisible();
-  await expect(cost.locator("[aria-live='polite']")).toContainText(/USD\s+1\.50/);
+  await expect(templates.locator("[data-pstdio-chart]")).toBeVisible();
+  await expect(cost.getByText(/USD\s+303\.32/)).toBeVisible();
 
   await expect
     .poll(async () => {
@@ -55,7 +55,7 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
       costSpansLastRow: true,
     });
 
-  for (const width of [650, 380]) {
+  for (const width of [650, 380, 300]) {
     await preview.owner().evaluate((iframe, width) => {
       iframe.style.width = `${width}px`;
     }, width);
@@ -70,22 +70,36 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
       .toBe(true);
   }
 
+  const templateChart = templates.locator("[data-pstdio-chart]");
+  await expect(templateChart.getByText("very-long-…-name", { exact: true })).toBeVisible();
   for (const block of blocks.slice(2)) {
     const heading = block.getByRole("heading", { level: 2 });
     await heading.scrollIntoViewIfNeeded();
     await expect(heading).toBeInViewport();
   }
-  const costDetail = cost.locator("[aria-live='polite']");
+  const costDetail = cost.locator("[data-pstdio-chart]");
   await costDetail.scrollIntoViewIfNeeded();
   await expect(costDetail).toBeInViewport();
   const relayHeader = relay.getByRole("heading", { name: "Relay health", exact: true }).locator("..");
   await expect(relayHeader.getByText("Warning", { exact: true })).toBeVisible();
-  const metrics = ["Relay health over time", "Relay request latency", "Relay request failures"];
+  const metrics = [
+    "Relay health over time",
+    "Relay request latency",
+    "Relay request failures",
+    "Stored data · configured accounts",
+    "CPU and memory · busiest instance",
+    "Expired cleanup backlog",
+    "Capacity and headroom",
+  ];
+  await expect(relay.locator("[data-pstdio-chart]")).toHaveCount(metrics.length);
   for (const name of metrics) {
     const heading = relay.getByRole("heading", { name });
     await heading.scrollIntoViewIfNeeded();
     await expect(heading).toBeInViewport();
   }
+  await relay.getByText("Storage", { exact: true }).click();
+  await expect(relay.getByRole("heading", { name: "Blob integrity round trip" })).toBeVisible();
+  await expect(relay.getByRole("heading", { name: "Relay request latency" })).toHaveCount(0);
   await page.clock.fastForward(91_000);
   await expect(relayHeader.getByText("Unknown", { exact: true })).toBeVisible();
 });

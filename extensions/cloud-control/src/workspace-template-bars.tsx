@@ -1,5 +1,11 @@
-import { Box, Flex, Stack, Text } from "@chakra-ui/react";
+import { Stack, Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
+import { Chart, chartColor } from "@pstdio/ui/charts";
+import { barX, defineChart } from "@tanstack/charts";
+import { focusNearestY } from "@tanstack/charts/focus";
+import { scaleBand } from "@tanstack/charts/scales/band";
+import { scaleLinear } from "@tanstack/charts/scales/linear";
+import { tooltip } from "@tanstack/charts/tooltip";
 import type { MonitoringSummary } from "./workspace-monitoring-client";
 import { monitoringFormat, type Translate } from "./workspace-monitoring-ui";
 
@@ -11,11 +17,15 @@ interface WorkspaceTemplateBarsProps {
 
 export function WorkspaceTemplateBars({ rows, locale, t }: WorkspaceTemplateBarsProps) {
   const format = monitoringFormat(locale, t);
-  const max = rows?.[0]?.count ?? 1;
+  const title = t("cloud-workspaces.monitoring-template-title", "Running workspaces by template");
+  const countLabel = t("cloud-workspaces.history-running-title", "Running workspaces");
+  const maxCount = Math.max(1, ...(rows?.map(({ count }) => count) ?? []));
+  const step = Math.ceil(maxCount / 5);
+  const ticks = Array.from({ length: Math.ceil(maxCount / step) }, (_, index) => index * step).concat(maxCount);
   return (
     <Stack as="section" minW="0" gap="sm">
       <Text as="h2" textStyle="heading/S">
-        {t("cloud-workspaces.monitoring-template-title", "Running workspaces by template")}
+        {title}
       </Text>
       {rows === null && (
         <EmptyState
@@ -29,21 +39,46 @@ export function WorkspaceTemplateBars({ rows, locale, t }: WorkspaceTemplateBars
         <EmptyState title={t("cloud-workspaces.monitoring-none-running", "No workspaces are running.")} />
       )}
       {!!rows?.length && (
-        <Stack as="ul" gap="sm" listStyle="none" m="0" p="0">
-          {rows.map(({ template, count }) => (
-            <Stack as="li" key={template} gap="xs">
-              <Flex justify="space-between" gap="sm" textStyle="label/S/regular">
-                <Text overflowWrap="anywhere">{template}</Text>
-                <Text flexShrink={0} fontVariantNumeric="tabular-nums">
-                  {format.number.format(count)}
-                </Text>
-              </Flex>
-              <Box aria-hidden="true" h="2" bg="bg.muted" rounded="xs">
-                <Box h="full" w={`${(count / max) * 100}%`} bg="vis.categorical.1" rounded="xs" />
-              </Box>
-            </Stack>
-          ))}
-        </Stack>
+        <Chart
+          ariaLabel={title}
+          height={`${Math.max(112, rows.length * 28 + 40)}px`}
+          definition={defineChart(
+            {
+              marks: [
+                barX(rows, { x: "count", y: "template", fill: chartColor("vis.categorical.1"), maxThickness: 18 }),
+              ],
+              scales: {
+                x: {
+                  scale: scaleLinear().domain([0, maxCount]),
+                  axis: { ticks: { values: ticks, format: (value) => format.number.format(Number(value)) } },
+                  grid: true,
+                },
+                y: {
+                  scale: scaleBand,
+                  axis: {
+                    ticks: {
+                      format: (value) => {
+                        const label = String(value);
+                        return label.length > 16 ? `${label.slice(0, 10)}…${label.slice(-5)}` : label;
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            {
+              keyboard: true,
+              focus: focusNearestY,
+              tooltip: {
+                use: tooltip,
+                content: ([point]) => ({
+                  title: point?.datum.template,
+                  rows: point ? [{ label: countLabel, value: format.number.format(point.datum.count) }] : [],
+                }),
+              },
+            },
+          )}
+        />
       )}
     </Stack>
   );

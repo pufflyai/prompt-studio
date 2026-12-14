@@ -1,5 +1,6 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { estimateGcpComputeCost, gcpComputeCostUnavailable } from "../gcp-compute-cost";
 import type { MonitoringWindow } from "../workspace-monitoring-data";
 import { localOnly, MonitoringAccessError, openMonitoring } from "./connection";
 import {
@@ -73,34 +74,56 @@ export async function readDeploymentCounts(ctx: CommandContext) {
   }
 }
 
-const nodeHistorySteps = 120;
+const monitoringHistorySteps = 120;
+
+function monitoringHistoryQuery(search: URLSearchParams, window: MonitoringWindow) {
+  const start = window.from / 1000;
+  const end = window.to / 1000;
+  const step = (end - start) / monitoringHistorySteps;
+  search.set("start", String(start));
+  search.set("end", String(end));
+  search.set("step", String(step));
+  return { start, end, step };
+}
 
 export async function readActiveNodes(ctx: CommandContext, window?: MonitoringWindow) {
   try {
     const { backends, query } = await openMonitoring(ctx);
     if (backends?.metrics === false) return { activeNodes: null };
     const search = new URLSearchParams({ view: "nodes" });
-    const domain = window && { start: window.from / 1000, end: window.to / 1000 };
-    const step = domain && (domain.end - domain.start) / nodeHistorySteps;
-    if (domain && step) {
-      search.set("start", String(domain.start));
-      search.set("end", String(domain.end));
-      search.set("step", String(step));
-    }
+    const domain = window && monitoringHistoryQuery(search, window);
     const body = await query("/metrics", search);
     const { result } = resultSchema.parse(body).data;
     const aggregate = result.length === 1 ? result[0] : undefined;
-    if (!domain || !step) return { activeNodes: observedCount(aggregate?.value?.[1]) };
+    if (!domain) return { activeNodes: observedCount(aggregate?.value?.[1]) };
 
     const observations = new Map(aggregate?.values);
-    const points = Array.from({ length: nodeHistorySteps + 1 }, (_, index) => {
-      const time = domain.start + index * step;
+    const points = Array.from({ length: monitoringHistorySteps + 1 }, (_, index) => {
+      const time = domain.start + index * domain.step;
       return { time, value: observedCount(observations.get(time)) };
     });
-    return { activeNodes: points.at(-1)?.value ?? null, nodeHistory: { ...domain, points } };
+    return {
+      activeNodes: points.at(-1)?.value ?? null,
+      nodeHistory: { start: domain.start, end: domain.end, points },
+    };
   } catch {
     ctx.signal.throwIfAborted();
     return { activeNodes: null };
+  }
+}
+
+export async function readGcpComputeCost(ctx: CommandContext, window: MonitoringWindow) {
+  try {
+    const { backends, query } = await openMonitoring(ctx);
+    if (backends?.metrics === false) return gcpComputeCostUnavailable;
+    const search = new URLSearchParams({ view: "gke-instances" });
+    const { start, end } = monitoringHistoryQuery(search, window);
+    const body = await query("/metrics", search);
+    const { result } = resultSchema.parse(body).data;
+    return estimateGcpComputeCost(result, { start, end, steps: monitoringHistorySteps });
+  } catch {
+    ctx.signal.throwIfAborted();
+    return gcpComputeCostUnavailable;
   }
 }
 

@@ -15,9 +15,13 @@ export const expressions = (environment: string, bin: number): Record<string, st
     // Omit totals when a configured account is missing from this observation.
     return `(sum by(${group}) (${rows}) and on(${group}) (count by(${group}) (${rows}) == on(environment) group_left count by(environment) (${configuredAccounts})))`;
   };
+  const instanceLabels =
+    "label_node_kubernetes_io_instance_type,label_topology_kubernetes_io_region,label_cloud_google_com_gke_spot,label_cloud_google_com_gke_preemptible,label_cloud_google_com_gke_provisioning";
+  const gkeNodes = `pstdio_gke_node_labels${env}`;
   return {
     counts: `{environment="${environment}",__name__=~"pstdio_psx_available_extensions|pstdio_manager_user_accounts"}`,
     nodes: `sum(max by(node) (kube_node_status_condition{environment="${environment}",condition="Ready",status="true"}))`,
+    "gke-instances": `count by(${instanceLabels})(max by(node,${instanceLabels})(${gkeNodes} and (time() - timestamp(${gkeNodes}) < 90)))`,
     latency: `max_over_time(pstdio_relay:latency_quantile_seconds${env}[${bin}s]) * 1000`,
     errors: `sum by (status) (increase(pstdio_relay_http_requests_total{environment="${environment}",operation!="health",status=~"4..|5.."}[${bin}s]))`,
     storage: `${accountTotal("pstdio_relay_storage_bytes", "environment,kind")} / 1073741824`,

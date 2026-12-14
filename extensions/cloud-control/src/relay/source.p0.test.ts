@@ -116,6 +116,61 @@ test("failure pages continue after a full batch at one timestamp", async () => {
   expect(second).toMatchObject({ rows: [older], next: null });
 });
 
+test("the GCP estimate prices observed instances by shape and region and leaves gaps and Spot VMs unpriced", async () => {
+  const { ctx, health, address } = fixture();
+  let extraInstance: "e2-medium" | "spot" | "invalid" | undefined;
+  ctx.account.workspaceRequest = async ({ path }) => {
+    const url = address(path);
+    if (url.pathname === "/health") return { status: 200, body: health() };
+    expect(url.searchParams.get("view")).toBe("gke-instances");
+    const start = Number(url.searchParams.get("start"));
+    const end = Number(url.searchParams.get("end"));
+    const result: { metric: Record<string, string>; values: [number, string][] }[] = [
+      {
+        metric: {
+          label_topology_kubernetes_io_region: "us-central1",
+          label_node_kubernetes_io_instance_type: "e2-standard-2",
+        },
+        values: [
+          [start, "1"],
+          [end, "1"],
+        ],
+      },
+      {
+        metric: {
+          label_topology_kubernetes_io_region: "europe-west3",
+          label_node_kubernetes_io_instance_type: "e2-custom-6-12288",
+        },
+        values: [[end, "2"]],
+      },
+    ];
+    if (extraInstance) {
+      result.push({
+        metric: {
+          label_topology_kubernetes_io_region: "us-central1",
+          label_node_kubernetes_io_instance_type: "e2-medium",
+          ...(extraInstance === "spot" && { label_cloud_google_com_gke_spot: "true" }),
+        },
+        values: [[end, extraInstance === "invalid" ? "NaN" : "1"]],
+      });
+    }
+    return { status: 200, body: { status: "success", data: { result } } };
+  };
+  const read = () => monitoringCommands["deployed.monitoring-compute-cost"].run(ctx, { range: "hour" });
+  const cost = await read();
+  const frankfurtCustom = 6 * 0.02950888 + 12 * 0.003954321;
+  expect(cost.monthlyUsd).toBeCloseTo((0.06701142 + 2 * frankfurtCustom) * 730);
+  expect(cost.instances).toBe(3);
+  expect(cost.history?.points[0]?.hourlyUsd).toBe(0.06701142);
+  expect(cost.history?.points[1]?.hourlyUsd).toBeNull();
+  extraInstance = "e2-medium";
+  expect((await read()).monthlyUsd).toBeCloseTo((0.06701142 + 0.03350571 + 2 * frankfurtCustom) * 730);
+  extraInstance = "invalid";
+  expect(await read()).toMatchObject({ monthlyUsd: null, instances: null });
+  extraInstance = "spot";
+  expect(await read()).toMatchObject({ monthlyUsd: null, unpricedInstances: 1, instances: 4 });
+});
+
 test("active node count uses the selected deployment's Ready telemetry and distinguishes zero from missing data", async () => {
   const { ctx, health, address, requests } = fixture();
   let count: string | undefined = "3";

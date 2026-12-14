@@ -6,5 +6,8 @@ export type MonitoringCommands = typeof monitoringCommands & Pick<typeof relayCo
 export type MonitoringClient = WebviewClient<MonitoringCommands>;
 export type MonitoringSummary = Awaited<ReturnType<MonitoringClient["commands"]["deployed.monitoring-summary"]>>;
 export type NodeMonitoring = Awaited<ReturnType<MonitoringClient["commands"]["deployed.monitoring-active-nodes"]>>;
+export type ComputeCostMonitoring = Awaited<
+  ReturnType<MonitoringClient["commands"]["deployed.monitoring-compute-cost"]>
+>;
 export type DeploymentCounts = Awaited<ReturnType<MonitoringClient["commands"]["deployed.monitoring-counts"]>>;
 export type MonitoringDetail = Awaited<ReturnType<MonitoringClient["commands"]["deployed.monitoring-workspace"]>>;
