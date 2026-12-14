@@ -113,6 +113,7 @@
   "itemMissing": "未找到项目",
   "selectSettingsEntry": "选择设置项",
   "selectSettingsHint": "在设置侧边栏中选择一项。",
+  "credentialsSavedSettingsFailed": "凭据已保存。请检查其他设置后重试。{{detail}}",
   "correctInvalidSettings": "请修正无效设置后再保存。",
   "sidePanel": "侧面板",
   "openSidePanel": "打开侧面板",

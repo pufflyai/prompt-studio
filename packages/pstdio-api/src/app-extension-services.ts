@@ -6,6 +6,7 @@ import {
   type createExtensionStorageDBService,
   createExtensionUserDataDBService,
   type createInstalledExtensionSourcesDBService,
+  createProjectsDBService,
   type DbClient,
 } from "pstdio-db";
 import type { AppConfig } from "./app-config";
@@ -109,6 +110,19 @@ const createProjectCatalogInstallers = (
   };
 };
 
+const waitForExtensionStartup = (branches: Promise<unknown>[]) =>
+  Promise.allSettled(branches)
+    .then((results) => {
+      const failures = results.filter((result) => result.status === "rejected");
+      if (failures.length)
+        throw new AggregateError(
+          failures.map((result) => result.reason),
+          "Extension startup failed",
+        );
+      logStartupPhase("extensions_ready");
+    })
+    .catch((err) => apiLogger.error({ err, event: "extensions.startup.error" }, "Extension startup failed"));
+
 export const wireAppExtensionServices = async (input: WireExtensionServicesInput) => {
   let installCatalog: ReturnType<typeof createCatalogInstaller>;
   let installSingleCatalog: ReturnType<typeof createSingleCatalogInstaller>;
@@ -131,6 +145,8 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     extensionInstancesService: input.extensionInstancesDBService,
     installedExtensionSourcesService: input.installedExtensionSourcesDBService,
     extensionUserDataService: createExtensionUserDataDBService(input.db),
+    removeWithCredentials: (projectId, extensionId, remove): Promise<void> =>
+      extensionProcessEnvironment.revoke(projectId, extensionId, remove),
     recovery: input.extensionStorageDBService.recovery,
     fileService: input.fileService,
     assetTransferService: input.assetTransferService,
@@ -296,17 +312,14 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     eventBus: input.eventBus,
     invalidate: extensionRuntimeCatalog.invalidate,
   });
-  const extensionStartup = Promise.allSettled([extensionRuntime.ready, extensionConnectionService.reconcile()])
-    .then((results) => {
-      const failures = results.filter((result) => result.status === "rejected");
-      if (failures.length)
-        throw new AggregateError(
-          failures.map((result) => result.reason),
-          "Extension startup failed",
-        );
-      logStartupPhase("extensions_ready");
-    })
-    .catch((err) => apiLogger.error({ err, event: "extensions.startup.error" }, "Extension startup failed"));
+  // Check persisted membership directly. A project may temporarily be hidden
+  // by a provisioning lock even while its data and credentials are still live.
+  const projects = createProjectsDBService(input.db);
+  const extensionStartup = waitForExtensionStartup([
+    extensionRuntime.ready,
+    extensionConnectionService.reconcile(),
+    extensionProcessEnvironment.reconcile(async (id) => Boolean(await projects.get(id))),
+  ]);
 
   return {
     extensionInstallations,

@@ -187,5 +187,6 @@ export const controlsQueryResultSchema = z.strictObject({
   params: z.array(controlParamSchema).optional(),
   groups: z.array(controlGroupSchema).optional(),
   values: controlValuesSchema.optional(),
+  credentialFields: z.record(z.string(), z.string()).optional(),
   readOnly: z.boolean().optional(),
 }) satisfies z.ZodType<ControlsQueryResult>;

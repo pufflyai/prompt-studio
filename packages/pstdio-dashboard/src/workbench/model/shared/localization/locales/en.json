@@ -113,6 +113,7 @@
   "itemMissing": "Item not found",
   "selectSettingsEntry": "Select a settings entry",
   "selectSettingsHint": "Pick an item from the settings sidenav.",
+  "credentialsSavedSettingsFailed": "Credentials saved. Check the other settings and try again. {{detail}}",
   "correctInvalidSettings": "Correct the invalid settings before saving.",
   "sidePanel": "Side Panel",
   "openSidePanel": "Open Side Panel",
