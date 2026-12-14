@@ -57,7 +57,7 @@ const cost = estimateGcpComputeCost(
   { start: from / 1000, end: to / 1000, steps: 1 },
 );
 
-export function Overview() {
+export function Overview({ healthUnavailable = false }: { healthUnavailable?: boolean } = {}) {
   const [queriedAt] = useState(() => Date.now() / 1000);
   const snapshot = relay(queriedAt);
   return (
@@ -107,7 +107,7 @@ export function Overview() {
             buckets: [{ from, to, runtimeMs: 7_200_000, costUsd: 1.5, unpricedRuntimeMs: 1_800_000 }],
           }}
           counts={{ extensions: 38, accounts: 127 }}
-          relay={{ ...snapshot, panels: [] }}
+          relay={healthUnavailable ? null : { ...snapshot, panels: [] }}
           relayCharts={{ ...snapshot, section: "Charts", health: [] }}
           cost={cost}
           nodes={{
@@ -129,3 +129,5 @@ export function Overview() {
     </ChakraProvider>
   );
 }
+
+export const HealthUnavailable = () => <Overview healthUnavailable />;

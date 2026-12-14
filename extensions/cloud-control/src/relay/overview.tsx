@@ -64,7 +64,7 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
       )}
       {snapshot !== undefined && !connected && (
         <EmptyState
-          title={t("cloud-workspaces.relay-health-unavailable", "Relay monitoring is unavailable.")}
+          title={t("cloud-workspaces.relay-health-unavailable", "Relay health is unavailable.")}
           description={snapshot?.message}
         />
       )}
@@ -84,7 +84,7 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
           {t("cloud-workspaces.monitoring-loading-count", "Loading…")}
         </Text>
       )}
-      {connected && charts?.connection === "connected" && (
+      {charts?.connection === "connected" && (
         <SimpleGrid minChildWidth="min(100%, calc({sizes.xs} - {spacing.md} / 2))" gap="md" alignItems="start">
           {charts.panels.map((panel) => {
             const title = titles[panel.id] ?? panel.title;

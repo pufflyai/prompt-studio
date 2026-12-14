@@ -115,3 +115,16 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
   await page.clock.fastForward(91_000);
   await expect(relayHeader.getByText("Unknown", { exact: true })).toBeVisible();
 });
+
+test("Relay charts stay visible when the health query is unavailable", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "extensions/cloud-control/src/workspace-monitoring-dashboard.canvas.tsx#HealthUnavailable",
+  );
+  const relay = preview.getByRole("region", { name: "Relay health" });
+  await expect(relay.getByText("Relay health is unavailable.")).toBeVisible();
+  const latency = relay.getByRole("img", { name: "Relay request latency, ms, UTC" });
+  await expect(latency).toBeVisible();
+  await latency.scrollIntoViewIfNeeded();
+  await expect(latency).toBeInViewport();
+});
