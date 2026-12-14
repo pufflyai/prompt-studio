@@ -120,11 +120,13 @@ const configureProjectTools = async (
   );
   if (
     hasPendingRestoredFolderSetup(workspace) ||
+    workspace.provider_params_json.restrictedDiscoveryPending ||
     workspace.provider_params_json.toolSetupError ||
     workspace.provider_params_json.toolProvisionError
   ) {
     const {
       [restoredFolderSetupPending]: _pending,
+      restrictedDiscoveryPending: _discovery,
       toolSetupError: _error,
       toolProvisionError: _provision,
       ...params
@@ -217,7 +219,12 @@ const initializeLocalProjectWorkspace = async (
         workspace.provider_params_json.toolSetupPending ??
         (workspace.provider_params_json.backgroundTools ? "retry" : true);
       await deps.workspaceService.updateProviderProjection(workspace.id, {
-        provider_params_json: { ...workspace.provider_params_json, backgroundTools: true, toolSetupPending: pending },
+        provider_params_json: {
+          ...workspace.provider_params_json,
+          backgroundTools: true,
+          toolSetupPending: pending,
+          restrictedDiscoveryPending: true,
+        },
       });
     }
     await traceSetupPhase("project.config", { project_id: projectId, workspace_id: workspace.id }, () =>

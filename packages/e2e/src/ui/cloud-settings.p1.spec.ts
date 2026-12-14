@@ -13,6 +13,9 @@ test("Cloud offers sign-in immediately and keeps deployment selection under Adva
   const project = await response.json();
 
   await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
+  await page.route("**/v1/account", (route) =>
+    route.fulfill({ status: 500, json: { error: "Account status unavailable" } }),
+  );
   await page.goto(`/projects/${project.id}/`);
   await expect(page.locator("footer").getByRole("button", { name: "Cloud sync", exact: true })).toHaveCount(0);
   await page.getByRole("option", { name: "Settings", exact: true }).click();
@@ -20,6 +23,10 @@ test("Cloud offers sign-in immediately and keeps deployment selection under Adva
     .getByRole("region", { name: "Settings navigation" })
     .getByRole("option", { name: "Cloud settings", exact: true })
     .click();
+  await expect(page.getByText("Account status unavailable", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toHaveCount(0);
+  await page.unroute("**/v1/account");
+  await page.getByRole("button", { name: "Retry", exact: true }).first().click();
   await expect(page.getByRole("checkbox", { name: "Enable Cloud on this device" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
   await page.getByRole("button", { name: "Advanced", exact: true }).click();

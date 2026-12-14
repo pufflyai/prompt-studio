@@ -22,6 +22,7 @@ export const createExtensionStorageDBService = (
   observer?: StorageObserver,
   options: {
     freeBytes?: () => Promise<number>;
+    legacyRecoveryOwners?: readonly string[];
     withProjectWork?: <T>(id: string, task: () => Promise<T>) => Promise<T>;
   } = {},
 ) => {

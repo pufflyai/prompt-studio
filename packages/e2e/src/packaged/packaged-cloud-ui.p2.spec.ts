@@ -142,7 +142,7 @@ test("built-in Cloud settings respect early access and manage devices and projec
   expect((await fetch(callback)).status).toBe(200);
   await expect(status).toBeHidden();
   expect((await first.client.account.status()).login?.accountId).toBe(microsoftAccount);
-  await expect(settings.getByText("Cloud sync is unavailable for this account.", { exact: true })).toBeVisible();
+  await expect(settings.getByText("Cloud sync is coming soon for this account.", { exact: true })).toBeVisible();
   await settings.getByRole("button", { name: "Advanced", exact: true }).click();
   await settings.getByRole("textbox", { name: "Deployment URL" }).fill("https://other.example.test");
   const saveDeployment = settings.getByRole("button", { name: "Save", exact: true });

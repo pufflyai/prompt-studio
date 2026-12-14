@@ -129,6 +129,7 @@ test("interrupted Cloud defaults resume without blocking workspace maintenance",
   await started.promise;
   try {
     expect(home.provider_params_json.toolSetupPending).toBe(true);
+    expect(home.provider_params_json.restrictedDiscoveryPending).toBe(true);
     let drained = false;
     let stopped = false;
     const removal = deps.projectService.work.drain(id).then(() => {
@@ -151,6 +152,7 @@ test("interrupted Cloud defaults resume without blocking workspace maintenance",
   await resumeRestoredFolderSetup(deps, id);
   await pendingProjectTools(deps, home.id);
   expect((await deps.workspaceService.getDefault(id))?.provider_params_json.toolSetupPending).toBeUndefined();
+  expect((await deps.workspaceService.getDefault(id))?.provider_params_json.restrictedDiscoveryPending).toBeUndefined();
   expect(await deps.extensionService.listEnabledSourcesForProject(id)).toContainEqual(
     expect.objectContaining({ installedSource: expect.objectContaining({ extension_id: "example.default-fixture" }) }),
   );

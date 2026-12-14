@@ -1,4 +1,4 @@
-import { packagedExtensionCatalog } from "../../features/extensions/extension-catalog";
+import { legacyCloudOwners } from "../../features/extensions/extension-catalog";
 import { startCoreRecordSync } from "./core-records";
 import type { RelayDeps } from "./deps";
 import { extensionOwnerContextKey, startRelayExtension } from "./extension-owner";
@@ -14,9 +14,6 @@ export type ExtensionConnection =
     });
 type CoreConnection = Omit<Parameters<typeof startCoreRecordSync>[0], "ownerId">;
 const downloadOnly = "download-only";
-// Older projects did not advertise their data owners. The bundled catalog enumerates
-// first-party owners without installing any packages or running their code.
-const legacyOwners = packagedExtensionCatalog.extensions.flatMap(({ extensionId }) => extensionId ?? []);
 const connectionKey = (projectId: string, extensionId: string) => JSON.stringify([projectId, extensionId]);
 
 export const createRelayExtensionConnections = (input: {
@@ -44,7 +41,7 @@ export const createRelayExtensionConnections = (input: {
     ]);
     const announced = new Set(info.dataOwners);
     const ids = new Set([
-      ...(info.dataOwnerInventoryComplete ? [] : legacyOwners),
+      ...(info.dataOwnerInventoryComplete ? [] : legacyCloudOwners),
       ...announced,
       ...input.publishedIds(projectId),
     ]);

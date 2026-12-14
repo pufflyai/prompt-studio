@@ -102,12 +102,18 @@ for (const legacy of [false, true])
         ),
       ).toBe(true);
       expect((await reader.deps.projectService.list()).map(({ id }) => id)).toEqual([authorProject.id]);
+      // Migration markers belong to the directory even if the record stream has no queued edits.
+      const directory = reader.deps.extensionStorageService.documents.open("records");
+      await directory.transaction(owner, async ({ document }) => {
+        document.getMap("data-migrations").set(JSON.stringify(["notes", 1]), true);
+      });
+      expect(await until(async () => ((await syncStatus())?.pendingItems ?? 0) === 1)).toBe(true);
       // A disabled tool can still have local saves from before the device reconnected.
       await recovered.records.commit({
         operationId: "offline-save",
         edits: [{ recordId: "private-note", replace: "Unsent" }],
       });
-      expect(await until(async () => ((await syncStatus())?.pendingItems ?? 0) > 0)).toBe(true);
+      expect(await until(async () => ((await syncStatus())?.pendingItems ?? 0) === 2)).toBe(true);
       const waiting = await syncStatus();
       expect(waiting?.state).toBe("waiting-to-sync");
       expect(waiting?.sources?.find(({ id }) => id === owner.extensionId)?.pending).toBe(true);

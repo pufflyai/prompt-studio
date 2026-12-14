@@ -35,7 +35,7 @@ export interface DocumentSyncInput {
   /** A team publication reader may download but cannot found, push or checkpoint this stream. */
   canWrite?: () => Promise<boolean>;
   /** A download-only owner can retain local edits made while its tool was active. */
-  trackReadOnlyChanges?: boolean;
+  trackReadOnlyChanges?: boolean | ((local: Doc, remote: Doc) => boolean);
   assets?: AssetStore;
   /** Owners with encrypted blob graphs retain their roots in the same document
    * envelopes. Upload acknowledgement precedes publication; downloads precede merge. */

@@ -80,7 +80,7 @@ const CloudConnectedSettings = ({ account, projectId }: { account?: AccountStatu
     <>
       {account.features?.relay === false && (
         <Text textStyle="paragraph/S/regular" color="fg.muted">
-          {t("cloud.noAccess", { defaultValue: "Cloud sync is unavailable for this account." })}
+          {t("cloud.noAccess", { defaultValue: "Cloud sync is coming soon for this account." })}
         </Text>
       )}
       {projectId && <CloudProjectControls key={`${sessionKey}:${projectId}`} projectId={projectId} account={account} />}
@@ -93,7 +93,8 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
   const { t } = useTranslation("settings");
   const runtime = getRuntimeCollections();
   const statusQuery = getDashboardAccountStatusQuery(runtime);
-  const { data: account } = useScopedQuery(statusQuery);
+  const status = useScopedQuery(statusQuery);
+  const account = status.data;
   const actions = getRuntimeApiClient(runtime).account;
   const deployment = getDashboardScopedQueries(runtime).query({
     id: "account.deployment",
@@ -119,11 +120,12 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
   const cancel = useMutation({ ...feedback, mutationFn: actions.cancelLogin });
   const signOut = useMutation({ ...feedback, mutationFn: actions.logout });
   const saved = preferences.data;
-  if (!saved) {
-    return preferences.error ? (
+  if (!account || !saved) {
+    const missing = !account ? status : preferences;
+    return missing.error ? (
       <ReadErrorRecovery
-        title={preferences.error.message}
-        retry={() => deployment.invalidate()}
+        title={missing.error.message}
+        retry={() => (!account ? statusQuery : deployment).invalidate()}
         retryLabel={t("runtimeSettings.retry")}
       />
     ) : (

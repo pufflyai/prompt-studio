@@ -6,6 +6,7 @@ import {
   createRecordStreamSync,
   type fetchSyncSpaces,
 } from "pstdio-sync/relay";
+import type { Doc } from "yjs";
 import { createRecordAssets } from "../../features/extensions/command-environment/record-assets";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { createRelayDocumentJobs, RelayDocumentRetiredError } from "./document-jobs";
@@ -15,6 +16,12 @@ import { createSyncQuarantine } from "./quarantine";
 import { traceDocumentProgress, traceDocumentSync, traceRecordStreamStore } from "./record-stream-progress";
 import type { RelayWorkbench } from "./runtime";
 import type { createSourceActivity } from "./source-activity";
+
+const migrationChanges = (local: Doc, remote: Doc) => {
+  const saved = local.getMap("data-migrations");
+  const synced = remote.getMap("data-migrations");
+  return saved.size !== synced.size || [...saved.keys()].some((key) => !synced.has(key));
+};
 
 export interface ExtensionDocumentSyncInput {
   config: RelayWorkbench;
@@ -80,8 +87,8 @@ export const initializeDocumentPass = async (
         assets: createRecordAssets(deps.assetTransferService, owner, workSignal),
         relay: relay(documentId),
         canWrite: input.canWrite,
-        // The local owner directory is derived from discovery. Its record edits live on the separate stream.
-        trackReadOnlyChanges: input.readOnly && name !== "records",
+        // Derived directory entries differ per device. Only migration markers are shared outside the record stream.
+        trackReadOnlyChanges: input.readOnly && (name === "records" ? migrationChanges : true),
         quarantine: quarantine(documentId),
       });
       return { documentId, sync: traceDocumentSync(owner, name === "records" ? "directory" : "document", sync) };

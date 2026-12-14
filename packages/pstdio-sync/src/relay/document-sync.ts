@@ -38,8 +38,14 @@ const acknowledgeDocument = (input: Pick<DocumentSyncInput, "store" | "owner">, 
     missingUpdate(document, remote) ? undefined : revision,
   );
 
-const pendingChanges = (input: DocumentSyncInput, remote: Y.Doc, acknowledgedRevision: number) => {
-  const { store, owner } = input;
+const pendingChanges = (input: DocumentSyncInput, remote: Y.Doc, acknowledgedRevision: number, writable: boolean) => {
+  const { store, owner, trackReadOnlyChanges } = input;
+  if (!writable) {
+    if (!trackReadOnlyChanges) return false;
+    if (typeof trackReadOnlyChanges === "function") {
+      return store.transaction(owner, async ({ document }) => trackReadOnlyChanges(document, remote));
+    }
+  }
   return store.revision
     ? store.revision(owner).then((revision) => revision !== acknowledgedRevision)
     : store.transaction(owner, async ({ document }) => !!missingUpdate(document, remote));
@@ -245,7 +251,7 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
       await read();
       // Only a writer can found a seeded document when the relay has no history yet.
       if (!store.initialHistory || !isEmptyDocument(remote)) (await mergeLocal())?.destroy();
-      if (input.trackReadOnlyChanges) await acknowledge();
+      if (input.trackReadOnlyChanges === true) await acknowledge();
       downloaded = !incomplete;
       return;
     }
@@ -272,9 +278,7 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
     // Compare against the relay replica, including delete-only edits. A durable local
     // transaction after synchronization must immediately stop reporting synced.
     status: async () => {
-      const pending =
-        (writable || input.trackReadOnlyChanges === true) &&
-        (await pendingChanges(input, remote, acknowledgedRevision));
+      const pending = await pendingChanges(input, remote, acknowledgedRevision, writable);
       return { downloaded, pending, needsAttention: incomplete };
     },
     close: () => remote.destroy(),
