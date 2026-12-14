@@ -410,6 +410,19 @@ for (const command of ["schedule", "list", "retry"] as const) {
   });
 }
 
+test("retry reports a storage error after definitive session expiration", async () => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await dispatch(f.ctx, wakeId);
+  f.ctx.sessions.submissions.get = async () => {
+    throw new Error("expired_submission_key");
+  };
+  f.ctx.storage.records.commit = async () => {
+    throw new Error("Wake storage unavailable");
+  };
+  await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("Wake storage unavailable");
+});
+
 test("retry saves an accepted host receipt that the interrupted dispatch could not record", async () => {
   const f = await fixture();
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
@@ -591,6 +604,50 @@ test("retrying a saved wake through Activity publishes the final refusal", async
     }),
   ).rejects.toThrow("Turn Supervisor On");
   expect(activityUpdates).toEqual(["refused"]);
+});
+
+test("a scheduled refusal cannot overwrite another worker's submission claim", async () => {
+  const f = await fixture();
+  f.ctx.workspaces.create = async () => {
+    throw new Error("Workspace transport unavailable");
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("no confirmed request");
+  const state = await showAgentState(f.ctx, f.agent.id);
+  await setAgentEnabled(f.ctx, f.agent.id, false, state.revision);
+  const ownerRun = await readRun(f.ctx.storage, wakeId);
+  const storage = f.ctx.storage;
+  const commit = storage.records.commit;
+  const compare = storage.records.commitIfCurrent;
+  const markSubmission = async (group: Parameters<typeof commit>[0]) => {
+    const refusal = group.edits.find(
+      ({ replace }) => replace && typeof replace === "object" && "status" in replace && replace.status === "refused",
+    );
+    if (!refusal) return;
+    await commit({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId: refusal.recordId, set: { "/submissionStarted": true } }],
+    });
+    f.receipts.set(ownerRun.admissionKey!, {
+      key: ownerRun.admissionKey!,
+      projectId: f.ctx.projectId,
+      deviceId: "device",
+      sessionId: "s1",
+      requestId: "r1",
+      status: "running",
+      assistantMessageIds: [],
+    });
+  };
+  storage.records.commit = async (group) => {
+    await markSubmission(group);
+    return commit(group);
+  };
+  storage.records.commitIfCurrent = async (group) => {
+    await markSubmission(group);
+    return compare(group);
+  };
+  await runsRetry.run(f.ctx, { runId: wakeId });
+  expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "succeeded", requestId: "r1" });
 });
 
 test("an unconfirmed submission can be dismissed after the host never received it", async () => {

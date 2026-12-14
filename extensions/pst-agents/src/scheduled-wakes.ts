@@ -11,7 +11,7 @@ import {
   requireLocalProject,
   requireProfileGeneration,
 } from "./profiles";
-import { expiredRunReason, isExpired, isTerminalRequest } from "./run-expiry";
+import { expiredRunReason, isExpired, isTerminalRequest, RunReceiptUnavailable } from "./run-expiry";
 import { requireAdmissionOwner, unconfirmedScheduledAdmission } from "./run-owner";
 import { type AgentRun, isMatchingRunReceipt, wakeSchema } from "./run-schema";
 import { hash, loadRun, refreshRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
@@ -203,7 +203,7 @@ export const scheduleWake = defineCommand({
 async function recoverWakeDispatch(ctx: CommandContext, wakeId: string) {
   const prior = (await loadRun(ctx.storage, wakeId))?.run;
   const run = await refreshWakeRun(ctx, prior).catch((error: unknown) => {
-    if (prior?.requestId) return prior;
+    if (prior?.requestId && error instanceof RunReceiptUnavailable) return prior;
     throw error;
   });
   if (run?.status === "abandoned") {

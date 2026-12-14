@@ -1,7 +1,7 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import type { AgentRun } from "./run-schema";
 import type { loadRun } from "./runs";
-import { saveRecords } from "./storage";
+import { requireSaved, saveRecords } from "./storage";
 export const isTerminalRequest = (run: AgentRun) =>
   run.requestStatus === "completed" || run.requestStatus === "failed" || run.requestStatus === "cancelled";
 
@@ -13,6 +13,36 @@ export function terminalRunRequestStatus(status: string | undefined) {
 export async function hasFinishedScheduledSession(ctx: ExtensionContextBase, run: AgentRun) {
   if (run.triggerKind !== "scheduled" || !run.sessionId) return false;
   return Boolean(terminalRunRequestStatus((await ctx.sessions.get(run.sessionId))?.status));
+}
+
+export class RunReceiptUnavailable extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : "The host receipt is unavailable.", { cause });
+  }
+}
+
+export async function saveRunRefusal(
+  ctx: ExtensionContextBase,
+  { record, run }: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
+  reason: string,
+) {
+  const edits = [
+    {
+      recordId: record.recordId,
+      expectedRevision: record.revision,
+      replace: {
+        ...run,
+        status: "refused",
+        reason: reason.slice(0, 512),
+      },
+    },
+  ];
+  if (run.triggerKind === "scheduled") {
+    // Refusal must not erase a concurrent worker's submission claim.
+    requireSaved(await ctx.storage.records.commitIfCurrent({ operationId: crypto.randomUUID(), edits }));
+    return;
+  }
+  await saveRecords(ctx.storage, edits);
 }
 
 export const expiredRunReason = "The session was deleted. Start a new conversation.";

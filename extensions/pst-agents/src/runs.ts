@@ -14,8 +14,10 @@ import {
   hasFinishedScheduledSession,
   isExpired,
   isTerminalRequest,
+  RunReceiptUnavailable,
   recordExpired,
   recoverMissingRunReceipt,
+  saveRunRefusal,
 } from "./run-expiry";
 import {
   beginScheduledAdmission,
@@ -88,7 +90,7 @@ export async function refreshRun(ctx: ExtensionContextBase, id: string) {
     receipt = await ctx.sessions.submissions.get({ key: saved.run.admissionKey });
   } catch (error) {
     if (isExpired(error)) return recordExpired(ctx, saved);
-    throw error;
+    throw new RunReceiptUnavailable(error);
   }
   if (!receipt) return recoverMissingRunReceipt(ctx, saved);
   return saveReceipt(ctx, saved, receipt);
@@ -234,13 +236,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     if (isExpired(error)) return recordExpired(ctx, bound);
     if (error instanceof AgentOff || (error instanceof Error && error.name === "SessionCreateRefused")) {
       try {
-        await saveRecords(ctx.storage, [
-          {
-            recordId: bound.record.recordId,
-            expectedRevision: bound.record.revision,
-            replace: { ...bound.run, status: "refused", reason: error.message.slice(0, 512) },
-          },
-        ]);
+        await saveRunRefusal(ctx, bound, error.message);
       } catch {
         /* Another worker may have saved the same exact receipt. */
       }
