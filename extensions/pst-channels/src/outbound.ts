@@ -11,6 +11,7 @@ import {
   readConnection,
   readDeliveryText,
 } from "./store";
+import { alertAllowed } from "./supervisor-alerts";
 
 const lookupPending = async (ctx: CommandContext, status: "queued" | "failed") =>
   ctx.storage.records.query({
@@ -62,7 +63,10 @@ export const outboundWorker = async (
       !(await localGateway())
     )
       return false;
-    return !signal.aborted && (await deliveryGrantAllows(ctx.storage, delivery, ctx.projectId)) && !signal.aborted;
+    const allowed = delivery.id.startsWith("alert-")
+      ? await alertAllowed(ctx, delivery)
+      : await deliveryGrantAllows(ctx.storage, delivery, ctx.projectId);
+    return !signal.aborted && allowed;
   };
 
   while (await localGateway()) {

@@ -1,33 +1,128 @@
 import type { ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { activityExcerpt, routineReport, visibleRoutineReply } from "./routine-reply";
 import { type AgentRun, type loadRun, loadTask, projectRunStatus } from "./runs";
 
 async function readAnswerMessage(ctx: ExtensionContextBase, sessionId: string, messageId: string) {
   let cursor: string | undefined;
+  let complete = true;
   // The host can return a continuation before it reaches the requested message.
   for (let pageIndex = 0; pageIndex < 8; pageIndex++) {
     const page = await ctx.sessions.history.read({ sessionId, messageId, cursor, limit: 1, maxBytes: 16_384 });
     const message = page.items.find(
       (item) => item.messageId === messageId && item.role === "assistant" && item.excerpt.trim(),
     );
-    if (message) return { message, complete: true };
-    if (page.items.length || !page.nextCursor) return { message: null, complete: page.coverage === "complete" };
+    if (message) return { message, complete: true, nextCursor: page.nextCursor };
+    complete &&= page.coverage === "complete";
+    if (page.items.length || !page.nextCursor) return { message: null, complete };
     cursor = page.nextCursor;
   }
   return { message: null, complete: false };
 }
 
+// A skipped checkpoint value may precede the answer. Follow its cursor to
+// establish that no later reply was skipped before accepting the older text.
+async function completeTail(ctx: ExtensionContextBase, sessionId: string, messageId: string, cursor?: string | null) {
+  for (let pageIndex = 0; cursor && pageIndex < 8; pageIndex++) {
+    const page = await ctx.sessions.history.read({ sessionId, messageId, cursor, limit: 1, maxBytes: 16_384 });
+    if (page.coverage !== "complete") return false;
+    if (page.items.length) return page.items[0]?.role === "user";
+    cursor = page.nextCursor;
+  }
+  return !cursor;
+}
+
+// Callers outside Activity only read bounded, saved history.
 export async function readAnswer(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
-  if (receipt.status !== "completed") return null;
-  try {
-    for (const id of receipt.assistantMessageIds.slice(-16).reverse()) {
-      const { message, complete } = await readAnswerMessage(ctx, receipt.sessionId, id);
-      if (message) return { text: message.excerpt, truncated: message.truncated, createdAt: message.createdAt };
-      if (!complete) return null;
-    }
-  } catch {
-    // The session remains available to open if its history is temporarily unavailable.
+  if (receipt.status !== "completed" || typeof ctx.sessions.history?.read !== "function") return null;
+  let partial = false;
+  for (const id of receipt.assistantMessageIds.slice(-16).reverse()) {
+    const result = await readAnswerMessage(ctx, receipt.sessionId, id).catch(() => null);
+    if (!result) return null;
+    partial ||= !result.complete;
+    const { message } = result;
+    if (message && partial && !(await completeTail(ctx, receipt.sessionId, id, result.nextCursor).catch(() => false)))
+      return null;
+    if (message) return { text: message.excerpt, truncated: message.truncated, createdAt: message.createdAt };
   }
   return null;
+}
+
+type Conversation = Awaited<ReturnType<ExtensionContextBase["sessions"]["getConversation"]>>;
+const reportBytes = 32 * 1024;
+function joinAnswer(parts: string[], routine: boolean) {
+  // Providers can split a JSON string across adjacent text parts.
+  if (routine && parts.length > 1) {
+    const joined = parts.join("");
+    if (routineReport(activityExcerpt(joined, reportBytes))) return joined;
+  }
+  return parts.join("\n");
+}
+
+function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissionReceipt, routine: boolean) {
+  const ids = new Set(receipt.assistantMessageIds);
+  const covered = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
+  if (receipt.assistantMessageIds.some((id) => !covered.has(id))) return undefined;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message.role !== "assistant" || !ids.has(message.id)) continue;
+    let afterTool = message.parts.length;
+    while (afterTool > 0 && message.parts[afterTool - 1]?.type !== "tool") afterTool--;
+    const parts = message.parts
+      .slice(afterTool)
+      .filter((part) => part.type === "text")
+      .map((part) => part.text);
+    const text = joinAnswer(parts, routine);
+    if (!text.trim()) {
+      if (afterTool > 0) return null;
+      continue;
+    }
+    return { ...activityExcerpt(text, routine ? reportBytes : undefined), createdAt: message.createdAt };
+  }
+  return undefined;
+}
+
+// A cold or unavailable provider must not block other rows on the page.
+async function activityConversation(read: Promise<Conversation>, timeoutMs: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      read,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+      }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function confirmedReply(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
+  if (receipt.status !== "completed" || receipt.exitCause !== "completed") return null;
+  // The scheduled worker can wait for cold harness history without holding the Activity page.
+  const conversation = await activityConversation(ctx.sessions.getConversation(receipt.sessionId), 15_000);
+  return conversation ? conversationAnswer(conversation, receipt, true) : undefined;
+}
+
+export function readActivityAnswers(ctx: ExtensionContextBase) {
+  // History flattens text across tool calls. Only the structured conversation
+  // distinguishes a reply from progress followed by a tool and no reply.
+  const conversations = new Map<string, Promise<Conversation>>();
+  return async (receipt: SessionSubmissionReceipt, routine = false, preview?: AgentRun["routineReply"]) => {
+    if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
+    if (routine && preview) return preview;
+
+    const { sessionId } = receipt;
+    const pending =
+      conversations.get(sessionId) ?? Promise.resolve().then(() => ctx.sessions.getConversation(sessionId));
+    conversations.set(sessionId, pending);
+    const conversation = await activityConversation(pending, routine ? 4000 : 1500);
+    const answer = conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
+    if (routine) return answer ? visibleRoutineReply(answer) : null;
+    if (answer !== undefined) return answer;
+    return readAnswer(ctx, receipt);
+  };
 }
 
 export async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {

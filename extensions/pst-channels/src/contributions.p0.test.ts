@@ -1,17 +1,16 @@
 import { expect, test } from "bun:test";
-import { l10n } from "@pstdio/sdk/extensions";
+import { l10n, workbenchSlots } from "@pstdio/sdk/extensions";
 import extension from "../extension";
 import { resolveParams } from "./commands";
 
-test("the shared Go layer uses the same destination as the Channels navigation item", () => {
-  const page = extension.navigationItems?.find((item) => item.id === "channels");
-  expect(page?.action.kind).toBe("page");
-  expect(extension.keybindings?.find((item) => item.id === "go-channels")).toMatchObject({
-    layer: "go",
-    key: "C",
-    sticky: true,
-    action: page?.action,
-  });
+test("Channels has one project settings form and opens Slack tools separately from the command palette", () => {
+  expect(extension.settingsPanels).toHaveLength(1);
+  const panel = extension.settingsPanels?.[0];
+  expect(panel?.slot).toEqual(workbenchSlots.projectSettings);
+  const view = extension.views?.find((view) => view.id === panel?.view.id);
+  expect(view?.body.kind).toBe("controls");
+  expect(extension).not.toHaveProperty("navigationItems");
+  expect(extension.commands?.find((command) => command.id === "open-tools")?.palette).toHaveLength(1);
 });
 
 test("delivery resolution keeps its stable values and has translated French choices", async () => {

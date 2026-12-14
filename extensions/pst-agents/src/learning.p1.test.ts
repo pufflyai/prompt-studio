@@ -1239,3 +1239,27 @@ for (const change of ["disable", "resave"] as const)
       await changing;
     }
   });
+
+test.each([true, false])("learning checks for omissions after a saved proposal (tail omitted %s)", async (omitted) => {
+  const f = await fixture();
+  await f.enable();
+  const get = f.ctx.sessions.submissions.get;
+  f.ctx.sessions.submissions.get = async (input) => {
+    const saved = await get(input);
+    if (!saved || saved.sessionId === "source-session") return saved;
+    return { ...saved, assistantMessageIds: ["thinking", "review-message", "tail"] };
+  };
+  const read = f.ctx.sessions.history.read;
+  f.ctx.sessions.history.read = async (input) => {
+    const page = await read(input);
+    if (input.sessionId === "source-session") return page;
+    if (input.cursor === "after-proposal") return { ...page, items: [], coverage: omitted ? "partial" : "complete" };
+    if (input.messageId === "tail")
+      return input.cursor
+        ? { ...page, items: [] }
+        : { ...page, items: [], coverage: "partial", nextCursor: "continue" };
+    return { ...page, coverage: "partial", nextCursor: "after-proposal" };
+  };
+  const review = await admitLearning(f.ctx, "foreground");
+  expect((await processLearning(f.ctx, review!.id)).state).toBe(omitted ? "running" : "pending");
+});

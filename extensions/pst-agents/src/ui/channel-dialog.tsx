@@ -1,5 +1,5 @@
 import { Box, Button, CloseButton, Dialog, Field, HStack, Input, Stack, Text } from "@chakra-ui/react";
-import { LogoLoader, Portal, resolveIconComponent } from "@pstdio/ui";
+import { Portal, resolveIconComponent } from "@pstdio/ui";
 import { type ReactNode, useState } from "react";
 import { type Client, ErrorMessage, LoadingIndicator, type ScreenProps, type Translate, useRead } from "./shared";
 
@@ -44,9 +44,10 @@ export function ChannelDialog({ t, disabled, children }: DialogProps & { childre
 
 interface ChannelListProps extends DialogProps {
   data: ChannelData;
+  agentId: string;
   onSave(channel: ChannelRow, enabled: boolean, context: string): Promise<void>;
 }
-export function ChannelList({ t, dirty, data, onSave }: ChannelListProps) {
+export function ChannelList({ t, dirty, data, agentId, onSave }: ChannelListProps) {
   const [adding, setAdding] = useState(false);
   const [choice, setChoice] = useState<{ channel: ChannelRow; enabled: boolean; context: string }>();
   const [error, setError] = useState<string>();
@@ -95,7 +96,6 @@ export function ChannelList({ t, dirty, data, onSave }: ChannelListProps) {
             size="sm"
             disabled={busy || (enabled && dirty)}
             loading={busy}
-            spinner={<LogoLoader boxSize="4" />}
             onClick={async () => {
               setBusy(true);
               try {
@@ -122,8 +122,11 @@ export function ChannelList({ t, dirty, data, onSave }: ChannelListProps) {
       <Text textStyle="paragraph/S/regular" color="fg.muted">
         {t(
           "channels.description",
-          "Choose which channels can use Supervisor. Manage connections and bindings in Channels.",
+          "Choose which channels can use Supervisor. Connect Slack in Settings → Channels. For incoming messages and bindings, run “Open Slack tools” from the command palette.",
         )}
+      </Text>
+      <Text textStyle="label/S/regular" overflowWrap="anywhere">
+        {t("channels.supervisorId", "Supervisor ID")} · {agentId}
       </Text>
       {dirty && (
         <Text color="fg.muted" textStyle="label/S/regular">
@@ -243,6 +246,7 @@ export function ConnectedChannels({ client, agentId, t, dirty }: ScreenProps & D
     <ChannelList
       t={t}
       dirty={dirty}
+      agentId={agentId}
       data={query.data}
       onSave={async (channel, enabled, expectedContext) => {
         const { appId, teamId, channelId, revision } = channel;

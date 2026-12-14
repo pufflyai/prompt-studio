@@ -5,12 +5,17 @@ import { configurationCommands, configurationPages, configurationViews } from ".
 import { connectionCommands, connectionOpened, connectionSchedule } from "./src/connection";
 import { grantCommands } from "./src/grant-commands";
 import { inboxIndexes } from "./src/inbound-store";
+import { channelSettings, settingsPanel } from "./src/settings";
 import { channelIndexes } from "./src/store";
+import { configureAlerts, queueAlert } from "./src/supervisor-alerts";
 import { supervisorDestinations } from "./src/supervisor-destinations";
-import { channelKeybindings, channelNavigation, channelPages, channelViews } from "./src/views";
+import { channelViews, openSlackTools, slackTools } from "./src/views";
 
 export default defineExtension({
   commands: [
+    openSlackTools,
+    configureAlerts,
+    queueAlert,
     supervisorDestinations,
     ...Object.values(connectionCommands),
     ...Object.values(inboundCommands),
@@ -20,10 +25,9 @@ export default defineExtension({
   ],
   hooks: [connectionOpened],
   schedules: [connectionSchedule],
-  views: [...channelViews, ...configurationViews],
-  pages: [...channelPages, ...configurationPages],
-  navigationItems: channelNavigation,
-  keybindings: channelKeybindings,
+  views: [channelSettings, ...channelViews, ...configurationViews],
+  pages: [slackTools, ...configurationPages],
+  settingsPanels: [settingsPanel],
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   storageIndexes: [...channelIndexes, ...inboxIndexes],
   skills: [

@@ -19,6 +19,18 @@ const routineId = params.text({ required: true, label: "Routine" });
 const expectedRevision = params.text({ required: true, label: "Current revision" });
 const page = { limit: params.number({ label: "Page size" }), cursor: params.text({ label: "Page cursor" }) };
 const settings = {
+  cadence: params.select({
+    label: l10n("routines.cadence", "Schedule"),
+    options: [
+      { value: "daily", label: "Daily", localizedLabel: l10n("routines.daily", "Daily") },
+      { value: "hourly", label: "Every hour", localizedLabel: l10n("routines.hourly", "Every hour") },
+      {
+        value: "every-two-hours",
+        label: "Every two hours",
+        localizedLabel: l10n("routines.twoHours", "Every two hours"),
+      },
+    ],
+  }),
   name: params.text({ label: "Name" }),
   time: params.text({ required: true, label: "Daily time (HH:mm)" }),
   timezone: params.text({
@@ -82,8 +94,8 @@ export const show = defineCommand({
   cli: true,
   params: { routineId },
   async run(ctx, input) {
-    const { routine, record } = await loadRoutine(ctx, input.routineId);
-    return { ...routine, prompt: await readRoutinePrompt(ctx.storage, record.asset) };
+    const { routine, record, agent } = await loadRoutine(ctx, input.routineId);
+    return { ...routine, agentEnabled: agent.enabled, prompt: await readRoutinePrompt(ctx.storage, record.asset) };
   },
 });
 export const pause = defineCommand({
@@ -130,7 +142,7 @@ const worker = defineCommand({
   automation: true,
   params: { routineId },
   async run(ctx, input) {
-    await reconcileRoutine(ctx, input.routineId);
+    await reconcileRoutine(ctx, input.routineId, true);
     const { routine } = await loadRoutine(ctx, input.routineId);
     if (routine.enabled && routine.nextDueAt <= new Date().toISOString())
       await dispatchOccurrence(ctx, routine.id, routine.nextDueAt);
