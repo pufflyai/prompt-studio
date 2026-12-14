@@ -2,4 +2,4 @@
 "pstdio": patch
 ---
 
-Keep file selections in their existing pinned folder preview instead of opening another tab.
+Keep files dragged from folder previews in the chosen tab tray without replacing its page.
