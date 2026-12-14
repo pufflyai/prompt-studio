@@ -8,6 +8,7 @@ import { createTestApp } from "../../../test-utils/create-test-app";
 import { installDefaultExtensions, syncInstalledExtensionsForProject } from "../../extensions/default-extensions";
 import { openPublishedCatalog, publishedOwner } from "../../extensions/publication/catalog";
 import { inProjectWorkspaceQueue, provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
+import { ensureRecoveredWorkspace } from "../cloud-project-recovery";
 import { retryProjectExtensions, setupProjectExtensions } from "../project-extension-setup";
 import { initializeProjectWorkspace, pendingProjectTools, resumeRestoredFolderSetup } from "../project-folder";
 
@@ -105,6 +106,21 @@ test("resuming Cloud tool setup never claims another workspace's folder", async 
   const retry = await handle.app.request(`/v1/projects/${id}/retry-setup`, { method: "POST" });
   expect((await retry.json()).setup_error).toContain("already set up");
   expect(await readFile(config, "utf8")).toBe(original);
+});
+
+test("a downloaded copy still sets up defaults when it becomes local before first open", async () => {
+  const { deps } = handle;
+  const { id } = await deps.projectService.create({ name: "Downloaded while signed in" });
+  const workspace = await ensureRecoveredWorkspace(deps, id);
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([await extension("default-fixture")]);
+  expect((await deps.accountService.projectSyncStatus(id)).state).toBe("local");
+  const response = await handle.app.request(`/v1/projects/${id}/open`, { method: "POST" });
+  expect(response.status).toBe(200);
+  await pendingProjectTools(deps, workspace.id);
+  expect(await deps.extensionService.listEnabledSourcesForProject(id)).toContainEqual(
+    expect.objectContaining({ installedSource: expect.objectContaining({ extension_id: "example.default-fixture" }) }),
+  );
+  expect((await deps.workspaceService.getDefault(id))?.provider_params_json.toolSetupPending).toBeUndefined();
 });
 
 test("interrupted Cloud defaults resume without blocking workspace maintenance", async () => {

@@ -6,6 +6,14 @@ import { recordNewProjectExtensionDefaults } from "./project-extension-setup";
 
 const RECOVERY_TIMEOUT_MS = 30_000;
 
+export const ensureRecoveredWorkspace = (deps: ProjectsRouteDeps, projectId: string) =>
+  deps.workspaceService.ensureDefault({
+    project_id: projectId,
+    name: "Project folder",
+    // The device may sign out or the project may become local before its first open.
+    provider_params_json: { backgroundTools: true, toolSetupPending: true },
+  });
+
 /**
  * Creates a cloud project of the account on a device that does not have it yet. Its data needs no
  * folder, so discovery starts without one. Opening the project prepares its local folder.
@@ -35,7 +43,7 @@ export const recoverCloudProject = async (
     await recordNewProjectExtensionDefaults(deps, project.id);
     // Keep the downloaded history, so a rename here before the first full sync builds on it.
     await deps.projectInfoService.merge(project.id, state);
-    await deps.workspaceService.ensureDefault({ project_id: project.id, name: "Project folder" });
+    await ensureRecoveredWorkspace(deps, project.id);
     signal.throwIfAborted();
   });
   created?.();
