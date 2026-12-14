@@ -5,6 +5,7 @@ import { ParamEditor } from "@pstdio/ui/param-editor";
 import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers, type WorkbenchCore } from "../../model";
+import { settingsLeaveGuard } from "../../shell/settings/settings-leave-guard";
 import { SettingsPageContext } from "../../shell/settings/settings-page-context";
 import { useRendererRead } from "../use-renderer-read";
 import { WorkbenchControlsView } from "./controls-view";
@@ -168,4 +169,46 @@ test("native mutation admission spans peer cores and parameter variants for one 
     tree = undefined;
     queries.dispose();
   }
+});
+
+test("refresh cannot pair an unsaved settings edit with another user's saved revision", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  const registry = getWorkbenchRenderers(core);
+  let saved = { channel: "first", revision: "a" };
+  const writes: unknown[] = [];
+  registry.registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    executeQuery: () => ({
+      params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
+      values: saved,
+    }),
+    apply: async ({ values }) => {
+      writes.push(values);
+    },
+  });
+  const editor = () => tree!.root.findByType(ParamEditor).props as ComponentProps<typeof ParamEditor>;
+  await act(async () => {
+    tree = create(
+      <ChakraProvider value={psTheme}>
+        <SettingsPageContext value={{ workbench: core, title: "Settings" }}>
+          <WorkbenchControlsView
+            workbench={core}
+            contribution={registry.getControlsRenderer("settings")!}
+            placement={{ instanceId: "one", panelId: "settings", closable: false }}
+          />
+        </SettingsPageContext>
+      </ChakraProvider>,
+    );
+  });
+  await act(async () => {
+    editor().onChange?.("channel", "mine");
+  });
+  saved = { channel: "other", revision: "b" };
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  await act(async () => settingsLeaveGuard(core).getActions()!.save());
+  expect(writes).toEqual([{ channel: "mine", revision: "a" }]);
+  expect(editor().defaultValues).toEqual(saved);
 });

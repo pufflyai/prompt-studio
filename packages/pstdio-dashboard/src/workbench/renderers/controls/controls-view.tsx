@@ -50,6 +50,8 @@ const controlsValues = (defaults: ControlValueMap | undefined, result: ControlsQ
   controlValuesSchema.parse(
     resolveParamEditorValues(result?.params ?? [], result?.groups ?? [], { ...defaults, ...result?.values }),
   );
+const isReadOnly = (state: ControlsViewState, contribution: RegisteredControlsRendererContribution) =>
+  state.readOnly || (!contribution.updateValue && !contribution.apply);
 const writeOptions = { refreshAfterHandlerFailure: true };
 const initialState: ControlsViewState = {
   params: [],
@@ -99,6 +101,11 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const mutations = useCollectionOperations(workbench, query, [row]);
   const accepted = read.acceptedValue;
   const rowId = row.id;
+  // Save submits the entire form, including hidden revision values. Keep the
+  // original snapshot together until Save or Reset while status labels refresh.
+  const hasSettingsSave = Boolean(settingsPage && contribution.apply);
+  const dirty = Object.keys(state.changed).length > 0;
+  const editingSettings = hasSettingsSave && !contribution.updateValue && dirty;
   useEffect(() => {
     if (!accepted) {
       setState(initialState);
@@ -116,12 +123,13 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       ...previous,
       params: result.params ?? [],
       groups: result.groups ?? [],
-      values: mergeControlDraft(previous.values, saved, previous.changed),
+      values: editingSettings ? previous.values : mergeControlDraft(previous.values, saved, previous.changed),
       readOnly: Boolean(result.readOnly),
       loading: false,
     }));
   }, [
     accepted,
+    editingSettings,
     contribution.defaultValues,
     contribution.id,
     mutations.pending,
@@ -129,7 +137,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     resource,
     rowId,
   ]);
-  const readOnly = state.readOnly || (!contribution.updateValue && !contribution.apply);
+  const readOnly = isReadOnly(state, contribution);
   const showFooter =
     Boolean(read.value) &&
     !state.loading &&
@@ -194,9 +202,9 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     }
   };
   useSettingsChanges(
-    settingsPage && contribution.apply
+    hasSettingsSave
       ? {
-          dirty: Object.keys(state.changed).length > 0,
+          dirty,
           saving: pending,
           onSave: () => submit(false),
           onReset: () =>
