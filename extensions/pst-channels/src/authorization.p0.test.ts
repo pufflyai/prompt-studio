@@ -134,3 +134,49 @@ test("the owning local worker consumes authorized deliveries and no other task c
     receipt: "1710000000.123456",
   });
 });
+
+test("only an approved Supervisor routine can queue an urgent alert and disabling it fences pending posts", async () => {
+  const { storage } = await setup();
+  const ctx = makeCommandContext({
+    storage,
+    projectId: owner.projectId,
+    params: {},
+    overrides: {
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+    },
+  });
+  const commands = await import("./supervisor-alerts");
+  const input = {
+    occurrenceId: "a".repeat(64),
+    routineId: "routine",
+    message: "Release blocked. Approve the rollback?",
+  };
+  const worker = {
+    ...encoded,
+    subject: {
+      kind: "automation" as const,
+      deviceId: owner.deviceId,
+      commandRef: "pstdio.agents.command.routines.dispatch-batch",
+      runId: "worker",
+    },
+  };
+  const automated = { ...ctx, invocation: { ...ctx.invocation, authority: worker } };
+  const human = { ...ctx, invocation: { ...ctx.invocation, authority: owner } };
+  expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: false });
+  await expect(
+    commands.configureAlerts.run(automated, { destination: "daily", routineId: "routine" }),
+  ).rejects.toThrow();
+  await commands.configureAlerts.run(human, { destination: "daily", routineId: "routine" });
+  await expect(commands.queueAlert.run(human, input)).rejects.toThrow();
+  expect(await commands.queueAlert.run(automated, { ...input, routineId: "different" })).toMatchObject({
+    queued: false,
+  });
+
+  expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: true });
+  await commands.queueAlert.run(automated, input);
+  expect((await listDeliveries(storage)).records).toHaveLength(1);
+  const queued = await deliveryJournal(storage).read(`alert-${input.occurrenceId}`);
+  expect(await commands.alertAllowed(storage, queued!, owner.projectId)).toBe(true);
+  await commands.configureAlerts.run(human, { destination: "", routineId: "routine" });
+  expect(await commands.alertAllowed(storage, queued!, owner.projectId)).toBe(false);
+});

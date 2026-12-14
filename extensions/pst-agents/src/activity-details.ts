@@ -10,7 +10,7 @@ async function readAnswerMessage(ctx: ExtensionContextBase, sessionId: string, m
     const message = page.items.find(
       (item) => item.messageId === messageId && item.role === "assistant" && item.excerpt.trim(),
     );
-    if (message) return { message, complete: true };
+    if (message) return { message, complete: true, nextCursor: page.nextCursor };
     complete &&= page.coverage === "complete";
     if (page.items.length || !page.nextCursor) return { message: null, complete };
     cursor = page.nextCursor;
@@ -18,13 +18,29 @@ async function readAnswerMessage(ctx: ExtensionContextBase, sessionId: string, m
   return { message: null, complete: false };
 }
 
+// A skipped checkpoint value may precede the answer. Follow its cursor to
+// establish that no later reply was skipped before accepting the older text.
+async function completeTail(ctx: ExtensionContextBase, sessionId: string, messageId: string, cursor?: string | null) {
+  for (let pageIndex = 0; cursor && pageIndex < 8; pageIndex++) {
+    const page = await ctx.sessions.history.read({ sessionId, messageId, cursor, limit: 1, maxBytes: 16_384 });
+    if (page.coverage !== "complete") return false;
+    if (page.items.length) return page.items[0]?.role === "user";
+    cursor = page.nextCursor;
+  }
+  return !cursor;
+}
+
 // Callers outside Activity only read bounded, saved history.
 export async function readAnswer(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
   if (receipt.status !== "completed" || typeof ctx.sessions.history?.read !== "function") return null;
+  let partial = false;
   for (const id of receipt.assistantMessageIds.slice(-16).reverse()) {
     const result = await readAnswerMessage(ctx, receipt.sessionId, id).catch(() => null);
-    if (!result?.complete) return null;
+    if (!result) return null;
+    partial ||= !result.complete;
     const { message } = result;
+    if (message && partial && !(await completeTail(ctx, receipt.sessionId, id, result.nextCursor).catch(() => false)))
+      return null;
     if (message) return { text: message.excerpt, truncated: message.truncated, createdAt: message.createdAt };
   }
   return null;
@@ -35,6 +51,8 @@ const excerptBytes = 4096;
 
 function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissionReceipt) {
   const ids = new Set(receipt.assistantMessageIds);
+  const covered = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
+  if (receipt.assistantMessageIds.some((id) => !covered.has(id))) return undefined;
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
     if (message.role !== "assistant" || !ids.has(message.id)) continue;
@@ -72,6 +90,12 @@ async function activityConversation(ctx: ExtensionContextBase, sessionId: string
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function confirmedReply(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
+  if (receipt.status !== "completed" || receipt.exitCause !== "completed") return null;
+  const conversation = await activityConversation(ctx, receipt.sessionId);
+  return conversation && conversationAnswer(conversation, receipt);
 }
 
 export function readActivityAnswers(ctx: ExtensionContextBase) {

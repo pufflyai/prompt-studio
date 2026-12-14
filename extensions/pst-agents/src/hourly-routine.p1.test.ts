@@ -4,16 +4,16 @@ import { tick } from "./routine-commands";
 import { nextOccurrence } from "./routine-config";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
-import { cancelUpcoming, configureRoutine, pauseRoutine } from "./routines";
+import { cancelUpcoming, configureRoutine, createRoutine, pauseRoutine } from "./routines";
 import { saveRecords } from "./storage";
 import { projectStatusCheck } from "./supervisor-defaults";
 
-test("the project check advances one hour on the boundary and across a date change", () => {
+test("legacy hourly checks advance one hour on the boundary and across a date change", () => {
   expect(nextOccurrence("00:00", "UTC", new Date("2026-12-31T23:00:00Z"), "hourly")).toBe("2027-01-01T00:00:00.000Z");
   expect(nextOccurrence("00:00", "UTC", new Date("2026-12-31T23:59:59Z"), "hourly")).toBe("2027-01-01T00:00:00.000Z");
 });
 
-test("new Supervisor gets one hourly routine and skips survive edits and pause", async () => {
+test("new Supervisor gets a two-hour project check and skips survive edits and pause", async () => {
   const { ctx, agent } = await routineFixture();
   await ctx.storage.records.defineIndexes([routineIndex, occurrenceIndex]);
   const { records } = await ctx.storage.records.query({ index: routineIndex.name, fields: ["id"] });
@@ -21,14 +21,14 @@ test("new Supervisor gets one hourly routine and skips survive edits and pause",
   const { routine, record } = await loadRoutine(ctx, String(records[0]!.fields.id));
   expect(routine).toMatchObject({
     name: projectStatusCheck.name,
-    cadence: "hourly",
+    cadence: "every-two-hours",
     enabled: true,
     overlap: "skip",
     agentId: agent.id,
   });
   expect(await readRoutinePrompt(ctx.storage, record.asset)).toBe(projectStatusCheck.prompt);
   const { nextDueAt } = await cancelUpcoming(ctx, agent.id, routine.id, routine.nextDueAt);
-  expect(Date.parse(nextDueAt) - Date.parse(routine.nextDueAt)).toBe(3600000);
+  expect(Date.parse(nextDueAt) - Date.parse(routine.nextDueAt)).toBe(7200000);
   await expect(
     configureRoutine(ctx, routine.id, routine.revision, {
       agentId: agent.id,
@@ -36,20 +36,20 @@ test("new Supervisor gets one hourly routine and skips survive edits and pause",
       timezone: "UTC",
       prompt: "Triage blockers",
     }),
-  ).rejects.toThrow("hourly routine");
+  ).rejects.toThrow("daily time");
   const edited = await configureRoutine(ctx, routine.id, routine.revision, {
     agentId: agent.id,
     time: routine.time,
     timezone: routine.timezone,
     prompt: "Triage blockers",
   });
-  expect(edited).toMatchObject({ cadence: "hourly", nextDueAt });
+  expect(edited).toMatchObject({ cadence: "every-two-hours", nextDueAt });
   const paused = await pauseRoutine(ctx, routine.id, edited.revision, false);
   const resumed = await pauseRoutine(ctx, routine.id, paused.revision, true);
-  expect(resumed).toMatchObject({ cadence: "hourly", enabled: true, nextDueAt });
+  expect(resumed).toMatchObject({ cadence: "every-two-hours", enabled: true, nextDueAt });
 });
 
-test("one tick schedules all due pages and leaves the future hourly check alone", async () => {
+test("one tick schedules all due pages and leaves the future scheduled check alone", async () => {
   const { ctx } = await routineFixture();
   const { storage } = ctx;
   await storage.records.defineIndexes([routineIndex, occurrenceIndex]);
@@ -74,4 +74,22 @@ test("one tick schedules all due pages and leaves the future hourly check alone"
   expect(await tick.run(ctx, {})).toEqual({ dispatched: 61, moreDue: false });
   expect(admissions).toBe(7);
   expect(enqueued.sort()).toEqual(ids.sort());
+});
+
+test("an existing hourly check switches to the next two-hour boundary without a duplicate", async () => {
+  const { ctx, agent } = await routineFixture();
+  const previous = await createRoutine(ctx, { ...projectStatusCheck, agentId: agent.id, cadence: "hourly" });
+  const first = await cancelUpcoming(ctx, agent.id, previous.id, previous.nextDueAt);
+  const second = await cancelUpcoming(ctx, agent.id, previous.id, first.nextDueAt);
+  const changed = await configureRoutine(ctx, previous.id, previous.revision, {
+    ...projectStatusCheck,
+    agentId: agent.id,
+  });
+  expect(changed.nextDueAt >= second.nextDueAt).toBe(true);
+  expect(changed.id).toBe(previous.id);
+  expect(changed.cadence).toBe("every-two-hours");
+  expect(Date.parse(changed.nextDueAt) % 7200000).toBe(0);
+  expect(nextOccurrence("00:00", "UTC", new Date("2026-12-31T22:00:00Z"), changed.cadence)).toBe(
+    "2027-01-01T00:00:00.000Z",
+  );
 });

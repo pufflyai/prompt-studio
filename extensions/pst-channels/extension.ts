@@ -7,12 +7,15 @@ import { grantCommands } from "./src/grant-commands";
 import { inboxIndexes } from "./src/inbound-store";
 import { channelSettings, settingsPanel } from "./src/settings";
 import { channelIndexes } from "./src/store";
+import { configureAlerts, queueAlert } from "./src/supervisor-alerts";
 import { supervisorDestinations } from "./src/supervisor-destinations";
 import { channelViews, openSlackTools, slackTools } from "./src/views";
 
 export default defineExtension({
   commands: [
     openSlackTools,
+    configureAlerts,
+    queueAlert,
     supervisorDestinations,
     ...Object.values(connectionCommands),
     ...Object.values(inboundCommands),

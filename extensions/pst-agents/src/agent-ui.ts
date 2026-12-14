@@ -29,6 +29,7 @@ import { readMemory } from "./memory";
 import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
+import { routineReport } from "./routine-report";
 import { loadOccurrence, loadRoutine, readRoutinePrompt } from "./routine-store";
 import { taskFiles } from "./run-schema";
 import { loadRun, openRunSession, refreshRun, runKind, wakeAgent } from "./runs";
@@ -38,6 +39,17 @@ const agentId = params.text({ required: true, label: "Supervisor" });
 const cursor = params.text({ label: "Page cursor" });
 const canReflectOnReceipt = (receipt: SessionSubmissionReceipt | null) =>
   receipt?.status === "completed" && receipt.exitCause === "completed";
+type Answer = Awaited<ReturnType<ReturnType<typeof readActivityAnswers>>>;
+
+function visibleAnswer(answer: Answer, isRoutine: boolean) {
+  if (!isRoutine || !answer) return answer;
+  const report = routineReport(answer);
+  if (report) return { ...answer, text: report.activity };
+  // Keep plain replies from existing routines. Never expose a broken report or its private channel field.
+  if (/^\s*(?:`{3}(?:json)?\s*)?\{\s*"(?:activity|channel)"/i.test(answer.text)) return null;
+  return answer;
+}
+
 export const activitySubmit = defineCommand({
   id: "ui.activity.submit",
   title: wake.title,
@@ -102,7 +114,8 @@ export const activityList = defineCommand({
     const readSession = readSessions(ctx);
     const readAnswer = readActivityAnswers(ctx);
     const sessionActions = new Map<string, ReturnType<typeof readSessionActions>>();
-    const actionsFor = (id: string) => {
+    const actionsFor = (id: string, routine: boolean) => {
+      if (routine) return [];
       const existing = sessionActions.get(id);
       if (existing) return existing;
       const reading = readSessionActions(ctx, id);
@@ -120,26 +133,27 @@ export const activityList = defineCommand({
         const needsResolution = !sessionId && ["uncertain", "refused"].includes(run.status);
         const session = sessionId ? await readSession(sessionId) : null;
         const isLearning = run.triggerKind === "learning";
-        const task = await taskText(ctx, saved, Boolean(session));
+        const isRoutine = run.triggerKind === "routine";
+        const task = isRoutine ? "" : await taskText(ctx, saved, Boolean(session));
         const [answer, actions] =
           sessionId && receipt && !isLearning
-            ? await Promise.all([readAnswer(receipt), actionsFor(sessionId)])
+            ? await Promise.all([readAnswer(receipt), actionsFor(sessionId, isRoutine)])
             : [null, []];
-        const routine = run.routineId ? await loadRoutine(ctx, run.routineId).catch(() => null) : null;
+
         return {
           id: run.id,
           threadId: run.threadId ?? run.id,
           createdAt: run.createdAt,
-          actor: { name: routine?.routine.name ?? (run.triggerKind === "routine" ? "Routine" : "You") },
+          actor: { name: isRoutine ? agent.name : "You" },
           markdown: task,
           attachments: run.attachments,
           status,
-          answer,
+          answer: visibleAnswer(answer, isRoutine),
           actions: actions.filter((action) => action.requestId === receipt?.requestId),
           canReply: Boolean(state.enabled && session && !session.archived && run.deviceId === agent.deviceId),
           startsSession: Boolean(session && !run.threadId),
           isLearning,
-          isRoutine: run.triggerKind === "routine",
+          isRoutine,
           canReflect: learning && run.triggerKind !== "learning" && canReflectOnReceipt(receipt),
           canOpen: Boolean(session) || needsResolution,
           needsResolution,

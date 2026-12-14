@@ -19,6 +19,18 @@ const routineId = params.text({ required: true, label: "Routine" });
 const expectedRevision = params.text({ required: true, label: "Current revision" });
 const page = { limit: params.number({ label: "Page size" }), cursor: params.text({ label: "Page cursor" }) };
 const settings = {
+  cadence: params.select({
+    label: l10n("routines.cadence", "Schedule"),
+    options: [
+      { value: "daily", label: "Daily", localizedLabel: l10n("routines.daily", "Daily") },
+      { value: "hourly", label: "Every hour", localizedLabel: l10n("routines.hourly", "Every hour") },
+      {
+        value: "every-two-hours",
+        label: "Every two hours",
+        localizedLabel: l10n("routines.twoHours", "Every two hours"),
+      },
+    ],
+  }),
   name: params.text({ label: "Name" }),
   time: params.text({ required: true, label: "Daily time (HH:mm)" }),
   timezone: params.text({

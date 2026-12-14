@@ -8,29 +8,54 @@ import {
   l10n,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
+import french from "../l10n/fr.json" with { type: "json" };
 import { changeSlackWorkspace, newSlackConnection, onAssignedDevice, startConnection, stop } from "./connection";
 import { slackChannelId, slackTeamId, slackTokenVariable } from "./gateway-protocol";
 import { slackAppTokenVariable } from "./slack-ingress";
 import { type Connection, channelsChanged, type Health, readConnection, readDestination } from "./store";
 
-const status: Record<Health, string> = {
-  stopped: "Off",
-  queued: "Connecting…",
-  starting: "Connecting…",
-  verified: "Connected",
-  credential_unavailable:
-    "Turn Slack off and save with both token fields blank. Then enter your tokens, turn Slack on and save.",
-  wrong_workspace:
-    "The bot belongs to another workspace. Turn Slack off and save. Correct the workspace ID, turn Slack on and save.",
-  workspace_unavailable: "Open the project folder on the device where you connected Slack.",
-  offline: "Offline",
+const labels = (locale?: string) => {
+  const bundle: Record<string, string> = /^fr(?:-|$)/i.test(locale ?? "") ? french : {};
+  return (label: ReturnType<typeof l10n>) => bundle[label.$l10n] ?? label.default ?? label.$l10n;
 };
-const connectionSummary = (value?: Connection, supportsCredentials?: boolean) => {
+const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, supportsCredentials?: boolean) => {
+  const status: Record<Health, string> = {
+    stopped: t(l10n("settings.off", "Off")),
+    queued: t(l10n("settings.connecting", "Connecting…")),
+    starting: t(l10n("settings.connecting", "Connecting…")),
+    verified: t(l10n("settings.connected", "Connected")),
+    credential_unavailable: t(
+      l10n(
+        "settings.credentialUnavailable",
+        "Turn Slack off and save with both token fields blank. Then enter your tokens, turn Slack on and save.",
+      ),
+    ),
+    wrong_workspace: t(
+      l10n(
+        "settings.wrongWorkspace",
+        "The bot belongs to another workspace. Turn Slack off and save. Correct the workspace ID, turn Slack on and save.",
+      ),
+    ),
+    workspace_unavailable: t(
+      l10n("settings.unavailable", "Open the project folder on the device where you connected Slack."),
+    ),
+    offline: t(l10n("settings.offline", "Offline")),
+  };
   if (!supportsCredentials && value?.health === "credential_unavailable")
-    return "Turn Slack off and save. Update Prompt Studio to enter tokens here, or set the Slack environment variables before launch and grant access in Extensions. Then turn Slack on and save.";
-  if (!value) return "Connect a workspace";
+    return t(
+      l10n(
+        "settings.oldHost",
+        "Turn Slack off and save. Update Prompt Studio to enter tokens here, or set the Slack environment variables before launch and grant access in Extensions. Then turn Slack on and save.",
+      ),
+    );
+  if (!value) return t(l10n("settings.connect", "Connect a workspace"));
   if (value.health === "verified" && !value.inboundAppId)
-    return "Connected for sending only. To receive messages, turn Slack off, save, then use Open Slack tools to configure inbound and restart.";
+    return t(
+      l10n(
+        "settings.sendOnly",
+        "Connected for sending only. To receive messages, turn Slack off, save, then use Open Slack tools to configure inbound and restart.",
+      ),
+    );
   return status[value.health];
 };
 const alias = "default";
@@ -124,16 +149,17 @@ export const channelSettings = defineView({
     refreshEvents: [channelsChanged],
     async query(
       ctx,
-      input?: ControlsQueryParams & { supportsCredentialFields?: boolean },
+      input?: ControlsQueryParams & { supportsCredentialFields?: boolean; locale?: string },
     ): Promise<ControlsQueryResult & { credentialFields?: Record<string, string> }> {
       const { record, value, destination, teamId, channelId } = await readSettings(ctx);
+      const t = labels(input?.locale);
       const enabled = value?.desired ?? true;
       return {
         ...(input?.supportsCredentialFields
           ? {
               credentialFields: {
-                [slackTokenVariable]: "Slack bot token",
-                [slackAppTokenVariable]: "Socket Mode app token (for incoming messages)",
+                [slackTokenVariable]: t(l10n("settings.botToken", "Slack bot token")),
+                [slackAppTokenVariable]: t(l10n("settings.appToken", "Socket Mode app token (for incoming messages)")),
               },
             }
           : {}),
@@ -143,29 +169,47 @@ export const channelSettings = defineView({
             title: "Slack",
             collapsible: true,
             defaultCollapsed: !value && !input?.supportsCredentialFields,
-            description: connectionSummary(value, input?.supportsCredentialFields),
+            description: connectionSummary(t, value, input?.supportsCredentialFields),
             params: [
               {
                 id: "teamId",
                 type: "text",
-                name: "Workspace ID",
+                name: t(l10n("settings.workspace", "Workspace ID")),
                 defaultValue: teamId,
                 singleLine: true,
                 readOnly: Boolean(value?.desired || value?.runId),
                 description:
                   !value || value.inboundAppId
-                    ? "Use the ID beginning with T."
-                    : "To receive messages, turn Slack off and save. In Open Slack tools, configure Slack inbound and restart. For Supervisor, approve the channel in Supervisor → Instructions → Channels before adding a binding.",
+                    ? t(l10n("settings.idHint", "Use the ID beginning with T."))
+                    : t(
+                        l10n(
+                          "settings.inbound",
+                          "To receive messages, turn Slack off and save. In Open Slack tools, configure Slack inbound and restart. For Supervisor, approve the channel in Supervisor → Instructions → Channels before adding a binding.",
+                        ),
+                      ),
               },
               {
                 id: "channelId",
                 type: "text",
-                name: channelId ? "Channel ID" : "Channel ID (optional)",
+                name: channelId
+                  ? t(l10n("settings.channel", "Channel ID"))
+                  : t(l10n("settings.optional", "Channel ID (optional)")),
                 defaultValue: channelId,
                 singleLine: true,
-                description: "Use a Slack channel or DM ID to save it as the default destination.",
+                description: t(
+                  l10n("settings.default", "Use a Slack channel or DM ID to save it as the default destination."),
+                ),
               },
-              ...(value ? [{ id: "enabled", type: "boolean" as const, name: "Enabled", defaultValue: enabled }] : []),
+              ...(value
+                ? [
+                    {
+                      id: "enabled",
+                      type: "boolean" as const,
+                      name: t(l10n("settings.enabled", "Enabled")),
+                      defaultValue: enabled,
+                    },
+                  ]
+                : []),
             ],
           },
         ],

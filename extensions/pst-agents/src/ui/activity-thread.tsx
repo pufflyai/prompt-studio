@@ -50,13 +50,40 @@ function Events({ turns, t }: { turns: ActivityTurn[]; t: Translate }) {
   );
 }
 
-function Response({ item, view, divider }: { item: ActivityTurn; view: ActivityViewProps; divider?: boolean }) {
+function Response({
+  item,
+  view,
+  divider,
+  root,
+}: {
+  item: ActivityTurn;
+  view: ActivityViewProps;
+  divider?: boolean;
+  root?: boolean;
+}) {
   const { t, name, onAction } = view;
   const reflect = view.enabled && item.canReflect && (
     <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("reflect", item.id)}>
       {t("agents.reflectActivity", "Reflect")}
     </Button>
   );
+  const message = item.answer && (
+    <>
+      <RichMessage key={item.answer.text} defaultState={item.answer.text} fullWidth />
+      {item.answer.truncated && item.canOpen && (
+        <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
+          {t("agents.fullAnswer", "Read full answer ↗")}
+        </Button>
+      )}
+    </>
+  );
+  if (root && message)
+    return (
+      <>
+        {message}
+        {reflect}
+      </>
+    );
   return (
     <>
       {item.answer && (
@@ -67,12 +94,7 @@ function Response({ item, view, divider }: { item: ActivityTurn; view: ActivityV
           timestamp={item.answer.createdAt && <Stamp at={item.answer.createdAt} />}
           actions={reflect}
         >
-          <RichMessage key={item.answer.text} defaultState={item.answer.text} fullWidth />
-          {item.answer.truncated && item.canOpen && (
-            <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
-              {t("agents.fullAnswer", "Read full answer ↗")}
-            </Button>
-          )}
+          {message}
         </Activity.Reply>
       )}
       {(!item.answer || item.status !== "completed") && (
@@ -105,8 +127,8 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
       <Activity.Comment
         bg="bg.subtle"
         shadow="xs"
-        actor={first.actor}
-        timestamp={<Stamp at={first.createdAt} />}
+        actor={first.isRoutine ? { name: view.name } : first.actor}
+        timestamp={<Stamp at={(first.isRoutine && first.answer?.createdAt) || first.createdAt} />}
         actions={
           session && (
             <Tooltip content={openLabel}>
@@ -126,7 +148,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
         composer={canReply && <MessageComposer view={view} threadId={id} />}
         replies={
           <>
-            <Response item={first} view={view} />
+            {!first.isRoutine && <Response item={first} view={view} />}
             {rest.map((item) => (
               <Fragment key={item.id}>
                 <Activity.Reply
@@ -149,8 +171,14 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
             {t("agents.earlier", "Earlier messages")}
           </Button>
         )}
-        <RichMessage key={first.id} defaultState={first.markdown} fullWidth />
-        <Files files={first.attachments} runId={first.id} readImage={view.readImage} t={t} />
+        {first.isRoutine ? (
+          <Response item={first} view={view} root />
+        ) : (
+          <>
+            <RichMessage key={first.id} defaultState={first.markdown} fullWidth />
+            <Files files={first.attachments} runId={first.id} readImage={view.readImage} t={t} />
+          </>
+        )}
       </Activity.Comment>
       <Events turns={turns} t={t} />
     </>

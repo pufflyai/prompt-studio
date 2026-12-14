@@ -29,6 +29,12 @@ pst pstdio.channels connections stop
 
 All configuration and inspection commands use the `pst pstdio.channels` namespace. Use `--help` for their input and expected revision fields. Pass a list result’s `nextCursor` as `--cursor` to continue browsing.
 
+## Supervisor alerts
+
+Run `pst pstdio.agents routines list --agent-id project-agent` to find the ID of **Check project status**. In the authenticated workbench, choose **Open Slack tools → Authorization → Configure Supervisor alerts**. Enter the routine ID and a saved destination alias. Confirm which audience can receive the messages. Leave the alias empty and confirm to disable delivery.
+
+The selected routine can send one message per run. Supervisor decides when to alert you and what to say. A routine reply with no channel message stays in Activity. Use **Deliveries** to check Slack delivery. Changing the destination audience requires fresh approval.
+
 ## Delivery and recovery
 
 An unexpected supervisor exit can leave the last connection status visible until the next reconciliation. Prompt Studio cleans up the old gateway, and Channels starts a fresh generation on the assigned device. If a credential or workspace needs attention, fix the setup and choose **Verify and start Slack**.

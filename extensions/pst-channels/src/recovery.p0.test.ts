@@ -334,3 +334,14 @@ test.each([
   expect((await readConnection(storage)).value?.health).toBe(health);
   expect(runs).toEqual([]);
 });
+
+test("Settings uses the French bundle for connection status, controls and credentials", async () => {
+  const { ctx } = await setup({ ...baseConnection, health: "credential_unavailable" });
+  const french = await Bun.file(new URL("../l10n/fr.json", import.meta.url)).json();
+  const form = await channelSettings.body.query(ctx, { renderer, supportsCredentialFields: true, locale: "fr-CA" });
+  const group = form.groups?.[0];
+  expect(group?.description).toBeTruthy();
+  expect(group?.description).toBe(french["settings.credentialUnavailable"]);
+  expect(group?.params[0]?.name).toBe(french["settings.workspace"]);
+  expect(form.credentialFields?.CHANNELS_SLACK_BOT_TOKEN).toBe(french["settings.botToken"]);
+});

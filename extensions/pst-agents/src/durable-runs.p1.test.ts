@@ -4,6 +4,7 @@ import { activityList, activityOpen, activitySubmit } from "./agent-ui";
 import { runIndex } from "./indexes";
 import { applyMemory } from "./memory";
 import { routineFixture } from "./routine.test-fixture";
+import { createRoutine, dispatchOccurrence, reconcileRoutine } from "./routines";
 import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
 
 test("Activity admission returns its receipt without navigating away from a later task draft", async () => {
@@ -429,4 +430,71 @@ test("changing a memory category preserves its text and source", async () => {
   expect(categorized.entries).toEqual([
     { entryId: "fact", category: "project", content: "Use Riverstone", provenance },
   ]);
+});
+
+test("Activity consults saved history when the conversation snapshot predates the final message", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "stale", prompt: "Check" });
+  const receipt = receipts.get(turn.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["progress", "answer"];
+  const session = (await ctx.sessions.get(receipt.sessionId))!;
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [{ id: "progress", role: "assistant", parts: [{ type: "text", text: "Working" }] }],
+  });
+  ctx.sessions.history.read = async ({ sessionId }) => ({
+    items: [{ sessionId, messageId: "answer", role: "assistant", excerpt: "All done", truncated: false }],
+    nextCursor: null,
+    coverage: "complete",
+    unavailable: [],
+    scannedBytes: 120,
+  });
+  const { items } = await activityList.run(ctx, { agentId: agent.id });
+  expect(items[0]?.answer?.text).toBe("All done");
+});
+
+test.each([
+  "Please choose a release window.",
+  null,
+])("Activity hides the routine prompt and respects a channel choice of %s", async (channel) => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const routine = await createRoutine(ctx, {
+    agentId: agent.id,
+    time: "09:00",
+    timezone: "UTC",
+    prompt: "Check work",
+    name: "Automation",
+  });
+  await dispatchOccurrence(ctx, routine.id, "2026-12-11T09:00:00.000Z", { manual: true });
+  const [receipt] = receipts.values();
+  receipt!.exitCause = "completed";
+  const sent: unknown[] = [];
+  ctx.commands.execute = (async (_ref, { params }) => {
+    sent.push(params);
+    return { ok: true, status: "success", value: { queued: true } };
+  }) as typeof ctx.commands.execute;
+  const activity = channel ? "Which release window works?" : "All clear.";
+  receipt!.status = "completed";
+  receipt!.assistantMessageIds = ["answer"];
+  const session = (await ctx.sessions.get(receipt!.sessionId))!;
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [
+      { id: "answer", role: "assistant", parts: [{ type: "text", text: JSON.stringify({ activity, channel }) }] },
+    ],
+  });
+  const { items } = await activityList.run(ctx, { agentId: agent.id });
+  expect(items[0]).toMatchObject({
+    isRoutine: true,
+    markdown: "",
+    actor: { name: agent.name },
+    answer: { text: activity },
+    canReply: true,
+  });
+  await reconcileRoutine(ctx, routine.id);
+  await reconcileRoutine(ctx, routine.id);
+  expect(sent).toEqual(channel ? [expect.objectContaining({ message: channel, routineId: routine.id })] : []);
 });
