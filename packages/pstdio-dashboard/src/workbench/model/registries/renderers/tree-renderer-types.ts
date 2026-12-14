@@ -201,6 +201,7 @@ export interface RegisteredTreeRendererContribution extends TreeRendererContribu
 export interface TreeRendererState {
   expandedNodeIds: string[];
   expandedSectionIds: string[];
+  collapsedSectionIds?: string[];
   selectedNodeId?: string;
   loading?: boolean;
 }
@@ -249,6 +250,7 @@ export interface TreeRendererRegistry {
   getTreeState(id: string, stateScope?: string): TreeRendererState;
   setNodeExpanded(id: string, nodeId: string, expanded: boolean, stateScope?: string): void;
   setSectionExpanded(id: string, sectionId: string, expanded: boolean, stateScope?: string): void;
+  expandSections(id: string, sectionIds: readonly string[], stateScope?: string): void;
   setSelectedNode(id: string, nodeId: string | undefined, stateScope?: string): void;
   setLoading(id: string, loading: boolean): void;
   refresh(id: string, event?: QueryChangeEnvelope): void;

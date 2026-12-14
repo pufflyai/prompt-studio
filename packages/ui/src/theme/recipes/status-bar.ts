@@ -23,6 +23,7 @@ export const statusBarSlotRecipe = defineSlotRecipe({
       display: "flex",
       alignItems: "stretch",
       outline: "none",
+      textStyle: "label/XS/medium",
       "--status-widget-fill": "{colors.bg}",
       bg: "var(--status-widget-fill)",
       // A frame can paint its own canvas. Give it the same fill as the status surface.

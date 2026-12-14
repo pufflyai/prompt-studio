@@ -87,10 +87,10 @@ export const useTreeViewState = (
   const resourceMenu = workbench.viewMenus
     .listViewMenus()
     .some((menu) => menu.viewId === treeViewId && menu.purpose === "resources");
-  const scope =
-    isSidenav || resourceMenu
-      ? resourceTreeStateScope(workbench, level === null ? undefined : (level ?? routed.activeLocation))
-      : undefined;
+  const resourceNavigation = isSidenav || resourceMenu;
+  const scope = resourceNavigation
+    ? resourceTreeStateScope(workbench, level === null ? undefined : (level ?? routed.activeLocation))
+    : undefined;
   // Browsing another level leaves Main in place. Keep its selection only within its own level.
   const navigation =
     level && scope !== resourceTreeStateScope(workbench, routed.activeLocation)
@@ -111,7 +111,14 @@ export const useTreeViewState = (
   const scopedState = useWorkbenchStore(treeStore, (state) => state.statesByTreeId[stateKey]) ?? fallback;
   // The host's loading flag applies to this tree regardless of its current resource scope.
   const loading = useWorkbenchStore(treeStore, (state) => state.statesByTreeId[treeViewId]?.loading);
-  return { ...navigation, stateScope, presentationKey, presentation, treeState: { ...scopedState, loading } };
+  return {
+    ...navigation,
+    resourceNavigation,
+    stateScope,
+    presentationKey,
+    presentation,
+    treeState: { ...scopedState, loading },
+  };
 };
 export const useTreeScrollRestoration = (
   scroll: RefObject<HTMLDivElement | null>,

@@ -24,9 +24,12 @@ export const useQuotaStatus = (
   client: WebviewClient<typeof commands>,
   sessionId: string | undefined,
   visible: boolean,
+  preload = false,
 ) => {
   const source = client.commands.status.query({ sessionId }, { events: [quotasChanged] });
-  const query = useWebviewCommandQuery(source, visible);
+  const snapshot = source.getSnapshot();
+  const warming = preload && snapshot.data === undefined && snapshot.error === undefined;
+  const query = useWebviewCommandQuery(source, visible || warming);
   useAutoRefresh(source, visible);
   const [settled, setSettled] = useState<QuotaStatus>();
   const nextSettled = query.data ?? (query.error ? undefined : settled);

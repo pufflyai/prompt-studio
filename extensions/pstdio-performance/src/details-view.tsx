@@ -15,7 +15,9 @@ const Details = ({ client }: { client: ReturnType<typeof createWebviewClient> })
   const { performance } = client;
   const visible = useWebviewVisibility();
   const [query] = useState(() => createSnapshotQuery(client));
-  const { data: snapshot, error: readError } = useWebviewCommandQuery(query, visible);
+  const { data, error: readError } = useWebviewCommandQuery(query, visible);
+  const [prepared, setPrepared] = useState<typeof data>();
+  const snapshot = data === undefined ? prepared : data;
   const [actions] = useState(() =>
     createPerformanceActions({
       readOverlay: async () => (await performance.state()).renderOverlay,
@@ -37,6 +39,17 @@ const Details = ({ client }: { client: ReturnType<typeof createWebviewClient> })
     actions.subscribe,
     actions.snapshot,
   );
+  useEffect(() => {
+    const controller = new AbortController();
+    void query.read(controller.signal).then(
+      (reading) => {
+        if (!controller.signal.aborted) setPrepared(reading);
+      },
+      () => {},
+    );
+    void actions.refreshOverlay(controller.signal);
+    return () => controller.abort();
+  }, [actions, query]);
   const [copied, setCopied] = useState(false);
   // The check mark confirms one copy, then the button offers to copy again.
   useEffect(() => {
@@ -85,7 +98,7 @@ export default defineExtensionView({
     const client = createWebviewClient(context.host);
     const root = createRoot(context.mount);
     root.render(
-      <PerformanceRoot context={context}>
+      <PerformanceRoot context={context} preload>
         <Details client={client} />
       </PerformanceRoot>,
     );
