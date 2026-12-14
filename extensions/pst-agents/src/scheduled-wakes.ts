@@ -3,15 +3,13 @@ import { z } from "zod";
 import { wakePrompt } from "./commands";
 import { loadAgent, profileGeneration, projectAgents, requireDevice, requireLocalProject } from "./profiles";
 import { wakeSchema } from "./run-schema";
-import { retrySavedRun, scheduledWakeRunId, wakeAgent, wakeRunId } from "./runs";
+import { retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
 import { runKey, saveRecords } from "./storage";
 
 const scheduledWake = wakeSchema.pick({ agentId: true, key: true, prompt: true }).extend({
   at: z.iso.datetime({ offset: true }),
 });
 const dispatchInput = scheduledWake.extend({ profileGeneration: z.string().min(1) });
-// The host keeps terminal job keys for 30 days. Older requests can no longer be replayed safely.
-const wakeRecoveryWindowMs = 30 * 24 * 60 * 60 * 1000;
 const dispatchId = "wakes.dispatch";
 const dispatchCommandId = `pstdio.agents.command.${dispatchId}`;
 
@@ -37,11 +35,7 @@ export const dispatchScheduledWake = defineCommand({
     if (subject?.kind !== "automation" || subject.commandRef !== dispatchCommandId) {
       throw new Error("Use wakes schedule to schedule a Supervisor wake.");
     }
-    const run = await wakeAgent(
-      ctx,
-      { agentId, key, prompt },
-      { kind: "scheduled", profileGeneration, jobId: subject.runId },
-    );
+    const run = await wakeAgent(ctx, { agentId, key, prompt }, { kind: "scheduled", profileGeneration });
     // The host may have accepted the task before its submission response was lost.
     const receipt = run.status === "uncertain" ? await retrySavedRun(ctx, run.id, "scheduled") : run;
     if (receipt.status !== "submitted" || !receipt.requestId) {
@@ -55,9 +49,14 @@ export const scheduleWake = defineCommand({
   id: "wakes.schedule",
   title: l10n("wakes.schedule", "Schedule a one-time Supervisor wake"),
   cli: true,
-  params: { ...settings, agentId: params.text({ label: l10n("agents.agent", "Supervisor") }) },
-  async run(ctx, input) {
+  params: {
+    ...settings,
+    agentId: params.text({ label: l10n("agents.agent", "Supervisor") }),
+    attempt: params.number({ label: l10n("wakes.attempt", "Attempt number") }),
+  },
+  async run(ctx, { attempt, ...input }) {
     await requireLocalProject(ctx);
+    const attemptNumber = z.int().positive().default(1).parse(attempt);
     let agentId = input.agentId;
     if (!agentId) {
       const agents = await projectAgents(ctx.storage);
@@ -65,18 +64,20 @@ export const scheduleWake = defineCommand({
       agentId = agents[0]!.id;
     }
     const wake = scheduledWake.parse({ ...input, agentId });
-    const when = new Date(wake.at);
-    if (when.getTime() <= Date.now() - wakeRecoveryWindowMs)
-      throw new Error("This wake time is outside the recovery window.");
     const { agent } = await loadAgent(ctx.storage, wake.agentId);
     await requireDevice(ctx, agent);
-    const at = when.toISOString();
-    return ctx.automation.enqueue({
+    const generation = profileGeneration(agent);
+    const wakeId = await scheduledWakeRunId(agent.id, generation, wake.key);
+    const record = await ctx.storage.records.read(ctx.storage.records.id(runKey(wakeId)));
+    if (record.deleted) throw new Error("This wake was cancelled. Use a new key to schedule a different wake.");
+    const at = new Date(wake.at).toISOString();
+    const job = await ctx.automation.enqueue({
       command: dispatchScheduledWake.ref,
-      input: { params: { ...wake, at, profileGeneration: profileGeneration(agent) } },
-      key: await wakeRunId(wake.agentId, wake.key),
+      input: { params: { ...wake, at, profileGeneration: generation } },
+      key: `${wakeId}:${attemptNumber}`,
       notBefore: at,
     });
+    return { ...job, wakeId };
   },
 });
 
@@ -94,20 +95,20 @@ export const cancelScheduledWake = defineCommand({
   id: "wakes.cancel",
   title: l10n("wakes.cancel", "Cancel a scheduled Supervisor wake"),
   cli: true,
-  params: { runId: params.text({ required: true, label: l10n("agents.run", "Run") }) },
-  async run(ctx, { runId }) {
+  params: { wakeId: params.text({ required: true, label: l10n("wakes.id", "Scheduled wake ID") }) },
+  async run(ctx, input) {
     await requireLocalProject(ctx);
-    const run = await ctx.automation.get(runId);
-    if (run?.commandId !== dispatchCommandId) throw new Error("Scheduled wake not found.");
-    if (run.status === "cancelled") return run;
-    if (run.status !== "queued" && run.status !== "running") throw new Error("This wake has already finished.");
-    const record = await ctx.storage.records.read(ctx.storage.records.id(runKey(await scheduledWakeRunId(runId))));
+    const wakeId = z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .parse(input.wakeId);
+    const record = await ctx.storage.records.read(ctx.storage.records.id(runKey(wakeId)));
     if (record.exists && !record.deleted) throw new Error("This wake has already started. Open Supervisor Activity.");
     // The wake competes for this same record before it can reserve a Supervisor task.
     if (!record.deleted) {
       await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision: record.revision, deleted: true }]);
     }
-    return ctx.automation.cancel(runId);
+    return { wakeId, status: "cancelled" as const };
   },
 });
 

@@ -60,6 +60,13 @@ export type Agent = z.infer<typeof agentSchema>;
 // Profiles saved before one-time wakes only have their original creation timestamp.
 export const profileGeneration = (agent: Agent) => agent.generation ?? agent.createdAt;
 
+export function requireProfileGeneration(expected: string | undefined, agent: Agent) {
+  if (expected === profileGeneration(agent)) return;
+  const error = new Error("This wake belongs to an earlier Supervisor profile.");
+  error.name = "SessionCreateRefused";
+  throw error;
+}
+
 export async function projectAgents(storage: ExtensionStorageApi) {
   const { records } = await storage.records.query({
     index: agentIndex.name,

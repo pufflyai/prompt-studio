@@ -8,7 +8,7 @@ import type {
 import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
-import { agentRef, loadAgent, profileGeneration, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace, requireProfileGeneration } from "./profiles";
 import { loadRoutine } from "./routine-store";
 import { isExpired, isTerminalRequest, recordExpired } from "./run-expiry";
 import {
@@ -35,7 +35,8 @@ export async function hash(input: string) {
 }
 
 export const wakeRunId = (agentId: string, key: string) => hash(JSON.stringify([agentId, key]));
-export const scheduledWakeRunId = (jobId: string) => hash(JSON.stringify(["scheduled", jobId]));
+export const scheduledWakeRunId = (agentId: string, generation: string, key: string) =>
+  hash(JSON.stringify(["scheduled", agentId, generation, key]));
 
 const flightId = (projectId: string, id: string) => `${projectId}/${id}`;
 
@@ -182,13 +183,6 @@ async function routineAdmissionGuard(ctx: CommandContext, run: AgentRun) {
   return { recordId: current.record.recordId, revision: current.record.revision };
 }
 
-function requireScheduledProfile(expected: string | undefined, current: string) {
-  if (expected === current) return;
-  const error = new Error("This wake belongs to an earlier Supervisor profile.");
-  error.name = "SessionCreateRefused";
-  throw error;
-}
-
 async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
   const { run } = saved;
   if (!run.admissionKey || run.status === "refused" || run.status === "abandoned") return runState(run);
@@ -202,7 +196,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     if (prior) return await saveReceipt(ctx, saved, prior);
     if (run.requestId) return runState(run);
     const receipt = await withEnabledAgent(ctx, run.agentId, async ({ agent, record }) => {
-      if (run.triggerKind === "scheduled") requireScheduledProfile(run.profileGeneration, profileGeneration(agent));
+      if (run.triggerKind === "scheduled") requireProfileGeneration(run.profileGeneration, agent);
       const submission = {
         key,
         precondition: { recordId: record.recordId, revision: record.revision },
@@ -300,7 +294,9 @@ export async function wakeAgent(
   const { agent, record } = await loadAgent(ctx.storage, request.agentId);
   await requireDevice(ctx, agent);
   const [id, promptHash] = await Promise.all([
-    trigger.kind === "scheduled" ? scheduledWakeRunId(trigger.jobId) : wakeRunId(agent.id, request.key),
+    trigger.kind === "scheduled"
+      ? scheduledWakeRunId(agent.id, trigger.profileGeneration, request.key)
+      : wakeRunId(agent.id, request.key),
     hash(prompt),
   ]);
   const previous = await ctx.storage.records.read(ctx.storage.records.id(runKey(id)));
@@ -310,7 +306,7 @@ export async function wakeAgent(
     checkRepeatedWake(existing.run, promptHash, request);
     return admitSavedRun(ctx, existing);
   }
-  if (trigger.kind === "scheduled") requireScheduledProfile(trigger.profileGeneration, profileGeneration(agent));
+  if (trigger.kind === "scheduled") requireProfileGeneration(trigger.profileGeneration, agent);
   await requireEnabledAgent(ctx, agent.id);
   await ensureAvailable(ctx, agent.activeRunId);
   const thread = request.threadId ? await replyThread(ctx, agent.id, agent.deviceId, request.threadId) : undefined;

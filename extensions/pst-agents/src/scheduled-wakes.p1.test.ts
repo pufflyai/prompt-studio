@@ -99,7 +99,7 @@ test("a due wake submits one Supervisor task even when the worker is retried", a
   f.loseResponse();
   const first = await dispatch(f.ctx, input);
   expect(first).toMatchObject({ status: "submitted", requestId: "r1" });
-  expect(await dispatch(f.ctx, input)).toEqual(first);
+  expect(await dispatch(f.ctx, input, "attempt-2")).toEqual(first);
   expect(f.inputs.map((task) => task.prompt)).toEqual([input.prompt]);
 });
 
@@ -123,14 +123,18 @@ test("an overdue retry can recover a one-time wake on the host", async () => {
   const f = await routineFixture();
   const completed = { id: "wake", status: "succeeded" } as AutomationRun;
   const at = new Date(Date.now() - 1000).toISOString();
+  const keys: string[] = [];
   f.ctx.automation.enqueue = async (input) => {
+    keys.push(input.key);
     expect(input.notBefore).toBe(at);
     expect(input.input?.params).toMatchObject({ at, key: "next-decision" });
     return completed;
   };
-  expect(
-    await scheduleWake.run(f.ctx, { agentId: f.agent.id, key: "next-decision", at, prompt: "Follow up." }),
-  ).toEqual(completed);
+  const input = { agentId: f.agent.id, key: "next-decision", at, prompt: "Follow up." };
+  const original = await scheduleWake.run(f.ctx, input);
+  expect(original).toMatchObject(completed);
+  expect(await scheduleWake.run(f.ctx, { ...input, attempt: 2 })).toEqual(original);
+  expect(keys).toEqual([`${original.wakeId}:1`, `${original.wakeId}:2`]);
   expect(f.inputs).toHaveLength(0);
 });
 
@@ -179,12 +183,7 @@ test("Activity shows the scheduled reply as Supervisor's own turn", async () => 
     at: "2026-01-01T10:15:00Z",
     prompt: "Check the workplan and ask about the next decision.",
   });
-  f.ctx.automation.get = async () =>
-    ({ id: "wake", commandId: "pstdio.agents.command.wakes.dispatch", status: "running" }) as AutomationRun;
-  f.ctx.automation.cancel = async () => {
-    throw new Error("A started wake must stay available for receipt recovery.");
-  };
-  await expect(cancelScheduledWake.run(f.ctx, { runId: "wake" })).rejects.toThrow("wake has already started");
+  await expect(cancelScheduledWake.run(f.ctx, { wakeId: run.id })).rejects.toThrow("wake has already started");
   const reply = "**Which release should I prepare?**";
   const receipt = f.receipts.get(run.admissionKey!)!;
   receipt.status = "completed";
@@ -201,15 +200,14 @@ test("Activity shows the scheduled reply as Supervisor's own turn", async () => 
 
 test("cancellation wins the race before a scheduled task reserves Supervisor", async () => {
   const f = await routineFixture();
-  const wake = { id: "wake", commandId: "pstdio.agents.command.wakes.dispatch", status: "running" } as AutomationRun;
-  const other = { ...wake, id: "other", commandId: "pstdio.agents.command.routines.dispatch" };
-  f.ctx.automation.get = async (id) => (id === wake.id ? wake : other);
-  const cancelled: string[] = [];
-  f.ctx.automation.cancel = async (id) => {
-    cancelled.push(id);
-    return { ...wake, status: "cancelled" };
+  f.ctx.automation.enqueue = async () => ({ id: "queued", status: "queued" }) as AutomationRun;
+  const input = {
+    agentId: f.agent.id,
+    key: "wake",
+    at: "2026-01-01T10:15:00Z",
+    prompt: "Check the workplan and ask about the next decision.",
   };
-  await expect(cancelScheduledWake.run(f.ctx, { runId: other.id })).rejects.toThrow("Scheduled wake not found");
+  const { wakeId } = await scheduleWake.run(f.ctx, input);
 
   const held = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -221,21 +219,18 @@ test("cancellation wins the race before a scheduled task reserves Supervisor", a
     }
     return commit(group);
   };
-  const pending = dispatch(f.ctx, {
-    agentId: f.agent.id,
-    key: "wake",
-    profileGeneration: profileGeneration(f.agent),
-    at: "2026-01-01T10:15:00Z",
-    prompt: "Check the workplan and ask about the next decision.",
-  });
+  const pending = dispatch(f.ctx, { ...input, profileGeneration: profileGeneration(f.agent) });
   await held.promise;
   try {
-    expect(await cancelScheduledWake.run(f.ctx, { runId: wake.id })).toMatchObject({ status: "cancelled" });
+    expect(await cancelScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "cancelled" });
   } finally {
     release.resolve();
   }
   await expect(pending).rejects.toThrow();
-  expect(cancelled).toEqual([wake.id]);
+  await expect(scheduleWake.run(f.ctx, { ...input, attempt: 2 })).rejects.toThrow("wake was cancelled");
+  await expect(
+    dispatch(f.ctx, { ...input, profileGeneration: profileGeneration(f.agent) }, "attempt-2"),
+  ).rejects.toThrow("task key was erased");
   expect(f.inputs).toHaveLength(0);
 
   const manual = await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "manual", prompt: "Check progress." });

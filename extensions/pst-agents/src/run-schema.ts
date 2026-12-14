@@ -79,7 +79,7 @@ export function checkRepeatedWake(run: AgentRun, promptHash: string, { threadId,
 export type RunTrigger =
   | { kind: "manual" | "learning" }
   | { kind: "routine"; routineId: string; routineRevision: string }
-  | { kind: "scheduled"; profileGeneration: string; jobId: string };
+  | { kind: "scheduled"; profileGeneration: string };
 
 export function createRunIntent(
   projectId: string,
