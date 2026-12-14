@@ -80,13 +80,13 @@ function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissi
 }
 
 // A cold or unavailable provider must not block other rows on the page.
-async function activityConversation(ctx: ExtensionContextBase, sessionId: string) {
+async function activityConversation(ctx: ExtensionContextBase, sessionId: string, timeoutMs: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       ctx.sessions.getConversation(sessionId),
       new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), 1500);
+        timer = setTimeout(() => resolve(null), timeoutMs);
       }),
     ]);
   } catch {
@@ -98,9 +98,13 @@ async function activityConversation(ctx: ExtensionContextBase, sessionId: string
 
 export async function confirmedReply(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
   if (receipt.status !== "completed" || receipt.exitCause !== "completed") return null;
-  const conversation = await activityConversation(ctx, receipt.sessionId);
+  // The scheduled worker can wait for cold harness history without holding the Activity page.
+  const conversation = await activityConversation(ctx, receipt.sessionId, 15_000);
   return conversation ? conversationAnswer(conversation, receipt, reportBytes) : undefined;
 }
+
+const activityLimits = (routine: boolean) =>
+  routine ? { timeoutMs: 4000, bytes: reportBytes } : { timeoutMs: 1500, bytes: 4096 };
 
 export function readActivityAnswers(ctx: ExtensionContextBase) {
   // History flattens text across tool calls. Only the structured conversation
@@ -110,12 +114,11 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
     if (typeof ctx.sessions.getConversation === "function") {
       const { sessionId } = receipt;
-      const pending = conversations.get(sessionId) ?? activityConversation(ctx, sessionId);
+      const limits = activityLimits(routine);
+      const pending = conversations.get(sessionId) ?? activityConversation(ctx, sessionId, limits.timeoutMs);
       conversations.set(sessionId, pending);
       const conversation = await pending;
-      const answer = conversation
-        ? conversationAnswer(conversation, receipt, routine ? reportBytes : undefined)
-        : undefined;
+      const answer = conversation ? conversationAnswer(conversation, receipt, limits.bytes) : undefined;
       if (answer !== undefined) return answer;
     }
     // Flattened history can mix progress with a private routing field.

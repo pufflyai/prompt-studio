@@ -539,6 +539,13 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
       { id: "answer", role: "assistant", parts: [{ type: "text", text: JSON.stringify({ activity, channel }) }] },
     ],
   });
+  if (choice === "short") {
+    const read = ctx.sessions.getConversation;
+    ctx.sessions.getConversation = async (id) => {
+      await Bun.sleep(1650);
+      return read(id);
+    };
+  }
   const { items } = await activityList.run(ctx, { agentId: agent.id });
   expect(items[0]).toMatchObject({
     isRoutine: true,
