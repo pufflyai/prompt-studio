@@ -32,9 +32,19 @@ const reconcile = launch.extend({
     .object({
       id: z.string(),
       namespace: z.string(),
+      poolRuntimeId: z.string().min(1).optional(),
       terminationEvidence: z
         .object({
-          job: z.object({ metadata: z.object({ uid: z.string().min(1), name: z.string() }) }).optional(),
+          job: z
+            .object({
+              metadata: z.object({
+                uid: z.string().min(1),
+                name: z.string().min(1).optional(),
+                namespace: z.string().min(1).optional(),
+                labels: z.record(z.string(), z.string()).optional(),
+              }),
+            })
+            .optional(),
           neverAdmitted: z.object({ inputUid: z.string().min(1) }).optional(),
         })
         .optional(),
@@ -84,7 +94,17 @@ function hasTerminationProof(request: z.infer<typeof reconcile>, namespace: stri
   if (!provider_ref) return launch_attempts === 0;
   if (provider_kind !== "kubernetes" || provider_ref.namespace !== namespace) return false;
   const evidence = provider_ref.terminationEvidence;
-  return Boolean(evidence?.neverAdmitted) || evidence?.job?.metadata.name === provider_ref.id;
+  if (evidence?.neverAdmitted) return true;
+  const job = evidence?.job?.metadata;
+  if (!job) return false;
+  if (job.name !== undefined) return job.name === provider_ref.id;
+  // PocketCoder can retain a reduced Job receipt after deleting the Job.
+  return (
+    job.namespace === namespace &&
+    (job.labels?.["pocketcoder.workspace"] === request.workspace_id ||
+      (provider_ref.poolRuntimeId !== undefined &&
+        job.labels?.["pocketcoder.pool-runtime"] === provider_ref.poolRuntimeId))
+  );
 }
 
 export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
