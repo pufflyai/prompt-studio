@@ -6,10 +6,15 @@ variable "release" {
     values          = list(string)
     source_revision = optional(string)
     workspace_jobs = optional(object({
-      principal      = string
-      storage_secret = string
-      preview_origin = string
-      projects       = list(object({ profile = string, image = string, reservation_cents = number, reservation_minutes = number }))
+      principal           = string
+      storage_secret      = string
+      preview_origin      = string
+      image               = string
+      max_cpu             = number
+      max_memory_gib      = number
+      max_disk_gib        = number
+      reservation_minutes = number
+      reservation_cents   = number
     }))
   })
   description = "Install the Prompt Studio application after supplying cluster credentials and runtime Secrets."

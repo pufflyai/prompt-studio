@@ -90,8 +90,8 @@ requested preview, and current authorization lifetime.
 ## Enable workspace creation
 
 Configure [project tests and previews](../terraform/README.md#project-tests-and-previews)
-in the Terraform release. Terraform renders the templates, permissions, admission
-reservations and gateway catalog. Keep the existing wildcard view ingress and
+in the Terraform release. Terraform supplies runtime limits, permissions and
+admission reservations. Users manage their project templates. Keep the existing wildcard view ingress and
 supply the transfer Secret in the application namespace.
 
 Workspace creation starts disabled. Provision a separate workspace namespace,

@@ -40,11 +40,10 @@ For a fork or a separate hosting repository, pin the Terraform module source and
 ## Project tests and previews
 
 Enabling `workspaces.allowLaunch` requires `release.workspace_jobs` in both examples.
-This registers ordinary workspaces with the existing controller. The project
-supplies commands, resources, template names and a preview port in
-[`.pstdio/cloud.json`](../../.pstdio/cloud.json). The deployment controls which
-profiles, image digests, storage and reservations it approves. Changing a command
-in a branch needs no Terraform update. Changing the port or resources does.
+The deployment sets the runtime, resource limits, storage, preview origin
+and admission budget for the shared controller. Users manage their own
+[project templates](../workspace/README.md). Adding a project or changing
+its commands, resources or preview port requires no deployment changes.
 
 Build [the job image](../workspace/Dockerfile) from the repository root with
 `docker build --platform linux/amd64 -f infra/workspace/Dockerfile -t "$IMAGE" .`
@@ -56,22 +55,21 @@ Inside either example's `release` object, supply this block with deployment valu
 
 ```hcl
 workspace_jobs = {
-  principal      = "workspaces-gateway"
-  storage_secret = "workspace-transfers"
-  preview_origin = "https://views.example.org"
-  projects = [{
-    profile_file        = "/checkout/.pstdio/cloud.json"
-    image               = "registry.example.org/workspace@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    reservation_minutes = 145
-    reservation_cents   = 100
-  }]
+  principal           = "workspaces-gateway"
+  storage_secret      = "workspace-transfers"
+  preview_origin      = "https://views.example.org"
+  image               = "registry.example.org/workspace@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  max_cpu             = 4
+  max_memory_gib      = 8
+  max_disk_gib        = 32
+  reservation_minutes = 145
+  reservation_cents   = 100
 }
 ```
 
-- Ensure one worker has enough allocatable CPU, memory and disk for the largest job. For Prompt Studio, allow more than 4 vCPU, 8 GiB of RAM and 33 GiB of ephemeral storage per worker. On DigitalOcean, choose a larger regional worker slug with `platform.workspace_node_size` and review the pool cost and replacement plan before applying.
-- Use `pocketcoder.templates.files` for existing templates. An external template ConfigMap would hide the generated files.
-- Replace the example digest and price. Budget for the entire workspace lifetime, including startup and cleanup. Direct module callers use `profile = file("/checkout/.pstdio/cloud.json")`.
-- Supply an existing gateway principal and `workspace-admission` sidecar in the values files. Terraform adds both templates to the gateway and their costs to the admission policy. It keeps existing workspace templates and uses the gateway image for admission.
+- Size workers for the limits above plus system overhead and an extra GiB of ephemeral storage per workspace. On DigitalOcean, choose a suitable regional worker slug with `platform.workspace_node_size` and review cost and replacement before applying.
+- Replace the example digest and price. Budget for the largest allowed job over its entire lifetime, including startup and cleanup.
+- Supply an existing gateway principal and `workspace-admission` sidecar in the values files. Terraform grants the gateway permission to publish validated runtime versions and reserves their costs under the internal `workspace-job` family. Existing templates and external ConfigMaps stay in place. The admission sidecar uses the gateway image.
 - Configure wildcard DNS, TLS and routing for the controller's public views. The origin must match `POCKETCODER_PUBLIC_VIEWS.origin`. Each preview uses its own hostname. Only the authenticated gateway issues links.
 - Provision a dedicated private S3-compatible bucket with short retention for `runs/`. Allow read, write and existence checks under that prefix. Ensure the worker and client can reach its HTTPS endpoint. Supply a Kubernetes Secret with a `storage.json` key containing `endpoint`, `region`, `bucket`, `accessKeyId` and `secretAccessKey`. Keep credentials out of Terraform, project files and workspace images.
-- Review a saved plan with launches closed first. Verify admission and the wildcard route before enabling launches. Follow the [smoke test](../workspace/README.md) for each registered project.
+- Review a saved plan with launches closed first. Verify admission and the wildcard route before enabling launches. Follow the [smoke test](../workspace/README.md) with a project of your choice.

@@ -127,5 +127,16 @@ export function createWorkspaceController(options: ControllerOptions, request = 
     };
     return use(request, expires);
   };
-  return { withCredential };
+  // The account credential has no template write scope. The controller accepts
+  // repeat publication only when the immutable manifest is identical.
+  async function publishRuntime(manifest: { metadata: { name: string }; spec: { version: string } }) {
+    const response = await manage("POST", "/v1/templates", { manifest });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return false;
+    }
+    const item = await response.json();
+    return item.name === manifest.metadata.name && item.version === manifest.spec.version && item.status === "active";
+  }
+  return { withCredential, publishRuntime };
 }

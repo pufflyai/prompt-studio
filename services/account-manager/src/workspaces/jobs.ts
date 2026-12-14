@@ -1,15 +1,13 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-const template = z.strictObject({
-  name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
-  version: z.string().min(1).max(128),
-});
+import { jobPolicy, projectTemplate, runtimeManifest } from "./job-template";
+
 const kind = z.enum(["tests", "preview"]);
 const job = z.strictObject({
   runId: z.uuid(),
   projectId: z.string().min(1).max(128),
-  template,
+  template: projectTemplate,
   kind,
   command: z.string().trim().min(1).max(4096),
   timeoutSeconds: z.int().min(1).max(5400),
@@ -18,7 +16,7 @@ const job = z.strictObject({
 });
 const transfer = z.strictObject({ runId: z.uuid(), object: z.enum(["source", "result", "log"]) });
 const config = z.strictObject({
-  templates: z.array(template.extend({ kind })).min(2),
+  policy: jobPolicy,
   endpoint: z.url({ protocol: /^https$/ }),
   bucket: z.string().min(1),
   region: z.string().min(1),
@@ -27,12 +25,12 @@ const config = z.strictObject({
 });
 
 export function workspaceJobs(input: unknown) {
-  const { templates, ...options } = config.parse(input);
+  const { policy, ...options } = config.parse(input);
   const store = new Bun.S3Client(options);
   const path = (owner: string, runId: string, object: string) =>
     `runs/${createHash("sha256").update(owner).digest("hex")}/${runId}/${object}`;
   return {
-    templates,
+    policy,
     previewReady: (owner: string, runId: string) => store.exists(path(owner, runId, "ready")),
     sign(
       owner: string,
@@ -57,12 +55,18 @@ export async function jobRequest(
   owner: string,
   ready: () => Promise<boolean>,
   preview: boolean,
+  publish: (manifest: NonNullable<ReturnType<typeof runtimeManifest>>) => Promise<boolean>,
 ) {
   const path = new URL(incoming.url).pathname;
   if (incoming.method === "GET" && path === "/v1/workspaces/jobs")
     return reply({
       available: await ready(),
-      templates: options.templates.filter((t) => preview || t.kind === "tests"),
+      preview,
+      limits: {
+        maxCpu: options.policy.maxCpu,
+        maxMemoryGiB: options.policy.maxMemoryGiB,
+        maxDiskGiB: options.policy.maxDiskGiB,
+      },
     });
   const body = await incoming.json().catch(() => null);
   if (path === "/v1/workspaces/transfers") {
@@ -75,9 +79,11 @@ export async function jobRequest(
   const parsed = job.safeParse(body);
   if (!parsed.success || incoming.headers.get("idempotency-key") !== parsed.data.runId) return invalid();
   const { runId, projectId, template, kind, command, revision, sha256, timeoutSeconds } = parsed.data;
-  if (!options.templates.some((t) => t.name === template.name && t.version === template.version && t.kind === kind))
-    return reply({ error: "Workspace template unavailable" }, 403);
+  if ((kind === "preview") !== (template.port !== undefined)) return invalid();
+  const manifest = runtimeManifest(options.policy, template);
+  if (!manifest) return reply({ error: "Requested resources exceed workspace limits" }, 400);
   if ((kind === "preview" && !preview) || !(await ready())) return unavailable();
+  if (!(await publish(manifest))) return unavailable();
   const purpose = kind === "preview" ? "pstdio-preview" : "remote-testing";
   // The controller erases launch input at readiness. Keep capabilities out of metadata and logs.
   const ttl = timeoutSeconds + 1800;
@@ -87,8 +93,14 @@ export async function jobRequest(
     headers: { "content-type": "application/json", "idempotency-key": runId },
     body: JSON.stringify({
       external_id: `${purpose}-${runId}`,
-      template,
-      metadata: { purpose, pstdio_cloud_workspaces_project_id: projectId, revision, source_sha256: sha256 },
+      template: { name: manifest.metadata.name, version: manifest.spec.version },
+      metadata: {
+        purpose,
+        project_template: template.name,
+        pstdio_cloud_workspaces_project_id: projectId,
+        revision,
+        source_sha256: sha256,
+      },
       launch_input: {
         runId,
         command,

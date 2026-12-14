@@ -34,16 +34,9 @@ resource "digitalocean_kubernetes_node_pool" "workspaces" {
 
   lifecycle {
     precondition {
-      condition = var.workspace_node_size != "s-2vcpu-4gb" || alltrue(flatten([
-        for p in try(var.release.workspace_jobs.projects, []) : [
-          for kind in ["tests", "preview"] : try(
-            tonumber(trimsuffix(jsondecode(p.profile)[kind].cpu, "m")) < (endswith(jsondecode(p.profile)[kind].cpu, "m") ? 2000 : 2) &&
-            parseint(regex("^[0-9]+", jsondecode(p.profile)[kind].memory), 10) < (endswith(jsondecode(p.profile)[kind].memory, "Gi") ? 4 : 4096),
-            false
-          )
-        ]
-      ]))
-      error_message = "The workspace profile cannot fit on a default DigitalOcean worker. Select a larger workspace_node_size with room for system overhead and review the reservation cost."
+      condition = var.workspace_node_size != "s-2vcpu-4gb" || try(
+      var.release.workspace_jobs.max_cpu < 2 && var.release.workspace_jobs.max_memory_gib < 4, true)
+      error_message = "The workspace resource ceiling cannot fit on a default DigitalOcean worker. Select a larger workspace_node_size with room for system overhead and review the reservation cost."
     }
   }
 

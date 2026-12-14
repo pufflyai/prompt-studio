@@ -15,10 +15,15 @@ variable "release" {
     values          = list(string)
     source_revision = optional(string)
     workspace_jobs = optional(object({
-      principal      = string
-      storage_secret = string
-      preview_origin = string
-      projects       = list(object({ profile = string, image = string, reservation_cents = number, reservation_minutes = number }))
+      principal           = string
+      storage_secret      = string
+      preview_origin      = string
+      image               = string
+      max_cpu             = number
+      max_memory_gib      = number
+      max_disk_gib        = number
+      reservation_minutes = number
+      reservation_cents   = number
     }))
   })
   description = "Pinned chart archive and the ordered, non-secret Helm values document contents."
@@ -41,32 +46,23 @@ resource "helm_release" "cloud" {
   lifecycle {
     precondition {
       condition = (!local.launch && local.settings == null) || (
-        length(local.jobs) > 0 && length(local.gateway) == 1 && length(local.admission) == 1 &&
+        length(local.gateway) == 1 && length(local.admission) == 1 &&
         can(regex("^[^ @]+@sha256:[0-9a-f]{64}$", local.gateway_image)) &&
         length(local.views) == 1 && try(local.views[0] == local.settings.preview_origin && trimspace(local.settings.storage_secret) != "", false)
       )
-      error_message = "Enabling workspace launches requires workspace_jobs with project test and preview templates, a matching gateway principal, a workspace-admission sidecar, pinned workspaces image, transfer storage and matching POCKETCODER_PUBLIC_VIEWS."
+      error_message = "Workspace launches need workspace_jobs with a matching gateway principal, admission sidecar, pinned workspaces image, transfer storage and matching POCKETCODER_PUBLIC_VIEWS."
     }
     precondition {
-      condition     = local.settings == null || local.external_templates == null || local.external_templates == ""
-      error_message = "Project jobs require chart-managed templates. Move external templates into pocketcoder.templates.files and remove pocketcoder.templates.configMap."
+      condition     = alltrue([for p in local.gateway : length(distinct(concat(p.templates, [local.job_family]))) <= 100])
+      error_message = "Reserve one of the gateway's 100 grants for workspace jobs."
     }
     precondition {
-      condition     = alltrue([for p in local.gateway : length(distinct(concat(p.templates, keys(local.jobs)))) <= 100])
-      error_message = "The workspace gateway can have at most 100 distinct template grants."
-    }
-    precondition {
-      condition = alltrue([for job in local.jobs :
-        can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", job.name)) && can(regex("^[^ @]+@sha256:[0-9a-f]{64}$", job.image)) &&
-        can(regex("^[0-9]+([.][0-9]+)?m?$", job.cpu)) && can(regex("^[1-9][0-9]*(Mi|Gi)$", job.memory)) &&
-        job.minutes == floor(job.minutes) && job.cents == floor(job.cents) &&
-        job.minutes >= 130 && job.minutes <= 1440 && job.cents >= 1 && job.cents <= 20000 &&
-        job.disk >= 1 && job.disk == floor(job.disk) &&
-        (job.kind != "preview" || (job.port >= 1024 && !contains([3284, 5900, 5901, 6080, 9222, 9229], job.port))) && job.port < 65536 && job.port == floor(job.port) &&
-        job.command == tostring(job.command) && length(trimspace(job.command)) > 0 && length(job.command) <= 4096 &&
-        !contains([for t in local.base_templates : try(t.metadata.name, "")], job.name) && !contains(keys(local.base_templates), "${job.name}.json")
-      ])
-      error_message = "Project jobs need distinct names, pinned images, valid commands, ports, storage and reservations covering launch, two hours and cleanup."
+      condition = local.settings == null ? true : (
+        can(regex("^[^ @]+@sha256:[0-9a-f]{64}$", local.settings.image)) &&
+        alltrue([for n in [local.settings.max_cpu, local.settings.max_memory_gib, local.settings.max_disk_gib, local.settings.reservation_minutes, local.settings.reservation_cents] : n >= 1 && n == floor(n)]) &&
+        local.settings.reservation_minutes >= 130 && local.settings.reservation_minutes <= 1440 && local.settings.reservation_cents <= 20000
+      )
+      error_message = "Provide a pinned workspace job image, positive resource ceilings and a reservation covering startup, two hours and cleanup."
     }
   }
   cleanup_on_fail = true

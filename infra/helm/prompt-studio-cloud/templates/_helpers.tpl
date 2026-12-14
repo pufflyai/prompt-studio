@@ -51,9 +51,9 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   value: {{ printf "http://pocketcoder-server-live:%v" .root.Values.pocketcoder.service.port | quote }}
 {{- with .root.Values.workspaces.jobs }}
 - name: WORKSPACES_JOBS
-  value: {{ .templates | toJson | quote }}
+  value: {{ .policy | toJson | quote }}
 - name: WORKSPACES_PREVIEW_VIEW_ORIGIN
-  value: {{ .previewOrigin | quote }}
+  value: {{ .policy.previewOrigin | quote }}
 - name: WORKSPACES_JOB_STORAGE
   valueFrom:
     secretKeyRef:

@@ -47,10 +47,10 @@ function configuredJobs() {
   try {
     return workspaceJobs({
       ...JSON.parse(config.WORKSPACES_JOB_STORAGE ?? ""),
-      templates: JSON.parse(config.WORKSPACES_JOBS),
+      policy: JSON.parse(config.WORKSPACES_JOBS),
     });
   } catch {
-    throw new Error("Invalid workspace job catalog or storage configuration");
+    throw new Error("Invalid workspace job policy or storage configuration");
   }
 }
 const server = Bun.serve({

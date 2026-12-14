@@ -2,6 +2,7 @@ import { identitySchema } from "pstdio-sync-contracts";
 import { z } from "zod";
 import { readBearer } from "../device-http";
 import { type ControllerOptions, createWorkspaceController } from "./controller";
+import { jobFamily } from "./job-template";
 import { jobRequest, type WorkspaceJobs } from "./jobs";
 import { openWorkspacePreview, type WorkspacePreviewOrigins } from "./preview";
 
@@ -106,7 +107,7 @@ async function forwardResponse(upstream: Response) {
 }
 
 export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request = fetch) {
-  const names = new Set(options.jobs?.templates.map((t) => t.name));
+  const names = new Set(options.jobs ? [jobFamily] : []);
   const controller = createWorkspaceController(
     { ...options.controller, templates: [...new Set([...options.controller.templates, ...names])] },
     request,
@@ -145,9 +146,24 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
       return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
     if (target.kind === "preview" && !options.preview)
       return reply(503, { error: "Cloud preview service unavailable" });
+    const stillAuthorized = async () => {
+      const current = await authorize(grant, signal);
+      return (
+        current?.accountId === identity.accountId &&
+        current.deviceId === identity.deviceId &&
+        Date.parse(current.expiresAt) > Date.now()
+      );
+    };
     const prepared =
       target.kind === "job"
-        ? await jobRequest(options.jobs!, incoming, identity.accountId, () => admissionReady(signal), !!options.preview)
+        ? await jobRequest(
+            options.jobs!,
+            incoming,
+            identity.accountId,
+            () => admissionReady(signal),
+            !!options.preview,
+            async (manifest) => (await stillAuthorized()) && controller.publishRuntime(manifest),
+          )
         : await prepareRequest(
             incoming,
             target,
@@ -158,17 +174,8 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
       return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
 
     return controller.withCredential(identity.accountId, async (request, credentialExpires) => {
-      const checkedRequest = async (path: string, init?: RequestInit) => {
-        const current = await authorize(grant, signal);
-        if (
-          !current ||
-          current.accountId !== identity.accountId ||
-          current.deviceId !== identity.deviceId ||
-          Date.parse(current.expiresAt) <= Date.now()
-        )
-          return reply(401, { error: "Cloud sign-in required" });
-        return request(path, init);
-      };
+      const checkedRequest = async (path: string, init?: RequestInit) =>
+        (await stillAuthorized()) ? request(path, init) : reply(401, { error: "Cloud sign-in required" });
       if (target.kind === "preview") {
         return forwardResponse(
           await openWorkspacePreview({

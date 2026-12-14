@@ -14,15 +14,15 @@ variables {
     chart     = "fixture"
     values    = []
     workspace_jobs = {
-      principal      = "gateway"
-      preview_origin = "https://views.example.test"
-      storage_secret = "storage"
-      projects = [{
-        profile             = jsonencode({ tests = { cpu = "4", memory = "8Gi" }, preview = { cpu = "500m", memory = "512Mi" } })
-        image               = "fixture"
-        reservation_minutes = 145
-        reservation_cents   = 100
-      }]
+      principal           = "gateway"
+      preview_origin      = "https://views.example.test"
+      storage_secret      = "storage"
+      image               = "fixture"
+      max_cpu             = 4
+      max_memory_gib      = 8
+      max_disk_gib        = 32
+      reservation_minutes = 145
+      reservation_cents   = 100
     }
   }
 }

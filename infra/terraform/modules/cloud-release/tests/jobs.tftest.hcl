@@ -9,39 +9,38 @@ variables {
       pocketcoder = {
         extraEnv   = [{ name = "POCKETCODER_PUBLIC_VIEWS", value = jsonencode({ origin = "https://views.example.test" }) }]
         templates  = { files = { "dev.json" = { metadata = { name = "dev" } } } }
-        principals = { config = { principals = [{ name = "gateway", templates = ["dev"] }, { name = "other", templates = ["dev"] }] } }
+        principals = { config = { principals = [{ name = "gateway", templates = ["dev"], scopes = ["templates:read"] }, { name = "other", templates = ["dev"], scopes = ["templates:read"] }] } }
         sidecars   = [{ name = "workspace-admission", env = [{ name = "TOKEN", valueFrom = { secretKeyRef = { name = "token", key = "key" } } }] }]
       }
     })]
     workspace_jobs = {
-      preview_origin = "https://views.example.test"
-      storage_secret = "artifacts"
-      principal      = "gateway"
-      projects = [{
-        image               = "registry.invalid/tools@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        reservation_cents   = 25
-        reservation_minutes = 145
-        profile = jsonencode({
-          tests   = { name = "docs-check", command = "make test", cpu = "1", memory = "1Gi", diskGiB = 2 }
-          preview = { name = "docs-site", command = "make serve", port = 4123, cpu = "1", memory = "1Gi", diskGiB = 2 }
-        })
-      }]
+      preview_origin      = "https://views.example.test"
+      storage_secret      = "artifacts"
+      principal           = "gateway"
+      image               = "registry.invalid/tools@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      max_cpu             = 4
+      max_memory_gib      = 8
+      max_disk_gib        = 32
+      reservation_minutes = 145
+      reservation_cents   = 25
     }
   }
 }
-run "publish_both_workspaces" {
+
+run "infrastructure_without_project_templates" {
   command = plan
   assert {
     condition = (
-      yamldecode(helm_release.cloud.values[1]).pocketcoder.templates.files["docs-site.json"].spec.previews.web.port == 4123 &&
-      length(yamldecode(helm_release.cloud.values[1]).pocketcoder.templates.files["docs-check.json"].spec.previews) == 0 &&
-      length(yamldecode(helm_release.cloud.values[1]).pocketcoder.principals.config.principals[0].templates) == 3 &&
+      !can(yamldecode(helm_release.cloud.values[1]).pocketcoder.templates) &&
+      !can(yamldecode(helm_release.cloud.values[1]).workspaces.jobs.templates) &&
+      yamldecode(helm_release.cloud.values[1]).workspaces.jobs.policy.maxCpu == 4 &&
+      contains(yamldecode(helm_release.cloud.values[1]).pocketcoder.principals.config.principals[0].scopes, "templates:write") &&
+      !contains(yamldecode(helm_release.cloud.values[1]).pocketcoder.principals.config.principals[1].scopes, "templates:write") &&
       length(yamldecode(helm_release.cloud.values[1]).pocketcoder.principals.config.principals[1].templates) == 1 &&
-      length(yamldecode(helm_release.cloud.values[1]).workspaces.jobs.templates) == 2 &&
       yamldecode(helm_release.cloud.values[1]).pocketcoder.sidecars[0].image == yamldecode(var.release.values[0]).workspaces.image &&
-      jsondecode(yamldecode(helm_release.cloud.values[1]).pocketcoder.sidecars[0].env[1].value)["docs-check"].cents == 25
+      jsondecode(yamldecode(helm_release.cloud.values[1]).pocketcoder.sidecars[0].env[1].value)["workspace-job"].cents == 25
     )
-    error_message = "A project must register both templates with the same controller, gateway and admission policy."
+    error_message = "Only infrastructure limits and gateway permissions belong in the release."
   }
 }
 run "reject_incomplete_live_release" {
@@ -51,25 +50,16 @@ run "reject_incomplete_live_release" {
   }
   expect_failures = [helm_release.cloud]
 }
-run "reject_external_templates" {
+run "existing_external_templates_are_untouched" {
   command = plan
   variables {
-    release = merge(var.release, {
-      values = concat(var.release.values, [jsonencode({ pocketcoder = { templates = { configMap = "external" } } })])
-    })
+    release = merge(var.release, { values = concat(var.release.values, [jsonencode({ pocketcoder = { templates = { configMap = "external" } } })]) })
   }
-  expect_failures = [helm_release.cloud]
 }
-run "reject_bad_manifest" {
+run "reject_unpinned_job_image" {
   command = plan
   variables {
-    release = merge(var.release, {
-      workspace_jobs = merge(var.release.workspace_jobs, {
-        projects = [merge(var.release.workspace_jobs.projects[0], {
-          profile = replace(var.release.workspace_jobs.projects[0].profile, "docs-site", "docs-")
-        })]
-      })
-    })
+    release = merge(var.release, { workspace_jobs = merge(var.release.workspace_jobs, { image = "tools:latest" }) })
   }
   expect_failures = [helm_release.cloud]
 }
@@ -78,7 +68,7 @@ run "reject_too_many_grants" {
   variables {
     release = merge(var.release, {
       values = concat(var.release.values, [jsonencode({
-        pocketcoder = { principals = { config = { principals = [{ name = "gateway", templates = [for i in range(99) : "existing-${i}"] }] } } }
+        pocketcoder = { principals = { config = { principals = [{ name = "gateway", scopes = ["templates:read"], templates = [for i in range(100) : "existing-${i}"] }] } } }
       })])
     })
   }

@@ -26,7 +26,7 @@ function principalResponse(url: URL, init: RequestInit | undefined, onKey: () =>
     const body = JSON.parse(String(init.body));
     expect(body.scopes).not.toContain("admin");
     expect(body.scopes).not.toContain("templates:write");
-    expect(body.templates).toEqual(["web-preview"]);
+    expect(body.templates).toContain("web-preview");
     return Response.json({ id: principalId, name: body.name, templates: body.templates }, { status: 201 });
   }
   if (url.pathname === `/v1/principals/${principalId}/keys`) {
@@ -63,6 +63,14 @@ function fixture(
       if (revokeOnKey) revoked = true;
     });
     if (managed) return managed;
+    if (url.pathname === "/v1/templates" && init?.method === "POST") {
+      expect(token).toBe("Bearer fixture-operator-key");
+      const { manifest } = JSON.parse(String(init.body));
+      return Response.json(
+        { name: manifest.metadata.name, version: manifest.spec.version, status: "active" },
+        { status: 201 },
+      );
+    }
     expect(token).toBe("Bearer scoped-controller-key");
     return workspaceResponse(url, previewOrigin);
   }) as typeof fetch;
@@ -204,7 +212,13 @@ test("refuses a stop when the device is revoked while the controller prepares it
 
 const jobs = {
   previewReady: async () => true,
-  templates: [{ name: "web-preview", version: "1.0.0", kind: "preview" as const }],
+  policy: {
+    image: `registry.example/tools@sha256:${"a".repeat(64)}`,
+    maxCpu: 4,
+    maxMemoryGiB: 8,
+    maxDiskGiB: 32,
+    previewOrigin: "https://views.fixture.net",
+  },
   sign: (owner: string, runId: string, object: string, method: string) =>
     `https://store.example/${owner}/${runId}/${object}?method=${method}`,
 };
@@ -215,7 +229,7 @@ const job = {
   timeoutSeconds: 120,
   revision: "a".repeat(40),
   sha256: "b".repeat(64),
-  template: { name: "web-preview", version: "1.0.0" },
+  template: { name: "docs-site", cpu: "1", memory: "1Gi", diskGiB: 3, port: 3000 },
   kind: "preview",
 };
 const launch = (body: unknown) => ({
@@ -234,6 +248,14 @@ test("project jobs create ordinary account workspaces with scoped source and res
     pstdio_cloud_workspaces_project_id: "one",
     revision: job.revision,
   });
+  const published = JSON.parse(calls.find((c) => c.url.endsWith("/v1/templates"))!.body!).manifest;
+  expect(published.spec.previews.web.port).toBe(3000);
+  expect(published.spec.resources.cpu).toBe("1");
+  expect(published.spec.image).toBe(jobs.policy.image);
+  expect(JSON.stringify(published)).not.toContain("docs-site");
+  expect(JSON.stringify(published)).not.toContain(job.command);
+  expect(payload.template).toEqual({ name: "workspace-job", version: published.spec.version });
+  expect(payload.metadata.project_template).toBe("docs-site");
   expect(payload.launch_input.ready.url).toEndWith("/ready?method=PUT");
   expect(payload.launch_input.command).toBe(job.command);
   expect(payload.launch_input.source.url).toContain(`/fixture-account/${job.runId}/source?method=GET`);
@@ -242,14 +264,22 @@ test("project jobs create ordinary account workspaces with scoped source and res
   expect(JSON.stringify(payload.metadata)).not.toContain("https://");
   expect((await call(`/v1/workspaces/${workspaceId}/previews/web`, launch({}))).status).toBe(200);
 });
-test("jobs respect admission, active pins, project purpose and device revocation", async () => {
+test("jobs respect admission, deployment limits, project purpose and device revocation", async () => {
   const path = "/v1/workspaces/jobs";
   const { call } = fixture("views.fixture.net", true, "ok", false, jobs);
   for (const body of [
     { ...job, kind: "tests" },
-    { ...job, template: { ...job.template, version: "2.0.0" } },
+    ...[
+      { image: "other" },
+      { port: 9222 },
+      { cpu: "4001m" },
+      { memory: "8193Mi" },
+      { diskGiB: 33 },
+      { cpu: "0" },
+      { memory: "1GB" },
+    ].map((value) => ({ ...job, template: { ...job.template, ...value } })),
   ])
-    expect((await call(path, launch(body))).status).toBe(403);
+    expect((await call(path, launch(body))).status).toBe(400);
   expect((await call(path, launch({ ...job, source: { url: "https://other.invalid" } }))).status).toBe(400);
   expect((await fixture("views.fixture.net", false, "ok", false, jobs).call(path, launch(job))).status).toBe(503);
   expect((await fixture("views.fixture.net", true, "ok", true, jobs).call(path, launch(job))).status).toBe(401);
@@ -272,7 +302,7 @@ import { workspaceJobs } from "./jobs";
 
 test("the storage signer isolates accounts and signs only the requested object", () => {
   const signer = workspaceJobs({
-    templates: [...jobs.templates, { name: "checks", kind: "tests", version: "1" }],
+    policy: jobs.policy,
     endpoint: "https://objects.example.test",
     region: "us-east-1",
     bucket: "workspaces",
@@ -285,4 +315,30 @@ test("the storage signer isolates accounts and signs only the requested object",
   expect(source.searchParams.get("X-Amz-Expires")).toBe("600");
   expect(source.pathname).not.toContain("account-one");
   expect(new URL(signer.sign("account-two", job.runId, "source", "PUT", 600)).pathname).not.toBe(source.pathname);
+});
+
+test("two unrelated projects supply their own templates without changing the deployment", async () => {
+  const { call, calls } = fixture("views.fixture.net", true, "ok", false, jobs);
+  const status = await call("/v1/workspaces/jobs", { headers: { authorization: "Bearer workspace-grant" } });
+  expect(await status.json()).toEqual({
+    available: true,
+    preview: true,
+    limits: { maxCpu: 4, maxMemoryGiB: 8, maxDiskGiB: 32 },
+  });
+  for (const name of ["docs-build", "calculator-ci"]) {
+    const runId = crypto.randomUUID();
+    const request = launch({
+      ...job,
+      runId,
+      kind: "tests",
+      projectId: name,
+      template: { name, cpu: "500m", memory: "512Mi", diskGiB: 2 },
+    });
+    request.headers["idempotency-key"] = runId;
+    expect((await call("/v1/workspaces/jobs", request)).status).toBe(200);
+  }
+  const launches = calls.filter((c) => c.url.endsWith("/v1/workspaces")).map((c) => JSON.parse(c.body!));
+  expect(launches[0].template).toEqual(launches[1].template);
+  expect(launches.map((c) => c.metadata.project_template)).toEqual(["docs-build", "calculator-ci"]);
+  expect(calls.filter((c) => c.url.endsWith("/v1/templates")).every((c) => !c.body?.includes("docs-build"))).toBe(true);
 });
