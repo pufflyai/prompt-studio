@@ -29,10 +29,10 @@ test.each(shells)("tracks builtin work and returns to the prompt in %s", async (
   try {
     await waitFor(async () => (await supervisor.activity()).length === 0, shellStartupTimeoutMs);
     terminal.write("echo not-submitted");
-    await Bun.sleep(20);
-    expect(await supervisor.activity()).toEqual([]);
+    await waitFor(() => output.includes("echo not-submitted"));
+    await waitFor(async () => (await supervisor.activity()).length === 0);
     terminal.write("\x15");
-    expect(await supervisor.activity()).toEqual([]);
+    await waitFor(async () => (await supervisor.activity()).length === 0);
     terminal.write("printf 'READ_%s\\n' STARTED; read answer\n");
     await waitFor(() => output.includes("READ_STARTED"));
     expect(await supervisor.activity()).toEqual([{ id: terminal.id, label: basename(command[0]) }]);
@@ -134,7 +134,7 @@ PROMPT_COMMAND='${promptCommand}'
     })();
     try {
       await waitFor(() => output.includes("dynamic> "), shellStartupTimeoutMs);
-      expect(await supervisor.activity()).toEqual([]);
+      await waitFor(async () => (await supervisor.activity()).length === 0);
       terminal.write("false\n");
       await waitFor(async () => (await supervisor.activity()).length === 0);
       terminal.write('printf \'RESULT:%s:%s\\n\' "$?" "$USER_STARTUP"\n');

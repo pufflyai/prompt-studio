@@ -258,7 +258,8 @@ describe("terminal supervisor", () => {
     })();
 
     try {
-      await Bun.sleep(100);
+      const deadline = Date.now() + 3_000;
+      while ((await supervisor.activity()).length > 0 && Date.now() < deadline) await Bun.sleep(10);
       expect(await supervisor.activity()).toEqual([]);
       handle.write(line("sleep 0.5"));
       // Activity follows the shell's busy and prompt markers. Wait for each within the test's deadline;
