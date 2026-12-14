@@ -139,6 +139,7 @@
   "channels.confirmRevoke": "Révoquer l’accès de Supervisor à ce canal ? Les autres canaux conserveront leurs accès.",
   "channels.allow": "Autoriser",
   "channels.revoke": "Révoquer",
+  "channels.supervisorId": "Identifiant de Supervisor",
   "channels.description": "Choisissez les canaux pouvant utiliser Supervisor. Connectez Slack dans Paramètres → Canaux. Pour les messages entrants et les liaisons, lancez « Ouvrir les outils Slack » depuis la palette de commandes.",
   "channels.dirty": "Enregistrez ou réinitialisez les instructions avant d’accorder un accès.",
   "channels.setup": "Configuration requise",

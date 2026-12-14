@@ -265,7 +265,17 @@ test("Activity shows each turn's final reply when the host has no saved-history 
       session,
       messages: [
         { id: "progress", role: "assistant", parts: [{ type: "text", text: "Working" }] },
-        { id: "answer", role: "assistant", createdAt: 123, parts: [{ type: "text", text: "First result" }] },
+        {
+          id: "answer",
+          role: "assistant",
+          createdAt: 123,
+          parts: [
+            { type: "text", text: "Working".repeat(900) },
+            { type: "tool", tool: "sample" },
+            { type: "reasoning", text: "Private" },
+            { type: "text", text: "First result" },
+          ],
+        },
         { id: "reasoning", role: "assistant", parts: [{ type: "reasoning", text: "Private" }] },
         { id: "follow-up", role: "assistant", parts: [{ type: "text", text: "Second result" }] },
         { id: "other", role: "assistant", parts: [{ type: "text", text: "Unrelated reply" }] },

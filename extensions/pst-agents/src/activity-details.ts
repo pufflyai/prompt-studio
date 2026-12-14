@@ -38,7 +38,10 @@ function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissi
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
     if (message.role !== "assistant" || !ids.has(message.id)) continue;
+    let afterTool = message.parts.length;
+    while (afterTool > 0 && message.parts[afterTool - 1]?.type !== "tool") afterTool--;
     const text = message.parts
+      .slice(afterTool)
       .filter((part) => part.type === "text")
       .map((part) => part.text)
       .join("\n");

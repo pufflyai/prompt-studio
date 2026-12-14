@@ -44,9 +44,10 @@ export function ChannelDialog({ t, disabled, children }: DialogProps & { childre
 
 interface ChannelListProps extends DialogProps {
   data: ChannelData;
+  agentId: string;
   onSave(channel: ChannelRow, enabled: boolean, context: string): Promise<void>;
 }
-export function ChannelList({ t, dirty, data, onSave }: ChannelListProps) {
+export function ChannelList({ t, dirty, data, agentId, onSave }: ChannelListProps) {
   const [adding, setAdding] = useState(false);
   const [choice, setChoice] = useState<{ channel: ChannelRow; enabled: boolean; context: string }>();
   const [error, setError] = useState<string>();
@@ -123,6 +124,9 @@ export function ChannelList({ t, dirty, data, onSave }: ChannelListProps) {
           "channels.description",
           "Choose which channels can use Supervisor. Connect Slack in Settings → Channels. For incoming messages and bindings, run “Open Slack tools” from the command palette.",
         )}
+      </Text>
+      <Text textStyle="label/S/regular" overflowWrap="anywhere">
+        {t("channels.supervisorId", "Supervisor ID")} · {agentId}
       </Text>
       {dirty && (
         <Text color="fg.muted" textStyle="label/S/regular">
@@ -242,6 +246,7 @@ export function ConnectedChannels({ client, agentId, t, dirty }: ScreenProps & D
     <ChannelList
       t={t}
       dirty={dirty}
+      agentId={agentId}
       data={query.data}
       onSave={async (channel, enabled, expectedContext) => {
         const { appId, teamId, channelId, revision } = channel;

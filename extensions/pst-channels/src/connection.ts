@@ -205,6 +205,12 @@ const createConnection = defineCommand({
   },
 });
 
+export const changeSlackWorkspace = (value: Connection, teamId: string): Connection => {
+  if (value.teamId === teamId) return value;
+  const { inboundAppId: _previousApp, ...connection } = value;
+  return { ...connection, teamId };
+};
+
 const configureConnection = defineCommand({
   id: "connections-configure",
   title: l10n("connections.configure", "Change Slack workspace"),
@@ -218,7 +224,10 @@ const configureConnection = defineCommand({
     const { record, value } = await needConnection(ctx);
     await onAssignedDevice(ctx, value);
     if (value.desired || value.runId) throw new Error("Stop the Slack connection before changing the workspace.");
-    if (record.revision !== revision || !(await writeConnection(ctx.storage, record, { ...value, teamId }))) {
+    if (
+      record.revision !== revision ||
+      !(await writeConnection(ctx.storage, record, changeSlackWorkspace(value, teamId)))
+    ) {
       throw new Error("The connection changed. Reload it before editing.");
     }
     const saved = await needConnection(ctx);

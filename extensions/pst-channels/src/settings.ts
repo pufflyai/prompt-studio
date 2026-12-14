@@ -8,7 +8,7 @@ import {
   l10n,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
-import { newSlackConnection, onAssignedDevice, startConnection, stop } from "./connection";
+import { changeSlackWorkspace, newSlackConnection, onAssignedDevice, startConnection, stop } from "./connection";
 import { slackChannelId, slackTeamId, slackTokenVariable } from "./gateway-protocol";
 import { slackAppTokenVariable } from "./slack-ingress";
 import { channelsChanged, type Health, readConnection, readDestination } from "./store";
@@ -40,14 +40,14 @@ const checkIds = async (
   teamId: string,
   channelId: string,
 ) => {
-  const { value, destination } = saved;
+  const { value } = saved;
   if (value) await onAssignedDevice(ctx, value);
   if (value && value.teamId !== teamId && (value.desired || value.runId))
     throw new Error("Turn off Slack before changing the workspace.");
-  if (saved.channelId && !channelId)
+  if (saved.channelId && teamId !== saved.teamId && saved.channelId === channelId)
+    throw new Error("Choose a channel in the new workspace or clear the channel ID.");
+  if (saved.channelId && !channelId && teamId === saved.teamId)
     throw new Error("Enter a replacement channel ID to change the default destination.");
-  if (channelId && destination.value && !saved.channelId)
-    throw new Error("Use Open Slack tools to change the default destination to another workspace.");
 };
 
 const checkCredentialEdit = async (
@@ -70,7 +70,7 @@ const saveIds = async (
 ) => {
   const { record, value, destination } = saved;
   // Save both IDs together. Only a new audience invalidates grants for the default destination.
-  const connection = value ? { ...value, teamId } : await newSlackConnection(ctx, teamId);
+  const connection = value ? changeSlackWorkspace(value, teamId) : await newSlackConnection(ctx, teamId);
   // A group that creates a destination cannot use commitIfCurrent. Write the
   // root JSON pointer so a concurrent Start also conflicts with a workspace edit.
   const connectionEdit = { recordId: record.recordId, expectedRevision: record.revision, set: { "": connection } };

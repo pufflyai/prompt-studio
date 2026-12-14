@@ -113,6 +113,26 @@ test("Slack setup rejects an invalid channel before saving and accepts a workspa
   expect(runs).toEqual(["slack:1"]);
 });
 
+test("switching workspaces never reuses the previous app or default channel", async () => {
+  const { ctx, storage } = await setup({
+    ...baseConnection,
+    inboundAppId: "A123",
+    desired: false,
+    health: "stopped",
+    runId: null,
+  });
+  const form = channelSettings.body;
+  await form.onApply(ctx, { renderer, values: { ...(await form.query(ctx)).values, channelId: "C123" } });
+  const values = { ...(await form.query(ctx)).values, teamId: "T456" };
+  await expect(form.onApply(ctx, { renderer, values })).rejects.toThrow("channel");
+  await form.onApply(ctx, { renderer, values: { ...values, channelId: "" } });
+  expect((await readConnection(storage)).value?.inboundAppId).toBeUndefined();
+  expect((await form.query(ctx)).values).toMatchObject({ teamId: "T456", channelId: "" });
+  expect((await readDestination(storage, "default")).value?.teamId).toBe("T123");
+  await form.onApply(ctx, { renderer, values: { ...(await form.query(ctx)).values, channelId: "C456" } });
+  expect((await readDestination(storage, "default")).value).toMatchObject({ teamId: "T456", channelId: "C456" });
+});
+
 test("adding the first destination cannot move a concurrently started connection to another workspace", async () => {
   const { ctx, storage } = await setup({ ...baseConnection, desired: false, health: "stopped", runId: null });
   const form = channelSettings.body;
