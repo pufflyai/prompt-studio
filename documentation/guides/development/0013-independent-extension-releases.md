@@ -25,6 +25,27 @@ publishers can publish packs with the same public commands. See
 See the [public publishing and installation commands](../../references/cli/0011-extensions.md).
 The `pstdio` namespace uses those same commands and scoped credentials.
 
+## Check release status
+
+From a clean checkout of main with the pinned Bun version, run
+
+~~~bash
+bun run --cwd scripts release:status:extensions
+~~~
+
+This read-only command compares each eligible local package with PSX. It reads
+pending Changesets and checks registry metadata without downloading runtimes.
+Set `PSTDIO_EXTENSION_REGISTRY` to check a different registry.
+
+- **Version** means a Changeset is pending. The Next column shows the planned version.
+- **Publish** means the checkout version is missing from PSX.
+- **Review** flags a withdrawn version, a checkout behind PSX or a package that changed without a Changeset. Check the packed files before deciding whether to add a Changeset.
+- **Repair** means the archive matches but the preview, metadata or a runtime needs a backfill.
+- **Current** means the version, source digest and required registry entries match.
+
+Local edits to packaged files affect the comparison. Use the merged version commit
+for publishing, even if a later commit has the same version number.
+
 ## Release a fix
 
 Add a changeset for the changed extension and merge it. In a clean workspace
