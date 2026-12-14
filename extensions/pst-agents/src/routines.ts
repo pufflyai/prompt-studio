@@ -292,5 +292,6 @@ export async function reconcileRoutine(ctx: CommandContext, id: string, worker =
     });
   await saveRecords(ctx.storage, edits);
   if (start) await executeOccurrence(ctx, pending.occurrence.id);
+  await changed(ctx, updated.agentId).catch(() => undefined);
   return updated;
 }

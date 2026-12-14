@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { activityList, activityOpen, activitySubmit } from "./agent-ui";
+import { activityList, activityOpen, activitySubmit, routinesList } from "./agent-ui";
 import { runIndex } from "./indexes";
 import { applyMemory } from "./memory";
 import { routineFixture } from "./routine.test-fixture";
+import { routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, reconcileRoutine } from "./routines";
 import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
 
@@ -459,7 +460,7 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
   const messages = { short: "Please choose a release window.", multibyte: "朝".repeat(1500) };
   const channel = messages[choice as keyof typeof messages] ?? null;
   const { ctx, agent, receipts } = await routineFixture();
-  await ctx.storage.records.defineIndexes([runIndex]);
+  await ctx.storage.records.defineIndexes([runIndex, routineIndex]);
   const routine = await createRoutine(ctx, {
     agentId: agent.id,
     time: "09:00",
@@ -515,6 +516,15 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
   const stale = await activityList.run(ctx, { agentId: agent.id });
   expect(stale.items[0]?.answer).toBeNull();
   expect((await reconcileRoutine(worker, routine.id, true)).active).toBe(true);
+  const busy = async () =>
+    (await routinesList.run(ctx, { agentId: agent.id })).items.find((item) => item.id === routine.id)?.active;
+  expect(await busy()).toBe(true);
+  const custom = '{"failed":0}';
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [{ id: "answer", role: "assistant", parts: [{ type: "text", text: custom }] }],
+  });
+  expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(custom);
   for (const invalid of ["", "a".repeat(3001), 42]) {
     const text = JSON.stringify({ source: "routine", activity, channel: invalid });
     ctx.sessions.getConversation = async () => ({
@@ -541,5 +551,6 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
   expect(sent).toHaveLength(0);
   await reconcileRoutine(worker, routine.id, true);
   expect((await reconcileRoutine(worker, routine.id, true)).active).toBe(false);
+  expect(await busy()).toBe(false);
   expect(sent).toEqual(channel ? [expect.objectContaining({ message: channel, routineId: routine.id })] : []);
 });

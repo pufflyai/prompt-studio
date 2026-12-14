@@ -1,9 +1,4 @@
-import {
-  defineCommand,
-  type ExtensionContextBase,
-  params,
-  type SessionSubmissionReceipt,
-} from "@pstdio/sdk/extensions";
+import { defineCommand, params, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
 import {
   activityExcerpt,
@@ -37,7 +32,7 @@ import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
 import { routineReport } from "./routine-report";
-import { loadOccurrence, loadRoutine, readRoutinePrompt } from "./routine-store";
+import { loadRoutine, readRoutinePrompt } from "./routine-store";
 import { taskFiles } from "./run-schema";
 import { loadRun, openRunSession, refreshRun, runKind, wakeAgent } from "./runs";
 import { stateSetEnabled } from "./state-commands";
@@ -53,7 +48,7 @@ function visibleAnswer(answer: Answer, isRoutine: boolean) {
   const report = routineReport(answer);
   if (report) return { ...answer, ...activityExcerpt(report.activity) };
   // Keep plain replies from existing routines. Never expose a broken report or its private channel field.
-  if (/^\s*(?:`{3}(?:json)?\s*)?\{|"(?:activity|channel)"\s*:/i.test(answer.text)) return null;
+  if (/"(?:activity|channel)"\s*:/i.test(answer.text)) return null;
   return { ...answer, ...activityExcerpt(answer.text) };
 }
 
@@ -226,18 +221,6 @@ export const settingsRead = defineCommand({
   },
 });
 
-async function routineInProgress(ctx: ExtensionContextBase, occurrenceId: string | null) {
-  if (!occurrenceId) return false;
-  const saved = await loadOccurrence(ctx, occurrenceId);
-  if (!saved) return false;
-  const { status, runId } = saved.occurrence;
-  if (status !== "submitted") return status === "checking" || status === "ready";
-  const task = runId && (await loadRun(ctx.storage, runId));
-  if (!task) return false;
-  const { status: state } = await readTurnReceipt(ctx, task.run);
-  return !["completed", "failed", "cancelled", "stopped", "refused", "abandoned"].includes(state);
-}
-
 export const routinesList = defineCommand({
   id: "ui.routines.list",
   title: "Read routine prompts",
@@ -263,7 +246,8 @@ export const routinesList = defineCommand({
           time: routine.time,
           timezone: routine.timezone,
           enabled: routine.enabled,
-          active: await routineInProgress(ctx, routine.activeOccurrenceId),
+          // The worker still owns a completed request until it settles delivery.
+          active: Boolean(routine.activeOccurrenceId),
           revision: routine.revision,
           promptPreview: prompt.slice(0, 200),
         };
