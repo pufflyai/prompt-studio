@@ -5,6 +5,7 @@ import { deviceAutomationsOwnerId } from "./device-automations";
 import { createScheduleAdmission } from "./extension-schedule-admission";
 import { executeScheduledCommand, scheduleInputsCurrent } from "./extension-schedule-admission/execution";
 import { automationRunId, createAutomationRunJournal } from "./extension-schedule-admission/runs";
+import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
 import { type CronFactory, createFileWatermarkStore, createScheduler, type Job } from "./scheduler";
 
 const EXTENSION_SCHEDULE_TIMEOUT_MS = 15_000;
@@ -30,8 +31,20 @@ export const createExtensionScheduler = (input: Input) => {
   const projectGenerations = new Map<string, number>();
   const generationFor = (projectId: string) => `${globalGeneration}/${projectGenerations.get(projectId) ?? 0}`;
   const journalFor = (projectId: string) => createAutomationRunJournal(input.deps, projectId);
-  const projectJobs = async (projectId: string, seen: Set<string>) => {
-    const snapshot = await input.deps.extensionRuntimeCatalog.get(projectId);
+  // Refreshes are serialized. Detach just this reader on shutdown. The same
+  // catalog load can still be serving commands, hooks and the workbench.
+  let stopping = false;
+  let stopReading: (() => void) | undefined;
+  const readCatalog = async (projectId: string) => {
+    const stopped = Promise.withResolvers<null>();
+    stopReading = () => stopped.resolve(null);
+    try {
+      return await Promise.race([input.deps.extensionRuntimeCatalog.get(projectId), stopped.promise]);
+    } finally {
+      stopReading = undefined;
+    }
+  };
+  const projectJobs = async (projectId: string, seen: Set<string>, snapshot: ProjectExtensionRuntimeSnapshot) => {
     const admit = await createScheduleAdmission(input.deps, projectId, snapshot);
     const jobs: Job[] = [];
     for (const schedule of snapshot.runtime.schedules) {
@@ -71,8 +84,11 @@ export const createExtensionScheduler = (input: Input) => {
       const jobs: Job[] = [];
       const seen = new Set<string>();
       for (const projectId of await input.listProjectIds()) {
+        if (stopping) break;
         try {
-          jobs.push(...(await projectJobs(projectId, seen)));
+          const snapshot = await readCatalog(projectId);
+          if (!snapshot || stopping) break;
+          jobs.push(...(await projectJobs(projectId, seen, snapshot)));
         } catch (err) {
           apiLogger.error(
             { err, event: "extension.schedule.project.load.error", projectId },
@@ -169,6 +185,8 @@ export const createExtensionScheduler = (input: Input) => {
     activity: scheduler.activity,
     refresh: () => refresh(),
     async dispose() {
+      stopping = true;
+      stopReading?.();
       unsubscribe?.();
       stopStorage?.();
       stopCatalog();

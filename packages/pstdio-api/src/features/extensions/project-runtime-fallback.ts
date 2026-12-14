@@ -117,6 +117,8 @@ export const ensureProjectRuntimeReady = async (
   if (held) return held;
   const published = readReadyRuntimeSnapshot(state);
   if (published) return published;
+  // Only reuse a fallback that already passed the enablement checks. Invalidation clears it.
+  if (state.staleView && state.executions.deferredSince() !== undefined) return state.staleView;
   // View asset changes after this call started only need to refresh later reads.
   let requested = state.revision;
   for (;;) {

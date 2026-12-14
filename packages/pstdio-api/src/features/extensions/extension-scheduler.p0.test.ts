@@ -155,6 +155,37 @@ afterEach(async () => {
 });
 
 describe("createExtensionScheduler", () => {
+  test("shutdown detaches a pending catalog refresh without arming jobs on a late reply", async () => {
+    const cron = createTestCronDriver();
+    const deps: Parameters<typeof createExtensionScheduler>[0]["deps"] = createDeps(writeScheduledExtension());
+    const ready = await deps.extensionRuntimeCatalog.get("project-1");
+    const waiting = Promise.withResolvers<typeof ready>();
+    const started = Promise.withResolvers<void>();
+    let reads = 0;
+    deps.extensionRuntimeCatalog.get = () => {
+      reads++;
+      started.resolve();
+      return waiting.promise;
+    };
+    const scheduler = createExtensionScheduler({
+      deps,
+      cron: cron.factory,
+      listProjectIds: async () => ["project-1", "project-2"],
+      watermarkPath: join(createTempRoot(), "watermarks.json"),
+    });
+    await started.promise;
+    const closing = scheduler.dispose();
+    try {
+      expect(await Promise.race([closing.then(() => "closed"), Bun.sleep(300).then(() => "waiting")])).toBe("closed");
+    } finally {
+      waiting.resolve(ready);
+      await closing;
+    }
+    await Bun.sleep(0);
+    expect(reads).toBe(1);
+    expect(cron.size()).toBe(0);
+  });
+
   test("runs extension schedule commands with schedule metadata", async () => {
     const sourcePath = writeScheduledExtension();
     const run = Promise.withResolvers<void>();

@@ -232,6 +232,22 @@ const capture = (readings: BackendReading[], restartAt?: number): Extract<Perfor
 const replies = [9, 11, 8, 14, 10, 9, 12, 40, 75, 18, 11, 9, 10, 12, 9].map((durationMs) => ({ durationMs }));
 
 export const backendSnapshot = capture(replies);
+export const catalogWaitSnapshot = capture(replies);
+const waitingRuntime = {
+  pid: 51,
+  heapUsedBytes: 120_000_000,
+  externalBytes: 10_000_000,
+  counters: {
+    activeSessions: 1,
+    retainedMessages: 12,
+    subscribers: 0,
+    queuedEvents: 0,
+    queuedBytes: 0,
+    extensionImports: 3,
+    extensionCatalogWaitMs: 8_000,
+  },
+};
+catalogWaitSnapshot.capture.samples.at(-1)!.backend.runtime = waitingRuntime;
 export const reconnectingSnapshot = capture([
   ...replies.slice(0, 11),
   ...Array.from({ length: 4 }, () => ({ durationMs: null, state: "timeout" as const })),

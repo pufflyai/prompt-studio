@@ -78,6 +78,23 @@ const createSessionAnchorMethods = (
   },
 });
 
+const waitForStop = async (stop: Promise<void> | void, options?: { shutdownGraceMs: number }) => {
+  if (stop && options) {
+    // Only confirmed shutdown can hand an unresponsive harness to worker cleanup.
+    // A late reply must not publish a cancellation after the database closes.
+    const deadline = Promise.withResolvers<never>();
+    const timer = setTimeout(
+      () => deadline.reject(new Error("Session did not stop before shutdown.")),
+      options.shutdownGraceMs,
+    );
+    try {
+      await Promise.race([stop, deadline.promise]);
+    } finally {
+      clearTimeout(timer);
+    }
+  } else await stop;
+};
+
 export const createSessionService = (deps: SessionServiceDeps) => {
   const raw = deps.sessionsDb;
   const store = createSessionStore({ onIdleTurn: deps.onIdleTurn });
@@ -101,7 +118,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
   const countActive = raw.countActive;
 
   // --- mutations (orchestrated) ---
-  const cancel = async (id: string) => {
+  const cancel = async (id: string, options?: { shutdownGraceMs: number }) => {
     const expectedOwner = store.get(id);
     const existing = await raw.get(id);
     if (existing?.status === "queued") {
@@ -123,7 +140,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
 
     if (store.get(id) !== expectedOwner) return null;
     const entry = store.markCancellationRequested(id);
-    await entry?.session?.stop();
+    await waitForStop(entry?.session?.stop(), options);
 
     const owner = store.get(id);
     if (owner && owner !== entry) return null;

@@ -65,7 +65,9 @@ export const createRuntimeRouteDeps = (input: {
     cancelActivity: async () => {
       const sessions = await activeSessions();
       // A harness that fails to stop must not keep the runtime up; shutdown closes its worker anyway.
-      const cancelled = await Promise.allSettled(sessions.map((session) => input.sessionService.cancel(session.id)));
+      const cancelled = await Promise.allSettled(
+        sessions.map((session) => input.sessionService.cancel(session.id, { shutdownGraceMs: 5_000 })),
+      );
       for (const [index, result] of cancelled.entries())
         if (result.status === "rejected")
           shutdownLogger.warn(
