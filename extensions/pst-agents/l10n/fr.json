@@ -193,7 +193,7 @@
   "agents.keepRun": "Maintenir",
   "agents.workspaceFolder": "Dossier de Supervisor",
   "wakes.id": "Identifiant du réveil programmé",
-  "wakes.attempt": "Numéro de tentative",
+  "wakes.retry": "Réessayer un réveil programmé du superviseur",
   "wakes.at": "Heure de réveil (date ISO avec fuseau horaire)",
   "wakes.dispatch": "Démarrer le réveil programmé du superviseur",
   "wakes.schedule": "Programmer un réveil ponctuel du superviseur",

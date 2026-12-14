@@ -127,12 +127,13 @@ Supervisor can schedule a one-time follow-up from a running task. You can also s
 pst pstdio.agents wakes schedule --at '<ISO timestamp with time zone>' \
   --key review-follow-up --prompt 'Check whether the review still needs a decision.'
 pst pstdio.agents wakes list
+pst pstdio.agents wakes retry --wake-id <wake-id>
 pst pstdio.agents wakes cancel --wake-id <wake-id>
 ```
 
 Queued wakes survive a host restart. Supervisor needs to be on and available at the time of the wake. Cancel a wake using the `wakeId` shown by scheduling or by `wakes list`, before it starts a Supervisor task.
 
-If the scheduling response is lost, repeat the same profile, time, key, prompt, and attempt to recover it. If dispatch was interrupted, repeat the command with `--attempt 2` to retry the same wake. Use the next attempt number for a further explicit retry. The wake retains its original time, task, and Supervisor profile across attempts.
+If scheduling or dispatch is interrupted, look up the wake by its key in `wakes list` and retry using its wake ID. The wake retains its original time, task, and Supervisor profile across attempts.
 
 ## Daily routines
 

@@ -1,7 +1,7 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { agentSchema, profileGeneration } from "./profiles";
-import { StaleRevision, saveRecords } from "./storage";
+import { StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 const scheduledWakeSchema = z.object({
   id: z.string(),
@@ -11,7 +11,8 @@ const scheduledWakeSchema = z.object({
   key: z.string(),
   at: z.string(),
   promptHash: z.string(),
-  job: z.object({ id: z.string().optional(), attempt: z.int().positive(), reservedAt: z.string() }).optional(),
+  reservation: z.object({ attempt: z.int().positive(), reservedAt: z.string() }).optional(),
+  job: z.object({ id: z.string(), attempt: z.int().positive() }).optional(),
 });
 
 export type ScheduledWake = z.infer<typeof scheduledWakeSchema>;
@@ -47,7 +48,12 @@ async function discardWake(storage: ExtensionStorageApi, published: ScheduledWak
   }
 }
 
-export async function saveScheduledWake(storage: ExtensionStorageApi, wake: ScheduledWake, ownerId: string) {
+export async function saveScheduledWake(
+  storage: ExtensionStorageApi,
+  wake: ScheduledWake,
+  ownerId: string,
+  prompt: string,
+) {
   const saved = await readScheduledWake(storage, wake.id);
   if (saved.record.deleted) throw new Error("This key belongs to a deleted wake. Use a new key for a new wake.");
   if (saved.wake) {
@@ -55,8 +61,9 @@ export async function saveScheduledWake(storage: ExtensionStorageApi, wake: Sche
     return;
   }
   try {
+    const asset = await stageMarkdown(storage, prompt);
     await saveRecords(storage, [
-      { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: wake },
+      { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: wake, asset },
     ]);
   } catch (error) {
     if (!(error instanceof StaleRevision)) throw error;
@@ -82,15 +89,16 @@ export async function reserveWakeAttempt(storage: ExtensionStorageApi, wakeId: s
   for (;;) {
     const { record, wake } = await readScheduledWake(storage, wakeId);
     if (!wake) throw new Error("Scheduled wake not found.");
-    if (wake.job?.attempt === attempt) return wake.job;
-    if (wake.job && wake.job.attempt > attempt)
+    if (wake.reservation?.attempt === attempt) return { ...wake.reservation, job: wake.job };
+    if (wake.reservation && wake.reservation.attempt > attempt) {
       throw new Error("A newer attempt already exists. Use wakes list to check it.");
-    const job: NonNullable<ScheduledWake["job"]> = { attempt, reservedAt: new Date().toISOString() };
+    }
+    const reservation = { attempt, reservedAt: new Date().toISOString() };
     try {
       await saveRecords(storage, [
-        { recordId: record.recordId, expectedRevision: record.revision, set: { "/job": job } },
+        { recordId: record.recordId, expectedRevision: record.revision, set: { "/reservation": reservation } },
       ]);
-      return job;
+      return { ...reservation, job: wake.job };
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
     }
@@ -105,10 +113,10 @@ export async function rememberWakeAttempt(
 ) {
   for (;;) {
     const { record, wake } = await readScheduledWake(storage, wakeId);
-    if (!wake?.job || wake.job.attempt !== attempt || wake.job.id) return;
+    if (!wake || (wake.job?.attempt ?? 0) >= attempt) return;
     try {
       await saveRecords(storage, [
-        { recordId: record.recordId, expectedRevision: record.revision, set: { "/job/id": jobId } },
+        { recordId: record.recordId, expectedRevision: record.revision, set: { "/job": { id: jobId, attempt } } },
       ]);
       return;
     } catch (error) {
