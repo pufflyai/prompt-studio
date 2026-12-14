@@ -5,7 +5,14 @@ import {
   type SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
-import { readActivityAnswers, readSessionActions, readSessions, readTurnReceipt, taskText } from "./activity-details";
+import {
+  activityExcerpt,
+  readActivityAnswers,
+  readSessionActions,
+  readSessions,
+  readTurnReceipt,
+  taskText,
+} from "./activity-details";
 import { showAgentState } from "./agent-state";
 import { listChannels } from "./channel-management";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
@@ -44,10 +51,10 @@ type Answer = Awaited<ReturnType<ReturnType<typeof readActivityAnswers>>>;
 function visibleAnswer(answer: Answer, isRoutine: boolean) {
   if (!isRoutine || !answer) return answer;
   const report = routineReport(answer);
-  if (report) return { ...answer, text: report.activity };
+  if (report) return { ...answer, ...activityExcerpt(report.activity) };
   // Keep plain replies from existing routines. Never expose a broken report or its private channel field.
-  if (/^\s*(?:`{3}(?:json)?\s*)?\{\s*"(?:activity|channel)"/i.test(answer.text)) return null;
-  return answer;
+  if (/\{\s*"(?:activity|channel)"/i.test(answer.text)) return null;
+  return { ...answer, ...activityExcerpt(answer.text) };
 }
 
 export const activitySubmit = defineCommand({
@@ -137,7 +144,7 @@ export const activityList = defineCommand({
         const task = isRoutine ? "" : await taskText(ctx, saved, Boolean(session));
         const [answer, actions] =
           sessionId && receipt && !isLearning
-            ? await Promise.all([readAnswer(receipt), actionsFor(sessionId, isRoutine)])
+            ? await Promise.all([readAnswer(receipt, isRoutine), actionsFor(sessionId, isRoutine)])
             : [null, []];
 
         return {

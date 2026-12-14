@@ -47,9 +47,16 @@ export async function readAnswer(ctx: ExtensionContextBase, receipt: SessionSubm
 }
 
 type Conversation = Awaited<ReturnType<ExtensionContextBase["sessions"]["getConversation"]>>;
-const excerptBytes = 4096;
+const reportBytes = 32 * 1024;
+export function activityExcerpt(text: string, limit = 4096) {
+  const bytes = new TextEncoder().encode(text.slice(0, limit + 1));
+  return {
+    text: new TextDecoder().decode(bytes.subarray(0, limit), { stream: true }),
+    truncated: bytes.length > limit,
+  };
+}
 
-function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissionReceipt) {
+function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissionReceipt, limit?: number) {
   const ids = new Set(receipt.assistantMessageIds);
   const covered = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
   if (receipt.assistantMessageIds.some((id) => !covered.has(id))) return undefined;
@@ -67,10 +74,7 @@ function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissi
       if (afterTool > 0) return null;
       continue;
     }
-    // Match the history reader's UTF-8 excerpt limit without splitting a character.
-    const bytes = new TextEncoder().encode(text.slice(0, excerptBytes + 1));
-    const excerpt = new TextDecoder().decode(bytes.subarray(0, excerptBytes), { stream: true });
-    return { text: excerpt, truncated: bytes.length > excerptBytes, createdAt: message.createdAt };
+    return { ...activityExcerpt(text, limit), createdAt: message.createdAt };
   }
   return undefined;
 }
@@ -95,24 +99,27 @@ async function activityConversation(ctx: ExtensionContextBase, sessionId: string
 export async function confirmedReply(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
   if (receipt.status !== "completed" || receipt.exitCause !== "completed") return null;
   const conversation = await activityConversation(ctx, receipt.sessionId);
-  return conversation && conversationAnswer(conversation, receipt);
+  return conversation ? conversationAnswer(conversation, receipt, reportBytes) : undefined;
 }
 
 export function readActivityAnswers(ctx: ExtensionContextBase) {
   // History flattens text across tool calls. Only the structured conversation
   // distinguishes a reply from progress followed by a tool and no reply.
   const conversations = new Map<string, Promise<Conversation | null>>();
-  return async (receipt: SessionSubmissionReceipt) => {
+  return async (receipt: SessionSubmissionReceipt, routine = false) => {
     if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
     if (typeof ctx.sessions.getConversation === "function") {
       const { sessionId } = receipt;
       const pending = conversations.get(sessionId) ?? activityConversation(ctx, sessionId);
       conversations.set(sessionId, pending);
       const conversation = await pending;
-      const answer = conversation ? conversationAnswer(conversation, receipt) : undefined;
+      const answer = conversation
+        ? conversationAnswer(conversation, receipt, routine ? reportBytes : undefined)
+        : undefined;
       if (answer !== undefined) return answer;
     }
-    return readAnswer(ctx, receipt);
+    // Flattened history can mix progress with a private routing field.
+    return routine ? null : readAnswer(ctx, receipt);
   };
 }
 

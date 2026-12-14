@@ -455,10 +455,9 @@ test("Activity consults saved history when the conversation snapshot predates th
   expect(items[0]?.answer?.text).toBe("All done");
 });
 
-test.each([
-  "Please choose a release window.",
-  null,
-])("Activity hides the routine prompt and respects a channel choice of %s", async (channel) => {
+test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the model's %s choice", async (choice) => {
+  const messages = { short: "Please choose a release window.", multibyte: "朝".repeat(1500) };
+  const channel = messages[choice as keyof typeof messages] ?? null;
   const { ctx, agent, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex]);
   const routine = await createRoutine(ctx, {
@@ -480,6 +479,42 @@ test.each([
   receipt!.status = "completed";
   receipt!.assistantMessageIds = ["answer"];
   const session = (await ctx.sessions.get(receipt!.sessionId))!;
+  const worker = {
+    ...ctx,
+    invocation: {
+      ...ctx.invocation,
+      authority: {
+        version: 1 as const,
+        projectId: ctx.projectId,
+        deviceId: "device",
+        subject: {
+          kind: "automation" as const,
+          deviceId: "device",
+          commandRef: "pstdio.agents.command.routines.dispatch-batch",
+          runId: "run",
+        },
+      },
+    },
+  };
+  ctx.sessions.getConversation = async () => ({ session, messages: [] });
+  ctx.sessions.history.read = async ({ sessionId }) => ({
+    items: [
+      {
+        sessionId,
+        messageId: "answer",
+        role: "assistant",
+        excerpt: `Working...\n${JSON.stringify({ activity, channel })}`,
+        truncated: false,
+      },
+    ],
+    nextCursor: null,
+    coverage: "complete",
+    unavailable: [],
+    scannedBytes: 120,
+  });
+  const stale = await activityList.run(ctx, { agentId: agent.id });
+  expect(stale.items[0]?.answer).toBeNull();
+  expect((await reconcileRoutine(worker, routine.id)).active).toBe(true);
   ctx.sessions.getConversation = async () => ({
     session,
     messages: [
@@ -495,6 +530,8 @@ test.each([
     canReply: true,
   });
   await reconcileRoutine(ctx, routine.id);
-  await reconcileRoutine(ctx, routine.id);
+  expect(sent).toHaveLength(0);
+  await reconcileRoutine(worker, routine.id);
+  expect((await reconcileRoutine(worker, routine.id)).active).toBe(false);
   expect(sent).toEqual(channel ? [expect.objectContaining({ message: channel, routineId: routine.id })] : []);
 });

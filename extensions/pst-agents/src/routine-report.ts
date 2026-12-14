@@ -35,8 +35,12 @@ export async function notifyChannel(ctx: CommandContext, occurrence: Occurrence,
     return;
   const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey });
   if (!receipt || receipt.requestId !== run.requestId || receipt.sessionId !== run.sessionId) return;
-  const message = routineReport(await confirmedReply(ctx, receipt))?.channel;
+  if (!receipt.assistantMessageIds.length) return;
+  const answer = await confirmedReply(ctx, receipt);
+  if (answer === undefined) return "retry";
+  const message = routineReport(answer)?.channel;
   if (!message) return;
+  if (ctx.invocation.authority?.subject?.kind !== "automation") return "retry";
   const result = await ctx.commands.execute(notify, {
     params: { routineId: occurrence.routineId, occurrenceId: occurrence.id, message },
   });

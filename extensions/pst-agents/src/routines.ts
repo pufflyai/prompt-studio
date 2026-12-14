@@ -234,8 +234,16 @@ async function settleOccurrence(ctx: CommandContext, saved: NonNullable<Awaited<
     current.agent.enabled &&
     current.routine.revision === saved.occurrence.revision
   ) {
-    const notification = await notifyChannel(ctx, saved.occurrence, run).catch(() => "channel_unavailable");
-    if (notification) reason = notification;
+    const notification = await notifyChannel(ctx, saved.occurrence, run).catch(() => "retry");
+    // Active occurrences are picked up by the next minute's scheduled worker.
+    if (notification === "retry") {
+      const attempts = saved.occurrence.notificationAttempts ?? 0;
+      if (attempts < 3) {
+        await updateOccurrence(ctx, saved, { notificationAttempts: attempts + 1 });
+        return;
+      }
+      reason = "channel_unavailable";
+    } else if (notification) reason = notification;
   }
   await updateOccurrence(ctx, saved, { status, reason }, edits);
 }
