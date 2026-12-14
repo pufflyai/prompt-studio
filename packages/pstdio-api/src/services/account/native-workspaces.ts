@@ -61,10 +61,21 @@ function workspaceReply(response: Response, body: unknown) {
   return { status: response.status, ...(body !== null && { body }) };
 }
 
+// Bun can reject fetch with a coded Error instead of the browser's TypeError.
+const connectionErrors = new Set([
+  "ConnectionRefused",
+  "ConnectionClosed",
+  "ConnectionReset",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+]);
+
 function workspaceReadUnavailable(error: unknown, response?: Response) {
   return (
     (response !== undefined && response.status >= 500) ||
     error instanceof TypeError ||
+    (error instanceof Error && "code" in error && typeof error.code === "string" && connectionErrors.has(error.code)) ||
     (error instanceof DOMException && error.name === "TimeoutError") ||
     (error instanceof ManagerRequestDenied && error.status >= 500)
   );

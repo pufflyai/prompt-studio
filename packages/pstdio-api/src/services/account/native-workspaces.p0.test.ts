@@ -74,6 +74,12 @@ test("the native workspace broker retains failures and rejects reflected credent
   try {
     network.mockRejectedValueOnce(new TypeError("fetch failed"));
     expect(await request(input)).toEqual({ status: 503 });
+    const refused = Object.assign(new Error("Unable to connect"), { code: "ConnectionRefused" });
+    network.mockRejectedValueOnce(refused);
+    expect(await request(input)).toEqual({ status: 503 });
+    const canceled = new DOMException("Canceled", "AbortError");
+    network.mockRejectedValueOnce(canceled);
+    await expect(request(input)).rejects.toBe(canceled);
     const interrupted = (status: number) =>
       new Response(
         new ReadableStream({

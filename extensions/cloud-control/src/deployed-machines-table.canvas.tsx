@@ -1,4 +1,4 @@
-import { ChakraProvider, Stack, Text } from "@chakra-ui/react";
+import { Button, ChakraProvider, Stack, Text } from "@chakra-ui/react";
 import { psTheme } from "@pstdio/ui";
 import { useState } from "react";
 import type { DeployedMachineRow } from "./deployed-machines-commands";
@@ -46,11 +46,25 @@ const rows: DeployedMachineRow[] = [
 ];
 
 export function Machines() {
+  const [narrow, setNarrow] = useState(false);
   const [action, setAction] = useState("");
   return (
     <ChakraProvider value={psTheme}>
-      <Stack h="3xl" gap="sm">
+      <Stack h="3xl" gap="sm" w={narrow ? "320px" : "full"} overflow="hidden">
+        <Button size="xs" onClick={() => setNarrow(!narrow)}>
+          {narrow ? "Expand pane" : "Narrow pane"}
+        </Button>
         <DeployedMachinesTable
+          actions={
+            <>
+              <Button size="xs" onClick={() => setAction("Launch")}>
+                Launch workspace
+              </Button>
+              <Button size="xs" variant="ghost" onClick={() => setAction("Refresh")}>
+                Refresh
+              </Button>
+            </>
+          }
           rows={rows}
           locale="en"
           t={(_key, fallback) => fallback}
