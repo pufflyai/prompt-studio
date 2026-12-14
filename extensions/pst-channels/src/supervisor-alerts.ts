@@ -1,4 +1,11 @@
-import { commandRef, defineCommand, type ExtensionStorageApi, l10n, params } from "@pstdio/sdk/extensions";
+import {
+  type CommandContext,
+  commandRef,
+  defineCommand,
+  type ExtensionStorageApi,
+  l10n,
+  params,
+} from "@pstdio/sdk/extensions";
 import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
 import {
@@ -25,7 +32,7 @@ type Route = {
 
 const showRoutine = commandRef<
   { routineId: string },
-  { id: string; revision: string; deviceId: string; enabled: boolean }
+  { id: string; revision: string; deviceId: string; enabled: boolean; agentEnabled: boolean }
 >({ extensionId: "pstdio.agents", id: "routines.show" });
 
 const routeRecord = (storage: ExtensionStorageApi) => storage.records.read(storage.records.id("supervisor-alerts"));
@@ -86,6 +93,7 @@ export const configureAlerts = defineCommand({
       if (
         !current.ok ||
         !current.value?.enabled ||
+        !current.value.agentEnabled ||
         current.value.id !== routineId ||
         current.value.revision !== routineRevision ||
         current.value.deviceId !== authority.deviceId
@@ -129,12 +137,21 @@ async function currentRoute(storage: ExtensionStorageApi, projectId: string) {
   return { route, revision: record.revision, generation: connectionDeliveryGeneration(connection) };
 }
 
-export async function alertAllowed(storage: ExtensionStorageApi, delivery: Delivery, projectId: string) {
-  const current = await currentRoute(storage, projectId);
+export async function alertAllowed(ctx: CommandContext, delivery: Delivery) {
+  const routineId = delivery.grantId;
+  if (!routineId) return false;
+  // A queued or rate-limited post can outlive the approved routine revision.
+  const result = await ctx.commands.execute(showRoutine, { params: { routineId } }).catch(() => null);
+  if (!result?.ok) return "pending" as const;
+  const routine = result.value;
+  if (!routine?.enabled || !routine.agentEnabled || routine.id !== routineId) return false;
+  const current = await currentRoute(ctx.storage, ctx.projectId);
   return (
     !!current &&
     current.revision === delivery.grantRevision &&
     current.route.routineId === delivery.grantId &&
+    current.route.routineRevision === routine.revision &&
+    current.route.deviceId === routine.deviceId &&
     current.route.destination === delivery.destination &&
     current.route.teamId === delivery.target.teamId &&
     current.route.channelId === delivery.target.channelId &&

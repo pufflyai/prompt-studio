@@ -145,10 +145,11 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
     },
   });
+  let revision = "approved";
   ctx.commands.execute = (async () => ({
     ok: true,
     status: "success",
-    value: { id: "routine", revision: "approved", deviceId: owner.deviceId, enabled: true },
+    value: { id: "routine", revision, deviceId: owner.deviceId, enabled: true, agentEnabled: true },
   })) as typeof ctx.commands.execute;
   const commands = await import("./supervisor-alerts");
   const input = {
@@ -203,7 +204,10 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   await commands.queueAlert.run(automated, input);
   expect((await listDeliveries(storage)).records).toHaveLength(1);
   const queued = await deliveryJournal(storage).read(`alert-${input.occurrenceId}`);
-  expect(await commands.alertAllowed(storage, queued!, owner.projectId)).toBe(true);
+  expect(await commands.alertAllowed(ctx, queued!)).toBe(true);
+  revision = "paused";
+  expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
+  revision = "approved";
   await commands.configureAlerts.run(human, { destination: "", routineId: "routine" });
-  expect(await commands.alertAllowed(storage, queued!, owner.projectId)).toBe(false);
+  expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
 });

@@ -63,8 +63,10 @@ export const outboundWorker = async (
       !(await localGateway())
     )
       return false;
-    const allowed = delivery.id.startsWith("alert-") ? alertAllowed : deliveryGrantAllows;
-    return !signal.aborted && (await allowed(ctx.storage, delivery, ctx.projectId)) && !signal.aborted;
+    const allowed = delivery.id.startsWith("alert-")
+      ? await alertAllowed(ctx, delivery)
+      : await deliveryGrantAllows(ctx.storage, delivery, ctx.projectId);
+    return !signal.aborted && allowed;
   };
 
   while (await localGateway()) {

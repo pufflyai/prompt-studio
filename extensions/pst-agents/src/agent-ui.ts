@@ -25,12 +25,14 @@ import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
-import { taskFiles } from "./run-schema";
+import { type AgentRun, taskFiles } from "./run-schema";
 import { loadRun, openRunSession, refreshRun, runKind, wakeAgent } from "./runs";
 import { stateSetEnabled } from "./state-commands";
 
 const agentId = params.text({ required: true, label: "Supervisor" });
 const cursor = params.text({ label: "Page cursor" });
+const savedAnswer = (run: AgentRun, sessionAvailable: boolean, receipt: SessionSubmissionReceipt | null) =>
+  run.triggerKind === "routine" && sessionAvailable && !receipt ? (run.routineReply ?? null) : null;
 const canReflectOnReceipt = (receipt: SessionSubmissionReceipt | null) =>
   receipt?.status === "completed" && receipt.exitCause === "completed";
 export const activitySubmit = defineCommand({
@@ -121,7 +123,7 @@ export const activityList = defineCommand({
         const [answer, actions] =
           sessionId && receipt && !isLearning
             ? await Promise.all([readAnswer(receipt, isRoutine, run.routineReply), actionsFor(sessionId, isRoutine)])
-            : [null, []];
+            : [savedAnswer(run, Boolean(session), receipt), []];
 
         return {
           id: run.id,

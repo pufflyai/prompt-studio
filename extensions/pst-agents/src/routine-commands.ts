@@ -94,8 +94,8 @@ export const show = defineCommand({
   cli: true,
   params: { routineId },
   async run(ctx, input) {
-    const { routine, record } = await loadRoutine(ctx, input.routineId);
-    return { ...routine, prompt: await readRoutinePrompt(ctx.storage, record.asset) };
+    const { routine, record, agent } = await loadRoutine(ctx, input.routineId);
+    return { ...routine, agentEnabled: agent.enabled, prompt: await readRoutinePrompt(ctx.storage, record.asset) };
   },
 });
 export const pause = defineCommand({

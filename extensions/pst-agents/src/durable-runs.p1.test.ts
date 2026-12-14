@@ -4,6 +4,7 @@ import { activityList, activityOpen, activitySubmit, routinesList } from "./agen
 import { runIndex } from "./indexes";
 import { applyMemory } from "./memory";
 import { routineFixture } from "./routine.test-fixture";
+import { show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, pauseRoutine, reconcileRoutine } from "./routines";
 import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
@@ -568,6 +569,10 @@ test.each([
     });
     expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
   }
+  expect(await show.run(ctx, { routineId: routine.id })).toMatchObject({
+    agentEnabled: true,
+    revision: routine.revision,
+  });
   const report = JSON.stringify({ activity, channel });
   const chunks = choice === "multibyte" ? [report.slice(0, 15), report.slice(15, -5), report.slice(-5)] : [report];
   ctx.sessions.getConversation = async () => ({
@@ -627,6 +632,10 @@ test.each([
   const settled = await activityList.run(ctx, { agentId: agent.id });
   expect(settled.items[0]?.answer?.text).toBe(activity);
   if (channel) expect(JSON.stringify(settled.items)).not.toContain(channel);
+  ctx.sessions.submissions.get = async () => {
+    throw new Error("temporarily unavailable");
+  };
+  expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
   expect(sent).toEqual(
     channel && !choice.endsWith("paused")
       ? [expect.objectContaining({ message: channel, routineId: routine.id, routineRevision: routine.revision })]
