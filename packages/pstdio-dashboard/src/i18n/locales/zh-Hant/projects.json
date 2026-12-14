@@ -132,8 +132,10 @@
         "oauthAuthorizationFailed": "登入未完成。請嘗試重新連線。"
       },
       "environmentAccess": {
+        "credentials": "認證資料",
+        "store": "儲存後，輸入的值會存放在此裝置的認證管理員中，{{extension}} 可在此專案中使用這些值。留空即可保留現有值。",
         "title": "環境存取",
-        "description": "來自啟動 Prompt Studio 之環境的具名值，會傳遞給此擴充功能啟動的程式。允許某個名稱後，此擴充功能即可使用其值。",
+        "description": "此擴充功能啟動的程式可以使用認證管理員或 Prompt Studio 啟動環境中的所選值。撤銷存取權限會刪除已儲存的認證資料。",
         "notAllowed": "未允許",
         "partlyAllowed": "已允許 {{count}}/{{total}}",
         "allowed": "已允許",

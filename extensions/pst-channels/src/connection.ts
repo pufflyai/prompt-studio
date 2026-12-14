@@ -173,7 +173,7 @@ export const connectionCreateParams = {
     label: l10n("connections.team", "Slack workspace ID"),
     description: l10n(
       "connections.teamHelp",
-      "Use the workspace ID beginning with T. Set CHANNELS_SLACK_BOT_TOKEN in the environment that starts Prompt Studio and grant it in Extensions.",
+      "Use the workspace ID beginning with T. Enter your bot token in Settings → Channels.",
     ),
     required: true,
   }),

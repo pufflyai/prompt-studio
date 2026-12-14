@@ -153,6 +153,17 @@ export const hostStartedGrants = (
       }
     : {};
 
+export const credentialEnvironment = (
+  host: NodeJS.ProcessEnv,
+  saved: Record<string, string>,
+  platform: NodeJS.Platform,
+) => {
+  if (platform !== "win32") return { ...host, ...saved };
+  const overrides = new Set(Object.keys(saved).map((name) => name.toUpperCase()));
+  const inherited = Object.entries(host).filter(([name]) => !overrides.has(name.toUpperCase()));
+  return { ...Object.fromEntries(inherited), ...saved };
+};
+
 export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunnerEnvironment["process"] => {
   const spawner = options.spawner ?? Bun.spawn;
   const signal = options.scope?.signal;
@@ -204,7 +215,12 @@ export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunner
       active();
       const env = {
         ...options.defaultEnvironment,
-        ...createExtensionProcessEnvironment({ ...process.env, ...saved }, input.env, process.platform, available),
+        ...createExtensionProcessEnvironment(
+          credentialEnvironment(process.env, saved, process.platform),
+          input.env,
+          process.platform,
+          available,
+        ),
       };
       const requested = new Set(names.map((name) => name.toUpperCase()));
       const secrets = Object.entries(env).flatMap(([name, value]) =>

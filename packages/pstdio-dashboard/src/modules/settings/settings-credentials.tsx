@@ -21,6 +21,8 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
   }, [onDraft, identity]);
   if (!permission?.storedNames || !permission.requested.length) return null;
 
+  const names = permission.requested.filter((name) => Object.hasOwn(props.labels, name));
+  if (!names.length) return null;
   const entered = () => Array.from(fields.current).filter(([, input]) => input.value.length > 0);
   const save = async () => {
     const entries = entered();
@@ -40,11 +42,11 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
       <Text textStyle="paragraph/XS/regular" color="fg.muted">
         {t("projectSettings.extensionsPanel.environmentAccess.store", { extension: extensionId })}
       </Text>
-      {permission.requested.map((name) => (
+      {names.map((name) => (
         <Stack key={name} gap="2xs">
-          <Text textStyle="label/XS/medium">{name}</Text>
+          <Text textStyle="label/XS/medium">{props.labels[name]}</Text>
           <Input
-            aria-label={name}
+            aria-label={props.labels[name]}
             type="password"
             autoComplete="new-password"
             disabled={disabled}

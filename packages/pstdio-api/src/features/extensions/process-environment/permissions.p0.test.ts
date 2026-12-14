@@ -31,7 +31,7 @@ const setup = () => {
   sources.set("project-1", source("hash-1"));
   const path = join(root, "state", "extension-process-environment.json");
   const stored = new Map<string, string>();
-  const create = () =>
+  const create = (remove = (name: string) => stored.delete(name)) =>
     createProcessEnvironmentPermissions({
       path,
       secrets: {
@@ -39,14 +39,14 @@ const setup = () => {
         set: async (name, value) => {
           stored.set(name, value);
         },
-        delete: async (name) => stored.delete(name),
+        delete: async (name) => remove(name),
       },
       findSource: async (projectId, extensionId) => (extensionId === "acme.agent" ? sources.get(projectId) : undefined),
     });
   return { path, sources, source, create, stored, permissions: create() };
 };
 
-describe("process environment permissions", () => {
+describe("saved environment credentials", () => {
   test("credential edits preserve other current names and never restore revoked or stale access", async () => {
     const { permissions, stored, sources, source, create } = setup();
     const project = "project-1";
@@ -90,6 +90,41 @@ describe("process environment permissions", () => {
     expect((await permissions.read("project-1", "acme.agent")).granted).toEqual([]);
   });
 
+  test("revocation denies access immediately and retries failed credential deletion after restart", async () => {
+    const { create, stored, source } = setup();
+    let attempts = 0;
+    const permissions = create(() => {
+      attempts++;
+      throw new Error("locked");
+    });
+    const project = "project-1";
+    const id = "acme.agent";
+    const { sourceIdentity } = await permissions.read(project, id);
+    const credentials = { GH_TOKEN: "one", ANTHROPIC_API_KEY: "two" };
+    await permissions.grant(project, id, { names: Object.keys(credentials), sourceIdentity, credentials });
+    await permissions.revoke(project, id);
+    expect(attempts).toBe(2);
+    await expect(permissions.authorize(project, source("hash-1"), ["GH_TOKEN"])).rejects.toThrow("not granted");
+    expect((await create().read(project, id)).storedNames).toEqual([]);
+    expect(stored.size).toBe(0);
+  });
+
+  test("lost credential store entries fail closed with the unavailable code", async () => {
+    const { permissions, stored, source } = setup();
+    const { sourceIdentity } = await permissions.read("project-1", "acme.agent");
+    await permissions.grant("project-1", "acme.agent", {
+      names: ["GH_TOKEN"],
+      sourceIdentity,
+      credentials: { GH_TOKEN: "saved" },
+    });
+    stored.clear();
+    const lease = await permissions.authorize("project-1", source("hash-1"), ["GH_TOKEN"]);
+    await expect(lease.readCredentials()).rejects.toMatchObject({ code: "process_environment_unavailable" });
+    lease.release();
+  });
+});
+
+describe("process environment permissions", () => {
   test("a source starts with requested names and no grant", async () => {
     const { permissions } = setup();
 

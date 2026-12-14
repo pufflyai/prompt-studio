@@ -18,6 +18,7 @@ import {
   type WorkbenchCore,
   type WorkbenchPanelInstance,
 } from "../../model";
+import { workbenchText } from "../../model/shared/localization";
 import { runUserAction } from "../../model/shared/run-user-action";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
 import { SettingsPageContext, useSettingsChanges } from "../../shell/settings/settings-page-context";
@@ -29,6 +30,7 @@ import { useRendererRead } from "../use-renderer-read";
 import { mergeControlDraft } from "./control-draft";
 import { ControlsFooter, type ControlsFooterProps } from "./controls-footer";
 import { HarnessControl } from "./harness-control";
+import { useSettingsCredentials } from "./use-settings-credentials";
 
 interface WorkbenchControlsViewProps {
   workbench: WorkbenchCore;
@@ -69,39 +71,16 @@ export const WorkbenchControlsView = (props: WorkbenchControlsViewProps) => {
   const { contribution, placement } = props;
   return <WorkbenchControlsForm key={JSON.stringify([contribution.id, resourceKey(placement.resource)])} {...props} />;
 };
-// Only the host renders and submits credential inputs. Never put secrets into a
-// renderer query, extension command, undo record or optimistic projection.
-const useSettingsCredentials = (contribution: RegisteredControlsRendererContribution, pending: boolean) => {
-  const page = useContext(SettingsPageContext);
-  const Fields = page?.credentialFields;
-  const { projectId, extensionId } = contribution.queryScope ?? {};
-  const [draft, setDraft] = useState<{ save: () => Promise<void> }>();
-  const [revision, setRevision] = useState(0);
-  const reset = () => {
-    setDraft(undefined);
-    setRevision((n) => n + 1);
-  };
-  const fields =
-    Fields && projectId && extensionId && contribution.apply && !contribution.updateValue ? (
-      <Fields
-        key={JSON.stringify([projectId, extensionId, revision])}
-        projectId={projectId}
-        extensionId={extensionId}
-        disabled={pending}
-        onDraft={setDraft}
-      />
-    ) : null;
-  return {
-    fields,
-    reset,
-    dirty: Boolean(draft),
-    async save() {
-      if (!draft) return;
-      await draft.save();
-      reset();
-    },
-  };
+const saveError = (error: unknown, savedCredentials: boolean) => {
+  const detail = error instanceof Error ? error.message : String(error);
+  return savedCredentials ? workbenchText("credentialsSavedSettingsFailed", { detail }) : detail;
 };
+
+const showControlsFooter = (
+  state: ControlsViewState,
+  contribution: RegisteredControlsRendererContribution,
+  loaded: boolean,
+) => loaded && !state.loading && !state.readOnly && Boolean(contribution.apply || contribution.reset);
 
 const isDirty = (changed: ControlsViewState["changed"], credentials: boolean) =>
   credentials || Object.keys(changed).length > 0;
@@ -117,7 +96,6 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const pageParams = usePageParams(workbench, placement);
   const [state, setState] = useState<ControlsViewState>(initialState);
   const [pending, setPending] = useState(false);
-  const credentials = useSettingsCredentials(contribution, pending);
   const changes = useRef(0);
   const query = {
     sourceId: contribution.id,
@@ -137,6 +115,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const row = { id: resource?.id ?? "controls", resource };
   const mutations = useCollectionOperations(workbench, query, [row]);
   const accepted = read.acceptedValue;
+  const credentials = useSettingsCredentials(contribution, pending || state.readOnly, accepted?.credentialFields);
   const rowId = row.id;
   const hasSettingsSave = Boolean(settingsPage && contribution.apply);
   const dirty = isDirty(state.changed, credentials.dirty);
@@ -173,11 +152,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     rowId,
   ]);
   const readOnly = isReadOnly(state, contribution);
-  const showFooter =
-    Boolean(read.value) &&
-    !state.loading &&
-    !state.readOnly &&
-    (Boolean(contribution.apply) || Boolean(contribution.reset));
+  const showFooter = showControlsFooter(state, contribution, Boolean(read.value));
   const handleChange = (id: string, input: ParamValue) => {
     const value = controlValueSchema.parse(input);
     // The command runs outside the setState updater: React may invoke updaters
@@ -208,8 +183,9 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const submit = async (reset: boolean) => {
     setPending(true);
     setState((previous) => ({ ...previous, error: undefined }));
+    let savedCredentials = false;
     try {
-      await credentials.save();
+      savedCredentials = await credentials.save(reset, { values: state.values, resource });
       await mutations.submit(
         { rowId, attributes: reset ? (contribution.defaultValues ?? {}) : state.values },
         async () => {
@@ -231,8 +207,9 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
         return { ...previous, changed, values };
       });
     } catch (error) {
-      setState((previous) => ({ ...previous, error: error instanceof Error ? error.message : String(error) }));
-      if (settingsPage) throw error;
+      const message = saveError(error, savedCredentials);
+      setState((previous) => ({ ...previous, error: message }));
+      if (settingsPage) throw new Error(message);
     } finally {
       setPending(false);
     }
@@ -276,6 +253,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
           renderParamField={renderParamField}
         />
         {credentials.fields}
+        {!dirty && actionError}
       </Stack>
     );
   return (

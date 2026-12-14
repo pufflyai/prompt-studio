@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createExtensionProcessEnvironment, createInvocationScope, type InvocationScope } from "pstdio-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
-import { createProcessApi } from "./extension-process-api";
+import { createProcessApi, credentialEnvironment } from "./extension-process-api";
 import { createProcessEnvironmentPermissions, type ProcessEnvironmentSource } from "./process-environment/permissions";
 import { spawnProcessHandle } from "./process-handle";
 
@@ -507,4 +507,11 @@ test("a saved credential reaches only a granted child and survives a host restar
   expect(process.env.EXTENSION_AGENT_TOKEN).toBe(TOKEN);
   await permissions.revoke("project-1", "acme.agent");
   expect(values.size).toBe(0);
+});
+
+test("saved credentials override Windows environment names regardless of case", () => {
+  expect(credentialEnvironment({ gh_token: "host", OTHER: "keep" }, { GH_TOKEN: "saved" }, "win32")).toEqual({
+    GH_TOKEN: "saved",
+    OTHER: "keep",
+  });
 });

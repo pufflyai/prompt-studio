@@ -113,6 +113,7 @@
   "itemMissing": "Élément introuvable",
   "selectSettingsEntry": "Sélectionnez un élément des paramètres",
   "selectSettingsHint": "Choisissez un élément dans le volet de navigation des paramètres.",
+  "credentialsSavedSettingsFailed": "Identifiants enregistrés. Vérifiez les autres paramètres et réessayez. {{detail}}",
   "correctInvalidSettings": "Corrigez les paramètres non valides avant d’enregistrer.",
   "sidePanel": "Panneau latéral",
   "openSidePanel": "Ouvrir le panneau latéral",

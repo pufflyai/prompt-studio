@@ -74,8 +74,14 @@ test("choosing Slack saves the connection and optional channel and starts verifi
   const { ctx, storage, runs } = await setup();
   const form = channelSettings.body;
   const initial = await form.query(ctx);
+  expect(initial.credentialFields).toBeUndefined();
+  const supported = await form.query(ctx, { renderer, supportsCredentialFields: true });
+  expect(supported.credentialFields?.CHANNELS_SLACK_BOT_TOKEN).toBe("Slack bot token");
   expect(initial.groups).toMatchObject([{ title: "Slack", collapsible: true, defaultCollapsed: true }]);
   const values = { ...initial.values, teamId: " T123 ", channelId: " C123 " };
+  await form.onApply(ctx, { renderer, values, validateOnly: true });
+  expect(runs).toEqual([]);
+  expect((await readConnection(storage)).value).toBeUndefined();
   await form.onApply(ctx, { renderer, values });
   expect(runs).toEqual(["slack:1"]);
   expect((await readConnection(storage)).value).toMatchObject({ teamId: "T123", desired: true });

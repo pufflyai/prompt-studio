@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ProcessEnvironmentUnavailableError } from "pstdio-extensions";
 import type { ProcessEnvironmentGrant } from "./grant-file";
 
 export interface CredentialStore {
@@ -41,16 +42,21 @@ export const environmentCredentials = (path: string, store: CredentialStore) => 
     }
     if (Object.keys(refs).length) next.secretRefs = refs;
   };
-  const remove = async (grant: ProcessEnvironmentGrant, refs: Record<string, string>) => {
-    for (const [name, ref] of Object.entries(refs)) await store.delete(account(path, grant, name, ref));
+  const accounts = (grant: ProcessEnvironmentGrant, refs: Record<string, string>) =>
+    Object.entries(refs).map(([name, ref]) => account(path, grant, name, ref));
+  const remove = async (keys: string[]) => {
+    const results = await Promise.allSettled(keys.map(async (key) => store.delete(key)));
+    return keys.filter((_, index) => results[index]?.status === "rejected");
   };
   return {
+    remove,
     async read(grant: ProcessEnvironmentGrant, names: string[]) {
       const entries: [string, string][] = [];
       for (const [name, ref] of Object.entries(grant.secretRefs ?? {})) {
         if (!names.includes(name)) continue;
-        const value = await store.get(account(path, grant, name, ref));
-        if (!value) throw new Error("Saved credential unavailable. Enter it again in Settings.");
+        const value = await store.get(account(path, grant, name, ref)).catch(() => null);
+        if (!value)
+          throw new ProcessEnvironmentUnavailableError("Saved credential unavailable. Enter it again in Settings.");
         entries.push([name, value]);
       }
       return Object.fromEntries(entries);
@@ -59,7 +65,7 @@ export const environmentCredentials = (path: string, store: CredentialStore) => 
       previous: ProcessEnvironmentGrant | undefined,
       next: ProcessEnvironmentGrant | undefined,
       values: Record<string, string>,
-      commit: () => Promise<void>,
+      commit: (retired: string[]) => Promise<void>,
     ) {
       const expired = { ...previous?.secretRefs };
       const created: Record<string, string> = Object.create(null);
@@ -67,12 +73,11 @@ export const environmentCredentials = (path: string, store: CredentialStore) => 
         if (next) {
           await stage(next, previous?.sourceIdentity === next.sourceIdentity, values, created, expired);
         }
-        await commit();
+        await commit(previous ? accounts(previous, expired) : []);
       } catch (error) {
-        if (next) await remove(next, created);
+        if (next) await remove(accounts(next, created));
         throw error;
       }
-      if (previous) await remove(previous, expired);
     },
   };
 };

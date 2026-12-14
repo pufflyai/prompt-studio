@@ -246,8 +246,13 @@ test("settings save and reset credential-only edits outside extension values", a
     executeQuery: () => ({
       params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
       values: { channel: "first" },
+      credentialFields: { GH_TOKEN: "Token" },
     }),
-    apply: async ({ values }) => {
+    apply: async ({ values, validateOnly }) => {
+      if (validateOnly) {
+        writes.push("validate");
+        return;
+      }
       writes.push(values);
     },
   });
@@ -284,6 +289,6 @@ test("settings save and reset credential-only edits outside extension values", a
   expect(writes).toEqual([]);
   await enter();
   await act(async () => actions().save());
-  expect(writes).toEqual(["host", { channel: "first" }]);
+  expect(writes).toEqual(["validate", "host", { channel: "first" }]);
   expect(actions().dirty).toBe(false);
 });

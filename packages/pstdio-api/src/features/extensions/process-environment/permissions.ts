@@ -63,11 +63,17 @@ const describe = (projectId: string, source: ProcessEnvironmentSource, grant?: P
 const grantHint = (extensionId: string) =>
   `Allow them in the extension's details, or run \`pst extensions permissions show ${extensionId}\` and then \`pst extensions permissions grant\`.`;
 
-const createGrantLoader = (path: string) => {
+const createGrantLoader = (
+  path: string,
+  cleanup: (grants: Map<string, ProcessEnvironmentGrant>, keys: string[]) => Promise<void>,
+) => {
   let loaded: Promise<Map<string, ProcessEnvironmentGrant>> | undefined;
   return () => {
     if (!loaded) {
-      const reading = readGrantFile(path);
+      const reading = readGrantFile(path).then(async ({ grants, pendingDeletes }) => {
+        await cleanup(grants, pendingDeletes);
+        return grants;
+      });
       loaded = reading;
       void reading.catch(() => {
         if (loaded === reading) loaded = undefined;
@@ -75,6 +81,45 @@ const createGrantLoader = (path: string) => {
     }
     return loaded;
   };
+};
+
+const grantStorage = (path: string, credentials: ReturnType<typeof environmentCredentials>) => {
+  // Revocation and the opaque deletion list commit together. Failed Keychain
+  // deletes are retried on the next grant write or host restart.
+  let pendingDeletes: string[] = [];
+  const cleanup = async (map: Map<string, ProcessEnvironmentGrant>, keys: string[]) => {
+    if (!keys.length) return;
+    pendingDeletes = await credentials.remove(keys);
+    if (pendingDeletes.length < keys.length) {
+      // A stale deletion list is safe to retry. Never roll back a committed grant.
+      await writeGrantFile(path, map.values(), pendingDeletes).catch(() => {});
+    }
+  };
+  const grants = createGrantLoader(path, cleanup);
+  let writes = Promise.resolve();
+  // The change reaches the shared map only once the file holds it, so a failed save changes nothing.
+  const persist = (
+    map: Map<string, ProcessEnvironmentGrant>,
+    key: string,
+    next: ProcessEnvironmentGrant | undefined,
+    retired: string[],
+    validate?: () => Promise<unknown>,
+  ) => {
+    const update = (target: Map<string, ProcessEnvironmentGrant>) =>
+      next ? target.set(key, next) : target.delete(key);
+    const write = writes.then(async () => {
+      await validate?.();
+      const saved = new Map(map);
+      update(saved);
+      const expired = [...pendingDeletes, ...retired];
+      await writeGrantFile(path, saved.values(), expired);
+      update(map);
+      await cleanup(map, expired);
+    });
+    writes = write.catch(() => {});
+    return write;
+  };
+  return { grants, persist };
 };
 
 /**
@@ -91,28 +136,8 @@ export const createProcessEnvironmentPermissions = (input: {
     enabledOnly?: boolean,
   ) => Promise<ProcessEnvironmentSource | undefined>;
 }) => {
-  const grants = createGrantLoader(input.path);
   const credentials = environmentCredentials(input.path, input.secrets ?? systemCredentials);
-  let writes = Promise.resolve();
-  // The change reaches the shared map only once the file holds it, so a failed save changes nothing.
-  const persist = (
-    map: Map<string, ProcessEnvironmentGrant>,
-    key: string,
-    next: ProcessEnvironmentGrant | undefined,
-    validate?: () => Promise<unknown>,
-  ) => {
-    const update = (target: Map<string, ProcessEnvironmentGrant>) =>
-      next ? target.set(key, next) : target.delete(key);
-    const write = writes.then(async () => {
-      await validate?.();
-      const saved = new Map(map);
-      update(saved);
-      await writeGrantFile(input.path, saved.values());
-      update(map);
-    });
-    writes = write.catch(() => {});
-    return write;
-  };
+  const { grants, persist } = grantStorage(input.path, credentials);
   const leases = new Map<string, Set<Lease>>();
   const retiring = new Set<string>();
   // Grant changes for one extension run one at a time, so each sees the leases started under the last.
@@ -175,7 +200,7 @@ export const createProcessEnvironmentPermissions = (input: {
         const failures = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
         if (failures.length) throw new AggregateError(failures, "Could not stop the extension's granted processes.");
       }
-      await credentials.save(previous, next, values, () => persist(map, key, next, validate));
+      await credentials.save(previous, next, values, (retired) => persist(map, key, next, retired, validate));
     } finally {
       retiring.delete(key);
     }

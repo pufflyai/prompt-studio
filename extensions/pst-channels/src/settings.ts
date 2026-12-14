@@ -1,4 +1,6 @@
 import {
+  type ControlsApplyInput,
+  type ControlsQueryParams,
   type ControlsQueryResult,
   defineSettingsPanel,
   defineView,
@@ -7,7 +9,8 @@ import {
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import { newSlackConnection, onAssignedDevice, startConnection, stop } from "./connection";
-import { slackChannelId, slackTeamId } from "./gateway-protocol";
+import { slackChannelId, slackTeamId, slackTokenVariable } from "./gateway-protocol";
+import { slackAppTokenVariable } from "./slack-ingress";
 import { channelsChanged, type Health, readConnection, readDestination } from "./store";
 
 const status: Record<Health, string> = {
@@ -31,13 +34,13 @@ const readSettings = async (ctx: ExtensionContextBase) => {
   return { record, value, destination, teamId, channelId };
 };
 
-const saveIds = async (
+const checkIds = async (
   ctx: ExtensionContextBase,
   saved: Awaited<ReturnType<typeof readSettings>>,
   teamId: string,
   channelId: string,
 ) => {
-  const { record, value, destination } = saved;
+  const { value, destination } = saved;
   if (value) await onAssignedDevice(ctx, value);
   if (value && value.teamId !== teamId && (value.desired || value.runId))
     throw new Error("Turn off Slack before changing the workspace.");
@@ -45,7 +48,27 @@ const saveIds = async (
     throw new Error("Enter a replacement channel ID to change the default destination.");
   if (channelId && destination.value && !saved.channelId)
     throw new Error("Use Open Slack tools to change the default destination to another workspace.");
+};
 
+const checkCredentialEdit = async (
+  ctx: ExtensionContextBase,
+  saved: Awaited<ReturnType<typeof readSettings>>,
+  teamId: string,
+) => {
+  if (saved.value) {
+    await onAssignedDevice(ctx, saved.value);
+    if (saved.value.desired || saved.value.runId)
+      throw new Error("Turn off Slack and save before replacing credentials.");
+  } else await newSlackConnection(ctx, teamId);
+};
+
+const saveIds = async (
+  ctx: ExtensionContextBase,
+  saved: Awaited<ReturnType<typeof readSettings>>,
+  teamId: string,
+  channelId: string,
+) => {
+  const { record, value, destination } = saved;
   // Save both IDs together. Only a new audience invalidates grants for the default destination.
   const connection = value ? { ...value, teamId } : await newSlackConnection(ctx, teamId);
   // A group that creates a destination cannot use commitIfCurrent. Write the
@@ -83,16 +106,27 @@ export const channelSettings = defineView({
   body: {
     kind: "controls",
     refreshEvents: [channelsChanged],
-    async query(ctx): Promise<ControlsQueryResult> {
+    async query(
+      ctx,
+      input?: ControlsQueryParams & { supportsCredentialFields?: boolean },
+    ): Promise<ControlsQueryResult & { credentialFields?: Record<string, string> }> {
       const { record, value, destination, teamId, channelId } = await readSettings(ctx);
       const enabled = value?.desired ?? true;
       return {
+        ...(input?.supportsCredentialFields
+          ? {
+              credentialFields: {
+                [slackTokenVariable]: "Slack bot token",
+                [slackAppTokenVariable]: "Socket Mode app token (for incoming messages)",
+              },
+            }
+          : {}),
         groups: [
           {
             id: "slack",
             title: "Slack",
             collapsible: true,
-            defaultCollapsed: !value,
+            defaultCollapsed: !value && !input?.supportsCredentialFields,
             description: value ? status[value.health] : "Connect a workspace",
             params: [
               {
@@ -102,8 +136,9 @@ export const channelSettings = defineView({
                 defaultValue: teamId,
                 singleLine: true,
                 readOnly: Boolean(value?.desired || value?.runId),
-                description:
-                  "Use the ID beginning with T. Enter your bot token below. Incoming messages also need an app token.",
+                description: value?.inboundAppId
+                  ? "Use the ID beginning with T."
+                  : "Use the ID beginning with T. For incoming messages, choose Open Slack tools → Configure Slack inbound and add a binding.",
               },
               {
                 id: "channelId",
@@ -126,7 +161,7 @@ export const channelSettings = defineView({
         },
       };
     },
-    async onApply(ctx, { values }) {
+    async onApply(ctx, { values, validateOnly }: ControlsApplyInput & { validateOnly?: boolean }) {
       const teamId = String(values.teamId ?? "").trim();
       const channelId = String(values.channelId ?? "").trim();
       if (!slackTeamId.test(teamId)) throw new Error("Enter a Slack workspace ID beginning with T.");
@@ -137,6 +172,8 @@ export const channelSettings = defineView({
         throw new Error(stale);
       const enabled = !saved.value || values.enabled === true;
       const changed = teamId !== saved.teamId || channelId !== saved.channelId;
+      if (changed) await checkIds(ctx, saved, teamId, channelId);
+      if (validateOnly) return checkCredentialEdit(ctx, saved, teamId);
       const current = changed ? await saveIds(ctx, saved, teamId, channelId) : saved;
       if (current.value?.desired === enabled) return;
       if (enabled) await startConnection(ctx, current.record.revision);

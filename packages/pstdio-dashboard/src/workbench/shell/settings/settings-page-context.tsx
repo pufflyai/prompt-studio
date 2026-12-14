@@ -8,6 +8,7 @@ import { settingsLeaveGuard } from "./settings-leave-guard";
 export interface SettingsCredentialFieldsProps {
   projectId: string;
   extensionId: string;
+  labels: Record<string, string>;
   disabled: boolean;
   onDraft: (draft?: { save: () => Promise<void> }) => void;
 }

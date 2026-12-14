@@ -11,7 +11,11 @@ const grantSchema = z.object({
   grantedAt: z.string(),
   secretRefs: z.record(z.string(), z.uuid()).optional(),
 });
-const fileSchema = z.object({ version: z.literal(1), grants: z.array(grantSchema) });
+const fileSchema = z.object({
+  version: z.literal(1),
+  grants: z.array(grantSchema),
+  pendingDeletes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).optional(),
+});
 
 export type ProcessEnvironmentGrant = z.infer<typeof grantSchema>;
 
@@ -22,7 +26,8 @@ export const readGrantFile = async (path: string) => {
   try {
     text = await readFile(path, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return new Map<string, ProcessEnvironmentGrant>();
+    if ((error as NodeJS.ErrnoException).code === "ENOENT")
+      return { grants: new Map<string, ProcessEnvironmentGrant>(), pendingDeletes: [] as string[] };
     throw error;
   }
   let parsed: z.infer<typeof fileSchema> | undefined;
@@ -35,18 +40,29 @@ export const readGrantFile = async (path: string) => {
       "Extension environment grants could not be read; nothing is granted until they are allowed again",
     );
   }
-  return new Map(parsed?.grants.map((grant) => [grantKey(grant.projectId, grant.extensionId), grant]));
+  return {
+    grants: new Map(parsed?.grants.map((grant) => [grantKey(grant.projectId, grant.extensionId), grant])),
+    pendingDeletes: parsed?.pendingDeletes ?? [],
+  };
 };
 
 // A crash mid-write must leave either the previous grants or the new ones, never a torn file.
-export const writeGrantFile = async (path: string, grants: Iterable<ProcessEnvironmentGrant>) => {
+export const writeGrantFile = async (
+  path: string,
+  grants: Iterable<ProcessEnvironmentGrant>,
+  pendingDeletes: string[] = [],
+) => {
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   const temporary = `${path}.${crypto.randomUUID()}.tmp`;
   try {
-    await writeFile(temporary, `${JSON.stringify({ version: 1, grants: [...grants] }, null, 2)}\n`, {
-      mode: 0o600,
-      flag: "wx",
-    });
+    await writeFile(
+      temporary,
+      `${JSON.stringify({ version: 1, grants: [...grants], pendingDeletes: pendingDeletes.length ? pendingDeletes : undefined }, null, 2)}\n`,
+      {
+        mode: 0o600,
+        flag: "wx",
+      },
+    );
     await rename(temporary, path);
   } finally {
     await rm(temporary, { force: true });
