@@ -2,7 +2,7 @@ import { Box, Collapsible, Flex, Text } from "@chakra-ui/react";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
-export interface ItemSectionProps {
+export interface ItemSectionProps extends Pick<Collapsible.RootProps, "lazyMount" | "unmountOnExit"> {
   children: ReactNode;
   title?: string;
   defaultOpen?: boolean;
@@ -13,10 +13,10 @@ export interface ItemSectionProps {
  * A collapsible section wrapper with a title trigger and optional action.
  */
 export const ItemSection = (props: ItemSectionProps) => {
-  const { children, title, defaultOpen = true, action } = props;
+  const { children, title, defaultOpen = true, action, lazyMount, unmountOnExit } = props;
 
   return (
-    <Collapsible.Root defaultOpen={defaultOpen} width="full">
+    <Collapsible.Root defaultOpen={defaultOpen} lazyMount={lazyMount} unmountOnExit={unmountOnExit} width="full">
       <Flex>
         <Collapsible.Trigger
           _hover={{
@@ -29,6 +29,8 @@ export const ItemSection = (props: ItemSectionProps) => {
           gap="2"
           alignItems="center"
           cursor="pointer"
+          minW="0"
+          focusVisibleRing="inside"
           justifyContent="space-between"
         >
           {title && (
@@ -36,7 +38,12 @@ export const ItemSection = (props: ItemSectionProps) => {
               {title}
             </Text>
           )}
-          <Collapsible.Indicator transition="transform 0.2s" _open={{ transform: "rotate(90deg)" }}>
+          <Collapsible.Indicator
+            aria-hidden="true"
+            flexShrink="0"
+            transition="transform 0.2s"
+            _open={{ transform: "rotate(90deg)" }}
+          >
             <ChevronRight size={16} />
           </Collapsible.Indicator>
         </Collapsible.Trigger>

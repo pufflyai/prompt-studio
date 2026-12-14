@@ -22,6 +22,7 @@ export interface ExtensionDocumentSyncInput {
   deps: ExtensionsRouteDeps;
   access: () => Promise<{ token: string; expiresAt: string }>;
   canWrite?: () => Promise<boolean>;
+  readOnly?: boolean;
   discoveryNeeded?: () => void;
   subscribe?: SubscribeDocument;
   statusChanged?: () => void;
@@ -60,6 +61,7 @@ export const initializeDocumentPass = async (
     owner,
     space,
     service: deps.extensionStorageService.logs,
+    readOnly: input.readOnly,
     relay,
     signal: workSignal,
     subscribe: input.subscribe,

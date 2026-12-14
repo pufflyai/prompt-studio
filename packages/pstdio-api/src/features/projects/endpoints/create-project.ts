@@ -122,6 +122,7 @@ const createProjectInFolder = async (
   const project = await deps.projectService
     .create({ id, name: initial.name }, async (project, publishProject) => {
       await recordNewProjectExtensionDefaults(deps, project.id);
+      await deps.projectInfoService.write(project.id, { dataOwnerInventoryComplete: true });
       // Required tools need the team grant before setup; the local project must exist before publishing it.
       await team?.sync(project.id);
       await initializeProjectWorkspace(
