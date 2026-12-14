@@ -23,16 +23,9 @@ import { sessionId } from "./resource";
 import { selectedHarness } from "./selection";
 import { createSessionMetadataQuery, retainCurrentMetadata, type SessionMetadata } from "./session-metadata-query";
 import { executionNotice, type readSessionSnapshot } from "./snapshot";
-import {
-  createTranscriptWatch,
-  readWhileWatching,
-  retainDraftWatch,
-  runStatusSnapshot,
-  startedAt,
-} from "./watch-transcript";
+import { createTranscriptWatch } from "./watch-transcript";
 
 type ChatWatchUpdate =
-  | { turnIdle: boolean }
   | { snapshot: ChatRendererSnapshot }
   | { recoverDraft: ChatDraft }
   | { patch: Extract<ChatRendererEvent, { patch: unknown }>["patch"] };
@@ -54,11 +47,40 @@ export const approvalSnapshot = (approval?: ApprovalRequest): ChatRendererSnapsh
   };
 };
 
+const startedAt = (value?: string | null) => (value ? new Date(value).getTime() : undefined);
+const retainDraftWatch = (signal: AbortSignal) =>
+  new Promise<void>((done) => {
+    if (signal.aborted) done();
+    else signal.addEventListener("abort", () => done(), { once: true });
+  });
+
+const readWhileWatching = async (read: Promise<unknown>, signal: AbortSignal) => {
+  const cancelled = Promise.withResolvers<false>();
+  const abort = () => cancelled.resolve(false);
+  if (signal.aborted) abort();
+  else signal.addEventListener("abort", abort, { once: true });
+  try {
+    return await Promise.race([read.then(() => true), cancelled.promise]);
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+};
+
 const matchesCanonicalMessages = (messages: SessionMessage[], displayed: SessionMessage[]) =>
   displayed.length === messages.length && displayed.every((message, index) => message === messages[index]);
 
 const watchNotice = (current: Awaited<ReturnType<typeof readSessionSnapshot>> | undefined, queueError?: string) =>
   current ? executionNotice(current.reads.execution, queueError) || current.nativeNotice : queueError;
+
+const runStatusSnapshot = (value: unknown) => {
+  const { status, startedAt: started } = value as { status: string; startedAt: string | null };
+  const streaming = ["in_progress", "awaiting_input"].includes(status);
+  return {
+    streaming,
+    streamingStartedAt: startedAt(started),
+    ...(!streaming && { approval: null }),
+  };
+};
 
 const displayConversation = (
   id: string,
@@ -94,9 +116,6 @@ const matchesDisplayedQueue = (ids: string[], displayed: ReturnType<typeof displ
     displayed.queuedFollowUps.every(({ id }, index) => id === ids[index]));
 
 const writeFrames = async (ctx: CommandContext, id: string, revision: number, event: ChatWatchUpdate) => {
-  if (ctx.signal.aborted) return;
-  // The pinned SDK predates this fixed-size snapshot. Only send it to renderers that accept it.
-  if ("turnIdle" in event) return ctx.stream.write({ revision, snapshot: { turnIdle: event.turnIdle } });
   for (const frame of diagnosticChatFrames(id, { revision, ...event })) {
     if (ctx.signal.aborted) return;
     await ctx.stream.write(JSON.parse(JSON.stringify(frame)));
@@ -109,12 +128,7 @@ const returnInput =
     return !signal.aborted;
   };
 
-const watchSavedConversation = async (
-  ctx: CommandContext,
-  id: string,
-  draftClientId?: string,
-  supportsTurnIdle?: boolean,
-) => {
+const watchSavedConversation = async (ctx: CommandContext, id: string, draftClientId?: string) => {
   let revision = 0;
   let messages: SessionMessage[] = [];
   let queued: Awaited<ReturnType<typeof readQueue>> | undefined;
@@ -257,7 +271,6 @@ const watchSavedConversation = async (
       }
     },
     (error) => write({ notice: error instanceof Error ? error.message : String(error) }),
-    supportsTurnIdle ? (turnIdle) => writeEvent({ turnIdle }) : undefined,
   );
   const metadata = createSessionMetadataQuery(ctx, id, () => ({ queue: queueClock, run: runClock }));
   const applyMetadata = async (result: SessionMetadata) => {
@@ -328,18 +341,13 @@ const watchSavedConversation = async (
   }
 };
 
-export const watchConversation = async (
-  ctx: CommandContext,
-  resource?: ResourceRef,
-  draftClientId?: string,
-  supportsTurnIdle?: boolean,
-) => {
+export const watchConversation = async (ctx: CommandContext, resource?: ResourceRef, draftClientId?: string) => {
   const id = sessionId(resource);
   // A visible draft retains its shared watch until disposal, without reconnect churn.
   if (!id) return retainDraftWatch(ctx.signal);
   const hold = await ctx.sessions.retainResources(id);
   try {
-    await watchSavedConversation(ctx, id, draftClientId, supportsTurnIdle);
+    await watchSavedConversation(ctx, id, draftClientId);
   } finally {
     hold.close();
   }
@@ -350,16 +358,10 @@ export const watch = defineCommand({
   title: "Watch conversation",
   stream: streamOf<ChatRendererStreamEvent & JsonObject>(),
   params: {
-    renderer: params.json<{ resource?: ResourceRef; supportsTurnIdle?: boolean }>(),
+    renderer: params.json<{ resource?: ResourceRef }>(),
     // Routes failed accepted input only to its invoking native owner; no saved drafts are read.
     draftClientId: params.text(),
     draftKey: params.text(),
   },
-  run: (ctx, input) =>
-    watchConversation(
-      ctx,
-      input.renderer?.resource ?? ctx.resource,
-      input.draftClientId,
-      input.renderer?.supportsTurnIdle,
-    ),
+  run: (ctx, input) => watchConversation(ctx, input.renderer?.resource ?? ctx.resource, input.draftClientId),
 });

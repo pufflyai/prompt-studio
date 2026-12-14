@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { nativeSubmissionIndex, saveNativeSubmission, updateNativeSubmission } from "./native-submission";
-import { watch, watchConversation } from "./watch";
+import { watchConversation } from "./watch";
 import { createWatchObservationFixture } from "./watch-observation.test-fixture";
 import { createTranscriptWatch } from "./watch-transcript";
 
@@ -452,47 +452,6 @@ test("a failed first queue read preserves any queue already shown by the workben
     await f.connected;
     expect(f.frames.some((frame) => "snapshot" in frame && frame.snapshot.queueReadOnly)).toBe(true);
     expect(f.frames.some((frame) => "snapshot" in frame && frame.snapshot.queuedFollowUps !== undefined)).toBe(false);
-  } finally {
-    f.controller.abort();
-    await watching;
-  }
-});
-
-test.each([true, false])("idle turns preserve the active run (renderer support: %s)", async (supportsTurnIdle) => {
-  const f = createWatchObservationFixture();
-  const attached = Promise.withResolvers<Parameters<typeof f.state.stream>[0]>();
-  const hold = f.state.stream;
-  f.state.stream = async (onEvent, signal) => {
-    const data = { sessionId: "s", observation: { remote: false, harnessId: "agent" } };
-    await onEvent({ event: "ready", data });
-    attached.resolve(onEvent);
-    await hold(onEvent, signal);
-  };
-  const watching = watch.run(f.ctx, { renderer: { resource: { type: "session", id: "s" }, supportsTurnIdle } });
-  try {
-    const send = await attached.promise;
-    await f.connected;
-    const patch = (path: string, value: unknown) => send({ event: "patch", data: { op: "replace", path, value } });
-    const current = () =>
-      Object.assign({}, ...f.frames.flatMap((frame) => ("snapshot" in frame ? [frame.snapshot] : [])));
-    await patch("/session_status", { status: "in_progress", startedAt: "2026-12-14T14:26:56Z" });
-    await patch("/messages", [{ id: "reply", role: "assistant", parts: [{ type: "text", text: "Done" }] }]);
-    await patch("/idle_turn", { backgroundTasks: [{ id: "watcher", description: "Watch for changes" }] });
-    expect(current().streaming).toBe(true);
-    if (!supportsTurnIdle) {
-      expect(current()).not.toHaveProperty("turnIdle");
-      return;
-    }
-    expect(current().turnIdle).toBe(true);
-    await patch("/idle_turn", null);
-    expect(current()).toMatchObject({ streaming: true, turnIdle: false });
-    await patch("/idle_turn", { backgroundTasks: [{ id: "watcher", description: "Watch for changes" }] });
-    // Ready alone says nothing about whether the run resumed while disconnected.
-    const data = { sessionId: "s", observation: { remote: false, harnessId: "agent" } };
-    await send({ event: "ready", data });
-    expect(current().turnIdle).toBe(true);
-    await patch("/idle_turn", null);
-    expect(current()).toMatchObject({ streaming: true, turnIdle: false });
   } finally {
     f.controller.abort();
     await watching;
