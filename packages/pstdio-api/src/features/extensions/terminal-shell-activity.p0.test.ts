@@ -20,7 +20,7 @@ test.each(shells)("tracks builtin work and returns to the prompt in %s", async (
   const root = mkdtempSync(join(tmpdir(), "terminal-builtins-"));
   writeFileSync(join(root, "loop.sh"), "printf 'LOOP_STARTED\\n'; while :; do :; done\n");
   const supervisor = createTerminalSupervisor({ logger: { info() {}, warn() {}, error() {} } });
-  const terminal = supervisor.api.openSession({ command, cwd: root, cols: 80, rows: 24 });
+  const terminal = supervisor.api.openSession({ command, cwd: root, env: { PS1: "> " }, cols: 80, rows: 24 });
   let output = "";
   void (async () => {
     for await (const event of terminal.events())
