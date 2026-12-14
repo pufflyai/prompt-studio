@@ -544,7 +544,13 @@ test("new projects run opened hooks after installing their default extensions ex
 test.each([false, true])("recovery retries an unfinished default unless explicitly disabled (%s)", async (disable) => {
   const { deps } = handle;
   const { id } = await deps.projectService.create({ name: "Interrupted adoption" });
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([await extension("partial"), await extension("next")]);
+  const renamed = await extension("pstdio-planner");
+  const manifest = join(renamed.source, "package.json");
+  await writeFile(
+    manifest,
+    JSON.stringify({ ...JSON.parse(await readFile(manifest, "utf8")), publisher: "pstdio", name: "planner" }),
+  );
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([await extension("partial"), renamed]);
   const catalog = deps.extensionRuntimeCatalog;
   const validate = catalog.validateResourcePrefixes;
   catalog.validateResourcePrefixes = async (target, source) => {
@@ -558,12 +564,12 @@ test.each([false, true])("recovery retries an unfinished default unless explicit
   }
   const lookup = async (name: string) =>
     (await deps.extensionService.listProjectExtensionInstances(id)).find(
-      ({ installedSource }) => installedSource.extension_id === `example.${name}`,
+      ({ installedSource }) => installedSource.extension_id === name,
     )!.instance;
-  const partial = await lookup("partial");
+  const partial = await lookup("example.partial");
   expect(partial.enabled).toBe(false);
   if (disable) await deps.extensionService.setProjectExtensionEnabled(partial.id, false);
   expect(await retryProjectExtensions(deps, id, true)).toEqual([]);
-  expect((await lookup("partial")).enabled).toBe(!disable);
-  expect((await lookup("next")).enabled).toBe(true);
+  expect((await lookup("example.partial")).enabled).toBe(!disable);
+  expect((await lookup("pstdio.planner")).enabled).toBe(true);
 });

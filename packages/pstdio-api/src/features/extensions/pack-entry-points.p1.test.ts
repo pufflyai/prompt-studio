@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { applyProjectHarnessSelection } from "../harnesses/apply-harness-selection";
 import { retryProjectExtensions, setupProjectExtensions } from "../projects/project-extension-setup";
+import { syncInstalledExtensionsForProject } from "./default-extensions";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import { toExtensionEnableInput } from "./install-extension-source";
 import { withPacks } from "./pack-install.fixture";
@@ -134,7 +135,7 @@ test.each(["default", "harness"])(
   30_000,
 );
 
-test.each(["retry", "disabled", "published disable", "other", "root validation failure"])(
+test.each(["retry", "disabled", "published disable", "unattempted", "other", "root validation failure"])(
   "default pack recovery preserves the %s choice",
   async (mode) =>
     withPacks(async ({ handle, createProject, publish, unavailable, root }) => {
@@ -159,13 +160,18 @@ test.each(["retry", "disabled", "published disable", "other", "root validation f
         };
       } else unavailable.add("bob.notes");
       try {
-        await expectRejection(setupProjectExtensions(handle.deps, projectId, false)).toThrow(
-          rootValidationFails ? "Pack root cannot claim its resources yet" : "Extension registry request failed (503)",
-        );
+        if (mode === "unattempted")
+          await syncInstalledExtensionsForProject({ extensionService: handle.deps.extensionService, projectId });
+        else
+          await expectRejection(setupProjectExtensions(handle.deps, projectId, false)).toThrow(
+            rootValidationFails
+              ? "Pack root cannot claim its resources yet"
+              : "Extension registry request failed (503)",
+          );
       } finally {
         runtimeCatalog.validateResourcePrefixes = validateResourcePrefixes;
       }
-      const shouldRecover = mode === "retry" || rootValidationFails;
+      const shouldRecover = mode === "retry" || mode === "unattempted" || rootValidationFails;
       const pack = (await handle.deps.extensionService.listProjectExtensionInstances(projectId)).find(
         ({ installedSource }) => installedSource.extension_id === "alice.code",
       )!;
@@ -191,7 +197,9 @@ test.each(["retry", "disabled", "published disable", "other", "root validation f
           edits: [{ recordId: "alice.code", replace: { revision: "a".repeat(64), enabled: false } }],
         });
       }
-      expect(await retryProjectExtensions(handle.deps, projectId, mode === "published disable")).toEqual([]);
+      expect(
+        await retryProjectExtensions(handle.deps, projectId, mode === "published disable" || mode === "unattempted"),
+      ).toEqual([]);
       expect(
         (await handle.deps.extensionService.getProjectExtensionInstance(projectId, pack.instance.id))?.instance.enabled,
       ).toBe(shouldRecover);

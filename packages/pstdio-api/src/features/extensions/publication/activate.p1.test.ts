@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { createPublishedToolActivation } from "../../../services/relay/published-tool-activation";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
+import { syncRepoExtensionsForProject } from "../repo-extensions";
 import { createTestExtensionSource } from "../test-utils/create-test-extension-source";
 import { activatePublishedSet } from "./activate";
 import { openPublishedCatalog, publishedOwner } from "./catalog";
@@ -364,4 +365,36 @@ test("a complete set rejects conflicting resource prefixes before switching any 
   const { activatePublishedSet } = await import("./activate");
   await expectRejection(activatePublishedSet(app.deps, project.id, entries)).toThrow("prefix");
   expect(await app.deps.extensionService.listProjectExtensionInstances(project.id)).toHaveLength(0);
+});
+
+test("delayed publication never turns a discovered disabled folder into a private override", async () => {
+  const { deps } = app;
+  const { id } = await deps.projectService.create({ name: "Delayed activation" });
+  const repoPath = join(root, "restored");
+  const source = createTestExtensionSource({
+    root,
+    installName: "published",
+    name: "unrelated",
+    displayName: "Published",
+  });
+  const copied = createTestExtensionSource({
+    root: join(repoPath, ".pstdio"),
+    installName: "copied",
+    name: "unrelated",
+    displayName: "Restored",
+  });
+  const { publication, asset } = await stage(id, source);
+  await syncRepoExtensionsForProject({
+    extensionService: deps.extensionService,
+    installedExtensionSourcesService: deps.installedExtensionSourcesService,
+    projectId: id,
+    repoPath,
+    enable: () => false,
+  });
+  expect((await installed(id)).instance.enabled).toBe(false);
+  expect(await activatePublication(deps, id, publication, asset)).toBe("active");
+  const active = await installed(id);
+  expect(active.instance.enabled).toBe(true);
+  expect(active.installedSource.loaded_revision).toBe(asset.sha256);
+  expect(existsSync(copied)).toBe(true);
 });

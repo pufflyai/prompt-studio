@@ -1,4 +1,4 @@
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type { ExtensionSetupWarning } from "pstdio-api-contracts";
 import { matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
 import { resolvePstdioHome } from "pstdio-paths";
@@ -83,10 +83,7 @@ const enableDefaultProjectExtensions = async (
     )
       continue;
     // Restored repo folders have a separate, restricted discovery pass.
-    if (
-      recoveredChoices &&
-      resolve(installedSource.source_path) !== join(resolvePstdioHome(), "extensions", installedSource.install_name)
-    )
+    if (recoveredChoices && dirname(resolve(installedSource.source_path)) !== join(resolvePstdioHome(), "extensions"))
       continue;
     try {
       if (pack) await enableDefaultPack(deps, projectId, existingExtensionIds, instance.id);
@@ -197,13 +194,18 @@ export const recordNewProjectExtensionDefaults = async (deps: ProjectsRouteDeps,
 };
 
 export const retryProjectExtensions = async (deps: ProjectsRouteDeps, projectId: string, preservePublished = false) => {
-  // Discovery can register disabled instances before first setup; only retries have prior choices to preserve.
+  // Cloud recovery may stop between discovery and the first enable. Pack retries check
+  // explicit disables under the choice lock, so only preserve already enabled providers.
   const existingInstances = await deps.extensionService.listProjectExtensionInstances(projectId);
   return setupProjectExtensions(
     deps,
     projectId,
     true,
-    new Set(existingInstances.map(({ installedSource }) => installedSource.extension_id)),
+    new Set(
+      existingInstances
+        .filter(({ instance }) => !preservePublished || instance.enabled)
+        .map(({ installedSource }) => installedSource.extension_id),
+    ),
     preservePublished,
   );
 };
