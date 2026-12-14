@@ -34,7 +34,7 @@ export const useTreeSelection = (
     revealed.current.selections.add(key);
     const trees = getWorkbenchRenderers(workbench);
     for (const id of ancestors.nodes) trees.setNodeExpanded(treeViewId, id, true, stateScope);
-    for (const id of ancestors.sections) trees.setSectionExpanded(treeViewId, id, true, stateScope);
+    trees.expandSections(treeViewId, ancestors.sections, stateScope);
   }, [workbench, treeViewId, stateScope, context, key, intent, ids, sections, childrenByNodeId]);
   return selectedNodeIds;
 };

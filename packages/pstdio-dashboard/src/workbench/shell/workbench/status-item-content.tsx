@@ -28,7 +28,7 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
       open={open}
       onOpenChange={(event) => onOpenChange(event.open)}
       variant="widget"
-      lazyMount
+      lazyMount={false}
       unmountOnExit={false}
       positioning={{
         placement: ({ leading: "top-start", center: "top", trailing: "top-end" } as const)[slot],
@@ -40,13 +40,13 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
         <Popover.Positioner>
           <Popover.Content
             aria-label={detail.title}
-            width="performance-popover"
-            maxW="calc(100vw - var(--chakra-spacing-md) * 2)"
-            maxH="70dvh"
-            overflow="hidden"
+            aria-hidden={open ? undefined : true}
+            inert={!open}
+            // The closed popover still lays out its iframe so it can report the content height.
+            hidden={false}
+            visibility={open ? "visible" : "hidden"}
           >
-            {/* Give the guest one bounded viewport to measure. The frame then uses its reported height. */}
-            <Popover.Body minH="0" display="flex" flexDirection="column" css={{ "& iframe": { maxHeight: "70dvh" } }}>
+            <Popover.Body>
               <ViewActivityContext value={open}>
                 <UiScopeActivity active={open}>
                   <WorkbenchWidgetHost

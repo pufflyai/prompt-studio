@@ -77,6 +77,7 @@ interface BridgedWebviewSurfaceProps {
   visible?: boolean;
   workbench?: WorkbenchCore;
   sizing?: ExtensionFrameProps["sizing"];
+  statusWidget?: boolean;
   loading: WebviewLoadingKind;
   capabilities: ExtensionFrameProps["capabilities"];
   extensionProps: ExtensionFrameProps["props"];
@@ -88,6 +89,9 @@ interface BridgedWebviewSurfaceProps {
 export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
   const { capabilities, extensionProps, hostEvents, theme, view } = props;
   const { projectId } = extensionProps;
+  const background = props.statusWidget
+    ? "var(--status-widget-fill, var(--chakra-colors-bg))"
+    : webviewSurfaceBackground;
   useEffect(() => subscribeWebviewExtensionEvents(hostEvents, projectId), [hostEvents, projectId]);
   const { ready, error, frame, restart } = useBridgeWebviewFrame({
     workbench: props.workbench,
@@ -105,12 +109,12 @@ export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
       width={props.sizing === "content-width" ? "max-content" : "full"}
       height={sizesToContentHeight(props.sizing) ? "auto" : "full"}
       minH="0"
-      bg={webviewSurfaceBackground}
+      bg={background}
       display="flex"
       flexDirection="column"
     >
       {error ? <WebviewLoadError detail={error} /> : null}
-      {!error && !ready ? <WebviewLoading kind={props.loading} background={webviewSurfaceBackground} /> : null}
+      {!error && !ready ? <WebviewLoading kind={props.loading} background={background} /> : null}
       <ExtensionFrame
         visible={props.visible}
         {...frame}
