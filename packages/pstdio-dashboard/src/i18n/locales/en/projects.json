@@ -134,8 +134,10 @@
         "actionFailed": "Connection action failed"
       },
       "environmentAccess": {
+        "credentials": "Credentials",
+        "store": "Save stores the values you enter in this device’s credential manager and allows {{extension}} to use them in this project. Leave fields blank to keep existing values.",
         "title": "Environment access",
-        "description": "Named values from the environment that started Prompt Studio, passed to programs this extension starts. Allowing a name lets this extension use its value.",
+        "description": "Programs this extension starts can use the selected values from the credential manager or the environment that started Prompt Studio. Revoking access removes saved credentials.",
         "notAllowed": "Not allowed",
         "partlyAllowed": "{{count}} of {{total}} allowed",
         "allowed": "Allowed",

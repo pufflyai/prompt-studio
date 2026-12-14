@@ -137,8 +137,10 @@
         "oauthAuthorizationFailed": "La connexion a échoué. Réessayez de vous connecter au service."
       },
       "environmentAccess": {
+        "credentials": "Identifiants",
+        "store": "L’enregistrement conserve les valeurs saisies dans le gestionnaire d’identifiants de cet appareil et autorise {{extension}} à les utiliser dans ce projet. Laissez les champs vides pour conserver les valeurs actuelles.",
         "title": "Accès à l’environnement",
-        "description": "Valeurs nommées de l’environnement qui a lancé Prompt Studio, transmises aux programmes lancés par cette extension. Autoriser un nom permet à cette extension d’utiliser sa valeur.",
+        "description": "Les programmes lancés par cette extension peuvent utiliser les valeurs sélectionnées dans le gestionnaire d’identifiants ou l’environnement de démarrage de Prompt Studio. Révoquer l’accès supprime les identifiants enregistrés.",
         "notAllowed": "Non autorisé",
         "partlyAllowed": "{{count}} sur {{total}} autorisés",
         "allowed": "Autorisé",

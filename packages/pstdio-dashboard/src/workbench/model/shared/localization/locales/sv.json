@@ -113,6 +113,7 @@
   "itemMissing": "Objektet hittades inte",
   "selectSettingsEntry": "Välj en inställning",
   "selectSettingsHint": "Välj ett alternativ i inställningarnas sidonavigering.",
+  "credentialsSavedSettingsFailed": "Inloggningsuppgifterna har sparats. Kontrollera de andra inställningarna och försök igen. {{detail}}",
   "correctInvalidSettings": "Rätta de ogiltiga inställningarna innan du sparar.",
   "sidePanel": "Sidopanel",
   "openSidePanel": "Öppna sidopanelen",

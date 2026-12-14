@@ -5,7 +5,8 @@ import { ParamEditor } from "@pstdio/ui/param-editor";
 import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers, type WorkbenchCore } from "../../model";
-import { SettingsPageContext } from "../../shell/settings/settings-page-context";
+import { settingsLeaveGuard } from "../../shell/settings/settings-leave-guard";
+import { type SettingsCredentialFieldsProps, SettingsPageContext } from "../../shell/settings/settings-page-context";
 import { useRendererRead } from "../use-renderer-read";
 import { WorkbenchControlsView } from "./controls-view";
 
@@ -168,4 +169,126 @@ test("native mutation admission spans peer cores and parameter variants for one 
     tree = undefined;
     queries.dispose();
   }
+});
+
+test("refresh updates untouched controls while keeping the revision of an unsaved settings edit", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  const registry = getWorkbenchRenderers(core);
+  let saved = { channel: "first", branch: "main", revision: "a" };
+  const writes: unknown[] = [];
+  const saving = Promise.withResolvers<void>();
+  registry.registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    executeQuery: () => ({
+      params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
+      groups: [
+        {
+          id: "workflow",
+          title: "Workflow",
+          params: [{ id: "branch", name: "Branch", type: "text", singleLine: true, defaultValue: "main" }],
+        },
+      ],
+      values: saved,
+    }),
+    apply: async ({ values }) => {
+      writes.push(values);
+      await saving.promise;
+    },
+  });
+  const editor = () => tree!.root.findByType(ParamEditor).props as ComponentProps<typeof ParamEditor>;
+  await act(async () => {
+    tree = create(
+      <ChakraProvider value={psTheme}>
+        <SettingsPageContext value={{ workbench: core, title: "Settings" }}>
+          <WorkbenchControlsView
+            workbench={core}
+            contribution={registry.getControlsRenderer("settings")!}
+            placement={{ instanceId: "one", panelId: "settings", closable: false }}
+          />
+        </SettingsPageContext>
+      </ChakraProvider>,
+    );
+  });
+  await act(async () => {
+    editor().onChange?.("channel", "mine");
+  });
+  saved = { channel: "other", branch: "trunk", revision: "b" };
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  let submitted: void | Promise<void>;
+  await act(async () => {
+    submitted = settingsLeaveGuard(core).getActions()!.save();
+  });
+  const blockedDuringSave = editor().readOnly;
+  await act(async () => {
+    saving.resolve();
+    await submitted;
+  });
+  expect(blockedDuringSave).toBe(true);
+  expect(editor().readOnly).toBe(false);
+  expect(writes).toEqual([{ channel: "mine", branch: "trunk", revision: "a" }]);
+  expect(editor().defaultValues).toEqual(saved);
+});
+
+test("settings save and reset credential-only edits outside extension values", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  const registry = getWorkbenchRenderers(core);
+  const writes: unknown[] = [];
+  const CredentialFields = (_props: SettingsCredentialFieldsProps) => null;
+  registry.registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    queryScope: { projectId: "project", extensionId: "example" },
+    executeQuery: () => ({
+      params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
+      values: { channel: "first" },
+      credentialFields: { GH_TOKEN: "Token" },
+    }),
+    apply: async ({ values, validateOnly }) => {
+      if (validateOnly) {
+        writes.push("validate");
+        return;
+      }
+      writes.push(values);
+    },
+  });
+  await act(async () => {
+    tree = create(
+      <ChakraProvider value={psTheme}>
+        <SettingsPageContext value={{ workbench: core, title: "Settings", credentialFields: CredentialFields }}>
+          <WorkbenchControlsView
+            workbench={core}
+            contribution={registry.getControlsRenderer("settings")!}
+            placement={{ instanceId: "one", panelId: "settings", closable: false }}
+          />
+        </SettingsPageContext>
+      </ChakraProvider>,
+    );
+  });
+  const fields = () => tree!.root.findByType(CredentialFields);
+  const actions = () => settingsLeaveGuard(core).getActions()!;
+  const enter = () =>
+    act(async () => {
+      fields().props.onDraft({
+        save: async () => {
+          writes.push("host");
+        },
+      });
+    });
+  const original = fields();
+  expect(original.props).toMatchObject({ projectId: "project", extensionId: "example" });
+  await enter();
+  expect(actions().dirty).toBe(true);
+  await act(async () => actions().reset());
+  expect(fields()).not.toBe(original);
+  expect(actions().dirty).toBe(false);
+  expect(writes).toEqual([]);
+  await enter();
+  await act(async () => actions().save());
+  expect(writes).toEqual(["validate", "host", { channel: "first" }]);
+  expect(actions().dirty).toBe(false);
 });

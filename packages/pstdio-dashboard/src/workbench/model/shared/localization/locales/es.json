@@ -113,6 +113,7 @@
   "itemMissing": "No se encontró el elemento",
   "selectSettingsEntry": "Selecciona un elemento de configuración",
   "selectSettingsHint": "Selecciona un elemento en la barra lateral de configuración.",
+  "credentialsSavedSettingsFailed": "Credenciales guardadas. Revisa los demás ajustes e inténtalo de nuevo. {{detail}}",
   "correctInvalidSettings": "Corrige la configuración no válida antes de guardarla.",
   "sidePanel": "Panel lateral",
   "openSidePanel": "Abrir el panel lateral",

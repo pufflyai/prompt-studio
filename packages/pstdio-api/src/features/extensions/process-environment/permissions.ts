@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { GrantExtensionProcessEnvironmentInput } from "pstdio-api-contracts";
 import { parseProcessEnvironmentDeclaration } from "pstdio-extensions";
+import { type CredentialStore, environmentCredentials, systemCredentials } from "./credentials";
 import { grantKey, type ProcessEnvironmentGrant, readGrantFile, writeGrantFile } from "./grant-file";
 
 /** The installed source fields a grant depends on. */
@@ -44,14 +45,35 @@ const requestedNames = (source: ProcessEnvironmentSource) => {
   return declared === undefined ? [] : (parseProcessEnvironmentDeclaration(declared).names ?? []);
 };
 
+const describe = (projectId: string, source: ProcessEnvironmentSource, grant?: ProcessEnvironmentGrant) => {
+  const identity = processEnvironmentSourceIdentity(source);
+  const requested = requestedNames(source);
+  const current = grant?.sourceIdentity === identity;
+  return {
+    extensionId: source.extension_id,
+    projectId,
+    sourceIdentity: identity,
+    requested,
+    storedNames: current ? Object.keys(grant.secretRefs ?? {}) : [],
+    granted: current ? grant.names.filter((name) => requested.includes(name)) : [],
+    stale: grant !== undefined && !current,
+  };
+};
+
 const grantHint = (extensionId: string) =>
   `Allow them in the extension's details, or run \`pst extensions permissions show ${extensionId}\` and then \`pst extensions permissions grant\`.`;
 
-const createGrantLoader = (path: string) => {
+const createGrantLoader = (
+  path: string,
+  cleanup: (grants: Map<string, ProcessEnvironmentGrant>, keys: string[]) => Promise<void>,
+) => {
   let loaded: Promise<Map<string, ProcessEnvironmentGrant>> | undefined;
   return () => {
     if (!loaded) {
-      const reading = readGrantFile(path);
+      const reading = readGrantFile(path).then(async ({ grants, pendingDeletes }) => {
+        await cleanup(grants, pendingDeletes);
+        return grants;
+      });
       loaded = reading;
       void reading.catch(() => {
         if (loaded === reading) loaded = undefined;
@@ -61,26 +83,26 @@ const createGrantLoader = (path: string) => {
   };
 };
 
-/**
- * Owns which host environment names each extension source may pass to the children it starts,
- * per project. Grants hold names and the source identity only; values stay in the host
- * environment. Running children are tracked so a revocation can stop them before it takes effect.
- */
-export const createProcessEnvironmentPermissions = (input: {
-  path: string;
-  findSource: (
-    projectId: string,
-    extensionId: string,
-    enabledOnly?: boolean,
-  ) => Promise<ProcessEnvironmentSource | undefined>;
-}) => {
-  const grants = createGrantLoader(input.path);
+const grantStorage = (path: string, credentials: ReturnType<typeof environmentCredentials>) => {
+  // Revocation and the opaque deletion list commit together. Failed Keychain
+  // deletes are retried on the next grant write or host restart.
+  let pendingDeletes: string[] = [];
+  const cleanup = async (map: Map<string, ProcessEnvironmentGrant>, keys: string[]) => {
+    if (!keys.length) return;
+    pendingDeletes = await credentials.remove(keys);
+    if (pendingDeletes.length < keys.length) {
+      // A stale deletion list is safe to retry. Never roll back a committed grant.
+      await writeGrantFile(path, map.values(), pendingDeletes).catch(() => {});
+    }
+  };
+  const grants = createGrantLoader(path, cleanup);
   let writes = Promise.resolve();
   // The change reaches the shared map only once the file holds it, so a failed save changes nothing.
   const persist = (
     map: Map<string, ProcessEnvironmentGrant>,
     key: string,
     next: ProcessEnvironmentGrant | undefined,
+    retired: string[],
     validate?: () => Promise<unknown>,
   ) => {
     const update = (target: Map<string, ProcessEnvironmentGrant>) =>
@@ -89,12 +111,33 @@ export const createProcessEnvironmentPermissions = (input: {
       await validate?.();
       const saved = new Map(map);
       update(saved);
-      await writeGrantFile(input.path, saved.values());
+      const expired = [...pendingDeletes, ...retired];
+      await writeGrantFile(path, saved.values(), expired);
       update(map);
+      await cleanup(map, expired);
     });
     writes = write.catch(() => {});
     return write;
   };
+  return { grants, persist };
+};
+
+/**
+ * Owns which host environment names each extension source may pass to the children it starts,
+ * per project. Grants hold names, opaque credential references and source identity. Values stay in the OS
+ * credential store or host environment. Running children are tracked so a revocation can stop them before it takes effect.
+ */
+export const createProcessEnvironmentPermissions = (input: {
+  path: string;
+  secrets?: CredentialStore;
+  findSource: (
+    projectId: string,
+    extensionId: string,
+    enabledOnly?: boolean,
+  ) => Promise<ProcessEnvironmentSource | undefined>;
+}) => {
+  const credentials = environmentCredentials(input.path, input.secrets ?? systemCredentials);
+  const { grants, persist } = grantStorage(input.path, credentials);
   const leases = new Map<string, Set<Lease>>();
   const retiring = new Set<string>();
   // Grant changes for one extension run one at a time, so each sees the leases started under the last.
@@ -105,20 +148,6 @@ export const createProcessEnvironmentPermissions = (input: {
     if (!source)
       throw new ProcessEnvironmentPermissionError("extension_not_found", `Extension not found: ${extensionId}`);
     return source;
-  };
-
-  const describe = (projectId: string, source: ProcessEnvironmentSource, grant?: ProcessEnvironmentGrant) => {
-    const identity = processEnvironmentSourceIdentity(source);
-    const requested = requestedNames(source);
-    const current = grant?.sourceIdentity === identity;
-    return {
-      extensionId: source.extension_id,
-      projectId,
-      sourceIdentity: identity,
-      requested,
-      granted: current ? grant.names.filter((name) => requested.includes(name)) : [],
-      stale: grant !== undefined && !current,
-    };
   };
 
   const validateGrant = async (projectId: string, extensionId: string, sourceIdentity: string, names: string[]) => {
@@ -144,13 +173,21 @@ export const createProcessEnvironmentPermissions = (input: {
     next: ProcessEnvironmentGrant | undefined,
     reason: Error,
     validate?: () => Promise<unknown>,
+    values: Record<string, string> = {},
   ) => {
     await validate?.();
     const map = await grants();
     const previous = map.get(key);
+    // A settings form submits only newly entered values. Merge with the current
+    // grant under the per-extension lock, never with a cached list from the UI.
+    if (next && previous?.sourceIdentity === next.sourceIdentity && Object.keys(values).length) {
+      next.names = [...new Set([...previous.names, ...next.names])];
+    }
     const retire =
       previous !== undefined &&
-      (previous.sourceIdentity !== next?.sourceIdentity || previous.names.some((name) => !next.names.includes(name)));
+      (Object.keys(values).length > 0 ||
+        previous.sourceIdentity !== next?.sourceIdentity ||
+        previous.names.some((name) => !next.names.includes(name)));
     retiring.add(key);
     try {
       if (retire) {
@@ -163,7 +200,7 @@ export const createProcessEnvironmentPermissions = (input: {
         const failures = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
         if (failures.length) throw new AggregateError(failures, "Could not stop the extension's granted processes.");
       }
-      await persist(map, key, next, validate);
+      await credentials.save(previous, next, values, (retired) => persist(map, key, next, retired, validate));
     } finally {
       retiring.delete(key);
     }
@@ -174,8 +211,9 @@ export const createProcessEnvironmentPermissions = (input: {
     next: ProcessEnvironmentGrant | undefined,
     reason: Error,
     validate?: () => Promise<unknown>,
+    values?: Record<string, string>,
   ) => {
-    const run = (changes.get(key) ?? Promise.resolve()).then(() => applyGrant(key, next, reason, validate));
+    const run = (changes.get(key) ?? Promise.resolve()).then(() => applyGrant(key, next, reason, validate, values));
     const settled = run.catch(() => {});
     changes.set(key, settled);
     void settled.then(() => {
@@ -194,6 +232,11 @@ export const createProcessEnvironmentPermissions = (input: {
 
     async grant(projectId: string, extensionId: string, request: GrantExtensionProcessEnvironmentInput) {
       const names = [...new Set(request.names)];
+      if (Object.keys(request.credentials ?? {}).some((name) => !names.includes(name)))
+        throw new ProcessEnvironmentPermissionError(
+          "process_environment_not_requested",
+          "Only selected names can have saved credentials.",
+        );
       const identity = request.sourceIdentity;
       const validate = () => validateGrant(projectId, extensionId, identity, names);
       const key = grantKey(projectId, extensionId);
@@ -202,6 +245,7 @@ export const createProcessEnvironmentPermissions = (input: {
         { projectId, extensionId, sourceIdentity: identity, names, grantedAt: new Date().toISOString() },
         new Error(`Environment access for ${extensionId} changed while the command was running.`),
         validate,
+        request.credentials,
       );
       const current = await requireSource(projectId, extensionId);
       return describe(projectId, current, (await grants()).get(key));
@@ -256,6 +300,7 @@ export const createProcessEnvironmentPermissions = (input: {
         if (active.size === 0 && leases.get(key) === active) leases.delete(key);
       };
       return {
+        readCredentials: () => credentials.read(grant!, namesToAuthorize),
         start<T>(spawn: () => { value: T; stop: StopChild }): T {
           if (lease.revoked !== undefined) throw lease.revoked;
           if (retiring.has(key) || !active.has(lease) || lease.stop)
