@@ -279,9 +279,12 @@ test("setup retry preserves a disabled provider when its default moves to user s
 });
 
 test.each([
-  false,
-  true,
-])("a resumed recovery trusts only unchanged defaults installed before discovery (changed: %s)", async (changed) => {
+  "unchanged",
+  "changed",
+  "registered",
+  "disabled",
+])("a resumed recovery trusts only unchanged defaults installed before discovery (%s)", async (mode) => {
+  const changed = mode === "changed";
   const { deps } = handle;
   const { id } = await deps.projectService.create({ name: "Interrupted discovery" });
   const fixture = await extension("recovered-default");
@@ -296,15 +299,31 @@ test.each([
   const target = join(folder, ".pstdio/extensions/recovered-default/extension.ts");
   const initial = { provider_id: "pstdio.root", params: { path: folder } };
   const list = deps.extensionService.listProjectExtensionInstances;
-  deps.extensionService.listProjectExtensionInstances = async (...args) => {
-    if (await Bun.file(target).exists()) throw new Error("Interrupted after installing the default");
-    return list(...args);
-  };
+  const register = deps.extensionService.syncInstalledSourceForProject;
+  if (mode === "registered" || mode === "disabled") {
+    deps.extensionService.syncInstalledSourceForProject = async (...args) => {
+      const row = await register(...args);
+      if (row && row.installedSource.extension_id === "example.recovered-default")
+        throw new Error("Interrupted after installing the default");
+      return row;
+    };
+  } else
+    deps.extensionService.listProjectExtensionInstances = async (...args) => {
+      if (await Bun.file(target).exists()) throw new Error("Interrupted after installing the default");
+      return list(...args);
+    };
   try {
     const interrupted = await initializeProjectWorkspace(deps, id, initial, undefined, { restored: true });
     expect(interrupted.setup_error).toBe("Interrupted after installing the default");
   } finally {
     deps.extensionService.listProjectExtensionInstances = list;
+    deps.extensionService.syncInstalledSourceForProject = register;
+  }
+  if (mode === "disabled") {
+    const row = (await list(id)).find(
+      ({ installedSource }) => installedSource.extension_id === "example.recovered-default",
+    )!;
+    await deps.extensionService.setProjectExtensionEnabled(row.instance.id, false);
   }
   const marker = join(root, "modified-tool-ran");
   if (changed)
@@ -317,7 +336,7 @@ test.each([
   const installed = await list(id);
   expect(
     installed.find((row) => row.installedSource.extension_id === "example.recovered-default")?.instance.enabled,
-  ).toBe(!changed);
+  ).toBe(!changed && mode !== "disabled");
   expect(await Bun.file(marker).exists()).toBe(false);
 });
 
@@ -379,7 +398,14 @@ test.each([
   expect(instances[0].instance.enabled).toBe(true);
 });
 
-test("first project creation completes an interrupted default installation", async () => {
+test.each([
+  false,
+  true,
+])("first project creation completes an interrupted default installation (recovered: %s)", async (recovered) => {
+  if (recovered) {
+    const { id } = await handle.deps.projectService.create({ name: "Unopened recovery" });
+    await ensureRecoveredWorkspace(handle.deps, id);
+  }
   const fixture = { ...(await extension("interrupted-fixture")), force: true };
   process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([fixture]);
   const target = join(root, "home/extensions/interrupted-fixture");

@@ -103,6 +103,16 @@ const openExistingForTeam = async (
   return context.json({ ...existing, created: false }, 200);
 };
 
+const needsFirstInstall = async (deps: ProjectsRouteDeps) => {
+  // A downloaded project can be visible before this device prepares any tools.
+  for (const { id } of (await deps.projectService.list()).reverse()) {
+    const home = await deps.workspaceService.getDefault(id);
+    if (!home?.provider_params_json.backgroundTools) return false;
+    if (!home.provider_params_json.toolSetupPending && !home.provider_params_json.toolSetupError) return false;
+  }
+  return true;
+};
+
 const createProjectInFolder = async (
   deps: ProjectsRouteDeps,
   context: Parameters<AppRouteHandler<typeof createProjectRoute>>[0],
@@ -111,10 +121,7 @@ const createProjectInFolder = async (
   team?: Awaited<ReturnType<ProjectsRouteDeps["accountService"]["prepareTeamProject"]>>,
   onSetupAvailable?: (project: ReturnType<typeof toProjectResponse>) => void,
 ) => {
-  const existingProjects = await deps.projectService.list();
-  // A visible first project means its shared defaults are ready for later
-  // projects to discover. Concurrent first requests join the install queue.
-  const preparationWarnings = existingProjects.length === 0 ? await prepareDefaultProjectExtensions(deps) : [];
+  const preparationWarnings = (await needsFirstInstall(deps)) ? await prepareDefaultProjectExtensions(deps) : [];
   let extensionWarnings: ExtensionSetupWarning[] = preparationWarnings;
   const id = crypto.randomUUID();
   if (team) await team.reserve(id);

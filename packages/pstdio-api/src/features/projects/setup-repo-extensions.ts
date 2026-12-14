@@ -94,9 +94,21 @@ export const setupRepoExtensions = async (
       installedExtensionSourcesService: deps.installedExtensionSourcesService,
       projectId,
       repoPath: rootPath,
-      // Only defaults installed by this host are trusted in a restored folder.
-      enable: restricted ? (name) => defaultsByName.has(name) : undefined,
+      // Register recovered folders without executing them. Adoption below can also
+      // complete a registration interrupted before its first successful enable.
+      enable: restricted ? () => false : undefined,
     }),
   );
+  if (restricted && defaultsByName.size) {
+    const sources = await deps.extensionService.listProjectExtensionInstances(projectId);
+    for (const [name, id] of defaultsByName) {
+      const path = join(rootPath, ".pstdio", "extensions", name);
+      const source = sources.find(
+        ({ installedSource }) => installedSource.source_path === path && installedSource.extension_id === id,
+      );
+      if (source && !source.instance.enabled)
+        await deps.extensionService.adoptDefaultSourceForProject(projectId, source.installedSource.id);
+    }
+  }
   await pending?.clear();
 };
