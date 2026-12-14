@@ -1,32 +1,79 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-test("the responsive Monitoring dashboard keeps its two summary cards and all histories reachable", async ({
-  page,
-}) => {
+test("Monitoring keeps its cards, histories, template bars, and cost in order across widths", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
     "extensions/cloud-workspaces/src/workspace-monitoring-dashboard.canvas.tsx#Overview",
   );
-  const grid = preview.locator("[data-dashboard-grid]");
-  const totals = grid.getByRole("article", { name: "Deployment totals" });
-  const cost = grid.getByRole("article", { name: "Estimated monthly cost · partial" });
-  const costViewport = cost.locator("[data-scope='scroll-area'][data-part='viewport']");
+  const extensions = preview.getByRole("article", { name: "Extensions available on PSX" });
+  const accounts = preview.getByRole("article", { name: "User accounts" });
+  const section = (name: string) =>
+    preview.locator("section").filter({ has: preview.getByRole("heading", { name, exact: true }) });
+  const workspaces = section("Running workspaces");
+  const nodes = section("Running nodes");
+  const templates = section("Running workspaces by template");
+  const cost = section("Estimated monthly cost · partial");
+  const blocks = [extensions, accounts, workspaces, nodes, templates, cost];
+  const positions = () =>
+    Promise.all(
+      blocks.map((block) =>
+        block.evaluate((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          return { left, right, top, bottom };
+        }),
+      ),
+    );
+
   await expect(preview.getByRole("article")).toHaveCount(2);
-  await expect(totals).toContainText("Extensions available on PSX");
-  await expect(totals).toContainText("User accounts");
+  await expect(extensions).toContainText("38");
+  await expect(accounts).toContainText("127");
+  await expect(templates.getByRole("listitem").filter({ hasText: "test-runner" })).toBeVisible();
   await expect(cost.locator("[aria-live='polite']")).toContainText(/USD\s+1\.50/);
-  await expect.poll(() => costViewport.evaluate((viewport) => viewport.scrollHeight - viewport.clientHeight)).toBe(0);
 
-  await preview.owner().evaluate((iframe) => {
-    iframe.style.width = "380px";
-  });
-  await expect(grid).toHaveAttribute("data-columns", "1");
-  await expect.poll(() => costViewport.evaluate((viewport) => viewport.scrollHeight - viewport.clientHeight)).toBe(0);
+  await expect
+    .poll(async () => {
+      const [psx, users, workspaces, nodes, templates, cost] = await positions();
+      return {
+        cardsShareRow: psx.top === users.top && psx.right < users.left,
+        chartsShareRow: workspaces.top === nodes.top && workspaces.right < nodes.left,
+        chartsBelowCards: workspaces.top > Math.max(psx.bottom, users.bottom),
+        templatesSpanRow:
+          templates.top > Math.max(workspaces.bottom, nodes.bottom) &&
+          templates.left === psx.left &&
+          templates.right === users.right,
+        costSpansLastRow: cost.top > templates.bottom && cost.left === templates.left && cost.right === templates.right,
+      };
+    })
+    .toEqual({
+      cardsShareRow: true,
+      chartsShareRow: true,
+      chartsBelowCards: true,
+      templatesSpanRow: true,
+      costSpansLastRow: true,
+    });
 
-  for (const name of ["Running workspaces", "Running workspaces by template", "Running nodes"]) {
-    const heading = preview.getByRole("heading", { name, exact: true });
+  for (const width of [650, 380]) {
+    await preview.owner().evaluate((iframe, width) => {
+      iframe.style.width = `${width}px`;
+    }, width);
+    await expect
+      .poll(async () => {
+        const [first, ...rest] = await positions();
+        return rest.every((block, index) => {
+          const previous = index === 0 ? first : rest[index - 1];
+          return block.top > previous.bottom && block.left === first.left && block.right === first.right;
+        });
+      })
+      .toBe(true);
+  }
+
+  for (const block of blocks.slice(2)) {
+    const heading = block.getByRole("heading", { level: 2 });
     await heading.scrollIntoViewIfNeeded();
     await expect(heading).toBeInViewport();
   }
+  const costDetail = cost.locator("[aria-live='polite']");
+  await costDetail.scrollIntoViewIfNeeded();
+  await expect(costDetail).toBeInViewport();
 });

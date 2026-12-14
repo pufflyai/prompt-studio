@@ -1,4 +1,4 @@
-import { Box, Flex, Grid, Stack, Text } from "@chakra-ui/react";
+import { Box, Flex, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import type { PageParams } from "@pstdio/sdk/extensions";
 import { EmptyState, ScrollArea } from "@pstdio/ui";
 import { type DashboardDataSource, type DashboardDefinition, DashboardRenderer } from "@pstdio/ui/dashboard-renderer";
@@ -67,93 +67,42 @@ export function WorkspaceMonitoringOverview({
   const costTitle = partial
     ? t("cloud-workspaces.monitoring-monthly-cost-partial", "Estimated monthly cost · partial")
     : t("cloud-workspaces.monitoring-monthly-cost", "Estimated monthly cost");
-  const costRows = monthly === null ? 6 : 11 + Number(partial);
-  const totalsName = t("cloud-workspaces.monitoring-deployment-totals", "Deployment totals");
-  const definition: DashboardDefinition = {
-    mode: "vertical",
-    widgets: [
-      { id: "totals", kind: "custom", source: "totals", title: "", layout: { x: 0, y: 0, w: 6, h: 3 } },
-      {
-        id: "monthly-cost",
-        kind: "custom",
-        source: "monthly-cost",
-        title: costTitle,
-        layout: { x: 6, y: 0, w: 6, h: costRows },
-      },
-    ],
-  };
   const sources: DashboardDataSource[] = [
     {
-      id: "totals",
-      name: totalsName,
-      content: (
-        <Grid as="dl" m="0" templateColumns="repeat(2, minmax(0, 1fr))" gap="md">
-          <Stack gap="xs">
-            <Text as="dt" color="fg.muted">
-              {t("cloud-workspaces.monitoring-psx-extensions", "Extensions available on PSX")}
-            </Text>
-            <Text as="dd" textStyle="heading/M" fontVariantNumeric="tabular-nums">
-              {formatCount(counts?.extensions)}
-            </Text>
-          </Stack>
-          <Stack gap="xs">
-            <Text as="dt" color="fg.muted">
-              {t("cloud-workspaces.monitoring-user-accounts", "User accounts")}
-            </Text>
-            <Text as="dd" textStyle="heading/M" fontVariantNumeric="tabular-nums">
-              {formatCount(counts?.accounts)}
-            </Text>
-          </Stack>
-        </Grid>
-      ),
+      id: "psx-extensions",
+      name: t("cloud-workspaces.monitoring-psx-extensions", "Extensions available on PSX"),
+      metric: { value: formatCount(counts?.extensions) },
     },
     {
-      id: "monthly-cost",
-      name: costTitle,
-      content: (
-        <Stack gap="sm">
-          <Text textStyle="heading/M" fontVariantNumeric="tabular-nums">
-            {amount}
-          </Text>
-          {monthly !== null && (
-            <Text color="fg.muted">
-              {t("cloud-workspaces.monitoring-monthly-basis", "30-day projection based on the selected range.")}
-            </Text>
-          )}
-          {summary && usage?.costUsd === null && (
-            <Text color="fg.muted">
-              {t(
-                "cloud-workspaces.monitoring-cost-unavailable",
-                "Set a default hourly rate in Cloud Workspaces settings. Different template rates require per-template activity from the controller.",
-              )}
-            </Text>
-          )}
-          {summary && monthly !== null && <CostChart key={range} buckets={summary.buckets} locale={locale} t={t} />}
-          {!!usage?.unpricedRuntimeMs && (
-            <Text color="fg.muted">
-              {t("cloud-workspaces.monitoring-missing-rates", "{{runtime}} without a rate", {
-                runtime: format.hours(usage.unpricedRuntimeMs),
-              })}
-            </Text>
-          )}
-        </Stack>
-      ),
+      id: "user-accounts",
+      name: t("cloud-workspaces.monitoring-user-accounts", "User accounts"),
+      metric: { value: formatCount(counts?.accounts) },
     },
   ];
+  const definition: DashboardDefinition = {
+    mode: "vertical",
+    widgets: sources.map(({ id, name }, index) => ({
+      id,
+      kind: "metric",
+      source: id,
+      title: name,
+      layout: { x: index * 6, y: 0, w: 6, h: 3 },
+    })),
+  };
 
-  const columns = { base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" };
   return (
     <ScrollArea flex="1" minH="0">
-      <Stack pb="md" gap="md">
+      <Stack pb="md" gap="0">
         {notice && (
           <Box px="md" pt="md">
             {notice}
           </Box>
         )}
         <DashboardRenderer value={definition} sources={sources} renderToolbar={() => null} />
-        <Grid px="md" templateColumns={columns} gap="lg" alignItems="start">
-          <Stack gap="md" minW="0">
-            <Stack as="section" gap="sm">
+        <Stack px="md" gap="lg">
+          {/* Two `xs` widths, including the gap, match the dashboard's two-column minimum. */}
+          <SimpleGrid minChildWidth="min(100%, calc({sizes.xs} - {spacing.md} / 2))" gap="md" alignItems="start">
+            <Stack as="section" minW="0" gap="sm">
               <Text as="h2" textStyle="heading/S">
                 {t("cloud-workspaces.history-running-title", "Running workspaces")}
               </Text>
@@ -182,10 +131,39 @@ export function WorkspaceMonitoringOverview({
                 </Text>
               )}
             </Stack>
-            {summary && <WorkspaceTemplateBars rows={summary.runningByTemplate} locale={locale} t={t} />}
+            <RunningNodesChart key={range} nodes={nodes} locale={locale} t={t} />
+          </SimpleGrid>
+          {summary && <WorkspaceTemplateBars rows={summary.runningByTemplate} locale={locale} t={t} />}
+          <Stack as="section" minW="0" gap="sm">
+            <Text as="h2" textStyle="heading/S">
+              {costTitle}
+            </Text>
+            <Text textStyle="heading/M" fontVariantNumeric="tabular-nums">
+              {amount}
+            </Text>
+            {monthly !== null && (
+              <Text color="fg.muted">
+                {t("cloud-workspaces.monitoring-monthly-basis", "30-day projection based on the selected range.")}
+              </Text>
+            )}
+            {summary && usage?.costUsd === null && (
+              <Text color="fg.muted">
+                {t(
+                  "cloud-workspaces.monitoring-cost-unavailable",
+                  "Set a default hourly rate in Cloud Workspaces settings. Different template rates require per-template activity from the controller.",
+                )}
+              </Text>
+            )}
+            {summary && monthly !== null && <CostChart key={range} buckets={summary.buckets} locale={locale} t={t} />}
+            {!!usage?.unpricedRuntimeMs && (
+              <Text color="fg.muted">
+                {t("cloud-workspaces.monitoring-missing-rates", "{{runtime}} without a rate", {
+                  runtime: format.hours(usage.unpricedRuntimeMs),
+                })}
+              </Text>
+            )}
           </Stack>
-          <RunningNodesChart key={range} nodes={nodes} locale={locale} t={t} />
-        </Grid>
+        </Stack>
       </Stack>
     </ScrollArea>
   );
