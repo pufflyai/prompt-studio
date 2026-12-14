@@ -25,6 +25,13 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   value: {{ printf "%s/relay" $origin | quote }}
 - name: WORKSPACES_API_BASE_URL
   value: {{ printf "%s/workspaces" $origin | quote }}
+{{- if .root.Values.manager.restrictSignIn }}
+- name: SIGN_IN_ALLOWLIST
+  valueFrom:
+    secretKeyRef:
+      name: {{ required "manager.runtimeSecret is required" .root.Values.manager.runtimeSecret | quote }}
+      key: SIGN_IN_ALLOWLIST
+{{- end }}
 - name: SESSION_LIFETIME_SECONDS
   value: "604800"
 - name: SESSION_UPDATE_AGE_SECONDS
@@ -71,7 +78,22 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   value: "0.0.0.0"
 - name: PSX_PORT
   value: "8080"
-{{- end -}}
+{{- end }}
+{{- if or (eq .service "manager") (eq .service "relay") }}
+{{- $settings := index .root.Values .service }}
+{{- $seen := dict }}
+{{- range $entry := $settings.extraEnv }}
+{{- if not (has $entry.name (list "METRICS_HOST" "METRICS_PORT" "MONITORING_ENVIRONMENT" "TELEMETRY_RELEASE" "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT")) }}
+{{- fail "Only telemetry variables are supported in manager and relay extraEnv" }}
+{{- end }}
+{{- if or (hasKey $seen $entry.name) (and $settings.metricsEnabled (hasPrefix "METRICS_" $entry.name)) }}
+{{- fail (printf "Duplicate telemetry setting %s" $entry.name) }}
+{{- end }}
+{{- $_ := set $seen $entry.name true }}
+- name: {{ $entry.name }}
+  value: {{ required "Telemetry settings require a literal value" $entry.value | quote }}
+{{- end }}
+{{- end }}
 {{- end -}}
 
 {{- define "prompt-studio-cloud.securityContext" -}}

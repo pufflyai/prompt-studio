@@ -39,6 +39,11 @@ import { DesktopProjectWorkbenches } from "./desktop-project-workbenches";
 import { DesktopTabWindow } from "./desktop-tab-window";
 import { createDashboardWorkbench } from "./workbench";
 import "./i18n";
+import { createPreviewFetch } from "./preview-fetch";
+
+if (document.querySelector('meta[name="pstdio-preview-assets"]')) {
+  window.fetch = createPreviewFetch(window.fetch.bind(window)) as typeof window.fetch;
+}
 
 // `pst` and the desktop app open a login link with a single-use code in the fragment (ADR 0057).
 // The code leaves the address bar first, so a reload or a copied URL never carries it.
