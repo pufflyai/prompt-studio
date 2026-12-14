@@ -46,6 +46,12 @@ spec:
                 name: {{ required (printf "%s.runtimeSecret is required" $service) $values.runtimeSecret | quote }}
           env:
             {{- include "prompt-studio-cloud.env" (dict "root" $ "service" $service) | nindent 12 }}
+          {{- if and (eq $service "workspaces") $.Values.workspaces.monitoringSecret }}
+          volumeMounts:
+            - name: cloud-monitoring
+              mountPath: /run/secrets/workspaces-monitoring
+              readOnly: true
+          {{- end }}
           resources:
             {{- toYaml $values.resources | nindent 12 }}
           securityContext:
@@ -66,6 +72,16 @@ spec:
               path: /health
               port: http
             periodSeconds: 15
+      {{- if and (eq $service "workspaces") $.Values.workspaces.monitoringSecret }}
+      volumes:
+        - name: cloud-monitoring
+          secret:
+            secretName: {{ $.Values.workspaces.monitoringSecret | quote }}
+            optional: true
+            items:
+              - key: config.json
+                path: config.json
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -102,6 +118,10 @@ spec:
             matchLabels:
               app.kubernetes.io/instance: {{ $.Release.Name }}
               app.kubernetes.io/component: workspaces
+        {{- else if eq $service "psx" }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pstdio-cloud-monitor
         {{- end }}
       ports:
         - protocol: TCP

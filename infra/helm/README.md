@@ -99,6 +99,24 @@ closed during a controller move or rollback. The gateway also checks that the
 live controller reports healthy policy reconciliation before forwarding a launch.
 List and stop stay available while creation is disabled.
 
+## Signed-in Cloud monitoring
+
+Cloud Control uses the selected deployment's Workspaces gateway to read metrics and redacted Relay diagnostics. Set `workspaces.monitoringSecret` to a separate operator-owned Secret with a `config.json` key. Keep it separate from the Workspaces runtime Secret, which the controller can rotate.
+
+```json
+{
+  "origin": "http://pstdio-cloud-monitor:8080",
+  "readerToken": "<the monitoring gateway's reader token>",
+  "accounts": ["<approved Cloud operator account ID>"]
+}
+```
+
+The monitoring gateway's configured Manager origin must match the Workspaces gateway's public Accounts API origin. Use a separate telemetry backend or backend tenant for each deployment, including when reusing an existing collector. Deployments can share an environment label such as `production`. Roll the Workspaces deployment after changing its monitoring Secret to load the new settings. Cloud Control uses the operator's regular Cloud sign-in.
+
+For GKE, the support release scrapes Kubernetes node readiness, the Account Manager count, and the PSX catalog directly. Configure the Relay runtime with `METRICS_WRITE_URL=http://pstdio-cloud-monitor:8080/write/metrics` and `LOGS_WRITE_URL=http://pstdio-cloud-monitor:8080/write/logs` and their separate `METRICS_WRITE_TOKEN` and `LOGS_WRITE_TOKEN`. Use `RELAY_METRICS_TARGET=127.0.0.1:9464`, `MANAGER_METRICS_TARGET=pstdio-cloud-manager-metrics:9464`, and `DEPLOYMENT_METRICS_SCRAPED_BY_PROMETHEUS=true` so Alloy skips the catalog and duplicate account count. Manager and Relay need the same `MONITORING_ENVIRONMENT` as the gateway and a metrics listener on port 9464. Send Relay OTLP logs to `http://127.0.0.1:4318/v1/logs` and Account Manager OTLP logs to `http://pstdio-cloud-relay-telemetry:4318/v1/logs` through `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`.
+
+On the selected deployment, verify `pst pstdio.cloud-control relay connection-check`, then check `pst pstdio.cloud-control relay status` for a fresh Relay `failures` or `cleanup` observation. Verify both totals with `pst pstdio.cloud-control deployed monitoring-counts` and node history with `pst pstdio.cloud-control deployed monitoring-active-nodes --range hour`.
+
 ## Package and render
 
 ```sh

@@ -26,7 +26,7 @@ A remote workspace lives on another machine. An extension provides it: the exten
 - Actions the provider does not support, such as a local terminal, are not offered.
 - A harness that supports remote work runs the agent there and streams the conversation back.
 
-To work on another enrolled Prompt Studio device, use [Cloud and Relay](0007-cloud-sync.md). [Cloud Workspaces](../../../extensions/cloud-workspaces/README.md) manages hosted machines, test runs, and app previews.
+To work on another enrolled Prompt Studio device, use [Cloud and Relay](0007-cloud-sync.md). [Cloud Control](../../../extensions/cloud-control/README.md) manages hosted machines, test runs, and app previews.
 
 ## Credentials stay in the host
 

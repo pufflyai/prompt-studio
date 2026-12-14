@@ -31,6 +31,12 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   value: "86400"
 - name: ACCESS_LIFETIME_SECONDS
   value: "300"
+{{- if .root.Values.manager.metricsEnabled }}
+- name: METRICS_HOST
+  value: "0.0.0.0"
+- name: METRICS_PORT
+  value: "9464"
+{{- end }}
 {{- else if eq .service "relay" -}}
 - name: RELAY_HOST
   value: "0.0.0.0"

@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { AccountSignInActions, AccountSignInNotice } from "./account-sign-in-actions";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
+import { CloudDeploymentSettings } from "./cloud-deployment-settings";
 import { CloudError } from "./cloud-error";
 import { CloudIcon, CloudLabel } from "./cloud-label";
 import { TeamAccounts } from "./team-accounts";
@@ -273,6 +274,7 @@ export const CloudSettings = (props: { projectId?: string; teamsEnabled: boolean
               }
             />
           )}
+          <CloudDeploymentSettings onChange={refresh} disabled={Boolean(busy)} />
           <SimpleCard>
             <SimpleCardBody>
               <Stack gap="sm" position="relative">

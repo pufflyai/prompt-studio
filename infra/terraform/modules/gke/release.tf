@@ -14,6 +14,8 @@ module "cloud_release" {
   source = "../cloud-release"
   count  = var.release == null ? 0 : 1
 
-  release    = var.release
+  release = var.release == null ? null : merge(var.release, {
+    values = concat(var.release.values, var.support == null ? [] : [yamlencode({ manager = { metricsEnabled = true } })])
+  })
   depends_on = [module.workspace_pool, google_sql_database.service, helm_release.support]
 }

@@ -1,3 +1,6 @@
+{{- if and .Values.workspaces.monitoringSecret (eq .Values.workspaces.monitoringSecret .Values.workspaces.runtimeSecret) -}}
+{{- fail "Cloud monitoring requires a separate Secret from the Workspaces runtime Secret" -}}
+{{- end -}}
 {{- if .Values.workspaces.allowLaunch -}}
 {{- $workspaceLimits := list -}}
 {{- range .Values.pocketcoder.extraEnv -}}
