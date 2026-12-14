@@ -491,9 +491,16 @@ describe("ordinary review consent and recovery", () => {
   });
 });
 
-test("uses a receipt's answer to find a recent request in a long ordinary session", async () => {
+test("uses the final answer to find a recent request after earlier tool output", async () => {
   const f = await fixture();
   await f.enable();
+  const get = f.ctx.sessions.submissions.get;
+  f.ctx.sessions.submissions.get = async (input) => {
+    const receipt = await get(input);
+    return receipt && receipt.key === "agent-run:foreground"
+      ? { ...receipt, assistantMessageIds: ["oversized-tool-result", "source-answer"] }
+      : receipt;
+  };
   const read = f.ctx.sessions.history.read;
   f.ctx.sessions.history.read = async (input) => {
     const page = await read(input);

@@ -39,7 +39,7 @@ export async function sourceContext(ctx: ExtensionContextBase, review: LearningR
     (item.role === "user" ? item.requestId === receipt.requestId : answerIds.has(item.messageId));
 
   // Read nearby user messages in short threads. For longer threads, anchor on
-  // the first answer so earlier requests do not spend the remaining text budget.
+  // the final answer so earlier tool results do not spend the remaining text budget.
   async function collect(pages: number, messageId?: string, cursor?: string) {
     for (let pageIndex = 0; pageIndex < pages; pageIndex++) {
       const page = await ctx.sessions.history.read({
@@ -59,8 +59,8 @@ export async function sourceContext(ctx: ExtensionContextBase, review: LearningR
 
   const cursor = await collect(2);
   if (cursor) {
-    const firstAnswer = receipt.assistantMessageIds[0];
-    if (firstAnswer) await collect(8, firstAnswer);
+    const finalAnswer = receipt.assistantMessageIds.at(-1);
+    if (finalAnswer) await collect(8, finalAnswer);
     else await collect(6, undefined, cursor);
   }
   if (!messages.size || (cursor && answerIds.size && ![...messages.keys()].some((id) => answerIds.has(id))))
