@@ -539,6 +539,43 @@ test("a scheduled run that never reached submission can be dismissed after a sig
   expect(f.inputs).toHaveLength(0);
 });
 
+test("an unconfirmed submission can be dismissed after a sign-in change", async () => {
+  const f = await fixture();
+  f.ctx.sessions.submissions.submit = async () => {
+    throw new Error("Transport stopped");
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
+  const signedOut = f.ctx.account.status;
+  f.ctx.account.status = async () => ({ ...(await signedOut()), login: alternateLogin });
+  expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({ status: "abandoned" });
+  expect(f.inputs).toHaveLength(0);
+});
+
+test("Activity still offers dismissal when it cannot read the saved wake task", async () => {
+  const f = await fixture();
+  f.ctx.workspaces.create = async () => {
+    throw new Error("Workspace transport unavailable");
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("no confirmed request");
+  f.ctx.storage.assets.read = async () => {
+    throw new Error("Missing task asset");
+  };
+  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  if (editor?.kind !== "controls") throw new Error("Task reconciliation view is missing");
+  const review = await editor.query(f.ctx, {
+    renderer: { rendererId: "run-reconciliation", resource: { type: runKind, id: wakeId } },
+  });
+  expect(review.params?.find(({ id }) => id === "saved-task")).toMatchObject({
+    value: "Prompt Studio could not verify the saved task.",
+  });
+  expect(review.params?.find(({ id }) => id === "decision")).toMatchObject({
+    defaultValue: "abandon",
+    options: [{ id: "abandon", name: "Stop tracking this wake" }],
+  });
+});
+
 for (const linked of [true, false]) {
   test(`recovery pins wake snapshots when the workspace has a terminal session, with run link = ${linked}`, async () => {
     const f = await fixture();

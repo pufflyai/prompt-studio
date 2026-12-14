@@ -1,7 +1,7 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { loadAgent, requireDevice } from "./profiles";
 import { terminalRunRequestStatus } from "./run-expiry";
-import { requireAdmissionOwner } from "./run-owner";
+import { currentAdmissionOwner } from "./run-owner";
 import { readRunWorkspaceSessions } from "./run-workspace";
 import { type AgentRun, loadRun, projectRunStatus, runKind } from "./runs";
 import { requireSaved } from "./storage";
@@ -43,9 +43,10 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
 async function sessionForDismissedWake(ctx: CommandContext, run: AgentRun) {
   // Without a submission claim, clearing the profile pointer also fences any pending admission.
   if (!run.submissionStarted) return;
-  await requireAdmissionOwner(ctx, run);
-  if (run.admissionKey && (await ctx.sessions.submissions.get({ key: run.admissionKey }))) {
-    throw new Error("A session was accepted. Retry the wake to recover its receipt.");
+  const owner = await currentAdmissionOwner(ctx).catch(() => undefined);
+  if (owner && owner === run.admissionOwner && run.admissionKey) {
+    const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey }).catch(() => null);
+    if (receipt) throw new Error("A session was accepted. Retry the wake to recover its receipt.");
   }
   if (!run.contextWorkspaceId) throw new Error("The saved wake workspace is unavailable.");
   const workspaceId = run.contextWorkspaceId;

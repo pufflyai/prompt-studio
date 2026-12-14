@@ -13,20 +13,12 @@ import {
   settingsSections,
   settingsTarget,
 } from "./agent-ui-views";
-import {
-  configure,
-  identityUpdate,
-  memoryApply,
-  ownedAgent,
-  reconciliationChoices,
-  runsReconcile,
-  runsRetry,
-  selectedAgentId,
-} from "./commands";
+import { configure, identityUpdate, memoryApply, ownedAgent, selectedAgentId } from "./commands";
 import { type MemoryOperation, memoryLimit, readMemory } from "./memory";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, readIdentity, settingsSchema } from "./profiles";
-import { type AgentRun, loadRun, loadTask, openRunSession, runKind } from "./runs";
+import { runView } from "./run-review";
+import { runKind } from "./runs";
 import { StaleRevision } from "./storage";
 
 function commandValue<T>(outcome: CommandOutcome<T>) {
@@ -214,87 +206,6 @@ const memoryView = defineView({
           )
         : current;
       presentEditor(ctx, memoryPageId, agentRef(ctx, agent), saved.revision);
-    },
-  },
-});
-
-function runReviewMessage(run: AgentRun, retryable: boolean, receiptUnavailable: boolean) {
-  if (run.reason) return run.reason;
-  if (run.status !== "uncertain") return run.status;
-  if (receiptUnavailable)
-    return "Prompt Studio could not check the session receipt. Review the saved task before retrying.";
-  if (run.triggerKind === "scheduled" && run.submissionStarted) {
-    return "Retry to check for a session receipt. If you have checked Sessions, you can stop tracking this wake.";
-  }
-  if (retryable) return "Retry the saved task to recover an accepted request or safely submit it again.";
-  return run.submissionStarted === false
-    ? "This wake was saved before it reached the session service."
-    : "Prompt Studio could not confirm submission. Link the matching session when it appears.";
-}
-
-const runView = defineView({
-  id: "run-reconciliation",
-  title: l10n("agents.runDetails", "Task details"),
-  body: {
-    kind: "controls",
-    async query(ctx, { renderer }) {
-      const saved = await loadRun(ctx.storage, resourceId(renderer));
-      if (!saved) throw new Error("Run not found.");
-      const { run } = saved;
-      await ownedAgent(ctx, run.agentId);
-      const task =
-        run.triggerKind === "scheduled" && (run.status === "uncertain" || run.status === "refused")
-          ? await loadTask(ctx.storage, saved)
-          : undefined;
-      const scheduled = run.triggerKind === "scheduled";
-      const retryable = Boolean(run.admissionKey && (run.triggerKind === "manual" || scheduled));
-      const canAbandon = run.submissionStarted === false;
-      const legacyDecision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;
-      const decision = retryable ? { value: "retry", label: "Retry the saved task" } : legacyDecision;
-      return {
-        readOnly: run.status !== "uncertain" || Boolean(run.admissionKey && !retryable),
-        params: [
-          {
-            id: "admission",
-            type: "readOnly",
-            name: "Session creation",
-            value: runReviewMessage(run, retryable, renderer.resource?.metadata?.receiptUnavailable === true),
-          },
-          ...(task ? [{ id: "saved-task", type: "readOnly" as const, name: "Saved task", value: task }] : []),
-          ...(run.status === "uncertain" && (!run.admissionKey || retryable)
-            ? [
-                {
-                  id: "decision",
-                  type: "selection" as const,
-                  name: "Resolution",
-                  options: [
-                    { id: decision.value, name: decision.label },
-                    ...(scheduled ? [{ id: "abandon", name: "Stop tracking this wake" }] : []),
-                  ],
-                  defaultValue: decision.value,
-                },
-              ]
-            : []),
-        ],
-      };
-    },
-    async onApply(ctx, { renderer, values }) {
-      if (values.decision === "retry") {
-        const run = commandValue(
-          await ctx.commands.execute(runsRetry.ref, { params: { runId: resourceId(renderer) } }),
-        );
-        if (run.sessionId) await openRunSession(ctx, run);
-        else throw new Error(run.reason ?? "Admission has not been confirmed. You can retry the saved task.");
-        return;
-      }
-      commandValue(
-        await ctx.commands.execute(runsReconcile.ref, {
-          params: {
-            runId: resourceId(renderer),
-            decision: z.enum(["adopt", "abandon"]).parse(values.decision),
-          },
-        }),
-      );
     },
   },
 });
