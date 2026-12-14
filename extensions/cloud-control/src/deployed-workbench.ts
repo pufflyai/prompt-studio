@@ -69,7 +69,7 @@ function currentTemplates(templates: LabTemplate[]) {
       !previous ||
       priority(template.status) > priority(previous.status) ||
       (priority(template.status) === priority(previous.status) &&
-        template.version.localeCompare(previous.version, "en", { numeric: true }) > 0)
+        Bun.semver.order(template.version, previous.version) > 0)
     ) {
       current.set(template.name, template);
     }

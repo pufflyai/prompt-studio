@@ -11,6 +11,7 @@ function fixture() {
     { name: "dev", version: "1.0.0", status: "retired" },
     { name: "other", version: "1.10.0", status: "available" },
     { name: "other", version: "1.9.0", status: "available" },
+    { name: "other", version: "1.10.0-rc.1", status: "available" },
   ];
   const ctx = makeCommandContext({
     storage: createMemoryStorage(),
