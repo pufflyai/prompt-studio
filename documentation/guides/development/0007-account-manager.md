@@ -83,6 +83,23 @@ The provider session is needed only to log in. Login uses the account that provi
 
 The Bun listener requires DATABASE_URL, MANAGER_ORIGIN, RELAY_AUDIENCE, BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_LIFETIME_SECONDS, SESSION_UPDATE_AGE_SECONDS and ACCESS_LIFETIME_SECONDS. Lifetimes are positive explicit policy, with update age below session lifetime. Origins use HTTPS. MANAGER_HOST/PORT select the listener; optional paired MANAGER_TLS_CERT/KEY paths supply TLS when it terminates in this process. A trusted HTTPS ingress can terminate TLS instead. Configure Google's callback as MANAGER_ORIGIN followed by /api/auth/callback/google.
 
+### Restrict sign-in
+
+Set `SIGN_IN_ALLOWLIST` in the Account Manager runtime Secret to a nonempty JSON array. One list controls new sign-ins across both providers. Each entry identifies either a verified Google email address or a Microsoft Entra user by tenant ID and user object ID.
+
+```json
+[
+  { "email": "operator@example.org" },
+  { "microsoft": { "tenantId": "11111111-1111-4111-8111-111111111111", "objectId": "22222222-2222-4222-8222-222222222222" } }
+]
+```
+
+Microsoft email addresses can change. Use the directory IDs from the user's Entra record. An entry for a Google email grants no Microsoft access. An unlisted identity cannot start a new session. Existing sessions and enrolled devices retain their current access.
+
+For Helm deployments, set `manager.restrictSignIn` to `true` so Kubernetes requires the key. To migrate, replace `manager.restrictGoogleSignIn` and `ALLOWED_GOOGLE_SIGN_IN_EMAILS` together with the new setting and a versioned Secret. Include each previously approved Google address and any approved Microsoft identities. Roll out the new manager image and chart with the new Secret. Restart the manager after editing the list. Leaving the list unset allows all configured providers.
+
+Keep the previous image, chart and Secret together for rollback. Older images ignore `SIGN_IN_ALLOWLIST`, so rolling back the image alone can open sign-in to everyone.
+
 ### Microsoft Web application registration
 
 1. In Microsoft Entra **App registrations**, register a Web app for **Accounts in any organizational directory and personal Microsoft accounts**. Prompt Studio uses the public Microsoft cloud with the v2 `common` authority. Organization consent and Conditional Access policies still apply. [Microsoft OpenID Connect](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc)

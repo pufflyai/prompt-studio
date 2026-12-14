@@ -28,16 +28,23 @@ import { canPublishForTeam, prepareTeamPublicationGrant, sameDeviceAccess } from
 import { lockAccount, withAccountTransaction } from "./transactions";
 import { createWorkspaceAccess } from "./workspace-access";
 
-const googleSignInPolicy = (allowedEmails: string[] | undefined) => {
-  if (!allowedEmails) return undefined;
+const signInPolicy = (allowlist: ManagerAuthConfig["signInAllowlist"]) => {
+  if (!allowlist) return undefined;
   return {
     validateUserInfo({ source }) {
-      if (source.method === "oauth" && source.oauth?.providerId === "microsoft") return;
-      const profile =
-        source.method === "oauth" && source.oauth?.providerId === "google" ? source.oauth.profile : undefined;
-      const email = teamInviteEmailSchema.safeParse(profile?.email);
-      if (profile?.email_verified !== true || !email.success || !allowedEmails.includes(email.data))
-        return { error: "access_denied", errorDescription: "This account cannot sign in to this Cloud deployment." };
+      const oauth = source.method === "oauth" ? source.oauth : undefined;
+      const profile = oauth?.profile;
+      if (oauth?.providerId === "google" && profile?.email_verified === true) {
+        const email = teamInviteEmailSchema.safeParse(profile.email);
+        if (email.success && allowlist.some((entry) => entry.email === email.data)) return;
+      }
+      if (oauth?.providerId === "microsoft" && profile?.tid && profile.oid) {
+        if (
+          allowlist.some(({ microsoft }) => microsoft?.tenantId === profile.tid && microsoft?.objectId === profile.oid)
+        )
+          return;
+      }
+      return { error: "access_denied", errorDescription: "This account cannot sign in to this Cloud deployment." };
     },
   } satisfies NonNullable<BetterAuthOptions["user"]>;
 };
@@ -102,7 +109,7 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
           }
         : undefined,
     },
-    user: googleSignInPolicy(config.allowedGoogleSignInEmails),
+    user: signInPolicy(config.signInAllowlist),
     session: { expiresIn: config.sessionLifetimeSeconds, updateAge: config.sessionUpdateAgeSeconds },
     account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
     logger: { disabled: true },

@@ -1,3 +1,6 @@
+{{- if .Values.manager.restrictGoogleSignIn -}}
+{{- fail "Migrate manager.restrictGoogleSignIn to manager.restrictSignIn and set SIGN_IN_ALLOWLIST in the manager runtime Secret" -}}
+{{- end -}}
 {{- if .Values.workspaces.allowLaunch -}}
 {{- $workspaceLimits := list -}}
 {{- range .Values.pocketcoder.extraEnv -}}

@@ -168,10 +168,12 @@ test("web OAuth sign-in ignores caller-supplied native approval context", async 
   }
 });
 
-test("the Google allowlist rejects unlisted Google accounts while Microsoft sign-in stays available", async () => {
+test("one sign-in allowlist checks verified Google addresses and Microsoft directory identities", async () => {
+  const tenantId = crypto.randomUUID();
+  const objectId = crypto.randomUUID();
   const config = {
     ...authenticationConfig(fixture.databaseUrl),
-    allowedGoogleSignInEmails: ["allowed@fixture.test"],
+    signInAllowlist: [{ email: "allowed@fixture.test" }, { microsoft: { tenantId, objectId } }],
     microsoft: fixtureMicrosoftClient,
   };
   const auth = implementation.createManagerAuthentication(config);
@@ -181,16 +183,15 @@ test("the Google allowlist rejects unlisted Google accounts while Microsoft sign
     callback: "http://127.0.0.1:54321/callback",
     state: "owned-restricted-state-012345678901234567890",
   });
-  const login = async (provider: "google" | "microsoft", email: string, issuedAt: number) => {
+  const login = async (provider: "google" | "microsoft", claims: Record<string, unknown>) => {
     const start = await handler(new Request(`${config.origin}/v1/native-login?${params}&provider=${provider}`));
     const callback = await oauth.complete(provider, new URL(start.headers.get("location")!), {
-      claims: { sub: "owned-restricted-browser-user", email, iat: issuedAt },
+      claims: { sub: crypto.randomUUID(), ...claims },
     });
     return handler(new Request(callback, { headers: { cookie: oauthBrowserCookie(start) } }));
   };
   try {
-    const issuedAt = Math.floor(Date.now() / 1000) - 10;
-    const denied = await login("google", "other@fixture.test", issuedAt);
+    const denied = await login("google", { email: "other@fixture.test" });
     expect(denied.status).toBe(302);
     const error = new URL(denied.headers.get("location")!);
     expect(error.pathname).toBe("/v1/native-error");
@@ -201,11 +202,21 @@ test("the Google allowlist rejects unlisted Google accounts while Microsoft sign
     expect(local.searchParams.get("error")).toBe("provider-denied");
     expect(local.searchParams.get("code")).toBeNull();
 
-    const approved = await login("google", "allowed@fixture.test", issuedAt + 1);
+    const approved = await login("google", { email: "allowed@fixture.test" });
     expect(new URL(approved.headers.get("location")!).pathname).toBe("/v1/native-callback");
     expect(oauthBrowserCookie(approved)).toContain("session_token=");
 
-    const microsoft = await login("microsoft", "other@fixture.test", issuedAt + 2);
+    for (const claims of [
+      { tid: tenantId, oid: crypto.randomUUID() },
+      { tid: crypto.randomUUID(), oid: objectId },
+      { tid: tenantId },
+    ]) {
+      const rejected = await login("microsoft", { ...claims, email: "allowed@fixture.test", email_verified: true });
+      expect(new URL(rejected.headers.get("location")!).pathname).toBe("/v1/native-error");
+      expect(oauthBrowserCookie(rejected)).not.toContain("session_token=");
+    }
+
+    const microsoft = await login("microsoft", { tid: tenantId, oid: objectId, email: undefined });
     expect(new URL(microsoft.headers.get("location")!).pathname).toBe("/v1/native-callback");
     expect(oauthBrowserCookie(microsoft)).toContain("session_token=");
   } finally {

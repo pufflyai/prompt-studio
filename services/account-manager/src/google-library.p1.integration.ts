@@ -150,7 +150,7 @@ test("team invitations follow the latest verified Google address and survive add
 test("restricted deployments accept only verified Google identities on the sign-in allowlist", async () => {
   const subject = crypto.randomUUID();
   const address = `${subject}@fixture.test`;
-  const config = { ...authenticationConfig(fixture.databaseUrl), allowedGoogleSignInEmails: [address.toUpperCase()] };
+  const config = { ...authenticationConfig(fixture.databaseUrl), signInAllowlist: [{ email: address.toUpperCase() }] };
   const auth = implementation.createManagerAuthentication(config);
   const google = await createGoogleProviderFixture(config.googleClientId);
   let issuedAt = Math.floor(Date.now() / 1000) - 10;

@@ -1,4 +1,4 @@
-import { teamInviteEmailSchema } from "pstdio-sync-contracts";
+import { teamInviteRecipientSchema } from "pstdio-sync-contracts";
 import { z } from "zod";
 
 // A service address may include a path, such as https://base.prompt.studio/accounts.
@@ -29,7 +29,7 @@ const schema = z
       .optional(),
     googleClientId: z.string().min(1),
     googleClientSecret: z.string().min(1),
-    allowedGoogleSignInEmails: z.array(teamInviteEmailSchema).min(1).optional(),
+    signInAllowlist: z.array(teamInviteRecipientSchema).min(1).optional(),
     microsoft: z
       .strictObject({
         clientId: z.uuid(),
