@@ -1,5 +1,16 @@
 # pstdio-planner
 
+## 0.50.1
+
+_2026-12-13_
+
+### Patch Changes
+
+- 0bff08c: Keep collection titles visible when badges overflow, reveal clipped navigation labels, and open existing Planner tickets in Side.
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+- 03abd4d: Add help to Planner workflow settings, align the reviewer model picker, and default the automation limit to eight tickets. Planner uses Done, Blocked, In Progress, and In Review for new workflow configurations.
+- 765c2e3: Open Supervisor in the project navigation to reply in a thread, edit instructions, manage memories, schedule routines, and approve Channels destinations. Show ticket changes alongside the conversation.
+
 ## 0.50.0
 
 _2026-12-12_

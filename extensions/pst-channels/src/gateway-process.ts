@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { supportsTaskAuthority } from "./authorization";
 import { readGatewayIngress } from "./gateway-ingress";
@@ -8,6 +7,14 @@ import { acceptInbound } from "./inbound-store";
 import { outboundWorker, ownsGateway } from "./outbound";
 import { slackAppTokenVariable } from "./slack-ingress";
 import { type Connection, type Health, readConnection } from "./store";
+
+const gatewayArgument = "--channels-gateway";
+
+// Start the prepared module itself so the child uses the same bundled dependencies as the extension.
+if (Bun.main === import.meta.path && process.argv[2] === gatewayArgument) {
+  const { runGatewayProgram } = await import("./gateway");
+  process.exitCode = await runGatewayProgram(process.argv.slice(3));
+}
 
 export const runGateway = async (
   ctx: CommandContext,
@@ -22,7 +29,8 @@ export const runGateway = async (
       process.execPath,
       "--no-env-file",
       "--no-install",
-      fileURLToPath(new URL("./gateway.ts", import.meta.url)),
+      import.meta.path,
+      gatewayArgument,
       running.teamId,
       String(generation),
       ...(inboundAppId ? [inboundAppId] : []),

@@ -14,7 +14,7 @@ Each notification belongs to one project. It has a title, a priority, the resour
 
 ## Use notifications in Prompt Studio
 
-The inbox starts off in the dashboard. Turn it on in **Settings → Experimental → Beta features → Notifications**. The switch applies to every project. Tools can create notifications while it is off, and the CLI still lists them.
+The inbox starts off in the dashboard. Turn it on in **Flags → Notifications** in the status bar with Prompt Studio Dev enabled. The switch applies to every project. Tools can create notifications while it is off, and the CLI still lists them.
 
 With the inbox on, the sidebar shows **Notifications** with a count of pending items. Choose it, press **Alt+Shift+N**, or run **Open notifications** from search. Run a notification's action to open the waiting session or ticket, or dismiss it.
 

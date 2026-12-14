@@ -4,7 +4,6 @@ import { workbenchText } from "@/workbench/model/shared/localization";
 import type { NavigationTarget, NavigationTargetPanel, WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { openDroppedPage, panelResourcePageTarget } from "../../model/controllers/composition/panel-page-drop";
 import { resourcePageTab } from "../../model/controllers/navigation/resource-page-tab";
-import { getPageLocationPreparation } from "../../model/controllers/page-location/page-location-preparation";
 import { replacedPageSlot } from "../../model/registries/modes/placement-replacement";
 import { pageSlots } from "../../model/registries/pages/page-main";
 import { reportUserActionError, runUserAction } from "../../model/shared/run-user-action";
@@ -37,23 +36,18 @@ const portableDropTarget = (
     ? candidate
     : undefined;
 };
-const nextTabContainer = (workbench: WorkbenchCore, target: NavigationTarget, state: PageState) => {
-  if (target.kind !== "page" || resourcePageTab(workbench, target, state)) return state;
-  const { pageId, location } = getPageLocationPreparation(workbench.pageLocations).resolve(target);
-  return { ...state, activePageId: pageId, activeModeId: state.pages[pageId]?.modeId, location };
-};
-
 const treeTabItemTarget = (
   workbench: WorkbenchCore,
   target: Exclude<NavigationTarget, { kind: "compound" }>,
   region: WorkbenchPanelRegion,
   state: PageState | null = workbench.pages.store.getState(),
+  setRegion = true,
 ) => {
   if (target.kind === "panel") {
     const { open: _open, ...panel } = target;
     return {
       ...panel,
-      region,
+      ...(setRegion ? { region } : {}),
       ...(target.resource && panelAcceptsPin(workbench, target.panel) ? { open: "pin" as const } : {}),
     };
   }
@@ -80,15 +74,19 @@ const treeTabItemTarget = (
 export const treeTabTarget = (workbench: WorkbenchCore, target: NavigationTarget, region: WorkbenchPanelRegion) => {
   if (target.kind !== "compound") return treeTabItemTarget(workbench, target, region);
   if (region !== "main") return;
-  let state = workbench.pages.store.getState();
+  const state = workbench.pages.store.getState();
   const targets = [];
   for (const item of target.targets) {
-    const next = treeTabItemTarget(workbench, item, region, state);
+    const next = treeTabItemTarget(workbench, item, region, state, false);
     if (!next) return;
     targets.push(next);
-    state = nextTabContainer(workbench, next, state);
   }
   return { kind: "compound" as const, targets };
+};
+
+export const openTreeTab = (workbench: WorkbenchCore, intent: NavigationTarget, region: WorkbenchPanelRegion) => {
+  const target = treeTabTarget(workbench, intent, region);
+  if (target) return workbench.navigation.openTarget(target, { trayAction: "tab-drop", trayRegion: region });
 };
 
 export const treePageTarget = (workbench: WorkbenchCore, intent: NavigationTarget) => {
@@ -117,16 +115,16 @@ export const createTreeTabDropHandler =
     const element = document.elementFromPoint(point.x, point.y);
     if (element?.closest("[inert]")) return false;
     const header = element?.closest("[data-workbench-panel-header], [data-workbench-tab-tray]");
-    if (!header && element?.closest('[data-workbench-panel="main"]')) {
+    const tray = header?.getAttribute("data-workbench-tab-tray");
+    const region = tray ?? header?.getAttribute("data-workbench-panel-header");
+    if ((region === "main" && !tray) || (!header && element?.closest('[data-workbench-panel="main"]'))) {
       return openTreePage(workbench, node);
     }
-    const region =
-      header?.getAttribute("data-workbench-tab-tray") ?? header?.getAttribute("data-workbench-panel-header");
     if (region !== "main" && region !== "side" && region !== "secondary") return false;
     if (node.navigationIntent?.id !== "target") return true;
     void runUserAction(workbench, workbenchText("openTab"), () => {
-      const target = treeTabTarget(workbench, node.navigationIntent!.payload as NavigationTarget, region);
-      if (target) return workbench.navigation.openTarget(target);
+      const opening = openTreeTab(workbench, node.navigationIntent!.payload as NavigationTarget, region);
+      if (opening) return opening;
       workbench.notifications.show({
         level: "info",
         title: workbenchText("pageOpensInMain"),

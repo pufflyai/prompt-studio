@@ -1,37 +1,84 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
-import { commands, create } from "./src/commands";
+import { openProjectAgent } from "./src/agent-directory";
+import { uiCommands } from "./src/agent-ui";
+import { agentContextResource } from "./src/agent-ui-views";
+import { agentWorkspace } from "./src/agent-workspace";
+import { commands } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
-import { agentIndex, identityIndex, memoryIndex, runIndex } from "./src/indexes";
+import { externalApprovalPage, externalApprovalView } from "./src/external-approval-ui";
+import { externalTargetCommands } from "./src/external-targets";
+import { historyCommands } from "./src/history-commands";
+import {
+  agentIndex,
+  channelApprovalIndex,
+  externalWorkspaceIndex,
+  identityIndex,
+  memoryIndex,
+  runIndex,
+} from "./src/indexes";
+import { learningCompletionHook, learningDispatch, learningSchedule } from "./src/learning-automation";
+import { learningCommands } from "./src/learning-commands";
+import { learningIndex } from "./src/learning-storage";
+import { learningPages, learningResource, learningViewCommands, learningViews } from "./src/learning-views";
 import { retentionCommands } from "./src/retention-commands";
-import { agentResource, agentsNavigation, agentsPage, pages, runResource, views } from "./src/views";
+import { routineCommands, routineSchedule } from "./src/routine-commands";
+import { occurrenceIndex, routineIndex } from "./src/routine-indexes";
+import { routinePages, routineResources, routineViewCommands, routineViews } from "./src/routine-views";
+import { agentResource, agentsNavigation, pages, runResource, views } from "./src/views";
 
 export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
-  commands: [...commands, ...editorCommands, ...retentionCommands],
-  storageIndexes: [agentIndex, identityIndex, memoryIndex, runIndex],
-  resourceKinds: [agentResource, runResource],
-  views: [...views, ...editorViews],
-  pages: [...pages, ...editorPages],
-  navigationItems: [agentsNavigation],
+  commands: [
+    openProjectAgent,
+    ...uiCommands,
+    ...commands,
+    ...editorCommands,
+    ...retentionCommands,
+    ...routineCommands,
+    ...historyCommands,
+    ...routineViewCommands,
+    ...externalTargetCommands,
+    ...learningCommands,
+    ...learningViewCommands,
+    learningDispatch,
+  ],
+  hooks: [learningCompletionHook],
+  schedules: [routineSchedule, learningSchedule],
+  workspaceTypes: [agentWorkspace],
+  storageIndexes: [
+    agentIndex,
+    channelApprovalIndex,
+    externalWorkspaceIndex,
+    identityIndex,
+    memoryIndex,
+    runIndex,
+    routineIndex,
+    occurrenceIndex,
+    learningIndex,
+  ],
+  resourceKinds: [agentResource, agentContextResource, runResource, ...routineResources, learningResource],
+  views: [...views, ...editorViews, ...routineViews, ...learningViews, externalApprovalView],
+  pages: [...pages, ...editorPages, ...routinePages, ...learningPages, externalApprovalPage],
+  navigationTrees: [agentsNavigation],
   keybindings: [
     defineKeybinding({
       id: "create-agent",
       layer: "create",
       key: "P",
-      action: { kind: "command", target: { command: create.ref } },
+      action: { kind: "command", target: { command: openProjectAgent.ref } },
     }),
     defineKeybinding({
       id: "go-agents",
       layer: "go",
       key: "P",
       sticky: true,
-      action: { kind: "page", page: agentsPage.ref },
+      action: { kind: "command", target: { command: openProjectAgent.ref } },
     }),
   ],
   skills: [
     defineSkill({
       id: "persistent-agents",
-      title: l10n("agents.skill", "Use persistent agents"),
+      title: l10n("agents.skill", "Use Supervisor"),
       source: packageAsset("./skills/persistent-agents", import.meta.url),
     }),
   ],

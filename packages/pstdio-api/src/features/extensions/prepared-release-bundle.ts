@@ -10,6 +10,7 @@ import {
   unpackExtensionReleaseBundle,
 } from "pstdio-extensions/distribution";
 import {
+  PreparedEntryUnavailableError,
   preparationHostIdentity,
   preparedCacheRoot,
   retainPreparedRevision,
@@ -68,15 +69,18 @@ const warmedSource = (root: string) => join(root, "editable-source");
 export const readWarmedExtensionRelease = async (
   descriptor: ExtensionReleaseBundle,
   release: { id: string; version: string; sha256: string },
+  signal?: AbortSignal,
+  purpose: "install" | "prefetch" = "install",
 ) => {
   const id = warmedRevisionId(descriptor);
   const root = revisionRoot(id);
+  let revision: PreparedExtensionRevision;
   try {
     const metadata = (await Bun.file(warmedMetadata(root)).json()) as {
       sourceSha256: string;
       revision: PreparedExtensionRevision;
     };
-    const { revision } = metadata;
+    revision = metadata.revision;
     if (
       metadata.sourceSha256 !== release.sha256 ||
       revision.id !== id ||
@@ -90,10 +94,20 @@ export const readWarmedExtensionRelease = async (
       access(revision.entryPath),
       ...Object.values(revision.webviews ?? {}).map((view) => access(join(view.distDir, "module.js"))),
     ]);
-    return { path: warmedSource(root), preparedRelease: revision };
   } catch {
+    signal?.throwIfAborted();
     return;
   }
+  if (purpose === "install") {
+    try {
+      await retainPreparedRevision(revision, signal);
+    } catch (error) {
+      // Only eviction makes this a cache miss. Preserve cancellation and lock failures.
+      if (error instanceof PreparedEntryUnavailableError) return;
+      throw error;
+    }
+  }
+  return { path: warmedSource(root), preparedRelease: revision };
 };
 
 /** Import verified artifacts into the existing prepared revision cache before activation. */
@@ -158,7 +172,7 @@ export const importPreparedReleaseBundle = async (
     } catch (error) {
       if (!(await Bun.file(entryPath).exists())) throw error;
     }
-    if (!warmOnly) retainPreparedRevision(revision);
+    if (!warmOnly) await retainPreparedRevision(revision);
     return revision;
   } finally {
     await rm(stage, { recursive: true, force: true });

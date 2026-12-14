@@ -1,63 +1,73 @@
 import { readCollectionViewPage } from "@pstdio/sdk/data";
-import type { DataTableRendererRowActivationHandler } from "@pstdio/sdk/extensions";
 import {
-  defineNavigationItem,
+  defineNavigationTree,
   definePage,
   defineResourceKind,
   defineView,
   l10n,
-  viewDataEvents,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { create, ownedAgent, wake, wakePrompt } from "./commands";
-import { openIdentity, openMemory, openSettings, runPage } from "./editors";
+import { agentHeader, agentSetupPage, agentSetupView, agentStateView, openProjectAgent } from "./agent-directory";
+import { setAgentEnabled, showAgentState } from "./agent-state";
+import { agentActivityView, settingsSections, settingsTarget } from "./agent-ui-views";
 import { agentsChanged } from "./events";
-import { agentIndex, runIndex } from "./indexes";
+import { agentIndex } from "./indexes";
 import { agentsPageReference } from "./navigation";
-import { agentKind, agentRef, requireLocalProject } from "./profiles";
-import { openRunSession, projectRunStatus, readRun, runKind } from "./runs";
+import { agentKind, agentRef, projectSupervisor, requireLocalProject } from "./profiles";
+import { runKind } from "./runs";
 
-export const agentResource = defineResourceKind({ id: agentKind, label: l10n("agents.agent", "Agent"), icon: "bot" });
-export const runResource = defineResourceKind({ id: runKind, label: l10n("agents.run", "Run") });
-const title = l10n("agents.title", "Persistent Agents");
-const newAgentAction = {
-  id: "new-agent",
-  label: create.title,
-  icon: "plus",
-  presentation: "primary" as const,
-  command: create.ref,
-  input: create.params,
-  submitLabel: "Add agent",
-};
-
-const openAgent: DataTableRendererRowActivationHandler = async (ctx, { row }) => {
-  const agent = await ownedAgent(ctx, row.id);
-  ctx.navigation.open({ kind: "page", page: agentPage.ref, resource: agentRef(ctx, agent) });
-};
+export const agentResource = defineResourceKind({
+  id: agentKind,
+  label: l10n("agents.agent", "Supervisor"),
+  icon: "bot",
+});
+export const runResource = defineResourceKind({ id: runKind, label: l10n("agents.run", "Task") });
+const title = l10n("agents.title", "Supervisor");
 
 const agentTable = defineView({
   id: "agents",
   title,
+  header: { view: agentHeader.ref },
   body: {
-    kind: "dataTable",
+    kind: "resourceList",
     queryMode: "paged",
     initialPageSize: 50,
-    pageSizeOptions: [25, 50, 100, 200],
     refreshEvents: [agentsChanged],
-    emptyTitle: l10n("agents.emptyTitle", "No persistent agents"),
-    emptyDescription: l10n(
-      "agents.emptyDescription",
-      "Add an agent to keep its identity and memory across new sessions.",
-    ),
-    columns: [
-      { id: "name", label: l10n("agents.name", "Name") },
-      { id: "harness", label: l10n("agents.harnessColumn", "Harness") },
-      { id: "model", label: l10n("agents.modelColumn", "Model") },
+    defaultSettings: {
+      columnGrouping: "none",
+      displayProperties: ["harness", "model", "enabled"],
+      showChildren: false,
+    },
+    attributes: [
+      { id: "name", label: l10n("agents.name", "Name"), type: { kind: "string" }, sortable: true, filterable: true },
+      {
+        id: "harness",
+        label: l10n("agents.harnessColumn", "Harness"),
+        type: { kind: "string" },
+        displayable: true,
+        filterable: true,
+      },
+      {
+        id: "model",
+        label: l10n("agents.modelColumn", "Model"),
+        type: { kind: "string" },
+        displayable: true,
+        filterable: true,
+      },
+      {
+        id: "enabled",
+        label: l10n("agents.enabled", "Supervisor On"),
+        type: { kind: "boolean" },
+        displayable: true,
+        editable: true,
+      },
     ],
-    toolbarActions: [newAgentAction],
+    emptyTitle: l10n("agents.emptyTitle", "Your project Supervisor"),
+    emptyDescription: l10n("agents.emptyDescription", "Set up Supervisor on the device that will run it."),
     async query(ctx, { page, filter, sorts }) {
       await requireLocalProject(ctx);
       const { deviceId } = await ctx.workspaces.getCapacity();
+      const supervisor = await projectSupervisor(ctx.storage);
       const result = await readCollectionViewPage(ctx.storage, {
         index: agentIndex.name,
         fields: {
@@ -65,10 +75,10 @@ const agentTable = defineView({
           harness: { field: "harness", kind: "string" },
           model: { field: "model", kind: "string" },
         },
-        select: ["id", "name", "harness", "model"],
+        select: ["id", "name", "harness", "model", "enabled"],
         where: {
           all: [
-            { field: "deviceId", op: "eq", value: deviceId },
+            { field: "id", op: "eq", value: supervisor?.deviceId === deviceId ? supervisor.id : "" },
             { not: { field: "deleting", op: "eq", value: true } },
           ],
         },
@@ -79,121 +89,28 @@ const agentTable = defineView({
       });
       return {
         page: result.page,
-        rows: result.records.map(({ fields }) => ({
-          id: String(fields.id),
-          resource: agentRef(ctx, { id: String(fields.id), name: String(fields.name) }),
-          values: { name: fields.name, harness: fields.harness, model: fields.model ?? "Harness default" },
-        })),
+        rows: result.records.map(({ fields }) => {
+          const resource = agentRef(ctx, { id: String(fields.id), name: "Supervisor" });
+          return {
+            id: resource.id,
+            title: "Supervisor",
+            icon: "bot",
+            resource,
+            target: { kind: "page" as const, page: agentPage.ref, resource },
+            attributes: {
+              name: fields.name,
+              harness: fields.harness,
+              model: fields.model ?? "Harness default",
+              enabled: fields.enabled ?? true,
+            },
+          };
+        }),
       };
     },
-    onRowActivate: openAgent,
-  },
-});
-
-const statusLabels = {
-  submitting: "Starting session",
-  uncertain: "Needs resolution",
-  abandoned: "Abandoned",
-  refused: "Wake refused",
-  submitted: "Session created",
-  queued: "Queued",
-  in_progress: "Running",
-  awaiting_input: "Awaiting input",
-  completed: "Completed",
-  failed: "Failed",
-  cancelled: "Stopped",
-  disconnected: "Disconnected",
-};
-
-const agentRuns = defineView({
-  id: "agent-runs",
-  title: l10n("agents.runs", "Runs"),
-  body: {
-    kind: "dataTable",
-    queryMode: "paged",
-    initialPageSize: 50,
-    pageSizeOptions: [25, 50, 100, 200],
-    refreshEvents: [agentsChanged, viewDataEvents.sessionsChanged, viewDataEvents.workspacesChanged],
-    emptyTitle: l10n("agents.emptyRunsTitle", "This agent has no runs"),
-    emptyDescription: l10n("agents.emptyRunsDescription", "Wake it with a task to start a new session."),
-    columns: [
-      { id: "createdAt", type: "date", label: l10n("agents.started", "Created") },
-      { id: "harness", label: l10n("agents.harnessColumn", "Harness") },
-      { id: "model", label: l10n("agents.modelColumn", "Model"), filterable: false },
-      { id: "status", label: l10n("agents.status", "Status"), filterable: false },
-    ],
-    toolbarActions: [
-      {
-        id: "wake",
-        label: wake.title,
-        command: wake.ref,
-        icon: "play",
-        presentation: "primary",
-        input: { prompt: wakePrompt },
-        submitLabel: "Wake agent",
-      },
-      { id: "settings", label: openSettings.title, command: openSettings.ref, icon: "settings" },
-      { id: "identity", label: openIdentity.title, command: openIdentity.ref, icon: "file-text" },
-      { id: "memory", label: openMemory.title, command: openMemory.ref, icon: "book-open" },
-    ],
-    async query(ctx, { renderer, page, filter, sorts }) {
-      if (!renderer.resource) throw new Error("Open an agent to see its runs.");
-      const agent = await ownedAgent(ctx, renderer.resource.id);
-      const result = await readCollectionViewPage(ctx.storage, {
-        index: runIndex.name,
-        fields: {
-          createdAt: { field: "createdAt", kind: "date", sortable: true },
-          harness: { field: "harness", kind: "string", sortable: true },
-        },
-        where: { field: "agentId", op: "eq", value: agent.id },
-        orderBy: runIndex.orderBy,
-        select: ["id", "createdAt", "status", "harness", "model", "sessionId"],
-        page,
-        filter,
-        sorts,
-      });
-      const sessionIds = result.records.flatMap(({ fields }) =>
-        typeof fields.sessionId === "string" ? [fields.sessionId] : [],
-      );
-      const sessionPages = [];
-      for (let start = 0; start < sessionIds.length; start += 50) {
-        const ids = sessionIds.slice(start, start + 50);
-        sessionPages.push(ctx.sessions.query({ ids, limit: ids.length, includeArchived: true }));
-      }
-      const sessions = (await Promise.all(sessionPages)).flatMap(({ items }) => items);
-      const byId = new Map(sessions.map((session) => [session.id, session]));
-      const rows = result.records.map(({ fields }) => {
-        const session = typeof fields.sessionId === "string" ? byId.get(fields.sessionId) : undefined;
-        const id = String(fields.id);
-        const status = session?.status ?? projectRunStatus(ctx.projectId, id, String(fields.status));
-        return {
-          id,
-          values: {
-            createdAt: fields.createdAt,
-            harness: fields.harness,
-            model: session?.lastSelectedModel ?? fields.model ?? "Harness default",
-            status: statusLabels[status as keyof typeof statusLabels] ?? status,
-          },
-        };
-      });
-      return { rows, page: result.page };
-    },
-    async onRowActivate(ctx, { row }) {
-      const run = await readRun(ctx.storage, row.id);
-      await ownedAgent(ctx, run.agentId);
-      if (run.sessionId) await openRunSession(ctx, run);
-      else if (run.status === "uncertain" || run.status === "refused") {
-        ctx.navigation.open({
-          kind: "dialog",
-          page: runPage.ref,
-          resource: {
-            id: run.id,
-            type: runKind,
-            projectId: ctx.projectId,
-            extensionId: ctx.extensionId,
-          },
-        });
-      }
+    async onAttributeChange(ctx, { rowId, attributeId, value }) {
+      if (attributeId !== "enabled" || typeof value !== "boolean") throw new Error("Choose Supervisor On/Off switch.");
+      const state = await showAgentState(ctx, rowId);
+      return setAgentEnabled(ctx, rowId, value, state.revision);
     },
   },
 });
@@ -205,11 +122,11 @@ const agentPage = definePage({
   mode: workbenchModes.project,
   parent: agentsPageReference,
   resource: { kinds: [agentResource.ref] },
-  main: { kind: "view", view: agentRuns.ref, cardinality: "one", presentation: "page" },
+  main: { kind: "view", view: agentActivityView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
 
-export const agentsPage = definePage({
+const agentsPage = definePage({
   id: agentsPageReference.id,
   title,
   path: "persistent-agents",
@@ -219,14 +136,60 @@ export const agentsPage = definePage({
   slots: [],
 });
 
-export const agentsNavigation = defineNavigationItem({
-  id: "agents",
-  owner: workbenchModes.project,
-  slot: "header",
-  label: title,
-  icon: "bot",
-  action: { kind: "page", page: agentsPage.ref },
+const supervisorTree = defineView({
+  id: "supervisor-navigation",
+  title,
+  body: {
+    kind: "tree",
+    refreshEvents: [agentsChanged],
+    defaultExpandedNodeIds: ["supervisor"],
+    async body(ctx) {
+      if ((await ctx.account.projectSyncStatus()).state !== "local") return [];
+      const supervisor = await projectSupervisor(ctx.storage);
+      if (supervisor?.deleting) return [];
+      const resource =
+        supervisor && supervisor.deviceId === (await ctx.workspaces.getCapacity()).deviceId
+          ? agentRef(ctx, { id: supervisor.id, name: "Supervisor" })
+          : undefined;
+      const children = resource
+        ? [
+            {
+              id: "activity",
+              label: agentActivityView.title,
+              resource: { ...resource, icon: "messages-square" },
+              target: { kind: "page" as const, page: agentPage.ref, resource },
+            },
+            ...settingsSections.map(({ id, label, icon }) => {
+              const target = settingsTarget(resource, id);
+              return { id, label, resource: { ...target.resource, icon }, target };
+            }),
+          ]
+        : [
+            {
+              id: "open",
+              label: supervisor ? openProjectAgent.title : agentSetupPage.title,
+              icon: supervisor ? "bot" : "plus",
+              target: { kind: "command" as const, target: { command: openProjectAgent.ref } },
+            },
+          ];
+      return [
+        {
+          id: "agents",
+          collapsible: false,
+          nodes: [{ id: "supervisor", label: title, icon: "bot", collapsible: true, children }],
+        },
+      ];
+    },
+  },
 });
 
-export const views = [agentTable, agentRuns];
-export const pages = [agentsPage, agentPage];
+export const agentsNavigation = defineNavigationTree({
+  id: "agents",
+  owner: workbenchModes.project,
+  slot: "content",
+  resourceScope: "project",
+  view: supervisorTree.ref,
+});
+
+export const views = [agentHeader, agentSetupView, agentStateView, agentTable, agentActivityView, supervisorTree];
+export const pages = [agentsPage, agentSetupPage, agentPage];

@@ -31,6 +31,8 @@ test.each([
   true,
 ])("device rejection announces one runtime account change (has projects: %s)", async (hasProjects) => {
   const root = await mkdtemp(join(tmpdir(), "account-rejection-events-"));
+  const previous = process.env.PSTDIO_ACCOUNT_MANAGER_ORIGIN;
+  if (!hasProjects) process.env.PSTDIO_ACCOUNT_MANAGER_ORIGIN = "invalid";
   const rejection = Promise.withResolvers<void>();
   const manager = Bun.serve({
     hostname: "127.0.0.1",
@@ -72,6 +74,8 @@ test.each([
     expect(events).toHaveLength(1);
     expect(events[0]).toEqual({ id: expect.any(String), eventId: "account.changed" });
   } finally {
+    if (previous === undefined) delete process.env.PSTDIO_ACCOUNT_MANAGER_ORIGIN;
+    else process.env.PSTDIO_ACCOUNT_MANAGER_ORIGIN = previous;
     rejection.resolve();
     clearTimeout(timer);
     stop();
@@ -130,6 +134,37 @@ test("device rejection announces account changes even when the project's sync st
     stop();
     await app.close();
     await manager.stop(true);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("changing Cloud deployment while signed out invalidates account views without exposing the origin", async () => {
+  const root = await mkdtemp(join(tmpdir(), "deployment-events-"));
+  const app = await createTestApp({ storageRoot: root });
+  const announced = Promise.withResolvers<unknown>();
+  const stop = app.deps.eventBus.subscribe((event) => {
+    if (event.table === "extension_events" && (event.data as { eventId: string }).eventId === "account.changed")
+      announced.resolve(event.data);
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const store = createNativeStore(join(root, "native-account.json"));
+    const before = await app.deps.accountService.status();
+    expect(before.login).toBeNull();
+    expect(await store.selectDeployment(await store.readDeployment(), "https://cloud.example.test", false)).toBe(true);
+    await app.deps.accountService.refresh();
+    expect(await app.deps.accountService.status()).toEqual(before);
+    const notice = await Promise.race([
+      announced.promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 1000);
+      }),
+    ]);
+    expect(notice).toEqual({ id: expect.any(String), eventId: "account.changed" });
+  } finally {
+    clearTimeout(timer);
+    stop();
+    await app.close();
     await rm(root, { recursive: true, force: true });
   }
 });

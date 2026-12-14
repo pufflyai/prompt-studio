@@ -174,7 +174,8 @@ export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Deli
       value.target.channelId !== delivery.target.channelId ||
       value.target.teamId !== delivery.target.teamId ||
       value.target.generation !== delivery.target.generation ||
-      value.target.threadTs !== delivery.target.threadTs
+      value.target.threadTs !== delivery.target.threadTs ||
+      value.target.botUserId !== delivery.target.botUserId
     ) {
       throw new Error("This delivery key already belongs to a different message, destination, or grant.");
     }

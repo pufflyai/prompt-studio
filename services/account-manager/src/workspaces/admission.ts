@@ -32,9 +32,19 @@ const reconcile = launch.extend({
     .object({
       id: z.string(),
       namespace: z.string(),
+      poolRuntimeId: z.string().min(1).optional(),
       terminationEvidence: z
         .object({
-          job: z.object({ metadata: z.object({ uid: z.string().min(1), name: z.string() }) }).optional(),
+          job: z
+            .object({
+              metadata: z.object({
+                uid: z.string().min(1),
+                name: z.string().min(1).optional(),
+                namespace: z.string().min(1).optional(),
+                labels: z.record(z.string(), z.string()).optional(),
+              }),
+            })
+            .optional(),
           neverAdmitted: z.object({ inputUid: z.string().min(1) }).optional(),
         })
         .optional(),
@@ -84,7 +94,17 @@ function hasTerminationProof(request: z.infer<typeof reconcile>, namespace: stri
   if (!provider_ref) return launch_attempts === 0;
   if (provider_kind !== "kubernetes" || provider_ref.namespace !== namespace) return false;
   const evidence = provider_ref.terminationEvidence;
-  return Boolean(evidence?.neverAdmitted) || evidence?.job?.metadata.name === provider_ref.id;
+  if (evidence?.neverAdmitted) return true;
+  const job = evidence?.job?.metadata;
+  if (!job) return false;
+  if (job.name !== undefined) return job.name === provider_ref.id;
+  // PocketCoder can retain a reduced Job receipt after deleting the Job.
+  return (
+    job.namespace === namespace &&
+    (job.labels?.["pocketcoder.workspace"] === request.workspace_id ||
+      (provider_ref.poolRuntimeId !== undefined &&
+        job.labels?.["pocketcoder.pool-runtime"] === provider_ref.poolRuntimeId))
+  );
 }
 
 export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
@@ -96,7 +116,8 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
     if (!Object.hasOwn(config.templates, template_name)) return denied();
     const { minutes, cents } = config.templates[template_name]!;
     return reserveTransaction(pool, async (client) => {
-      const { rows: clock } = await client.query<{ at: Date }>("SELECT clock_timestamp() AS at");
+      // Keep PostgreSQL precision when comparing reservation deadlines; Date truncates microseconds.
+      const { rows: clock } = await client.query<{ at: string }>("SELECT clock_timestamp()::text AS at");
       const at = clock[0]!.at;
       const { rows: active } = await client.query<{ active: number; overdue: boolean }>(
         `SELECT count(*) FILTER (WHERE deployment = $1)::int AS active,
@@ -123,7 +144,7 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
          FROM required LEFT JOIN ${schema}.months funded ON funded.month = required.month
          LEFT JOIN ${schema}.charges charge ON charge.month = required.month
          GROUP BY required.month, funded.fixed_cents`,
-        [workspaceBudgetMonths(at, minutes)],
+        [workspaceBudgetMonths(new Date(at), minutes)],
       );
       if (!months.length || months.some(({ remaining }) => remaining === null || remaining < cents)) return capacity();
       await client.query(

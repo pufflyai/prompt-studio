@@ -391,7 +391,6 @@
   "mode": "mode",
   "goToDestination": "Aller à {{name}}",
   "runtime": "Environnement d’exécution",
-  "experimental": "Expérimental",
   "projectFolder": "Dossier du projet",
   "template": "Modèle",
   "templates": "Modèles",

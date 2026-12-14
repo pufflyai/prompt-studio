@@ -32,7 +32,11 @@ const operation = (request: Request) => {
 };
 
 /** Optional diagnostics listener and allowlisted OTLP logs; neither owns application availability. */
-export const createServiceMonitoring = (env: Record<string, string | undefined>, service: "relay" | "manager") => {
+export const createServiceMonitoring = (
+  env: Record<string, string | undefined>,
+  service: "relay" | "manager",
+  collectGauges?: () => Promise<Record<string, number>>,
+) => {
   const configured = env.METRICS_PORT !== undefined || Boolean(env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT);
   const environment = env.MONITORING_ENVIRONMENT ?? "development";
   if (configured && !["production", "development", "test"].includes(environment))
@@ -55,7 +59,7 @@ export const createServiceMonitoring = (env: Record<string, string | undefined>,
     ? env.TELEMETRY_RELEASE!
     : "unknown";
   registry.set("build_info", 1, { release });
-  const render = () => {
+  const render = (observed?: Record<string, number>) => {
     registry.set("uptime_seconds", Date.now() / 1000 - started);
     registry.set("process_resident_memory_bytes", process.memoryUsage.rss());
     registry.set("observation_timestamp_seconds", Date.now() / 1000);
@@ -64,7 +68,27 @@ export const createServiceMonitoring = (env: Record<string, string | undefined>,
     } catch {
       registry.add("collection_failures_total");
     }
-    return registry.render();
+    return registry.render(observed);
+  };
+  let gaugeReadPending = false;
+  let latestGauges: { values: Record<string, number>; recordedAt: number } | undefined;
+  const refreshGauges = () => {
+    if (!collectGauges || gaugeReadPending || closed) return;
+    gaugeReadPending = true;
+    void Promise.resolve()
+      .then(collectGauges)
+      .then(
+        (values) => {
+          latestGauges = { values, recordedAt: Date.now() };
+        },
+        () => {
+          latestGauges = undefined;
+          registry.add("collection_failures_total");
+        },
+      )
+      .finally(() => {
+        gaugeReadPending = false;
+      });
   };
   const server =
     port === undefined
@@ -75,7 +99,11 @@ export const createServiceMonitoring = (env: Record<string, string | undefined>,
           fetch(request) {
             if (request.method !== "GET" || new URL(request.url).pathname !== "/metrics")
               return new Response(null, { status: 404 });
-            return new Response(render(), {
+            refreshGauges();
+            // Count collection must not delay process and failure metrics when the database stalls.
+            const observed =
+              latestGauges && Date.now() - latestGauges.recordedAt < 60_000 ? latestGauges.values : undefined;
+            return new Response(render(observed), {
               headers: { "content-type": "text/plain; version=0.0.4", "cache-control": "no-store" },
             });
           },

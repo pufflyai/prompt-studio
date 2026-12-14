@@ -1,0 +1,112 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pstdio-cloud-relay-storage
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app.kubernetes.io/name: pstdio-cloud-relay-storage
+  ports:
+    - name: s3
+      port: 9000
+      targetPort: s3
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: pstdio-cloud-relay-storage
+  namespace: {{ .Release.Namespace }}
+spec:
+  serviceName: pstdio-cloud-relay-storage
+  replicas: 1
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pstdio-cloud-relay-storage
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pstdio-cloud-relay-storage
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        cloud.google.com/gke-nodepool: {{ .Values.systemPool.name }}
+      tolerations:
+        - key: pstdio.cloud/pool
+          operator: Equal
+          value: {{ .Values.systemPool.label }}
+          effect: NoSchedule
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: rustfs
+          image: docker.io/rustfs/rustfs@sha256:1803faef57627e2d9c2e7d89d655d712ddded5389040054987163043fecb6a3c
+          args: ["/data"]
+          env:
+            - name: RUSTFS_CONSOLE_ENABLE
+              value: "false"
+          envFrom:
+            - secretRef:
+                name: pstdio-cloud-relay-storage
+          ports:
+            - name: s3
+              containerPort: 9000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: s3
+          volumeMounts:
+            - name: objects
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            capabilities:
+              drop: [ALL]
+  volumeClaimTemplates:
+    - metadata:
+        name: objects
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: standard-rwo
+        resources:
+          requests:
+            storage: 20Gi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pstdio-cloud-relay-storage
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pstdio-cloud-relay-storage
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+              app.kubernetes.io/component: relay
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+              app.kubernetes.io/component: manager
+        - podSelector:
+            matchLabels:
+              pstdio.cloud/role: storage-bootstrap
+      ports:
+        - port: s3
+          protocol: TCP

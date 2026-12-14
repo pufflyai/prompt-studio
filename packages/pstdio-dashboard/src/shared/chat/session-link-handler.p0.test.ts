@@ -403,7 +403,7 @@ test("a chat link offers explicit Main navigation when Side rejects its preview"
     expect(workbench.pages.store.getState().location).toBe(before);
     expect(errors[0]?.fallback?.label).toBe("Open in Main");
     await errors[0]?.fallback?.open();
-    expect(workbench.layout.getActivePanel("main")?.resource).toMatchObject({
+    expect(workbench.pages.getContent()?.resource).toMatchObject({
       id: "workspace-a",
       metadata: { workspaceFilePath: "src/app.ts" },
     });

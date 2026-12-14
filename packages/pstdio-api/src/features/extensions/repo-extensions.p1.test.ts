@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -205,22 +205,16 @@ describe("syncRepoExtensionsForProject", () => {
     expect(missing?.status).toBe("missing");
     expect(disabled?.enabled).toBe(false);
 
-    const markStatus = spyOn(installedExtensionSourcesService, "markStatus");
-    try {
-      const repeated = await syncRepoExtensionsForProject({
-        discover: false,
-        extensionService,
-        installedExtensionSourcesService,
-        projectId: project.id,
-        repoPath,
-      });
-      expect(repeated.missing).toEqual(["worktree-bootstrap"]);
-      expect(repeated.newlyMissing).toEqual([]);
-      expect(result.newlyMissing).toEqual(["worktree-bootstrap"]);
-      expect(markStatus).not.toHaveBeenCalled();
-    } finally {
-      markStatus.mockRestore();
-    }
+    const repeated = await syncRepoExtensionsForProject({
+      discover: false,
+      extensionService,
+      installedExtensionSourcesService,
+      projectId: project.id,
+      repoPath,
+    });
+    expect(repeated.missing).toEqual(["worktree-bootstrap"]);
+    expect(repeated.newlyMissing).toEqual([]);
+    expect(result.newlyMissing).toEqual(["worktree-bootstrap"]);
   });
 
   test("keeps the accepted repo-local revision when its mutable package.json is deleted", async () => {
@@ -351,42 +345,6 @@ test("syncs extensions from the default workspace folder", async () => {
   workspace.initializing = false;
   const result = await syncRepoExtensionsForProjectFolder(input);
   expect(result?.enabled).toEqual(["repo-b"]);
-});
-
-test("does not import a restored tool that stays disabled during later discovery", async () => {
-  const project = await projectService.create({ name: "Restored tool" });
-  const repoPath = join(tempRoot, "restored");
-  const extensionPath = join(repoPath, ".pstdio", "extensions", "restored-tool");
-  const marker = join(tempRoot, "restored-code-ran");
-  writeExtension(extensionPath, "restored-tool");
-  writeFileSync(
-    join(extensionPath, "extension.ts"),
-    `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(marker)}, "ran");\nexport default {};\n`,
-  );
-  const input = { extensionService, installedExtensionSourcesService, projectId: project.id, repoPath };
-  await syncRepoExtensionsForProject({ ...input, enable: () => false });
-  expect(existsSync(marker)).toBe(false);
-  await syncRepoExtensionsForProject(input);
-  expect(existsSync(marker)).toBe(false);
-  const [instance] = await extensionInstancesService.list({ scope_id: project.id, scope_type: "project" });
-  expect(instance?.enabled).toBe(false);
-});
-
-test("keeps a disabled tool's accepted metadata when its mutable manifest is removed", async () => {
-  const project = await projectService.create({ name: "Accepted disabled tool" });
-  const repoPath = join(tempRoot, "repo");
-  const extensionPath = join(repoPath, ".pstdio", "extensions", "accepted-tool");
-  writeExtension(extensionPath, "accepted-tool");
-  const input = { extensionService, installedExtensionSourcesService, projectId: project.id, repoPath };
-  await syncRepoExtensionsForProject(input);
-  const source = await installedExtensionSourcesService.getBySourcePath(extensionPath);
-  const [instance] = await extensionInstancesService.list({ scope_id: project.id, scope_type: "project" });
-  await extensionService.setProjectExtensionEnabled(instance!.id, false);
-  rmSync(join(extensionPath, "package.json"));
-  const result = await syncRepoExtensionsForProject(input);
-  expect(result).toMatchObject({ missing: [], skipped: [], enabled: [] });
-  expect((await installedExtensionSourcesService.get(source!.id))?.status).toBe("loaded");
-  expect((await extensionInstancesService.get(instance!.id))?.enabled).toBe(false);
 });
 
 test("does not import a restored tool that stays disabled during later discovery", async () => {

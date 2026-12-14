@@ -19,7 +19,6 @@ test("new projects reuse installed tools without inheriting another project's ch
     "pstdio-base-themes",
     "pstdio-skills",
     "pstdio-planner",
-    "pstdio-reports",
     "pstdio-notes",
     "pstdio-artifacts",
     "pstdio-terminal",
@@ -69,8 +68,8 @@ test("new projects reuse installed tools without inheriting another project's ch
     expect(await enabled(second)).toEqual(foundation);
     await choose(first, []);
     expect(await enabled(first)).toEqual(coding);
-    await choose(second, ["pstdio-planner", "pstdio-notes", "pstdio-reports"]);
-    const planning = ["pstdio.base-themes", "pstdio.notes", "pstdio.planner", "pstdio.reports", "pstdio.skills"];
+    await choose(second, ["pstdio-planner", "pstdio-notes"]);
+    const planning = ["pstdio.base-themes", "pstdio.notes", "pstdio.planner", "pstdio.skills"];
     expect(await enabled(second)).toEqual(planning);
     expect(await enabled(first)).toEqual(coding);
 

@@ -29,6 +29,8 @@ import { parseExtensionSourceRef, resolveExtensionReleaseCommit } from "./extens
 import {
   catalogUpgradeInput,
   installedCatalogEntry,
+  isRetiredHostSource,
+  parseUpgradeSource,
   recordedOriginInput,
   releaseRefFor,
   type UpgradeDestination,
@@ -109,27 +111,6 @@ const recordedGitCatalogEntry = (
         )
       : entry;
   return parsed && matchesCatalogOrigin(historical, parsed) ? historical : undefined;
-};
-
-// A null successor marks a retired source whose projects do not migrate to a catalog entry.
-const retiredHostFolders = new Map([
-  ["extensions/git-workspaces", "pstdio.workspaces"],
-  ["extensions/remote-workspaces", null],
-  ["extensions/remote-testing", null],
-]);
-const repositoryKey = (url: string) =>
-  url
-    .trim()
-    .replace(/\/+$/, "")
-    .replace(/\.git$/, "")
-    .toLowerCase();
-
-const isRetiredHostSource = (catalog: ExtensionCatalog, parsed: ReturnType<typeof parseExtensionSourceRef>) => {
-  if (!parsed) return false;
-  const successor = retiredHostFolders.get(parsed.path);
-  if (successor === null) return repositoryKey(parsed.url) === "https://github.com/pufflyai/prompt-studio";
-  const entry = successor && selectExtensionCatalogEntry(catalog, successor);
-  return Boolean(entry && repositoryKey(entry.origin.url) === repositoryKey(parsed.url));
 };
 
 const upgradableOrigin = (
@@ -229,7 +210,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     selected: ExtensionCatalog,
     entry?: ExtensionCatalogEntry,
   ) => {
-    const parsed = parseExtensionSourceRef(source.source_ref);
+    const parsed = parseUpgradeSource(source);
     const configuredRef = entry?.origin.ref ?? "{hostRelease}";
     if (deps.release?.source === "registry" && (configuredRef === "{hostRelease}" || entry?.origin.kind === "registry"))
       return canMoveToRegistry(entry, parsed, source.version);
@@ -271,7 +252,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     const entry = selected && installedCatalogEntry(selected, installedSource);
     if (entry === null)
       throw new ExtensionUpgradeUnavailableError("Multiple catalog entries match the installed Git origin.");
-    const parsed = parseExtensionSourceRef(installedSource.source_ref);
+    const parsed = parseUpgradeSource(installedSource);
     const pinned = signedRegistryEntry(installedSource, selected, entry);
     const registrySource = pinned
       ? undefined

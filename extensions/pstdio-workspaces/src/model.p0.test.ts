@@ -29,7 +29,7 @@ test("device groups put this device first, then online names, then offline last 
   ];
   expect(groupDevices(devices).map((device) => device.id)).toEqual(["local", "a", "b", "new", "old"]);
 });
-test("project Files omit Changes and foreign workspace navigation opens history only", () => {
+test("local workspace pages and selected project files open their own destinations", () => {
   const local = {
     id: "one",
     name: "Project",
@@ -38,7 +38,9 @@ test("project Files omit Changes and foreign workspace navigation opens history 
     providerState: "ready" as const,
     capabilities: { files: "write" as const, diff: false, merge: false, rebase: false, delete: false },
   };
-  expect(workspaceTarget(local, "project").page.id).toBe("files");
+  expect(workspaceTarget(local, "project").page.id).toBe("folder");
+  expect(workspaceTarget(local, "project", { workspaceFilePath: "README.md" }).page.id).toBe("files");
+  expect(workspaceTarget({ ...local, isDefault: false }, "project").page.id).toBe("folder");
   const foreign = { ...local, isDefault: false, device: { ownerId: "owner", id: "other", name: "Other" } };
   expect(workspaceTarget(foreign, "project").page.id).toBe("history");
   expect(workspaceResource(foreign, "project").metadata).toMatchObject({

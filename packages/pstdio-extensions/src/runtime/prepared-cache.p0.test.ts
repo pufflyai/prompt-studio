@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { maintainPreparedCache, retainPreparedArtifacts } from "./prepared-cache";
 import { preparedCacheRoot } from "./prepared-revision";
 
-test("maintenance removes retired artifacts while preserving live process files", () => {
+test("maintenance removes retired artifacts while preserving live process files", async () => {
   const previous = process.env.PSTDIO_HOME;
   const home = mkdtempSync(join(tmpdir(), "prepared-cache-"));
   process.env.PSTDIO_HOME = home;
@@ -17,8 +17,8 @@ test("maintenance removes retired artifacts while preserving live process files"
       writeFileSync(join(path, "asset.txt"), id);
       utimesSync(path, new Date(0), new Date(0));
     }
-    retainPreparedArtifacts("live");
-    maintainPreparedCache();
+    await retainPreparedArtifacts("live");
+    await maintainPreparedCache();
     expect(existsSync(join(revisions, "live", "asset.txt"))).toBe(true);
     expect(existsSync(join(revisions, "retired"))).toBe(false);
   } finally {

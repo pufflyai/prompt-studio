@@ -10,9 +10,9 @@ Planner is not installed by default. Open **Settings → Project → Extensions*
 pst extensions add pstdio-planner
 ```
 
-Agents publish implementation and independent review outcomes to the ticket’s core Activity feed. Keep the [Reports compatibility extension](../pstdio-reports/README.md) only while reading or migrating historical evidence.
+Agents publish implementation and independent review outcomes to the ticket’s core Activity feed.
 
-Ticket navigation groups linked resources by their owning resource type, including Workspaces, Sessions, Pull requests, Notes, and Reports. Type groups keep their contents visible while additional links load in bounded pages. Attached ticket files show their content without ticket Activity or Needs attention controls; returning to the ticket restores those controls.
+Ticket navigation groups linked resources by their owning resource type, including Workspaces, Sessions, Pull requests, and Notes. Type groups keep their contents visible while additional links load in bounded pages. Attached ticket files show their content without ticket Activity or Needs attention controls; returning to the ticket restores those controls.
 
 
 ## What Planner adds
@@ -48,13 +48,15 @@ Install the optional **Artifacts** extension from Extensions to use prototypes. 
 Open Settings → Project Planner → Workflow & automation, to configure the `implement-ticket` workflow:
 
 - **Adversarial review** runs a review automatically before the final commit and handoff.
-- **Reviewer model** selects the provider, model and options for that review, which runs in its own session. Until you select one, it uses **Default agent and model** from Runtime settings. Saving with **Adversarial review** off returns it to the default and locks it until you save with the review on. If the reviewer cannot run, the agent reports the blocker in the handoff and follows the project’s review rules.
+- **Reviewer model** selects the provider, model and options for that review, which runs in its own session. Until you choose a provider, it uses **Default agent and model** from Runtime settings. Saving with **Adversarial review** off returns it to the default and locks it until you save with the review on. If the reviewer cannot run, the agent reports the blocker in the handoff and follows the project’s review rules.
 - **Open PR** opens a draft pull request after validation and links it to the ticket.
 - **Target branch** is free text, such as `origin/main`, that the agent rebases onto. Leave it empty to use the repository's default branch.
 
 The options apply only to the current project. Adversarial review and Open PR are on by default. Projects without a local Git folder can still set the review and pull request options.
 
 The skill reads these options with `pst pstdio.planner implementation-policy` and follows them without asking. Instructions you give for a specific task take precedence.
+
+**Maximum in-progress tickets** defaults to 8. Automations that start ticket work can read the limit with `pst pstdio.planner automation-policy`. A limit of 0 pauses new automated starts for callers that use this policy.
 
 Ticket tags have their own panel in **Settings → Project**.
 

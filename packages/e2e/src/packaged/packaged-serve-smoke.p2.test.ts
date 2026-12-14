@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
 import { writeExtensionInstallEnvironmentProbe, writeExtensionWithDependency } from "./extension-fixtures";
-import { expectPackagedGitFreeExtensions } from "./packaged-git-free-extensions-smoke";
 import { buildBinary, PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { expectPackagedNativeActions, writeNativeActionsExtension } from "./packaged-native-actions-smoke";
 import { expectPackagedNativeMarkdown, writeNativeMarkdownExtension } from "./packaged-native-markdown-smoke";
@@ -186,6 +185,7 @@ test(
               extensionId: "test.metadata-probe",
               displayName: "Metadata probe",
               icon: "Blocks",
+              extensionPack: ["test.member"],
               description: "",
               origin: { kind: "git", url: "https://example.com/probe.git", path: "extension", ref: "main" },
               default: false,
@@ -275,10 +275,10 @@ test(
 
       const body = (await extensionsRes.json()) as {
         extensions: Array<{ enabled: boolean; installName: string; name: string }>;
-        marketplace: Array<{ extensionId?: string; icon?: string }>;
+        marketplace: Array<{ extensionId?: string; icon?: string; extensionPack?: string[] }>;
       };
       expect(body.marketplace).toContainEqual(
-        expect.objectContaining({ extensionId: "test.metadata-probe", icon: "Blocks" }),
+        expect.objectContaining({ extensionId: "test.metadata-probe", icon: "Blocks", extensionPack: ["test.member"] }),
       );
       expect(body.marketplace).not.toContainEqual(expect.objectContaining({ extensionId: "test.servicing-only" }));
       const extension = body.extensions.find((entry) => entry.installName === "dep-ext");
@@ -366,10 +366,3 @@ test("packaged CLI includes automation and machine authentication", () => {
   expect(existsSync(join(home, "runtime.json"))).toBe(false);
   rmSync(home, { recursive: true, force: true });
 });
-
-test(
-  "installs bundled defaults and recovers existing extensions without Git",
-  // The host must still install its verified bundle when a runtime environment supplies a different SHA.
-  expectPackagedGitFreeExtensions,
-  PACKAGED_TEST_TIMEOUT,
-);

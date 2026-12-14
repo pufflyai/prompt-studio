@@ -36,15 +36,7 @@
     "failedToSetDefaultModel": "Det gick inte att ange standardmodell",
     "defaultsLabel": "Standardagent och standardmodell"
   },
-  "betaFeatures": {
-    "title": "Betafunktioner",
-    "description": "Prova betafunktioner. Den här inställningen gäller för alla projekt och klienter som är anslutna till installationen.",
-    "notifications": "Aviseringar",
-    "notificationsDescription": "Visa aviseringar när en uppgift behöver din uppmärksamhet eller slutförs.",
-    "machineTokens": "Maskintoken",
-    "machineTokensDescription": "Skapa projekttoken så att en annan maskin kan ansluta till installationen.",
-    "loading": "Läser in inställningar…"
-  },
+  "machineTokens": "Maskintoken",
   "developerTools": {
     "title": "Utvecklarverktyg",
     "description": "Verktyg för att undersöka hur appen körs. Inställningarna sparas bara på den här enheten."

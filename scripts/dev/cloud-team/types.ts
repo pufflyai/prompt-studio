@@ -4,7 +4,7 @@ export interface Actor {
   pod: string;
 }
 export interface Pair {
-  runnerExtension?: "pocketcoder.pocketcoder";
+  runnerExtension?: "pstdio.cloud-control" | "pocketcoder.pocketcoder";
   id: string;
   directory: string;
   source: string;

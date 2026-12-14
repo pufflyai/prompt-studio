@@ -391,7 +391,6 @@
   "mode": "模式",
   "goToDestination": "前往{{name}}",
   "runtime": "執行環境",
-  "experimental": "實驗功能",
   "projectFolder": "專案資料夾",
   "template": "範本",
   "templates": "範本",

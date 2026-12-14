@@ -17,7 +17,9 @@ export const cleanup = async () => {
 };
 
 const observeHost = async (executable: string, home: string, source: string, scenario: string) => {
-  const child = Bun.spawn([executable, join(import.meta.dir, "prepared-host.fixture.ts"), source], {
+  const args = [executable, join(import.meta.dir, "prepared-host.fixture.ts"), source];
+  if (scenario === "live-upgrade") args.push(executable);
+  const child = Bun.spawn(args, {
     env: { ...process.env, PSTDIO_HOME: home },
     stdin: "ignore",
     stdout: "pipe",
@@ -47,11 +49,13 @@ const observeHost = async (executable: string, home: string, source: string, sce
   console.log(JSON.stringify({ scenario, ...observation }));
   expect(observation.error).toBeUndefined();
   expect(observation.value).toBe("prepared-value");
-  expect(observation.phases.map(({ state }) => state)).toEqual(Array(6).fill("completed"));
+  expect(observation.phases.map(({ state }) => state)).toEqual(
+    Array(scenario === "live-upgrade" ? 7 : 6).fill("completed"),
+  );
   return observation;
 };
 
-export const runCompatibility = async () => {
+const createHost = () => {
   const root = mkdtempSync(join(tmpdir(), "prepared-host-compatibility-"));
   roots.push(root);
   const source = join(root, "source");
@@ -77,6 +81,26 @@ export const runCompatibility = async () => {
     'export default { commands: [{ id: "value", ref: { kind: "command", id: "value" }, title: "Value", run: async () => "prepared-value" }] };',
   );
 
+  return { executable, home, source };
+};
+
+export const runLiveUpgrade = async () => {
+  const { executable, home, source } = createHost();
+  const live = await observeHost(executable, home, source, "live-upgrade");
+  const upgraded = live.upgraded!;
+  expect(upgraded.version).toBe("1.0.1");
+  expect(upgraded.host).toBe(live.prepared!.host);
+  expect(upgraded.id).not.toBe(live.prepared!.id);
+
+  const replaced = await observeHost(executable, home, source, "restart-after-upgrade");
+  expect(replaced.host.executableMtimeMs).not.toBe(live.host.executableMtimeMs);
+  expect(replaced.acceptedBefore).toBeNull();
+  expect(replaced.prepared!.id).not.toBe(upgraded.id);
+  expect(replaced.prepared!.entryPath).not.toBe(upgraded.entryPath);
+};
+
+export const runCompatibility = async () => {
+  const { executable, home, source } = createHost();
   const first = await observeHost(executable, home, source, "cold-host");
   expect(first.acceptedBefore).toBeNull();
   const restarted = await observeHost(executable, home, source, "same-build-restart");

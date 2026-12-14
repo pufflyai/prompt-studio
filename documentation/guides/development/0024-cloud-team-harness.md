@@ -21,7 +21,7 @@ receives database/object-store credentials and storage access. Cleanup removes t
 ## Prerequisites
 
 - Bun and `pst`, from a project linked to the configured Cloud Workspaces extension.
-- `pst pocketcoder.pocketcoder status` reports available. The native runtime descriptor is read from the configured `PSTDIO_HOME` (default `~/.pstdio`); explicit `PSTDIO_API_URL` and `PSTDIO_API_TOKEN` overrides must identify the same operator used by `pst`. These credentials stay on the local machine.
+- `pst pstdio.cloud-control status` reports available. The native runtime descriptor is read from the configured `PSTDIO_HOME` (default `~/.pstdio`); explicit `PSTDIO_API_URL` and `PSTDIO_API_TOKEN` overrides must identify the same operator used by `pst`. These credentials stay on the local machine.
 - A configured `kubectl` executable or wrapper with access to that controller's namespace. The runner
   needs permission to create/delete its own Job, Services, Secret and NetworkPolicies, exec into the two workspace
   pods, and read the namespace's `kube-root-ca.crt` ConfigMap. Its UID binds `test` and `down` to the original cluster; they refuse to run if kubectl now targets another one. It does not change controller deployments or use the shared browser preview bridge.

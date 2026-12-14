@@ -38,10 +38,7 @@ Declare `activity: { comments: true, changes: true, outcomes: true }` on a resou
 
 `ctx.activity` exposes `capabilities`, `query`, `get`, `publish`, `resolve`, `attach`, `readAttachment`, and `handoff`. The same methods are on `client.activity`, which additionally provides `watch`. Only the resource owner can publish domain changes or call `ctx.activity.importEntry` to preserve historical authorship, timestamps and source references. Core stores outcomes; extensions interpret their workflow meaning. Existing `ctx.activity.record` remains supported for audit events.
 
-## Reports compatibility
-
-Planner hand-ins and reviews are ticket Activity entries; Planner takes no report parameters. Historical reports stay readable in the Reports compatibility extension, which owns RP identities and aliases. New workflows do not require Reports installed.
-
+Planner hand-ins and reviews are ticket Activity entries. Removing Agent Reports leaves saved reports and previously imported Activity entries in place.
 
 ## Read and acknowledge a changed resource
 

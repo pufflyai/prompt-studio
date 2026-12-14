@@ -179,7 +179,7 @@
         "action": "Ersätt"
       },
       "management": {
-        "required": "Teamets ägare kräver tillägget. Hantera kraven under Inställningar → Hanterade tillägg.",
+        "required": "Teamets ägare kräver tillägget.",
         "source": "Ett teamprojekt kräver den här källan. Projektets ägare hanterar uppdatering och borttagning.",
         "unavailable": "Anslut till Cloud för att verifiera inställningarna för tillägg."
       },

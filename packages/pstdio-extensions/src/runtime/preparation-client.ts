@@ -2,7 +2,7 @@ import { isMainThread, Worker } from "node:worker_threads";
 import { isPackagedRuntime, resolvePstdioHome } from "pstdio-paths";
 import { PreparationUnavailableError } from "./preparation-error";
 import { createPreparationWorkerSlots, type PreparationWorkerSlot } from "./preparation-worker-slot";
-
+import { runtimeHostKey } from "./runtime-cache";
 import { extensionUpgradeConcurrency } from "./upgrade-concurrency";
 
 export { PreparationUnavailableError } from "./preparation-error";
@@ -284,8 +284,11 @@ export const createPreparationClient = (
   };
 };
 
+export const createPreparationWorker = (entry: URL) =>
+  new Worker(entry, { workerData: { pstdioRuntimeHostKey: runtimeHostKey } });
+
 const defaultWorker = () =>
-  new Worker(
+  createPreparationWorker(
     new URL(
       isPackagedRuntime()
         ? "./packages/pstdio-extensions/src/runtime/preparation-worker.js"

@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { command } from "./process";
 import type { Pair } from "./types";
 
-export const cloudWorkspacesExtension = "pocketcoder.pocketcoder";
+export const cloudWorkspacesExtension = "pstdio.cloud-control";
 
 // Earlier checkpoints still refer to runs owned by the previous installation.
 export const runnerExtensionFor = (pair: Pick<Pair, "runnerExtension">) =>

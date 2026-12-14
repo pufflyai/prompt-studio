@@ -200,20 +200,6 @@
       "icon": "Kanban"
     },
     {
-      "installName": "reports",
-      "displayName": "Agent Reports",
-      "description": "Workspace reports for agent handoffs.",
-      "origin": {
-        "kind": "git",
-        "url": "https://github.com/pufflyai/prompt-studio",
-        "path": "extensions/pstdio-reports",
-        "ref": "{hostRelease}"
-      },
-      "default": false,
-      "extensionId": "pstdio.reports",
-      "icon": "FileChartColumn"
-    },
-    {
       "installName": "skills",
       "displayName": "Prompt Studio Skills",
       "description": "Skills for using Prompt Studio and authoring extensions.",
@@ -326,12 +312,13 @@
         "ref": "{hostRelease}"
       },
       "default": false,
-      "extensionId": "pstdio.code"
+      "extensionId": "pstdio.code",
+      "extensionPack": ["pstdio.workspaces", "pstdio.pstdio-terminal", "pstdio.planner", "pstdio.base-themes"]
     },
     {
       "installName": "planning",
       "displayName": "Planning",
-      "description": "Plan projects, take notes and review agent reports.",
+      "description": "Plan projects and take notes.",
       "icon": "Package",
       "origin": {
         "kind": "git",
@@ -340,7 +327,8 @@
         "ref": "{hostRelease}"
       },
       "default": false,
-      "extensionId": "pstdio.planning"
+      "extensionId": "pstdio.planning",
+      "extensionPack": ["pstdio.planner", "pstdio.notes", "pstdio.base-themes"]
     }
   ]
 }

@@ -3,9 +3,9 @@ import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { statusesCollection } from "./collections";
 import { DEFAULT_STATUSES, seedDefaultStatuses } from "./seed";
-import { readCompletedStatusIds } from "./workflow-statuses";
+import { emptyWorkflowStatuses, readCompletedStatusIds } from "./workflow-statuses";
 
-test("unconfigured completion avoids loading definitions after the defaults have been seeded", async () => {
+test("an explicitly empty completion selection avoids loading status definitions", async () => {
   const storage = createMemoryStorage();
   await seedDefaultStatuses(storage);
   const query = storage.records.query;
@@ -14,7 +14,11 @@ test("unconfigured completion avoids loading definitions after the defaults have
     indexes.push(input.index);
     return query(input);
   };
-  const ctx = makeCommandContext({ storage, params: {}, overrides: { settings: { all: async () => ({}) } } });
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: { settings: { all: async () => ({ "workflow.statuses": emptyWorkflowStatuses() }) } },
+  });
 
   expect(await readCompletedStatusIds(ctx)).toEqual([]);
   expect(indexes).not.toContain("definitions:ticket-statuses");
@@ -24,7 +28,7 @@ test("reading completion in a new project finishes default status writes", async
   const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { settings: { all: async () => ({}) } } });
 
-  expect(await readCompletedStatusIds(ctx)).toEqual([]);
+  expect(await readCompletedStatusIds(ctx)).toEqual(["done"]);
   for (const status of DEFAULT_STATUSES) expect(await statusesCollection(storage).get(status.id)).toEqual(status);
 });
 

@@ -105,6 +105,41 @@ test("upgrades an incompatible Codex harness from the running source checkout", 
   expect(resolveReleaseCommit).not.toHaveBeenCalled();
 });
 
+test("moves existing Cloud Control Git installs to the renamed source folder", async () => {
+  const source = {
+    ...installedSource,
+    install_name: "cloud-control",
+    extension_id: "pstdio.cloud-control",
+    source_path: "/home/user/.pstdio/extensions/cloud-control",
+    source_ref: `https://github.com/pufflyai/prompt-studio@${"0".repeat(40)}#extensions/cloud-workspaces`,
+  };
+  const installExtensionSource = mock(async () => installed as never);
+  const service = createExtensionUpgradeService({
+    extensionService: {
+      ...idleExtensionService,
+      getProjectExtensionInstance: async () => ({ instance, installedSource: source }) as never,
+      registerInstalledSource: async () => source as never,
+    },
+    installExtensionSource,
+    release: { source: "git", ref: "pstdio@0.52.0" },
+    resolveReleaseCommit: async () => "f".repeat(40),
+    workspaceService: emptyWorkspaceService,
+  });
+
+  await service.upgrade("project-1", instance.id);
+  expect(installExtensionSource).toHaveBeenCalledWith(
+    expect.objectContaining({
+      installName: "cloud-control",
+      installedSourcePath: source.source_path,
+      expectedIdentity: "pstdio.cloud-control",
+      upgradeBase: expect.objectContaining({ ref: source.source_ref }),
+      originSource: expect.objectContaining({
+        origin: expect.objectContaining({ path: "extensions/cloud-control" }),
+      }),
+    }),
+  );
+});
+
 describe("extension upgrade service", () => {
   test("a host extension the release catalog no longer lists has no upgrade", async () => {
     const resolveReleaseCommit = mock(async () => "f".repeat(40));
@@ -129,15 +164,18 @@ describe("extension upgrade service", () => {
     // A host folder that still exists keeps its upgrade even without a catalog entry.
     const unlisted = {
       ...retired,
-      install_name: "cloud-workspaces",
-      source_ref: retired.source_ref.replace("#extensions/git-workspaces", "#extensions/cloud-workspaces"),
+      install_name: "cloud-control",
+      extension_id: "pstdio.cloud-control",
+      source_ref: retired.source_ref.replace("#extensions/git-workspaces", "#extensions/cloud-control"),
     };
     expect(await service.canUpgrade(unlisted)).toBe(true);
   });
 
   test.each([
+    ["cloud-workspaces", "pocketcoder.pocketcoder"],
     ["remote-workspaces", "pstdio.remote-workspaces"],
     ["remote-testing", "pocketcoder.remote-testing"],
+    ["pstdio-reports", "pstdio.reports"],
   ])("the retired %s source does not offer a host upgrade", async (name, identity) => {
     const source = {
       ...installedSource,

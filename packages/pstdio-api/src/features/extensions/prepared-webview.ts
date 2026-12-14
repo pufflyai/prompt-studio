@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { retainPreparedArtifacts } from "pstdio-extensions/prepared-cache";
+import { retainPreparedWebviews } from "pstdio-extensions/prepared-cache";
 import { resolvePstdioHome, withFileMutationLock } from "pstdio-paths";
 import {
   inspectManagedWebviewBuildInputsAsync,
@@ -38,15 +38,11 @@ export const prepareWebviewArtifact = async (
   const buildInputs = input.buildInputs ?? (await inspectManagedWebviewBuildInputsAsync(input, signal));
   signal.throwIfAborted();
   const id = artifactId(buildInputs.signature);
-  const root = join(resolvePstdioHome(), "cache", "prepared-webviews", id);
-  const distDir = join(root, "dist");
-  const complete = join(root, "complete.json");
-  try {
-    if (JSON.parse(readFileSync(complete, "utf8")).id === id && existsSync(join(distDir, "module.js"))) {
-      retainPreparedArtifacts(undefined, [id]);
-      return { success: true as const, id, distDir };
-    }
-  } catch {}
+  const artifact = artifactPaths(id);
+  const { root, distDir, complete } = artifact;
+  if (isCompleteArtifact(artifact)) {
+    if (await retainComplete([artifact], signal)) return { success: true as const, id, distDir };
+  }
   const stage = join(root, `staging-${crypto.randomUUID()}`);
   mkdirSync(stage, { recursive: true });
   try {
@@ -68,7 +64,7 @@ export const prepareWebviewArtifact = async (
       renameSync(join(stage, "dist"), distDir);
       writeFileSync(complete, JSON.stringify({ id }));
     });
-    retainPreparedArtifacts(undefined, [id]);
+    await retainComplete([artifact], signal, true);
     return { success: true as const, id, distDir };
   } finally {
     rmSync(stage, { recursive: true, force: true });
@@ -90,6 +86,20 @@ const isCompleteArtifact = (artifact: ReturnType<typeof artifactPaths>) => {
     return false;
   }
 };
+const retainComplete = async (
+  artifacts: ReturnType<typeof artifactPaths>[],
+  signal: AbortSignal,
+  requireAll = false,
+) => {
+  let complete = false;
+  await retainPreparedWebviews(() => {
+    complete = artifacts.every(isCompleteArtifact);
+    if (!complete && requireAll) throw new Error("Prepared webview is no longer available.");
+    return complete ? artifacts.map(({ id }) => id) : [];
+  }, signal);
+  signal.throwIfAborted();
+  return complete;
+};
 // One child builds a candidate's managed views together. Shared dependencies are inspected
 // once per package and common frontend modules are compiled once rather than once per view.
 export const prepareWebviewArtifacts = async (inputs: WebviewArtifactInput[], signal: AbortSignal) => {
@@ -103,17 +113,12 @@ export const prepareWebviewArtifacts = async (inputs: WebviewArtifactInput[], si
   try {
     const { sources, signatures } = await inspectPreparedWebviewInputs(inputs, join(batch, "sources"), signal);
     const artifacts = signatures.map((signature) => artifactPaths(artifactId(signature.signature)));
-    const missing = artifacts
-      .map((artifact, index) => ({ artifact, index }))
-      .filter(({ artifact }) => !isCompleteArtifact(artifact));
-    if (!missing.length) {
-      retainPreparedArtifacts(
-        undefined,
-        artifacts.map((artifact) => artifact.id),
-      );
-      return artifacts;
-    }
-    const entries = missing.map(({ index }) => {
+    signal.throwIfAborted();
+    if (artifacts.every(isCompleteArtifact) && (await retainComplete(artifacts, signal))) return artifacts;
+    // A partial batch shares its dependency digest. Compile the set together so an
+    // older view can be collected during the build without losing the result.
+    const candidates = artifacts.map((artifact, index) => ({ artifact, index }));
+    const entries = candidates.map(({ index }) => {
       const entry = join(batch, `entry-${index}.ts`);
       const target = JSON.stringify(sources[index]!.entryPath);
       writeFileSync(
@@ -132,7 +137,7 @@ export const prepareWebviewArtifacts = async (inputs: WebviewArtifactInput[], si
     if (after.signatures.some((signature, index) => signature.signature !== signatures[index]!.signature))
       throw new Error("Extension webview changed while preparing its bundle.");
     const styles = readBatchedWebviewStyles(metafilePath, outdir);
-    for (const { artifact, index } of missing) {
+    for (const { artifact, index } of candidates) {
       mkdirSync(artifact.root, { recursive: true });
       const stage = join(artifact.root, `staging-${crypto.randomUUID()}`);
       try {
@@ -152,10 +157,7 @@ export const prepareWebviewArtifacts = async (inputs: WebviewArtifactInput[], si
         rmSync(stage, { recursive: true, force: true });
       }
     }
-    retainPreparedArtifacts(
-      undefined,
-      artifacts.map((artifact) => artifact.id),
-    );
+    await retainComplete(artifacts, signal, true);
     return artifacts;
   } finally {
     rmSync(batch, { recursive: true, force: true });

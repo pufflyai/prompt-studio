@@ -1,10 +1,7 @@
 import type { ResourceAnchor } from "./resources";
 import type { ExtensionHarnessInput, SessionSubmissionInput, SessionSubmissionReceipt } from "./sessions";
 
-/** Version 1 is prompt-only model inference. No tools (including shell, network,
- * MCP/apps or host commands), workspace reads/writes, inherited credentials or
- * further submissions are permitted. Native enforcement must be qualified before
- * support is advertised; instructions and configuration claims are insufficient. */
+/** @deprecated Use SessionSubmissionInput for ordinary session requests. */
 export interface RestrictedSessionInputV1 {
   contractVersion: 1;
   key: string;
@@ -20,12 +17,14 @@ export interface RestrictedSessionInputV1 {
   limits: { timeoutMs: number; maxOutputBytes: number };
 }
 
+/** @deprecated This draft capability is unavailable. */
 export interface RestrictedSessionCapabilityV1 {
   contractVersion: 1;
   supported: boolean;
   reason?: string;
 }
 
+/** @deprecated This draft capability is unavailable. */
 export interface RestrictedSessionQualifiedTargetV1 {
   contractVersion: 1;
   /** Opaque identity scoped to caller owner/project/extension/device and the fresh provider policy. */
@@ -34,12 +33,7 @@ export interface RestrictedSessionQualifiedTargetV1 {
   harness: ExtensionHarnessInput & { model: string };
 }
 
-/** Optional until host admission and a provider are qualified. Absence means
- * unsupported: callers must never fall back to ordinary session creation.
- * Host keys are scoped to owner, extension and project. The effective immutable
- * restriction and limits survive retries/restart and cannot be weakened through
- * continuation, steering, native commands or fork. Deadlines terminate native
- * work and cleanup is acknowledged before terminal cancellation is reported. */
+/** @deprecated Use ExtensionSessionsApi.submissions and ExtensionSessionsApi.history for ordinary reviews. */
 export interface RestrictedSessionsApi {
   /** Bounded, authorized plain text from exactly one host request. Excludes tools
    * and reasoning; returned IDs are the only permitted candidate provenance. */
