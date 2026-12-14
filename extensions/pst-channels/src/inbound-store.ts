@@ -28,7 +28,8 @@ export type InboundStatus =
   | "failed"
   | "skipped"
   | "uncertain";
-export type Inbound = Omit<SlackMessage, "text"> & {
+export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
+  botUserId?: string;
   schema: 1;
   id: string;
   generation: number;

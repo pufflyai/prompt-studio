@@ -23,6 +23,7 @@ const input = {
 test("a trusted workspace event carries an exact sender, channel, message and thread", () => {
   expect(readSlackMessage(input, install)).toEqual({
     appId: "A123",
+    botUserId: "U999",
     teamId: "T123",
     channelId: "C123",
     senderId: "U123",

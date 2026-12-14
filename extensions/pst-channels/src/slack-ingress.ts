@@ -1,9 +1,10 @@
 import { slackMessageId } from "./delivery";
-import { slackChannelId } from "./gateway-protocol";
+import { slackChannelId, slackUserId } from "./gateway-protocol";
 
 export type SlackInstallation = { teamId: string; appId: string; botUserId: string };
 export type SlackMessage = {
   appId: string;
+  botUserId: string;
   teamId: string;
   channelId: string;
   senderId: string;
@@ -15,7 +16,6 @@ export type SlackMessage = {
 };
 export type IngressDisposition = "persisted" | "ignored" | "retry";
 
-const slackUserId = /^[UW][A-Z0-9]{2,40}$/;
 const slackEventId = /^Ev[A-Za-z0-9]{2,64}$/;
 export const maxInboundLength = 12_000;
 export const slackAppId = /^A[A-Z0-9]{2,40}$/;
@@ -77,6 +77,7 @@ export const readSlackMessage = (body: unknown, installation: SlackInstallation)
     return;
   return {
     appId: installation.appId,
+    botUserId: installation.botUserId,
     teamId: installation.teamId,
     channelId,
     senderId,
