@@ -12,20 +12,21 @@ locals {
     name    = p.profile[kind].name
     kind    = kind
     image   = p.image
-    cpu     = p.profile[kind].cpu
+    cpu     = tostring(p.profile[kind].cpu)
     memory  = p.profile[kind].memory
     disk    = p.profile[kind].diskGiB
-    port    = kind == "preview" ? p.profile.preview.port : 1
+    port    = kind == "preview" ? tonumber(p.profile.preview.port) : 1
     command = p.profile[kind].command
     cents   = p.reservation_cents
     minutes = p.reservation_minutes
   }]]) : job.name => job }
-  base_templates = merge({}, [for v in local.values : v.pocketcoder.templates.files if can(v.pocketcoder.templates.files)]...)
-  principals     = try(reverse([for v in local.values : v.pocketcoder.principals.config.principals if can(v.pocketcoder.principals.config.principals)])[0], [])
-  sidecars       = try(reverse([for v in local.values : v.pocketcoder.sidecars if can(v.pocketcoder.sidecars)])[0], [])
-  gateway        = [for p in local.principals : p if p.name == try(local.settings.principal, "")]
-  admission      = [for s in local.sidecars : s if s.name == "workspace-admission"]
-  reservations   = { for name, j in local.jobs : name => { minutes = j.minutes, cents = j.cents } }
+  external_templates = try(reverse([for v in local.values : v.pocketcoder.templates.configMap if can(v.pocketcoder.templates.configMap)])[0], "")
+  base_templates     = merge({}, [for v in local.values : v.pocketcoder.templates.files if can(v.pocketcoder.templates.files)]...)
+  principals         = try(reverse([for v in local.values : v.pocketcoder.principals.config.principals if can(v.pocketcoder.principals.config.principals)])[0], [])
+  sidecars           = try(reverse([for v in local.values : v.pocketcoder.sidecars if can(v.pocketcoder.sidecars)])[0], [])
+  gateway            = [for p in local.principals : p if p.name == try(local.settings.principal, "")]
+  admission          = [for s in local.sidecars : s if s.name == "workspace-admission"]
+  reservations       = { for name, j in local.jobs : name => { minutes = j.minutes, cents = j.cents } }
   specs = { for name, j in local.jobs : name => {
     image       = j.image
     harness     = { command = ["bun", "/opt/pstdio/job.ts"], env = merge({ HOME = "/workspace" }, j.kind == "preview" ? { PORT = tostring(j.port), WORKSPACE_PREVIEW_ORIGIN = local.settings.preview_origin } : {}) }

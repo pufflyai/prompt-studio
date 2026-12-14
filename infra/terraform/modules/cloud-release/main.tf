@@ -48,13 +48,22 @@ resource "helm_release" "cloud" {
       error_message = "Enabling workspace launches requires workspace_jobs with project test and preview templates, a matching gateway principal, a workspace-admission sidecar, pinned workspaces image, transfer storage and matching POCKETCODER_PUBLIC_VIEWS."
     }
     precondition {
+      condition     = local.settings == null || local.external_templates == null || local.external_templates == ""
+      error_message = "Project jobs require chart-managed templates. Move external templates into pocketcoder.templates.files and remove pocketcoder.templates.configMap."
+    }
+    precondition {
+      condition     = alltrue([for p in local.gateway : length(distinct(concat(p.templates, keys(local.jobs)))) <= 100])
+      error_message = "The workspace gateway can have at most 100 distinct template grants."
+    }
+    precondition {
       condition = alltrue([for job in local.jobs :
-        can(regex("^[a-z][a-z0-9-]{0,62}$", job.name)) && can(regex("^[^ @]+@sha256:[0-9a-f]{64}$", job.image)) &&
+        can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", job.name)) && can(regex("^[^ @]+@sha256:[0-9a-f]{64}$", job.image)) &&
+        can(regex("^[0-9]+([.][0-9]+)?m?$", job.cpu)) && can(regex("^[1-9][0-9]*(Mi|Gi)$", job.memory)) &&
         job.minutes == floor(job.minutes) && job.cents == floor(job.cents) &&
         job.minutes >= 130 && job.minutes <= 1440 && job.cents >= 1 && job.cents <= 20000 &&
         job.disk >= 1 && job.disk == floor(job.disk) &&
         (job.kind != "preview" || (job.port >= 1024 && !contains([3284, 5900, 5901, 6080, 9222, 9229], job.port))) && job.port < 65536 && job.port == floor(job.port) &&
-        length(trimspace(job.command)) > 0 && length(job.command) <= 4096 &&
+        job.command == tostring(job.command) && length(trimspace(job.command)) > 0 && length(job.command) <= 4096 &&
         !contains([for t in local.base_templates : try(t.metadata.name, "")], job.name) && !contains(keys(local.base_templates), "${job.name}.json")
       ])
       error_message = "Project jobs need distinct names, pinned images, valid commands, ports, storage and reservations covering launch, two hours and cleanup."

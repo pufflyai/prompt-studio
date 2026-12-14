@@ -15,6 +15,7 @@ variable "platform" {
     vpc_id              = string
     operator_cidrs      = set(string)
     workspace_min_nodes = optional(number, 1)
+    workspace_node_size = optional(string, "s-2vcpu-4gb")
   })
 }
 
@@ -49,6 +50,7 @@ module "cloud" {
   vpc_id              = var.platform.vpc_id
   operator_cidrs      = var.platform.operator_cidrs
   workspace_min_nodes = var.platform.workspace_min_nodes
+  workspace_node_size = var.platform.workspace_node_size
 
   release = var.release == null ? null : {
     name            = var.release.name

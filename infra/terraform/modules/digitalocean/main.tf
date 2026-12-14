@@ -26,11 +26,26 @@ resource "digitalocean_kubernetes_cluster" "cloud" {
 resource "digitalocean_kubernetes_node_pool" "workspaces" {
   cluster_id = digitalocean_kubernetes_cluster.cloud.id
   name       = "workspaces"
-  size       = "s-2vcpu-4gb"
+  size       = var.workspace_node_size
   auto_scale = true
   min_nodes  = var.workspace_min_nodes
   max_nodes  = 12
   labels     = { "pstdio.cloud/pool" = "workspace" }
+
+  lifecycle {
+    precondition {
+      condition = var.workspace_node_size != "s-2vcpu-4gb" || alltrue(flatten([
+        for p in try(var.release.workspace_jobs.projects, []) : [
+          for kind in ["tests", "preview"] : try(
+            tonumber(trimsuffix(jsondecode(p.profile)[kind].cpu, "m")) < (endswith(jsondecode(p.profile)[kind].cpu, "m") ? 2000 : 2) &&
+            parseint(regex("^[0-9]+", jsondecode(p.profile)[kind].memory), 10) < (endswith(jsondecode(p.profile)[kind].memory, "Gi") ? 4 : 4096),
+            false
+          )
+        ]
+      ]))
+      error_message = "The workspace profile cannot fit on a default DigitalOcean worker. Select a larger workspace_node_size with room for system overhead and review the reservation cost."
+    }
+  }
 
   taint {
     key    = "pstdio.cloud/pool"

@@ -68,6 +68,8 @@ workspace_jobs = {
 }
 ```
 
+- Ensure one worker has enough allocatable CPU, memory and disk for the largest job. For Prompt Studio, allow more than 4 vCPU, 8 GiB of RAM and 33 GiB of ephemeral storage per worker. On DigitalOcean, choose a larger regional worker slug with `platform.workspace_node_size` and review the pool cost and replacement plan before applying.
+- Use `pocketcoder.templates.files` for existing templates. An external template ConfigMap would hide the generated files.
 - Replace the example digest and price. Budget for the entire workspace lifetime, including startup and cleanup. Direct module callers use `profile = file("/checkout/.pstdio/cloud.json")`.
 - Supply an existing gateway principal and `workspace-admission` sidecar in the values files. Terraform adds both templates to the gateway and their costs to the admission policy. It keeps existing workspace templates and uses the gateway image for admission.
 - Configure wildcard DNS, TLS and routing for the controller's public views. The origin must match `POCKETCODER_PUBLIC_VIEWS.origin`. Each preview uses its own hostname. Only the authenticated gateway issues links.

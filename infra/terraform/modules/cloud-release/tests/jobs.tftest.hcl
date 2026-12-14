@@ -51,3 +51,36 @@ run "reject_incomplete_live_release" {
   }
   expect_failures = [helm_release.cloud]
 }
+run "reject_external_templates" {
+  command = plan
+  variables {
+    release = merge(var.release, {
+      values = concat(var.release.values, [jsonencode({ pocketcoder = { templates = { configMap = "external" } } })])
+    })
+  }
+  expect_failures = [helm_release.cloud]
+}
+run "reject_bad_manifest" {
+  command = plan
+  variables {
+    release = merge(var.release, {
+      workspace_jobs = merge(var.release.workspace_jobs, {
+        projects = [merge(var.release.workspace_jobs.projects[0], {
+          profile = replace(var.release.workspace_jobs.projects[0].profile, "docs-site", "docs-")
+        })]
+      })
+    })
+  }
+  expect_failures = [helm_release.cloud]
+}
+run "reject_too_many_grants" {
+  command = plan
+  variables {
+    release = merge(var.release, {
+      values = concat(var.release.values, [jsonencode({
+        pocketcoder = { principals = { config = { principals = [{ name = "gateway", templates = [for i in range(99) : "existing-${i}"] }] } } }
+      })])
+    })
+  }
+  expect_failures = [helm_release.cloud]
+}

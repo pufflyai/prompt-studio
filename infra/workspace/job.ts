@@ -68,7 +68,9 @@ export async function runJob(job: Job, root: string) {
         PORT: process.env.PORT,
         WORKSPACE_PREVIEW_ORIGIN: process.env.WORKSPACE_PREVIEW_ORIGIN,
       },
-      onOutput() {},
+      onOutput(_tail, chunk) {
+        if (import.meta.main) process.stdout.write(chunk);
+      },
     }).finally(() => monitor.abort());
     exitCode = outcome.exitCode;
     timedOut = outcome.timedOut;
