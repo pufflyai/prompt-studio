@@ -249,10 +249,14 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
     writable = (await input.canWrite?.()) ?? true;
     if (!writable) {
       await read();
-      // Only a writer can found a seeded document when the relay has no history yet.
-      if (!store.initialHistory || !isEmptyDocument(remote)) (await mergeLocal())?.destroy();
+      // A directory can announce a text file before the writer publishes its initial history.
+      // Keep local text available, but an empty reader must wait for the source.
+      const awaitingSeed = store.initialHistory && isEmptyDocument(remote);
+      if (!awaitingSeed) (await mergeLocal())?.destroy();
       if (input.trackReadOnlyChanges === true) await acknowledge();
-      downloaded = !incomplete;
+      downloaded =
+        !incomplete &&
+        (!awaitingSeed || (await store.transaction(owner, async ({ document }) => !isEmptyDocument(document))));
       return;
     }
     while (true) {

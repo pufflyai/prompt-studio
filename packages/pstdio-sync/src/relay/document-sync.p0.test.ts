@@ -352,9 +352,12 @@ test("a canonical edit appended while another history is adopted remains in the 
   source.close();
 });
 
-test("a discovered text document waits for its source instead of founding an empty unseeded history", async () => {
+test.each([
+  false,
+  true,
+])("a discovered text document waits for its source before reporting downloaded (read only: %s)", async (readOnly) => {
   const f = relayFixture();
-  const waiting = await textDevice(f.relay);
+  const waiting = await textDevice(f.relay, undefined, readOnly);
   await waiting.sync.synchronize();
   expect(f.states).toHaveLength(0);
   expect(f.writes).toHaveLength(0);
@@ -363,6 +366,7 @@ test("a discovered text document waits for its source instead of founding an emp
   await source.sync.synchronize();
   await waiting.sync.synchronize();
   expect(waiting.text().toString()).toBe("source arrived");
+  expect(await waiting.sync.status()).toEqual({ downloaded: true, pending: false, needsAttention: false });
   waiting.close();
   source.close();
 });
