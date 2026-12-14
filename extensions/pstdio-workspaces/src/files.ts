@@ -3,6 +3,7 @@ import {
   defineView,
   type ExtensionContextBase,
   params,
+  type RendererContext,
   type ResourceRef,
   type TreeAction,
   type TreeNode,
@@ -12,7 +13,7 @@ import {
 import { changed, refreshEvents } from "./events";
 import { loadSelectedAncestors } from "./file-selection";
 import { entryName, filePath, joinPath, parentPath, workspaceTarget } from "./model";
-import { workspaceCommands, workspaceFileDocument } from "./refs";
+import { workspaceCommands, workspaceFileDocument, workspacePages } from "./refs";
 
 export const requireWorkspace = async (ctx: ExtensionContextBase, resource?: ResourceRef, id?: string) => {
   const workspace = await ctx.workspaces.get(id ?? resource?.id ?? "");
@@ -82,7 +83,7 @@ const fileNode = (
   workspace: Awaited<ReturnType<typeof requireWorkspace>>,
   projectId: string,
   entry: { name: string; path: string; type: "file" | "directory"; git_ignored?: boolean },
-  selected?: string,
+  renderer: RendererContext,
 ) => {
   const writable = workspace.capabilities?.files === "write";
   const directory = entry.type === "directory";
@@ -126,16 +127,20 @@ const fileNode = (
       },
     );
   if (directory && writable) actions.unshift(createAction(entry.path), createAction(entry.path, true));
+  const fileTarget = () => {
+    const target = workspaceTarget(workspace, projectId, { workspaceFilePath: entry.path });
+    if (renderer.pageParams?.["workspace-view"] === "folder" && target.page === workspacePages.files)
+      return { ...target, page: workspacePages.folder };
+    return target;
+  };
   return {
     id: entry.path,
     label: entry.name,
     tooltip: entry.path,
     rowVariant: "file" as const,
     tone: entry.git_ignored ? ("muted" as const) : undefined,
-    ...(directory
-      ? { icon: "folder", collapsible: true }
-      : { fileName: entry.name, target: workspaceTarget(workspace, projectId, { workspaceFilePath: entry.path }) }),
-    selected: entry.path === selected,
+    ...(directory ? { icon: "folder", collapsible: true } : { fileName: entry.name, target: fileTarget() }),
+    selected: entry.path === filePath(renderer.resource),
     contextMenuActions: actions,
     canDrag: writable,
     canDrop: writable,
@@ -182,13 +187,11 @@ export const filesTree = defineView({
           },
         ];
       const result = await ctx.workspaces.listFiles(workspace.id, { query: filter, limit: 500 });
-      let nodes: TreeNode[] = result.entries.map((entry) =>
-        fileNode(workspace, ctx.project.id, entry, filePath(renderer.resource)),
-      );
+      let nodes: TreeNode[] = result.entries.map((entry) => fileNode(workspace, ctx.project.id, entry, renderer));
       if (!filter)
         nodes = await loadSelectedAncestors(nodes, filePath(renderer.resource), async (path) =>
           (await ctx.workspaces.listFiles(workspace.id, { path, limit: 500 })).entries.map((entry) =>
-            fileNode(workspace, ctx.project.id, entry, filePath(renderer.resource)),
+            fileNode(workspace, ctx.project.id, entry, renderer),
           ),
         );
       if (result.truncated)
@@ -211,7 +214,7 @@ export const filesTree = defineView({
     async children(ctx, { node, renderer }) {
       const workspace = await requireWorkspace(ctx, renderer.resource);
       return (await ctx.workspaces.listFiles(workspace.id, { path: node.id, limit: 500 })).entries.map((entry) =>
-        fileNode(workspace, ctx.project.id, entry, filePath(renderer.resource)),
+        fileNode(workspace, ctx.project.id, entry, renderer),
       );
     },
     async onMove(ctx, { source, target, renderer, position }) {

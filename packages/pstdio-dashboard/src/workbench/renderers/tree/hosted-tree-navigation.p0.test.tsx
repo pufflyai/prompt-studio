@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import type { NavigationTargetPage, PageOpenIntent } from "@pstdio/sdk/extensions";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers, type TreeViewSection, type WorkbenchPanelInstance } from "../../model";
 import { toPanelInstance } from "../../model/registries/layout/panel-api";
@@ -187,6 +188,171 @@ for (const [region, params] of (["side", "secondary"] as const).flatMap((region)
       environment.IS_REACT_ACT_ENVIRONMENT = previous;
     }
   });
+
+const openFolder = async (w: ReturnType<typeof filesWorkbench>, open: PageOpenIntent = "pin") => {
+  w.pages.registerPage({
+    id: "folder",
+    ref: page("folder"),
+    path: "folder",
+    modeId: "project",
+    parentId: "home",
+    resource: { kinds: [kind] },
+    document: { metadataKey: "path" },
+    main: { kind: "panels", landing: "files" },
+    slots: [
+      {
+        id: "files",
+        region: "main",
+        item: { kind: "view", view: { kind: "view", id: "file" }, presence: "open" },
+      },
+    ],
+  });
+  await w.navigation.openTarget({
+    kind: "page",
+    page: page("folder"),
+    region: "side",
+    open,
+    resource: { type: "workspace", id: "project-folder", extensionId: "example" },
+  });
+  const owner = w.layout.getLayout().regions.side.widgets[0]!;
+  const navigate = createTreeNavigator({ workbench: w, treeViewId: "tree", hostRegion: "side", owner });
+  const openFile = (
+    target: NavigationTargetPage = { kind: "page", page: page("folder"), resource: file("src/app.ts") },
+  ) =>
+    act(async () =>
+      navigate({
+        nodeId: "src/app.ts",
+        intent: { id: "target", payload: target },
+      }),
+    );
+  return { owner, openFile };
+};
+
+test("a pinned folder opens a file from its tree in the same tab", async () => {
+  const w = filesWorkbench();
+  try {
+    const { owner, openFile } = await openFolder(w);
+    await openFile();
+    const side = w.layout.getLayout().regions.side.widgets;
+    expect(side).toHaveLength(1);
+    expect(side[0]).toMatchObject({
+      widgetId: owner.widgetId,
+      resource: file("src/app.ts"),
+      tabRetention: "persistent",
+      pageContext: { page: page("folder") },
+    });
+    expect(w.pages.store.getState().location?.page).toEqual(page("home"));
+  } finally {
+    await w.dispose();
+  }
+});
+
+test("switching a folder preview to an already open file keeps the folder page context", async () => {
+  const w = filesWorkbench();
+  try {
+    await w.navigation.openTarget({ kind: "page", page: page("files"), resource: file("src/app.ts") });
+    const { openFile } = await openFolder(w);
+    await openFile();
+    const layout = w.layout.getLayout();
+    expect(layout.regions.side.widgets).toHaveLength(1);
+    expect(layout.regions.side.widgets[0]).toMatchObject({
+      resource: file("src/app.ts"),
+      tabRetention: "persistent",
+      pageContext: { page: page("folder") },
+    });
+    expect(w.pages.store.getState().location?.page).toEqual(page("home"));
+  } finally {
+    await w.dispose();
+  }
+});
+
+test("switching an unpinned folder to a file preview leaves the tab unpinned", async () => {
+  const w = filesWorkbench();
+  try {
+    await w.navigation.openTarget({
+      kind: "page",
+      page: page("files"),
+      resource: file("src/app.ts"),
+      region: "secondary",
+      open: "preview",
+    });
+    const { openFile } = await openFolder(w, "preview");
+    await openFile();
+    const layout = w.layout.getLayout();
+    expect(layout.regions.side.widgets).toHaveLength(1);
+    expect(layout.regions.side.widgets[0]).toMatchObject({
+      resource: file("src/app.ts"),
+      tabRetention: "preview",
+      pageContext: { page: page("folder") },
+    });
+    expect(layout.regions.secondary.widgets).toHaveLength(0);
+  } finally {
+    await w.dispose();
+  }
+});
+
+test("a folder tree still opens a same-workspace page link without a file selection", async () => {
+  const w = filesWorkbench();
+  try {
+    const { openFile } = await openFolder(w);
+    const { metadata: _metadata, ...workspace } = file("src/app.ts");
+    await openFile({ kind: "page", page: page("files"), resource: workspace });
+    const side = w.layout.getLayout().regions.side.widgets;
+    expect(side).toHaveLength(1);
+    expect(side[0]?.pageContext?.page).toEqual(page("files"));
+  } finally {
+    await w.dispose();
+  }
+});
+
+test("a sibling document page using the same view keeps its own route", async () => {
+  const w = filesWorkbench();
+  try {
+    const { openFile } = await openFolder(w);
+    w.pages.registerPage({
+      ...w.pages.getPage("files")!,
+      id: "reference",
+      ref: page("reference"),
+      path: "reference",
+    });
+    await openFile({ kind: "page", page: page("reference"), resource: file("src/app.ts") });
+    const side = w.layout.getLayout().regions.side.widgets;
+    expect(side).toHaveLength(2);
+    expect(side.find((widget) => widget.resource?.metadata?.path === "src/app.ts")?.pageContext?.page).toEqual(
+      page("reference"),
+    );
+  } finally {
+    await w.dispose();
+  }
+});
+
+test("a folder tree follows document pages in their owning mode", async () => {
+  const w = filesWorkbench();
+  try {
+    const { openFile } = await openFolder(w);
+    w.modes.registerMode({ id: "other", activate() {} });
+    w.pages.registerPage({
+      ...w.pages.getPage("home")!,
+      id: "other-home",
+      ref: page("other-home"),
+      path: "other",
+      modeId: "other",
+    });
+    w.pages.registerPage({
+      ...w.pages.getPage("files")!,
+      id: "other-files",
+      ref: page("other-files"),
+      path: "other-files",
+      modeId: "other",
+      parentId: "other-home",
+    });
+    await openFile({ kind: "page", page: page("other-files"), resource: file("src/app.ts") });
+    expect(w.modes.getActiveModeId()).toBe("other");
+    expect(w.pages.store.getState().location?.page).toEqual(page("other-files"));
+  } finally {
+    await w.dispose();
+  }
+});
 
 test("a Files menu on a page in Main keeps the routed location", async () => {
   const w = filesWorkbench();
