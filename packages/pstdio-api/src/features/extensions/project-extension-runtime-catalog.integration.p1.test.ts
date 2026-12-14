@@ -189,7 +189,10 @@ afterEach(async () => {
   rmSync(tempRoot, { recursive: true, force: true });
 });
 
-test("a long command defers new indexes, reports the wait, and allows safe reads until it finishes", async () => {
+test.each([
+  "release",
+  "revert",
+])("a long command defers new indexes and allows safe reads until %s", async (recovery) => {
   const catalog = handle.deps.extensionRuntimeCatalog;
   const read = () => catalog.get(projectId);
   const original = await read();
@@ -226,13 +229,19 @@ test("a long command defers new indexes, reports the wait, and allows safe reads
       (await createJson(`/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.ping/execute`, {})).outcome
         .ok,
     ).toBe(true);
+    if (recovery === "revert") {
+      writeExtension(tempRoot, "Restored");
+      await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
+      expect((await read()).stale).toBeNull();
+      expect(await waitMs()).toBe(0);
+    }
   } finally {
     retries.length = 0;
     release.resolve();
     await held;
     unsubscribe();
   }
-  expect(retries).toEqual([projectId]);
+  expect(retries).toEqual(recovery === "release" ? [projectId] : []);
   const updated = await read();
   expect(updated.stale).toBeNull();
   expect(updated.generation).toBeGreaterThan(original.generation);

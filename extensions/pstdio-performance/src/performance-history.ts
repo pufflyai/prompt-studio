@@ -69,14 +69,6 @@ const processPoints = (
 
 type BackendReading = PerformanceCaptureSample["backend"];
 
-// Older SDKs and captured snapshots predate the optional runtime counter.
-const catalogWait = (latest: BackendReading | undefined) => {
-  const counters = latest?.state === "reply" && latest.runtime?.counters;
-  if (!counters || !("extensionCatalogWaitMs" in counters)) return null;
-  const ms = counters.extensionCatalogWaitMs;
-  return typeof ms === "number" && Number.isFinite(ms) && ms >= 2000 ? ms : null;
-};
-
 // A backend the host knows how to reach either replies or misses; one it cannot reach is unavailable.
 const missedReply = (backend: BackendReading) => backend.state !== "reply" && backend.scope !== "unavailable";
 
@@ -97,7 +89,6 @@ export const performanceHistory = (snapshot: PerformanceSnapshot | null | undefi
   const replies = response.flatMap((point) => (point.durationMs === null ? [] : [point.durationMs]));
   return {
     response,
-    catalogWaitMs: catalogWait(samples.at(-1)?.backend),
     responseSummary: {
       averageMs:
         replies.length > 0 ? Math.round(replies.reduce((sum, value) => sum + value, 0) / replies.length) : null,

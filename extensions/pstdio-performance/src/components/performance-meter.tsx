@@ -17,9 +17,6 @@ const BackendReadout = (props: { history: PerformanceHistory }) => {
   const { t } = useTranslations();
   const latest = history.response.at(-1);
   const backend = history.backend.at(-1);
-  let warning: string | undefined;
-  if (history.connection === "reconnecting") warning = t("popover.reconnecting", "Reconnecting");
-  if (history.catalogWaitMs !== null) warning = t("meter.extensionsWaiting", "Extensions waiting");
   return (
     <HStack gap="xs" data-testid="performance-status-backend">
       <Box w="8">
@@ -35,9 +32,9 @@ const BackendReadout = (props: { history: PerformanceHistory }) => {
           height="performance-meter"
         />
       </Box>
-      {warning ? (
+      {history.connection === "reconnecting" ? (
         <Text textStyle="mono/XS" color="fg.warning" whiteSpace="nowrap">
-          {warning}
+          {t("popover.reconnecting", "Reconnecting")}
         </Text>
       ) : (
         <Text textStyle="mono/XS" whiteSpace="nowrap">
@@ -78,15 +75,11 @@ export const PerformanceMeter = (props: PerformanceMeterProps) => {
       gap="xs"
       color="fg.muted"
       data-testid="performance-status-item"
-      aria-label={
-        history.catalogWaitMs !== null
-          ? t("meter.extensionsWaiting", "Extensions waiting")
-          : t("popover.statusLabel", "Frame rate {{fps}} fps. Show performance details.", {
-              fps: current ?? "–",
-            })
-      }
+      aria-label={t("popover.statusLabel", "Frame rate {{fps}} fps. Show performance details.", {
+        fps: current ?? "–",
+      })}
     >
-      {sustained || history.connection === "reconnecting" || history.catalogWaitMs !== null ? (
+      {sustained || history.connection === "reconnecting" ? (
         <Box as="span" display="inline-flex" color="fg.warning">
           <TriangleAlert size={14} />
         </Box>

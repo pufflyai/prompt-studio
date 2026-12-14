@@ -54,7 +54,12 @@ export const createExtensionScheduler = (input: Input) => {
       if (admission.definition) {
         seen.add(key);
         if (!initialized.has(key)) {
-          await journalFor(projectId).skipThrough(admission.definition, schedule.cron, input.now?.() ?? new Date());
+          await journalFor(projectId).skipThrough(
+            admission.definition,
+            schedule.cron,
+            input.now?.() ?? new Date(),
+            snapshot,
+          );
           initialized.add(key);
         }
       }

@@ -76,6 +76,19 @@ const logLoadFailure = (context: LoadContext, error: unknown) => {
   );
 };
 
+const logInvalidation = (input: RuntimeInvalidationInput, affected: number) => {
+  apiLogger.info(
+    {
+      affected_projects: affected,
+      event: "extensions.runtime_catalog.invalidated",
+      project_id: input.projectId,
+      reason: input.reason,
+      source_path: input.sourcePath,
+    },
+    "Invalidated project extension runtime snapshots",
+  );
+};
+
 const catalogWaitMs = (states: Map<string, ProjectState>) => {
   const now = performance.now();
   let oldest = now;
@@ -142,6 +155,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     )
       state.executionRevision += 1;
     const executionRevision = state.executionRevision;
+    state.executions.clearDeferral();
     state.current = snapshot;
     state.staleView = null;
     state.loadedRevision = context.startRevision;
@@ -294,16 +308,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       }
     }
 
-    apiLogger.info(
-      {
-        affected_projects: affected,
-        event: "extensions.runtime_catalog.invalidated",
-        project_id: input.projectId,
-        reason: input.reason,
-        source_path: input.sourcePath,
-      },
-      "Invalidated project extension runtime snapshots",
-    );
+    logInvalidation(input, affected);
     for (const listener of invalidationListeners) listener(input);
   };
 

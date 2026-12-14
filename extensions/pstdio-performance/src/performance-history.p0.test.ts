@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import type { PerformanceCaptureSample, PerformanceProcessSample, PerformanceSnapshot } from "@pstdio/sdk/extensions";
-import { catalogWaitSnapshot } from "./components/performance-snapshot.fixtures";
 import { performanceHistory } from "./performance-history";
 
 const process = (overrides: Partial<PerformanceProcessSample>): PerformanceProcessSample => ({
@@ -65,15 +64,6 @@ const snapshot = (samples: PerformanceCaptureSample[]): PerformanceSnapshot => (
 });
 
 describe("performance history", () => {
-  test("reports a slow extension refresh independently from a fast backend reply and clears on recovery", () => {
-    const history = performanceHistory(catalogWaitSnapshot);
-    expect(history.connection).toBe("connected");
-    expect(history.responseSummary.missed).toBe(0);
-    expect(history.catalogWaitMs).toBe(8000);
-    expect(
-      performanceHistory(snapshot([...catalogWaitSnapshot.capture.samples, sample(16, {})])).catalogWaitMs,
-    ).toBeNull();
-  });
   test("keeps timeouts out of response times and reports the lost connection", () => {
     const history = performanceHistory(
       snapshot([

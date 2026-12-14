@@ -25,6 +25,9 @@ export const createProjectRuntimeExecutions = (onDeferredReady?: () => void) => 
     installing = false;
   };
   return {
+    clearDeferral: () => {
+      blocked = undefined;
+    },
     deferredSince: () => (blocked?.size ? waitingSince : undefined),
     inheritedSnapshot(projectId: string) {
       const current = currentExecution.getStore();

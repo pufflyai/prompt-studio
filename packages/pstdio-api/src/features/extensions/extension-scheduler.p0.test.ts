@@ -6,6 +6,7 @@ import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createTestDocumentStorage } from "../../test-utils/create-test-document-storage";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import { createExtensionProbe } from "../../test-utils/extension-probe";
+import { assignDeviceAutomation } from "./device-automations";
 import { createExtensionScheduler } from "./extension-scheduler";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { createTestCronDriver } from "./scheduler/testing";
@@ -184,6 +185,31 @@ describe("createExtensionScheduler", () => {
     await Bun.sleep(0);
     expect(reads).toBe(1);
     expect(cron.size()).toBe(0);
+  });
+
+  test("admission and cursor initialization use the single cancellable catalog read", async () => {
+    const deps: Parameters<typeof createExtensionScheduler>[0]["deps"] = createDeps(writeScheduledExtension());
+    const snapshot = await deps.extensionRuntimeCatalog.get("project-1");
+    await assignDeviceAutomation(deps, "project-1", {
+      scheduleId: snapshot.runtime.schedules[0]!.id,
+      deviceId: "local",
+    });
+    const cron = createTestCronDriver();
+    let reads = 0;
+    deps.extensionRuntimeCatalog.get = async () => {
+      reads++;
+      return snapshot;
+    };
+    schedulers.push(
+      createExtensionScheduler({
+        deps,
+        cron: cron.factory,
+        listProjectIds: async () => ["project-1"],
+        watermarkPath: join(createTempRoot(), "watermarks.json"),
+      }),
+    );
+    await waitFor(() => cron.size() === 1);
+    expect(reads).toBe(1);
   });
 
   test("runs extension schedule commands with schedule metadata", async () => {
