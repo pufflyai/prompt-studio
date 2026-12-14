@@ -81,6 +81,7 @@ export const nativeCiRequests = (scope: Scope, tests: string[]) => {
     for (const [job, target, runner] of [
       ["quarantine-ui-native", { platform: "darwin", arch: "arm64" }, "playwright-ui"],
       ["quarantine-ui-native", { platform: "darwin", arch: "arm64" }, "playwright-component"],
+      ["quarantine-ui-native", { platform: "darwin", arch: "arm64" }, "playwright"],
       ["quarantine-browser", { platform: "linux", arch: "x64" }, "playwright-ui"],
       ["quarantine-browser", { platform: "linux", arch: "x64" }, "playwright"],
     ] as const)

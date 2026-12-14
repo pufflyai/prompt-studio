@@ -110,8 +110,9 @@ const CloudProjectSettings = (props: {
   online: boolean;
   refresh: ReturnType<typeof useCloud>["refresh"];
   busy: boolean;
+  teamsEnabled: boolean;
 }) => {
-  const { projectId, data, online, refresh, busy } = props;
+  const { projectId, data, online, refresh, busy, teamsEnabled } = props;
   const { client, t } = useCloudContext();
   const [confirmation, setConfirmation] = useState<{ name: string; owner: string; scope: string }>();
   const [loadingName, setLoadingName] = useState(false);
@@ -171,7 +172,7 @@ const CloudProjectSettings = (props: {
                 </Button>
               </>
             )}
-            {canReadTeamProjectAccess && owningTeamId && account.login && (
+            {teamsEnabled && canReadTeamProjectAccess && owningTeamId && account.login && (
               <TeamProjectAccessAction
                 key={JSON.stringify([projectId, owningTeamId, account.login.accountId])}
                 accountId={owningTeamId}
@@ -226,8 +227,8 @@ const CloudProjectSettings = (props: {
   );
 };
 
-export const CloudSettings = (props: { projectId?: string }) => {
-  const { projectId } = props;
+export const CloudSettings = (props: { projectId?: string; teamsEnabled: boolean }) => {
+  const { projectId, teamsEnabled } = props;
   const { client, t } = useCloudContext();
   const { data, online, error, refresh } = useCloud(projectId, true);
   const [busy, setBusy] = useState<string>();
@@ -320,7 +321,8 @@ export const CloudSettings = (props: { projectId?: string }) => {
           </SimpleCard>
           {account?.login && !account.signInRequired && (
             <TeamAccounts
-              key={JSON.stringify([account.login.managerOrigin, account.login.accountId])}
+              key={JSON.stringify([account.login.managerOrigin, account.login.accountId, teamsEnabled])}
+              teamsEnabled={teamsEnabled}
               account={account}
             />
           )}
@@ -338,6 +340,7 @@ export const CloudSettings = (props: { projectId?: string }) => {
               </SimpleCard>
               {projectId && (
                 <CloudProjectSettings
+                  teamsEnabled={teamsEnabled}
                   projectId={projectId}
                   data={data}
                   online={online}
