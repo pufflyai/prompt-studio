@@ -525,6 +525,7 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
     (await routinesList.run(ctx, { agentId: agent.id })).items.find((item) => item.id === routine.id)?.active;
   expect(await busy()).toBe(true);
   for (const custom of [
+    '[{"activity":"Build passed","channel":"stable"}]',
     '{"activity":"Deploy","failed":2}',
     '{"failed":0}',
     'Build passed. Release metadata {"channel":"stable","build":42}',
