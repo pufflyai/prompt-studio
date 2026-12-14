@@ -119,3 +119,38 @@ test("legacy catalog results resolve SVG bytes against their original registry p
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("operator catalogs preview the same Coding members as installation", async () => {
+  const root = await mkdtemp(join(tmpdir(), "operator-packs-"));
+  const handle = await createTestApp({ databasePath: ":memory:", storageRoot: join(root, "storage") });
+  try {
+    const project = await handle.deps.projectService.create({ name: "Pack previews" });
+    const extensionPack = ["pstdio.artifacts", "pstdio.pstdio-skill-browser", "pstdio.planner"];
+    const pack = {
+      displayName: "Code",
+      description: "",
+      default: false,
+      extensionPack,
+      origin: { kind: "git" as const, url: "https://example.com/tools", path: "tools", ref: "main" },
+    };
+    handle.deps.extensionUpgradeService!.getCatalog = async () => ({
+      version: 1,
+      extensions: [
+        { ...pack, installName: "coding", extensionId: "pstdio.code" },
+        { ...pack, installName: "code", publisher: "pstdio" },
+        { ...pack, installName: "pstdio.code" },
+        { ...pack, installName: "alice.code" },
+      ],
+    });
+    const inventory = await listProjectExtensionInventory(handle.deps, project.id);
+    expect(inventory.marketplace.map((entry) => entry.extensionPack)).toEqual([
+      ["pstdio.planner"],
+      ["pstdio.planner"],
+      ["pstdio.planner"],
+      extensionPack,
+    ]);
+  } finally {
+    await handle.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

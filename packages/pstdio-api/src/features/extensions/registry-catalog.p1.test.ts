@@ -70,7 +70,7 @@ test("PSX discovery renders packaged SVG bytes without accepting a local filesys
   }
 });
 
-test("registry discovery applies host pack retirements to live and cached results", async () => {
+test("registry discovery omits removed pack members from live and cached results", async () => {
   const home = await mkdtemp(join(tmpdir(), "registry-catalog-"));
   const previousHome = process.env.PSTDIO_HOME;
   process.env.PSTDIO_HOME = home;
@@ -90,6 +90,14 @@ test("registry discovery applies host pack retirements to live and cached result
                 description: "",
                 extensionPack: ["pstdio.reports", "pstdio.planner"],
               },
+              {
+                id: "pstdio.code",
+                displayName: "Code",
+                description: "",
+                extensionPack: ["pstdio.pstdio-skill-browser", "pstdio.artifacts", "pstdio.workspaces"],
+              },
+              { id: "pstdio.artifacts", displayName: "Artifacts", description: "" },
+              { id: "pstdio.pstdio-skill-browser", displayName: "Skill Browser", description: "" },
             ],
             nextCursor: null,
           }),
@@ -98,7 +106,14 @@ test("registry discovery applies host pack retirements to live and cached result
     for (const cached of [false, true]) {
       offline = cached;
       const catalog = await loadRegistryCatalog(server.url.origin, { version: 1, extensions: [] });
-      expect(catalog.extensions.map((entry) => entry.extensionId)).toEqual(["alice.reports", "pstdio.planning"]);
+      expect(catalog.extensions.map((entry) => entry.extensionId)).toEqual([
+        "alice.reports",
+        "pstdio.planning",
+        "pstdio.code",
+        "pstdio.artifacts",
+        "pstdio.pstdio-skill-browser",
+      ]);
+      expect(catalog.extensions[2]?.extensionPack).toEqual(["pstdio.workspaces"]);
       expect(catalog.extensions[1]?.extensionPack).toEqual(["pstdio.planner"]);
       expect(catalog.extensions[1]?.description).toBe(
         packagedExtensionCatalog.extensions.find((entry) => entry.extensionId === "pstdio.planning")!.description,

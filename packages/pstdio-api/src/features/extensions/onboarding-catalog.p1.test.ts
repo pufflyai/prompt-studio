@@ -37,7 +37,7 @@ test.each([
     packagePath,
     JSON.stringify({
       ...(await Bun.file(packagePath).json()),
-      extensionPack: ["pstdio.planner", "pstdio.pstdio-skill-browser"],
+      extensionPack: ["pstdio.planner", "pstdio.pstdio-skill-browser", "pstdio.artifacts"],
     }),
   );
   const handle = await createTestApp({ databasePath: ":memory:", storageRoot: join(root, "storage") });
@@ -71,6 +71,7 @@ test.each([
       expect(body.outcome.ok, JSON.stringify(body.outcome)).toBe(true);
       return body.outcome.value;
     };
+    expect((await execute("read")).info.packs.coding).toEqual(["pstdio.planner"]);
     expect(await execute("update", { request: { step: "complete", workAreas: ["coding"] } })).toMatchObject({
       completed: true,
       workAreas: ["coding"],
@@ -83,6 +84,7 @@ test.each([
       .map(({ installedSource }) => installedSource.extension_id);
     expect(enabled).toContain("pstdio.planner");
     expect(enabled).toContain("pstdio.pstdio-skill-browser");
+    expect(enabled).not.toContain("pstdio.artifacts");
     expect(await execute("preferences")).toMatchObject({ completed: true, workAreas: ["coding"] });
   } finally {
     await handle.close();

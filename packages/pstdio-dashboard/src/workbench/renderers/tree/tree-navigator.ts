@@ -1,4 +1,9 @@
-import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
+import {
+  contributionRefId,
+  type NavigationTargetPage,
+  type NavigationTargetViewer,
+  resourceKey,
+} from "@pstdio/sdk/extensions";
 import type { NavigationTarget, WorkbenchCore, WorkbenchPanelRegion, WorkbenchWidgetPlacement } from "../../model";
 import { getWorkbenchRenderers } from "../../model";
 import { resourceViewerBinding } from "../../model/controllers/resource-viewers/displayed-viewers";
@@ -16,41 +21,42 @@ interface TreeNavigationContext {
   onOpenResourceError?: (error: unknown) => void;
 }
 
-const isOwnerDocumentTarget = (
-  target: Extract<NavigationTarget, { kind: "page" }>,
-  { workbench, owner }: TreeNavigationContext,
-) => {
-  const pages = workbench.pages.listPages();
-  const destination = pages.find((page) => contributionRefId(page.ref) === contributionRefId(target.page));
-  if (!destination?.document || destination.main.kind !== "view" || !owner?.pageContext) return false;
-  const sourceRef = owner.pageContext.page;
-  if (contributionRefId(sourceRef) === contributionRefId(target.page)) return true;
-  const source = pages.find((page) => contributionRefId(page.ref) === contributionRefId(sourceRef));
-  // A tabbed page can preview the same document renderer as its standalone page.
-  // Static Main slots remain page followers; only an independent viewer can switch.
-  return (
-    source?.modeId === destination.modeId &&
-    source?.document?.metadataKey === destination.document.metadataKey &&
-    owner.viewId === contributionRefId(destination.main.view) &&
-    owner.placementIdentity !== undefined &&
-    resourceViewerBinding(workbench, owner.placementIdentity)?.kind === "binding"
-  );
+const ownedDocumentTarget = (target: NavigationTargetPage, context: TreeNavigationContext) => {
+  const { hostRegion, owner, workbench } = context;
+  if (!owner?.placementIdentity || !owner.pageContext || !owner.resource || !target.resource) return;
+  if (resourceKey(owner.resource) !== resourceKey(target.resource)) return;
+  const targetId = contributionRefId(target.page);
+  if (contributionRefId(owner.pageContext.page) !== targetId) return;
+  const page = workbench.pages.listPages().find((candidate) => contributionRefId(candidate.ref) === targetId);
+  if (!page?.document) return;
+
+  const viewer: NavigationTargetViewer = {
+    kind: "viewer",
+    operation: "switch",
+    from: owner.resource,
+    resource: target.resource,
+    section: target.section,
+    position: target.position,
+  };
+
+  if (page.main.kind === "view") return { ...viewer, page: target.page };
+  if (hostRegion !== "side" && hostRegion !== "secondary") return;
+  const path = target.resource.metadata?.[page.document.metadataKey];
+  if (typeof path !== "string" || path.length === 0 || target.section || target.position) return;
+  const item = resourceViewerBinding(workbench, owner.placementIdentity);
+  if (page.main.kind === "panels" && item?.kind === "binding") return viewer;
 };
 
 /** Document rows reuse their owning tab; other resource targets follow the tree's host panel. */
 const hostedTreeTarget = (target: NavigationTarget, context: TreeNavigationContext): NavigationTarget => {
-  const { hostRegion: region, owner } = context;
+  const { hostRegion: region } = context;
   if (
     target.kind === "page" &&
-    target.resource &&
-    ![target.region, target.open, target.params, target.parent, target.intent].some(Boolean) &&
-    owner?.resource &&
-    owner.placementIdentity &&
-    owner.pageContext &&
-    resourceKey(owner.resource) === resourceKey(target.resource) &&
-    isOwnerDocumentTarget(target, context)
-  )
-    return { ...target, kind: "viewer", operation: "switch", from: owner.resource, resource: target.resource };
+    ![target.region, target.open, target.params, target.parent, target.intent].some(Boolean)
+  ) {
+    const viewer = ownedDocumentTarget(target, context);
+    if (viewer) return viewer;
+  }
   if (!region) return target;
   if (target.kind === "compound")
     return {
