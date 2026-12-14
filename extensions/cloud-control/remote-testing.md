@@ -17,13 +17,28 @@ Check the files and Git history of the candidate and comparison base for
 secrets before uploading. Omit `--ref` to include uncommitted changes and
 non-ignored new files. Select another checkout with `--path`.
 
-The selected checkout supplies `.pstdio/cloud.json`. Its `tests` and `preview`
-entries each specify a template `name` and shell `command`. Preview servers
-listen on the template's `PORT`. Override the command with `--command`. The
-deployment operator registers both profiles and their resources in
-[Terraform](../../infra/terraform/README.md#project-tests-and-previews).
-Check the names and active versions with `status`. Access to the machine list
-alone does not establish that the deployment accepts jobs.
+## Manage project templates
+
+Save a test template, a preview template or both in the current project. Saving
+again replaces the selected template. The other entry stays unchanged.
+
+```sh
+pst pstdio.cloud-control templates job-save --kind tests --name checks --command "make check" --cpu 500m --memory 512Mi --disk 2
+pst pstdio.cloud-control templates job-save --kind preview --name docs --command "make serve" --cpu 1 --memory 1Gi --disk 4 --port 3000
+pst pstdio.cloud-control templates job-list
+```
+
+Edit `.pstdio/cloud.json` directly or use the commands above. To remove an
+entry, run `pst pstdio.cloud-control templates job-remove --kind tests` or
+specify `preview`. Commit the file to share it with teammates or run with
+`--ref HEAD`. Without a ref, Cloud Control reads the working copy.
+
+Check `status` for CPU, memory and disk limits and preview availability.
+Disk is in whole GiB. Preview servers listen on the declared `PORT`.
+Choose a command supported by the deployment's runtime. Override it for
+one run with `--command`. Template changes need no deployment update.
+
+## Follow a run
 
 Each run starts one disposable workspace on the account's normal controller.
 Track it in Cloud Control by the returned environment or workspace ID. The

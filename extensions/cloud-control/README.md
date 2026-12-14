@@ -41,7 +41,7 @@ pst pstdio.cloud-control deployed monitoring-workspace --machine-id <workspace-i
 
 ## Tests and demos
 
-Sign in to a deployment with approved project test and preview templates. Cloud Control uses that account by default. See the [remote tests and previews guide](remote-testing.md) for access and operator setup. The bundled `run-cloud-tests` and `launch-cloud-demo` skills cover branch selection, commands, logs, and cleanup.
+Sign in to a deployment with workspace jobs enabled. Cloud Control uses that account by default. See the [remote tests and previews guide](remote-testing.md) for access and operator setup. The bundled `run-cloud-tests` and `launch-cloud-demo` skills cover branch selection, commands, logs, and cleanup.
 
 ```sh
 pst pstdio.cloud-control status
@@ -49,7 +49,7 @@ pst pstdio.cloud-control run --path /absolute/repository --wait false
 pst pstdio.cloud-control preview run --path /absolute/repository
 ```
 
-Each signed-in test or preview starts a disposable workspace. The project supplies both commands in `.pstdio/cloud.json`. Save the run ID and full log path. Do not stop another agent's workspaces.
+Each signed-in test or preview starts a disposable workspace. Manage either template in `.pstdio/cloud.json` or with `templates job-save`, `templates job-list` and `templates job-remove`. Save the run ID and full log path. Do not stop another agent's workspaces.
 
 ## Optional preview URL helper for manual controllers
 

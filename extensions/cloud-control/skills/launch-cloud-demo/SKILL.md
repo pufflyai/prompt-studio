@@ -3,7 +3,7 @@ name: launch-cloud-demo
 description: Launch a runnable project preview from a repository branch or working tree in a signed-in Cloud workspace and obtain an expiring dashboard URL.
 ---
 
-Sign in under **Settings → Cloud**. Check `pst pstdio.cloud-control status` for approved test and preview templates. The selected repository provides commands and template names in `.pstdio/cloud.json`. Report missing deployment configuration or access. Keep the requested test target explicit when reporting results.
+Sign in under **Settings → Cloud**. Check `pst pstdio.cloud-control status` for resource limits and preview support. Users define commands, resources and the preview port in `.pstdio/cloud.json`. Inspect the current checkout with `pst pstdio.cloud-control templates job-list`. Report missing deployment configuration or access. Keep the requested test target explicit when reporting results.
 
 Before uploading, inspect every selected file and its contents, plus the Git history of the candidate and comparison base, for credentials and secrets. For a committed snapshot use `git -C /absolute/repository ls-tree -rz --name-only <commit>`. For a working tree use `git -C /absolute/repository ls-files -z --cached --others --exclude-standard`. Tracked files remain included even if ignored. Do not upload secrets or histories that contain them. Never copy operator credentials or environment files into a workspace.
 
