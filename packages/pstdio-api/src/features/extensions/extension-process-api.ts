@@ -196,12 +196,13 @@ export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunner
   const prepareEnvironment = async (input: ProcessRunInput, active = ensureActive) => {
     // A granted name the host has no value for is skipped rather than failing a host-started process.
     const names = input.envFromHost ?? (await options.grantedNames?.()) ?? [];
-    if (names.length === 0)
-      return {
-        env: { ...options.defaultEnvironment, ...createExtensionProcessEnvironment(process.env, input.env) },
-        hide: (text: string) => text,
-        granted: [] as string[],
-      };
+    const ungranted = () => ({
+      env: { ...options.defaultEnvironment, ...createExtensionProcessEnvironment(process.env, input.env) },
+      hide: (text: string) => text,
+      granted: [] as string[],
+      lease: undefined,
+    });
+    if (names.length === 0) return ungranted();
     if (!options.hostEnvironment)
       throw new ProcessEnvironmentPermissionError(
         "process_environment_not_granted",
@@ -213,6 +214,10 @@ export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunner
       const available =
         input.envFromHost ?? names.filter((name) => process.env[name] !== undefined || Object.hasOwn(saved, name));
       active();
+      if (!available.length) {
+        lease.release();
+        return ungranted();
+      }
       const env = {
         ...options.defaultEnvironment,
         ...createExtensionProcessEnvironment(

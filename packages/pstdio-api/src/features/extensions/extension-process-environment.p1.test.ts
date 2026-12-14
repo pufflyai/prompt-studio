@@ -197,6 +197,21 @@ describe("envFromHost", () => {
       env: { EXTENSION_MISSING_TOKEN: "1" },
     });
     expect(result.stdout.trim()).toBe('{"value":1}');
+    const marker = join(root, "unleased");
+    const outcome = api
+      .run({
+        command: reporter(marker, `setInterval(() => { if (fs.existsSync(marker + ".done")) process.exit(0) }, 10);`),
+        env: { EXTENSION_MISSING_TOKEN: "1" },
+        timeoutMs: 4000,
+      })
+      .then(
+        () => "finished",
+        (error: Error) => error.message,
+      );
+    while (!existsSync(marker)) await Bun.sleep(10);
+    await permissions.revoke("project-1", "acme.agent");
+    await Bun.write(`${marker}.done`, "");
+    expect(await outcome).toBe("finished");
   });
 
   test("a host-level process API without a permission owner refuses envFromHost", async () => {
