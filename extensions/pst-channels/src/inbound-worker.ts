@@ -125,6 +125,7 @@ const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, text: st
         teamId: event.teamId,
         channelId: event.channelId,
         threadTs: event.threadTs,
+        botUserId: event.botUserId,
         generation: event.generation,
       },
       grantId: `slack-binding:${event.channelId}:${event.generation}`,
@@ -263,6 +264,7 @@ const verifyAudience = async (
     teamId: event.teamId,
     channelId: event.channelId,
     threadTs: event.threadTs,
+    botUserId: event.botUserId,
     generation: running.generation,
   });
   if (audience === false) await setInboundStatus(ctx, event, "skipped", "audience_unavailable");

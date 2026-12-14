@@ -1,5 +1,11 @@
 import { slackMessageId } from "./delivery";
-import { encodeGatewayFrame, type GatewayAddress, matchesGateway, slackChannelId } from "./gateway-protocol";
+import {
+  encodeGatewayFrame,
+  type GatewayAddress,
+  matchesGateway,
+  slackChannelId,
+  slackUserId,
+} from "./gateway-protocol";
 import { type IngressDisposition, maxInboundLength, type SlackMessage, slackAppId } from "./slack-ingress";
 
 const ingressAckMs = 2_500;
@@ -12,11 +18,13 @@ const asMessage = (value: unknown): SlackMessage | undefined => {
   if (
     typeof message.appId !== "string" ||
     !slackAppId.test(message.appId) ||
+    typeof message.botUserId !== "string" ||
+    !slackUserId.test(message.botUserId) ||
     typeof message.teamId !== "string" ||
     typeof message.channelId !== "string" ||
     !slackChannelId.test(message.channelId) ||
     typeof message.senderId !== "string" ||
-    !/^[UW][A-Z0-9]{2,40}$/.test(message.senderId) ||
+    !slackUserId.test(message.senderId) ||
     typeof message.eventId !== "string" ||
     !/^Ev[A-Za-z0-9]{2,64}$/.test(message.eventId) ||
     typeof message.messageTs !== "string" ||

@@ -32,6 +32,7 @@ const root: SlackMessage = {
   eventId: "Ev123",
   teamId: "T123",
   appId: "A123",
+  botUserId: "U999",
   channelId: "C123",
   senderId: "U123",
   messageTs: "1710000000.000001",

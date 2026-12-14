@@ -2,6 +2,7 @@ import type { Health } from "./store";
 
 export const slackTokenVariable = "CHANNELS_SLACK_BOT_TOKEN";
 export const slackTeamId = /^T[A-Z0-9]{2,40}$/;
+export const slackUserId = /^[UW][A-Z0-9]{2,40}$/;
 export const slackChannelId = /^[CDG][A-Z0-9]{2,40}$/;
 export const maxSlackMessageLength = 3000;
 
