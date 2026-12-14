@@ -1,5 +1,5 @@
-import { Button, HStack, IconButton, Text } from "@chakra-ui/react";
-import { Activity, LogoLoader, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import { Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
+import { Activity, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { RichMessage } from "@pstdio/ui/rich-text";
 import { Fragment } from "react";
 import { Files } from "./activity-files";
@@ -50,13 +50,40 @@ function Events({ turns, t }: { turns: ActivityTurn[]; t: Translate }) {
   );
 }
 
-function Response({ item, view, divider }: { item: ActivityTurn; view: ActivityViewProps; divider?: boolean }) {
+function Response({
+  item,
+  view,
+  divider,
+  root,
+}: {
+  item: ActivityTurn;
+  view: ActivityViewProps;
+  divider?: boolean;
+  root?: boolean;
+}) {
   const { t, name, onAction } = view;
   const reflect = view.enabled && item.canReflect && (
     <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("reflect", item.id)}>
       {t("agents.reflectActivity", "Reflect")}
     </Button>
   );
+  const message = item.answer && (
+    <>
+      <RichMessage key={item.answer.text} defaultState={item.answer.text} fullWidth />
+      {item.answer.truncated && item.canOpen && (
+        <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
+          {t("agents.fullAnswer", "Read full answer ↗")}
+        </Button>
+      )}
+    </>
+  );
+  if (root && message)
+    return (
+      <>
+        {message}
+        {reflect}
+      </>
+    );
   return (
     <>
       {item.answer && (
@@ -67,18 +94,13 @@ function Response({ item, view, divider }: { item: ActivityTurn; view: ActivityV
           timestamp={item.answer.createdAt && <Stamp at={item.answer.createdAt} />}
           actions={reflect}
         >
-          <RichMessage key={item.answer.text} defaultState={item.answer.text} fullWidth />
-          {item.answer.truncated && item.canOpen && (
-            <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
-              {t("agents.fullAnswer", "Read full answer ↗")}
-            </Button>
-          )}
+          {message}
         </Activity.Reply>
       )}
       {(!item.answer || item.status !== "completed") && (
         <HStack px="md" py="sm">
           <HStack role="status" gap="xs" color="fg.muted">
-            {isTyping(item.status) && <LogoLoader boxSize="4" flexShrink="0" />}
+            {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
             <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
           </HStack>
           {!item.answer && reflect}
@@ -105,8 +127,8 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
       <Activity.Comment
         bg="bg.subtle"
         shadow="xs"
-        actor={first.actor}
-        timestamp={<Stamp at={first.createdAt} />}
+        actor={first.isRoutine ? { name: view.name } : first.actor}
+        timestamp={<Stamp at={(first.isRoutine && first.answer?.createdAt) || first.createdAt} />}
         actions={
           session && (
             <Tooltip content={openLabel}>
@@ -126,7 +148,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
         composer={canReply && <MessageComposer view={view} threadId={id} />}
         replies={
           <>
-            <Response item={first} view={view} />
+            {!first.isRoutine && <Response item={first} view={view} />}
             {rest.map((item) => (
               <Fragment key={item.id}>
                 <Activity.Reply
@@ -149,8 +171,14 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
             {t("agents.earlier", "Earlier messages")}
           </Button>
         )}
-        <RichMessage key={first.id} defaultState={first.markdown} fullWidth />
-        <Files files={first.attachments} runId={first.id} readImage={view.readImage} t={t} />
+        {first.isRoutine ? (
+          <Response item={first} view={view} root />
+        ) : (
+          <>
+            <RichMessage key={first.id} defaultState={first.markdown} fullWidth />
+            <Files files={first.attachments} runId={first.id} readImage={view.readImage} t={t} />
+          </>
+        )}
       </Activity.Comment>
       <Events turns={turns} t={t} />
     </>

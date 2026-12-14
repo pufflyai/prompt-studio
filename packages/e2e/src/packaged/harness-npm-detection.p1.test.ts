@@ -66,9 +66,8 @@ const createProject = async (name: string, agents?: string[]) => {
   return (await created.json()) as { id: string };
 };
 
-// The first project waits for the runtime to prepare all four harness extensions from source.
-// That CPU-bound preparation took 25 s of a 27.5 s setup on an idle 8-core Linux cloud
-// workspace and exceeded 30 s while other review suites shared the machine (PS-1446).
+// Building the npm probe launchers and preparing the project's harness extensions both
+// take time on cold runners. Give runtime startup and project preparation separate deadlines.
 const HARNESS_SETUP_ALLOWANCE = 120_000;
 
 beforeAll(async () => {
@@ -78,13 +77,19 @@ beforeAll(async () => {
     PATH: `${prefix}${delimiter}${process.env.PATH}`,
     PSTDIO_DEFAULT_EXTENSIONS: e2eExtensions(...harnesses.map((harness) => harness.extension)),
   });
+}, HARNESS_SETUP_ALLOWANCE);
+
+beforeAll(async () => {
   logTestPhase("create project with installed harness extensions");
   project = await createProject("harnesses");
 }, HARNESS_SETUP_ALLOWANCE);
 
 afterAll(async () => {
-  if (runtime) await stopProcess(runtime.child);
-  rmSync(root, { recursive: true, force: true });
+  try {
+    if (runtime) await stopProcess(runtime.child);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 const expectProbeExited = async (command: string) => {

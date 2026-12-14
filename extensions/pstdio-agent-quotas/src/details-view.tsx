@@ -25,7 +25,7 @@ const ScopedQuotaView = ({ client, propsStore }: QuotaViewProps) => {
   const t = useT();
   const visible = useWebviewVisibility();
   const sessionId = useActiveSession(propsStore);
-  const status = useQuotaStatus(client, sessionId, visible);
+  const status = useQuotaStatus(client, sessionId, visible, true);
   const source = client.commands.quotas.query({}, { events: [quotasChanged] });
   const query = useWebviewCommandQuery(source, visible);
   useAutoRefresh(source, visible);

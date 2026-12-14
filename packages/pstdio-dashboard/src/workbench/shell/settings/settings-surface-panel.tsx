@@ -15,9 +15,9 @@ import { WorkbenchPreferencesForm } from "../../renderers/settings/preferences-f
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { settingsLeaveGuard } from "./settings-leave-guard";
-import { SettingsHeaderContext, SettingsPageContext } from "./settings-page-context";
+import { SettingsHeaderContext, type SettingsHostFields, SettingsPageContext } from "./settings-page-context";
 import { getSettingsResourceTitle } from "./settings-resources";
-export interface SettingsSurfacePanelProps {
+export interface SettingsSurfacePanelProps extends SettingsHostFields {
   input: WorkbenchPanelRenderInput;
   settings: SettingsRegistry;
   resolveScopeId?: (scope: PreferenceScope) => string | undefined;
@@ -171,7 +171,10 @@ export const SettingsSurfacePanel = (props: SettingsSurfacePanelProps) => {
     translate("settings");
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const [description, setDescription] = useState<HTMLDivElement | null>(null);
-  const binding = useMemo(() => ({ workbench: input.workbench, title }), [input.workbench, title]);
+  const binding = useMemo(
+    () => ({ workbench: input.workbench, title, credentialFields: props.credentialFields }),
+    [input.workbench, title, props.credentialFields],
+  );
   return (
     <SettingsHeaderContext value={{ actions, description }}>
       <SettingsPageContext value={binding}>

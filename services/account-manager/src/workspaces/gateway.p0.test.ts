@@ -63,10 +63,14 @@ test("serves Cloud monitoring through an approved device sign-in", async () => {
         { headers: identity },
       );
     }
-    expect(url.pathname).toBe("/prometheus/api/v1/query");
-    expect(url.searchParams.get("query")).toContain(
-      'kube_node_status_condition{environment="production",condition="Ready",status="true"}',
-    );
+    const query = url.searchParams.get("query");
+    if (url.pathname === "/prometheus/api/v1/query_range") {
+      expect(query).toContain('pstdio_gke_node_labels{environment="production"}');
+      expect(query).toStartWith("count by(label_node_kubernetes_io_instance_type,label_topology_kubernetes_io_region,");
+    } else {
+      expect(url.pathname).toBe("/prometheus/api/v1/query");
+      expect(query).toContain('kube_node_status_condition{environment="production",condition="Ready",status="true"}');
+    }
     if (reflectReader)
       return new Response(JSON.stringify({ status: readerToken }).replace("cloud", "clou\\u0064"), {
         headers: identity,
@@ -104,6 +108,9 @@ test("serves Cloud monitoring through an approved device sign-in", async () => {
   expect(await (await call("/health", "operator-grant")).json()).toMatchObject({ status: "ok", deployment });
   const query = `/metrics?view=nodes&${identity}`;
   expect(await (await call(query, "operator-grant")).json()).toEqual({ status: "success" });
+  const instances = `/metrics?view=gke-instances&start=1797220000&end=1797223600&step=30&${identity}`;
+  expect((await call(instances, "viewer-grant")).status).toBe(403);
+  expect(await (await call(instances, "operator-grant")).json()).toEqual({ status: "success" });
   const logs = `/failures?start=1797220000000000000&end=1797220060000000000&${identity}`;
   expect((await call(`${logs}&query=raw`, "operator-grant")).status).toBe(400);
   expect(await (await call(logs, "operator-grant")).json()).toEqual([

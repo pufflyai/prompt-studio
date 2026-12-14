@@ -55,14 +55,19 @@ test("the quota popover refreshes automatically and keeps its expanded list in a
   await page.setViewportSize({ width: 1024, height: 640 });
   await page.goto(`/projects/${project.id}`);
   const trigger = page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true });
-  await trigger.click();
-  const popover = page.getByRole("dialog", { name: "Agent quotas", exact: true });
+  const popover = page.locator('[role="dialog"][aria-label="Agent quotas"]');
   const frame = popover.frameLocator("iframe");
   const codex = frame.getByRole("listitem", { name: "Codex" });
   const claude = frame.getByRole("listitem", { name: "Claude Code" });
   const reading = codex.getByRole("progressbar", { name: "5-hour window" });
   const codexChart = frame.getByLabel(/Codex 5-hour window quota history/);
   const claudeChart = frame.getByLabel(/Claude Code 5-hour window quota history/);
+  await expect(popover).toBeHidden();
+  await expect(frame.getByRole("progressbar", { name: "5-hour window", includeHidden: true })).toHaveAttribute(
+    "aria-valuenow",
+    "18",
+  );
+  await trigger.click();
   await expect(reading).toHaveAttribute("aria-valuenow", "18");
   await expect(frame.getByRole("button", { name: "Refresh quotas" })).toHaveCount(0);
   await expect(codex.getByText("At risk", { exact: true })).toBeVisible();
@@ -126,7 +131,7 @@ test("the quota popover refreshes automatically and keeps its expanded list in a
   await expect(reading).toHaveAttribute("aria-valuenow", "50");
 });
 
-test("switching sessions keeps the last quota reading and a stable status widget while loading", async ({
+test("switching sessions keeps the last quota reading until the widget can fit the new reading", async ({
   page,
   request,
 }) => {
@@ -194,7 +199,7 @@ test("switching sessions keeps the last quota reading and a stable status widget
     allowResponse.resolve();
   }
   await expect(button).toHaveAttribute("aria-label", /^OpenCode/);
-  expect((await button.boundingBox())?.width).toBe(width);
+  await expect.poll(async () => (await button.boundingBox())!.width).toBeGreaterThan(width);
   expect(await meterFrame.evaluate((frame, initial) => frame === initial, initialFrame)).toBe(true);
 
   await page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true }).click();

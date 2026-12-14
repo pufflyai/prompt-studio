@@ -49,6 +49,7 @@ import type { WebviewLoadingKind } from "./webview-loading";
 interface ExtensionWebviewFrameProps {
   visible?: boolean;
   sizing?: WebviewSizing;
+  statusWidget?: boolean;
   statusBarContext?: StatusBarContext;
   loading: WebviewLoadingKind;
   extensionId: string;
@@ -323,6 +324,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
         visible={props.visible}
         workbench={props.workbench}
         sizing={props.sizing}
+        statusWidget={props.statusWidget}
         loading={props.loading}
         view={view}
         extensionProps={{

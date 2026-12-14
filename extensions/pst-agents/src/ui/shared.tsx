@@ -1,12 +1,12 @@
 import "@pstdio/ui/style.css";
-import { Box, Button, CloseButton, HStack, Text } from "@chakra-ui/react";
+import { Box, Button, CloseButton, HStack, Spinner, Text } from "@chakra-ui/react";
 import {
   createWebviewClient,
   defineExtensionView,
   type ExtensionViewRenderContext,
   type WebviewHostProps,
 } from "@pstdio/sdk/extensions";
-import { ChakraProvider, LogoLoader, psTheme } from "@pstdio/ui";
+import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { uiCommandMap } from "../agent-ui";
@@ -24,7 +24,7 @@ export interface ScreenProps {
 export function LoadingIndicator({ t }: { t: Translate }) {
   return (
     <Box role="status" aria-label={t("agents.loading", "Loading…")} alignSelf="center" py="md">
-      <LogoLoader />
+      <Spinner />
     </Box>
   );
 }

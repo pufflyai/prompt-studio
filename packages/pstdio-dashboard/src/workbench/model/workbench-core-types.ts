@@ -85,7 +85,7 @@ export type WorkbenchRenderers = WorkbenchRendererRegistry &
 
 export type WorkbenchTreeViews = Pick<
   TreeRendererRegistry,
-  "getTreeState" | "setLoading" | "setNodeExpanded" | "setSectionExpanded" | "setSelectedNode"
+  "expandSections" | "getTreeState" | "setLoading" | "setNodeExpanded" | "setSectionExpanded" | "setSelectedNode"
 >;
 
 export interface WorkbenchCoreContributionContext {

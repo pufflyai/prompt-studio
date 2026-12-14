@@ -62,6 +62,8 @@ export type InstallExtensionSourceInput = {
   preparedSource?: PreparedNamedInstallSource;
   originSource?: { kind: "git" | "release"; origin: GitExtensionOrigin };
   registrySource?: { url: string; id: string; release?: RegistryRelease };
+  /** Record a local folder as a linked source, so later changes in that folder are offered as updates. */
+  linkFolder?: boolean;
   source: string;
 };
 

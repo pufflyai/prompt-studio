@@ -4,17 +4,11 @@ import type { SessionConversationSources, SessionMessage } from "pstdio-api-cont
 import { normalizeMessageResults, projectToolResultRecovery, sessionMessageSchema } from "pstdio-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { getSessionHarness } from "./get-session-harness";
-import { resolveSessionInstructionPath } from "./session-instruction-files";
 import { latestReply } from "./session-messages";
 import { resolveSessionWorkspaceContext } from "./session-workspace-context";
 
 type HistoryDeps = Pick<SessionsRouteDeps, "sessionService" | "fileService" | "harnessRegistry"> &
-  Partial<
-    Pick<
-      SessionsRouteDeps,
-      "workspaceSessionService" | "personalHistoryService" | "sessionQueueEntriesService" | "sessionInstructionFiles"
-    >
-  >;
+  Partial<Pick<SessionsRouteDeps, "workspaceSessionService" | "personalHistoryService">>;
 
 export class SessionNotFoundError extends Error {
   constructor() {
@@ -101,15 +95,13 @@ export const readSessionHistorySources = async (sessionId: string, deps: History
         const workspace = deps.workspaceSessionService
           ? await resolveSessionWorkspaceContext(deps.workspaceSessionService, sessionId, harness.cwdRequirement)
           : undefined;
-        const root = workspace?.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
-        const instructionsPath = await resolveSessionInstructionPath(deps, sessionId, root);
         sources.native = (
           await harness.getMessages(
-            { agentSessionId: session.agent_session_id, cwd: session.cwd ?? undefined, workspace, instructionsPath },
+            { agentSessionId: session.agent_session_id, cwd: session.cwd ?? undefined, workspace },
             { projectId: session.project_id ?? undefined },
           )
         ).map(normalizeMessageResults);
-        return { harness, workspace, instructionsPath };
+        return { harness, workspace };
       } catch {
         sources.nativeError = "native_unavailable";
       }
@@ -151,9 +143,9 @@ export const loadSessionHistory = async (
   const known = retained ? retained.map(normalizeMessageResults) : sources.checkpoint;
   if (!known) return sources.native ?? [];
   if (!sources.native || !nativeContext) return known;
-  const { harness, workspace, instructionsPath } = nativeContext;
+  const { harness, workspace } = nativeContext;
   const result = await harness.recoverMessages(
-    { ...projectToolResultRecovery(known, sources.native), cwd: session.cwd ?? undefined, workspace, instructionsPath },
+    { ...projectToolResultRecovery(known, sources.native), cwd: session.cwd ?? undefined, workspace },
     { projectId: session.project_id ?? undefined },
   );
   return result.kind === "recovered" ? result.messages.map(normalizeMessageResults) : known;

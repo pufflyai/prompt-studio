@@ -211,6 +211,9 @@ const rememberDeferredRoot = async (storage: ExtensionStorageApi, id: string) =>
   }
 };
 
+// Slack timestamps are decimal strings with exactly six fractional digits.
+const atOrAfter = (a: string, b: string) => (a.length === b.length ? a >= b : a.length > b.length);
+
 const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMessage) => {
   if (message.messageTs === message.threadTs) {
     return message.channelId.startsWith("D") || message.kind === "app_mention" ? "accept" : "ignored";
@@ -218,10 +221,23 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
   const rootId = inboundId({ ...message, messageTs: message.threadTs });
   const root = await readInbound(storage, rootId);
   if (root.value) return "accept";
+  // A mention can arrive halfway through a conversation. Record only its
+  // timestamp so subsequent replies can queue even before a session exists.
+  const anchor = await storage.records.read(storage.records.id(`slack-mention/${rootId}`));
+  const first = schemaValue<{ schema: 1; messageTs: string }>(anchor);
+  if (first && atOrAfter(message.messageTs, first.messageTs)) return "accept";
+  if (message.kind === "app_mention") return { anchor, rootId };
   const { roots } = await deferredRoots(storage);
-  // Slack can deliver the reply before a recent root or before retrying a backpressured root.
-  const rootAge = Date.now() - Number(message.threadTs) * 1000;
-  return roots.some(({ id }) => id === rootId) || (rootAge >= -allowedSlackClockSkew && rootAge < deferredRootAge)
+  // An earlier mention or root can still arrive after a later mention.
+  // Retry recent replies even if the thread is years old.
+  const now = Date.now();
+  const recent = (ts: string, windowMs: number) => {
+    const age = now - Number(ts) * 1000;
+    return age >= -allowedSlackClockSkew && age < windowMs;
+  };
+  return roots.some(({ id }) => id === rootId) ||
+    recent(message.threadTs, deferredRootAge) ||
+    recent(message.messageTs, 15_000)
     ? "retry"
     : "ignored";
 };
@@ -236,7 +252,9 @@ export const acceptInbound = async (
   const { value: binding } = await readBinding(storage, message.channelId);
   if (!binding || !allowsInbound(binding, message)) return "ignored";
   const disposition = await threadDisposition(storage, message);
-  if (disposition !== "accept") return disposition;
+  if (disposition === "retry" || disposition === "ignored") return disposition;
+  const anchor = disposition === "accept" ? undefined : disposition;
+  const rootId = message.messageTs === message.threadTs ? id : anchor?.rootId;
   const clock = await storage.records.read(storage.records.id("slack-inbox-clock"));
   const previous = schemaValue<{ schema: 1; lastAcceptedAt: number }>(clock);
   const pending = await storage.records.query({
@@ -246,7 +264,7 @@ export const acceptInbound = async (
     limit: maxPending,
   });
   if (pending.records.length >= maxPending) {
-    if (message.messageTs === message.threadTs) await rememberDeferredRoot(storage, id);
+    if (rootId) await rememberDeferredRoot(storage, rootId);
     return "retry";
   }
   const { text, ...identity } = message;
@@ -270,12 +288,21 @@ export const acceptInbound = async (
         expectedRevision: clock.revision,
         replace: { schema: 1, lastAcceptedAt: next.createdAt },
       },
+      ...(disposition === "accept"
+        ? []
+        : [
+            {
+              recordId: disposition.anchor.recordId,
+              expectedRevision: disposition.anchor.revision,
+              replace: { schema: 1, messageTs: message.messageTs },
+            },
+          ]),
       { recordId: existing.record.recordId, expectedRevision: existing.record.revision, replace: next, asset },
     ],
   });
   if (outcome.state !== "refused" && outcome.state !== "needs-attention") return "persisted";
   if ((await readInbound(storage, id)).value) return "persisted";
-  if (message.messageTs === message.threadTs) await rememberDeferredRoot(storage, id);
+  if (rootId) await rememberDeferredRoot(storage, rootId);
   return "retry";
 };
 

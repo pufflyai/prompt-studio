@@ -24,6 +24,7 @@ interface ExtensionSourceInstallerDeps {
 }
 type ProjectFolderSource = Extract<InstallExtensionRequest["source"], { kind: "project-folder" }>;
 type CatalogSource = Extract<InstallExtensionRequest["source"], { kind: "catalog" }>;
+type HostFolderSource = Extract<InstallExtensionRequest["source"], { kind: "host-folder" }>;
 
 const projectSourcePath = (repoPath: string | undefined, path: string) => {
   if (!repoPath) throw new InvalidExtensionFolderError("This project has no local folder.");
@@ -122,6 +123,15 @@ export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDe
       source: projectSourcePath(options.repoPath, source.path),
       ...(source.development ? { force: true, reuseInstalledDependencies: true } : {}),
     });
+  const installHostFolder = (source: HostFolderSource, options: Omit<InstallExtensionSourceInput, "source">) => {
+    if (!isAbsolute(source.path) || !existsSync(source.path))
+      throw new InvalidExtensionFolderError("The folder must be an existing absolute path on this device.");
+    if (!existsSync(join(source.path, "package.json")))
+      throw new InvalidExtensionFolderError(
+        "This folder is not an extension. Choose the folder that holds its package.json.",
+      );
+    return install({ ...options, source: realpathSync(source.path), linkFolder: source.link === true });
+  };
   return async (projectId: string, request: InstallExtensionRequest | UploadExtensionRequest) => {
     const workspace = await deps.workspaceService.getDefault(projectId);
     if (!workspace) throw new ProjectNotFoundError(projectId);
@@ -140,6 +150,7 @@ export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDe
         options: { ...options, ...(request.development ? { force: true, reuseInstalledDependencies: true } : {}) },
       });
     if (request.source.kind === "project-folder") return installProjectFolder(request.source, options);
+    if (request.source.kind === "host-folder") return installHostFolder(request.source, options);
     return installCatalog(request.source, options);
   };
 };

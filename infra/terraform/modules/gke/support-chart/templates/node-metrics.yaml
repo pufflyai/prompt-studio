@@ -88,7 +88,8 @@ spec:
           image: registry.k8s.io/kube-state-metrics/kube-state-metrics@sha256:6b2f0b6f2f86ac5b1aa883a033a8dd55bb96c16d191ec973393bdaadaddac914
           args:
             - --resources=nodes
-            - --metric-allowlist=kube_node_status_condition
+            - --metric-allowlist=kube_node_status_condition,kube_node_labels
+            - --metric-labels-allowlist=nodes=[node.kubernetes.io/instance-type,topology.kubernetes.io/region,cloud.google.com/gke-nodepool,cloud.google.com/gke-spot,cloud.google.com/gke-preemptible,cloud.google.com/gke-provisioning]
           ports:
             - name: metrics
               containerPort: 8080

@@ -1,5 +1,5 @@
 export type WindowRange = "1h" | "24h" | "7d";
-export type Section = "Overview" | "Sync" | "Storage" | "Infrastructure" | "Failures";
+export type Section = "Overview" | "Sync" | "Storage" | "Infrastructure" | "Failures" | "Health" | "Charts";
 export type State = "ok" | "warning" | "critical" | "unknown" | "not-configured" | "unsupported";
 export interface Point {
   time: number;
@@ -45,6 +45,21 @@ export interface Snapshot {
   panels: Panel[];
   checks: Check[];
 }
+
+export const relayHealthMaxAgeMs = 90_000;
+
+export function relayHealth(snapshot?: Snapshot) {
+  if (snapshot?.connection !== "connected" || Date.now() - snapshot.queriedAt * 1000 >= relayHealthMaxAgeMs) {
+    return "unknown";
+  }
+  if (snapshot.checks.some(({ state }) => state === "critical")) return "critical";
+  if (snapshot.checks.some(({ state }) => ["unknown", "not-configured", "unsupported"].includes(state))) {
+    return "incomplete";
+  }
+  if (snapshot.checks.some(({ state }) => state === "warning")) return "warning";
+  return "healthy";
+}
+
 export const checks = [
   ["http", "HTTP availability"],
   ["dns_tls", "DNS and TLS"],
@@ -83,6 +98,8 @@ export const panelDefinitions = [
   { id: "deployments", title: "Observed relay builds", kind: "line", unit: "present" },
 ] as const;
 export const visible: Record<Section, readonly string[]> = {
+  Health: [],
+  Charts: panelDefinitions.map(({ id }) => id),
   Overview: ["latency", "errors", "storage", "resources", "cleanup", "capacity"],
   Sync: ["sync", "live", "latency", "errors", "ingestion"],
   Storage: ["storage", "capacity", "blobs", "cleanup", "ingestion"],

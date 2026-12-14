@@ -569,7 +569,7 @@ range of 1 through 100.
 An unfinished reachability scan can return a continuation with zero examined
 candidates. A save during the scan can restart its proof before any bytes are removed.
 The host retains transfers and versions younger than 24 hours, current records,
-pending publication references, recovery points, and frozen session instructions.
+pending publication references and recovery points.
 
 `blocked: "active_transfers"` means the owner's staging work is still active.
 `blocked: "unverified_sync_roots"` means Cloud membership or retained checkpoint or

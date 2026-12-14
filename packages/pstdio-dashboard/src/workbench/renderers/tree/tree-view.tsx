@@ -99,18 +99,8 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const treeRenderer = getWorkbenchRenderers(workbench).getTreeRenderer(treeViewId);
-  const {
-    projectId,
-    activeLocation,
-    activeResource,
-    activeSlot,
-    hostRegion,
-    owner,
-    stateScope,
-    presentationKey,
-    presentation,
-    treeState,
-  } = useTreeViewState(workbench, treeViewId, resource, props.placement, isSidenav);
+  const viewState = useTreeViewState(workbench, treeViewId, resource, props.placement, isSidenav);
+  const { projectId, hostRegion, owner, stateScope, presentationKey, presentation, treeState } = viewState;
   const query = treeRenderer?.searchable ? presentation.filter.trim() || undefined : undefined;
   const { body, childrenByNodeId, moveNode, error, footer, groupScope, header, loadChildren, loading, retry } =
     useTreeData(
@@ -184,12 +174,10 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     workbench,
     treeViewId,
     {
+      ...viewState,
       sections: [...header, ...body, ...footer],
       childrenByNodeId,
       activeNodeId,
-      activeLocation,
-      activeResource,
-      activeSlot,
       selectedNodeId: treeState.selectedNodeId,
     },
     stateScope,

@@ -40,10 +40,10 @@ const waitForCloud = async (predicate: () => boolean) => {
     });
   }
 };
-const mountedCloud = (f: ReturnType<typeof cloudQueryFixture>) => {
+const mountedCloud = (f: ReturnType<typeof cloudQueryFixture>, preload = false) => {
   const values: ReturnType<typeof useCloud>[] = [];
   const Probe = (props: { index: number; project: string; devices: boolean }) => {
-    values[props.index] = useCloud(props.project, props.devices);
+    values[props.index] = useCloud(props.project, props.devices, { preload });
     return null;
   };
   let project = "project",
@@ -118,6 +118,25 @@ test("Cloud views share account status across projects and load devices only whe
     expect(f.client.queries.inspect().active).toBe(0);
     await f.account.read();
     expect(f.reads).toEqual({ status: 2, sync: 2, devices: 1 });
+  } finally {
+    await mounted.close();
+    await f.dispose();
+  }
+});
+
+test("preloaded Cloud details discover folder preparation failures when opened", async () => {
+  const f = cloudQueryFixture();
+  const mounted = mountedCloud(f, true);
+  Object.assign(document, { hidden: true });
+  try {
+    await mounted.open();
+    await waitForCloud(() => mounted.values[0]?.data?.project?.state === "ready");
+    f.setProjectState({ state: "failed", error: "The project folder could not be created." });
+    await act(async () => {
+      Object.assign(document, { hidden: false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitForCloud(() => mounted.values[0]?.data?.project?.state === "failed");
   } finally {
     await mounted.close();
     await f.dispose();

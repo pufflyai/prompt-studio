@@ -3,8 +3,10 @@ import { join, resolve } from "node:path";
 import { registrySourceRef, releaseBundleHost, unpackExtension } from "pstdio-extensions/distribution";
 import { expandHomePath } from "pstdio-paths";
 import { isLocalExtensionSource } from "./extension-install-paths";
+import { hashExtensionSourceAsync } from "./extension-preparation";
 import { prepareNamedSource } from "./extension-source-checkout";
 import type { InstallExtensionSourceInput, PreparedNamedInstallSource } from "./install-extension-source-types";
+import { linkedFolderRef } from "./linked-folder-source";
 import { readWarmedExtensionRelease } from "./prepared-release-bundle";
 
 const expandInstallSource = (path: string, homedir: () => string) =>
@@ -83,6 +85,12 @@ export const resolveInstallSource = async (
       await unpackExtension(await Bun.file(path).bytes(), target);
       return { kind: "local" as const, path: target, ref: path };
     }
+    if (input.linkFolder)
+      return {
+        kind: "local" as const,
+        path,
+        ref: linkedFolderRef({ path, hash: await hashExtensionSourceAsync(path) }),
+      };
     return { kind: "local" as const, path, ref: undefined };
   }
 

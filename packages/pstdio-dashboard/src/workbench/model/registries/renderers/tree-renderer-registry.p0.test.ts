@@ -233,6 +233,25 @@ describe("createTreeRendererRegistry persistence", () => {
     });
     expect(trees.getTreeState("settings.tree").expandedSectionIds).toEqual(["general", "templates"]);
   });
+  test("restores a user collapse while applying defaults for newly available sections", () => {
+    const { trees } = createRegistry({
+      persistence: {
+        statesByTreeId: {
+          "settings.tree": { expandedNodeIds: [], expandedSectionIds: [], collapsedSectionIds: ["general"] },
+        },
+      },
+    });
+    trees.registerTreeRenderer({
+      id: "settings.tree",
+      title: "Settings",
+      defaultExpandedSectionIds: ["general", "templates"],
+      getBody: () => [],
+      getChildren: () => [],
+    });
+    expect(trees.getTreeState("settings.tree").expandedSectionIds).toEqual(["templates"]);
+    trees.setSectionExpanded("settings.tree", "general", true);
+    expect(trees.getTreeState("settings.tree").expandedSectionIds).toEqual(["templates", "general"]);
+  });
   test("uses defaults when persisted state lacks an entry", () => {
     const { trees } = createRegistry({ persistence: { statesByTreeId: {} } });
     trees.registerTreeRenderer({

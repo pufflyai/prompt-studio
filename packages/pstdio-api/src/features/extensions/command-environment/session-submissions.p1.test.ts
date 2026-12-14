@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -826,6 +827,50 @@ test("Stop after a dispatch claim prevents the provider from starting", async ()
     release.resolve();
     gate.mockRestore();
     retirement.mockRestore();
+    await f.app.close();
+  }
+});
+
+test("an exact prerelease retry recovers an existing receipt without admitting new work", async () => {
+  const f = await fixture();
+  try {
+    const { sessionService, sessionQueueEntriesService: queue } = f.app.deps;
+    const { key, prompt, target } = f.request;
+    const request = {
+      key,
+      prompt,
+      target: {
+        harness: target.harness,
+        instructions: "Approved",
+        kind: target.kind,
+        title: target.title,
+        workspaceId: target.workspaceId,
+      },
+    };
+    const session = await sessionService.createQueuedWithEntry({
+      project_id: f.project.id,
+      title: target.title,
+      agent: target.harness.harnessId,
+      request_kind: "start",
+      prompt,
+      sender_json: { type: "user", id: "owner", name: "Owner" },
+      submission: {
+        project_id: f.project.id,
+        owner_id: "local",
+        extension_id: f.scope.extensionId,
+        device_id: f.app.deps.workspaceCapacityService.deviceId,
+        key,
+        fingerprint: createHash("sha256").update(JSON.stringify(request)).digest("hex"),
+      },
+    });
+    const [entry] = await queue.listPendingBySession(session.id);
+    await queue.removePending(entry.queue_position);
+    expect(await f.api.submissions.submit(request)).toMatchObject({ sessionId: session.id, status: "cancelled" });
+    await expectRejection(f.api.submissions.submit(f.request)).toThrow("idempotency_conflict");
+    await expectRejection(f.api.submissions.submit({ ...request, key: "fresh" })).toThrow("workspace");
+    expect(await f.api.submissions.get({ key: "fresh" })).toBeNull();
+    expect(f.starts()).toBe(0);
+  } finally {
     await f.app.close();
   }
 });

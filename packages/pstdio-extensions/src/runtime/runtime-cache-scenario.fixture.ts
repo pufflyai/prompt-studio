@@ -14,7 +14,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import type { ExtensionDiagnostic } from "../types/runtime";
-import { closeBackendWorkers } from "./backend-process/backend-workers";
 import { loadExtensionPackage } from "./loader";
 import { stopExtensionPreparation } from "./preparation-client";
 import { maintainPreparedCache } from "./prepared-cache";
@@ -33,14 +32,6 @@ export const cleanup = async () => {
   await stopExtensionPreparation();
   for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
   tempDirs.length = 0;
-};
-
-export const cleanupIsolated = async () => {
-  try {
-    await cleanup();
-  } finally {
-    await closeBackendWorkers();
-  }
 };
 
 const writeExtension = (dir: string) => {
@@ -164,55 +155,4 @@ export const runInterruptedCopy = () => {
     writeFileSync(join(stagingPath, "extension.ts"), "complete");
   });
   expect(readdirSync(runtimePackagePath)).toEqual(["extension.ts"]);
-};
-
-export const runConcurrentLoads = async () => {
-  const previousHome = process.env.PSTDIO_HOME;
-  process.env.PSTDIO_HOME = join(createTempDir(), "home");
-  try {
-    const extensionDir = createTempDir();
-    writeExtension(extensionDir);
-    for (let round = 0; round < 5; round += 1) {
-      const diagnostics: ExtensionDiagnostic[] = [];
-      // The entry runs in a worker process, so it signals and waits through files.
-      const gate = join(createTempDir(), "gate");
-      const entered = `${gate}.entered`;
-      const released = `${gate}.released`;
-      const release = () => writeFileSync(released, "");
-      const entry = join(extensionDir, "extension.ts");
-      const commandSource = (title: string) =>
-        `export default { commands: [{ id: "check", ref: { kind: "command", id: "check" }, title: ${JSON.stringify(title)}, run() {} }] };`;
-      writeFileSync(
-        entry,
-        `import { existsSync, writeFileSync } from "node:fs";
-         writeFileSync(${JSON.stringify(entered)}, "");
-         while (!existsSync(${JSON.stringify(released)})) await Bun.sleep(5);
-         ${commandSource(`a${round}`)}`,
-      );
-      const first = loadExtensionPackage({ path: extensionDir }, diagnostics);
-      let settled = false;
-      void first.finally(() => {
-        settled = true;
-      });
-      try {
-        // Edit only after the first immutable entry reaches module evaluation.
-        while (!existsSync(entered) && !settled) await Bun.sleep(5);
-        expect(existsSync(entered)).toBe(true);
-        writeFileSync(entry, commandSource(`b${round}`));
-        const second = await loadExtensionPackage({ path: extensionDir }, diagnostics);
-        release();
-        const older = await first;
-        expect(older?.definition.commands?.[0]?.title).toBe(`a${round}`);
-        expect(second?.definition.commands?.[0]?.title).toBe(`b${round}`);
-        expect(existsSync(older!.preparedRevision!.entryPath)).toBe(true);
-        expect(diagnostics).toEqual([]);
-      } finally {
-        release();
-        await first;
-      }
-    }
-  } finally {
-    if (previousHome === undefined) delete process.env.PSTDIO_HOME;
-    else process.env.PSTDIO_HOME = previousHome;
-  }
 };

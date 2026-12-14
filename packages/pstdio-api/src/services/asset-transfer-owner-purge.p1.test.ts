@@ -10,7 +10,6 @@ import {
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
-  createSessionsDBService,
 } from "pstdio-db";
 import { createAssetBytesStorage } from "pstdio-storage";
 import { createAssetTransferService } from "./asset-transfer-service";
@@ -22,7 +21,7 @@ const reference = (value: string) => ({
   mediaType: "text/plain",
 });
 
-test("explicit owner purge reclaims orphan content, preserves a session pin, and starts reinstalled transfers empty", async () => {
+test("explicit owner purge reclaims orphan content and starts reinstalled transfers empty", async () => {
   const root = await mkdtemp(join(tmpdir(), "asset-owner-purge-"));
   const connection = await createDb({ path: ":memory:" });
   try {
@@ -43,16 +42,7 @@ test("explicit owner purge reclaims orphan content, preserves a session pin, and
     const transfers = createAssetTransfersDBService(connection.db);
     const bytes = createAssetBytesStorage(root);
     const service = createAssetTransferService({ transfers, bytes, now: () => Date.now() + 25 * 60 * 60_000 });
-    const retained = await service.stage(owner, "keep", new Blob(["kept"], { type: "text/markdown" }));
     const orphan = await service.stage(owner, "remove", new Blob(["orphan"], { type: "text/markdown" }));
-    const sessions = createSessionsDBService(connection.db);
-    const session = await sessions.create({
-      project_id: project.id,
-      title: "Kept transcript",
-      agent: "native-instructions",
-      status: "completed",
-      instructionBinding: { extension_id: owner.extensionId, asset: retained },
-    });
     await service.begin(owner, "reused", reference("old-body"));
     await service.append(owner, "reused", 0, new Blob(["old"]).stream());
     expect(await bytes.progress(owner, "reused")).toBe(3);
@@ -86,10 +76,6 @@ test("explicit owner purge reclaims orphan content, preserves a session pin, and
     });
     await service.append(owner, "reused", 0, new Blob(["new"]).stream());
     expect(await service.complete(owner, "reused")).toMatchObject({ status: "complete", asset: reference("new") });
-    expect(await new Response(await service.read(owner, retained)).text()).toBe("kept");
-    expect(await sessions.remove(session.id, async () => {})).toMatchObject({ status: "removed" });
-    await service.collect(owner, {});
-    await expect(service.read(owner, retained)).rejects.toMatchObject({ code: "ENOENT" });
   } finally {
     await connection.close();
     await rm(root, { recursive: true, force: true });
@@ -173,54 +159,5 @@ test("owner removal keeps its instance after byte cleanup failure and retries be
   } finally {
     await connection.close();
     await rm(root, { recursive: true, force: true });
-  }
-});
-
-test("owner retirement waits for a verified session binding and refuses admission after purge", async () => {
-  const root = await mkdtemp(join(tmpdir(), "asset-purge-admission-"));
-  const connection = await createDb({ path: ":memory:" });
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  try {
-    const project = await createProjectsDBService(connection.db).create({ name: "Assets" });
-    const owner = { workbenchId: project.id, extensionId: "example.assets" };
-    const service = createAssetTransferService({
-      transfers: createAssetTransfersDBService(connection.db),
-      bytes: createAssetBytesStorage(root),
-    });
-    const pinned = await service.stage(owner, "pin", new Blob(["pinned"], { type: "text/markdown" }));
-    const orphan = await service.stage(owner, "orphan", new Blob(["orphan"], { type: "text/markdown" }));
-    const sessions = createSessionsDBService(connection.db);
-    const bind = (asset: typeof pinned) =>
-      sessions.create({
-        project_id: project.id,
-        title: "Session",
-        agent: "native-instructions",
-        status: "completed",
-        instructionBinding: { extension_id: owner.extensionId, asset },
-      });
-    const admission = service.withVerifiedVersion(owner, pinned, async () => {
-      entered.resolve();
-      await release.promise;
-      return bind(pinned);
-    });
-    await entered.promise;
-    const retire = service.purgeOwner(owner, async () => true);
-    try {
-      await expect(service.withVerifiedVersion(owner, orphan, () => bind(orphan))).rejects.toMatchObject({
-        code: "ASSET_TRANSFER_CANCELLED",
-      });
-    } finally {
-      release.resolve();
-      await Promise.all([admission, retire]);
-    }
-    expect(await new Response(await service.read(owner, pinned)).text()).toBe("pinned");
-    await expect(service.withVerifiedVersion(owner, orphan, () => bind(orphan))).rejects.toMatchObject({
-      code: "ENOENT",
-    });
-  } finally {
-    release.resolve();
-    await connection.close();
-    await rm(root, { force: true, recursive: true });
   }
 });

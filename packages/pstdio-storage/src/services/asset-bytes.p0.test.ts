@@ -138,6 +138,6 @@ test("asset collection and owner cleanup require ordinary storage ancestors", as
   await expect(bytes.removeUnreachableVersion(scope, reference("unavailable").sha256, Date.now())).rejects.toThrow(
     "ordinary host-owned directories",
   );
-  await expect(bytes.purgeOwner(scope, async () => new Set())).rejects.toThrow("ordinary host-owned directories");
+  await expect(bytes.purgeOwner(scope)).rejects.toThrow("ordinary host-owned directories");
   expect(await readdir(directory)).toEqual([]);
 });

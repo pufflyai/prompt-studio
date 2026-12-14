@@ -1,12 +1,5 @@
 import { readCollectionPage } from "@pstdio/sdk/data";
-import {
-  defineKeybinding,
-  defineNavigationItem,
-  definePage,
-  defineView,
-  l10n,
-  workbenchModes,
-} from "@pstdio/sdk/extensions";
+import { defineCommand, definePage, defineView, l10n, workbenchModes } from "@pstdio/sdk/extensions";
 import { bindingParams, inboundAppParams, inboundCommands } from "./bindings";
 import { channelCommands, destinationParams, resolveParams } from "./commands";
 import { configurationCommands } from "./configuration";
@@ -14,6 +7,7 @@ import { connectionCommands, connectionCreateParams } from "./connection";
 import { conversationProblem } from "./conversation-problems";
 import { grantCommands, issueGrantParams } from "./grant-commands";
 import { channelsChanged, listDeliveries, readConnection } from "./store";
+import { alertParams, configureAlerts } from "./supervisor-alerts";
 
 const matchColumns = (value: string | undefined, fields: string[]) =>
   value ? { any: fields.map((field) => ({ field, op: "textContains" as const, value })) } : undefined;
@@ -24,6 +18,7 @@ const deliveriesTitle = l10n("views.deliveries", "Deliveries");
 
 const connectionView = defineView({
   id: "connections",
+  icon: "link",
   title: connectionsTitle,
   body: {
     kind: "dataTable",
@@ -103,6 +98,7 @@ const connectionView = defineView({
 
 const destinations = defineView({
   id: "destinations",
+  icon: "hash",
   title: destinationTitle,
   body: {
     kind: "dataTable",
@@ -156,6 +152,7 @@ const destinations = defineView({
 
 const deliveries = defineView({
   id: "deliveries",
+  icon: "inbox",
   title: deliveriesTitle,
   body: {
     kind: "dataTable",
@@ -187,6 +184,7 @@ const deliveries = defineView({
 
 const grants = defineView({
   id: "grants",
+  icon: "shield",
   title: l10n("views.grants", "Authorization"),
   body: {
     kind: "dataTable",
@@ -202,6 +200,12 @@ const grants = defineView({
     ],
     refreshEvents: [channelsChanged],
     toolbarActions: [
+      {
+        id: "alerts",
+        label: configureAlerts.title,
+        command: configureAlerts.ref,
+        input: alertParams,
+      },
       {
         id: "issue",
         label: grantCommands.issueGrant.title,
@@ -233,6 +237,7 @@ const grants = defineView({
 
 const bindings = defineView({
   id: "bindings",
+  icon: "workflow",
   title: l10n("views.bindings", "Bindings"),
   body: {
     kind: "dataTable",
@@ -289,6 +294,7 @@ const bindings = defineView({
 
 const conversations = defineView({
   id: "conversations",
+  icon: "message-square",
   title: l10n("views.conversations", "Conversations"),
   body: {
     kind: "dataTable",
@@ -321,11 +327,12 @@ const conversations = defineView({
   },
 });
 
-const channelViews = [connectionView, destinations, grants, bindings, conversations, deliveries];
+export const channelViews = [connectionView, destinations, grants, bindings, conversations, deliveries];
 
-const channelsPage = definePage({
+// Keep task permissions, thread history and recovery available outside setup.
+export const slackTools = definePage({
   id: "channels",
-  title: l10n("views.title", "Channels"),
+  title: l10n("views.tools", "Slack tools"),
   path: "channels",
   icon: "message-square",
   mode: workbenchModes.project,
@@ -339,24 +346,11 @@ const channelsPage = definePage({
   })),
 });
 
-const navigation = defineNavigationItem({
-  id: "channels",
-  label: l10n("views.title", "Channels"),
-  icon: "message-square",
-  owner: workbenchModes.project,
-  action: { kind: "page", page: channelsPage.ref },
+export const openSlackTools = defineCommand({
+  id: "open-tools",
+  title: l10n("views.openTools", "Open Slack tools"),
+  palette: [{ group: "Channels", icon: "message-square" }],
+  run(ctx) {
+    ctx.navigation.open({ kind: "page", page: slackTools.ref });
+  },
 });
-
-export { channelViews };
-export const channelPages = [channelsPage];
-export const channelNavigation = [navigation];
-
-export const channelKeybindings = [
-  defineKeybinding({
-    id: "go-channels",
-    layer: "go",
-    key: "C",
-    sticky: true,
-    action: navigation.action,
-  }),
-];

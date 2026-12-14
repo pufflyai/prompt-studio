@@ -93,11 +93,21 @@
         "retryHint": "Réessayez l’action."
       },
       "dropZone": {
-        "title": "Déposez un dossier d'extension ici",
-        "hint": "Le serveur installe l’extension dans la portée qu’elle déclare.",
+        "title": "Déposez un dossier d'extension ici pour l'installer",
         "uploading": "Ajout de {{name}}…",
         "failed": "Impossible d'ajouter le dossier de l'extension",
-        "notFolder": "Déposez un dossier, pas un fichier."
+        "notFolder": "Déposez un dossier, pas un fichier.",
+        "choose": "Choisir un dossier",
+        "chooseTitle": "Choisissez un dossier d'extension",
+        "install": "Installer",
+        "choiceTitle": "Ajouter {{name}}"
+      },
+      "linkFolder": {
+        "linking": "Liaison de {{name}}…",
+        "failed": "Impossible de lier le dossier partagé",
+        "badge": "Dossier partagé",
+        "select": "Lier le dossier",
+        "tooltip": "Suit ce dossier, par exemple dans OneDrive, et propose ses modifications comme mises à jour."
       },
       "automations": {
         "title": "Automatisations",
@@ -137,8 +147,10 @@
         "oauthAuthorizationFailed": "La connexion a échoué. Réessayez de vous connecter au service."
       },
       "environmentAccess": {
+        "credentials": "Identifiants",
+        "store": "Les valeurs sont enregistrées dans le gestionnaire d’identifiants de l’ordinateur qui héberge le serveur Prompt Studio connecté. {{extension}} pourra les utiliser dans ce projet. Laissez les champs vides pour conserver les valeurs actuelles.",
         "title": "Accès à l’environnement",
-        "description": "Valeurs nommées de l’environnement qui a lancé Prompt Studio, transmises aux programmes lancés par cette extension. Autoriser un nom permet à cette extension d’utiliser sa valeur.",
+        "description": "Les programmes lancés par cette extension peuvent utiliser les valeurs sélectionnées dans le gestionnaire d’identifiants ou l’environnement de démarrage de Prompt Studio. Révoquer l’accès supprime les identifiants enregistrés.",
         "notAllowed": "Non autorisé",
         "partlyAllowed": "{{count}} sur {{total}} autorisés",
         "allowed": "Autorisé",

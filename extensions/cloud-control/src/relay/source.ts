@@ -1,7 +1,8 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { estimateGcpComputeCost, gcpComputeCostUnavailable } from "../gcp-compute-cost";
 import type { MonitoringWindow } from "../workspace-monitoring-data";
-import { localOnly, MonitoringAccessError, openMonitoring } from "./connection";
+import { localOnly, MonitoringAccessError, MonitoringNotConfiguredError, openMonitoring } from "./connection";
 import {
   checks,
   lanes,
@@ -16,7 +17,9 @@ import {
 
 export const inputSchema = z.object({
   range: z.enum(["1h", "24h", "7d"]).default("24h"),
-  section: z.enum(["Overview", "Sync", "Storage", "Infrastructure", "Failures"]).default("Overview"),
+  section: z
+    .enum(["Overview", "Sync", "Storage", "Infrastructure", "Failures", "Health", "Charts"])
+    .default("Overview"),
 });
 const sample = z.tuple([z.number().finite(), z.string().max(64)]);
 const resultSchema = z.object({
@@ -73,34 +76,60 @@ export async function readDeploymentCounts(ctx: CommandContext) {
   }
 }
 
-const nodeHistorySteps = 120;
+const monitoringHistorySteps = 120;
+
+function monitoringHistoryQuery(search: URLSearchParams, window: MonitoringWindow) {
+  const start = window.from / 1000;
+  const end = window.to / 1000;
+  const step = (end - start) / monitoringHistorySteps;
+  search.set("start", String(start));
+  search.set("end", String(end));
+  search.set("step", String(step));
+  return { start, end, step };
+}
 
 export async function readActiveNodes(ctx: CommandContext, window?: MonitoringWindow) {
   try {
     const { backends, query } = await openMonitoring(ctx);
     if (backends?.metrics === false) return { activeNodes: null };
     const search = new URLSearchParams({ view: "nodes" });
-    const domain = window && { start: window.from / 1000, end: window.to / 1000 };
-    const step = domain && (domain.end - domain.start) / nodeHistorySteps;
-    if (domain && step) {
-      search.set("start", String(domain.start));
-      search.set("end", String(domain.end));
-      search.set("step", String(step));
-    }
+    const domain = window && monitoringHistoryQuery(search, window);
     const body = await query("/metrics", search);
     const { result } = resultSchema.parse(body).data;
     const aggregate = result.length === 1 ? result[0] : undefined;
-    if (!domain || !step) return { activeNodes: observedCount(aggregate?.value?.[1]) };
+    if (!domain) return { activeNodes: observedCount(aggregate?.value?.[1]) };
 
     const observations = new Map(aggregate?.values);
-    const points = Array.from({ length: nodeHistorySteps + 1 }, (_, index) => {
-      const time = domain.start + index * step;
+    const points = Array.from({ length: monitoringHistorySteps + 1 }, (_, index) => {
+      const time = domain.start + index * domain.step;
       return { time, value: observedCount(observations.get(time)) };
     });
-    return { activeNodes: points.at(-1)?.value ?? null, nodeHistory: { ...domain, points } };
+    return {
+      activeNodes: points.at(-1)?.value ?? null,
+      nodeHistory: { start: domain.start, end: domain.end, points },
+    };
   } catch {
     ctx.signal.throwIfAborted();
     return { activeNodes: null };
+  }
+}
+
+export async function readGcpComputeCost(ctx: CommandContext, window: MonitoringWindow) {
+  try {
+    const { backends, query } = await openMonitoring(ctx);
+    if (backends?.metrics === false) return gcpComputeCostUnavailable;
+    const search = new URLSearchParams({ view: "gke-instances" });
+    const { start, end } = monitoringHistoryQuery(search, window);
+    const body = await query("/metrics", search);
+    const { result } = resultSchema.parse(body).data;
+    return estimateGcpComputeCost(result, { start, end, steps: monitoringHistorySteps });
+  } catch (error) {
+    ctx.signal.throwIfAborted();
+    if (error instanceof MonitoringNotConfiguredError)
+      return { ...gcpComputeCostUnavailable, reason: "monitoring-disabled" as const };
+    if (error instanceof MonitoringAccessError)
+      return { ...gcpComputeCostUnavailable, reason: "monitoring-access" as const };
+    return gcpComputeCostUnavailable;
   }
 }
 
@@ -185,7 +214,8 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
     return resultSchema.parse(await readiness.query("/metrics", search)).data.result;
   };
   const selected = panelDefinitions.filter((panel) => visible[section].includes(panel.id));
-  const jobs = ["health", "status", "observed", ...selected.map(({ id }) => id)];
+  const healthQueries = section === "Charts" ? [] : ["health", "status", "observed"];
+  const jobs = [...healthQueries, ...selected.map(({ id }) => id)];
   const results = new Map<string, Series>();
   // Limit each read to two in-flight requests. The host binds both requests to the same sign-in.
   let next = 0;
@@ -208,6 +238,8 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
       ...(!results.has(panel.id) ? { error: "Query unavailable" } : {}),
     }),
   );
+  await readiness.assertCurrent();
+  if (section === "Charts") return snapshot;
   snapshot.checks = checks.map(([id, label]) => {
     const observed = Number(results.get("observed")?.find(({ metric }) => metric.check === id)?.value?.[1]);
     return {
@@ -246,7 +278,6 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
         }[points.get(time + step) ?? "unknown"],
       });
   }
-  await readiness.assertCurrent();
   return snapshot;
 };
 

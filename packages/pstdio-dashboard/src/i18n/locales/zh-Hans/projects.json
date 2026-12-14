@@ -88,11 +88,21 @@
         "failed": "本地更改被拒绝"
       },
       "dropZone": {
-        "title": "将扩展文件夹拖放到此处",
-        "hint": "主机将按扩展声明的范围安装。",
+        "title": "将扩展文件夹拖放到此处进行安装",
         "uploading": "正在添加 {{name}}…",
         "failed": "无法添加扩展文件夹",
-        "notFolder": "请拖放文件夹，而不是文件。"
+        "notFolder": "请拖放文件夹，而不是文件。",
+        "choose": "选择文件夹",
+        "chooseTitle": "选择扩展文件夹",
+        "install": "安装",
+        "choiceTitle": "添加 {{name}}"
+      },
+      "linkFolder": {
+        "linking": "正在链接 {{name}}…",
+        "failed": "无法链接共享文件夹",
+        "badge": "共享文件夹",
+        "select": "链接文件夹",
+        "tooltip": "持续跟随此文件夹（例如 OneDrive 中的文件夹），并将其更改作为更新提供。"
       },
       "automations": {
         "title": "自动化",
@@ -132,8 +142,10 @@
         "oauthAuthorizationFailed": "登录未完成。请尝试重新连接。"
       },
       "environmentAccess": {
+        "credentials": "凭据",
+        "store": "值将保存到运行所连接的 Prompt Studio 服务器的计算机上的凭据管理器中，{{extension}} 可在此项目中使用这些值。留空可保留现有值。",
         "title": "环境访问",
-        "description": "来自启动 Prompt Studio 的环境中的命名值，会传递给此扩展启动的程序。允许某个名称后，此扩展即可使用其值。",
+        "description": "此扩展启动的程序可以使用凭据管理器或 Prompt Studio 启动环境中的所选值。撤销访问权限会删除已保存的凭据。",
         "notAllowed": "未允许",
         "partlyAllowed": "已允许 {{count}}/{{total}}",
         "allowed": "已允许",

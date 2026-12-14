@@ -5,6 +5,7 @@ workspaceRuntimeSecret: workspaces-runtime
 systemPool:
   name: pstdio-cloud-system
   label: system
+workspacePoolName: pstdio-cloud-sandbox
 database:
   proxyServiceAccount: ""
   connectionName: ""

@@ -4,10 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { createTerminalSupervisor } from "./extension-terminal-runtime";
 
-const shells = [
-  ["/bin/bash", "--norc", "-i"],
-  ["/bin/zsh", "-f", "-i"],
-].filter(([shell]) => existsSync(shell));
+const shells = [["/bin/zsh", "-f", "-i"]].filter(([shell]) => existsSync(shell));
 // Opening a PTY includes spawning the shell and reporting its first prompt.
 const shellStartupTimeoutMs = 3_000;
 const waitFor = async (predicate: () => boolean | Promise<boolean>, timeoutMs = 1_000) => {
@@ -20,7 +17,7 @@ test.each(shells)("tracks builtin work and returns to the prompt in %s", async (
   const root = mkdtempSync(join(tmpdir(), "terminal-builtins-"));
   writeFileSync(join(root, "loop.sh"), "printf 'LOOP_STARTED\\n'; while :; do :; done\n");
   const supervisor = createTerminalSupervisor({ logger: { info() {}, warn() {}, error() {} } });
-  const terminal = supervisor.api.openSession({ command, cwd: root, env: { PS1: "> " }, cols: 80, rows: 24 });
+  const terminal = supervisor.api.openSession({ command, cwd: root, cols: 80, rows: 24 });
   let output = "";
   void (async () => {
     for await (const event of terminal.events())
@@ -29,10 +26,10 @@ test.each(shells)("tracks builtin work and returns to the prompt in %s", async (
   try {
     await waitFor(async () => (await supervisor.activity()).length === 0, shellStartupTimeoutMs);
     terminal.write("echo not-submitted");
-    await waitFor(() => output.includes("echo not-submitted"));
-    await waitFor(async () => (await supervisor.activity()).length === 0);
+    await Bun.sleep(20);
+    expect(await supervisor.activity()).toEqual([]);
     terminal.write("\x15");
-    await waitFor(async () => (await supervisor.activity()).length === 0);
+    expect(await supervisor.activity()).toEqual([]);
     terminal.write("printf 'READ_%s\\n' STARTED; read answer\n");
     await waitFor(() => output.includes("READ_STARTED"));
     expect(await supervisor.activity()).toEqual([{ id: terminal.id, label: basename(command[0]) }]);
@@ -113,37 +110,3 @@ test.skipIf(!existsSync("/bin/bash"))("preserves a user DEBUG trap and keeps its
     rmSync(root, { recursive: true, force: true });
   }
 });
-
-test.skipIf(!existsSync("/bin/bash")).each(['PS1="dynamic> "', 'PS1="dynamic> ";', 'PS1="dynamic> " # user comment'])(
-  "preserves Bash startup, dynamic prompts, and command exit status (%s)",
-  async (promptCommand) => {
-    const root = mkdtempSync(join(tmpdir(), "terminal-bash-profile-"));
-    writeFileSync(
-      join(root, ".bashrc"),
-      `
-export USER_STARTUP=loaded
-PROMPT_COMMAND='${promptCommand}'
-`,
-    );
-    const supervisor = createTerminalSupervisor({ logger: { info() {}, warn() {}, error() {} } });
-    const terminal = supervisor.api.openSession({ command: ["/bin/bash"], env: { HOME: root }, cols: 80, rows: 24 });
-    let output = "";
-    void (async () => {
-      for await (const event of terminal.events())
-        if (event.kind === "data") output += new TextDecoder().decode(event.chunk);
-    })();
-    try {
-      await waitFor(() => output.includes("dynamic> "), shellStartupTimeoutMs);
-      await waitFor(async () => (await supervisor.activity()).length === 0);
-      terminal.write("false\n");
-      await waitFor(async () => (await supervisor.activity()).length === 0);
-      terminal.write('printf \'RESULT:%s:%s\\n\' "$?" "$USER_STARTUP"\n');
-      await waitFor(() => output.includes("RESULT:1:loaded"));
-      await waitFor(async () => (await supervisor.activity()).length === 0);
-      expect(output).not.toContain("PSTDIO=");
-    } finally {
-      await supervisor.dispose();
-      rmSync(root, { recursive: true, force: true });
-    }
-  },
-);

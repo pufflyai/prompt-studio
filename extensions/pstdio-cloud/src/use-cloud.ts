@@ -4,7 +4,7 @@ import {
   useWebviewScope,
   useWebviewVisibility,
 } from "@pstdio/sdk/extensions/react";
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useCloudContext } from "./cloud-context";
 import { createCloudQueries } from "./cloud-queries";
 import type { CloudProjectState } from "./project-state";
@@ -20,18 +20,35 @@ const subscribeConnectivity = (listener: () => void) => {
 };
 const isOnline = () => navigator.onLine;
 
-export const useCloud = (projectId: string | undefined, includeDevices: boolean) => {
+type CloudRead = { getSnapshot(): { data?: unknown; error?: unknown } };
+
+export const useCloud = (projectId: string | undefined, includeDevices: boolean, options?: { preload?: boolean }) => {
   const { client } = useCloudContext();
   useWebviewScope(client.queries);
   const queries = createCloudQueries(client, projectId);
   const visible = useWebviewVisibility();
-  const account = useWebviewCommandQuery(queries.account, visible);
-  const sync = useWebviewCommandQuery(queries.projectSync, visible && account.data !== undefined);
+  const preload = options?.preload === true;
+  const shouldRead = (query: CloudRead) => {
+    const { data, error } = query.getSnapshot();
+    return visible || (preload && data === undefined && error === undefined);
+  };
+  const account = useWebviewCommandQuery(queries.account, shouldRead(queries.account));
+  const sync = useWebviewCommandQuery(
+    queries.projectSync,
+    account.data !== undefined && shouldRead(queries.projectSync),
+  );
   const login = account.data?.login;
   const deviceQuery = includeDevices && login ? queries.devices(login) : undefined;
-  const devices = useScopedQueries(deviceQuery ? [deviceQuery] : [], visible)[0];
+  const devices = useScopedQueries(deviceQuery ? [deviceQuery] : [], deviceQuery && shouldRead(deviceQuery))[0];
   const projectQuery = projectId && sync.data?.offlineReady ? queries.projectState() : undefined;
-  const project = useScopedQueries(projectQuery ? [projectQuery] : [], visible)[0];
+  const project = useScopedQueries(projectQuery ? [projectQuery] : [], projectQuery && shouldRead(projectQuery))[0];
+  useEffect(() => {
+    if (!preload || !visible || !projectQuery) return;
+    // Folder preparation can finish while the details are closed and its preloaded read is detached.
+    const controller = new AbortController();
+    void projectQuery.refresh(controller.signal).catch(() => {});
+    return () => controller.abort();
+  }, [preload, visible, projectQuery]);
   const [refreshOwner, setRefreshOwner] = useState<{
     account: typeof queries.account;
     sync: typeof queries.projectSync;

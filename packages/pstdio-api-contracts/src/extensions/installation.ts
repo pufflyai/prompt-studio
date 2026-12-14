@@ -17,6 +17,9 @@ export const installExtensionRequestSchema = z
       z
         .object({ kind: z.literal("project-folder"), path: z.string().min(1), development: z.boolean().optional() })
         .strict(),
+      // An absolute folder on the host. With `link`, such as for a folder synced by OneDrive, the host keeps following
+      // the folder and offers an update whenever it changes.
+      z.object({ kind: z.literal("host-folder"), path: z.string().min(1), link: z.boolean().optional() }).strict(),
     ]),
     installName: installNameSchema.optional(),
     force: z.boolean().optional(),

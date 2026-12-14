@@ -1,5 +1,4 @@
 import { viewDataEvents, workbenchCommands } from "@pstdio/sdk/extensions";
-import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useBenchmarks } from "../webview/client";
@@ -28,7 +27,6 @@ const useFlag = (name: keyof Flags, save: (patch: Partial<Flags>) => Promise<Fla
 
 const Widget = () => {
   const { client, host, t } = useBenchmarks();
-  const visible = useWebviewVisibility();
   const queries = useQueryClient();
   const execute = async (commandId: string, params: Partial<Flags> | { includePending: true }) => {
     const response = await host.call("commands.execute", { commandId, params });
@@ -39,7 +37,6 @@ const Widget = () => {
     queryKey: key,
     networkMode: "always",
     queryFn: () => execute(workbenchCommands.readFeatureFlags.id, { includePending: true }),
-    enabled: visible,
     retry: false,
   });
   useEffect(
