@@ -11,6 +11,7 @@ import {
   requireProfileGeneration,
 } from "./profiles";
 import { isTerminalRequest } from "./run-expiry";
+import { unconfirmedScheduledAdmission } from "./run-owner";
 import { type AgentRun, wakeSchema } from "./run-schema";
 import { hash, loadRun, refreshRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
 import {
@@ -191,6 +192,7 @@ async function recoverWakeDispatch(ctx: CommandContext, wakeId: string) {
     throw new Error(`${reason} Schedule a new wake with a new key after resolving the issue.`);
   }
   if (run?.requestId) return { wakeId, requestId: run.requestId, status: "succeeded" as const };
+  if (run?.submissionStarted) throw new Error(unconfirmedScheduledAdmission);
 }
 
 export const retryScheduledWake = defineCommand({

@@ -1,5 +1,7 @@
+import type { ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { type Agent, supervisorName } from "./profiles";
+import { hash, readMarkdown } from "./storage";
 
 export const taskFiles = z
   .array(z.strictObject({ fileId: z.string().min(1).max(128), name: z.string().min(1).max(512) }))
@@ -117,3 +119,16 @@ export function createRunIntent(
     ...(trigger.kind === "routine" ? { routineId: trigger.routineId, routineRevision: trigger.routineRevision } : {}),
   };
 }
+
+const legacyTaskBoundary = "\n\n## Current task\n\n";
+export const loadTask = async (storage: ExtensionStorageApi, saved: { record: StorageRecord; run: AgentRun }) => {
+  const markdown = await readMarkdown(storage, saved.record.asset);
+  if ((await hash(markdown)) === saved.run.promptHash) return markdown;
+  // Older queued wakes saved one formatted payload. Recover the exact task only when its saved digest agrees.
+  const divider = markdown.indexOf(legacyTaskBoundary);
+  const task = divider < 0 ? "" : markdown.slice(divider + legacyTaskBoundary.length);
+  if (task && (await hash(task)) === saved.run.promptHash) return task;
+  const error = new Error("The original wake task could not be verified.");
+  error.name = "SessionCreateRefused";
+  throw error;
+};

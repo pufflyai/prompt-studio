@@ -11,24 +11,30 @@ import { changed } from "./events";
 import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace, requireProfileGeneration } from "./profiles";
 import { loadRoutine } from "./routine-store";
 import { isExpired, isTerminalRequest, recordExpired } from "./run-expiry";
-import { currentAdmissionOwner, requireAdmissionOwner } from "./run-owner";
+import {
+  beginScheduledAdmission,
+  currentAdmissionOwner,
+  requireAdmissionOwner,
+  unconfirmedScheduledAdmission,
+} from "./run-owner";
 import {
   type AgentRun,
   checkRepeatedWake,
   createRunIntent,
+  loadTask,
   type RunTrigger,
   runSchema,
   type WakeRequest,
   wakeSchema,
 } from "./run-schema";
 import { bindRunWorkspace } from "./run-workspace";
-import { hash, readMarkdown, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 export const runKind = "persistent-agent-run";
 const admissions = new Map<string, Promise<AgentRun>>();
 const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
 
-export type { AgentRun } from "./run-schema";
+export { type AgentRun, loadTask } from "./run-schema";
 
 export { hash } from "./storage";
 
@@ -127,7 +133,7 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
   if (!activeRunId) return;
   if (admissions.has(flightId(ctx.projectId, activeRunId))) throw new AgentBusy("This agent is starting a request.");
   const saved = await readRun(ctx.storage, activeRunId);
-  if (isTerminalRequest(saved) || saved.status === "abandoned") return;
+  if (isTerminalRequest(saved) || saved.status === "abandoned" || saved.status === "refused") return;
   const active = await refreshRun(ctx, activeRunId);
   if (active.status === "refused") return;
   if (active.admissionKey) {
@@ -141,22 +147,6 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
     if (session && activeStatuses.has(session.status)) throw new AgentBusy("This agent already has an active session.");
   }
 }
-
-const legacyTaskBoundary = "\n\n## Current task\n\n";
-export const loadTask = async (
-  storage: ExtensionStorageApi,
-  saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
-) => {
-  const markdown = await readMarkdown(storage, saved.record.asset);
-  if ((await hash(markdown)) === saved.run.promptHash) return markdown;
-  // Older queued wakes saved one formatted payload. Recover the exact task only when its saved digest agrees.
-  const divider = markdown.indexOf(legacyTaskBoundary);
-  const task = divider < 0 ? "" : markdown.slice(divider + legacyTaskBoundary.length);
-  if (task && (await hash(task)) === saved.run.promptHash) return task;
-  const error = new Error("The original wake task could not be verified.");
-  error.name = "SessionCreateRefused";
-  throw error;
-};
 
 function admitSavedRun(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
   const flight = flightId(ctx.projectId, saved.run.id);
@@ -195,6 +185,9 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     const prior = await ctx.sessions.submissions.get({ key: run.admissionKey });
     if (prior) return await saveReceipt(ctx, saved, prior);
     if (run.requestId) return runState(run);
+    if (run.triggerKind === "scheduled" && run.submissionStarted) {
+      return { ...runState(run), reason: unconfirmedScheduledAdmission };
+    }
     const receipt = await withEnabledAgent(ctx, run.agentId, async ({ agent, record }) => {
       if (run.triggerKind === "scheduled") requireProfileGeneration(run.profileGeneration, agent);
       const submission = {
@@ -231,7 +224,10 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
           ],
         },
       };
-      await requireAdmissionOwner(ctx, bound.run);
+      if (run.triggerKind === "scheduled") {
+        await requireAdmissionOwner(ctx, bound.run);
+        bound = await beginScheduledAdmission(ctx, bound);
+      }
       return ctx.sessions.submissions.submit(input);
     });
     return receipt ? await saveReceipt(ctx, bound, receipt) : runState(bound.run);

@@ -133,7 +133,7 @@ pst pstdio.agents wakes cancel --wake-id <wake-id>
 
 Queued wakes survive a host restart. Supervisor needs to be on and available at the time of the wake. If scheduling reports that your host lacks support, update Prompt Studio before trying again. Cancel a wake using the `wakeId` shown by scheduling or by `wakes list`, before it starts a Supervisor task.
 
-If scheduling or dispatch is interrupted, look up the wake by its key in `wakes list` and retry using its wake ID. The wake retains its original time, task, and Supervisor profile across attempts. If the task was refused, resolve the reason and schedule a new wake with a new key.
+If scheduling or dispatch is interrupted, look up the wake by its key in `wakes list` and retry using its wake ID. The wake retains its original time, task, and Supervisor profile across attempts. If the task was refused, resolve the reason and schedule a new wake with a new key. If a submission was interrupted and Prompt Studio cannot confirm its receipt, check Sessions for the original task before scheduling it again.
 
 ## Daily routines
 

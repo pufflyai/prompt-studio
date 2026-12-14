@@ -320,6 +320,22 @@ test("a confirmed admission refusal needs a new key instead of another dispatch 
   ]);
   await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("Schedule a new wake with a new key");
   expect(f.enqueued).toHaveLength(1);
+  const signedOut = f.ctx.account.status;
+  f.ctx.account.status = async () => ({ ...(await signedOut()), login: alternateLogin });
+  f.ctx.sessions.submissions.submit = async (input) => ({
+    key: input.key,
+    projectId: f.ctx.projectId,
+    deviceId: "device",
+    sessionId: "another-session",
+    requestId: "another-request",
+    status: "running",
+    assistantMessageIds: [],
+  });
+  expect(
+    await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "other-work", prompt: "Check progress." }),
+  ).toMatchObject({
+    status: "submitted",
+  });
 });
 
 for (const command of ["list", "retry"] as const) {
@@ -354,7 +370,7 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
     return submit(input);
   };
   f.loseResponse();
-  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("no confirmed request");
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
   expect((await readRun(f.ctx.storage, wakeId)).status).toBe("uncertain");
   f.ctx.sessions.submissions.get = async () => {
     throw new Error("Session receipt unavailable");
@@ -381,6 +397,13 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   expect(f.inputs).toHaveLength(1);
 });
 
+const alternateLogin = {
+  accountId: "another-account",
+  managerOrigin: "https://account.example",
+  relayOrigin: "",
+  deviceId: "device",
+};
+
 test("an uncertain scheduled submission cannot start again under a different account", async () => {
   const f = await fixture();
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
@@ -393,16 +416,11 @@ test("an uncertain scheduled submission cannot start again under a different acc
     return submit(input);
   };
   f.loseResponse();
-  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("no confirmed request");
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
   const signedOut = f.ctx.account.status;
   f.ctx.account.status = async () => ({
     ...(await signedOut()),
-    login: {
-      accountId: "another-account",
-      managerOrigin: "https://account.example",
-      relayOrigin: "",
-      deviceId: "device",
-    },
+    login: alternateLogin,
   });
   f.ctx.sessions.submissions.submit = async () => {
     throw new Error("A second session must not start");
@@ -411,6 +429,29 @@ test("an uncertain scheduled submission cannot start again under a different acc
   f.ctx.account.status = signedOut;
   f.ctx.sessions.submissions.get = get;
   expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "succeeded", requestId: "r1" });
+  expect(f.inputs).toHaveLength(1);
+});
+
+test("an account change inside the host call cannot cause a second scheduled session", async () => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  const signedOut = f.ctx.account.status;
+  const submit = f.ctx.sessions.submissions.submit;
+  let submissions = 0;
+  f.ctx.sessions.submissions.get = async () => null;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    if (++submissions === 1) {
+      f.ctx.account.status = async () => ({ ...(await signedOut()), login: alternateLogin });
+      await submit(input);
+      throw new Error("Submission response lost");
+    }
+    return submit({ ...input, key: `another-account:${input.key}` });
+  };
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow();
+  f.ctx.account.status = signedOut;
+  await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("could not confirm");
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
+  expect(submissions).toBe(1);
   expect(f.inputs).toHaveLength(1);
 });
 
