@@ -1,4 +1,3 @@
-import type { AssetReference } from "pstdio-api-contracts";
 import type { StorageOwner } from "pstdio-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import type { watchAssetCollectionRevision } from "./asset-collection-revision";
@@ -17,16 +16,14 @@ export interface AssetProof {
   cutoff: string;
   candidates: Set<string>;
   examined: number;
-  retiredTransfers: { operation_id: string; expected: AssetReference }[];
   nextVersion?: string;
   recordsAfter: string;
   pendingAfter: string;
   transfersAfter: string;
-  sessionsAfter?: { createdAt: string; id: string };
   recoveryPoints?: { hours: number; sha256: string; bytes: number }[];
   recovery?: { settled: boolean; error?: unknown };
   recoveryBlocked?: boolean;
-  stage: "records" | "pending" | "transfers" | "sessions" | "recovery";
+  stage: "records" | "pending" | "transfers" | "recovery";
   touchedAt: number;
   expiration?: ReturnType<typeof setTimeout>;
   advancing?: boolean;

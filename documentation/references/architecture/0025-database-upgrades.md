@@ -75,6 +75,12 @@ original rows move to `<database>-migration-exports/workspace-sessions.jsonl`. T
 stays until explicitly removed. An interrupted conversion resumes from the durable
 input. The original session fields and timestamps remain unchanged.
 
+### Prerelease session instructions
+
+The December 13 nightly included migration `0003`. Migration `0004` retires its host-generated instruction bindings. The upgrade exports affected queue entries to `<database>-migration-exports/session-instruction-queue.jsonl` before removing them from dispatch. The private export keeps the exact prompt, attachment references and settings until explicitly removed. Check the conversation and receipt before resubmitting any work, as a claimed request might already have run. Requests waiting only for output reconciliation keep their dispatch guards.
+
+The host removes materialized copies from its own session cache after commit. Shared asset versions go through ordinary asset collection. If the host cannot safely remove an old cache or deletion receipt, it leaves the file in place and logs a warning.
+
 ### Stable board ownership
 
 Saved board views belong to `(project_id, extension_id, board_id)`, independent

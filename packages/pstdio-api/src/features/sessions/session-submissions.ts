@@ -34,6 +34,7 @@ const inputSchema = z
               params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
             })
             .strict(),
+          // Preserve the fingerprint of an admitted prerelease request during recovery.
           instructions: z
             .string()
             .min(1)
@@ -165,6 +166,10 @@ export const createSessionSubmissionsApi = (
           .digest("hex");
         const saved = await read(() => deps.sessionQueueEntriesService.getSubmission(owner));
         if (saved) return reuse(saved, fingerprint);
+        if (input.target.kind === "new" && "instructions" in input.target && input.target.instructions !== undefined)
+          throw new SessionCreateRefused(
+            "Place AGENTS.md in an extension-owned workspace and submit its workspace ID.",
+          );
         const submission = { ...owner, fingerprint, precondition, preconditions };
         const target = input.target;
         if (target.kind === "new") {
@@ -185,13 +190,7 @@ export const createSessionSubmissionsApi = (
               attachments: input.attachments,
               source: { type: "user" },
             },
-            {
-              kind: "extension",
-              signal: scope.signal,
-              submission,
-              instructions: target.instructions,
-              workbenchOrigin: () => scope.workbenchOrigin,
-            },
+            { kind: "extension", signal: scope.signal, submission, workbenchOrigin: () => scope.workbenchOrigin },
           );
         } else {
           const session = await read(() => access.requireProjectSession(target.sessionId));

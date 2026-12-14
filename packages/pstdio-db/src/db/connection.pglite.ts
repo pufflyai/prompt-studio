@@ -55,6 +55,7 @@ import { prepareReleasedSaveReceipts } from "./released-save-receipts";
 import { prepareResourceLinkOwnerUpgrade } from "./resource-link-owner-upgrade";
 import { prepareCanonicalNumberUpgrade } from "./resource-numbers-upgrade";
 import { prepareResourcePrefixUpgrade } from "./resource-prefix-upgrade";
+import { prepareInstructionRetirement } from "./retire-session-instructions";
 import { createStorageCleanup } from "./retired-storage-cleanup";
 import * as schema from "./schemas.pg";
 import { prepareSessionWorkspaceUpgrade } from "./session-workspace-upgrade";
@@ -181,8 +182,8 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
     // The node folder belongs to this database, so another database can never clean it up.
     const indexNodes = dbPath === ":memory:" ? createMemoryIndexNodeFiles() : createIndexNodeFiles(nodesPath);
     attachIndexNodeFiles(db, indexNodes);
-    const finishLocal = () =>
-      finishLocalUpgrade(db, openedPglite, options?.storageRoot ?? path.join(path.dirname(dbPath), "storage"));
+    const storageRoot = options?.storageRoot ?? path.join(path.dirname(dbPath), "storage");
+    const finishLocal = () => finishLocalUpgrade(db, openedPglite, storageRoot);
     let migrated = false;
     let current = false;
     let finishArtifactProjectionUpgrade: (() => Promise<void>) | undefined;
@@ -237,6 +238,7 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
       const finishBoardOwnersUpgrade = await prepareBoardOwnersUpgrade(db, dbPath);
       const finishBoardDefaultsUpgrade = await prepareBoardDefaultsUpgrade(db, dbPath);
       const finishAutomationOwnersUpgrade = await prepareAutomationOwnersUpgrade(db, dbPath);
+      const retireInstructions = await prepareInstructionRetirement(db, dbPath, storageRoot);
       const finishSessionWorkspaceUpgrade = await prepareSessionWorkspaceUpgrade(db, dbPath);
       await migratePglite(openedPglite, migrationsFolder, async (tx) => {
         if (reimport) await importBatchOwners(tx);
@@ -244,6 +246,7 @@ export const openLockedDatabase = async (dbPath: string, releaseLock: () => void
         // Every supported source crossing the 0.49 schema can have tools built against an older API.
         await captureToolUpgradeSources(tx);
       });
+      await retireInstructions?.();
       await finishProjectExtensionsUpgrade?.();
       await finishLogOwnerUpgrade?.();
       await finishHistoryOwnerUpgrade?.();
