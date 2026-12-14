@@ -75,6 +75,22 @@ describe("saved environment credentials", () => {
     expect(stored.size).toBe(0);
   });
 
+  test("switching the enabled source during a credential read invalidates the lease", async () => {
+    const { permissions, sources, source } = setup();
+    const { sourceIdentity } = await permissions.read("project-1", "acme.agent");
+    await permissions.grant("project-1", "acme.agent", {
+      names: ["GH_TOKEN"],
+      credentials: { GH_TOKEN: "saved" },
+      sourceIdentity,
+    });
+    const lease = await permissions.authorize("project-1", source("hash-1"), ["GH_TOKEN"]);
+    const pending = lease.readCredentials();
+    sources.set("project-1", source("hash-2"));
+    await expect(pending).rejects.toMatchObject({ code: "process_environment_source_changed" });
+    expect(() => startLease(lease, async () => {})).toThrow();
+    lease.release();
+  });
+
   test("rejected secret writes leave no new credential in the store", async () => {
     const { path, stored, permissions } = setup();
     const { sourceIdentity } = await permissions.read("project-1", "acme.agent");

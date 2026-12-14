@@ -39,6 +39,20 @@ export const processEnvironmentSourceIdentity = (source: ProcessEnvironmentSourc
     .update(JSON.stringify([source.source_path, source.source_hash]))
     .digest("hex");
 
+function checkSource(
+  current: ProcessEnvironmentSource | undefined,
+  identity: string,
+  extensionId: string,
+  invalidate?: () => void,
+) {
+  if (current && processEnvironmentSourceIdentity(current) === identity) return;
+  invalidate?.();
+  throw new ProcessEnvironmentPermissionError(
+    "process_environment_source_changed",
+    `The ${extensionId} invocation no longer belongs to the enabled source in this project.`,
+  );
+}
+
 const requestedNames = (source: ProcessEnvironmentSource) => {
   const declared = (source.manifest_json as { pstdio?: { processEnvironment?: unknown } } | null)?.pstdio
     ?.processEnvironment;
@@ -328,15 +342,24 @@ export const createProcessEnvironmentPermissions = (input: {
         active.delete(lease);
         if (active.size === 0 && leases.get(key) === active) leases.delete(key);
       };
+      const ensureActive = () => {
+        if (lease.revoked !== undefined) throw lease.revoked;
+        if (retiring.has(key) || !active.has(lease) || lease.stop)
+          throw new ProcessEnvironmentPermissionError(
+            "process_environment_not_granted",
+            `Environment access for ${extensionId} is no longer available for this child.`,
+          );
+      };
       return {
-        readCredentials: () => credentials.read(grant!, namesToAuthorize),
+        async readCredentials() {
+          const values = await credentials.read(grant!, namesToAuthorize);
+          // A Keychain prompt can outlive the enabled extension source.
+          checkSource(await input.findSource(projectId, extensionId, true), identity, extensionId, release);
+          ensureActive();
+          return values;
+        },
         start<T>(spawn: () => { value: T; stop: StopChild }): T {
-          if (lease.revoked !== undefined) throw lease.revoked;
-          if (retiring.has(key) || !active.has(lease) || lease.stop)
-            throw new ProcessEnvironmentPermissionError(
-              "process_environment_not_granted",
-              `Environment access for ${extensionId} is no longer available for this child.`,
-            );
+          ensureActive();
           const { value, stop } = spawn();
           lease.stop = stop;
           return value;
@@ -355,11 +378,7 @@ export const createProcessEnvironmentPermissions = (input: {
       const map = await grants();
       const current = await input.findSource(projectId, extensionId, true);
       const identity = processEnvironmentSourceIdentity(source);
-      if (!current || processEnvironmentSourceIdentity(current) !== identity)
-        throw new ProcessEnvironmentPermissionError(
-          "process_environment_source_changed",
-          `The ${extensionId} invocation no longer belongs to the enabled source in this project.`,
-        );
+      checkSource(current, identity, extensionId);
       const grant = map.get(key);
       if (!grant || grant.sourceIdentity !== identity || retiring.has(key)) return [];
       const requested = requestedNames(source);

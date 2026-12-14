@@ -121,10 +121,13 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     workbench,
     ownerKey: rendererReadKey(placement),
     queryEvents: contribution.queryEvents,
-    load: (signal) => contribution.executeQuery(resource, signal, pageParams, supportsCredentials, locale),
+    load: async (signal) => ({
+      ...(await contribution.executeQuery(resource, signal, pageParams, supportsCredentials, locale)),
+      displayLocale: locale,
+    }),
     subscribe: contribution.subscribe,
   });
-  const lastLocale = useRef(locale);
+  const lastLocale = useRef(read.acceptedValue ? read.acceptedValue.displayLocale : locale);
   useEffect(() => {
     if (lastLocale.current === locale) return;
     lastLocale.current = locale;

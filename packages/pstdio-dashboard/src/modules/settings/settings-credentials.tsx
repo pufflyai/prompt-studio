@@ -53,7 +53,7 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
     onDraft(inputs.length ? { save: () => save(inputs) } : undefined);
   };
   const reconcile = useEffectEvent(updateDraft);
-  const scope = JSON.stringify([identity, names]);
+  const scope = JSON.stringify([identity, names, isRefetchError]);
   // Keep the remaining inputs when a refresh removes a field from the same source.
   // biome-ignore lint/correctness/useExhaustiveDependencies: scope is the effective set of mounted inputs.
   useLayoutEffect(() => {
