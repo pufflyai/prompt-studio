@@ -352,7 +352,7 @@
     },
     "extensions/pst-agents": {
       "name": "agents",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@chakra-ui/react": "^3.21.0",
         "@emotion/react": "^11.0.0",
@@ -372,7 +372,7 @@
     },
     "extensions/pst-channels": {
       "name": "channels",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@chat-adapter/slack": "4.47.0",
         "@pstdio/sdk": "0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216",
