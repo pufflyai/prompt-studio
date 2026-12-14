@@ -41,12 +41,14 @@ test("project commands and selected templates come from the requested revision",
 
 import { makeCommandContext } from "@pstdio/sdk/testing";
 import { runDeps } from "./context";
-import { workspaceProjectKey } from "./environments";
+import { activeRun, workspaceProjectKey } from "./environments";
 import { createRunStorage } from "./run-storage-fixture";
 import { cancelRun, checkRun, startRun } from "./runs";
+import { recoverWorkspaceCreations } from "./workspace-creation";
 
-for (const kind of ["tests", "preview"] as const)
-  test(`signed in ${kind} tracks a normal workspace from upload to collection`, async () => {
+for (const scenario of ["tests", "preview", "interrupted"] as const)
+  test(`signed-in workspace lifecycle: ${scenario}`, async () => {
+    const kind = scenario === "interrupted" ? "tests" : scenario;
     const root = await mkdtemp(join(tmpdir(), "project-run-"));
     const ctx = makeCommandContext({ storage: createRunStorage(), projectId: "my-project", params: {} });
     const id = crypto.randomUUID();
@@ -77,6 +79,21 @@ for (const kind of ["tests", "preview"] as const)
           template: { name: template.name, version: template.version },
         });
       } else if (input.path === `/v1/workspaces/${id}/cancel`) state = "canceled";
+      else if (input.path.startsWith("/v1/workspaces?"))
+        return {
+          status: 200,
+          body: {
+            items: [
+              {
+                id,
+                state,
+                external_id: `${purpose}-${runId}`,
+                metadata: { purpose, [workspaceProjectKey]: "my-project" },
+              },
+            ],
+            next_cursor: null,
+          },
+        };
       else expect(input.path).toBe(`/v1/workspaces/${id}`);
       return {
         status: 200,
@@ -108,6 +125,18 @@ for (const kind of ["tests", "preview"] as const)
             : JSON.stringify({ runId: valid ? runId : "other", exitCode: 0, timedOut: false, durationMs: 150 }),
         );
       deps.saveLog = async () => "/local/check.log";
+      if (scenario === "interrupted") {
+        const set = deps.store.set.bind(deps.store);
+        deps.store.set = async (key, value) => {
+          if (key.startsWith("run:")) throw new Error("storage interrupted");
+          return set(key, value);
+        };
+        await expect(startRun(deps, { kind, root, ref: "HEAD" })).rejects.toThrow("storage interrupted");
+        expect(await recoverWorkspaceCreations(ctx)).toBe(true);
+        expect(state).toBe("canceled");
+        expect(await activeRun(deps.store, id)).toBeFalsy();
+        return;
+      }
       const { record } = await startRun(deps, { kind, root, ref: "HEAD" });
       expect(await checkRun(deps, record)).toBeNull();
       if (kind === "preview") {

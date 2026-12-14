@@ -10,6 +10,7 @@ import { persistResult } from "./result-persistence";
 import { runDeadline, runTimeoutSeconds } from "./run-deadline";
 import { collectLog, timeoutSummary } from "./run-result";
 import type { RunCollectionDeps, RunDeps, RunRecord, RunSummary } from "./runs";
+import { activateEnvironment } from "./setup-claims";
 import { withSourceArchive } from "./source";
 import type { RunStorage } from "./storage";
 import { createTrackedEnvironment } from "./workspace-creation";
@@ -127,7 +128,9 @@ export async function startProjectJob(
           purpose: kind === "tests" ? "remote-testing" : "pstdio-preview",
           job: { command, timeoutSeconds, revision: source.revision, sha256: source.sha256 },
           async adopt(environment) {
-            if (!(await claimEnvironment(deps.store, environment.id, runId)))
+            if (
+              !(await claimEnvironment(deps.store, environment.id, runId, { until: Date.now() + 120000, stop: true }))
+            )
               throw new Error("Workspace already claimed.");
             const record: RunRecord = {
               projectId: deps.projectId,
@@ -144,6 +147,7 @@ export async function startProjectJob(
               ...(input.sessionId ? { sessionId: input.sessionId } : {}),
             };
             await deps.store.set(`run:${runId}`, record);
+            await activateEnvironment(deps.store, environment.id, runId);
           },
         },
         signal,

@@ -1,5 +1,5 @@
 import type { ConversationMessage, LogChunk } from "@pstdio/pocketcoder-sdk";
-import { deployedItems, getDeployed, type WorkspaceAccess } from "./deployed-controller";
+import { deployedItems, getDeployed, usesCloudAccount, type WorkspaceAccess } from "./deployed-controller";
 import { createLogTail } from "./log-tail";
 import { machinePath } from "./machines";
 
@@ -25,7 +25,12 @@ function createTestOutput() {
   };
 }
 
-export async function readTestOutput(connections: WorkspaceAccess, machineId: string) {
+export async function readTestOutput(connections: WorkspaceAccess, machineId: string, logs?: Promise<string>) {
+  if (usesCloudAccount(connections)) {
+    const machine = await getDeployed<{ metadata?: Record<string, string> }>(connections, machinePath(machineId));
+    if (["remote-testing", "pstdio-preview"].includes(machine.metadata?.purpose ?? ""))
+      return logs ?? readWorkspaceLogs(connections, machineId);
+  }
   const path = `${machinePath(machineId)}/conversation`;
   const { turns } = await getDeployed<{ turns: { messages: Message[] }[] }>(connections, `${path}/open`);
   const output = createTestOutput();
