@@ -87,11 +87,14 @@ function requireWakeHost(ctx: CommandContext) {
 async function enqueueWake(ctx: CommandContext, wakeId: string, at: string, attempt: number) {
   const reserved = await reserveWakeAttempt(ctx.storage, wakeId, attempt);
   const knownJob = reserved.job?.attempt === attempt ? reserved.job : undefined;
-  const job = knownJob
-    ? await ctx.automation.get(knownJob.id)
-    : await ctx.automation.enqueue(wakeAutomationInput(wakeId, at, attempt));
-  if (!job) throw new Error("The host no longer has this attempt. Use wakes retry to try again.");
-  if (!knownJob) await rememberWakeAttempt(ctx.storage, wakeId, job.id, attempt);
+  const existing = knownJob && (await ctx.automation.get(knownJob.id));
+  if (knownJob && !existing) throw new Error("The host no longer has this attempt. Use wakes retry to try again.");
+  // Reusing the enqueue key lets the host re-arm an existing queued job after a failed claim.
+  const job =
+    existing && existing.status !== "queued"
+      ? existing
+      : await ctx.automation.enqueue(wakeAutomationInput(wakeId, at, attempt));
+  if (job.id !== knownJob?.id) await rememberWakeAttempt(ctx.storage, wakeId, job.id, attempt);
   const { wake } = await readScheduledWake(ctx.storage, wakeId);
   if (!wake || wake.cancelled || (await readWakeOwner(ctx.storage, wake)).deleted) {
     throw new Error("This wake was cancelled before scheduling finished.");

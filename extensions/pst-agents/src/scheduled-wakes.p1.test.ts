@@ -227,6 +227,23 @@ test("retry reuses an unconfirmed host job that is still queued after 30 days", 
   }
 });
 
+test("retry re-arms a known queued host job without creating a second job", async () => {
+  const f = await fixture();
+  const wake = await scheduleWake.run(f.ctx, f.task);
+  const enqueue = f.ctx.automation.enqueue;
+  const keys: string[] = [];
+  f.ctx.automation.enqueue = async (input) => {
+    keys.push(input.key);
+    return enqueue(input);
+  };
+  expect(await retryScheduledWake.run(f.ctx, { wakeId: wake.wakeId })).toMatchObject({
+    id: wake.id,
+    status: "queued",
+  });
+  expect(keys).toEqual([`${wake.wakeId}:1`]);
+  expect(f.enqueued).toHaveLength(1);
+});
+
 test("a failed retry keeps the previous automation visible and a later retry recovers", async () => {
   const f = await fixture();
   const first = await scheduleWake.run(f.ctx, f.task);
