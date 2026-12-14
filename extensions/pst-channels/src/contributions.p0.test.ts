@@ -3,7 +3,7 @@ import { l10n, workbenchSlots } from "@pstdio/sdk/extensions";
 import extension from "../extension";
 import { resolveParams } from "./commands";
 
-test("Channels exposes all six tools in Project Settings without a project navigation entry", () => {
+test("Channels exposes all six tools in the project settings slot without a project navigation entry", () => {
   const section = extension.settingsSections?.find((item) => item.id === "channels");
   expect(section).toBeDefined();
   const panels = extension.settingsPanels?.filter((item) => item.section?.id === section?.id);

@@ -256,7 +256,6 @@ export const registerWorkbenchExtensionContributions = (sourceInput: RegisterWor
     disposables.push(registerWorkbenchExtensionFileRenderers(input));
     disposables.push(registerWorkbenchExtensionControlsRenderers(context, input.metadata.controlsRenderers ?? []));
     disposables.push(...registerWebviewPanels(input, sourceInput.metadata));
-    disposables.push(...registerSettings(input));
     // Status-backed renderers query their provider while they register. Providers
     // must exist first so the renderer's live option source can load immediately.
     disposables.push(
@@ -269,6 +268,8 @@ export const registerWorkbenchExtensionContributions = (sourceInput: RegisterWor
         input.dataTableAdapter,
       ),
     );
+    // Settings validates each panel's view immediately, including native tables.
+    disposables.push(...registerSettings(input));
     disposables.push(...registerViewMenus(input));
     disposables.push(
       registerWorkbenchExtensionCommandPaletteResources(context, input.metadata.commandPaletteResources ?? []),

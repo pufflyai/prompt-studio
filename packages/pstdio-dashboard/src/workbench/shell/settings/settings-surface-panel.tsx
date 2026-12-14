@@ -9,6 +9,7 @@ import {
   type PreferenceScope,
   type SettingsRegistry,
   type WorkbenchPanelRenderInput,
+  type WorkbenchViewBody,
 } from "../../model";
 import { getSettingsPanels } from "../../model/registries/settings/settings-registry";
 import { WorkbenchPreferencesForm } from "../../renderers/settings/preferences-form";
@@ -150,6 +151,12 @@ const SettingsSurfaceContent = (props: SettingsSurfacePanelProps) => {
   );
 };
 
+export const settingsContentLayout = (body?: WorkbenchViewBody) => {
+  // The table owns scrolling and positions its toolbar and rows inside the viewport.
+  if (body?.kind === "dataTable") return "fill";
+  return body?.kind === "react" || body?.kind === "webview" ? body.layout : undefined;
+};
+
 export const SettingsSurfacePanel = (props: SettingsSurfacePanelProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { input, settings } = props;
@@ -159,7 +166,6 @@ export const SettingsSurfacePanel = (props: SettingsSurfacePanelProps) => {
   const view = useWorkbenchStore(input.workbench.views.store, (value) =>
     panel && panel.kind !== "schema" ? value.views[panel.viewId] : undefined,
   );
-  const contentLayout = view?.body.kind === "react" || view?.body.kind === "webview" ? view.body.layout : undefined;
   const guard = settingsLeaveGuard(input.workbench);
   const draft = useSyncExternalStore(guard.subscribe, guard.getActions);
   const changes = draft
@@ -183,7 +189,7 @@ export const SettingsSurfacePanel = (props: SettingsSurfacePanelProps) => {
           description={
             <Box ref={setDescription} color="fg.muted" textStyle="paragraph/S/regular" _empty={{ display: "none" }} />
           }
-          contentLayout={contentLayout}
+          contentLayout={settingsContentLayout(view?.body)}
         >
           <SettingsSurfaceContent {...props} />
         </SettingsPage>

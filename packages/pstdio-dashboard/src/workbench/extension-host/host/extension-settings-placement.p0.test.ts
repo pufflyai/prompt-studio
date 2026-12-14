@@ -48,6 +48,29 @@ const metadataForSlot = (slot: { id: string }): WorkbenchExtensionMetadata => {
   };
 };
 
+test("project settings can open a native table and release it with its extension", () => {
+  const workbench = createWorkbench();
+  const metadata = metadataForSlot(workbenchSlots.projectSettings);
+  const view = metadata.views[0]!;
+  view.body = {
+    kind: "dataTable",
+    columns: [{ id: "name", label: "Name" }],
+    queryHandlerId: `${view.id}.dataTable.query`,
+  };
+  const registration = registerWorkbenchExtensionContributions({
+    metadata,
+    workbench,
+    projectId: "project-1",
+    executeCommand: () => ({ rows: [] }),
+  });
+  const panelId = metadata.settingsPanels[0]!.id;
+  expect(workbench.settings.getPanel(panelId)).toMatchObject({ scope: "project", viewId: view.id });
+  expect(getWorkbenchRenderers(workbench).getDataTableRenderer(view.id)).toBeDefined();
+  registration.dispose();
+  expect(workbench.settings.getPanel(panelId)).toBeUndefined();
+  expect(getWorkbenchRenderers(workbench).getDataTableRenderer(view.id)).toBeUndefined();
+});
+
 test("extension detail settings stay out of project settings navigation", () => {
   const workbench = createWorkbench();
   const metadata = metadataForSlot(workbenchSlots.extensionSettings);
