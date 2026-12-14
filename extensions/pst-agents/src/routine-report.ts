@@ -47,6 +47,7 @@ export async function notifyChannel(
   const message = routineReport(answer)?.channel;
   if (!message) return;
   if (!worker) return "defer";
+  if (!ctx.invocation.authority) return "channel_unavailable";
   const result = await ctx.commands.execute(notify, {
     params: { routineId: occurrence.routineId, occurrenceId: occurrence.id, message },
   });

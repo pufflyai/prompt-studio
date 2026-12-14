@@ -222,12 +222,6 @@ async function settleOccurrence(
   const success = run.requestStatus === "completed" && run.exitCause === "completed";
   const current = await loadRoutine(ctx, saved.occurrence.routineId);
   const edits: StorageGroup["edits"] = [];
-  if (success && saved.occurrence.checkpointCandidate !== undefined)
-    edits.push({
-      recordId: current.record.recordId,
-      expectedRevision: current.record.revision,
-      set: { "/successfulCheckpoint": saved.occurrence.checkpointCandidate },
-    });
   let status: Occurrence["status"] = "failed";
   if (success) status = "completed";
   else if (run.requestStatus === "cancelled") status = "cancelled";
@@ -246,12 +240,18 @@ async function settleOccurrence(
     if (notification === "retry") {
       const attempts = saved.occurrence.notificationAttempts ?? 0;
       if (attempts < 3) {
-        await updateOccurrence(ctx, saved, { notificationAttempts: attempts + 1 });
+        await updateOccurrence(ctx, saved, { notificationAttempts: attempts + 1 }, edits);
         return;
       }
       reason = "channel_unavailable";
     } else if (notification) reason = notification;
   }
+  if (success && saved.occurrence.checkpointCandidate !== undefined)
+    edits.push({
+      recordId: current.record.recordId,
+      expectedRevision: current.record.revision,
+      set: { "/successfulCheckpoint": saved.occurrence.checkpointCandidate },
+    });
   await updateOccurrence(ctx, saved, { status, reason }, edits);
 }
 
@@ -262,7 +262,10 @@ const dispatchWorkers = new Set([
 
 export async function reconcileRoutine(ctx: CommandContext, id: string, dispatch = false) {
   const subject = ctx.invocation.authority?.subject;
-  const worker = dispatch && subject?.kind === "automation" && dispatchWorkers.has(subject.commandRef);
+  // A legacy scheduler can settle a run but cannot authorize a channel send.
+  const worker =
+    dispatch &&
+    (subject ? subject.kind === "automation" && dispatchWorkers.has(subject.commandRef) : ctx.source === "automation");
   let current = await loadRoutine(ctx, id);
   if (!current.routine.activeOccurrenceId) return current.routine;
   let saved = await loadOccurrence(ctx, current.routine.activeOccurrenceId);

@@ -456,8 +456,13 @@ test("Activity consults saved history when the conversation snapshot predates th
   expect(items[0]?.answer?.text).toBe("All done");
 });
 
-test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the model's %s choice", async (choice) => {
-  const messages = { short: "Please choose a release window.", multibyte: "朝".repeat(1500) };
+test.each([
+  "short",
+  "multibyte",
+  "quiet",
+  "legacy",
+])("Activity and delivery respect the model's %s choice", async (choice) => {
+  const messages = { legacy: "Choose a time.", short: "Please choose a release window.", multibyte: "朝".repeat(1500) };
   const channel = messages[choice as keyof typeof messages] ?? null;
   const { ctx, agent, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex, routineIndex]);
@@ -572,7 +577,24 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
     expect(await busy()).toBe(Boolean(channel));
   }
   expect(sent).toHaveLength(0);
+  if (choice === "legacy") {
+    const legacy = {
+      ...ctx,
+      source: "automation" as const,
+      invocation: { ...ctx.invocation, source: "automation" as const, authority: undefined },
+    };
+    expect((await reconcileRoutine(legacy, routine.id, true)).active).toBe(false);
+    expect(sent).toHaveLength(0);
+    expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
+    return;
+  }
   await reconcileRoutine(worker, routine.id, true);
+  if (choice === "multibyte") {
+    const read = ctx.sessions.getConversation;
+    ctx.sessions.getConversation = async () => ({ session, messages: [] });
+    expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
+    ctx.sessions.getConversation = read;
+  }
   expect((await reconcileRoutine(worker, routine.id, true)).active).toBe(false);
   expect(await busy()).toBe(false);
   ctx.sessions.getConversation = async () => ({ session, messages: [] });
