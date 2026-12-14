@@ -164,9 +164,12 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   const human = { ...ctx, invocation: { ...ctx.invocation, authority: owner } };
   expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: false });
   await expect(
-    commands.configureAlerts.run(automated, { destination: "daily", routineId: "routine" }),
+    commands.configureAlerts.run(automated, { destination: "daily", routineId: "routine", audience: "T123/C123" }),
   ).rejects.toThrow();
-  await commands.configureAlerts.run(human, { destination: "daily", routineId: "routine" });
+  await expect(
+    commands.configureAlerts.run(human, { destination: "daily", routineId: "routine", audience: "T123/C999" }),
+  ).rejects.toThrow();
+  await commands.configureAlerts.run(human, { destination: "daily", routineId: "routine", audience: "T123/C123" });
   await expect(commands.queueAlert.run(human, input)).rejects.toThrow();
   expect(await commands.queueAlert.run(automated, { ...input, routineId: "different" })).toMatchObject({
     queued: false,

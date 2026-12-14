@@ -27,6 +27,10 @@ const denied = () => channelError("access_denied", "This task cannot send Superv
 const routineId = params.text({ required: true, label: l10n("alerts.routine", "Supervisor routine ID") });
 export const alertParams = {
   routineId,
+  audience: params.text({
+    label: l10n("alerts.audience", "Slack workspace ID/channel ID"),
+    description: l10n("alerts.example", "Copy both IDs from Destinations, for example T123/C123."),
+  }),
   destination: params.text({
     label: l10n("alerts.destination", "Destination alias"),
     description: l10n("alerts.hint", "Allow one message per run until disabled. Leave blank to turn off alerts."),
@@ -39,7 +43,7 @@ export const configureAlerts = defineCommand({
   requiresOwnerConfirmation: true,
   cli: { path: ["alerts", "configure"] },
   params: alertParams,
-  async run(ctx, { routineId, destination }) {
+  async run(ctx, { routineId, destination, audience }) {
     const authority = requireTaskAuthority(ctx);
     ownerPrincipal(authority);
     const record = await routeRecord(ctx.storage);
@@ -52,6 +56,7 @@ export const configureAlerts = defineCommand({
       if (
         !routineId.trim() ||
         !target?.audienceRevision ||
+        audience?.trim() !== `${target.teamId}/${target.channelId}` ||
         !connection ||
         target.teamId !== connection.teamId ||
         connection.deviceId !== authority.deviceId ||

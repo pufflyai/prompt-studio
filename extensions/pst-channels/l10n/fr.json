@@ -19,6 +19,8 @@
   "settings.default": "Utilisez l’identifiant d’un canal Slack ou d’un message direct pour définir la destination par défaut.",
   "settings.enabled": "Activé",
   "alerts.routine": "Identifiant de la routine Supervisor",
+  "alerts.audience": "Identifiant de l’espace Slack/identifiant du canal",
+  "alerts.example": "Copiez les deux identifiants depuis les destinations, par exemple T123/C123.",
   "alerts.destination": "Alias de destination",
   "alerts.hint": "Autorisez un message par exécution jusqu’à la désactivation. Laissez vide pour désactiver les alertes.",
   "alerts.configure": "Configurer les alertes Supervisor",

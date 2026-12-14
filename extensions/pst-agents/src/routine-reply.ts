@@ -21,6 +21,7 @@ export function routineReport(answer: { text: string; truncated: boolean } | nul
   const fenced = /^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i.exec(text);
   try {
     const parsed: unknown = JSON.parse(fenced?.[1] ?? text);
+    if (!parsed || typeof parsed !== "object" || !Object.hasOwn(parsed, "channel")) return;
     const activity = reply.safeParse(parsed).data?.activity;
     if (activity) return { activity, channel: report.safeParse(parsed).data?.channel };
   } catch {
