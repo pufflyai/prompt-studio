@@ -1187,8 +1187,8 @@ jobs:
     needs: scope
     if: needs.scope.outputs.packaged_matrix != '[]'
     runs-on: ${{ matrix.suite == 'cli' && 'ubuntu-24.04' || 'ubuntu-latest' }}
-    # Browser and Vite need the same cold Playwright pull allowance as other functional jobs.
-    timeout-minutes: ${{ needs.scope.outputs.production == 'true' && matrix.suite != 'cli' && 60 || 18 }}
+    # Every browser and Vite profile needs time for a cold Playwright pull before functional tests.
+    timeout-minutes: ${{ matrix.suite != 'cli' && 60 || 18 }}
     strategy:
       fail-fast: false
       matrix:
