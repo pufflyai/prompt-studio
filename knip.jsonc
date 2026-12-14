@@ -370,7 +370,7 @@
       "ignoreDependencies": ["@openai/codex", "@anthropic-ai/claude-code", "@opencode/cli"]
     },
     // Webview entries are referenced by path through packageAsset(), so each extension lists its own.
-    "extensions/cloud-workspaces": {
+    "extensions/cloud-control": {
       "entry": [
         "package.json",
         "extension.ts",

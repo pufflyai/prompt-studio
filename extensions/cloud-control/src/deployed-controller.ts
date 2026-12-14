@@ -189,12 +189,12 @@ function legacyFailure(status: number, body: unknown, request: WorkspaceRequest)
     if (needsDeviceSignIn(error)) {
       return Object.assign(
         failure(
-          "Run pcd auth logout and pcd auth login with the same credential file, then replace the session token in Cloud Workspaces settings.",
+          "Run pcd auth logout and pcd auth login with the same credential file, then replace the session token in Cloud Control settings.",
         ),
         { sessionExpired: true },
       );
     }
-    return failure("Update the deployed controller credential in Cloud Workspaces settings.");
+    return failure("Update the deployed controller credential in Cloud Control settings.");
   }
   if (request.path.split("?", 1)[0] === "/v1/workspaces/activity" && rejectsWorkspaceActivity(status, error)) {
     return failure("This PocketCoder controller does not provide workspace activity.");
@@ -289,7 +289,7 @@ export async function deployedStatus(connections: WorkspaceAccess) {
       return { state: "Setup required", error: message };
     }
     if (message.includes("is not configured:")) {
-      return { state: "Setup required", error: "Set the deployed controller connection in Cloud Workspaces settings." };
+      return { state: "Setup required", error: "Set the deployed controller connection in Cloud Control settings." };
     }
     return { state: "Unavailable", error: message };
   }
