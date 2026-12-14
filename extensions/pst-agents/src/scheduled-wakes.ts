@@ -181,7 +181,11 @@ export const scheduleWake = defineCommand({
 });
 
 async function recoverWakeDispatch(ctx: CommandContext, wakeId: string) {
-  const run = await refreshWakeRun(ctx, (await loadRun(ctx.storage, wakeId))?.run);
+  const prior = (await loadRun(ctx.storage, wakeId))?.run;
+  const run = await refreshWakeRun(ctx, prior).catch((error: unknown) => {
+    if (prior?.requestId) return prior;
+    throw error;
+  });
   if (run?.status === "refused" || run?.status === "abandoned") {
     const reason = run.reason ?? "Supervisor did not accept the previous request.";
     throw new Error(`${reason} Schedule a new wake with a new key after resolving the issue.`);

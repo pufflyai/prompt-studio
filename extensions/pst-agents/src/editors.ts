@@ -26,7 +26,7 @@ import {
 import { type MemoryOperation, memoryLimit, readMemory } from "./memory";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, readIdentity, settingsSchema } from "./profiles";
-import { openRunSession, readRun, runKind } from "./runs";
+import { loadRun, loadTask, openRunSession, runKind } from "./runs";
 import { StaleRevision } from "./storage";
 
 function commandValue<T>(outcome: CommandOutcome<T>) {
@@ -224,8 +224,12 @@ const runView = defineView({
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
-      const run = await readRun(ctx.storage, resourceId(renderer));
+      const saved = await loadRun(ctx.storage, resourceId(renderer));
+      if (!saved) throw new Error("Run not found.");
+      const { run } = saved;
       await ownedAgent(ctx, run.agentId);
+      const task =
+        run.status === "uncertain" && run.triggerKind === "scheduled" ? await loadTask(ctx.storage, saved) : undefined;
       const retryable = Boolean(run.admissionKey && (run.triggerKind === "manual" || run.triggerKind === "scheduled"));
       const canAbandon = run.submissionStarted === false;
       const legacyDecision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;
@@ -244,6 +248,7 @@ const runView = defineView({
             name: "Session creation",
             value: run.reason ?? (run.status === "uncertain" ? uncertainMessage : run.status),
           },
+          ...(task ? [{ id: "saved-task", type: "readOnly" as const, name: "Saved task", value: task }] : []),
           ...(run.status === "uncertain" && (!run.admissionKey || retryable)
             ? [
                 {

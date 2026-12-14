@@ -2,6 +2,7 @@ import { expect, setSystemTime, test } from "bun:test";
 import type { AutomationRun, CommandContext } from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activitySubmit } from "./agent-ui";
+import { editorViews } from "./editors";
 import {
   agentIndex,
   channelApprovalIndex,
@@ -17,7 +18,7 @@ import { configureAgent, createAgent, loadAgent, profileGeneration } from "./pro
 import { deleteAgent } from "./retention";
 import { routineFixture } from "./routine.test-fixture";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
-import { readRun } from "./runs";
+import { readRun, runKind } from "./runs";
 import {
   cancelScheduledWake,
   dispatchScheduledWake,
@@ -320,6 +321,15 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   f.loseResponse();
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("no confirmed request");
   expect((await readRun(f.ctx.storage, wakeId)).status).toBe("uncertain");
+  const editor = editorViews.find(({ id }) => id === "run-reconciliation")?.body;
+  if (editor?.kind !== "controls") throw new Error("Task reconciliation view is missing");
+  const review = await editor.query(f.ctx, {
+    renderer: { rendererId: "run-reconciliation", resource: { type: runKind, id: wakeId } },
+  });
+  expect(review.params?.find(({ id }) => id === "saved-task")).toMatchObject({
+    type: "readOnly",
+    value: f.task.prompt,
+  });
 
   f.ctx.sessions.submissions.get = get;
   expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "succeeded", requestId: "r1" });
@@ -537,7 +547,7 @@ test("a wake belonging to a deleted Supervisor cannot start under its replacemen
   expect(f.inputs).toHaveLength(0);
 });
 
-test("listing keeps a saved request ID when its receipt cannot be refreshed", async () => {
+test("listing and retry keep a saved request ID when its receipt cannot be refreshed", async () => {
   const f = await fixture();
   const wake = await scheduleWake.run(f.ctx, f.task);
   await dispatch(f.ctx, wake.wakeId);
@@ -548,6 +558,10 @@ test("listing keeps a saved request ID when its receipt cannot be refreshed", as
   expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
     { wakeId: wake.wakeId, requestId: "r1", status: "succeeded" },
   ]);
+  expect(await retryScheduledWake.run(f.ctx, { wakeId: wake.wakeId })).toMatchObject({
+    requestId: "r1",
+    status: "succeeded",
+  });
 });
 
 test("Activity shows a scheduled reply and its accepted request survives loss of the host job", async () => {
