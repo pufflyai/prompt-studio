@@ -24,9 +24,9 @@ Open **Cloud Control** to see every connected workspace: the deployed controller
 
 ## Workspace Monitoring
 
-Open a workspace deployment and select **Monitoring**. Activity data requires a controller that exposes the workspace activity endpoint. The overview covers the last hour, 24 hours, or seven days. The monitoring panel shows running and peak counts, ready time, estimated cost, and the activity chart. The template bars show how many workspaces are running now for each template, across its versions. The machine list lives in the **Machines** tab.
+Open a workspace deployment and select **Monitoring**. The totals card shows distinct PSX extensions with an available stable release and personal accounts in Account Manager. These totals use the deployment’s read-only Relay monitoring connection. Accounts include disabled personal accounts and exclude team accounts. A missing metric appears as unavailable.
 
-**Active cluster nodes** counts all Kubernetes nodes with the Ready condition in the selected deployment’s cluster. The **Running nodes** chart plots those counts for the selected time range and leaves gaps where no readings are available. Both use the read-only Relay monitoring connection. The GKE support chart collects this metric automatically. For other deployments, the Prometheus backend must collect the kube-state-metrics `kube_node_status_condition` series with the environment label reported by the monitoring gateway. The count is unavailable when the connection or metric is missing.
+**Estimated monthly cost** projects the workspace cost observed over the selected hour, day, or week to 30 days. The cost chart shows observed estimates within the selected range. Cost data requires a controller that exposes workspace activity.
 
 Set **Default workspace hourly rate (USD)** in the extension settings to apply one rate across the controller. To enter different rates on controllers that report activity by template, use **Workspace hourly rates (USD)**. Enter a JSON object with template names and USD per ready hour, for example `{"app-preview": 0.22, "test-runner": 0.55}`. A rate applies to every version of that template and to retained activity. The estimate covers ready time. The dashboard labels unpriced usage and shows a partial subtotal when some rates are missing. Aggregate estimates with different template rates require activity by template.
 
@@ -34,7 +34,7 @@ Read the same data through the CLI:
 
 ```sh
 pst pstdio.cloud-control deployed monitoring-summary --range week
-pst pstdio.cloud-control deployed monitoring-active-nodes --range week
+pst pstdio.cloud-control deployed monitoring-counts
 pst pstdio.cloud-control deployed monitoring-workspaces --state failed
 pst pstdio.cloud-control deployed monitoring-workspace --machine-id <workspace-id>
 ```

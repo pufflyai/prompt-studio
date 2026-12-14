@@ -10,7 +10,7 @@ import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import { machineStateLabel, machineStates } from "./machine-status";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
-import { readActiveNodes } from "./relay/source";
+import { readActiveNodes, readDeploymentCounts } from "./relay/source";
 import type { WorkspaceActivity } from "./workspace-history";
 import { historyRanges } from "./workspace-history-range";
 import {
@@ -69,6 +69,16 @@ const summary = defineCommand({
     ]);
     const bounds = monitoringWindow(range, activity.points.at(-1)?.time);
     const { running, peak, points } = activity;
+    const cost = monitoringActivity(
+      activity,
+      parseRates(settings.monitoringHourlyUsd),
+      bounds,
+      range === "week" ? 7 : 6,
+      parseDefaultRate(settings.monitoringDefaultHourlyUsd),
+    );
+    const monthMs = 30 * 24 * 3_600_000;
+    const monthlyCostUsd =
+      cost.usage.costUsd === null ? null : (cost.usage.costUsd * monthMs) / (bounds.to - bounds.from);
     return {
       name: deployedName(settings, access),
       running,
@@ -76,13 +86,8 @@ const summary = defineCommand({
       points,
       runningByTemplate: runningByTemplate(activity),
       ...bounds,
-      ...monitoringActivity(
-        activity,
-        parseRates(settings.monitoringHourlyUsd),
-        bounds,
-        range === "week" ? 7 : 6,
-        parseDefaultRate(settings.monitoringDefaultHourlyUsd),
-      ),
+      ...cost,
+      monthlyCostUsd,
     };
   },
 });
@@ -94,6 +99,13 @@ function runningByTemplate(activity: WorkspaceActivity) {
     .filter(({ count }) => count > 0)
     .sort((left, right) => right.count - left.count || left.template.localeCompare(right.template));
 }
+
+const counts = defineCommand({
+  id: "deployed.monitoring-counts",
+  title: l10n("cloud-workspaces.monitoring-counts-command", "Read PSX and account totals"),
+  cli: true,
+  run: (ctx) => readDeploymentCounts(ctx),
+});
 
 const activeNodes = defineCommand({
   id: "deployed.monitoring-active-nodes",
@@ -188,6 +200,7 @@ const detail = defineCommand({
 
 export const monitoringCommands = {
   "deployed.monitoring-summary": summary,
+  "deployed.monitoring-counts": counts,
   "deployed.monitoring-active-nodes": activeNodes,
   "deployed.monitoring-workspaces": list,
   "deployed.monitoring-workspace": detail,

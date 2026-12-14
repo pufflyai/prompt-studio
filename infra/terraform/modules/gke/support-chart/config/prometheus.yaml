@@ -35,3 +35,18 @@ scrape_configs:
       - source_labels: [__name__, condition, status]
         regex: 'kube_node_status_condition;Ready;true'
         action: keep
+  - job_name: account-manager-counts
+    static_configs:
+      - targets: ["pstdio-cloud-manager-metrics:9464"]
+        labels:
+          environment: {{ .Values.monitoring.environment }}
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'pstdio_manager_user_accounts'
+        action: keep
+  - job_name: psx-catalog-count
+    metrics_path: /api/catalog/metrics
+    static_configs:
+      - targets: ["{{ .Values.applicationRelease }}-psx:8080"]
+        labels:
+          environment: {{ .Values.monitoring.environment }}

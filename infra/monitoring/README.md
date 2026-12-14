@@ -19,3 +19,5 @@ Keep credentials, private addresses, account identifiers and incident evidence o
 Set `MONITORING_DEPLOYMENT_ID` and `MONITORING_MANAGER_ORIGIN` when running `configure.ts`. Use the deployment ID you want operators to select and the exact Accounts API base including its path, such as `https://base.prompt.studio/accounts`. Rerun configuration and restart the query gateway to update an existing installation. This keeps its current reader and ingestion tokens.
 
 Verify that authenticated `GET /health` returns the configured `deployment.id` and `deployment.managerOrigin`. In Cloud Control, select the same Cloud deployment, add the reader connection, and set its monitoring deployment ID.
+
+Cloud Control reads the `pstdio_manager_user_accounts` and `pstdio_psx_available_extensions` gauges through the authenticated reader. Account Manager publishes only the aggregate on its private metrics listener. PSX publishes the count of distinct extensions in its public stable catalog at `/api/catalog/metrics`. The reference Alloy and GKE monitoring configurations scrape both sources. For other collectors, attach the same environment label as the monitoring gateway.

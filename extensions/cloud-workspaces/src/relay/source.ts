@@ -121,9 +121,39 @@ export const checkConnection = async (ctx: CommandContext) => {
     environment: body.environment,
   };
 };
-function nodeCount(sample: string | undefined) {
+function observedCount(sample: string | undefined) {
   const count = sample?.trim() ? Number(sample) : NaN;
   return Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
+const deploymentCountMetrics = {
+  extensions: "pstdio_psx_available_extensions",
+  accounts: "pstdio_manager_user_accounts",
+};
+
+export async function readDeploymentCounts(ctx: CommandContext) {
+  const unavailable = { extensions: null, accounts: null };
+  try {
+    const { backends, deployment, environment } = await checkConnection(ctx);
+    if (backends?.metrics === false) return unavailable;
+    const search = new URLSearchParams({
+      query: `{environment="${environment}",__name__=~"${Object.values(deploymentCountMetrics).join("|")}"}`,
+    });
+    const body = await request(ctx, `/prometheus/api/v1/query?${search}`, deployment);
+    await checkDeployment(ctx, deployment);
+    const { result } = resultSchema.parse(body).data;
+    const count = (metric: string) => {
+      const values = result.flatMap(({ metric: labels, value }) => {
+        const observed = observedCount(value?.[1]);
+        return labels.__name__ === metric && observed !== null ? [observed] : [];
+      });
+      return values.length ? Math.max(...values) : null;
+    };
+    return { extensions: count(deploymentCountMetrics.extensions), accounts: count(deploymentCountMetrics.accounts) };
+  } catch {
+    ctx.signal.throwIfAborted();
+    return unavailable;
+  }
 }
 
 const nodeHistorySteps = 120;
@@ -146,12 +176,12 @@ export async function readActiveNodes(ctx: CommandContext, window?: MonitoringWi
     await checkDeployment(ctx, deployment);
     const { result } = resultSchema.parse(body).data;
     const aggregate = result.length === 1 ? result[0] : undefined;
-    if (!domain || !step) return { activeNodes: nodeCount(aggregate?.value?.[1]) };
+    if (!domain || !step) return { activeNodes: observedCount(aggregate?.value?.[1]) };
 
     const observations = new Map(aggregate?.values);
     const points = Array.from({ length: nodeHistorySteps + 1 }, (_, index) => {
       const time = domain.start + index * step;
-      return { time, value: nodeCount(observations.get(time)) };
+      return { time, value: observedCount(observations.get(time)) };
     });
     return { activeNodes: points.at(-1)?.value ?? null, nodeHistory: { ...domain, points } };
   } catch {

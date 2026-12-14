@@ -126,3 +126,44 @@ test("active node count uses the selected deployment's Ready telemetry and disti
     activeNodes: null,
   });
 });
+
+test("deployment counts use the selected reader and distinguish an absent count from zero", async () => {
+  const ctx = makeCommandContext({ storage: createMemoryStorage(), projectId: "project", params: {} });
+  const deployment = { id: "production", managerOrigin: "https://cloud.example.test/accounts" };
+  ctx.workspaces.getDefault = async () => ({ id: "local", executionKind: "local", rootPath: "/project" });
+  ctx.account.deployment = async () => ({
+    deploymentOrigin: "https://cloud.example.test",
+    managerOrigin: deployment.managerOrigin,
+    activeManagerOrigin: null,
+  });
+  let monitoringDeployment = deployment.id;
+  ctx.settings.all = async () => ({ relayMonitoringDeployment: monitoringDeployment });
+  let samples = [
+    { metric: { __name__: "pstdio_manager_user_accounts" }, value: [1, "0"] },
+    { metric: { __name__: "pstdio_psx_available_extensions" }, value: [1, "12"] },
+  ];
+  ctx.connections.request = async <T>(_id: string, input: Parameters<ExtensionConnectionsApi["request"]>[1]) => {
+    if (input.path !== "/health") {
+      const url = new URL(input.path, "https://metrics.example.test");
+      expect(url.pathname).toBe("/prometheus/api/v1/query");
+      expect(url.searchParams.get("query")).toContain('environment="prod"');
+      expect(input.headers?.["x-pstdio-monitoring-deployment"]).toBe(deployment.id);
+    }
+    return {
+      status: 200,
+      headers: {
+        "x-pstdio-monitoring-deployment": deployment.id,
+        "x-pstdio-monitoring-manager-origin": deployment.managerOrigin,
+      },
+      body: (input.path === "/health"
+        ? { status: "ok", schemaVersion: 1, environment: "prod", deployment }
+        : { status: "success", data: { result: samples } }) as T,
+    };
+  };
+  const read = () => monitoringCommands["deployed.monitoring-counts"].run(ctx, {});
+  expect(await read()).toEqual({ extensions: 12, accounts: 0 });
+  samples = samples.slice(1);
+  expect(await read()).toEqual({ extensions: 12, accounts: null });
+  monitoringDeployment = "other";
+  expect(await read()).toEqual({ extensions: null, accounts: null });
+});
