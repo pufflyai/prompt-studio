@@ -1,5 +1,5 @@
 import { Box } from "@chakra-ui/react";
-import type { ChatAttachment, ChatDraft, ChatQueuedRequest } from "@pstdio/sdk/extensions";
+import type { ChatAttachment, ChatDraft, ChatQueuedRequest, ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import { type ChatLinkHandler, ChatPanel } from "@pstdio/ui/chat-ui";
 import { type ComponentProps, type ComponentType, useCallback, useState, useSyncExternalStore } from "react";
 import { workbenchText } from "@/workbench/model/shared/localization";
@@ -121,6 +121,16 @@ const useUnresolvedSubmission = (session: ChatSession) => {
   return useSyncExternalStore(subscribe, session.hasUnresolvedSubmission, session.hasUnresolvedSubmission);
 };
 
+const chatRunProps = (conversation: ChatRendererSnapshot, run: ChatSession["run"], stopping: boolean) => ({
+  streaming: conversation.streaming,
+  streamingStartedAt: conversation.streamingStartedAt,
+  turnIdle: conversation.turnIdle,
+  onInterrupt:
+    conversation.streaming && !conversation.readOnly && !stopping
+      ? () => void run({ type: "stop" }).catch(() => undefined)
+      : undefined,
+});
+
 type QueueDraftEdit = { values: ChatDraft["values"]; attachments: ChatAttachment[]; dirty?: boolean };
 
 const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean; unresolved: boolean }) => {
@@ -178,10 +188,6 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
     : undefined;
   const Host = props.Host ?? PassthroughChatHost;
   const approval = nativeChatApproval(conversation, run, session.reportError);
-  const interrupt =
-    conversation.streaming && !conversation.readOnly && !pendingActions.stop
-      ? () => void run({ type: "stop" }).catch(() => undefined)
-      : undefined;
   return (
     <Host
       session={session}
@@ -235,8 +241,7 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             chatInputDraft={session.draftText}
             canSubmitDraft={host.account?.blocked ? (text) => host.account?.isCommand(text) === true : undefined}
             onChatInputChange={(text) => session.changeDraft({ text })}
-            streaming={conversation.streaming}
-            streamingStartedAt={conversation.streamingStartedAt}
+            {...chatRunProps(conversation, run, Boolean(pendingActions.stop))}
             {...availability}
             readOnlyQueue={conversation.readOnly || conversation.queueReadOnly}
             agentQuestionSubmitDisabled={availability.agentQuestionSubmitDisabled || Boolean(pendingActions.approval)}
@@ -251,7 +256,6 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
               run,
               approval,
             })}
-            onInterrupt={interrupt}
             chatInputQuestionPrompt={approval?.prompt}
             chatInputCommands={
               availability.composerRequestsDisabled || unresolved

@@ -40,6 +40,9 @@ API 0.6.6 also adds the dashboard commands `workbenchCommands.readFeatureFlags` 
 `workbenchCommands.updateFeatureFlags`, plus `viewDataEvents.featureFlagsChanged`.
 Older hosts lack these commands. See [Contributions](0004-contribution-api.md).
 
+API 0.6.6 adds optional `turnIdle` to [native chat snapshots](0028-native-chat.md#snapshot-and-stream-handoff).
+The watch command receives `renderer.supportsTurnIdle` on hosts that accept this field.
+
 API 0.6.6 also lets a token-based HTTP connection declare a fixed endpoint with
 `baseUrl` and a custom credential header prefix with `auth.valuePrefix`. Use a
 published SDK containing these declarations and a host that supports API 0.6.6.
