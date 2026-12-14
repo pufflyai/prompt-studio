@@ -26,7 +26,7 @@ import {
 import { type MemoryOperation, memoryLimit, readMemory } from "./memory";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, readIdentity, settingsSchema } from "./profiles";
-import { loadRun, loadTask, openRunSession, runKind } from "./runs";
+import { type AgentRun, loadRun, loadTask, openRunSession, runKind } from "./runs";
 import { StaleRevision } from "./storage";
 
 function commandValue<T>(outcome: CommandOutcome<T>) {
@@ -218,6 +218,20 @@ const memoryView = defineView({
   },
 });
 
+function runReviewMessage(run: AgentRun, retryable: boolean, receiptUnavailable: boolean) {
+  if (run.reason) return run.reason;
+  if (run.status !== "uncertain") return run.status;
+  if (receiptUnavailable)
+    return "Prompt Studio could not check the session receipt. Review the saved task before retrying.";
+  if (run.triggerKind === "scheduled" && run.submissionStarted) {
+    return "Retry to check for a session receipt. If you have checked Sessions, you can stop tracking this wake.";
+  }
+  if (retryable) return "Retry the saved task to recover an accepted request or safely submit it again.";
+  return run.submissionStarted === false
+    ? "This wake was saved before it reached the session service."
+    : "Prompt Studio could not confirm submission. Link the matching session when it appears.";
+}
+
 const runView = defineView({
   id: "run-reconciliation",
   title: l10n("agents.runDetails", "Task details"),
@@ -232,18 +246,11 @@ const runView = defineView({
         run.triggerKind === "scheduled" && (run.status === "uncertain" || run.status === "refused")
           ? await loadTask(ctx.storage, saved)
           : undefined;
-      const retryable = Boolean(run.admissionKey && (run.triggerKind === "manual" || run.triggerKind === "scheduled"));
+      const scheduled = run.triggerKind === "scheduled";
+      const retryable = Boolean(run.admissionKey && (run.triggerKind === "manual" || scheduled));
       const canAbandon = run.submissionStarted === false;
       const legacyDecision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;
       const decision = retryable ? { value: "retry", label: "Retry the saved task" } : legacyDecision;
-      let uncertainMessage = canAbandon
-        ? "This wake was saved before it reached the session service."
-        : "Prompt Studio could not confirm submission. Link the matching session when it appears.";
-      if (retryable)
-        uncertainMessage =
-          renderer.resource?.metadata?.receiptUnavailable === true
-            ? "Prompt Studio could not check the session receipt. Review the saved task before retrying."
-            : "Retry the saved task to recover an accepted request or safely submit it again.";
       return {
         readOnly: run.status !== "uncertain" || Boolean(run.admissionKey && !retryable),
         params: [
@@ -251,7 +258,7 @@ const runView = defineView({
             id: "admission",
             type: "readOnly",
             name: "Session creation",
-            value: run.reason ?? (run.status === "uncertain" ? uncertainMessage : run.status),
+            value: runReviewMessage(run, retryable, renderer.resource?.metadata?.receiptUnavailable === true),
           },
           ...(task ? [{ id: "saved-task", type: "readOnly" as const, name: "Saved task", value: task }] : []),
           ...(run.status === "uncertain" && (!run.admissionKey || retryable)
@@ -260,7 +267,10 @@ const runView = defineView({
                   id: "decision",
                   type: "selection" as const,
                   name: "Resolution",
-                  options: [{ id: decision.value, name: decision.label }],
+                  options: [
+                    { id: decision.value, name: decision.label },
+                    ...(scheduled ? [{ id: "abandon", name: "Stop tracking this wake" }] : []),
+                  ],
                   defaultValue: decision.value,
                 },
               ]

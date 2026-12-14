@@ -2,6 +2,7 @@ import { expect, setSystemTime, test } from "bun:test";
 import type { AutomationRun, CommandContext } from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit } from "./agent-ui";
+import { runsReconcile } from "./commands";
 import { editorViews } from "./editors";
 import {
   agentIndex,
@@ -392,6 +393,9 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   });
 
   f.ctx.sessions.submissions.get = get;
+  await expect(runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).rejects.toThrow(
+    "A session was accepted",
+  );
   expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "succeeded", requestId: "r1" });
   expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ status: "submitted", requestId: "r1" });
   expect(f.inputs).toHaveLength(1);
@@ -452,6 +456,27 @@ test("an account change inside the host call cannot cause a second scheduled ses
   await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("could not confirm");
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
   expect(submissions).toBe(1);
+  expect(f.inputs).toHaveLength(1);
+});
+
+test("an unconfirmed submission can be dismissed after the host never received it", async () => {
+  const f = await fixture();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async () => {
+    throw new Error("Transport stopped before the host received the request");
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
+  expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ status: "uncertain", submissionStarted: true });
+  expect(f.inputs).toHaveLength(0);
+  expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({ status: "abandoned" });
+  f.ctx.sessions.submissions.submit = submit;
+  await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("Schedule a new wake with a new key");
+  expect(
+    await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "other-work", prompt: "Check progress." }),
+  ).toMatchObject({
+    status: "submitted",
+  });
   expect(f.inputs).toHaveLength(1);
 });
 
