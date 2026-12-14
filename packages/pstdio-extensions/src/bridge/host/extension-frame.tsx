@@ -239,7 +239,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
       initializedRef.current = false;
       remoteRef.current = null;
 
-      const connection = host.connect(iframe, hostApi);
+      const connection = host.connect(iframe, hostApi, lifetime.signal);
       // A sandboxed iframe without allow-same-origin posts messages with origin "null".
       // Leaving the iframe src attribute empty lets rimless validate the guest by
       // contentWindow identity while still loading the API-owned runtime document.
