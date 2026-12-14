@@ -7,15 +7,24 @@ inputs:
   upgrade-only:
     description: Fetch only the Codex and Claude Code packages used by the upgrade smoke.
     default: "false"
+outputs:
+  path:
+    description: Bun package cache available to the isolated harness profiles.
+    value: ${{ steps.cache.outputs.path }}
 runs:
   using: composite
   steps:
     - shell: bash
+      id: cache
       env:
         HARNESS_SOURCE_PATH: ${{ inputs.source-path }}
         UPGRADE_ONLY: ${{ inputs.upgrade-only }}
       run: |
         set -euo pipefail
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          # Keep the cache and temporary profiles on the same volume so Bun can hardlink packages.
+          export BUN_INSTALL_CACHE_DIR="$(bun -e 'console.log(require("node:path").join(require("node:os").tmpdir(), "harness-bun-cache"))')"
+        fi
         staging=$(mktemp -d)
         trap 'rm -rf -- "$staging"' EXIT
         harnesses=(harness-codex harness-claude-code)
@@ -27,3 +36,4 @@ runs:
           cp "$source/package.json" "$source/bun.lock" "$staging/$harness/"
           (cd "$staging/$harness" && bun install --frozen-lockfile --ignore-scripts --production)
         done
+        echo "path=$(bun pm cache)" >> "$GITHUB_OUTPUT"

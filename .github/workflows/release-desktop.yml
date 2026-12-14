@@ -161,6 +161,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Prepare locked harness package downloads
         if: matrix.fresh || runner.os == 'Windows'
+        id: harness-cache
         uses: ./.github/actions/cache-harness-packages
         with:
           source-path: __test-tmp__/app-build
@@ -172,6 +173,7 @@ jobs:
           BASELINE: ${{ inputs.baseline }}
           TARGET: ${{ matrix.target }}
           FRESH: ${{ matrix.fresh }}
+          E2E_BUN_CACHE_DIR: ${{ steps.harness-cache.outputs.path }}
         run: |
           set -euo pipefail
           tar -xzf "validation-app-$TARGET.tar.gz" -C clients/desktop
@@ -190,7 +192,7 @@ jobs:
           chmod +x "$candidate" "$baseline_dir/$asset"
           set -- "$candidate" "$baseline_dir/$asset"
           if [[ "$FRESH" != true ]]; then set -- "$@" --upgrade-only; fi
-          export E2E_BUN_CACHE_DIR="$(bun pm cache)"
+          export E2E_BUN_CACHE_DIR="${E2E_BUN_CACHE_DIR:-$(bun pm cache)}"
           unset GH_TOKEN
           bun run --cwd packages/e2e test:packaged:harnesses "$@"
       - name: Preserve the required quarantine report
@@ -447,6 +449,7 @@ jobs:
 
       - name: Prepare locked harness package downloads
         if: env.PSTDIO_PREBUILD_UPGRADE_TOOLS == '1' || runner.os == 'Windows'
+        id: harness-cache
         uses: ./__test-tmp__/native-installer/.github/actions/cache-harness-packages
         with:
           upgrade-only: ${{ runner.os == 'Windows' }}
@@ -458,6 +461,7 @@ jobs:
           BASELINE: ${{ inputs.harness_smoke_baseline }}
           TARGET: ${{ matrix.target }}
           FRESH_HARNESS_SMOKE: ${{ inputs.harness_smoke && env.PSTDIO_PREBUILD_UPGRADE_TOOLS == '1' }}
+          E2E_BUN_CACHE_DIR: ${{ steps.harness-cache.outputs.path }}
         run: |
           set -euo pipefail
           test -n "$BASELINE"
@@ -485,7 +489,7 @@ jobs:
           set -- "$candidate" "$baseline_dir/$asset"
           if [[ "$FRESH_HARNESS_SMOKE" != true ]]; then set -- "$@" --upgrade-only; fi
           # Borrow the job's downloaded packages. Each profile still installs its own pinned CLIs on demand.
-          export E2E_BUN_CACHE_DIR="$(bun pm cache)"
+          export E2E_BUN_CACHE_DIR="${E2E_BUN_CACHE_DIR:-$(bun pm cache)}"
           unset GH_TOKEN
           bun run --cwd __test-tmp__/native-installer/packages/e2e test:packaged:harnesses "$@"
 
