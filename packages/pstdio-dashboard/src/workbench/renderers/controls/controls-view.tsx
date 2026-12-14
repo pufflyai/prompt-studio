@@ -82,6 +82,15 @@ const showControlsFooter = (
   loaded: boolean,
 ) => loaded && !state.loading && !state.readOnly && Boolean(contribution.apply || contribution.reset);
 
+const canShowCredentials = (contribution: RegisteredControlsRendererContribution, host: boolean) =>
+  Boolean(
+    host &&
+      contribution.queryScope?.projectId &&
+      contribution.queryScope?.extensionId &&
+      contribution.apply &&
+      !contribution.updateValue,
+  );
+
 const isDirty = (changed: ControlsViewState["changed"], credentials: boolean) =>
   credentials || Object.keys(changed).length > 0;
 const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
@@ -97,11 +106,12 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const [state, setState] = useState<ControlsViewState>(initialState);
   const [pending, setPending] = useState(false);
   const changes = useRef(0);
+  const supportsCredentials = canShowCredentials(contribution, Boolean(settingsPage?.credentialFields));
   const query = {
     sourceId: contribution.id,
     queryScope: contribution.queryScope,
     dependency: { resourceKey: resourceKey(resource), resourceId: resource?.id },
-    queryKey: JSON.stringify([contribution.id, resourceKey(resource), pageParams]),
+    queryKey: JSON.stringify([contribution.id, resourceKey(resource), pageParams, supportsCredentials]),
   };
   const read = useRendererRead({
     ...query,
@@ -109,13 +119,13 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     workbench,
     ownerKey: rendererReadKey(placement),
     queryEvents: contribution.queryEvents,
-    load: (signal) => contribution.executeQuery(resource, signal, pageParams),
+    load: (signal) => contribution.executeQuery(resource, signal, pageParams, supportsCredentials),
     subscribe: contribution.subscribe,
   });
   const row = { id: resource?.id ?? "controls", resource };
   const mutations = useCollectionOperations(workbench, query, [row]);
   const accepted = read.acceptedValue;
-  const credentials = useSettingsCredentials(contribution, pending || state.readOnly, accepted?.credentialFields);
+  const credentials = useSettingsCredentials(contribution, pending, state.readOnly, accepted?.credentialFields);
   const rowId = row.id;
   const hasSettingsSave = Boolean(settingsPage && contribution.apply);
   const dirty = isDirty(state.changed, credentials.dirty);
@@ -219,6 +229,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       ? {
           dirty,
           saving: pending,
+          disabled: state.readOnly,
           onSave: () => submit(false),
           onReset: () => {
             credentials.reset();

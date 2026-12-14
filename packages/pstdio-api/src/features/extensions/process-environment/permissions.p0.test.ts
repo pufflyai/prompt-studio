@@ -152,6 +152,22 @@ describe("saved environment credentials", () => {
     lease.release();
   });
 
+  test("removing a project retires only that project's credentials even after its sources disappear", async () => {
+    const { permissions, sources, source, stored } = setup();
+    sources.set("project-2", source("hash-1"));
+    for (const project of ["project-1", "project-2"]) {
+      const { sourceIdentity } = await permissions.read(project, "acme.agent");
+      await permissions.grant(project, "acme.agent", {
+        names: ["GH_TOKEN"],
+        sourceIdentity,
+        credentials: { GH_TOKEN: project },
+      });
+    }
+    sources.delete("project-1");
+    await permissions.revokeProject("project-1");
+    expect([...stored.values()]).toEqual(["project-2"]);
+  });
+
   test("lost credential store entries fail closed with the unavailable code", async () => {
     const { permissions, stored, source } = setup();
     const { sourceIdentity } = await permissions.read("project-1", "acme.agent");

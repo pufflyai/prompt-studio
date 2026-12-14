@@ -238,6 +238,7 @@ test("settings save and reset credential-only edits outside extension values", a
   cores.push(core);
   const registry = getWorkbenchRenderers(core);
   const writes: unknown[] = [];
+  let readOnly = false;
   const CredentialFields = (_props: SettingsCredentialFieldsProps) => null;
   registry.registerControlsRenderer({
     id: "settings",
@@ -246,6 +247,7 @@ test("settings save and reset credential-only edits outside extension values", a
     executeQuery: () => ({
       params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
       values: { channel: "first" },
+      readOnly,
       credentialFields: { GH_TOKEN: "Token" },
     }),
     apply: async ({ values, validateOnly }) => {
@@ -291,4 +293,11 @@ test("settings save and reset credential-only edits outside extension values", a
   await act(async () => actions().save());
   expect(writes).toEqual(["validate", "host", { channel: "first" }]);
   expect(actions().dirty).toBe(false);
+  await enter();
+  readOnly = true;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(actions().disabled).toBe(true);
+  await act(async () => actions().reset());
+  expect(actions().dirty).toBe(false);
+  expect(writes).toHaveLength(3);
 });

@@ -39,9 +39,14 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
   const names = permission.requested.filter((name) => Object.hasOwn(props.labels, name));
   if (!names.length) return null;
   const entered = () => Array.from(fields.current).filter(([, input]) => input.value.length > 0);
-  const save = async () => {
+  const save = async (expected: [string, HTMLInputElement][]) => {
     const entries = entered();
-    if (!entries.length) return;
+    if (
+      !entries.length ||
+      entries.length !== expected.length ||
+      expected.some(([name, input]) => fields.current.get(name) !== input)
+    )
+      throw new Error(t("projectSettings.extensionsPanel.environmentAccess.loadError"));
     const names = entries.map(([name]) => name);
     const updated = await getApiClient().extensions.processEnvironment.grant(projectId, extensionId, {
       sourceIdentity: permission.sourceIdentity,
@@ -70,7 +75,10 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
               if (input) fields.current.set(name, input);
               else fields.current.delete(name);
             }}
-            onChange={() => onDraft(entered().length ? { save } : undefined)}
+            onChange={() => {
+              const inputs = entered();
+              onDraft(inputs.length ? { save: () => save(inputs) } : undefined);
+            }}
           />
         </Stack>
       ))}

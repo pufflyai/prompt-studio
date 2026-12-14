@@ -80,6 +80,14 @@ const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: s
     ),
   );
   if (!removeConnectionSecrets) return false;
+  await deps.extensionProcessEnvironment
+    .revokeProject(id)
+    .catch((error) =>
+      apiLogger.error(
+        { err: error, event: "extension.project_environment_cleanup.failed", projectId: id },
+        "Could not remove environment grants for the deleted project",
+      ),
+    );
   await deps.accountService
     .forgetLocalProject(id)
     .catch((error) =>

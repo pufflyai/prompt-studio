@@ -233,7 +233,16 @@ export const createProcessEnvironmentPermissions = (input: {
     return run;
   };
 
+  const revokeProject = async (projectId: string) => {
+    // Deletion has already committed. Let outstanding saves settle before
+    // enumerating grants, including those for uninstalled sources.
+    await Promise.all([...changes].filter(([key]) => JSON.parse(key)[0] === projectId).map(([, done]) => done));
+    const project = [...(await grants()).values()].filter((item) => item.projectId === projectId);
+    await Promise.all(project.map((item) => permissions.revoke(projectId, item.extensionId)));
+  };
+
   const permissions = {
+    revokeProject,
     read: async (projectId: string, extensionId: string) =>
       describe(
         projectId,

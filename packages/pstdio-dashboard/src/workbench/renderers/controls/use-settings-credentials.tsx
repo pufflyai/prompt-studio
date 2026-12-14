@@ -1,5 +1,6 @@
-import { useContext, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import type { ControlsApplyInput, RegisteredControlsRendererContribution } from "../../model";
+import { workbenchText } from "../../model/shared/localization";
 import { SettingsPageContext } from "../../shell/settings/settings-page-context";
 
 // Only the host renders and submits credential inputs. Never put secrets into a
@@ -7,6 +8,7 @@ import { SettingsPageContext } from "../../shell/settings/settings-page-context"
 export const useSettingsCredentials = (
   contribution: RegisteredControlsRendererContribution,
   pending: boolean,
+  readOnly: boolean,
   labels?: Record<string, string>,
 ) => {
   const page = useContext(SettingsPageContext);
@@ -24,11 +26,18 @@ export const useSettingsCredentials = (
         key={JSON.stringify([projectId, extensionId, revision])}
         projectId={projectId}
         extensionId={extensionId}
-        disabled={pending}
+        disabled={pending || readOnly}
         labels={labels}
         onDraft={setDraft}
       />
     ) : null;
+  const current = useRef(draft);
+  useLayoutEffect(() => {
+    current.current = readOnly || !fields ? undefined : draft;
+    return () => {
+      current.current = undefined;
+    };
+  }, [draft, readOnly, fields]);
   return {
     fields,
     reset,
@@ -36,6 +45,7 @@ export const useSettingsCredentials = (
     async save(resetForm: boolean, input: ControlsApplyInput) {
       if (!draft || resetForm || !fields || !contribution.apply) return false;
       await contribution.apply({ ...input, validateOnly: true });
+      if (current.current !== draft) throw new Error(workbenchText("correctInvalidSettings"));
       await draft.save();
       reset();
       return true;

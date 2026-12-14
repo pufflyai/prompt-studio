@@ -36,7 +36,8 @@ for publisher-neutral PSX discovery and full-ID `ctx.extensions.install` selecti
 These need the supporting host and published SDK; older calls retain their declared
 Git-origin catalog response. The same pending API step supports the `extensionPack` manifest field and exposes pack membership in PSX discovery. Pack authors must require `^0.6.6`; older published hosts do not install pack members.
 
-In API 0.6.6 a controls query can return `credentialFields` when the host passes
+In API 0.6.6 a staged Settings form using `onApply` without `onValueChange`
+can return `credentialFields` when the host passes
 `supportsCredentialFields: true`. Map names declared in `pstdio.processEnvironment`
 to input labels. In Settings the host calls `onApply` with `validateOnly: true`
 before saving any credentials. Validate without writing during this pass. The
