@@ -2,11 +2,11 @@ import { IconButton as ActionIconButton, Button, HStack, Stack, Text } from "@ch
 import { ScrollArea, SearchableMenu } from "@pstdio/ui";
 import { MarkdownPreview } from "@pstdio/ui/rich-text";
 import { Pencil, Trash2 } from "lucide-react";
-
 import { BookAcceptance } from "./book-acceptance";
 import { RuleEditor } from "./book-editor";
 import { type Chapter, findRule, type Rule } from "./book-model";
 import { RuleIdTag, RuleTag } from "./book-resource-tag";
+import { DecisionRow } from "./decision-row";
 
 interface BrowserProps {
   list?: boolean;
@@ -112,9 +112,14 @@ export function BookBrowser(props: BrowserProps) {
       <ScrollArea flex="1" minH="0">
         <Stack p="md" gap="xs">
           {results.map((rule) => (
-            <Button key={rule.ref} size="sm" variant="ghost" justifyContent="start" onClick={() => onSelect(rule.ref)}>
-              {rule.ref} <Text truncate>{rule.title}</Text>
-            </Button>
+            <DecisionRow
+              key={rule.ref}
+              label={rule.ref}
+              title={rule.title}
+              description={rule.statement}
+              status={rule.status === "accepted" ? "Accepted" : "Proposed"}
+              open={() => onSelect(rule.ref)}
+            />
           ))}
           {!results.length && <Text color="fg.muted">No decisions yet.</Text>}
         </Stack>

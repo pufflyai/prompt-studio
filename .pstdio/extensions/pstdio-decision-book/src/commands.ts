@@ -1,5 +1,6 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { amendmentCommands, saveAmendment } from "./amendments";
 import { decisionCommands } from "./decision-commands";
 import { precedents } from "./decisions";
 import { draftCommands, submitDraft } from "./draft-commands";
@@ -17,8 +18,6 @@ import {
 import { readBook, requireBook } from "./read";
 import { announce } from "./records";
 import { git, readRepository, resolveWorkspace, writeRepository } from "./repository";
-import { reviewCommands, saveFinding } from "./review-commands";
-import { saveSuggestion, suggestionCommands } from "./suggestions";
 
 const createChapter = defineCommand({
   id: "chapters.create",
@@ -46,9 +45,8 @@ const createChapter = defineCommand({
 
 export const commands = {
   ...decisionCommands,
-  ...suggestionCommands,
+  ...amendmentCommands,
   ...bookCommands,
-  ...reviewCommands,
   ...draftCommands,
   read: defineCommand({
     id: "read",
@@ -103,7 +101,7 @@ export const commands = {
       values: params.json<Record<string, unknown>, { required: true }>({ required: true }),
     },
     async run(ctx, input) {
-      const mode = z.enum(["rule", "finding", "chapter"]).parse(input.mode);
+      const mode = z.enum(["rule", "chapter"]).parse(input.mode);
       const snapshot = await readRepository(ctx, input.workspaceId);
       const book = requireBook(snapshot.book);
       const workspaceId = snapshot.workspaceId;
@@ -118,22 +116,6 @@ export const commands = {
       if (mode === "chapter") {
         const { title, group } = chapterSchema.omit({ id: true }).parse(values);
         return submitDraft(ctx, draft, async () => createChapter.run(ctx, { workspaceId, title, group }));
-      }
-      if (mode === "finding") {
-        const finding = z
-          .object({
-            kind: z.enum(["violation", "potential-conflict", "missing-evidence", "stale-evidence"]),
-            title: z.string().trim().min(1),
-            explanation: z.string().trim().min(1),
-          })
-          .parse(values);
-        const requirements = splitRefs(values.requirements);
-        const missing = requirements.find((ref) => !findRule(book.rules, ref));
-        if (missing) return { refused: { reason: `Unknown requirement ${missing}`, revision: input.expectedRevision } };
-        const id = ctx.storage.ids.create();
-        return submitDraft(ctx, { ...draft, proof: { kind: "finding", id } }, async () =>
-          saveFinding(ctx, { ...finding, workspaceId, requirements }, id),
-        );
       }
       const target = book.chapters.find((item) => item.id === chapter);
       if (!target) throw new Error("Choose an existing chapter.");
@@ -156,7 +138,7 @@ export const commands = {
       if (issues.length) return { refused: { reason: issues.join("\n"), revision: input.expectedRevision } };
       const id = ctx.storage.ids.create();
       return submitDraft(ctx, { ...draft, proof: { kind: "suggestion", id } }, async () =>
-        saveSuggestion(
+        saveAmendment(
           ctx,
           {
             workspaceId,
@@ -183,7 +165,6 @@ export const commands = {
         head: data.head,
         revision: data.revision,
         localDecisions: input.revision === "accepted" ? [] : precedents(data.decisions, rule.ref),
-        findings: data.findings.filter((item) => item.requirements.includes(rule.ref)),
       };
     },
   }),

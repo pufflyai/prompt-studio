@@ -3,7 +3,7 @@ import { DecisionBoard } from "./decision-board";
 import { decisionKind, decisionLabel } from "./decision-list";
 import type { Decision, DecisionView } from "./decisions";
 import type { BookData } from "./read";
-import { bookTarget, resourceTarget } from "./targets";
+import { bookTarget, openTarget, resourceTarget } from "./targets";
 import type { useAuthoring } from "./use-authoring";
 
 interface Props {
@@ -23,11 +23,11 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
     state.cacheDecision(saved);
     return saved;
   };
-  const openSuggestions = async () =>
+  const openConflicts = async () =>
     client.navigation.open({
       kind: "page",
       page: { kind: "page", id: "book" },
-      params: { review: "Suggestions" },
+      params: { review: "Conflicts" },
     });
   return (
     <DecisionBoard
@@ -38,7 +38,7 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
         state.run(() =>
           client.navigation.open(
             row
-              ? resourceTarget(decisionKind(row), row.id, decisionLabel(row), projectId)
+              ? (record ? resourceTarget : openTarget)(decisionKind(row), row.id, decisionLabel(row), projectId)
               : { ...bookTarget, params: { review: next } },
           ),
         )
@@ -47,7 +47,14 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
       busy={state.busy}
       rules={data.rules}
       onRule={state.open}
-      reviewAmendment={() => state.run(openSuggestions)}
+      reviewAmendment={() => state.run(openConflicts)}
+      amendments={data.amendments}
+      onAmendment={({ id, digest }, action) =>
+        state.run(async () => {
+          if (action === "discard") return client.commands["amendments.discard"]({ id });
+          return client.commands[`amendments.${action}`]({ id, expectedDigest: digest });
+        })
+      }
       capture={(idea, proposal, audit, description) =>
         save(() => client.commands["decisions.capture"]({ workspaceId, idea, proposal, audit, description }))
       }
@@ -74,13 +81,13 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
           if (!rule || !p.conflict || rule.statement.split(p.conflict).length !== 2)
             throw new Error("Rule changed. Check the original clause before amending.");
           const after = { ...rule, statement: rule.statement.replace(p.conflict, () => p.choice) };
-          await client.commands.suggest({
+          await client.commands["amendments.create"]({
             workspaceId,
             title: p.question,
             reason: p.rationale || p.context || p.choice,
             operations: [{ type: "AMEND", before: rule, after }],
           });
-          await openSuggestions();
+          await openConflicts();
         })
       }
     />

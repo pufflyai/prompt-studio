@@ -13,6 +13,13 @@ export const resourceTarget = (type: BookResourceType, id: string, label: string
   resource: { type, id, label, extensionId: "pstdio.decision-book", projectId },
   parent: bookTarget,
 });
+export const decisionPanel = { kind: "placement", id: "decision", extensionId: bookTarget.page.extensionId } as const;
+export function openTarget(type: BookResourceType, id: string, label: string, projectId: string) {
+  const target = resourceTarget(type, id, label, projectId);
+  return type === "decision"
+    ? { kind: "panel" as const, panel: decisionPanel, open: "preview" as const, resource: target.resource }
+    : target;
+}
 export const ruleTarget = (id: string, label: string, projectId: string, chapter: Chapter) => ({
   ...resourceTarget("requirement", id, `${id} ${label}`, projectId),
   parent: resourceTarget("chapter", String(chapter.id), `${chapterReference(chapter)} ${chapter.title}`, projectId),

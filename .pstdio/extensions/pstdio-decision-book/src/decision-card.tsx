@@ -122,7 +122,7 @@ function Actions({
   if (!voting && !live) return null;
   return (
     <HStack gap="sm" flexWrap="wrap" justify="end" borderTopWidth="1px" borderColor="border.subtle" pt="md">
-      {review && item.proposal?.canvas && (
+      {(review || live) && item.proposal?.canvas && (
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => toggle("Reopen")}>
           Reopen for design review…
         </Button>

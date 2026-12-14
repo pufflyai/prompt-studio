@@ -9,13 +9,12 @@ test("authoring accepts an optional list of conditions", () => {
   ]);
 });
 
-test("finding and chapter forms retain ownership of existing draft slots", () => {
+test("the chapter form retains its draft slot without reusing archived drafts", () => {
   const drafts = [
     { chapter: -1, title: "Archived observation" },
     { chapter: -2, title: "Finding" },
     { chapter: -3, title: "Chapter" },
   ];
-  expect(drafts.find((draft) => draft.chapter === draftChapterFor("finding", 1))?.title).toBe("Finding");
   expect(drafts.find((draft) => draft.chapter === draftChapterFor("chapter", 1))?.title).toBe("Chapter");
 });
 

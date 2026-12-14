@@ -4,7 +4,7 @@ import { commands } from "./commands";
 import { draftChapterFor } from "./forms";
 import { serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
-import { type Draft, type Finding, listRecords, readRecord, type Suggestion, saveRecord } from "./records";
+import { type Amendment, type Draft, listRecords, readRecord, saveRecord } from "./records";
 
 test("authoring writes persist the exact submitted draft in its own workspace and chapter", async () => {
   const storage = createMemoryStorage();
@@ -63,16 +63,13 @@ test("authoring writes persist the exact submitted draft in its own workspace an
   expect(recovered).toEqual({ value: { draft: JSON.stringify(newer), revision: current.record.revision } });
 });
 
-test.each([
-  "rule",
-  "finding",
-] as const)("invalid references leave a %s draft editable before and after reservation", async (mode) => {
+test("invalid references leave a rule draft editable before and after reservation", async () => {
   const storage = createMemoryStorage();
   const workspaceId = "workspace";
   const chapter = 1;
+  const mode = "rule";
   const draftChapter = draftChapterFor(mode, chapter);
-  const referenceField = mode === "rule" ? "related" : "requirements";
-  const kind = mode === "rule" ? "suggestion" : "finding";
+  const kind = "suggestion";
   let readsBeforeRemoval: number | undefined;
   const [ctx] = makeCommandArgs({
     storage,
@@ -108,27 +105,23 @@ test.each([
     statement: "Keep authoring input when validation refuses it.",
     reason: "Cover authoring recovery.",
     acceptance: "The same draft can be edited and submitted.",
-    kind: "violation",
-    explanation: "Cover the finding owner with the same retained values.",
-    [referenceField]: "RB 999.A.1",
+    related: "RB 999.A.1",
   };
   await commands["drafts.save"].run(ctx, { workspaceId, chapter: draftChapter, values: input });
   const recordId = `${workspaceId}-${draftChapter}`;
   const { record } = await readRecord<Draft>(storage, "draft", recordId);
   const draft = { workspaceId, chapter, mode, expectedRevision: record.revision };
-  if (mode === "rule") {
-    for (const fields of [{ title: undefined }, { statement: undefined }, { title: 42 }, { statement: "   " }]) {
-      await expect(commands["drafts.submit"].run(ctx, { ...draft, values: { ...input, ...fields } })).rejects.toThrow();
-    }
-    expect((await readRecord<Draft>(storage, "draft", recordId)).record.revision).toBe(record.revision);
+  for (const fields of [{ title: undefined }, { statement: undefined }, { title: 42 }, { statement: "   " }]) {
+    await expect(commands["drafts.submit"].run(ctx, { ...draft, values: { ...input, ...fields } })).rejects.toThrow();
   }
+  expect((await readRecord<Draft>(storage, "draft", recordId)).record.revision).toBe(record.revision);
   await expect(commands["drafts.submit"].run(ctx, { ...draft, values: input })).resolves.toMatchObject({
     refused: { reason: expect.stringContaining("RB 999.A.1"), revision: record.revision },
   });
   expect((await readRecord<Draft>(storage, "draft", recordId)).value).toMatchObject({ values: input });
   expect((await readRecord<Draft>(storage, "draft", recordId)).value?.submissionStatus).toBeUndefined();
   expect(await listRecords(storage, kind)).toHaveLength(0);
-  const corrected = { ...input, [referenceField]: "RB 1.A.1" };
+  const corrected = { ...input, related: "RB 1.A.1" };
   readsBeforeRemoval = 2;
   const result = await commands["drafts.submit"].run(ctx, { ...draft, values: corrected });
   const restored = await readRecord<Draft>(storage, "draft", recordId);
@@ -142,12 +135,12 @@ test.each([
   await commands["drafts.submit"].run(ctx, {
     ...draft,
     expectedRevision: restored.record.revision,
-    values: { ...corrected, [referenceField]: "RB 1.A.2" },
+    values: { ...corrected, related: "RB 1.A.2" },
   });
-  const effects = await listRecords<Finding | Suggestion>(storage, kind);
+  const effects = await listRecords<Amendment>(storage, kind);
   expect(effects).toHaveLength(1);
   const effect = effects[0]!;
-  expect("operations" in effect ? effect.operations[0]?.after?.related : effect.requirements).toEqual(["RB 1.A.2"]);
+  expect(effect.operations[0]?.after?.related).toEqual(["RB 1.A.2"]);
 });
 
 test.each([

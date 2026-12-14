@@ -86,3 +86,25 @@ test("versioned decisions preserve proposed intent and never enter the idea revi
   expect(queue(items, "Ideas", true)).toEqual([]);
   expect(bookGroups(items, "Domain")[0].label).toBe("Workspaces");
 });
+
+test("the hierarchy keeps chapter and reference numbers in order and preserves governing links", () => {
+  const { rules } = bookFixture();
+  const chapters = [
+    { id: 10, title: "Agents", group: "Core" as const },
+    { id: 2, title: "Workspaces", group: "Core" as const },
+    { id: 1, title: "Canvas", group: "Extensions" as const },
+  ];
+  const items = canonicalDecisions("w", chapters, [
+    { ...rules[0], ref: "RBE 1.A.1" },
+    { ...rules[0], ref: "RB 10.A.1", chapter: 10 },
+    { ...rules[0], ref: "RB 2.A.10", chapter: 2, level: 3, governing: ["RB 2.A.2", "RB 1.A.3"] },
+    { ...rules[0], ref: "RB 2.A.2", chapter: 2 },
+  ]);
+  const groups = bookGroups(items, "Hierarchy");
+  expect(groups.map((group) => group.rows.map((item) => item.id))).toEqual([
+    ["RB 2.A.2", "RB 2.A.10"],
+    ["RB 10.A.1"],
+    ["RBE 1.A.1"],
+  ]);
+  expect(groups[0].rows[1].canonical).toMatchObject({ level: 3, governing: ["RB 2.A.2", "RB 1.A.3"] });
+});

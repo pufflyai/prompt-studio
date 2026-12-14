@@ -2,7 +2,7 @@ import type { ExtensionContextBase, ExtensionStorageApi } from "@pstdio/sdk/exte
 import { contentJson } from "./content";
 import type { Operation } from "./model";
 
-export interface Suggestion {
+export interface Amendment {
   id: string;
   workspaceId: string;
   title: string;
@@ -14,21 +14,6 @@ export interface Suggestion {
   application?: { beforeDigest: string; afterDigest: string };
   createdAt: string;
   updatedAt: string;
-}
-export interface Finding {
-  id: string;
-  workspaceId: string;
-  kind: "violation" | "potential-conflict" | "missing-evidence" | "stale-evidence";
-  title: string;
-  explanation: string;
-  requirements: string[];
-  resolved: boolean;
-  managedBy?: "focused-check";
-  updatedAt: string;
-}
-export interface ReadRecord {
-  id: string;
-  digest: string;
 }
 export interface SubmissionProof {
   kind: "finding" | "suggestion";
@@ -48,11 +33,11 @@ export interface Draft {
   revision?: string;
 }
 export const digest = (value: unknown) => new Bun.CryptoHasher("sha256").update(contentJson(value)).digest("hex");
-export const suggestionDigest = (suggestion: Suggestion) =>
+export const amendmentDigest = (amendment: Amendment) =>
   digest({
-    title: suggestion.title,
-    reason: suggestion.reason,
-    operations: suggestion.operations,
+    title: amendment.title,
+    reason: amendment.reason,
+    operations: amendment.operations,
   });
 export const changed = { extensionId: "pstdio.decision-book", id: "changed", kind: "event" as const };
 export const announce = async (ctx: ExtensionContextBase, workspaceId: string) => {

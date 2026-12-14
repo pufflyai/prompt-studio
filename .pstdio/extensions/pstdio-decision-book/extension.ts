@@ -9,7 +9,7 @@ import {
 import { authoringDraftFailed } from "./src/authoring-draft-hook";
 import { commands } from "./src/commands";
 import { openCommand, page, view } from "./src/navigation";
-import { resourceContributions } from "./src/resources";
+import { decisionViewer, resourceContributions } from "./src/resources";
 
 export default defineExtension({
   settings: {
@@ -38,6 +38,7 @@ export default defineExtension({
     .filter((item) => item.kind.id !== "requirement")
     .map((item) => item.search),
   views: [view],
+  placements: [decisionViewer],
   pages: [page, ...resourceContributions.map((item) => item.page)],
   navigationItems: [
     defineNavigationItem({

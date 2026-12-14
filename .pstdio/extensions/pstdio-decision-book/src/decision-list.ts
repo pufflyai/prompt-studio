@@ -1,5 +1,5 @@
 import { type Decision, isVisual, type Proposal } from "./decisions";
-import type { Chapter, Rule } from "./model";
+import { type Chapter, chapterReference, type Rule } from "./model";
 
 const storedNumber = (row: Decision) => (/^IDEA-\d+$/.test(row.id) ? Number(row.id.slice(5)) : row.serial);
 export const nextId = (items: Decision[]) =>
@@ -55,13 +55,20 @@ export const matches = (item: Decision, query: string) =>
 
 // Project the versioned rules on every read so a branch change never leaves stale copies in local history.
 export function canonicalDecisions(workspaceId: string, chapters: Chapter[], rules: Rule[]) {
-  const domains = new Map(chapters.map((c) => [c.id, c.title]));
+  const domains = new Map(chapters.map((c) => [c.id, c]));
   return rules.map<Decision>((rule) => ({
     id: rule.ref,
     workspaceId,
     idea: rule.title,
     description: rule.statement,
-    canonical: { chapter: rule.chapter, domain: domains.get(rule.chapter) ?? rule.section, status: rule.status },
+    canonical: {
+      chapter: rule.chapter,
+      domain: domains.get(rule.chapter)?.title ?? rule.section,
+      group: domains.get(rule.chapter)?.group ?? "Core",
+      status: rule.status,
+      level: rule.level,
+      governing: rule.governing,
+    },
     stage: "canonical",
     history: [],
   }));
@@ -86,15 +93,32 @@ export function dayLabel(at: string, now = new Date()) {
     year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
   });
 }
+const numeric = new Intl.Collator("en", { numeric: true });
+function hierarchyLabel(item: Decision) {
+  const meta = item.canonical;
+  if (!meta) return domainOf(item);
+  const ref = chapterReference({ id: meta.chapter, title: meta.domain, group: meta.group });
+  return `${meta.group} / ${ref} · ${meta.domain}`;
+}
 export function bookGroups(items: Decision[], mode: string, now = new Date()) {
   const groups = new Map<string, Decision[]>();
   for (const item of [...items].sort(newest)) {
-    const label = mode === "Domain" ? domainOf(item) : dayLabel(lastActivity(item), now);
+    let label = domainOf(item);
+    if (mode === "Hierarchy") label = hierarchyLabel(item);
+    if (mode === "Date") label = dayLabel(lastActivity(item), now);
     const rows = groups.get(label) ?? [];
     rows.push(item);
     groups.set(label, rows);
   }
   const result = [...groups].map(([label, rows]) => ({ label, rows }));
+  if (mode === "Hierarchy") {
+    for (const { rows } of result) {
+      rows.sort((a, b) => (a.canonical && b.canonical ? numeric.compare(a.id, b.id) : newest(a, b)));
+    }
+    return result.sort(
+      (a, b) => Number(!!a.rows[0].canonical) - Number(!!b.rows[0].canonical) || numeric.compare(a.label, b.label),
+    );
+  }
   return mode === "Domain" ? result.sort((a, b) => a.label.localeCompare(b.label)) : result;
 }
 // Passive updates still advance the command version, but should not remount an open editor.

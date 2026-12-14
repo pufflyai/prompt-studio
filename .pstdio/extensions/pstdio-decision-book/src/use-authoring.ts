@@ -4,7 +4,7 @@ import type { FormMode } from "./authoring-form";
 import type { BookClient } from "./client";
 import { chapterReference, findRule, type Rule, removalOperations } from "./model";
 import { resourceSelection } from "./resource-catalog";
-import { ruleSelectionTarget } from "./targets";
+import { openTarget, ruleSelectionTarget } from "./targets";
 import { useBook } from "./use-book";
 export function useAuthoring(client: BookClient, props: WebviewHostProps) {
   const book = useBook(client);
@@ -14,7 +14,6 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
   const route = resourceSelection(data, props.resource, props.pageParams);
   const routeChapter = route.chapter;
   const review = String(props.pageParams.review ?? "");
-  const section = route.section;
   const [selected, setSelected] = useState(resource);
   const [editor, setEditor] = useState<Rule | null>(null);
   const [removing, setRemoving] = useState<Rule | null>(null);
@@ -22,7 +21,7 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
   const routeForm = String(props.pageParams.form ?? "");
   const ready = Boolean(data);
   useEffect(() => {
-    if (!ready || !["rule", "chapter", "finding"].includes(routeForm)) return;
+    if (!ready || !["rule", "chapter"].includes(routeForm)) return;
     setForm(routeForm as FormMode);
     void client.page.updateParams({ form: null }).catch((error) => book.setError(String(error)));
   }, [client, routeForm, ready, book.setError]);
@@ -37,7 +36,7 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
     client.navigation.open({
       kind: "page",
       page: { kind: "page", id: "book" },
-      params: { chapter, review: "Suggestions" },
+      params: { chapter, review: "Conflicts" },
     });
   const open = (ref: string) => {
     const rule = findRule(data?.rules ?? [], ref);
@@ -46,13 +45,15 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
     setEditor(null);
     void client.navigation
       .open(
-        ruleSelectionTarget(
-          rule,
-          data!.chapters.find((chapter) => chapter.id === rule.chapter)!,
-          props.projectId!,
-          findRule(data!.rules, resource),
-          props.resource,
-        ),
+        props.resource?.type !== "requirement"
+          ? openTarget("decision", rule.ref, `${rule.ref} ${rule.title}`, props.projectId!)
+          : ruleSelectionTarget(
+              rule,
+              data!.chapters.find((chapter) => chapter.id === rule.chapter)!,
+              props.projectId!,
+              findRule(data!.rules, resource),
+              props.resource,
+            ),
       )
       .catch((failure) => book.setError(String(failure)));
   };
@@ -69,7 +70,7 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
   const save = (rule: Rule, reason: string) =>
     run(async () => {
       if (!editor) throw new Error("Reload the current rule first.");
-      await client.commands.suggest({
+      await client.commands["amendments.create"]({
         workspaceId: data!.workspaceId,
         title: `Amend ${rule.title}`,
         reason,
@@ -85,7 +86,7 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
         reference: rule.ref,
         revision: "working",
       });
-      await client.commands.suggest({
+      await client.commands["amendments.create"]({
         workspaceId: data!.workspaceId,
         title: `Move ${rule.title}`,
         reason: `Move to chapter ${chapterReference(data!.chapters.find((item) => item.id === chapter)!)}; preserve requirement identity and intent.`,
@@ -99,7 +100,7 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
       const current = await client.commands.read({ workspaceId: data!.workspaceId, revision: "working" });
       const target = findRule(current.rules, removing.ref);
       if (!target) throw new Error("The rule was removed on the working branch.");
-      await client.commands.suggest({
+      await client.commands["amendments.create"]({
         workspaceId: current.workspaceId,
         title: `Remove ${target.title}`,
         reason: "Explicit removal requested from the requirement preview, including incoming reference updates.",
@@ -128,8 +129,6 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
     setForm,
 
     chapter,
-    section,
-    focusedId: route.focusedId,
     open,
     edit,
     save,

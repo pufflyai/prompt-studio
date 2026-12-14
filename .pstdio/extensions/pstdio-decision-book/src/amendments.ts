@@ -10,19 +10,19 @@ import {
   serializeBook,
 } from "./model";
 import { requireBook } from "./read";
-import { announce, deleteRecord, digest, readRecord, type Suggestion, saveRecord, suggestionDigest } from "./records";
+import { type Amendment, amendmentDigest, announce, deleteRecord, digest, readRecord, saveRecord } from "./records";
 import { readRepository, writeRepository } from "./repository";
 
-export function prepareSuggestion(
+export function prepareAmendment(
   book: ReturnType<typeof requireBook>,
   snapshot: { workspaceId: string; digest: string },
-  input: Pick<Suggestion, "id" | "title" | "reason" | "operations"> & { createdAt?: string },
+  input: Pick<Amendment, "id" | "title" | "reason" | "operations"> & { createdAt?: string },
 ) {
   const operations = z.array(operationSchema).min(1).parse(input.operations);
   const issues = operationIssues(book, operations);
   if (issues.length) throw new DraftSubmissionRefused(issues.join("\n"));
   const now = new Date().toISOString();
-  const suggestion: Suggestion = {
+  const amendment: Amendment = {
     id: input.id,
     workspaceId: snapshot.workspaceId,
     title: input.title.trim(),
@@ -34,9 +34,9 @@ export function prepareSuggestion(
     createdAt: input.createdAt ?? now,
     updatedAt: now,
   };
-  return suggestion;
+  return amendment;
 }
-export const saveSuggestion = async (
+export const saveAmendment = async (
   ctx: ExtensionContextBase,
   input: {
     workspaceId?: string;
@@ -50,15 +50,15 @@ export const saveSuggestion = async (
 ) => {
   const snapshot = await readRepository(ctx, input.workspaceId);
   const book = requireBook(snapshot.book);
-  const previous = input.id ? await readRecord<Suggestion>(ctx.storage, "suggestion", input.id) : null;
-  if (input.id && !previous?.value) throw new Error("Suggestion no longer exists.");
+  const previous = input.id ? await readRecord<Amendment>(ctx.storage, "suggestion", input.id) : null;
+  if (input.id && !previous?.value) throw new Error("Amendment no longer exists.");
   if (previous?.value && previous.value.workspaceId !== snapshot.workspaceId)
-    throw new Error("Suggestion belongs to another workspace.");
+    throw new Error("Amendment belongs to another workspace.");
   if (previous?.value?.application && !previous.value.appliedRevision)
     throw new Error("Application is pending. Retry Apply or cancel the application first.");
   if (previous?.value?.appliedRevision)
-    throw new Error("Applied suggestions cannot be edited. Create another suggestion.");
-  const suggestion = prepareSuggestion(book, snapshot, {
+    throw new Error("Applied amendments cannot be edited. Create another amendment.");
+  const amendment = prepareAmendment(book, snapshot, {
     ...input,
     id: input.id ?? plannedId ?? ctx.storage.ids.create(),
     createdAt: previous?.value?.createdAt,
@@ -66,16 +66,16 @@ export const saveSuggestion = async (
   await saveRecord(
     ctx.storage,
     "suggestion",
-    { ...previous?.value, ...suggestion },
+    { ...previous?.value, ...amendment },
     input.expectedRevision ?? previous?.record.revision,
   );
   await announce(ctx, snapshot.workspaceId);
-  return suggestion;
+  return amendment;
 };
 
-export const suggestionCommands = {
-  suggest: defineCommand({
-    id: "suggest",
+export const amendmentCommands = {
+  "amendments.create": defineCommand({
+    id: "amendments.create",
     title: l10n("book.change", "Propose requirement changes"),
     cli: true,
     mutating: true,
@@ -87,21 +87,21 @@ export const suggestionCommands = {
       operations: params.json<Operation[], { required: true }>({ required: true }),
       expectedRevision: params.text(),
     },
-    run: (ctx, input) => saveSuggestion(ctx, input),
+    run: (ctx, input) => saveAmendment(ctx, input),
   }),
-  "suggestions.review": defineCommand({
-    id: "suggestions.review",
-    title: l10n("book.suggestion.review", "Review a suggestion"),
+  "amendments.review": defineCommand({
+    id: "amendments.review",
+    title: l10n("book.amendment.review", "Review an amendment"),
     cli: true,
     mutating: true,
     params: { id: params.text({ required: true }), expectedDigest: params.text({ required: true }) },
     async run(ctx, input) {
-      const { record, value } = await readRecord<Suggestion>(ctx.storage, "suggestion", input.id);
-      if (!value) throw new Error("Suggestion not found.");
+      const { record, value } = await readRecord<Amendment>(ctx.storage, "suggestion", input.id);
+      if (!value) throw new Error("Amendment not found.");
       if (value.application && !value.appliedRevision)
         throw new Error("Application is pending. Retry Apply or cancel the application first.");
-      if (suggestionDigest(value) !== input.expectedDigest)
-        throw new Error("Suggestion changed. Inspect its new content.");
+      if (amendmentDigest(value) !== input.expectedDigest)
+        throw new Error("Amendment changed. Inspect its new content.");
       const snapshot = await readRepository(ctx, value.workspaceId);
       const issues = operationIssues(requireBook(snapshot.book), value.operations);
       if (issues.length) throw new Error(issues.join("\n"));
@@ -111,18 +111,18 @@ export const suggestionCommands = {
       return next;
     },
   }),
-  "suggestions.reconcile": defineCommand({
-    id: "suggestions.reconcile",
-    title: l10n("book.suggestion.reconcile", "Reconcile a suggestion"),
+  "amendments.reconcile": defineCommand({
+    id: "amendments.reconcile",
+    title: l10n("book.amendment.reconcile", "Reconcile an amendment"),
     cli: true,
     mutating: true,
     params: { id: params.text({ required: true }), expectedDigest: params.text({ required: true }) },
     async run(ctx, input) {
-      const { record, value } = await readRecord<Suggestion>(ctx.storage, "suggestion", input.id);
-      if (!value) throw new Error("Suggestion not found.");
+      const { record, value } = await readRecord<Amendment>(ctx.storage, "suggestion", input.id);
+      if (!value) throw new Error("Amendment not found.");
       if (value.application && !value.appliedRevision)
         throw new Error("Application is pending. Retry Apply or cancel the application first.");
-      if (suggestionDigest(value) !== input.expectedDigest) throw new Error("Suggestion changed. Reload first.");
+      if (amendmentDigest(value) !== input.expectedDigest) throw new Error("Amendment changed. Reload first.");
       const snapshot = await readRepository(ctx, value.workspaceId);
       const book = requireBook(snapshot.book);
       const operations = reconcileOperations(book, value.operations);
@@ -140,17 +140,17 @@ export const suggestionCommands = {
       return next;
     },
   }),
-  "suggestions.apply": defineCommand({
-    id: "suggestions.apply",
-    title: l10n("book.suggestion.apply", "Apply suggestion to a working branch"),
+  "amendments.apply": defineCommand({
+    id: "amendments.apply",
+    title: l10n("book.amendment.apply", "Apply amendment to a working branch"),
     cli: true,
     mutating: true,
     params: { id: params.text({ required: true }), expectedDigest: params.text({ required: true }) },
     async run(ctx, input) {
-      const { record, value } = await readRecord<Suggestion>(ctx.storage, "suggestion", input.id);
-      if (!value) throw new Error("Suggestion not found.");
-      if (suggestionDigest(value) !== input.expectedDigest)
-        throw new Error("Suggestion changed. Inspect its new content.");
+      const { record, value } = await readRecord<Amendment>(ctx.storage, "suggestion", input.id);
+      if (!value) throw new Error("Amendment not found.");
+      if (amendmentDigest(value) !== input.expectedDigest)
+        throw new Error("Amendment changed. Inspect its new content.");
       if (value.appliedRevision) return value;
       const snapshot = await readRepository(ctx, value.workspaceId);
       if (value.application?.afterDigest === snapshot.digest) {
@@ -162,10 +162,10 @@ export const suggestionCommands = {
       const book = applyOperations(requireBook(snapshot.book), value.operations);
       const application = { beforeDigest: snapshot.digest, afterDigest: digest(serializeBook(book)) };
       await saveRecord(ctx.storage, "suggestion", { ...value, application }, record.revision);
-      const prepared = await readRecord<Suggestion>(ctx.storage, "suggestion", value.id);
+      const prepared = await readRecord<Amendment>(ctx.storage, "suggestion", value.id);
       if (
         !prepared.value ||
-        suggestionDigest(prepared.value) !== input.expectedDigest ||
+        amendmentDigest(prepared.value) !== input.expectedDigest ||
         digest(prepared.value.application) !== digest(application)
       )
         throw new Error("Application changed before writing. Reload first.");
@@ -176,14 +176,14 @@ export const suggestionCommands = {
       return { ...next, branch: written.branch, bookDigest: written.digest, prCreated: false };
     },
   }),
-  "suggestions.cancel-application": defineCommand({
-    id: "suggestions.cancel-application",
-    title: l10n("book.suggestion.cancel-application", "Cancel an unapplied application"),
+  "amendments.cancel-application": defineCommand({
+    id: "amendments.cancel-application",
+    title: l10n("book.amendment.cancel-application", "Cancel an unapplied application"),
     cli: true,
     mutating: true,
     params: { id: params.text({ required: true }) },
     async run(ctx, { id }) {
-      const { record, value } = await readRecord<Suggestion>(ctx.storage, "suggestion", id);
+      const { record, value } = await readRecord<Amendment>(ctx.storage, "suggestion", id);
       if (!value?.application || value.appliedRevision) throw new Error("There is no pending application.");
       const snapshot = await readRepository(ctx, value.workspaceId);
       if (snapshot.digest !== value.application.beforeDigest)
@@ -196,15 +196,15 @@ export const suggestionCommands = {
       return next;
     },
   }),
-  "suggestions.discard": defineCommand({
-    id: "suggestions.discard",
-    title: l10n("book.suggestion.discard", "Discard a local suggestion"),
+  "amendments.discard": defineCommand({
+    id: "amendments.discard",
+    title: l10n("book.amendment.discard", "Discard a local amendment"),
     cli: true,
     mutating: true,
     params: { id: params.text({ required: true }) },
     async run(ctx, { id }) {
-      const { value } = await readRecord<Suggestion>(ctx.storage, "suggestion", id);
-      if (!value) throw new Error("Suggestion not found.");
+      const { value } = await readRecord<Amendment>(ctx.storage, "suggestion", id);
+      if (!value) throw new Error("Amendment not found.");
       if (value.application && !value.appliedRevision)
         throw new Error("Application is pending. Retry Apply or cancel the application first.");
       if (value.appliedRevision) throw new Error("Applied history cannot be discarded.");

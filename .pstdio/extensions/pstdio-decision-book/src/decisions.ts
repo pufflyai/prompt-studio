@@ -71,7 +71,10 @@ export interface Decision {
   description?: string;
   createdAt?: string;
   serial?: number;
-  canonical?: { chapter: number; domain: string; status: Rule["status"] };
+  canonical?: Pick<Rule, "chapter" | "status" | "level" | "governing"> & {
+    domain: string;
+    group: "Core" | "Extensions";
+  };
   stage:
     | "canonical"
     | "idea"

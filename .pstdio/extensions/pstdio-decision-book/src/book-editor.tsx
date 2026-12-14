@@ -55,7 +55,7 @@ export function RuleEditor(props: EditorProps) {
             Cancel
           </Button>
           <Button size="xs" variant="solid" type="submit" disabled={!valid}>
-            Save suggestion
+            Propose change
           </Button>
         </HStack>
       </HStack>

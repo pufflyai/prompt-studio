@@ -94,7 +94,7 @@ test("visual review binds the workspace, preview and decision version without ed
     frame.preview.revision = "v1";
     await writeFile(join(root, proposal.canvas), "export const Example = () => 'Revised'");
     await expect(commands["decisions.change"].run(ctx, approve)).rejects.toThrow("Canvas changed");
-    expect((await readBook(ctx)).suggestions).toHaveLength(0);
+    expect((await readBook(ctx)).amendments).toHaveLength(0);
     approve.change.preview = (await inspect()).preview;
     const saved = await commands["decisions.change"].run(ctx, approve);
     expect(saved.stage).toBe("approved");
@@ -102,11 +102,11 @@ test("visual review binds the workspace, preview and decision version without ed
     const after = await readBook(ctx);
     expect(after.decisions[0].history).toHaveLength(2);
     expect(after.rules).toEqual(book.rules);
-    expect(after.suggestions).toHaveLength(1);
-    expect(after.suggestions[0].operations).toEqual([
+    expect(after.amendments).toHaveLength(1);
+    expect(after.amendments[0].operations).toEqual([
       { type: "AMEND", before: book.rules[0], after: { ...book.rules[0], statement: proposal.choice } },
     ]);
-    expect(after.suggestions[0].appliedRevision).toBeNull();
+    expect(after.amendments[0].appliedRevision).toBeNull();
     expect((await readBook(ctx, { query: "D-001" })).decisions[0].id).toBe(item.id);
     const second = await commands["decisions.capture"].run(ctx, { workspaceId: "local", idea: "Another choice" });
     expect(second.id).toBe("IDEA-002");

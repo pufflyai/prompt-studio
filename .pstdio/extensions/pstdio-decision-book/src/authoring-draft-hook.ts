@@ -8,11 +8,7 @@ export const authoringDraftFailed = defineHook({
   event: commandEvent(commands["drafts.submit"].ref, "failed"),
   async run(ctx, event) {
     const { workspaceId, chapter, mode } = event.params;
-    if (
-      typeof workspaceId !== "string" ||
-      typeof chapter !== "number" ||
-      (mode !== "rule" && mode !== "finding" && mode !== "chapter")
-    )
+    if (typeof workspaceId !== "string" || typeof chapter !== "number" || (mode !== "rule" && mode !== "chapter"))
       return;
     await settleFailedDraft(ctx, {
       workspaceId,

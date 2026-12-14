@@ -1,6 +1,7 @@
 import type { PlacementTabPresentation } from "@pstdio/sdk/extensions";
 import { readIndex } from "./read-index";
 import { resolveEntry, resourceSelection, resourceSpecs } from "./resource-catalog";
+import { resourceTarget } from "./targets";
 
 export const bookMenu: PlacementTabPresentation = {
   async query(ctx, { renderer }) {
@@ -18,7 +19,6 @@ export const bookMenu: PlacementTabPresentation = {
           rows: [
             { id: "rule", label: "New rule", icon: "plus" },
             { id: "chapter", label: "New chapter", icon: "plus" },
-            { id: "finding", label: "New finding", icon: "plus" },
           ].map((item) => ({
             ...item,
             action: {
@@ -27,6 +27,30 @@ export const bookMenu: PlacementTabPresentation = {
               params: { chapter, review: String(renderer.pageParams?.review ?? ""), form: item.id },
             },
           })),
+        },
+      ],
+    };
+  },
+};
+
+export const decisionPanelMenu: PlacementTabPresentation = {
+  async query(ctx, { renderer }) {
+    const id = renderer.resource?.id;
+    const entry = id && resolveEntry(await readIndex(ctx), "decision", id);
+    if (!entry) return { label: renderer.resource?.label ?? "Decision" };
+    return {
+      label: entry.label,
+      menu: [
+        {
+          id: "decision",
+          rows: [
+            {
+              id: "open-page",
+              label: "Open as page",
+              icon: "arrow-up-right",
+              action: resourceTarget("decision", entry.id, entry.label, ctx.projectId),
+            },
+          ],
         },
       ],
     };

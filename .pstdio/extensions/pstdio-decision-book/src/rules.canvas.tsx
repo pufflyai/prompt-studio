@@ -3,7 +3,6 @@ import { Icon, Stack } from "@chakra-ui/react";
 import { ChakraProvider, psTheme, ResourceBadge, resolveIconComponent } from "@pstdio/ui";
 import { useState } from "react";
 import { BookBrowser } from "./book-browser";
-import { BookFinding } from "./book-findings";
 import { type Chapter, chapterReference, type Rule } from "./model";
 import { bookFixture } from "./model.fixture";
 import { resourceSpecs } from "./resource-catalog";
@@ -64,29 +63,6 @@ export function Resources() {
           <ResourceBadge key={spec.id} fileName={spec.label} icon={<Icon as={resolveIconComponent(spec.icon)} />} />
         ))}
       </Stack>
-    </ChakraProvider>
-  );
-}
-
-export function ResolvedFinding() {
-  return (
-    <ChakraProvider value={psTheme}>
-      <BookFinding
-        finding={{
-          id: "example",
-          workspaceId: "sample",
-          kind: "potential-conflict",
-          title: "Reviewed terminology",
-          explanation: "The naming difference was reconciled.",
-          requirements: [],
-          resolved: true,
-          updatedAt: "2026-11-06",
-          unread: false,
-        }}
-        onRead={() => {}}
-        onOpen={() => {}}
-        onResolve={() => {}}
-      />
     </ChakraProvider>
   );
 }

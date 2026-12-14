@@ -1,4 +1,5 @@
 import { commandRef, defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
+import { prepareAmendment } from "./amendments";
 import { type Verdict, verdictSchema } from "./audit";
 import { nextId } from "./decision-list";
 import {
@@ -16,7 +17,6 @@ import { type Book, findRule } from "./model";
 import { requireBook } from "./read";
 import { announce, commitEdits, digest, listRecords, readRecord, recordEdit, saveRecord } from "./records";
 import { readRepository, readWorkingText } from "./repository";
-import { prepareSuggestion } from "./suggestions";
 
 interface CanvasBuild {
   status: string;
@@ -89,7 +89,7 @@ async function saveResolution(
   const book = requireBook(snapshot.book);
   const before = findRule(book.rules, p.ref)!;
   const after = { ...before, statement: before.statement.replace(p.conflict, () => p.choice) };
-  const amendment = prepareSuggestion(book, snapshot, {
+  const amendment = prepareAmendment(book, snapshot, {
     id: ctx.storage.ids.create(),
     title: p.question,
     reason: p.rationale || p.context || p.choice,

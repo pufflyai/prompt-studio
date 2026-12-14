@@ -2,17 +2,18 @@ import {
   defineCommand,
   defineCommandPaletteResource,
   definePage,
+  definePlacement,
   defineResourceKind,
   l10n,
   params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { bookMenu } from "./book-menu";
+import { bookMenu, decisionPanelMenu } from "./book-menu";
 import { readIndex } from "./read-index";
 import { changed } from "./records";
 import { resolveEntry, resourceEntries, resourceSpecs } from "./resource-catalog";
 
-import { resourceTarget, ruleTarget } from "./targets";
+import { decisionPanel, openTarget, resourceTarget, ruleTarget } from "./targets";
 export const resourceContributions = resourceSpecs.map((spec) => {
   const resolve = defineCommand({
     id: spec.id === "requirement" ? "resolve" : `resolve.${spec.id}`,
@@ -39,6 +40,7 @@ export const resourceContributions = resourceSpecs.map((spec) => {
     mode: workbenchModes.project,
     parent: { kind: "page", id: "book" },
     resource: { kinds: [kind.ref] },
+    ...(spec.id === "decision" ? { panelView: decisionPanel } : {}),
     main: { kind: "view", view: { kind: "view", id: "book" }, cardinality: "one", presentation: "page", tab: bookMenu },
     slots: [],
   });
@@ -50,9 +52,12 @@ export const resourceContributions = resourceSpecs.map((spec) => {
     async query(ctx, input) {
       const data = await readIndex(ctx);
       const query = input.query?.trim().toLowerCase() ?? "";
+      const exact = (entry: { id: string; label: string }) =>
+        Number(entry.id.toLowerCase() === query || entry.label.toLowerCase().startsWith(`${query} `));
       return {
         items: resourceEntries(data, spec.id)
           .filter((item) => `${item.id} ${item.label} ${item.text}`.toLowerCase().includes(query))
+          .sort((a, b) => exact(b) - exact(a))
           .slice(0, input.limit)
           .map((item) => ({
             id: item.id,
@@ -66,10 +71,25 @@ export const resourceContributions = resourceSpecs.map((spec) => {
                     ctx.projectId,
                     data.chapters.find((chapter) => chapter.id === item.chapter)!,
                   )
-                : resourceTarget(spec.id, item.id, item.label, ctx.projectId),
+                : openTarget(spec.id, item.id, item.label, ctx.projectId),
           })),
       };
     },
   });
   return { kind, page, search, resolve };
+});
+
+export const decisionViewer = definePlacement({
+  id: decisionPanel.id,
+  mode: workbenchModes.project,
+  region: "side",
+  tab: decisionPanelMenu,
+  item: {
+    kind: "binding",
+    binding: {
+      kinds: [resourceContributions.find((item) => item.kind.id === "decision")!.kind.ref],
+      view: { kind: "view", id: "book" },
+      cardinality: "many",
+    },
+  },
 });

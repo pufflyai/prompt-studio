@@ -26,7 +26,7 @@ export function DecisionShell({ view, open, crumbs, demo, children }: Props) {
   return (
     <Stack minH="0" minW="0" flex="1" gap="0">
       {demo && (
-        <Box px="md" py="xs">
+        <Box px="sm" py="0">
           <AdaptiveTabs labels={views} name="Decision views" current={view} select={open} />
         </Box>
       )}

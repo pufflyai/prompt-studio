@@ -3,18 +3,16 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
-import { bookMenu } from "./book-menu";
+import { amendmentCommands } from "./amendments";
+import { bookMenu, decisionPanelMenu } from "./book-menu";
 import { advance, tabExample } from "./decisions";
 import { BOOK_PATH, serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
 import { readBook } from "./read";
-import { readIndex } from "./read-index";
 import { readRecord, saveRecord } from "./records";
 import { resourceContributions } from "./resources";
-import { reviewCommands } from "./review-commands";
-import { suggestionCommands } from "./suggestions";
 
-test("book review retains current labels, read counts and stored history", async () => {
+test("book review retains current labels and stored history without separate review lists", async () => {
   const root = await mkdtemp(join(tmpdir(), "book-navigation-"));
   try {
     const commands: string[][] = [];
@@ -73,17 +71,30 @@ test("book review retains current labels, read counts and stored history", async
     });
     await saveRecord(storage, "decision", advance(approved, { type: "submit", revision: "test", evidence: "Sample" }));
     const data = await readBook(ctx);
-    expect(data.counts.Findings).toBe(1);
+    expect(data).not.toHaveProperty("findings");
+    expect(data).not.toHaveProperty("suggestions");
+    expect(resourceContributions.map(({ kind }) => kind.id)).toEqual(["idea", "decision", "requirement", "chapter"]);
     expect(data.decisions.slice(1).map((item) => item.id)).toEqual(book.rules.map((rule) => rule.ref));
     const decision = resourceContributions.find((c) => c.kind.id === "decision")!;
     const idea = resourceContributions.find((c) => c.kind.id === "idea")!;
     const ref = book.rules[0].ref;
+    await saveRecord(storage, "decision", { ...approved, id: "IDEA-004", idea: `Clarify ${ref} in D-001` });
+    const exact = await decision.search.query(ctx, { query: ref.toLowerCase(), limit: 1 } as never);
+    expect(exact.items.map((item) => item.id)).toEqual([ref]);
     const matches = await decision.search.query(ctx, { query: "Preserve user work", limit: 10 } as never);
     expect(matches.items.map((item) => item.id)).toEqual(book.rules.map((rule) => rule.ref));
     expect(matches.items[0].target).toMatchObject({
-      page: { id: "decision" },
-      parent: { page: { id: "book" } },
+      kind: "panel",
+      open: "preview",
+      panel: { kind: "placement", id: "decision" },
       resource: { type: "decision", id: ref },
+    });
+    const panelTab = await decisionPanelMenu.query!(ctx, {
+      renderer: { resource: { type: "decision", id: ref }, pageParams: {} },
+    } as never);
+    expect(panelTab.menu?.[0].rows[0]).toMatchObject({
+      label: "Open as page",
+      action: { kind: "page", page: { id: "decision" }, parent: { page: { id: "book" } }, resource: { id: ref } },
     });
     expect((await decision.resolve.run(ctx, { reference: ref }))?.label).toContain(book.rules[0].title);
     expect((await decision.resolve.run(ctx, { reference: approved.id }))?.label).toContain("D-001");
@@ -107,16 +118,6 @@ test("book review retains current labels, read counts and stored history", async
         } as never)
       ).label,
     ).toContain("IDEA-002");
-    await reviewCommands["review.mark-read"].run(ctx, { ids: ["manual"] });
-    expect((await readIndex(ctx)).counts.Findings).toBe(0);
-    await reviewCommands["findings.save"].run(ctx, {
-      id: "manual",
-      title: "Reviewed mismatch",
-      kind: "potential-conflict",
-      explanation: "Reviewed",
-      requirements: [book.rules[0].ref],
-      resolved: true,
-    });
     expect((await readRecord<{ evidence: string[] }>(storage, "finding", "manual")).value?.evidence).toEqual([
       "archived-result.log",
     ]);
@@ -136,7 +137,12 @@ test("book review retains current labels, read counts and stored history", async
       createdAt: "now",
       updatedAt: "now",
     });
-    await suggestionCommands.suggest.run(ctx, { id: "prior", title: "Revised", reason: "Revise intent", operations });
+    await amendmentCommands["amendments.create"].run(ctx, {
+      id: "prior",
+      title: "Revised",
+      reason: "Revise intent",
+      operations,
+    });
     expect((await readRecord<{ evidence: string[] }>(storage, "suggestion", "prior")).value?.evidence).toEqual([
       "archived-result.log",
     ]);
@@ -146,6 +152,7 @@ test("book review retains current labels, read counts and stored history", async
     const presentation = await bookMenu.query!(ctx, {
       renderer: { resource: { type: "requirement", id: book.rules[0].ref }, pageParams: {} },
     } as never);
+    expect(JSON.stringify(presentation.menu)).not.toContain("New finding");
     expect(presentation.label).toBe(`${book.rules[0].ref} ${book.rules[0].title}`);
     book.rules[0].title = "Changed on disk";
     await writeFile(join(root, BOOK_PATH), serializeBook(book));

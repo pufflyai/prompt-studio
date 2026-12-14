@@ -4,13 +4,13 @@ import { useRef, useState } from "react";
 import { type Audit, auditKey, type Verdict } from "./audit";
 import { AuditVote } from "./audit-deck";
 import { type DecisionActions, DecisionCard } from "./decision-card";
-import { DecisionFeed, useFeed } from "./decision-feed";
+import { type AmendmentReview, DecisionFeed, useFeed } from "./decision-feed";
 import { cardKey, decisionId, newest } from "./decision-list";
 import { DecisionShell } from "./decision-shell";
 import { type Change, type Decision, type DecisionView, type Proposal, queue, tabProposal, views } from "./decisions";
 import { IdeaActions } from "./idea-actions";
 
-interface BoardProps extends DecisionActions {
+interface BoardProps extends DecisionActions, AmendmentReview {
   items: Decision[];
   demo?: boolean;
   view?: DecisionView;
@@ -83,8 +83,7 @@ function useNavigation(props: BoardProps) {
   function routeChange(action: Change, saved: unknown) {
     if (!props.navigate || !saved) return false;
     if (action.type === "approve" && action.draftAmendment) props.reviewAmendment?.();
-    else if (["approve", "reject", "reopen", "propose", "verify", "fix"].includes(action.type))
-      props.navigate(view, saved as Decision);
+    else if (["approve", "reject", "reopen", "propose"].includes(action.type)) props.navigate(view, saved as Decision);
     return true;
   }
   function afterChange(row: Decision, action: Change) {
@@ -220,6 +219,8 @@ export function DecisionBoard(props: BoardProps) {
         <DecisionFeed
           key={view}
           feed={feed}
+          amendments={props.amendments}
+          onAmendment={props.onAmendment}
           tickets={view === "Ideas" ? tickets : []}
           pick={nav.pick}
           actions={
@@ -237,6 +238,7 @@ export function DecisionBoard(props: BoardProps) {
           }
           onRule={props.onRule}
           rows={rows}
+          rules={props.rules}
           view={view}
           select={select}
         />
@@ -263,7 +265,7 @@ function DecisionResult({ props, nav }: { props: BoardProps; nav: ReturnType<typ
         </Button>
       ) : (
         <Button size="sm" variant="outline" onClick={review || (() => open("Decisions", result.id))}>
-          {review ? "Open Suggestions" : "View decision"}
+          {review ? "Review amendment" : "View decision"}
         </Button>
       )}
     </AlertMessage>

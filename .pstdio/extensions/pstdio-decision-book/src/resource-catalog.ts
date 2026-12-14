@@ -1,26 +1,17 @@
 import { decisionKind, decisionLabel, searchText } from "./decision-list";
 import type { Decision } from "./decisions";
-import { type Chapter, chapterReference, type Rule, type Section } from "./model";
+import { type Chapter, chapterReference, type Rule } from "./model";
 export const resourceSpecs = [
-  { id: "idea", label: "Idea", plural: "Ideas", icon: "lightbulb", section: null },
-  { id: "decision", label: "Decision", plural: "Decisions", icon: "book-open-check", section: null },
-  { id: "requirement", label: "Rule", plural: "Rules", icon: "list-checks", section: null },
-  { id: "chapter", label: "Chapter", plural: "Chapters", icon: "library", section: null },
-  { id: "finding", label: "Finding", plural: "Findings", icon: "triangle-alert", section: "Findings" },
-  { id: "suggestion", label: "Suggestion", plural: "Suggestions", icon: "git-pull-request", section: "Suggestions" },
+  { id: "idea", label: "Idea", plural: "Ideas", icon: "lightbulb" },
+  { id: "decision", label: "Decision", plural: "Decisions", icon: "book-open-check" },
+  { id: "requirement", label: "Rule", plural: "Rules", icon: "list-checks" },
+  { id: "chapter", label: "Chapter", plural: "Chapters", icon: "library" },
 ] as const;
 export type BookResourceType = (typeof resourceSpecs)[number]["id"];
 interface ResourceData {
   decisions: Decision[];
   chapters: Chapter[];
   rules: Rule[];
-  findings: { id: string; title: string; requirements: string[] }[];
-  suggestions: {
-    id: string;
-    title: string;
-    reason: string;
-    operations: { before: Rule | null; after: Rule | null }[];
-  }[];
 }
 const recordEntry = (data: ResourceData, row: Decision) => ({
   id: row.id,
@@ -48,25 +39,11 @@ export const resourceEntries = (data: ResourceData, type: BookResourceType) => {
       text: `${rule.ref} ${rule.statement}`,
       chapter: rule.chapter,
     }));
-  if (type === "chapter")
-    return data.chapters.map((chapter) => ({
-      id: String(chapter.id),
-      label: `${chapterReference(chapter)} ${chapter.title}`,
-      text: chapter.group,
-      chapter: chapter.id,
-    }));
-  if (type === "suggestion")
-    return data.suggestions.map((item) => ({
-      id: item.id,
-      label: item.title,
-      text: item.reason,
-      chapter: item.operations[0]?.after?.chapter ?? item.operations[0]?.before?.chapter ?? 1,
-    }));
-  return data.findings.map((item) => ({
-    id: item.id,
-    label: item.title,
-    text: item.requirements.join(" "),
-    chapter: data.rules.find((rule) => item.requirements.includes(rule.ref))?.chapter ?? 1,
+  return data.chapters.map((chapter) => ({
+    id: String(chapter.id),
+    label: `${chapterReference(chapter)} ${chapter.title}`,
+    text: chapter.group,
+    chapter: chapter.id,
   }));
 };
 export const resourceSelection = (
@@ -76,12 +53,5 @@ export const resourceSelection = (
 ) => {
   const spec = resourceSpecs.find((item) => item.id === resource?.type);
   const entry = data && spec ? resolveEntry(data, spec.id, resource?.id) : undefined;
-  const review = String(pageParams.review ?? "");
-  const section: Section | null =
-    spec?.section ?? (["Findings", "Suggestions"].includes(review) ? (review as Section) : null);
-  return {
-    chapter: entry?.chapter ?? Number(pageParams.chapter ?? 1),
-    section,
-    focusedId: spec?.section ? resource?.id : undefined,
-  };
+  return { chapter: entry?.chapter ?? Number(pageParams.chapter ?? 1) };
 };

@@ -2,7 +2,7 @@ import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { canonicalDecisions, decisionId } from "./decision-list";
 import { type Book, operationIssues } from "./model";
 import { readRecordGroups } from "./read-index";
-import { digest, suggestionDigest } from "./records";
+import { amendmentDigest } from "./records";
 import { readRepository } from "./repository";
 
 export const readBook = async (
@@ -11,22 +11,18 @@ export const readBook = async (
 ) => {
   const snapshot = await readRepository(ctx, input.workspaceId, input.revision);
   const records = await readRecordGroups(ctx);
-  const { suggestions: allSuggestions, findings: allFindings, reads, drafts } = records;
-  const suggestions = allSuggestions
+  const { amendments: allAmendments, drafts } = records;
+  const amendments = allAmendments
     .filter((item) => item.workspaceId === snapshot.workspaceId)
     .map((item) => ({
       ...item,
-      digest: suggestionDigest(item),
+      digest: amendmentDigest(item),
       issues:
         snapshot.book && !item.appliedRevision && item.application?.afterDigest !== snapshot.digest
           ? operationIssues(snapshot.book, item.operations)
           : [],
-      reviewed: item.reviewedDigest === suggestionDigest(item),
-      unread: !reads.some((read) => read.id === item.id && read.digest === suggestionDigest(item)),
+      reviewed: item.reviewedDigest === amendmentDigest(item),
     }));
-  const findings = allFindings
-    .filter((item) => item.workspaceId === snapshot.workspaceId)
-    .map((item) => ({ ...item, unread: !reads.some((read) => read.id === item.id && read.digest === digest(item)) }));
   const query = input.query?.trim().toLowerCase();
   const rules =
     snapshot.book?.rules.filter(
@@ -55,13 +51,8 @@ export const readBook = async (
           )),
       ...canonicalDecisions(snapshot.workspaceId, snapshot.book?.chapters ?? [], rules),
     ],
-    suggestions,
-    findings,
+    amendments,
     drafts: drafts.filter((item) => item.workspaceId === snapshot.workspaceId),
-    counts: {
-      Findings: findings.filter((item) => !item.resolved && item.unread).length,
-      Suggestions: suggestions.filter((item) => item.unread).length,
-    },
   };
 };
 export type BookData = Awaited<ReturnType<typeof readBook>>;

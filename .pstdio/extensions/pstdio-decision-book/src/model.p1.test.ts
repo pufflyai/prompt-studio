@@ -61,7 +61,7 @@ describe("repository requirement changes", () => {
   });
 });
 
-test("stored suggestions remain applicable after record storage reorders object keys", () => {
+test("stored amendments remain applicable after record storage reorders object keys", () => {
   const book = bookFixture();
   const before = book.rules[0];
   const reordered = Object.fromEntries(Object.entries(before).sort(([a], [b]) => a.localeCompare(b))) as typeof before;

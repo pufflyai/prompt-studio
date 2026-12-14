@@ -2,10 +2,10 @@ import type { WebviewCommandEditingSession } from "@pstdio/sdk/extensions";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookForm } from "./book-form";
 import type { BookClient } from "./client";
-import { chapterFields, draftChapterFor, findingFields, ruleFields } from "./forms";
+import { chapterFields, draftChapterFor, ruleFields } from "./forms";
 import type { BookData } from "./read";
 import { changed, type Draft } from "./records";
-export type FormMode = "rule" | "finding" | "chapter";
+export type FormMode = "rule" | "chapter";
 interface Props {
   mode: FormMode;
   chapter: number;
@@ -129,12 +129,10 @@ export function AuthoringForm(props: Props) {
   };
   const fields = {
     rule: ruleFields(),
-    finding: findingFields,
     chapter: chapterFields,
   }[mode];
   const title = {
     rule: "New rule",
-    finding: "New finding",
     chapter: "New chapter",
   }[mode];
   const submit = async (values: Record<string, unknown>, expectedRevision: string) => {
@@ -156,7 +154,7 @@ export function AuthoringForm(props: Props) {
     <BookForm
       title={title}
       fields={fields}
-      submitLabel={mode === "rule" ? "Create suggestion" : "Create"}
+      submitLabel={mode === "rule" ? "Propose rule" : "Create"}
       draft={draft?.submissionId ? draft : (restored ?? draft)}
       submissionStatus={draft?.submissionStatus}
       draftError={draftError}

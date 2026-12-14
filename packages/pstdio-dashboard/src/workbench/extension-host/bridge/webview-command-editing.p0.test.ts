@@ -767,8 +767,10 @@ test("retains active and queued semantic edits across account retirement without
   }
 });
 
-test("disconnecting a Decision Book form commits its latest unblurred text through the original owner", async () => {
-  const extensionId = "pstdio.decision-book";
+test.each([
+  "pstdio.decision-book",
+  "pstdio.requirement-book",
+])("disconnecting a %s form commits its latest unblurred text through the original owner", async (extensionId) => {
   const projectId = "project";
   const read = { commandId: `${extensionId}.command.drafts.read-editing` };
   const command = {

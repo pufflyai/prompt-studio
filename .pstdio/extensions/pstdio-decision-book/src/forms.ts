@@ -7,29 +7,6 @@ export const ruleFields = () => [
   { id: "related", label: "Related requirements (comma-separated)", type: "text" as const },
   { id: "reason", label: "Reason for this change", type: "longtext" as const, required: true },
 ];
-export const findingFields = [
-  { id: "title", label: "Title", type: "text" as const, required: true },
-  {
-    id: "kind",
-    label: "Finding type",
-    type: "select" as const,
-    options: [
-      { value: "violation", label: "Violation" },
-      { value: "potential-conflict", label: "Potential conflict" },
-      { value: "missing-evidence", label: "Missing evidence" },
-      { value: "stale-evidence", label: "Stale evidence" },
-    ],
-    required: true,
-    defaultValue: "potential-conflict",
-  },
-  { id: "explanation", label: "Explanation and uncertainty", type: "longtext" as const, required: true },
-  {
-    id: "requirements",
-    label: "Affected RB / RBE references (comma-separated)",
-    type: "text" as const,
-    required: true,
-  },
-];
 export const splitLines = (value: unknown) =>
   String(value ?? "")
     .split("\n")
@@ -66,5 +43,4 @@ export const acceptanceConditions = (value: unknown, previous: Rule["acceptance"
   });
 };
 
-export const draftChapterFor = (mode: "rule" | "finding" | "chapter", chapter: number) =>
-  ({ rule: chapter, finding: -2, chapter: -3 })[mode];
+export const draftChapterFor = (mode: "rule" | "chapter", chapter: number) => ({ rule: chapter, chapter: -3 })[mode];

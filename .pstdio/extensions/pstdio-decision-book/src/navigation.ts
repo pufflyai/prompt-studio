@@ -31,7 +31,7 @@ export const page = definePage({
   params: {
     chapter: { type: "number", default: 1 },
     review: { type: "string", default: "" },
-    form: { type: "string", default: "", values: ["", "rule", "chapter", "finding"] },
+    form: { type: "string", default: "", values: ["", "rule", "chapter"] },
   },
   main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page", tab: bookMenu },
   slots: [],

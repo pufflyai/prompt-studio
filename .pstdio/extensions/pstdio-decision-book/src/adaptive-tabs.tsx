@@ -22,14 +22,18 @@ export function AdaptiveTabs({ labels, current, select, name }: TabsProps) {
   const shown = visibleTabs(width, labels.length, labels.indexOf(current));
   const hidden = labels.filter((_, index) => !shown.includes(index));
   return (
-    <Tabs.Root ref={node} size="md" minW="0" w="full" value={current} onValueChange={({ value }) => select(value)}>
-      <Tabs.List aria-label={name} minW="0">
+    <Tabs.Root ref={node} size="sm" minW="0" w="full" value={current} onValueChange={({ value }) => select(value)}>
+      <Tabs.List aria-label={name} minW="0" py="0">
         {shown.map((index) => {
           const label = labels[index];
           return (
             <Tabs.Trigger
               key={label}
               value={label}
+              px="sm"
+              py="0"
+              minH="0"
+              h="7"
               minW="0"
               flexShrink="1"
               title={label}
@@ -51,7 +55,7 @@ export function AdaptiveTabs({ labels, current, select, name }: TabsProps) {
               searchPlaceholder="Find a tab"
               emptyState="No tabs"
               trigger={
-                <Button size="sm" w="full" minW="0" px="0" variant="ghost" aria-label="More tabs">
+                <Button size="xs" w="full" minW="0" px="0" variant="ghost" aria-label="More tabs">
                   <Ellipsis />
                 </Button>
               }

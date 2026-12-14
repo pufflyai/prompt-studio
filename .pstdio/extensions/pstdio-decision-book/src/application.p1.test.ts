@@ -3,12 +3,12 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
+import { amendmentCommands as commands } from "./amendments";
 import { BOOK_PATH, serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
 import { readBook } from "./read";
-import { readRecord, type Suggestion, suggestionDigest } from "./records";
+import { type Amendment, amendmentDigest, readRecord } from "./records";
 import { readRepository, writeRepository } from "./repository";
-import { suggestionCommands as commands } from "./suggestions";
 
 test("removal recovers after a post-write storage failure and protects its application journal", async () => {
   const root = await mkdtemp(join(tmpdir(), "book-application-"));
@@ -77,8 +77,8 @@ test("removal recovers after a post-write storage failure and protects its appli
       reason: "No longer required",
       operations: [{ type: "REMOVE" as const, before: book.rules[0], after: null }],
     };
-    const suggestion = await commands.suggest.run(ctx, input);
-    const apply = { id: suggestion.id, expectedDigest: suggestionDigest(suggestion) };
+    const amendment = await commands["amendments.create"].run(ctx, input);
+    const apply = { id: amendment.id, expectedDigest: amendmentDigest(amendment) };
     const commit = storage.records.commit.bind(storage.records);
     storage.records.commit = async (group) => {
       if (failAfterApply) {
@@ -88,18 +88,18 @@ test("removal recovers after a post-write storage failure and protects its appli
       return commit(group);
     };
     armed = true;
-    await expect(commands["suggestions.apply"].run(ctx, apply)).rejects.toThrow("Final marker unavailable");
+    await expect(commands["amendments.apply"].run(ctx, apply)).rejects.toThrow("Final marker unavailable");
     expect((await readRepository(ctx, "working")).book?.retired).toContain(book.rules[0].ref);
-    expect((await readRecord<Suggestion>(storage, "suggestion", suggestion.id)).value?.appliedRevision).toBeNull();
-    const pending = (await readBook(ctx, { workspaceId: "working" })).suggestions[0];
-    expect(pending).toMatchObject({ id: suggestion.id, issues: [], appliedRevision: null });
-    await expect(commands.suggest.run(ctx, { ...input, id: suggestion.id })).rejects.toThrow("pending");
-    await expect(commands["suggestions.reconcile"].run(ctx, apply)).rejects.toThrow("pending");
-    await expect(commands["suggestions.discard"].run(ctx, { id: suggestion.id })).rejects.toThrow("pending");
-    await expect(commands["suggestions.cancel-application"].run(ctx, { id: suggestion.id })).rejects.toThrow(
+    expect((await readRecord<Amendment>(storage, "suggestion", amendment.id)).value?.appliedRevision).toBeNull();
+    const pending = (await readBook(ctx, { workspaceId: "working" })).amendments[0];
+    expect(pending).toMatchObject({ id: amendment.id, issues: [], appliedRevision: null });
+    await expect(commands["amendments.create"].run(ctx, { ...input, id: amendment.id })).rejects.toThrow("pending");
+    await expect(commands["amendments.reconcile"].run(ctx, apply)).rejects.toThrow("pending");
+    await expect(commands["amendments.discard"].run(ctx, { id: amendment.id })).rejects.toThrow("pending");
+    await expect(commands["amendments.cancel-application"].run(ctx, { id: amendment.id })).rejects.toThrow(
       "file changed",
     );
-    const recovered = await commands["suggestions.apply"].run(ctx, apply);
+    const recovered = await commands["amendments.apply"].run(ctx, apply);
     expect(recovered.appliedRevision).toBeTruthy();
     await git("checkout", "main");
     await git("update-ref", "refs/remotes/upstream/main", "HEAD");

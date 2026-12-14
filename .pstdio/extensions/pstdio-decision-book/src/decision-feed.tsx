@@ -7,18 +7,24 @@ import {
   ViewBarPopover,
   type ViewFilterGroup,
 } from "@pstdio/ui/collection-view";
-import { CircleDashed, CircleDot, PanelsTopLeft, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { Audit } from "./audit";
+import { type AmendmentProps, BookAmendment } from "./book-amendment";
 import { ConflictAlert } from "./decision-conflict";
-import { plainText } from "./decision-links";
 import { bookGroups, decisionId, descriptionOf, domainOf, matches, newest, titleOf } from "./decision-list";
+import { DecisionRow } from "./decision-row";
 import { DecisionToolbar } from "./decision-toolbar";
-import { type Decision, type DecisionView, isApproved } from "./decisions";
+import type { Decision, DecisionView } from "./decisions";
 
-interface Props {
+export interface AmendmentReview {
+  amendments?: AmendmentProps["amendment"][];
+  onAmendment?: AmendmentProps["onAction"];
+}
+interface Props extends AmendmentReview {
   view: DecisionView;
   rows: Decision[];
+  rules: AmendmentProps["rules"];
   feed: ReturnType<typeof useFeed>;
   onRule: (ref: string) => void;
   select: (id: string) => void;
@@ -39,77 +45,11 @@ const stages = {
   review: "Check evidence",
   rejected: "Rejected",
 };
-function BookRow({ row, select, properties }: { row: Decision; select: Props["select"]; properties: string[] }) {
-  return (
-    <Button
-      w="full"
-      size="sm"
-      variant="ghost"
-      justifyContent="start"
-      onClick={() => select(row.id)}
-      gap="sm"
-      title={plainText(titleOf(row))}
-    >
-      <Text color="fg.muted" textStyle="label/S/regular">
-        {decisionId(row)}
-      </Text>
-      <Text flex="1" truncate textAlign="left" textStyle="label/M/regular">
-        {plainText(titleOf(row))}
-      </Text>
-      {properties.includes("Domain") && (
-        <Text truncate maxW="24" textStyle="label/S/regular" color="fg.muted">
-          {domainOf(row)}
-        </Text>
-      )}
-      {properties.includes("Status") && (
-        <Text color="fg.muted" textStyle="label/S/regular">
-          {row.canonical ? canonicalStatus(row) : stages[row.stage]}
-        </Text>
-      )}
-    </Button>
-  );
-}
-interface IdeaProps {
-  title: string;
-  description?: string;
-  label: string;
-  status: string;
-  open: () => void;
-  visual?: boolean;
-}
-function IdeaRow({ title, description, label, status, open, visual }: IdeaProps) {
-  const draft = status === "Draft";
-  const Icon = draft ? CircleDashed : CircleDot;
-  return (
-    <Stack gap="0" borderBottomWidth="1px" borderColor="border.subtle" py="xs">
-      <Button size="sm" variant="ghost" w="full" h="auto" py="sm" textAlign="left" whiteSpace="normal" onClick={open}>
-        <Stack minW="0" w="full" gap="xs">
-          <HStack gap="sm" flexWrap="wrap">
-            <Text textStyle="label/S/regular" color="fg.muted">
-              {label}
-            </Text>
-            <HStack gap="xs" color={draft ? "fg.muted" : "purple.fg"} textStyle="label/S/medium">
-              <Icon size={13} />
-              {status}
-            </HStack>
-            {visual && <PanelsTopLeft size={14} aria-label="Canvas preview" />}
-          </HStack>
-          <Text textStyle="label/M/medium" overflowWrap="anywhere">
-            {plainText(title)}
-          </Text>
-          {description && (
-            <Text lineClamp={2} textStyle="paragraph/S/regular" color="fg.muted" overflowWrap="anywhere">
-              {plainText(description)}
-            </Text>
-          )}
-        </Stack>
-      </Button>
-    </Stack>
-  );
-}
+const rowStatus = (row: Decision) => (row.canonical ? canonicalStatus(row) : stages[row.stage]);
+const activeStatuses = ["Approved", "Accepted", "Proposed", "Check evidence", "Verified"];
 const visibleDecisions: ViewFilterGroup = {
   conjunction: "and",
-  rules: [{ attributeId: "status", condition: "is-any-of", value: ["Approved", "Accepted", "Proposed"] }],
+  rules: [{ attributeId: "status", condition: "is-any-of", value: activeStatuses }],
 };
 const field = (id: string, label: string, values: string[]) => ({
   id,
@@ -119,12 +59,12 @@ const field = (id: string, label: string, values: string[]) => ({
 });
 const defaults = (page: DecisionView) => (page === "Decisions" ? visibleDecisions : EMPTY_VIEW_FILTER);
 export function useFeed(view: DecisionView) {
-  const [mode, sort] = useState("Date");
+  const [mode, sort] = useState(view === "Decisions" ? "Hierarchy" : "Date");
   const [properties, display] = useState(["Status"]);
   const [filter, setFilter] = useState<ViewFilterGroup>(() => defaults(view));
   useLayoutEffect(() => {
     setFilter(defaults(view));
-    sort(view === "Decisions" ? "Domain" : "Date");
+    sort(view === "Decisions" ? "Hierarchy" : "Date");
   }, [view]);
   return { mode, sort, properties, display, filter, setFilter, clear: () => setFilter(defaults(view)) };
 }
@@ -151,7 +91,7 @@ function Display({ feed }: { feed: Props["feed"] }) {
           <Text textStyle="label/S/medium">Group by</Text>
           <Tabs.Root size="md" value={mode} onValueChange={(e) => sort(e.value)}>
             <Tabs.List aria-label="Group by">
-              {["Date", "Domain"].map((name) => (
+              {["Hierarchy", "Domain", "Date"].map((name) => (
                 <Tabs.Trigger key={name} value={name}>
                   {name}
                 </Tabs.Trigger>
@@ -177,12 +117,11 @@ function Display({ feed }: { feed: Props["feed"] }) {
     </>
   );
 }
-function entries({ rows, tickets, view, feed }: Props, query: string) {
+function entries({ rows, tickets, view, feed, amendments }: Props, query: string) {
   const ideas = view === "Ideas";
   const decisions = rows.map((row) => {
     const draft = row.stage === "idea";
-    let status = isApproved(row) ? "Approved" : stages[row.stage];
-    if (row.canonical) status = canonicalStatus(row);
+    let status = rowStatus(row);
     if (ideas && row.stage !== "discarded") status = draft ? "Draft" : "Ready for review";
     return { id: row.id, title: titleOf(row), row, attributes: { status, domain: domainOf(row), source: "Idea" } };
   });
@@ -192,12 +131,29 @@ function entries({ rows, tickets, view, feed }: Props, query: string) {
     ticket,
     attributes: { status: "Ready for review", domain: ticket.domain ?? "General", source: "Ticket" },
   }));
-  const all = [...decisions, ...audits];
+  const changes =
+    view === "Conflicts"
+      ? (amendments ?? [])
+          .filter((item) => !item.appliedRevision)
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+          .map((amendment) => ({
+            id: amendment.id,
+            title: amendment.title,
+            amendment,
+            attributes: {
+              status: amendment.issues.length ? "Reconciliation required" : "Proposed rule change",
+              domain: "Rules",
+              source: "Rule",
+            },
+          }))
+      : [];
+  const all = [...decisions, ...audits, ...changes];
+  const availableStatuses = view === "Decisions" ? activeStatuses : [];
   const fields: CollectionFilterProps["fields"] = [
     field(
       "status",
       "Status",
-      all.map((e) => e.attributes.status).concat(ideas ? ["Draft", "Ready for review"] : ["Approved"]),
+      all.map((e) => e.attributes.status).concat(ideas ? ["Draft", "Ready for review"] : availableStatuses),
     ),
     field(
       "domain",
@@ -218,7 +174,9 @@ function entries({ rows, tickets, view, feed }: Props, query: string) {
     .filter((entry) =>
       "row" in entry
         ? matches(entry.row, query)
-        : JSON.stringify(entry.ticket).toLowerCase().includes(query.trim().toLowerCase()),
+        : JSON.stringify("ticket" in entry ? entry.ticket : entry.amendment)
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
     );
   return { fields, list: filterRowsByView(results, feed.filter, fields) };
 }
@@ -226,7 +184,7 @@ function rowsAvailable({ rows, tickets }: Props) {
   return tickets.length || rows.some((row) => row.stage !== "discarded");
 }
 function emptyLabel(view: DecisionView, available: number | boolean, query: string, filter: ViewFilterGroup) {
-  if (query || available || (view === "Ideas" && filter.rules.length)) return "No matches";
+  if (query || available || (view !== "Decisions" && filter.rules.length)) return "No matches";
   if (view === "Conflicts") return "No conflicts";
   return view === "Ideas" ? "No ideas yet" : "No decisions yet";
 }
@@ -253,11 +211,25 @@ export function DecisionFeed(props: Props) {
       />
       <ScrollArea flex="1" minH="0" contentProps={{ w: "full", minW: "0" }}>
         <Stack gap="0" px="sm" py="xs">
+          {list.map(
+            (entry) =>
+              "amendment" in entry &&
+              props.onAmendment && (
+                <Stack key={entry.id} py="sm">
+                  <BookAmendment
+                    amendment={entry.amendment}
+                    rules={props.rules}
+                    onOpen={props.onRule}
+                    onAction={props.onAmendment}
+                  />
+                </Stack>
+              ),
+          )}
           {ideas &&
             decisions
               .sort(newest)
               .map((row) => (
-                <IdeaRow
+                <DecisionRow
                   key={row.id}
                   label={decisionId(row, true)}
                   status={row.stage === "review" ? "Ready for review" : stages[row.stage]}
@@ -271,7 +243,7 @@ export function DecisionFeed(props: Props) {
             list.map(
               (entry) =>
                 "ticket" in entry && (
-                  <IdeaRow
+                  <DecisionRow
                     key={entry.id}
                     label={entry.ticket.ticket}
                     title={entry.title}
@@ -284,12 +256,32 @@ export function DecisionFeed(props: Props) {
           {!ideas &&
             bookGroups(decisions, mode).map((group) => (
               <Stack key={group.label} gap="0">
-                <Text color="fg.muted" textStyle="label/S/medium" pt="md" pb="xs" px="sm">
+                <Text as="h2" color="fg.muted" textStyle="label/S/medium" pt="md" pb="xs" px="sm">
                   {group.label}
                 </Text>
                 {group.rows.map((row) => (
-                  <Stack key={row.id} gap="xs">
-                    <BookRow row={row} select={select} properties={properties} />
+                  <Stack
+                    key={row.id}
+                    gap="xs"
+                    ms={mode === "Hierarchy" && row.canonical ? `${Math.max(0, row.canonical.level - 1) * 12}px` : 0}
+                    borderStartWidth={mode === "Hierarchy" && row.canonical?.governing.length ? "1px" : 0}
+                    borderColor="border.subtle"
+                  >
+                    <DecisionRow
+                      label={decisionId(row)}
+                      status={properties.includes("Status") ? rowStatus(row) : undefined}
+                      title={titleOf(row)}
+                      description={descriptionOf(row)}
+                      visual={!!row.proposal?.canvas}
+                      context={[
+                        properties.includes("Domain") && domainOf(row),
+                        row.canonical && `L${row.canonical.level}`,
+                        row.canonical?.governing.length && `Under ${row.canonical.governing.join(", ")}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      open={() => select(row.id)}
+                    />
                     {view === "Conflicts" && row.proposal && (
                       <ConflictAlert proposal={row.proposal} onRule={props.onRule}>
                         <Button size="sm" variant="outline" alignSelf="start" onClick={() => select(row.id)}>
