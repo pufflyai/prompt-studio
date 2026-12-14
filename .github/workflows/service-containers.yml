@@ -198,6 +198,7 @@ jobs:
           chart=../../modules/gke/support-chart
           helm lint "$chart" "${values[@]}"
           helm lint "$chart" "${values[@]}" \
+            --set-string monitoring.workers.observerSecret=observer,monitoring.workers.probeSecret=probe \
             --set edge.enabled=true \
             --set-string edge.address=192.0.2.10 \
             --set-string edge.host=cloud.example.org \

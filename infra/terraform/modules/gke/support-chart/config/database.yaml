@@ -93,6 +93,11 @@ spec:
         - podSelector:
             matchLabels:
               pstdio.cloud/role: database-bootstrap
+        {{- if .Values.monitoring.workers }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pstdio-cloud-monitor-workers
+        {{- end }}
         - podSelector:
             matchExpressions:
               - key: batch.kubernetes.io/job-name
