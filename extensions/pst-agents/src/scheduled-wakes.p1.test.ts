@@ -261,6 +261,10 @@ test("a confirmed admission refusal needs a new key instead of another dispatch 
   };
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("Enable the configured harness");
+  f.jobs.delete("job-1");
+  expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
+    { wakeId, status: "refused", error: "Enable the configured harness." },
+  ]);
   await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("Schedule a new wake with a new key");
   expect(f.enqueued).toHaveLength(1);
 });
@@ -330,6 +334,19 @@ for (const action of ["cancel", "delete"] as const) {
     expect(f.inputs).toHaveLength(0);
   });
 }
+
+test("deleting Supervisor finishes interrupted wake cancellation in the first attempt", async () => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  const cancel = f.ctx.automation.cancel;
+  f.ctx.automation.cancel = async () => {
+    throw new Error("Automation transport unavailable");
+  };
+  await expect(cancelScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("Automation transport unavailable");
+  f.ctx.automation.cancel = cancel;
+  expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({ deleted: true });
+  expect(f.jobs.get("job-1")?.status).toBe("cancelled");
+});
 
 for (const action of ["cancel", "delete"] as const) {
   test(`${action} succeeds when the host refused to admit the wake`, async () => {

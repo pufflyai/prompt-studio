@@ -18,6 +18,7 @@ import {
   readScheduledWake,
   readWakeOwner,
   rememberWakeAttempt,
+  rememberWakeCleanup,
   reserveWakeAttempt,
   type ScheduledWake,
   saveScheduledWake,
@@ -95,14 +96,16 @@ async function enqueueWake(ctx: CommandContext, wakeId: string, at: string, atte
   return { ...job, wakeId };
 }
 
-async function acceptedRequest(ctx: CommandContext, wakeId: string) {
-  const saved = await loadRun(ctx.storage, wakeId);
-  if (!saved) return;
-  if (saved.run.requestId) return saved.run.requestId;
-  if (saved.run.admissionKey) {
-    const receipt = await ctx.sessions.submissions.get({ key: saved.run.admissionKey }).catch(() => null);
-    return receipt?.requestId;
-  }
+async function savedWakeOutcome(ctx: CommandContext, wakeId: string) {
+  const run = (await loadRun(ctx.storage, wakeId))?.run;
+  if (!run) return;
+  if (run.status === "refused" || run.status === "abandoned") return { status: run.status, error: run.reason ?? null };
+  const requestId =
+    run.requestId ??
+    (run.admissionKey
+      ? (await ctx.sessions.submissions.get({ key: run.admissionKey }).catch(() => null))?.requestId
+      : undefined);
+  if (requestId) return { status: "succeeded" as const, error: null, requestId };
 }
 
 async function requirePendingWake(ctx: CommandContext, wakeId: string) {
@@ -226,31 +229,24 @@ export const listScheduledWakes = defineCommand({
         const { wake } = await readScheduledWake(ctx.storage, wakeId);
         if (!wake || wake.deviceId !== deviceId) return [];
         const record = await ctx.storage.records.read(ctx.storage.records.id(runKey(wakeId)));
-        const requestId = !record.deleted && (await acceptedRequest(ctx, wakeId));
-        const job = wake.job && (await ctx.automation.get(wake.job.id));
         const attempt = wake.reservation?.attempt;
-        const awaitingConfirmation = attempt !== wake.job?.attempt;
-        const jobStatus = job?.status ?? "unconfirmed";
-        const status = requestId ? "succeeded" : jobStatus;
-        return [
-          {
-            wakeId,
-            agentId: wake.agentId,
-            key: wake.key,
-            at: wake.at,
-            attempt,
-            status: record.deleted ? "cancelled" : status,
-            error: record.deleted || requestId ? null : job?.error,
-            ...(awaitingConfirmation && !record.deleted && !requestId
-              ? {
-                  status: "unconfirmed",
-                  error: null,
-                  previousAttempt: wake.job && { attempt: wake.job.attempt, status: jobStatus },
-                }
-              : {}),
-            ...(requestId ? { requestId } : {}),
-          },
-        ];
+        const summary = { wakeId, agentId: wake.agentId, key: wake.key, at: wake.at, attempt };
+        if (record.deleted) return [{ ...summary, status: "cancelled" as const, error: null }];
+        const saved = await savedWakeOutcome(ctx, wakeId);
+        if (saved) return [{ ...summary, ...saved }];
+        const job = wake.job && (await ctx.automation.get(wake.job.id));
+        const status = job?.status ?? "unconfirmed";
+        if (attempt !== wake.job?.attempt) {
+          return [
+            {
+              ...summary,
+              status: "unconfirmed" as const,
+              error: null,
+              previousAttempt: wake.job && { attempt: wake.job.attempt, status },
+            },
+          ];
+        }
+        return [{ ...summary, status, error: job?.error }];
       }),
     );
     return { items: rows.flat(), nextCursor: page.cursor };
@@ -267,6 +263,7 @@ export const cancelScheduledWake = defineCommand({
     const wakeId = wakeIdSchema.parse(input.wakeId);
     const wake = await cancelScheduledWakeRecord(ctx, wakeId);
     await cancelWakeJobs(ctx, wake);
+    if (!wake.cleanupCompleted) await rememberWakeCleanup(ctx.storage, wakeId);
     return { wakeId, status: "cancelled" as const };
   },
 });

@@ -87,10 +87,9 @@ export async function cancelWakeJobs(ctx: ExtensionContextBase, wake: ScheduledW
     const job = await ctx.automation.get(id);
     if (job?.status === "queued" || job?.status === "running") await ctx.automation.cancel(id);
   }
-  if (wake.cancelled) await rememberWakeCleanup(ctx.storage, wake.id);
 }
 
-async function rememberWakeCleanup(storage: ExtensionStorageApi, wakeId: string) {
+export async function rememberWakeCleanup(storage: ExtensionStorageApi, wakeId: string) {
   for (;;) {
     const { record, wake } = await readScheduledWake(storage, wakeId);
     if (!wake?.cancelled || wake.cleanupCompleted) return;
