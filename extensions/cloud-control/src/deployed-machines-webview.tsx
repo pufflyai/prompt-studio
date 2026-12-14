@@ -15,6 +15,7 @@ import {
   emptyDeployedMachineFilters,
   filterDeployedMachines,
 } from "./deployed-machines-filters";
+import { watchDeployedMachines } from "./deployed-refresh";
 import { deployedMachinePageRef, deployedPageRef, workspaceMutationSignIn } from "./lab-navigation";
 import { changed } from "./resources";
 import { MonitoringError, type Translate } from "./workspace-monitoring-ui";
@@ -225,6 +226,9 @@ export default defineExtensionView({
         };
         reload.current = () => void read();
         void read();
+        const stopWatching = watchDeployedMachines(() => {
+          if (!reading) reload.current();
+        });
         const stopChanged = client.events.subscribe(changed, reload.current);
         const stopAutomation = client.events.subscribe(
           "pstdio.cloud-control.event.automation-run-changed",
@@ -232,6 +236,7 @@ export default defineExtensionView({
         );
         return () => {
           active = false;
+          stopWatching();
           stopChanged();
           accountRevision.current++;
           stopAutomation();
@@ -392,9 +397,7 @@ export default defineExtensionView({
                                   {row.name}
                                 </Button>
                               </Table.Cell>
-                              <Table.Cell>
-                                {row.template}@{row.version}
-                              </Table.Cell>
+                              <Table.Cell>{row.version ? `${row.template}@${row.version}` : row.template}</Table.Cell>
                               <Table.Cell>
                                 <Chip>{row.status}</Chip>
                               </Table.Cell>

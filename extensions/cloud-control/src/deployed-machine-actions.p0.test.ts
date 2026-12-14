@@ -351,3 +351,17 @@ test("project test workspaces never offer a preview action", () => {
   machine.metadata = { purpose: "pstdio-preview", project_template: "docs" };
   expect(canOpenDeployedPreview(machine, true)).toBe(true);
 });
+
+test.each([
+  "remote-testing",
+  "pstdio-preview",
+])("list shows the project template as a %s job changes state", async (purpose) => {
+  const { ctx, machine } = fixture("queued", false);
+  machine.template.name = "workspace-job";
+  machine.metadata = { purpose, project_template: "docs-project" };
+  for (const state of ["queued", "ready", "succeeded"] as const) {
+    machine.state = state;
+    const { rows } = await listDeployedMachines.run(ctx, {});
+    expect(rows[0]).toMatchObject({ id: machine.id, template: "docs-project", state });
+  }
+});
