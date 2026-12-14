@@ -113,7 +113,9 @@ pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <ref
 
 ## Project checks every two hours
 
-New Supervisors check the project every two hours, starting at midnight UTC. The default prompt asks Supervisor to handle work it can, record progress in the workplan and ask one question at a time. If nothing needs your attention, it gives a brief status update. Activity shows the reply and keeps the automation instructions in the underlying session.
+New Supervisors check the project every two hours, starting at midnight UTC. By default, Supervisor tracks engineering work in your project's ticket manager and assigns available agents through linked sessions where supported. It investigates failed checks with the owner and checks for progress before intervening in supervised work. If no ticket is ready, it looks for one small improvement backed by evidence.
+
+Updates explain what changed for the milestone, what a wait blocks and what comes next. They link to the sessions, tickets, pull requests and checks they name. Supervisor asks about one decision at a time. Activity shows the reply and keeps the automation instructions in the underlying session.
 
 Supervisor decides whether to include a separate message for an approved Channels destination. To enable delivery, [configure Supervisor alerts](../pst-channels/README.md#supervisor-alerts). Without approval the reply stays in Activity.
 
