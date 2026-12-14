@@ -208,6 +208,7 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   revision = "paused";
   expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
   revision = "approved";
-  await commands.configureAlerts.run(human, { destination: "", routineId: "routine" });
+  expect(commands.alertParams.routineId.required).not.toBe(true);
+  await commands.configureAlerts.run(human, { destination: "" });
   expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
 });

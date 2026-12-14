@@ -40,7 +40,6 @@ const denied = () => channelError("access_denied", "This task cannot send Superv
 const routineId = params.text({ required: true, label: l10n("alerts.routine", "Supervisor routine ID") });
 export const alertParams = {
   routineId: params.text({
-    required: true,
     label: l10n("alerts.approval", "Supervisor routine ID@revision"),
     description: l10n(
       "alerts.reapprove",
@@ -63,7 +62,7 @@ export const configureAlerts = defineCommand({
   requiresOwnerConfirmation: true,
   cli: { path: ["alerts", "configure"] },
   params: alertParams,
-  async run(ctx, { routineId: approval, destination, audience }) {
+  async run(ctx, { routineId: approval = "", destination, audience }) {
     const authority = requireTaskAuthority(ctx);
     ownerPrincipal(authority);
     const record = await routeRecord(ctx.storage);
