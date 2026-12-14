@@ -160,3 +160,19 @@ test("retired uncertain deliveries remain available without blocking new ingress
   expect(await acceptInbound(storage, fresh)).toBe("persisted");
   expect((await readInbound(storage, inboundId(root))).value?.status).toBe("uncertain");
 });
+
+test("a mention in an existing thread follows only later authorized replies in that thread", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  const tag = { ...reply, kind: "app_mention" as const, text: "<@U999> can you check?" };
+  const later = { ...reply, messageTs: "1710000002.000001", eventId: "Ev125" };
+  expect(await acceptInbound(storage, { ...tag, senderId: "U777" })).toBe("ignored");
+  expect(await acceptInbound(storage, later)).toBe("ignored");
+  expect(await acceptInbound(storage, tag)).toBe("persisted");
+  expect(await acceptInbound(storage, { ...tag, kind: "message" })).toBe("persisted");
+  expect(await acceptInbound(storage, { ...later, senderId: "U777" })).toBe("ignored");
+  expect(await acceptInbound(storage, { ...later, messageTs: "1710000000.000002" })).toBe("ignored");
+  expect(await acceptInbound(storage, { ...later, threadTs: "1700000000.000001" })).toBe("ignored");
+  expect(await acceptInbound(storage, later)).toBe("persisted");
+  expect((await pendingInbound(storage, 10)).records.map((row) => row.fields.id)).toEqual([tag, later].map(inboundId));
+});

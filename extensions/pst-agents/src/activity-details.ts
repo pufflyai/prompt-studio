@@ -57,6 +57,23 @@ function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissi
   return undefined;
 }
 
+// A cold or unavailable provider must not block other rows on the page.
+async function activityConversation(ctx: ExtensionContextBase, sessionId: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      ctx.sessions.getConversation(sessionId),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 1500);
+      }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function readActivityAnswers(ctx: ExtensionContextBase) {
   // History flattens text across tool calls. Only the structured conversation
   // distinguishes a reply from progress followed by a tool and no reply.
@@ -65,11 +82,7 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
     if (typeof ctx.sessions.getConversation === "function") {
       const { sessionId } = receipt;
-      const pending =
-        conversations.get(sessionId) ??
-        Promise.resolve()
-          .then(() => ctx.sessions.getConversation(sessionId))
-          .catch(() => null);
+      const pending = conversations.get(sessionId) ?? activityConversation(ctx, sessionId);
       conversations.set(sessionId, pending);
       const conversation = await pending;
       const answer = conversation ? conversationAnswer(conversation, receipt) : undefined;

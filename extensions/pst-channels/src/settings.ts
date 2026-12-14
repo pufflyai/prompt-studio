@@ -18,7 +18,8 @@ const status: Record<Health, string> = {
   queued: "Connecting…",
   starting: "Connecting…",
   verified: "Connected",
-  credential_unavailable: "Check the Slack credentials, then turn Slack off and on again.",
+  credential_unavailable:
+    "Turn Slack off and save with both token fields blank. Then enter your tokens, turn Slack on and save.",
   wrong_workspace: "The bot belongs to another workspace. Check the workspace ID.",
   workspace_unavailable: "Open the project folder on the device where you connected Slack.",
   offline: "Offline",
@@ -70,7 +71,9 @@ const checkCredentialEdit = async (
   if (saved.value) {
     await onAssignedDevice(ctx, saved.value);
     if (saved.value.desired || saved.value.runId)
-      throw new Error("Turn off Slack and save before replacing credentials.");
+      throw new Error(
+        "Clear the token fields, turn Slack off and save. Then enter the new tokens, turn Slack on and save.",
+      );
   } else await newSlackConnection(ctx, teamId);
 };
 

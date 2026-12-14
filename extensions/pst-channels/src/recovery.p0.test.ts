@@ -85,6 +85,10 @@ test("choosing Slack saves the connection and optional channel and starts verifi
   await form.onApply(ctx, { renderer, values });
   expect(runs).toEqual(["slack:1"]);
   expect((await readConnection(storage)).value).toMatchObject({ teamId: "T123", desired: true });
+  const active = await form.query(ctx, { renderer, supportsCredentialFields: true });
+  await expect(
+    form.onApply(ctx, { renderer, values: { ...active.values, enabled: false }, validateOnly: true }),
+  ).rejects.toThrow("Clear the token fields");
   const saved = await readDestination(storage, "default");
   expect(saved.value).toMatchObject({ teamId: "T123", channelId: "C123" });
   await expect(form.onApply(ctx, { renderer, values })).rejects.toThrow("changed");

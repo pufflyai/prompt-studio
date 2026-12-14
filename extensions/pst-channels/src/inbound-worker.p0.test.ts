@@ -489,3 +489,41 @@ test.each([
     expect(JSON.stringify(rows)).not.toContain(privateReason);
   }
 });
+
+test.each([
+  "single",
+  "multipart",
+  "stream",
+] as const)("a quiet follow-up stays in session without posting and a later question gets an answer (%s)", async (replyMode) => {
+  const { storage, ctx, drain, submitted, posts, finish, transport } = await setup();
+  if (replyMode !== "single") await writeBinding(storage, { ...binding, replyMode });
+  const tag = { ...reply, kind: "app_mention" as const, text: "<@U999> help" };
+  const thanks = { ...reply, messageTs: "1710000002.000001", eventId: "Ev125", text: "Thanks!" };
+  const question = { ...reply, messageTs: "1710000003.000001", eventId: "Ev126", text: "And next?" };
+  const turns = [tag, thanks, question];
+  for (const turn of turns) expect(await acceptInbound(storage, turn)).toBe("persisted");
+  const { messages } = await ctx.sessions.getConversation("session-1");
+  for (const [index, turn] of turns.entries()) {
+    await drain();
+    await drain();
+    expect(submitted[index]?.target).toEqual(
+      index ? { kind: "existing", sessionId: "session-1" } : expect.objectContaining({ kind: "new" }),
+    );
+    if (index) expect(submitted[index]?.prompt).toContain("NO_SLACK_REPLY");
+    expect(submitted[index]?.prompt).toEndWith(turn.text);
+    finish(index);
+    messages[0]!.parts = [{ type: "text", text: index === 1 ? "NO_SLACK_REPLY" : "Answer" }];
+    if (index === 1 && replyMode === "stream")
+      transport.stream = async () => {
+        throw new Error("unexpected stream");
+      };
+    await drain({ ...running, generation: 2, runId: "restarted" });
+    await drain();
+    delete transport.stream;
+    expect((await readInbound(storage, inboundId(turn))).value?.status).toBe("completed");
+  }
+  expect(posts.map((p) => [p.target.threadTs, p.text])).toEqual([
+    [root.threadTs, "Answer"],
+    [root.threadTs, "Answer"],
+  ]);
+});

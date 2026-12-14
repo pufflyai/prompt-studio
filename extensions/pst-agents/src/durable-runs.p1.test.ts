@@ -329,6 +329,10 @@ test.each([true, false])("Activity skips pre-tool text in saved history (truncat
     throw new Error("unavailable");
   };
   expect(await read()).toMatchObject({ text: excerpt, truncated });
+  if (!truncated) {
+    ctx.sessions.getConversation = () => new Promise(() => {});
+    expect(await read()).toMatchObject({ text: excerpt, truncated });
+  }
 });
 
 test.each([true, false])("Activity never reports pre-tool progress as a final answer (split %s)", async (split) => {
