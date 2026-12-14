@@ -155,7 +155,7 @@ const CloudStatusDetails = ({ ctx, projectId }: { ctx: WorkbenchModuleContext; p
           {download && download.total !== null && download.completed < download.total && (
             <Text color="fg.muted" textStyle="paragraph/S/regular">
               {t("cloudStatus.downloadProgress", {
-                defaultValue: "{{completed}} of {{total}} sources downloaded",
+                defaultValue: "{{completed}} of {{total}} documents downloaded",
                 ...download,
               })}
             </Text>

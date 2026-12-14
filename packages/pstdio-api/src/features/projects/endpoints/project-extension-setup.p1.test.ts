@@ -9,7 +9,7 @@ import { installDefaultExtensions, syncInstalledExtensionsForProject } from "../
 import { openPublishedCatalog, publishedOwner } from "../../extensions/publication/catalog";
 import { inProjectWorkspaceQueue, provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
 import { retryProjectExtensions, setupProjectExtensions } from "../project-extension-setup";
-import { initializeProjectWorkspace } from "../project-folder";
+import { initializeProjectWorkspace, pendingProjectTools, resumeRestoredFolderSetup } from "../project-folder";
 
 let root: string;
 let handle: Awaited<ReturnType<typeof createTestApp>>;
@@ -86,6 +86,44 @@ test("a removal learned after reconnect takes effect even when both selected set
   expect(await enabled()).toBe(false);
 });
 
+test("interrupted Cloud defaults resume without blocking workspace maintenance", async () => {
+  const { deps } = handle;
+  const { id } = await deps.projectService.create({ name: "Interrupted" });
+  await deps.workspaceService.ensureDefault({ project_id: id, name: "Project folder" });
+  const path = join(root, "folder");
+  await mkdir(path);
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const home = await initializeProjectWorkspace(
+    deps,
+    id,
+    { provider_id: "pstdio.root", params: { path } },
+    async () => {
+      started.resolve();
+      await finish.promise;
+      return [];
+    },
+    { backgroundTools: true },
+  );
+  await started.promise;
+  try {
+    expect(home.provider_params_json.toolSetupPending).toBe(true);
+    await inProjectWorkspaceQueue(deps, id, async () => {});
+  } finally {
+    finish.resolve();
+    await pendingProjectTools(deps, id);
+  }
+  // Restore the durable state as it was when the host exited mid-install.
+  await deps.workspaceService.updateProviderProjection(home.id, { provider_params_json: home.provider_params_json });
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([await extension("default-fixture")]);
+  await resumeRestoredFolderSetup(deps, id);
+  await pendingProjectTools(deps, id);
+  expect((await deps.workspaceService.getDefault(id))?.provider_params_json.toolSetupPending).toBeUndefined();
+  expect(await deps.extensionService.listEnabledSourcesForProject(id)).toContainEqual(
+    expect.objectContaining({ installedSource: expect.objectContaining({ extension_id: "example.default-fixture" }) }),
+  );
+});
+
 test.each([
   "disabled",
   "removed",
@@ -115,7 +153,7 @@ test.each([
   await initializeProjectWorkspace(deps, id, { provider_id: "pstdio.root", params: { path } }, undefined, {
     backgroundTools: true,
   });
-  await inProjectWorkspaceQueue(deps, id, async () => {});
+  await pendingProjectTools(deps, id);
   const instances = await deps.extensionService.listProjectExtensionInstances(id);
   expect(
     instances.find(({ installedSource }) => installedSource.extension_id === "example.shared-fixture")?.instance

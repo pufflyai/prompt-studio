@@ -39,7 +39,11 @@ export const retryProjectSetupHandler =
     const retryTools =
       home.provider_id === "pstdio.root" &&
       home.provider_params_json.backgroundTools === true &&
-      Boolean(home.provider_params_json.toolSetupError || home.provider_params_json.toolProvisionError);
+      Boolean(
+        home.provider_params_json.toolSetupPending ||
+          home.provider_params_json.toolSetupError ||
+          home.provider_params_json.toolProvisionError,
+      );
     return withFolderCreation(home.root_path ?? id, async () => {
       const workspace = await initializeProjectWorkspace(
         deps,

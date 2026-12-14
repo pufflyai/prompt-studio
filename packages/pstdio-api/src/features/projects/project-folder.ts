@@ -21,7 +21,7 @@ import {
 } from "../workspaces/workspace-provider-service";
 import type { ProjectsRouteDeps } from "./deps";
 import { restoreProjectArtifacts } from "./project-artifacts";
-import { setupProjectExtensions } from "./project-extension-setup";
+import { retryProjectExtensions, setupProjectExtensions } from "./project-extension-setup";
 
 const creations = new Map<string, Promise<unknown>>();
 export const withFolderCreation = async <T>(path: string | null, create: () => Promise<T>) => {
@@ -79,7 +79,7 @@ interface WorkspaceSetupOptions {
   /** The folder came from a recovered copy: its own `.pstdio/extensions` stay disabled until a person enables them. */
   restored?: boolean;
   onlyWhenNeeded?: boolean;
-  /** A recovered copy opens once the host has claimed its folder. Tools prepare on the existing project queue. */
+  /** A recovered copy opens once the host has claimed its folder. Defaults install independently of workspace maintenance. */
   backgroundTools?: boolean;
   onSetupAvailable?: () => void;
 }
@@ -145,6 +145,59 @@ const recordSetupError = async (deps: ProjectsRouteDeps, workspace: ProjectWorks
   (await deps.workspaceService.setSetupError(workspace.id, error instanceof Error ? error.message : String(error))) ??
   workspace;
 
+const toolJobs = new WeakMap<ProjectsRouteDeps["workspaceService"], Map<string, Promise<void>>>();
+export const pendingProjectTools = (deps: ProjectsRouteDeps, projectId: string) =>
+  toolJobs.get(deps.workspaceService)?.get(projectId);
+
+const startProjectTools = (
+  deps: ProjectsRouteDeps,
+  projectId: string,
+  ready: ProjectWorkspace,
+  setupExtensions: (() => Promise<ExtensionSetupWarning[]>) | undefined,
+  options: WorkspaceSetupOptions,
+) => {
+  const jobs = toolJobs.get(deps.workspaceService) ?? new Map<string, Promise<void>>();
+  toolJobs.set(deps.workspaceService, jobs);
+  if (jobs.has(projectId)) return;
+  const currentFolder = async () => {
+    const home = await deps.workspaceService.getDefault(projectId);
+    return home?.id === ready.id && home.root_path === ready.root_path && !home.deleted_at ? home : null;
+  };
+  const prepare = async () => {
+    // Choice changes can await workspace provisioning. Never hold the workspace queue while installing defaults.
+    const error = await extensionSetupError(setupExtensions);
+    await inProjectWorkspaceQueue(deps, projectId, async () => {
+      const current = await currentFolder();
+      if (!current?.root_path) return;
+      const rootPath = current.root_path;
+      const failure =
+        error ??
+        (await extensionSetupError(async () => {
+          await configureProjectTools(deps, projectId, current, rootPath, undefined, options);
+          return [];
+        }));
+      const updated = await currentFolder();
+      if (!updated) return;
+      const {
+        toolSetupPending: _pending,
+        [restoredFolderSetupPending]: _restored,
+        ...params
+      } = updated.provider_params_json;
+      await deps.workspaceService.updateProviderProjection(updated.id, {
+        provider_params_json: failure ? { ...params, toolSetupError: failure } : params,
+      });
+    });
+  };
+  jobs.set(
+    projectId,
+    prepare()
+      .catch((error: unknown) => {
+        apiLogger.warn({ error, projectId, workspaceId: ready.id }, "Cloud project tool setup could not finish");
+      })
+      .finally(() => jobs.delete(projectId)),
+  );
+};
+
 const initializeLocalProjectWorkspace = async (
   deps: ProjectsRouteDeps,
   projectId: string,
@@ -153,6 +206,7 @@ const initializeLocalProjectWorkspace = async (
   setupExtensions?: () => Promise<ExtensionSetupWarning[]>,
   options: WorkspaceSetupOptions = {},
 ) => {
+  if (options.backgroundTools && pendingProjectTools(deps, projectId)) return workspace;
   await deps.workspaceService.setInitializing(workspace.id, true);
   try {
     await traceSetupPhase("project.config", { project_id: projectId, workspace_id: workspace.id }, () =>
@@ -161,26 +215,14 @@ const initializeLocalProjectWorkspace = async (
     if (!options.backgroundTools)
       return await configureProjectTools(deps, projectId, workspace, rootPath, setupExtensions, options);
 
-    // Later catalog activation and startup maintenance must preserve the same usable folder.
+    const pending =
+      workspace.provider_params_json.toolSetupPending ??
+      (workspace.provider_params_json.backgroundTools ? "retry" : true);
     await deps.workspaceService.updateProviderProjection(workspace.id, {
-      provider_params_json: { ...workspace.provider_params_json, backgroundTools: true },
+      provider_params_json: { ...workspace.provider_params_json, backgroundTools: true, toolSetupPending: pending },
     });
     const ready = (await deps.workspaceService.setSetupError(workspace.id, null)) ?? workspace;
-    void inProjectWorkspaceQueue(deps, projectId, async () => {
-      const current = await deps.workspaceService.getDefault(projectId);
-      if (current?.id !== ready.id || current.root_path !== rootPath || current.deleted_at) return;
-      try {
-        await configureProjectTools(deps, projectId, current, rootPath, setupExtensions, options);
-      } catch (error) {
-        // The folder is usable. A tool retry must not disable unrelated file or process operations.
-        const { [restoredFolderSetupPending]: _pending, ...params } = current.provider_params_json;
-        await deps.workspaceService.updateProviderProjection(current.id, {
-          provider_params_json: { ...params, toolSetupError: error instanceof Error ? error.message : String(error) },
-        });
-      }
-    }).catch((error: unknown) => {
-      apiLogger.warn({ error, projectId, workspaceId: workspace.id }, "Cloud project tool setup could not finish");
-    });
+    startProjectTools(deps, projectId, ready, setupExtensions, options);
     return ready;
   } catch (error) {
     return recordSetupError(deps, workspace, error);
@@ -189,16 +231,33 @@ const initializeLocalProjectWorkspace = async (
 
 // A downloaded project can get its first folder via Open, Choose Folder or an environment binding.
 // Set up this device's defaults only once, after the folder is usable.
-const firstCloudFolder = async (
+const pendingCloudSetup = (home: ProjectWorkspace) =>
+  home.provider_id === rootProviderId &&
+  home.provider_params_json.backgroundTools === true &&
+  Boolean(home.provider_params_json.toolSetupPending);
+
+const cloudToolSetup = async (
   deps: ProjectsRouteDeps,
   projectId: string,
   initial: CreateProjectInput["initial_workspace"],
   existing: ProjectWorkspace | null | undefined,
   options: WorkspaceSetupOptions,
+  setup?: () => Promise<ExtensionSetupWarning[]>,
 ) => {
-  if (initial.provider_id !== rootProviderId || !existing || existing.root_path || existing.provider_ref_json)
-    return false;
-  return options.backgroundTools ?? (await deps.accountService.projectSyncStatus(projectId)).state !== "local";
+  if (initial.provider_id !== rootProviderId || !existing) return;
+  const resume = pendingCloudSetup(existing);
+  if (!resume) {
+    if (setup || existing.root_path || existing.provider_ref_json) return;
+    if (!(options.backgroundTools ?? (await deps.accountService.projectSyncStatus(projectId)).state !== "local"))
+      return;
+  }
+  return {
+    setup:
+      existing.provider_params_json.toolSetupPending === "retry"
+        ? () => retryProjectExtensions(deps, projectId, true)
+        : () => setupProjectExtensions(deps, projectId, true, new Set(), true),
+    options: { ...options, backgroundTools: true, restored: resume || options.restored },
+  };
 };
 
 const providerOperation = (workspace: ProjectWorkspace | null | undefined) =>
@@ -218,9 +277,10 @@ const initializeWorkspace = async (
   if (options.onlyWhenNeeded && existing?.provider_id === initial.provider_id && isPreparedProjectWorkspace(existing))
     return existing;
 
-  if (!setupExtensions && (await firstCloudFolder(deps, projectId, initial, existing, options))) {
-    setupExtensions = () => setupProjectExtensions(deps, projectId, true, new Set(), true);
-    options = { ...options, backgroundTools: true };
+  const tools = await cloudToolSetup(deps, projectId, initial, existing, options, setupExtensions);
+  if (tools) {
+    setupExtensions = tools.setup;
+    options = tools.options;
   }
   const restored =
     initial.provider_id === rootProviderId && (options.restored || hasPendingRestoredFolderSetup(existing));
@@ -279,7 +339,7 @@ export const initializeProjectWorkspace = (
 export const resumeRestoredFolderSetup = (deps: ProjectsRouteDeps, projectId: string) =>
   inProjectWorkspaceQueue(deps, projectId, async () => {
     const home = await deps.workspaceService.getDefault(projectId);
-    if (!home || !hasPendingRestoredFolderSetup(home)) return;
+    if (!home || !(hasPendingRestoredFolderSetup(home) || pendingCloudSetup(home))) return;
     const path = home.provider_params_json.path;
     if (typeof path !== "string") return;
     return initializeWorkspace(deps, projectId, { provider_id: rootProviderId, params: { path } });
