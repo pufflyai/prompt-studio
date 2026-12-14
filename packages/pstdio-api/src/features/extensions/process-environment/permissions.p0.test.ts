@@ -160,6 +160,8 @@ describe("saved environment credentials", () => {
     });
     await grant("ANTHROPIC_API_KEY", { ANTHROPIC_API_KEY: "new" });
     expect(stopped).toBe(false);
+    await grant("ANTHROPIC_API_KEY", { ANTHROPIC_API_KEY: "replacement" });
+    expect(stopped).toBe(false);
     expect(JSON.parse(readFileSync(path, "utf8")).version).toBe(2);
     await expect(grant("GH_TOKEN", {})).rejects.toThrow();
     expect((await permissions.read("project-1", "acme.agent")).storedNames).toEqual(["ANTHROPIC_API_KEY"]);

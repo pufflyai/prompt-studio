@@ -29,6 +29,7 @@ export class ProcessEnvironmentPermissionError extends Error {
 
 type StopChild = (reason: unknown) => Promise<void>;
 interface Lease {
+  names: string[];
   stop?: StopChild;
   revoked?: unknown;
 }
@@ -191,7 +192,7 @@ export const createProcessEnvironmentPermissions = (input: {
       );
   };
 
-  // Children started under the previous grant stop before the change takes effect. New children are
+  // Children using retired access stop before the change takes effect. New children are
   // refused until the grant is replaced and saved, so none can start between the steps.
   const applyGrant = async (
     key: string,
@@ -208,16 +209,17 @@ export const createProcessEnvironmentPermissions = (input: {
     if (next && previous?.sourceIdentity === next.sourceIdentity && Object.keys(values).length) {
       next.names = [...new Set([...previous.names, ...next.names])];
     }
-    const retire =
+    const retireAll =
       previous !== undefined &&
-      (previous.names.some((name) => Object.hasOwn(values, name)) ||
-        previous.sourceIdentity !== next?.sourceIdentity ||
-        previous.names.some((name) => !next.names.includes(name)));
+      (previous.sourceIdentity !== next?.sourceIdentity || previous.names.some((name) => !next.names.includes(name)));
+    const affected = [...(leases.get(key) ?? [])].filter(
+      (lease) => retireAll || lease.names.some((name) => Object.hasOwn(values, name)),
+    );
     retiring.add(key);
     try {
-      if (retire) {
+      if (affected.length) {
         const results = await Promise.allSettled(
-          [...(leases.get(key) ?? [])].map(async (lease) => {
+          affected.map(async (lease) => {
             lease.revoked = reason;
             await lease.stop?.(reason);
           }),
@@ -334,7 +336,7 @@ export const createProcessEnvironmentPermissions = (input: {
           `Environment access not granted: ${extensionId} needs ${missing.join(", ")} for this project and source. ${grantHint(extensionId)}`,
         );
 
-      const lease: Lease = {};
+      const lease: Lease = { names: namesToAuthorize };
       const active = leases.get(key) ?? new Set();
       active.add(lease);
       leases.set(key, active);
