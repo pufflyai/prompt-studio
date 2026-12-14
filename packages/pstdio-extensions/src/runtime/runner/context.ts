@@ -21,6 +21,7 @@ import { canonicalNavigationOwners } from "../canonical-navigation-owners";
 import { boundedQueryAutomation, boundedQueryStorage, rejectUnboundedCollectionRead } from "./collection-query";
 import { createCommandRejection } from "./command-rejection";
 import { type EventDispatcher, refId } from "./dispatch";
+import { anonymousInvocation } from "./environment";
 import { markHostContext, markNavigationScoped } from "./host-context";
 import type { NavigationScope } from "./navigation-scope";
 import type { InvocationScope } from "./scope";
@@ -71,6 +72,7 @@ interface NestedExecuteOrigin {
   collectionQuery?: InvocationScope["collectionQuery"];
   navigationScope?: NavigationScope;
   depth: number;
+  hasInvocationSubject: boolean;
   extensionId: string;
   projectId: string;
   workspaceDir?: string;
@@ -186,6 +188,7 @@ export const createExecuteBuilder = (runRef: {
       signal: origin.signal,
       navigationScope: origin.navigationScope,
       depth: origin.depth + 1,
+      withoutInvocationSubject: !origin.hasInvocationSubject,
     });
     return outcome as CommandOutcome<never>;
   };
@@ -197,12 +200,20 @@ export const createContextFactory = (
   createExecute: (origin: NestedExecuteOrigin) => CommandHelpersApi["execute"],
   runtime: ExtensionRuntime,
 ): ContextFactory => ({
-  buildExtensionContext(env, ids, depth, scope, navigationScope, authority) {
+  buildExtensionContext(
+    env,
+    ids,
+    depth,
+    scope,
+    navigationScope,
+    authority = anonymousInvocation(env.invocationAuthority),
+  ) {
     const hostApis: ScopedHostApis = scope ? env.withScope(scope, authority) : env;
     const origin = {
       collectionQuery: scope?.collectionQuery,
       navigationScope,
       depth,
+      hasInvocationSubject: Boolean(authority?.subject && authority.subject.kind !== "human"),
       extensionId: ids.extensionId,
       projectId: ids.projectId,
       workspaceDir: ids.workspaceDir,

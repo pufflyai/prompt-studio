@@ -68,7 +68,6 @@ const setup = async (mode: "start" | "resume" = "resume") => {
 for (const mode of ["start", "resume"] as const) {
   test(`${mode} acknowledges live input once in stream order with attachments`, async () => {
     const { session, emit, written, messages } = await setup(mode);
-    expect(session.steer).toBeFunction();
     emit(assistant("Before"));
     await waitForStreamIo();
     let settled = false;
@@ -110,7 +109,6 @@ for (const mode of ["start", "resume"] as const) {
 
 test("identical submissions retain their own identities in live and recovered history", async () => {
   const { session, emit, written, messages } = await setup();
-  expect(session.steer).toBeFunction();
   const entries = [];
   for (const deliveryId of [delivery.deliveryId, "9d41353e-1ccc-40fd-a8db-71534e3e0f06"]) {
     const accepted = session.steer!({ ...delivery, deliveryId });
@@ -252,7 +250,6 @@ test("accepted live input shows its response after a compaction command", async 
 
 test("the initial replay is suppressed and pending input keeps stdin open across a result", async () => {
   const { session, emit, written, messages, stdinEnded } = await setup();
-  expect(session.steer).toBeFunction();
   const initial = written()[0];
   emit(replay(initial.uuid, initial.message.content));
   const accepted = session.steer!(delivery);
@@ -271,7 +268,6 @@ test("the initial replay is suppressed and pending input keeps stdin open across
 
 test("input between background turns reaches the same process", async () => {
   const { session, emit, stdinEnded } = await setup();
-  expect(session.steer).toBeFunction();
   emit(background(["task"]));
   emit(result);
   await waitForStreamIo();
@@ -289,7 +285,6 @@ test("input between background turns reaches the same process", async () => {
 
 test("finished and cancelled input never writes to the native pipe", async () => {
   const { session, emit, written } = await setup();
-  expect(session.steer).toBeFunction();
   const controller = new AbortController();
   controller.abort(new Error("Request cancelled"));
   await expect(session.steer!({ ...delivery, signal: controller.signal })).rejects.toThrow("Request cancelled");
@@ -302,7 +297,6 @@ test("finished and cancelled input never writes to the native pipe", async () =>
 
 test("a lost acknowledgment settles as uncertain without a replay", async () => {
   const { session, child, written } = await setup();
-  expect(session.steer).toBeFunction();
   const pending = session.steer!(delivery);
   child.exit();
   expect(await pending).toMatchObject({ status: "uncertain" });
@@ -318,7 +312,6 @@ test("stopping closes live input before process exit", async () => {
 
 test("cancellation after a possible write stays uncertain and a late echo retains evidence", async () => {
   const { session, emit, messages, written } = await setup();
-  expect(session.steer).toBeFunction();
   const controller = new AbortController();
   const pending = session.steer!({ ...delivery, signal: controller.signal });
   controller.abort();
@@ -354,7 +347,6 @@ test("live steering uses a real subprocess pipe without replacing the process", 
     session.stop();
     await session.done;
   });
-  expect(session.steer).toBeFunction();
   expect(await session.steer!(delivery)).toEqual({ status: "accepted" });
   expect(await session.done).toEqual({ status: "completed" });
   expect(messages.filter((message) => message.id === delivery.deliveryId)).toHaveLength(1);

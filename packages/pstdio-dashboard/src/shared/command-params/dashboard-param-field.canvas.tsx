@@ -1,5 +1,6 @@
-import { Button, Dialog, Stack } from "@chakra-ui/react";
+import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { ScopedDialog as Dialog } from "@pstdio/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -15,6 +16,14 @@ import { TemplateParamField } from "./template-param-field";
 const projectId = "project-1";
 const workbench = createWorkbench();
 selectDashboardProject(workbench, { id: projectId, name: "Prompt Studio" });
+workbench.resources.registerProvider({
+  id: "story.projects",
+  kind: "project",
+  list: () => [
+    { resource: { type: "project", id: projectId, label: "Prompt Studio", icon: "Folder" } },
+    { resource: { type: "project", id: "project-2", label: "Prompt Studio Docs", icon: "Folder" } },
+  ],
+});
 workbench.resources.registerProvider({
   id: "story.workspaces",
   kind: "workspace",
@@ -78,7 +87,17 @@ const workspaceEntry = {
   required: false,
   resourceType: "workspace",
 } satisfies CommandParamEntry;
-const DashboardParamFieldsPreview = () => {
+const projectEntry = {
+  key: "project",
+  type: "resource",
+  label: "Project",
+  required: true,
+  resourceType: "project",
+} satisfies CommandParamEntry;
+const DashboardParamFieldsPreview = (props: { untypedResource?: boolean }) => {
+  // The sandboxed preview has no persistent browser session.
+  if (window.origin === "null") Object.defineProperty(window, "localStorage", { value: undefined });
+  const [project, setProject] = useState<CommandParamValue>("");
   const [template, setTemplate] = useState<CommandParamValue>("");
   const [workspace, setWorkspace] = useState<CommandParamValue>("");
   return (
@@ -92,6 +111,17 @@ const DashboardParamFieldsPreview = () => {
             </Dialog.Header>
             <Dialog.Body p="0">
               <Stack gap="0">
+                <ResourceParamField
+                  workbench={workbench}
+                  entry={
+                    props.untypedResource
+                      ? { ...projectEntry, label: "Resource", resourceType: undefined }
+                      : projectEntry
+                  }
+                  value={project}
+                  disabled={false}
+                  onChange={setProject}
+                />
                 <TemplateParamField
                   workbench={workbench}
                   entry={templateEntry}
@@ -131,4 +161,9 @@ export default meta;
 type Story = CanvasFrame<typeof meta>;
 export const TemplateAndResourceDropdowns: Story = {
   id: "commandparams-dashboardparamfields--template-and-resource-dropdowns",
+};
+export const MixedResourceChoices: Story = {
+  id: "commandparams-dashboardparamfields--mixed-resource-choices",
+  description: "Use the arrow keys to move the highlight through projects and workspaces.",
+  args: { untypedResource: true },
 };

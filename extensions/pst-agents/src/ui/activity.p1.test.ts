@@ -1,0 +1,32 @@
+import { expect, test } from "bun:test";
+import { createTaskSender, groupThreads } from "./model";
+import { activityStatus } from "./status";
+
+test("interleaved turns stay together in reading order, with the most recent conversation last", () => {
+  const root = { id: "a", threadId: "a" },
+    other = { id: "b", threadId: "b" },
+    reply = { id: "c", threadId: "a" };
+  expect(groupThreads([root, other, reply])).toEqual([[other], [root, reply]]);
+  expect(groupThreads([reply])).toEqual([[reply]]);
+});
+test("active requests identify the agent that is typing", () => {
+  const t = (_: string, fallback?: string, args?: Record<string, unknown>) =>
+    fallback?.replace("{{name}}", String(args?.name)) ?? "";
+  expect(activityStatus("running", t, "Reviewer")).toBe("Reviewer is typing");
+  expect(activityStatus("in_progress", t, "Supervisor")).toBe("Supervisor is typing");
+  expect(activityStatus("queued", t, "Reviewer")).toBe("Queued");
+});
+
+test("switching threads preserves the original request key after a lost response", async () => {
+  const keys: string[] = [];
+  const send = createTaskSender(async (input) => {
+    keys.push(input.key);
+    if (keys.length === 1) throw new Error("Offline");
+    return { requestId: "ok" };
+  });
+  await expect(send("Check this", true, "one")).rejects.toThrow("Offline");
+  await send("Check this", true, "two");
+  await send("Check this", true, "one");
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(keys[2]).toBe(keys[0]);
+});

@@ -1,11 +1,10 @@
-import { Worker } from "node:worker_threads";
 import { configureExtensionPreparationWorker, isPreparationHost, runExtensionPreparation } from "pstdio-extensions";
 import type { hashExtensionSource } from "pstdio-extensions/authoring";
-import { createPreparationClient } from "pstdio-extensions/preparation-client";
+import { createPreparationClient, createPreparationWorker } from "pstdio-extensions/preparation-client";
 import { isPackagedRuntime } from "pstdio-paths";
 
 const createWorker = () =>
-  new Worker(
+  createPreparationWorker(
     new URL(
       isPackagedRuntime()
         ? "./packages/pstdio-api/src/features/extensions/extension-preparation-worker.js"

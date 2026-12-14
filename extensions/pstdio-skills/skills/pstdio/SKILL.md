@@ -94,7 +94,6 @@ Tickets belong to the Planner extension (`planner`). Each ticket has a shorthand
 ├── extensions/                  # Repo-scoped extension source
 └── extension-storage/           # All extension-owned project files
     ├── pstdio.planner/tickets/  # Ticket copies and planning files
-    ├── pstdio.reports/reports/  # Historical report checkouts
     └── pstdio.artifacts/        # Artifact drafts and prototypes
 ```
 
@@ -139,7 +138,7 @@ See [Add tools](https://prompt.studio/docs/guides/getting-started/add-tools/).
 
 ### Resource Activity
 
-Opted-in resources keep discussion, meaningful changes, and implementation/review outcomes together. Sessions keep their own conversation and have no Activity feed. Use `use-resource-activity` to read context, attach evidence, and publish an immutable outcome on the worked-on resource. `pst resources activity --help` lists the commands. Planner owns ticket status and exact revision checks. New handoffs do not require Reports; historical RP references remain readable through compatibility links.
+Opted-in resources keep discussion, meaningful changes, and implementation/review outcomes together. Sessions keep their own conversation and have no Activity feed. Use `use-resource-activity` to read context, attach evidence, and publish an immutable outcome on the worked-on resource. `pst resources activity --help` lists the commands. Planner owns ticket status and exact revision checks.
 
 
 ### Read the user's current workbench

@@ -10,7 +10,6 @@ Prompt Studio publishes these tools as extensions. They use the public extension
 | --- | --- | --- |
 | [Planner](../../../extensions/pstdio-planner/README.md) | Tickets, agent attempts, and reviews | `pstdio-planner` |
 | [Notes](../../../extensions/pstdio-notes/README.md) | Markdown notes saved in the project folder | `pstdio-notes` |
-| [Reports](../../../extensions/pstdio-reports/README.md) | Reports that agents hand to each other | `pstdio-reports` |
 | [Artifacts](../../../extensions/pstdio-artifacts/README.md) | Interactive HTML pages with saved revisions | `pstdio-artifacts` |
 
 New projects start with Home, Onboarding, base themes, and Prompt Studio Skills. Onboarding offers agent harnesses and optional tools. Choosing Coding also installs Workspaces. Cloud and performance monitoring can be installed later through Extensions.

@@ -44,7 +44,7 @@ const registerProjectWidgets = (ctx: WorkbenchModuleContext, input: CreateProjec
     title: "Projects",
     body: {
       kind: "react",
-      render: (input) => <ProjectPickerWidget input={input} />,
+      render: (input) => <ProjectPickerWidget key={input.instance.instanceId} input={input} />,
     },
   });
   const projectPickerConfig = {

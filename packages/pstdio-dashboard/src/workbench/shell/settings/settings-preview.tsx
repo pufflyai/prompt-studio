@@ -22,6 +22,7 @@ import {
 } from "./settings-module";
 import { useSettingsChanges } from "./settings-page-context";
 import { PreviewAsset } from "./settings-preview-asset";
+import { SettingsWorkflowPreview } from "./settings-workflow-preview";
 
 const pages = [
   { id: "runtime", title: "Runtime", icon: "Cpu", section: "workbench" },
@@ -34,7 +35,6 @@ const pages = [
   { id: "workflow", title: "Workflow & automation", icon: "Workflow", section: "planner" },
   { id: "status", title: "Ticket status", icon: "status-progress", section: "planner" },
   { id: "tags", title: "Ticket tags", icon: "tag", section: "planner" },
-  { id: "beta", title: "Beta features", icon: "FlaskConical", section: "experimental" },
 ];
 const PreviewFields = (props: { id: string; loading?: boolean }) => {
   const { id, loading } = props;
@@ -50,7 +50,7 @@ const PreviewFields = (props: { id: string; loading?: boolean }) => {
   const collection = id === "status" || id === "tags";
   const dirty = collection ? JSON.stringify(options) !== JSON.stringify(savedOptions) : value !== saved;
   useSettingsChanges(
-    ["appearance", "updates", "beta", "danger", "skill", "template"].includes(id)
+    ["appearance", "updates", "danger", "skill", "template"].includes(id)
       ? undefined
       : {
           dirty,
@@ -119,79 +119,7 @@ const PreviewFields = (props: { id: string; loading?: boolean }) => {
         ]}
       />
     );
-  if (id === "workflow")
-    return (
-      <ParamEditor
-        changeDelay={0}
-        groups={[
-          {
-            id: "automation",
-            title: "Automation",
-            params: [{ id: "limit", name: "Maximum in-progress tickets", type: "number", min: 0, defaultValue: 2 }],
-          },
-          {
-            id: "implementation",
-            title: "Implementation",
-            params: [
-              { id: "canvas", name: "Update Canvas design", type: "boolean", defaultValue: true },
-              { id: "review", name: "Adversarial review", type: "boolean", defaultValue: true },
-              {
-                id: "branch",
-                name: "Target branch",
-                type: "selection",
-                defaultValue: "origin/main",
-                options: [
-                  { id: "origin/main", name: "origin/main" },
-                  { id: "origin/release", name: "origin/release" },
-                ],
-              },
-            ],
-          },
-          {
-            id: "workflow",
-            title: "Planner workflow",
-            params: [
-              {
-                id: "done",
-                name: "Completed statuses",
-                type: "selection",
-                multiSelect: true,
-                defaultValue: ["done"],
-                options: [
-                  { id: "done", name: "Done" },
-                  { id: "active", name: "In progress" },
-                ],
-              },
-            ],
-          },
-        ]}
-        onChange={(_id, next) => setValue(String(next))}
-      />
-    );
-  if (id === "beta")
-    return (
-      <Stack gap="md">
-        {[
-          {
-            id: "notifications",
-            name: "Notifications",
-            description: "Show notifications when work needs your attention or finishes.",
-          },
-          {
-            id: "tokens",
-            name: "Machine tokens",
-            description: "Create project tokens that let another machine connect to this installation.",
-          },
-        ].map((feature) => (
-          <Stack key={feature.id} gap="0">
-            <ParamEditor params={[{ id: feature.id, name: feature.name, type: "boolean", defaultValue: false }]} />
-            <Text px="sm" color="fg.muted" textStyle="paragraph/S/regular">
-              {feature.description}
-            </Text>
-          </Stack>
-        ))}
-      </Stack>
-    );
+  if (id === "workflow") return <SettingsWorkflowPreview onChange={setValue} />;
   return <PreviewGeneralFields id={id} value={value} setValue={setValue} />;
 };
 const PreviewGeneralFields = (props: { id: string; value: string; setValue: (value: string) => void }) => {
@@ -305,7 +233,6 @@ export const SettingsPreview = (props: {
           ["workbench", "Workbench", 10],
           ["project", "Project", 20],
           ["planner", "Project Planner", 25],
-          ["experimental", "Experimental", 30],
         ] as const)
           ctx.settings.registerSection({ id, title, order });
         for (const page of pages) {

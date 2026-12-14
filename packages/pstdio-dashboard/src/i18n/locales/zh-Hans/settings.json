@@ -36,15 +36,7 @@
     "failedToSetDefaultModel": "无法设置默认模型",
     "defaultsLabel": "默认智能体和模型"
   },
-  "betaFeatures": {
-    "title": "测试版功能",
-    "description": "试用测试版功能。此设置适用于连接到此安装实例的所有项目和仪表板。",
-    "notifications": "通知",
-    "notificationsDescription": "工作需要你处理或完成时显示通知。",
-    "machineTokens": "机器令牌",
-    "machineTokensDescription": "创建项目令牌，允许其他设备连接到此安装实例。",
-    "loading": "正在加载设置…"
-  },
+  "machineTokens": "机器令牌",
   "developerTools": {
     "title": "开发者工具",
     "description": "用于检查此应用运行情况的工具。这些设置仅保存在此设备上。"

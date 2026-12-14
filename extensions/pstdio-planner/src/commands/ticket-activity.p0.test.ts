@@ -5,6 +5,7 @@ import { makeCommandContext } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { setTicketAttributeCommand } from "./set-ticket-attribute";
 import { deleteTagOptionCommand, setTicketTagsCommand } from "./ticket-tags";
+import { updateTicketCommand } from "./update-ticket";
 
 test("inline status and tag edits publish the saved changes once", async () => {
   const storage = createMemoryStorage();
@@ -58,4 +59,32 @@ test("board tag edits and option removal record readable history", async () => {
       ),
     ),
   ).toBe(true);
+});
+
+test("a verified session ticket change records the transition on that exact request", async () => {
+  const storage = createMemoryStorage();
+  const activity = createMemoryActivity();
+  const recorded: Parameters<typeof activity.record>[0][] = [];
+  activity.record = async (item) => {
+    recorded.push(item);
+    return { id: "session-event" };
+  };
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity } });
+  const ticket = await createTicketCommand.run(ctx, { title: "Supervisor trial", statusId: "ready" });
+  Object.assign(ctx.invocation, {
+    authority: {
+      version: 1,
+      projectId: ctx.projectId,
+      deviceId: "test-device",
+      subject: { kind: "session-request", sessionId: "session-1", requestId: "session-1:2", deviceId: "test-device" },
+    },
+  });
+  await updateTicketCommand.run(ctx, { id: ticket.id, statusId: "done" });
+  expect(recorded).toMatchObject([
+    {
+      message: expect.stringMatching(/^Moved \S+ from .+ to .+$/),
+      target: { type: "session", id: "session-1", projectId: ctx.projectId },
+      metadata: { kind: "planner.ticket-change", requestId: "session-1:2" },
+    },
+  ]);
 });

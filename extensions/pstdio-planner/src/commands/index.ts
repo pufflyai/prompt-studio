@@ -2,6 +2,7 @@ import { readAdversarialReviewCommand, startAdversarialReviewCommand } from "./a
 import { applyTicketTemplateCommand } from "./apply-ticket-template";
 import { archiveTicketColumnActionCommand, archiveTicketCommand } from "./archive-ticket";
 import { attachTicketFileCommand, detachTicketFileCommand } from "./attach-ticket-file";
+import { automationPolicyCommand } from "./automation-policy";
 import { cleanupBoardCommand } from "./cleanup-board";
 import { createTicketCommand } from "./create-ticket";
 import { cleanupDeletedTicketCommand, deleteTicketCommand } from "./delete-ticket";
@@ -110,6 +111,7 @@ export const plannerCommands = [
   saveTemplateCommand,
   deleteTemplateCommand,
   applyTicketTemplateCommand,
+  automationPolicyCommand,
   implementationPolicyCommand,
   refinementPolicyCommand,
   requestReviewCommand,

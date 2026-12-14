@@ -1,13 +1,15 @@
 import "@pstdio/ui/style.css";
 import { defineExtensionView, type ExtensionViewRenderContext, type WebviewHostProps } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme, ThemePreferenceProvider } from "@pstdio/ui";
+import { ChakraProvider, installPrismGlobal, psTheme, ThemePreferenceProvider } from "@pstdio/ui";
 import { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { BookApp } from "./app";
 import { makeClient } from "./client";
 
-function View(props: { context: ExtensionViewRenderContext<WebviewHostProps> }) {
-  const { context } = props;
+function View(props: {
+  BookApp: typeof import("./app").BookApp;
+  context: ExtensionViewRenderContext<WebviewHostProps>;
+}) {
+  const { BookApp, context } = props;
   const hostProps = useSyncExternalStore(context.propsStore.subscribe, context.propsStore.get, context.propsStore.get);
   const [client] = useState(() => makeClient(context.host));
   return (
@@ -19,9 +21,12 @@ function View(props: { context: ExtensionViewRenderContext<WebviewHostProps> }) 
   );
 }
 export default defineExtensionView({
-  render(context) {
+  async render(context) {
+    // The rich text editor registers languages while its module loads.
+    await installPrismGlobal();
+    const { BookApp } = await import("./app");
     const root = createRoot(context.mount);
-    root.render(<View context={context} />);
+    root.render(<View BookApp={BookApp} context={context} />);
     return () => root.unmount();
   },
 });

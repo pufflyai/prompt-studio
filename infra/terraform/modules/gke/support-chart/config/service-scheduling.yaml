@@ -1,0 +1,70 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: {{ .Values.schedulingPolicyName | default (printf "%s-service-scheduling" .Release.Namespace) }}
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: Never
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: hosted-service-pod
+      expression: >
+        request.namespace == "{{ .Release.Namespace }}" &&
+        has(object.metadata.ownerReferences) &&
+        object.metadata.ownerReferences.exists(owner,
+          (owner.kind == "ReplicaSet" &&
+            owner.name.matches("^({{ .Values.applicationRelease }}-(manager|relay|psx|workspaces)|pocketcoder-server|prompt-studio-gke-standard-edge)-[a-z0-9]+$")) ||
+          (owner.kind == "Job" &&
+            owner.name in ["{{ .Values.applicationRelease }}-manager-migrate", "{{ .Values.applicationRelease }}-relay-migrate", "{{ .Values.applicationRelease }}-psx-migrate"]))
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >
+          (has(object.spec.nodeSelector) ?
+            [JSONPatch{op: "add", path: "/spec/nodeSelector/cloud.google.com~1gke-nodepool", value: "{{ .Values.systemPool.name }}"}] :
+            [JSONPatch{op: "add", path: "/spec/nodeSelector", value: {"cloud.google.com/gke-nodepool": "{{ .Values.systemPool.name }}"}}])
+          +
+          (has(object.spec.tolerations) ?
+            [JSONPatch{op: "add", path: "/spec/tolerations/-", value: {"key": "pstdio.cloud/pool", "operator": "Equal", "value": "{{ .Values.systemPool.label }}", "effect": "NoSchedule"}}] :
+            [JSONPatch{op: "add", path: "/spec/tolerations", value: [{"key": "pstdio.cloud/pool", "operator": "Equal", "value": "{{ .Values.systemPool.label }}", "effect": "NoSchedule"}]}])
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: {{ .Values.schedulingPolicyName | default (printf "%s-service-scheduling" .Release.Namespace) }}
+spec:
+  policyName: {{ .Values.schedulingPolicyName | default (printf "%s-service-scheduling" .Release.Namespace) }}
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pstdio-cloud-gateway-credential
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ .Values.workspaceRuntimeSecret | quote }}]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pstdio-cloud-gateway-credential
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pstdio-cloud-gateway-credential
+subjects:
+  - kind: ServiceAccount
+    name: pocketcoder-controller
+    namespace: {{ .Release.Namespace }}

@@ -36,7 +36,11 @@ export const ResourceParamField = (props: ResourceParamFieldProps) => {
     (table) => !entry.resourceType || table === `${entry.resourceType}s`,
   );
   useCollectionSelection({ tables, projectId });
-  const options = buildResourceParamOptions(workbench.resources.listResources(""), entry.resourceType);
+  const resources = workbench.resources.listResources("");
+  const options = buildResourceParamOptions(resources, entry.resourceType);
+  const includesProjects =
+    entry.resourceType === "project" ||
+    (!entry.resourceType && resources.some(({ resource }) => resource.type === "project"));
   const resourceParam: SelectionParam = {
     id: entry.key,
     name: commandParamName(entry),
@@ -51,7 +55,7 @@ export const ResourceParamField = (props: ResourceParamFieldProps) => {
     })),
     clearable: !entry.required,
     placeholder: `Select ${entry.label.toLowerCase()}`,
-    searchable: options.length > 5,
+    searchable: includesProjects || options.length > 5,
     searchPlaceholder: `Search ${entry.label.toLowerCase()}…`,
     emptyText: `No ${entry.label.toLowerCase()} available`,
     disabled: disabled || options.length === 0,

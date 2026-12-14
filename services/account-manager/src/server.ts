@@ -15,11 +15,6 @@ const readSignInAllowlist = () => {
   }
 };
 const telemetry = createServiceTelemetry(process.env, "manager");
-const monitoring = createServiceMonitoring(process.env, "manager");
-const report = (code: ServiceFailure) => {
-  telemetry.report(code);
-  monitoring.failure(code);
-};
 const auth = createManagerAuthentication(
   {
     databaseUrl: process.env.DATABASE_URL ?? "",
@@ -42,6 +37,13 @@ const auth = createManagerAuthentication(
   },
   managedPackageObjectsFromEnvironment(process.env),
 );
+const monitoring = createServiceMonitoring(process.env, "manager", async () => ({
+  user_accounts: await auth.countPersonalAccounts(),
+}));
+const report = (code: ServiceFailure) => {
+  telemetry.report(code);
+  monitoring.failure(code);
+};
 const certificate = process.env.MANAGER_TLS_CERT;
 const key = process.env.MANAGER_TLS_KEY;
 const port = Number(process.env.MANAGER_PORT ?? "8443");

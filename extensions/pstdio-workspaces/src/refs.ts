@@ -7,6 +7,7 @@ export const workspacePages = {
   create: page("create"),
   list: page("workspaces"),
   files: page("files"),
+  folder: page("folder"),
   workspace: page("workspace"),
   overview: page("overview"),
   history: page("history"),

@@ -1,12 +1,13 @@
 import { Box, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { EmptyState, ListRow, SearchModalContent } from "@pstdio/ui";
 import { Cloud, Folder, Plus, Search, Settings } from "lucide-react";
-import { useState } from "react";
+import { type KeyboardEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import { useProjectNameOperations } from "@/shared/projects/project-name-operations";
+import { useTeamsEnabled } from "@/shared/settings/synced-settings";
 import type { WorkbenchPanelRenderInput } from "@/workbench/public/react";
 import { useWorkbenchStore, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { type ProjectCloudState, useCloudProjectStates } from "../data/cloud-project-states";
@@ -27,14 +28,17 @@ const filterProjects = (projects: DashboardProject[], searchTerm: string, _dataV
 
 export interface ProjectPickerRowsProps {
   projects: DashboardProject[];
+  listId?: string;
   selectedProjectId: string | undefined;
   searchTerm: string;
   cloudState: (projectId: string) => ProjectCloudState;
   onSelectProject: (project: DashboardProject) => void;
 }
 
+const projectOptionId = (listId: string, projectId: string) => `${listId}-${projectId}`;
+
 export const ProjectPickerRows = (props: ProjectPickerRowsProps) => {
-  const { projects, selectedProjectId, searchTerm, cloudState, onSelectProject } = props;
+  const { projects, listId, selectedProjectId, searchTerm, cloudState, onSelectProject } = props;
   const { t } = useTranslation("projects");
 
   if (projects.length === 0 && searchTerm.trim().length > 0) {
@@ -56,7 +60,7 @@ export const ProjectPickerRows = (props: ProjectPickerRowsProps) => {
   }
 
   return (
-    <Stack gap="0">
+    <Stack gap="0" id={listId} role="listbox" aria-label={t("opening.back")}>
       {projects.map((project) => {
         const state = cloudState(project.id);
         const location = projectLocationKey(project.folderPath, state);
@@ -64,7 +68,8 @@ export const ProjectPickerRows = (props: ProjectPickerRowsProps) => {
           <ListRow
             key={project.id}
             variant="full-width"
-            id={project.id}
+            id={listId ? projectOptionId(listId, project.id) : project.id}
+            tabIndex={listId ? -1 : undefined}
             label={project.name}
             description={location.key === "path" ? location.path : t(location.key, { path: location.path })}
             icon={<Icon as={state.cloud ? Cloud : Folder} boxSize="16px" />}
@@ -88,8 +93,12 @@ const useProjectPickerAccount = (opening: WorkbenchPanelRenderInput["instance"][
 export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput }) => {
   const { input } = props;
   const { t } = useTranslation("projects");
+  const listId = useId();
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedTeamId, setSelectedTeamId] = useProjectPickerAccount(input.instance.pageContext);
+  const [highlightedProjectId, setHighlightedProjectId] = useState<string>();
+  const teamsEnabled = useTeamsEnabled();
+  const [pickedTeamId, setSelectedTeamId] = useProjectPickerAccount(input.instance.pageContext);
+  const selectedTeamId = teamsEnabled ? pickedTeamId : undefined;
   const selectedProjectIdValue = useWorkbenchStore(
     input.workbench.context.store,
     (state) => state.values[dashboardSelectedProjectIdContextKey],
@@ -106,6 +115,7 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
   const localProjects = teamUnavailable
     ? []
     : createDashboardProjects().filter(({ id }) => {
+        if (!teamsEnabled) return true;
         const accountId = catalog.teamProjectOwners[id] ?? catalog.teamProjects[id];
         if (selectedTeamId) return accountId === selectedTeamId;
         return !accountId || !teamIds.has(accountId);
@@ -113,9 +123,9 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
   const visibleCatalog = teamUnavailable ? undefined : catalog.data;
   const deletion = useLocalProjectDeletion();
   const allProjects = mergeCloudProjectCatalog(localProjects, visibleCatalog).filter(({ id }) => !deletion.hidden(id));
-  const showSearch = allProjects.length >= 8;
-  const activeSearchTerm = showSearch ? searchTerm : "";
-  const projects = filterProjects(allProjects, activeSearchTerm, dashboardDataVersion);
+  const projects = filterProjects(allProjects, searchTerm, dashboardDataVersion);
+  const highlightedIndex = projects.findIndex((project) => project.id === highlightedProjectId);
+  const highlightedProject = projects[highlightedIndex];
   const cloudState = useCloudProjectStates(
     localProjects.map((project) => project.id),
     visibleCatalog,
@@ -129,6 +139,28 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
     });
   };
 
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key === "Enter" && highlightedProject) {
+      event.preventDefault();
+      handleSelectProject(highlightedProject);
+      return;
+    }
+    if (projects.length === 0 || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+    event.preventDefault();
+    const index = event.key === "ArrowDown" ? highlightedIndex + 1 : Math.max(highlightedIndex, 0) - 1;
+    const project = projects[(index + projects.length) % projects.length]!;
+    setHighlightedProjectId(project.id);
+    event.currentTarget.ownerDocument.getElementById(projectOptionId(listId, project.id))?.scrollIntoView({
+      block: "nearest",
+    });
+  };
+
+  const selectAccount = (accountId?: string) => {
+    setSelectedTeamId(accountId);
+    setHighlightedProjectId(undefined);
+  };
+
   const handleCreateProject = () => {
     void input.workbench.commands.executeCommand(
       dashboardCommandIds.createProject,
@@ -140,11 +172,17 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
     <SearchModalContent
       showCloseButton={input.instance.closable}
       closeButtonLabel="Close Projects"
-      showSearch={showSearch}
       searchValue={searchTerm}
       searchPlaceholder={t("list.searchPlaceholder")}
       searchIcon={<Search size={14} />}
       searchAutoFocus
+      searchInputProps={{
+        role: "combobox",
+        "aria-autocomplete": "list",
+        "aria-expanded": projects.length > 0,
+        "aria-controls": projects.length > 0 ? listId : undefined,
+        "aria-activedescendant": highlightedProject ? projectOptionId(listId, highlightedProject.id) : undefined,
+      }}
       footerStart={
         !selectedProjectId ? (
           <Button
@@ -164,11 +202,15 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
         </Button>
       }
       scrollAreaProps={{ maxH: "24rem", viewportProps: { overscrollBehavior: "contain" }, p: "0", gap: "0" }}
-      onSearchChange={setSearchTerm}
+      onSearchChange={(term) => {
+        setSearchTerm(term);
+        setHighlightedProjectId(undefined);
+      }}
+      onSearchKeyDown={handleSearchKeyDown}
     >
-      {(catalog.teamAccounts.length > 0 || selectedTeamId !== undefined) && (
+      {teamsEnabled && (catalog.teamAccounts.length > 0 || selectedTeamId !== undefined) && (
         <HStack gap="xs" px="sm" py="xs" aria-label="Cloud account" role="group" flexWrap="wrap">
-          <Button size="xs" variant="ghost" aria-pressed={!selectedTeamId} onClick={() => setSelectedTeamId(undefined)}>
+          <Button size="xs" variant="ghost" aria-pressed={!selectedTeamId} onClick={() => selectAccount()}>
             Personal
           </Button>
           {catalog.teamAccounts.map(({ accountId, name }) => (
@@ -177,7 +219,7 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
               size="xs"
               variant="ghost"
               aria-pressed={selectedTeamId === accountId}
-              onClick={() => setSelectedTeamId(accountId)}
+              onClick={() => selectAccount(accountId)}
             >
               {name}
             </Button>
@@ -191,8 +233,9 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
       ) : (
         <ProjectPickerRows
           projects={projects}
-          selectedProjectId={selectedProjectId}
-          searchTerm={activeSearchTerm}
+          listId={listId}
+          selectedProjectId={highlightedProject?.id ?? selectedProjectId}
+          searchTerm={searchTerm}
           cloudState={cloudState}
           onSelectProject={handleSelectProject}
         />

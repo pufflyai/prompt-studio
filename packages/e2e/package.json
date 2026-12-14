@@ -58,7 +58,6 @@
     "cloud": "workspace:*",
     "performance": "workspace:*",
     "planner": "workspace:*",
-    "reports": "workspace:*",
     "pstdio-relay": "workspace:*",
     "pstdio-scripts": "workspace:*",
     "skills": "workspace:*",

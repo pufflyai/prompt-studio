@@ -13,6 +13,7 @@ gateway:
 
 manager:
   restrictSignIn: false
+  metricsEnabled: false
   image: ""
   runtimeSecret: ""
   migrationSecret: ""
@@ -32,6 +33,7 @@ workspaces:
   allowLaunch: false
   image: ""
   runtimeSecret: ""
+  monitoringSecret: ""
   resources:
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 256Mi }

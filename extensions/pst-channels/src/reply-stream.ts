@@ -1,0 +1,162 @@
+import type { CommandContext } from "@pstdio/sdk/extensions";
+import {
+  type Delivery,
+  type DeliveryAuthorization,
+  type DeliveryTransport,
+  dispatchDelivery,
+  recoverDelivery,
+  type SlackStreamAction,
+  type SlackTarget,
+} from "./delivery";
+import type { Inbound } from "./inbound-store";
+import { planReplySegments } from "./reply-segments";
+import { type Connection, deliveryJournal, readDelivery, save, schemaValue } from "./store";
+
+export const maxSlackStreamLength = 12_000;
+type Operation = { schema: 1; digest: string; delivery: Delivery };
+type StreamOutcome = "delivered" | "uncertain" | "failed" | "pending" | "abandoned";
+type ReplyStep = { id: string; action: SlackStreamAction };
+
+const digestOf = (value: string) => Bun.CryptoHasher.hash("sha256", value, "hex");
+
+const stageStreamOperation = async (
+  storage: CommandContext["storage"],
+  event: Inbound,
+  target: SlackTarget,
+  { id, action }: ReplyStep,
+) => {
+  const { record, value } = await readDelivery(storage, id);
+  const digest = digestOf(JSON.stringify(action));
+  if (value) return value.payloadDigest === digest ? value : "uncertain";
+
+  // Keep the receipt of any step saved before streaming used the Deliveries journal.
+  const previous = schemaValue<Operation>(await storage.records.read(storage.records.id(`reply-stream/${id}`)));
+  if (previous && previous.digest !== digest) return "uncertain";
+  const delivery: Delivery = previous?.delivery ?? {
+    id,
+    revision: 1,
+    destination: event.channelId,
+    target,
+    grantId: `slack-binding:${event.channelId}:${event.generation}`,
+    status: "queued",
+    attempts: 0,
+    receipt: null,
+    error: null,
+    retryAt: null,
+    createdAt: Date.now(),
+  };
+  const saved = await save(storage, record, {
+    ...delivery,
+    schema: 1,
+    payloadDigest: digest,
+    streamAction: action.kind,
+    ...(action.kind === "start" ? {} : { expectedReceipt: action.messageId }),
+  });
+  if (saved) return delivery;
+};
+
+type StepReceipt = Pick<Delivery, "status" | "receipt" | "retryAt">;
+const stepState = (result: StepReceipt | undefined): StreamOutcome => {
+  if (result?.status === "sending" || result?.status === "uncertain") return "uncertain";
+  if (result?.status === "abandoned") return "abandoned";
+  if (result?.status === "failed" && result.retryAt === null) return "failed";
+  return result?.status === "delivered" ? "delivered" : "pending";
+};
+
+export const reconcileSlackStream = async ({
+  conversationId,
+  requestId,
+  recipientId,
+  text,
+  dispatch,
+}: {
+  conversationId: string;
+  requestId: string;
+  recipientId: string;
+  text: string;
+  dispatch: (step: ReplyStep) => Promise<StepReceipt | undefined>;
+}): Promise<StreamOutcome> => {
+  if (!text.trim()) return "delivered";
+  const parts = planReplySegments(conversationId, requestId, text);
+  let streamId: string | null = null;
+  for (const part of parts) {
+    const action: SlackStreamAction = streamId
+      ? { kind: "append", messageId: streamId, text: part.text }
+      : { kind: "start", recipientId, text: part.text };
+    const result = await dispatch({ id: part.id, action });
+    const status = stepState(result);
+    if (status !== "delivered") return status;
+    if (!result?.receipt || (streamId && result.receipt !== streamId)) return "uncertain";
+    streamId = result.receipt;
+  }
+  if (!streamId) return "uncertain";
+  const closed = await dispatch({
+    id: digestOf(JSON.stringify([conversationId, requestId, "stop"])),
+    action: { kind: "stop", messageId: streamId },
+  });
+  if (closed?.status === "delivered" && closed.receipt === streamId) return "delivered";
+  return closed?.status === "delivered" ? "uncertain" : stepState(closed);
+};
+
+export const streamSlackReply = async ({
+  ctx,
+  event,
+  requestId,
+  running,
+  stream,
+  authorize,
+  text,
+}: {
+  ctx: CommandContext;
+  event: Inbound;
+  requestId: string;
+  running: Connection;
+  stream: NonNullable<DeliveryTransport["stream"]>;
+  authorize: () => Promise<DeliveryAuthorization>;
+  text: string;
+}) => {
+  const planId = digestOf(JSON.stringify([event.conversationId, requestId]));
+  const plan = await ctx.storage.records.read(ctx.storage.records.id(`reply-stream-plan/${planId}`));
+  const digest = digestOf(text);
+  const existing = schemaValue<{ schema: 1; digest: string }>(plan);
+  if (existing && existing.digest !== digest) return { status: "uncertain" as const };
+  if (!existing && !(await save(ctx.storage, plan, { schema: 1, digest }))) return { status: "pending" as const };
+  const journal = deliveryJournal(ctx.storage);
+  let waitingForDeliveryId: string | undefined;
+  const target = {
+    teamId: event.teamId,
+    channelId: event.channelId,
+    threadTs: event.threadTs,
+    botUserId: event.botUserId,
+    generation: running.generation,
+  };
+  const dispatch = async ({ id, action }: ReplyStep) => {
+    const permission = await authorize();
+    if (permission === "pending") return { status: "queued" as const, receipt: null, retryAt: null };
+    if (!permission) return { status: "failed" as const, receipt: null, retryAt: null };
+    const delivery = await stageStreamOperation(ctx.storage, event, target, { id, action });
+    if (!delivery) return;
+    if (delivery === "uncertain") return { status: "uncertain" as const, receipt: null, retryAt: null };
+    const result =
+      delivery.status === "sending" && delivery.workerId !== running.runId
+        ? ((await recoverDelivery(journal, id, delivery)) ?? delivery)
+        : await dispatchDelivery({
+            id,
+            journal,
+            transport: { post: ({ authorize }) => stream({ target, action, authorize }) },
+            loadText: async () => ("text" in action ? action.text : ""),
+            authorize,
+            workerId: running.runId ?? undefined,
+          });
+    if (result?.status === "uncertain" || result?.status === "sending") waitingForDeliveryId = id;
+    return result;
+  };
+  const status = await reconcileSlackStream({
+    conversationId: event.conversationId,
+    requestId,
+    recipientId: event.senderId,
+    text,
+    dispatch,
+  });
+  return { status, waitingForDeliveryId };
+};

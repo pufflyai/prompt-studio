@@ -1,0 +1,96 @@
+import { expect, test } from "bun:test";
+import type { CommandContext } from "@pstdio/sdk/extensions";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { fenceAgentBinding, resolveAgentApproval, resolveAgentRequest } from "./agent-target";
+import type { Binding, Inbound } from "./inbound-store";
+
+const installation = { agentId: "agent-a", appId: "A123", teamId: "T123", channelId: "C123" };
+const event: Inbound = {
+  ...installation,
+  schema: 1,
+  id: "inbound1",
+  conversationId: "thread",
+  generation: 1,
+  status: "submitting",
+  createdAt: 0,
+  senderId: "U123",
+  kind: "app_mention",
+  eventId: "Ev123",
+  messageTs: "1710000000.000001",
+  threadTs: "1710000000.000001",
+};
+const binding: Binding = {
+  ...installation,
+  schema: 1,
+  generation: 1,
+  enabled: true,
+  senderIds: ["U123"],
+  workspaceId: "workspace",
+  agentTarget: { agentId: installation.agentId, revision: "approved" },
+};
+const context = (execute: CommandContext["commands"]["execute"]) =>
+  makeCommandContext({ storage: createMemoryStorage(), params: {}, overrides: { commands: { execute } } });
+
+test("fails closed for missing or incompatible providers and different audience receipts", async () => {
+  const absent = context(
+    async () => ({ ok: false, status: "error", code: "command_not_found", reason: "Absent" }) as never,
+  );
+  const legacy = context(async () => ({ ok: true, status: "success", value: { contractVersion: 0 } }) as never);
+  const mismatched = context(
+    async () =>
+      ({
+        ok: true,
+        status: "success",
+        value: {
+          contractVersion: 1,
+          status: "submitted",
+          target: { sessionId: "session", requestId: "request", projectId: "proj-1", audiencePartition: "different" },
+        },
+      }) as never,
+  );
+  const unavailable = { code: "target_unavailable" };
+  await expect(resolveAgentApproval(absent, installation)).rejects.toMatchObject(unavailable);
+  await expect(resolveAgentApproval(legacy, installation)).rejects.toMatchObject(unavailable);
+  await expect(resolveAgentRequest(mismatched, event, binding, "read")).rejects.toMatchObject(unavailable);
+});
+
+test("recognizes an approved agent's explicit Off result only for attempted new work", async () => {
+  const off = context(
+    async () =>
+      ({
+        ok: true,
+        status: "success",
+        value: { contractVersion: 1, runId: "wake", status: "skipped", target: null },
+      }) as never,
+  );
+  await expect(resolveAgentRequest(off, event, binding, "start", "Verbatim")).rejects.toMatchObject({
+    code: "agent_off",
+  });
+  await expect(resolveAgentRequest(off, event, binding, "read")).rejects.toMatchObject({
+    code: "target_unavailable",
+  });
+});
+
+test("an absent Agents command cannot prevent the owner from clearing an old binding", async () => {
+  const absent = context(
+    async () => ({ ok: false, status: "error", code: "command_not_found", reason: "Absent" }) as never,
+  );
+  const uncertain = context(
+    async () => ({ ok: false, status: "error", code: "temporary_failure", reason: "Unavailable" }) as never,
+  );
+  await expect(fenceAgentBinding(absent, binding)).resolves.toBeUndefined();
+  await expect(fenceAgentBinding(uncertain, binding)).rejects.toMatchObject({ code: "target_unavailable" });
+});
+
+test("host overload leaves the approved request recoverable", async () => {
+  const overloaded = context(
+    async () =>
+      ({
+        ok: false,
+        status: "rejected",
+        code: "extension_overloaded",
+        reason: "Try again",
+      }) as never,
+  );
+  await expect(resolveAgentRequest(overloaded, event, binding, "read")).resolves.toBeNull();
+});

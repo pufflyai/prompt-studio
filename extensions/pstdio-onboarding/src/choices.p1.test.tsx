@@ -45,7 +45,10 @@ test("distinguishes selected tools from installed and available extensions", () 
     expect.arrayContaining([">Terminal</p>", ">Workspaces</p>"]),
   );
   expect(rows(coding, "Installed extensions")).not.toContain(">Terminal</p>");
-  expect(rows(coding, "Available extensions")).toContain(">Notes</p>");
+  for (const tool of ["Notes", "Artifacts", "Skill Browser"]) {
+    expect(rows(coding, "Extensions to add to this project")).not.toContain(`>${tool}</p>`);
+    expect(rows(coding, "Available extensions")).toContain(`>${tool}</p>`);
+  }
 });
 
 test("shows the project defaults with no work areas selected", () => {

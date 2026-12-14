@@ -1,3 +1,5 @@
+import { currentPackMembers } from "./retired-extensions";
+
 /** Each member uses its caller's ordinary install/enable operation, including retries and permissions. */
 export const installExtensionPack = async (
   name: string,
@@ -10,7 +12,8 @@ export const installExtensionPack = async (
     if (ancestors.length >= 16 || completed.size >= 1000) throw new Error("Extension pack exceeds installation limits");
     const source = await install(name);
     if (ancestors.includes(source.id)) throw new Error(`Extension pack cycle includes ${source.id}`);
-    for (const member of source.extensionPack ?? []) await visit(member, [...ancestors, source.id]);
+    for (const member of currentPackMembers(source.id, source.extensionPack ?? []))
+      await visit(member, [...ancestors, source.id]);
     completed.add(source.id);
     return source.id;
   };

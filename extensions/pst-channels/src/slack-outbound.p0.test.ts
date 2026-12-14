@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gatewayStream } from "./gateway-protocol";
+import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
 import { openSlackOutbound } from "./slack-outbound";
 
 test("the pinned adapter verifies the installation, posts one final message and keeps Slack's receipt", async () => {
@@ -55,3 +57,163 @@ test("the pinned adapter verifies the installation, posts one final message and 
     rmSync(stateRoot, { recursive: true, force: true });
   }
 }, 15_000);
+
+test("uses the qualified Slack stream methods with the exact same recipient, thread and returned message", async () => {
+  const calls: [string, Record<string, FormDataEntryValue>][] = [];
+  const messageId = "1710000000.000002";
+  let external = false;
+  let isPrivate = true;
+  let botUserId = "U123";
+  let writeError: string | undefined;
+  let onAudienceLookup = () => {};
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: botUserId });
+      if (method === "/api/conversations.info") {
+        expect((await request.formData()).get("channel")).toBe("C123");
+        onAudienceLookup();
+        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: external, is_private: isPrivate } });
+      }
+      calls.push([method, Object.fromEntries(await request.formData())]);
+      if (writeError) return Response.json({ ok: false, error: writeError });
+      return Response.json({ ok: true, ts: messageId });
+    },
+  });
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-stream-"));
+  const threadTs = "1710000000.000001";
+  const target = { teamId: "T123", channelId: "C123", generation: 1, threadTs, botUserId: "U123" };
+  try {
+    const transport = await openSlackOutbound({
+      teamId: target.teamId,
+      token: "xoxb-fake-for-loopback-only",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+    try {
+      expect(
+        await transport.stream!({ target, action: { kind: "start", recipientId: "U456", text: "first" } }),
+      ).toEqual({
+        kind: "delivered",
+        messageId,
+      });
+      isPrivate = false;
+      expect(await transport.stream!({ target, action: { kind: "append", messageId, text: "second" } })).toEqual({
+        kind: "delivered",
+        messageId,
+      });
+      expect(await transport.stream!({ target, action: { kind: "stop", messageId } })).toEqual({
+        kind: "delivered",
+        messageId,
+      });
+      expect(calls).toEqual([
+        [
+          "/api/chat.startStream",
+          {
+            channel: target.channelId,
+            thread_ts: threadTs,
+            recipient_team_id: target.teamId,
+            recipient_user_id: "U456",
+            markdown_text: "first",
+          },
+        ],
+        ["/api/chat.appendStream", { channel: target.channelId, ts: messageId, markdown_text: "second" }],
+        ["/api/chat.stopStream", { channel: target.channelId, ts: messageId }],
+      ]);
+      writeError = "restricted_action_thread_locked";
+      const start = { kind: "start" as const, recipientId: "U456", text: "first" };
+      expect(await transport.stream!({ target, action: start })).toEqual({ kind: "rejected" });
+      for (const rejection of [
+        "channel_type_not_supported",
+        "cannot_reply_to_message",
+        "restricted_action_read_only_channel",
+      ]) {
+        writeError = rejection;
+        expect(await transport.stream!({ target, action: start })).toEqual({ kind: "rejected" });
+      }
+      writeError = "message_not_in_streaming_state";
+      expect(await transport.stream!({ target, action: { kind: "append", messageId, text: "late" } })).toEqual({
+        kind: "rejected",
+      });
+
+      const address = { teamId: target.teamId, generation: target.generation };
+      const readChild = gatewayStream();
+      const readHost = gatewayStream();
+      const permissions = gatewayWritePermissions(address, (frame) => {
+        for (const value of readHost(frame)) client.receive(value);
+      });
+      const client = gatewayRequests(address, async (frame) => {
+        for (const value of readChild(frame)) {
+          if (!permissions.receive(value)) {
+            client.receive(await serveGatewayPost(address, transport, value, permissions.check));
+          }
+        }
+      });
+      let permitted = true;
+      const authorize = async () => permitted;
+      onAudienceLookup = () => {
+        permitted = false;
+      };
+      writeError = undefined;
+      const beforeRevocation = calls.length;
+      expect(await client.post({ target, text: "final or multipart reply", authorize })).toEqual({
+        kind: "accessDenied",
+      });
+      permitted = true;
+      expect(await client.stream!({ target, action: start, authorize })).toEqual({ kind: "accessDenied" });
+      expect(calls).toHaveLength(beforeRevocation);
+      onAudienceLookup = () => {};
+      permitted = true;
+      expect(await client.stream!({ target, action: start, authorize })).toEqual({ kind: "delivered", messageId });
+      client.close();
+      permissions.close();
+
+      const callsBeforeShare = calls.length;
+      const { botUserId: _originalBot, ...legacyTarget } = target;
+      expect(await transport.post({ target: legacyTarget, text: "previously queued reply" })).toEqual({
+        kind: "accessDenied",
+      });
+      external = true;
+      expect(await transport.post({ target, text: "later reply" })).toEqual({ kind: "rejected" });
+      expect(await transport.stream!({ target, action: start })).toEqual({ kind: "rejected" });
+      expect(await transport.stream!({ target, action: { kind: "append", messageId, text: "later" } })).toEqual({
+        kind: "rejected",
+      });
+      expect(calls).toHaveLength(callsBeforeShare);
+      external = false;
+      botUserId = "U789";
+      const restarted = await openSlackOutbound({
+        teamId: target.teamId,
+        token: "xoxb-other-bot-for-loopback-only",
+        apiUrl: new URL("api/", server.url).href,
+        stateRoot: join(stateRoot, "restart"),
+      });
+      try {
+        expect(await restarted.audience!({ ...target, generation: 2 })).toBe(false);
+        expect(
+          await restarted.stream!({ target: { ...target, generation: 2 }, action: { kind: "stop", messageId } }),
+        ).toEqual({ kind: "accessDenied" });
+        expect(calls).toHaveLength(callsBeforeShare);
+      } finally {
+        await restarted.close();
+      }
+    } finally {
+      await transport.close();
+    }
+  } finally {
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("disconnect defers outstanding and late permission checks without sending another challenge", async () => {
+  const frames: Uint8Array[] = [];
+  const permissions = gatewayWritePermissions({ teamId: "T123", generation: 1 }, (frame) => frames.push(frame));
+  const outstanding = permissions.check(crypto.randomUUID());
+  permissions.close();
+  expect(await outstanding).toBe("pending");
+  expect(await permissions.check(crypto.randomUUID())).toBe("pending");
+  expect(frames).toHaveLength(1);
+});

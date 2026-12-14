@@ -2,7 +2,7 @@
 
 Extensions can report events as activity, contextual feedback, or inbox notifications. This page explains when to use each and how notifications work.
 
-The dashboard's notification center starts off. Users enable it in **Settings → Experimental → Beta features → Notifications**. Producers and CLI commands still work while it is off.
+The dashboard's notification center starts off. Users enable it in **Flags → Notifications** in the status bar with Prompt Studio Dev enabled. Producers and CLI commands still work while it is off.
 
 ## Choose a surface
 

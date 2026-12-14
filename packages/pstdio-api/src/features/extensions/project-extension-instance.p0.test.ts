@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { packagedExtensionCatalog } from "./extension-catalog";
 import { toProjectExtensionInstance } from "./project-extension-instance";
 
 const instance = {
@@ -32,6 +33,23 @@ const installedSource = {
 };
 
 describe("toProjectExtensionInstance", () => {
+  test("displays the effective membership and description of an older installed host pack", () => {
+    const manifest = {
+      description: "Includes a retired tool",
+      extensionPack: ["pstdio.pstdio-reports", "pstdio.notes"],
+    };
+    const result = toProjectExtensionInstance(instance, {
+      ...installedSource,
+      extension_id: "pstdio.planning",
+      manifest_json: manifest,
+    });
+    expect(result.extensionPack).toEqual(["pstdio.notes"]);
+    expect(result.description).toBe(
+      packagedExtensionCatalog.extensions.find((entry) => entry.extensionId === "pstdio.planning")!.description,
+    );
+    expect(manifest.extensionPack).toHaveLength(2);
+  });
+
   test("reports each publisher by the same source and scope rules", () => {
     const previousHome = process.env.PSTDIO_HOME;
     process.env.PSTDIO_HOME = "/home/user/.pstdio";

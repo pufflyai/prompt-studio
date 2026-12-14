@@ -28,7 +28,6 @@
     "pstdio-logging",
     "pstdio-paths",
     "dev",
-    "relay-monitor",
     "pstdio-scripts",
     "pstdio-storage",
     "pstdio-sync",
@@ -48,7 +47,7 @@
     "canvas-tests",
     "pstdio-theme",
     "design-studies",
-    "pocketcoder"
+    "cloud-control"
   ],
   "snapshot": {
     "useCalculatedVersion": true,

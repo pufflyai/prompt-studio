@@ -67,14 +67,24 @@ export const TeamControls = ({ enroll }: { enroll: (mode: "create" | "join") => 
     </HStack>
   );
 };
-export const TeamNavigation = ({ query, onSearch }: { query: string; onSearch: (value: string) => void }) => {
+export const TeamNavigation = ({
+  query,
+  onSearch,
+  managedExtensionsEnabled,
+}: {
+  managedExtensionsEnabled: boolean;
+  query: string;
+  onSearch: (value: string) => void;
+}) => {
   const { t } = useCloudContext();
   return (
     <HStack px="md" gap="sm" minW="0" flexShrink="0" borderBottomWidth="1px" borderColor="border.subtle">
       <Tabs.List flex="1" minW="0">
         <Tabs.Trigger value="members">{t("members.title", "Members")}</Tabs.Trigger>
         <Tabs.Trigger value="projects">{t("projects.title", "Projects")}</Tabs.Trigger>
-        <Tabs.Trigger value="managed">{t("managed.tab", "Managed Extensions")}</Tabs.Trigger>
+        {managedExtensionsEnabled && (
+          <Tabs.Trigger value="managed">{t("managed.tab", "Managed Extensions")}</Tabs.Trigger>
+        )}
       </Tabs.List>
       <ViewSearchField value={query} onValueChange={onSearch} />
     </HStack>

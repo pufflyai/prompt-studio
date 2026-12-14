@@ -1,13 +1,40 @@
 import {
   defineNavigationTree,
   definePage,
+  defineStatusBarItem,
   defineView,
   defineViewMenu,
   l10n,
   packageAsset,
   workbenchModes,
+  workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import { insightsPage, sessionsTable } from "./insights/view";
+
+const flags = defineView({
+  id: "feature-flags",
+  title: l10n("flags.title", "Feature flags"),
+  icon: "flag",
+  body: { kind: "webview", entry: packageAsset("./feature-flags/indicator.tsx", import.meta.url) },
+});
+const flagControls = defineView({
+  id: "feature-flag-controls",
+  title: flags.title,
+  icon: flags.icon,
+  body: {
+    kind: "webview",
+    entry: packageAsset("./feature-flags/main.tsx", import.meta.url),
+    capabilities: ["commands.execute"],
+  },
+});
+export const statusBarItems = [
+  defineStatusBarItem({
+    id: "feature-flags",
+    view: flags.ref,
+    popover: flagControls.ref,
+    slot: workbenchSlots.statusBarTrailing,
+  }),
+];
 
 const trends = defineView({
   id: "trends",
@@ -204,7 +231,19 @@ const storagePage = definePage({
   slots: [],
 });
 export const pages = [performancePage, comparePage, runsPage, healthPage, startupPage, storagePage, insightsPage];
-export const views = [trends, compare, runs, runOptions, performanceTree, health, startup, storage, sessionsTable];
+export const views = [
+  flags,
+  flagControls,
+  trends,
+  compare,
+  runs,
+  runOptions,
+  performanceTree,
+  health,
+  startup,
+  storage,
+  sessionsTable,
+];
 export const navigationTrees = [
   defineNavigationTree({
     id: "performance",
