@@ -30,12 +30,30 @@ if (!project.ok) {
   throw new Error(`Could not open the preview checkout (HTTP ${project.status}).`);
 }
 
+function resolveStylesheet(method: string, url: URL, headers: Headers, response: Response) {
+  // The preview parent rejects redirects. Resolve only the API's own stylesheet
+  // alias within this exact webview grant, without making a network request.
+  if (
+    method === "GET" &&
+    response.status === 307 &&
+    /^\/v1\/extensions\/webviews\/[^/]+\/[^/]+\/[^/]+\/stylesheet$/.test(url.pathname)
+  ) {
+    const location = response.headers.get("location");
+    const target = location && URL.parse(location, local);
+    const prefix = url.pathname.replace(/\/stylesheet$/, "/assets/");
+    if (target && target.origin === local && target.pathname.startsWith(prefix)) {
+      return app.request(target.href, { headers });
+    }
+  }
+  return response;
+}
+
 Bun.serve({
   hostname: "127.0.0.1",
   port,
   websocket: apiWebSocket,
   idleTimeout: 0,
-  fetch(request, server) {
+  async fetch(request, server) {
     const url = new URL(request.url);
     if (url.origin !== local) return new Response("Invalid host", { status: 403 });
     const origin = request.headers.get("origin");
@@ -53,7 +71,8 @@ Bun.serve({
     } else if (!["GET", "HEAD"].includes(request.method) || headers.has("upgrade"))
       return new Response("Missing origin", { status: 403 });
     if (url.pathname.startsWith("/v1/") || url.pathname.startsWith("/runtime/") || url.pathname === "/readyz") {
-      return app.fetch(new Request(request, { headers }), server);
+      const response = await app.fetch(new Request(request, { headers }), server);
+      return resolveStylesheet(request.method, url, headers, response);
     }
     const asset = url.pathname.slice(1);
     if (!assets.has(asset) || asset === "index.html")
