@@ -1,7 +1,8 @@
-import { Flex, Grid, Stack, Text } from "@chakra-ui/react";
+import { Box, Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import type { PageParams } from "@pstdio/sdk/extensions";
-import { EmptyState, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
-import { useEffect, useState } from "react";
+import { EmptyState, ScrollArea } from "@pstdio/ui";
+import { type DashboardDataSource, type DashboardDefinition, DashboardRenderer } from "@pstdio/ui/dashboard-renderer";
+import { type ReactNode, useEffect, useState } from "react";
 import { ActivityChart, CostChart } from "./workspace-monitoring-chart";
 import type {
   DeploymentCounts,
@@ -32,6 +33,7 @@ interface OverviewProps {
   counts?: DeploymentCounts;
   nodes?: NodeMonitoring;
   costUnavailable?: boolean;
+  notice?: ReactNode;
   range: string;
   locale: string;
   t: Translate;
@@ -42,6 +44,7 @@ export function WorkspaceMonitoringOverview({
   counts,
   nodes,
   costUnavailable,
+  notice,
   range,
   locale,
   t,
@@ -60,104 +63,131 @@ export function WorkspaceMonitoringOverview({
   let amount = loading;
   if (summary || costUnavailable) amount = format.money(monthly);
 
+  const partial = monthly !== null && !!usage?.unpricedRuntimeMs;
+  const costTitle = partial
+    ? t("cloud-workspaces.monitoring-monthly-cost-partial", "Estimated monthly cost · partial")
+    : t("cloud-workspaces.monitoring-monthly-cost", "Estimated monthly cost");
+  const costRows = monthly === null ? 6 : 11 + Number(partial);
+  const totalsName = t("cloud-workspaces.monitoring-deployment-totals", "Deployment totals");
+  const definition: DashboardDefinition = {
+    mode: "vertical",
+    widgets: [
+      { id: "totals", kind: "custom", source: "totals", title: "", layout: { x: 0, y: 0, w: 6, h: 3 } },
+      {
+        id: "monthly-cost",
+        kind: "custom",
+        source: "monthly-cost",
+        title: costTitle,
+        layout: { x: 6, y: 0, w: 6, h: costRows },
+      },
+    ],
+  };
+  const sources: DashboardDataSource[] = [
+    {
+      id: "totals",
+      name: totalsName,
+      content: (
+        <Grid as="dl" m="0" templateColumns="repeat(2, minmax(0, 1fr))" gap="md">
+          <Stack gap="xs">
+            <Text as="dt" color="fg.muted">
+              {t("cloud-workspaces.monitoring-psx-extensions", "Extensions available on PSX")}
+            </Text>
+            <Text as="dd" textStyle="heading/M" fontVariantNumeric="tabular-nums">
+              {formatCount(counts?.extensions)}
+            </Text>
+          </Stack>
+          <Stack gap="xs">
+            <Text as="dt" color="fg.muted">
+              {t("cloud-workspaces.monitoring-user-accounts", "User accounts")}
+            </Text>
+            <Text as="dd" textStyle="heading/M" fontVariantNumeric="tabular-nums">
+              {formatCount(counts?.accounts)}
+            </Text>
+          </Stack>
+        </Grid>
+      ),
+    },
+    {
+      id: "monthly-cost",
+      name: costTitle,
+      content: (
+        <Stack gap="sm">
+          <Text textStyle="heading/M" fontVariantNumeric="tabular-nums">
+            {amount}
+          </Text>
+          {monthly !== null && (
+            <Text color="fg.muted">
+              {t("cloud-workspaces.monitoring-monthly-basis", "30-day projection based on the selected range.")}
+            </Text>
+          )}
+          {summary && usage?.costUsd === null && (
+            <Text color="fg.muted">
+              {t(
+                "cloud-workspaces.monitoring-cost-unavailable",
+                "Set a default hourly rate in Cloud Workspaces settings. Different template rates require per-template activity from the controller.",
+              )}
+            </Text>
+          )}
+          {summary && monthly !== null && <CostChart key={range} buckets={summary.buckets} locale={locale} t={t} />}
+          {!!usage?.unpricedRuntimeMs && (
+            <Text color="fg.muted">
+              {t("cloud-workspaces.monitoring-missing-rates", "{{runtime}} without a rate", {
+                runtime: format.hours(usage.unpricedRuntimeMs),
+              })}
+            </Text>
+          )}
+        </Stack>
+      ),
+    },
+  ];
+
   const columns = { base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" };
   return (
-    <Stack gap="lg">
-      <Grid templateColumns={columns} gap="sm" alignItems="start">
-        <SimpleCard minW="0">
-          <SimpleCardBody>
-            <Grid as="dl" m="0" templateColumns="repeat(2, minmax(0, 1fr))" gap="md">
-              <Stack gap="xs">
-                <Text as="dt" color="fg.muted">
-                  {t("cloud-workspaces.monitoring-psx-extensions", "Extensions available on PSX")}
-                </Text>
-                <Text as="dd" textStyle="heading/M" fontVariantNumeric="tabular-nums">
-                  {formatCount(counts?.extensions)}
-                </Text>
-              </Stack>
-              <Stack gap="xs">
-                <Text as="dt" color="fg.muted">
-                  {t("cloud-workspaces.monitoring-user-accounts", "User accounts")}
-                </Text>
-                <Text as="dd" textStyle="heading/M" fontVariantNumeric="tabular-nums">
-                  {formatCount(counts?.accounts)}
-                </Text>
-              </Stack>
-            </Grid>
-          </SimpleCardBody>
-        </SimpleCard>
-        <SimpleCard minW="0">
-          <SimpleCardBody>
-            <Stack gap="sm">
+    <ScrollArea flex="1" minH="0">
+      <Stack pb="md" gap="md">
+        {notice && (
+          <Box px="md" pt="md">
+            {notice}
+          </Box>
+        )}
+        <DashboardRenderer value={definition} sources={sources} renderToolbar={() => null} />
+        <Grid px="md" templateColumns={columns} gap="lg" alignItems="start">
+          <Stack gap="md" minW="0">
+            <Stack as="section" gap="sm">
               <Text as="h2" textStyle="heading/S">
-                {monthly !== null && usage?.unpricedRuntimeMs
-                  ? t("cloud-workspaces.monitoring-monthly-cost-partial", "Estimated monthly cost · partial")
-                  : t("cloud-workspaces.monitoring-monthly-cost", "Estimated monthly cost")}
+                {t("cloud-workspaces.history-running-title", "Running workspaces")}
               </Text>
-              <Text textStyle="heading/M" fontVariantNumeric="tabular-nums">
-                {amount}
-              </Text>
-              {monthly !== null && (
-                <Text color="fg.muted">
-                  {t("cloud-workspaces.monitoring-monthly-basis", "30-day projection based on the selected range.")}
-                </Text>
+              {summary && summary.points.length > 0 && (
+                <ActivityChart
+                  key={range}
+                  points={summary.points}
+                  peak={summary.peak}
+                  from={summary.from}
+                  to={summary.to}
+                  locale={locale}
+                  t={t}
+                />
               )}
-              {summary && usage?.costUsd === null && (
-                <Text color="fg.muted">
-                  {t(
-                    "cloud-workspaces.monitoring-cost-unavailable",
-                    "Set a default hourly rate in Cloud Workspaces settings. Different template rates require per-template activity from the controller.",
+              {((costUnavailable && !summary) || summary?.points.length === 0) && (
+                <EmptyState
+                  title={t(
+                    "cloud-workspaces.monitoring-workspace-history-unavailable",
+                    "Workspace history is unavailable.",
                   )}
-                </Text>
+                />
               )}
-              {summary && monthly !== null && <CostChart key={range} buckets={summary.buckets} locale={locale} t={t} />}
-              {!!usage?.unpricedRuntimeMs && (
-                <Text color="fg.muted">
-                  {t("cloud-workspaces.monitoring-missing-rates", "{{runtime}} without a rate", {
-                    runtime: format.hours(usage.unpricedRuntimeMs),
-                  })}
+              {!summary && !costUnavailable && (
+                <Text role="status" color="fg.muted">
+                  {loading}
                 </Text>
               )}
             </Stack>
-          </SimpleCardBody>
-        </SimpleCard>
-      </Grid>
-      <Grid templateColumns={columns} gap="lg" alignItems="start">
-        <Stack gap="md" minW="0">
-          <Stack as="section" gap="sm">
-            <Text as="h2" textStyle="heading/S">
-              {t("cloud-workspaces.history-running-title", "Running workspaces")}
-            </Text>
-            {summary && summary.points.length > 0 && (
-              <ActivityChart
-                key={range}
-                points={summary.points}
-                peak={summary.peak}
-                from={summary.from}
-                to={summary.to}
-                locale={locale}
-                t={t}
-              />
-            )}
-            {((costUnavailable && !summary) || summary?.points.length === 0) && (
-              <EmptyState
-                title={t(
-                  "cloud-workspaces.monitoring-workspace-history-unavailable",
-                  "Workspace history is unavailable.",
-                )}
-              />
-            )}
-            {!summary && !costUnavailable && (
-              <Text role="status" color="fg.muted">
-                {loading}
-              </Text>
-            )}
+            {summary && <WorkspaceTemplateBars rows={summary.runningByTemplate} locale={locale} t={t} />}
           </Stack>
-          {summary && <WorkspaceTemplateBars rows={summary.runningByTemplate} locale={locale} t={t} />}
-        </Stack>
-        <RunningNodesChart key={range} nodes={nodes} locale={locale} t={t} />
-      </Grid>
-    </Stack>
+          <RunningNodesChart key={range} nodes={nodes} locale={locale} t={t} />
+        </Grid>
+      </Stack>
+    </ScrollArea>
   );
 }
 
@@ -243,27 +273,25 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
           </Flex>
         </Flex>
       </Stack>
-      <ScrollArea flex="1" minH="0">
-        <Stack p="md" gap="md">
-          {error && !dismissed && (
+      <WorkspaceMonitoringOverview
+        summary={summary}
+        counts={counts}
+        nodes={nodes}
+        costUnavailable={!!error}
+        notice={
+          error && !dismissed ? (
             <MonitoringError
               message={error}
               t={t}
               retry={() => setRefresh((value) => value + 1)}
               dismiss={() => setDismissed(true)}
             />
-          )}
-          <WorkspaceMonitoringOverview
-            summary={summary}
-            counts={counts}
-            nodes={nodes}
-            costUnavailable={!!error}
-            range={range}
-            locale={locale}
-            t={t}
-          />
-        </Stack>
-      </ScrollArea>
+          ) : undefined
+        }
+        range={range}
+        locale={locale}
+        t={t}
+      />
     </Stack>
   );
 }
