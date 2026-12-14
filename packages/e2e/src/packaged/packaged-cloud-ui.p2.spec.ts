@@ -157,7 +157,7 @@ test("Cloud settings respect early access and manage devices and project sync th
   await expect(status).toHaveText("Signed in");
   await closeSettings();
   await showDetails();
-  await expect(details.getByText("Signed in", { exact: true })).toBeVisible();
+  await expect(details.getByText("Signed in", { exact: true }).last()).toBeVisible();
   await expect(details.getByText("Devices", { exact: true })).toHaveCount(0);
   await details.getByRole("button", { name: "Cloud settings" }).click();
   await expect(settings.getByText("Coming soon", { exact: true })).toBeVisible();
