@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-test("Monitoring keeps its cards, histories, template bars, and cost in order across widths", async ({ page }) => {
+test("Monitoring preserves its workspace layout and shows Relay health across widths", async ({ page }) => {
+  await page.clock.install();
   const preview = await openCanvasPreview(
     page,
     "extensions/cloud-control/src/workspace-monitoring-dashboard.canvas.tsx#Overview",
@@ -14,7 +15,8 @@ test("Monitoring keeps its cards, histories, template bars, and cost in order ac
   const nodes = section("Running nodes");
   const templates = section("Running workspaces by template");
   const cost = section("Estimated monthly cost · partial");
-  const blocks = [extensions, accounts, workspaces, nodes, templates, cost];
+  const relay = preview.getByRole("region", { name: "Relay health" });
+  const blocks = [extensions, accounts, workspaces, nodes, templates, cost, relay];
   const positions = () =>
     Promise.all(
       blocks.map((block) =>
@@ -76,4 +78,14 @@ test("Monitoring keeps its cards, histories, template bars, and cost in order ac
   const costDetail = cost.locator("[aria-live='polite']");
   await costDetail.scrollIntoViewIfNeeded();
   await expect(costDetail).toBeInViewport();
+  const relayHeader = relay.getByRole("heading", { name: "Relay health", exact: true }).locator("..");
+  await expect(relayHeader.getByText("Warning", { exact: true })).toBeVisible();
+  const metrics = ["Relay health over time", "Relay request latency", "Relay request failures"];
+  for (const name of metrics) {
+    const heading = relay.getByRole("heading", { name });
+    await heading.scrollIntoViewIfNeeded();
+    await expect(heading).toBeInViewport();
+  }
+  await page.clock.fastForward(91_000);
+  await expect(relayHeader.getByText("Unknown", { exact: true })).toBeVisible();
 });

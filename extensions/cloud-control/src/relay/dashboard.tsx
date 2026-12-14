@@ -3,7 +3,7 @@ import { Chip, ScrollArea, SegmentedControl, SimpleCard, SimpleCardBody } from "
 import { DataTable } from "@pstdio/ui/data-table";
 import { useState } from "react";
 import { HealthTimeline, SeriesChart } from "./charts";
-import type { FailureRow, Section, Snapshot, WindowRange } from "./model";
+import { type FailureRow, relayHealth, type Section, type Snapshot, type WindowRange } from "./model";
 
 export interface DashboardProps {
   snapshot?: Snapshot;
@@ -27,8 +27,13 @@ export const Dashboard = (props: DashboardProps) => {
   const current = snapshot?.range === range && snapshot.section === section ? snapshot : undefined;
   const panel = current?.panels.find(({ id }) => id === selected);
   const rows = detailRows(current, selected);
-  const stale = current && Date.now() / 1000 - current.queriedAt > 90;
-  const state = props.error || stale ? "Unknown" : summary(current);
+  const state = {
+    unknown: "Unknown",
+    critical: "Checks failing",
+    incomplete: "Incomplete observations",
+    warning: "Warning",
+    healthy: "Healthy",
+  }[relayHealth(props.error ? undefined : current)];
   return (
     <Flex h="100dvh" minH="0" direction="column" overflow="hidden" bg="bg" color="fg">
       <Stack p="md" gap="sm" flexShrink={0}>
@@ -178,14 +183,6 @@ export const Dashboard = (props: DashboardProps) => {
   );
 };
 
-const summary = (current?: Snapshot) => {
-  if (!current || current.connection !== "connected") return "Unknown";
-  if (current.checks.some((check) => check.state === "critical")) return "Checks failing";
-  if (current.checks.some((check) => ["unknown", "not-configured", "unsupported"].includes(check.state)))
-    return "Incomplete observations";
-  if (current.checks.some((check) => check.state === "warning")) return "Warning";
-  return "Healthy";
-};
 const detailRows = (current?: Snapshot, selected?: string) => {
   if (selected === "checks")
     return current?.checks.map((check) => ({ ...check, observedAt: observed(check.observedAt) }));

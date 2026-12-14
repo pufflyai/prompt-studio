@@ -45,6 +45,21 @@ export interface Snapshot {
   panels: Panel[];
   checks: Check[];
 }
+
+export const relayHealthMaxAgeMs = 90_000;
+
+export function relayHealth(snapshot?: Snapshot) {
+  if (snapshot?.connection !== "connected" || Date.now() - snapshot.queriedAt * 1000 >= relayHealthMaxAgeMs) {
+    return "unknown";
+  }
+  if (snapshot.checks.some(({ state }) => state === "critical")) return "critical";
+  if (snapshot.checks.some(({ state }) => ["unknown", "not-configured", "unsupported"].includes(state))) {
+    return "incomplete";
+  }
+  if (snapshot.checks.some(({ state }) => state === "warning")) return "warning";
+  return "healthy";
+}
+
 export const checks = [
   ["http", "HTTP availability"],
   ["dns_tls", "DNS and TLS"],

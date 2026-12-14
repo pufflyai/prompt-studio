@@ -7,7 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import { deployedMachineKind } from "./resources";
-import type { monitoringCommands } from "./workspace-monitoring-commands";
+import type { MonitoringCommands } from "./workspace-monitoring-client";
 import { WorkspaceMonitoringDashboard } from "./workspace-monitoring-dashboard";
 import { WorkspaceMonitoringDetail } from "./workspace-monitoring-detail";
 import { monitoringRange } from "./workspace-monitoring-range";
@@ -16,7 +16,7 @@ import { MonitoringError } from "./workspace-monitoring-ui";
 export default defineExtensionView({
   render(context) {
     const { host, mount, propsStore, t, page } = context;
-    const client = createWebviewClient<typeof monitoringCommands>(host);
+    const client = createWebviewClient<MonitoringCommands>(host);
     const root = createRoot(mount);
 
     function Monitoring() {
