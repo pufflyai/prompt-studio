@@ -70,16 +70,19 @@ test("Cloud settings respect early access and manage devices and project sync th
   await context.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
   await signInBrowser(page, first.host.descriptor, `/projects/${project.id}/`);
   const status = page.frameLocator('iframe[title="Prompt Studio Cloud"]').getByTestId("cloud-status-item");
-  const details = page.frameLocator('iframe[title="Cloud details"]');
+  const detailsFrame = page.locator('iframe[title="Cloud details"]');
+  const details = detailsFrame.contentFrame();
   const settings = page.frameLocator('iframe[title="Cloud settings"]');
   const settingsFrame = page.locator('iframe[title="Cloud settings"]');
-  const openSettings = async () => {
-    const button = details.getByRole("button", { name: "Cloud settings" });
-    // Closing settings can reveal the still-open status popover. Its trigger toggles it closed.
-    if (!(await button.isVisible()))
+  const showDetails = async () => {
+    // The guest is already rendered. Use the host frame's visibility and paint before sending input.
+    if (!(await detailsFrame.isVisible()))
       await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
-    await expect(button).toBeVisible();
-    await button.click();
+    await detailsFrame.click({ trial: true });
+  };
+  const openSettings = async () => {
+    await showDetails();
+    await details.getByRole("button", { name: "Cloud settings" }).click();
     await expect(settingsFrame).toBeVisible();
   };
   const closeSettings = async () => {
@@ -153,9 +156,8 @@ test("Cloud settings respect early access and manage devices and project sync th
   await context.setOffline(false);
   await expect(status).toHaveText("Signed in");
   await closeSettings();
-  const detailsButton = details.getByRole("button", { name: "Cloud settings" });
-  if (!(await detailsButton.isVisible()))
-    await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
+  await showDetails();
+  await expect(details.getByText("Signed in", { exact: true })).toBeVisible();
   await expect(details.getByText("Devices", { exact: true })).toHaveCount(0);
   await details.getByRole("button", { name: "Cloud settings" }).click();
   await expect(settings.getByText("Coming soon", { exact: true })).toBeVisible();
