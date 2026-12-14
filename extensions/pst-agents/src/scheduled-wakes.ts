@@ -86,13 +86,15 @@ function requireWakeHost(ctx: CommandContext) {
 async function enqueueWake(ctx: CommandContext, wakeId: string, at: string, attempt: number) {
   const reserved = await reserveWakeAttempt(ctx.storage, wakeId, attempt);
   const knownJob = reserved.job?.attempt === attempt ? reserved.job : undefined;
-  if (knownJob) {
-    const job = await ctx.automation.get(knownJob.id);
-    if (job) return { ...job, wakeId };
-    throw new Error("The host no longer has this attempt. Use wakes retry to try again.");
+  const job = knownJob
+    ? await ctx.automation.get(knownJob.id)
+    : await ctx.automation.enqueue(wakeAutomationInput(wakeId, at, attempt));
+  if (!job) throw new Error("The host no longer has this attempt. Use wakes retry to try again.");
+  if (!knownJob) await rememberWakeAttempt(ctx.storage, wakeId, job.id, attempt);
+  const { wake } = await readScheduledWake(ctx.storage, wakeId);
+  if (!wake || wake.cancelled || (await readWakeOwner(ctx.storage, wake)).deleted) {
+    throw new Error("This wake was cancelled before scheduling finished.");
   }
-  const job = await ctx.automation.enqueue(wakeAutomationInput(wakeId, at, attempt));
-  await rememberWakeAttempt(ctx.storage, wakeId, job.id, attempt);
   return { ...job, wakeId };
 }
 
@@ -173,11 +175,11 @@ export const scheduleWake = defineCommand({
 async function recoverWakeDispatch(ctx: CommandContext, wakeId: string) {
   let run = (await loadRun(ctx.storage, wakeId))?.run;
   if (run?.status === "uncertain") run = await refreshRun(ctx, wakeId);
-  if (run?.requestId) return { wakeId, requestId: run.requestId, status: "succeeded" as const };
   if (run?.status === "refused" || run?.status === "abandoned") {
     const reason = run.reason ?? "Supervisor did not accept the previous request.";
     throw new Error(`${reason} Schedule a new wake with a new key after resolving the issue.`);
   }
+  if (run?.requestId) return { wakeId, requestId: run.requestId, status: "succeeded" as const };
 }
 
 export const retryScheduledWake = defineCommand({
