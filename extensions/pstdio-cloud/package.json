@@ -21,8 +21,8 @@
   "dependencies": {
     "@chakra-ui/react": "^3.0.0",
     "@emotion/react": "^11.0.0",
-    "@pstdio/sdk": "0.52.0-preview.sha-5eafd119c70cf0c789d73afd0feb6fda2a3090ca",
-    "@pstdio/ui": "0.52.0-preview.sha-5eafd119c70cf0c789d73afd0feb6fda2a3090ca",
+    "@pstdio/sdk": "0.52.0-nightly.20261214030256",
+    "@pstdio/ui": "0.52.0-nightly.20261214030256",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "@tanstack/react-query": "^5.90.21"
