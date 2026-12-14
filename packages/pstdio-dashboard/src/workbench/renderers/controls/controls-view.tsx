@@ -246,6 +246,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
         {read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null}
         <SettingsControlsReset contribution={contribution} pending={pending} submit={submit} error={actionError} />
         <ControlsContent
+          hasCredentials={Boolean(credentials.fields)}
           state={read.value ? state : initialState}
           contribution={contribution}
           readOnly={readOnly || pending}
@@ -263,6 +264,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       <ScrollArea flex="1" minH="0" minW="0" w="full" size="xs" contentProps={layout.contentProps}>
         {read.value || read.loading ? (
           <ControlsContent
+            hasCredentials={Boolean(credentials.fields)}
             state={read.value ? state : initialState}
             contribution={contribution}
             readOnly={readOnly}
@@ -304,6 +306,7 @@ const SettingsControlsReset = (props: Omit<ControlsFooterProps, "visible"> & { e
 };
 
 interface ControlsContentProps {
+  hasCredentials?: boolean;
   state: ControlsViewState;
   contribution: RegisteredControlsRendererContribution;
   readOnly: boolean;
@@ -336,6 +339,7 @@ const ControlsContent = (props: ControlsContentProps) => {
         )}
       />
     );
+  if (props.hasCredentials) return null;
   return (
     <Box p="md">
       <Text textStyle="label/M/medium" color="fg">

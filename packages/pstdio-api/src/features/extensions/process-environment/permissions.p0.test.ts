@@ -31,12 +31,13 @@ const setup = () => {
   sources.set("project-1", source("hash-1"));
   const path = join(root, "state", "extension-process-environment.json");
   const stored = new Map<string, string>();
-  const create = (remove = (name: string) => stored.delete(name)) =>
+  const create = (remove = (name: string) => stored.delete(name), refuse?: string) =>
     createProcessEnvironmentPermissions({
       path,
       secrets: {
         get: async (name) => stored.get(name) ?? null,
         set: async (name, value) => {
+          if (value === refuse) throw new Error("locked");
           stored.set(name, value);
         },
         delete: async (name) => remove(name),
@@ -107,6 +108,48 @@ describe("saved environment credentials", () => {
     await expect(permissions.authorize(project, source("hash-1"), ["GH_TOKEN"])).rejects.toThrow("not granted");
     expect((await create().read(project, id)).storedNames).toEqual([]);
     expect(stored.size).toBe(0);
+  });
+
+  test("credential files fail closed in a names-only host and rollback retries on startup", async () => {
+    const { path, create, stored } = setup();
+    const permissions = create(() => {
+      throw new Error("locked");
+    }, "second");
+    const { sourceIdentity } = await permissions.read("project-1", "acme.agent");
+    const credentials = { GH_TOKEN: "first", ANTHROPIC_API_KEY: "second" };
+    await expect(
+      permissions.grant("project-1", "acme.agent", {
+        names: Object.keys(credentials),
+        sourceIdentity,
+        credentials,
+      }),
+    ).rejects.toThrow();
+    expect(stored.size).toBe(1);
+    expect(JSON.parse(readFileSync(path, "utf8")).version).toBe(2);
+    expect((await create().read("project-1", "acme.agent")).granted).toEqual([]);
+    expect(stored.size).toBe(0);
+  });
+
+  test("adding a credential leaves existing children and unrelated permissions intact", async () => {
+    const { path, permissions, source } = setup();
+    const { sourceIdentity } = await permissions.read("project-1", "acme.agent");
+    const grant = (name: string, credentials?: Record<string, string>) =>
+      permissions.grant("project-1", "acme.agent", { names: [name], sourceIdentity, credentials });
+    await grant("GH_TOKEN");
+    expect(JSON.parse(readFileSync(path, "utf8")).version).toBe(1);
+    const lease = await permissions.authorize("project-1", source("hash-1"), ["GH_TOKEN"]);
+    let stopped = false;
+    startLease(lease, async () => {
+      stopped = true;
+    });
+    await grant("ANTHROPIC_API_KEY", { ANTHROPIC_API_KEY: "new" });
+    expect(stopped).toBe(false);
+    expect(JSON.parse(readFileSync(path, "utf8")).version).toBe(2);
+    await expect(grant("GH_TOKEN", {})).rejects.toThrow();
+    expect((await permissions.read("project-1", "acme.agent")).storedNames).toEqual(["ANTHROPIC_API_KEY"]);
+    await grant("GH_TOKEN", { GH_TOKEN: "rotated" });
+    expect(stopped).toBe(true);
+    lease.release();
   });
 
   test("lost credential store entries fail closed with the unavailable code", async () => {

@@ -21,27 +21,6 @@ const account = (path: string, grant: ProcessEnvironmentGrant, name: string, ref
     .digest("hex");
 
 export const environmentCredentials = (path: string, store: CredentialStore) => {
-  const stage = async (
-    next: ProcessEnvironmentGrant,
-    sameSource: boolean,
-    values: Record<string, string>,
-    created: Record<string, string>,
-    expired: Record<string, string>,
-  ) => {
-    const refs: Record<string, string> = Object.create(null);
-    for (const name of next.names) {
-      if (Object.hasOwn(values, name)) {
-        const ref = crypto.randomUUID();
-        await store.set(account(path, next, name, ref), values[name]!);
-        created[name] = ref;
-        refs[name] = ref;
-      } else if (sameSource && Object.hasOwn(expired, name)) {
-        refs[name] = expired[name]!;
-        delete expired[name];
-      }
-    }
-    if (Object.keys(refs).length) next.secretRefs = refs;
-  };
   const accounts = (grant: ProcessEnvironmentGrant, refs: Record<string, string>) =>
     Object.entries(refs).map(([name, ref]) => account(path, grant, name, ref));
   const remove = async (keys: string[]) => {
@@ -61,23 +40,34 @@ export const environmentCredentials = (path: string, store: CredentialStore) => 
       }
       return Object.fromEntries(entries);
     },
-    async save(
+    plan(
       previous: ProcessEnvironmentGrant | undefined,
       next: ProcessEnvironmentGrant | undefined,
       values: Record<string, string>,
-      commit: (retired: string[]) => Promise<void>,
     ) {
       const expired = { ...previous?.secretRefs };
-      const created: Record<string, string> = Object.create(null);
-      try {
-        if (next) {
-          await stage(next, previous?.sourceIdentity === next.sourceIdentity, values, created, expired);
+      const refs: Record<string, string> = Object.create(null);
+      const writes = new Map<string, string>();
+      if (next) {
+        for (const name of next.names) {
+          if (Object.hasOwn(values, name)) {
+            const ref = crypto.randomUUID();
+            refs[name] = ref;
+            writes.set(account(path, next, name, ref), values[name]!);
+          } else if (previous?.sourceIdentity === next.sourceIdentity && Object.hasOwn(expired, name)) {
+            refs[name] = expired[name]!;
+            delete expired[name];
+          }
         }
-        await commit(previous ? accounts(previous, expired) : []);
-      } catch (error) {
-        if (next) await remove(accounts(next, created));
-        throw error;
+        if (Object.keys(refs).length) next.secretRefs = refs;
       }
+      return {
+        created: [...writes.keys()],
+        retired: previous ? accounts(previous, expired) : [],
+        async stage() {
+          for (const [key, value] of writes) await store.set(key, value);
+        },
+      };
     },
   };
 };

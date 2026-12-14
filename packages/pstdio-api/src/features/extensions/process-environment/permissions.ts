@@ -102,7 +102,7 @@ const grantStorage = (path: string, credentials: ReturnType<typeof environmentCr
     map: Map<string, ProcessEnvironmentGrant>,
     key: string,
     next: ProcessEnvironmentGrant | undefined,
-    retired: string[],
+    plan: ReturnType<typeof credentials.plan>,
     validate?: () => Promise<unknown>,
   ) => {
     const update = (target: Map<string, ProcessEnvironmentGrant>) =>
@@ -111,8 +111,19 @@ const grantStorage = (path: string, credentials: ReturnType<typeof environmentCr
       await validate?.();
       const saved = new Map(map);
       update(saved);
-      const expired = [...pendingDeletes, ...retired];
-      await writeGrantFile(path, saved.values(), expired);
+      // Journal new opaque accounts before writing any values. A crash or
+      // rollback can then clean up every partial write without granting access.
+      const rollback = [...pendingDeletes, ...plan.created];
+      if (plan.created.length) await writeGrantFile(path, map.values(), rollback);
+      const expired = [...pendingDeletes, ...plan.retired];
+      try {
+        await plan.stage();
+        if (plan.created.length) await validate?.();
+        await writeGrantFile(path, saved.values(), expired);
+      } catch (error) {
+        if (plan.created.length) await cleanup(map, rollback);
+        throw error;
+      }
       update(map);
       await cleanup(map, expired);
     });
@@ -185,7 +196,7 @@ export const createProcessEnvironmentPermissions = (input: {
     }
     const retire =
       previous !== undefined &&
-      (Object.keys(values).length > 0 ||
+      (previous.names.some((name) => Object.hasOwn(values, name)) ||
         previous.sourceIdentity !== next?.sourceIdentity ||
         previous.names.some((name) => !next.names.includes(name)));
     retiring.add(key);
@@ -200,7 +211,7 @@ export const createProcessEnvironmentPermissions = (input: {
         const failures = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
         if (failures.length) throw new AggregateError(failures, "Could not stop the extension's granted processes.");
       }
-      await credentials.save(previous, next, values, (retired) => persist(map, key, next, retired, validate));
+      await persist(map, key, next, credentials.plan(previous, next, values), validate);
     } finally {
       retiring.delete(key);
     }
@@ -232,7 +243,8 @@ export const createProcessEnvironmentPermissions = (input: {
 
     async grant(projectId: string, extensionId: string, request: GrantExtensionProcessEnvironmentInput) {
       const names = [...new Set(request.names)];
-      if (Object.keys(request.credentials ?? {}).some((name) => !names.includes(name)))
+      const supplied = Object.keys(request.credentials ?? {});
+      if ((request.credentials && !supplied.length) || supplied.some((name) => !names.includes(name)))
         throw new ProcessEnvironmentPermissionError(
           "process_environment_not_requested",
           "Only selected names can have saved credentials.",

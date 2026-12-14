@@ -1,4 +1,4 @@
-import { Input, Stack, Text } from "@chakra-ui/react";
+import { Button, Input, Stack, Text } from "@chakra-ui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +10,11 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
   const { t } = useTranslation("projects");
   const client = useQueryClient();
   const key = ["extension-process-environment", projectId, extensionId];
-  const { data: permission } = useQuery({
+  const {
+    data: permission,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: key,
     queryFn: () => getApiClient().extensions.processEnvironment.get(projectId, extensionId),
   });
@@ -19,6 +23,17 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
   useLayoutEffect(() => {
     if (identity) return () => onDraft(undefined);
   }, [onDraft, identity]);
+  if (isError && !permission)
+    return (
+      <Stack gap="xs" align="start">
+        <Text role="alert" textStyle="paragraph/XS/regular">
+          {t("projectSettings.extensionsPanel.environmentAccess.loadError")}
+        </Text>
+        <Button size="xs" onClick={() => void refetch()}>
+          {t("opening.retry")}
+        </Button>
+      </Stack>
+    );
   if (!permission?.storedNames || !permission.requested.length) return null;
 
   const names = permission.requested.filter((name) => Object.hasOwn(props.labels, name));

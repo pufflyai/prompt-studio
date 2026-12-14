@@ -12,7 +12,7 @@ const grantSchema = z.object({
   secretRefs: z.record(z.string(), z.uuid()).optional(),
 });
 const fileSchema = z.object({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   grants: z.array(grantSchema),
   pendingDeletes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).optional(),
 });
@@ -53,11 +53,15 @@ export const writeGrantFile = async (
   pendingDeletes: string[] = [],
 ) => {
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  // Older hosts must not mistake a stored credential for permission to
+  // substitute the launch environment variable of the same name.
+  const entries = [...grants];
+  const version = pendingDeletes.length || entries.some((entry) => entry.secretRefs) ? 2 : 1;
   const temporary = `${path}.${crypto.randomUUID()}.tmp`;
   try {
     await writeFile(
       temporary,
-      `${JSON.stringify({ version: 1, grants: [...grants], pendingDeletes: pendingDeletes.length ? pendingDeletes : undefined }, null, 2)}\n`,
+      `${JSON.stringify({ version, grants: entries, pendingDeletes: pendingDeletes.length ? pendingDeletes : undefined }, null, 2)}\n`,
       {
         mode: 0o600,
         flag: "wx",
