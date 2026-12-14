@@ -3,6 +3,9 @@ import type { PageParams } from "@pstdio/sdk/extensions";
 import { EmptyState, ScrollArea } from "@pstdio/ui";
 import { type DashboardDataSource, type DashboardDefinition, DashboardRenderer } from "@pstdio/ui/dashboard-renderer";
 import { type ReactNode, useEffect, useState } from "react";
+import type { Snapshot, WindowRange } from "./relay/model";
+import { RelayMonitoringOverview } from "./relay/overview";
+import { poll } from "./relay/poll";
 import { ActivityChart, CostChart } from "./workspace-monitoring-chart";
 import type {
   DeploymentCounts,
@@ -10,6 +13,7 @@ import type {
   MonitoringSummary,
   NodeMonitoring,
 } from "./workspace-monitoring-client";
+import { monitoringRange } from "./workspace-monitoring-range";
 import {
   MonitoringAction,
   MonitoringError,
@@ -32,6 +36,7 @@ interface OverviewProps {
   summary?: MonitoringSummary;
   counts?: DeploymentCounts;
   nodes?: NodeMonitoring;
+  relay?: Snapshot | null;
   costUnavailable?: boolean;
   notice?: ReactNode;
   range: string;
@@ -43,6 +48,7 @@ export function WorkspaceMonitoringOverview({
   summary,
   counts,
   nodes,
+  relay,
   costUnavailable,
   notice,
   range,
@@ -163,20 +169,40 @@ export function WorkspaceMonitoringOverview({
               </Text>
             )}
           </Stack>
+          <RelayMonitoringOverview snapshot={relay} t={t} />
         </Stack>
       </Stack>
     </ScrollArea>
   );
 }
 
+const relayRanges = { hour: "1h", day: "24h", week: "7d" } satisfies Record<
+  ReturnType<typeof monitoringRange>,
+  WindowRange
+>;
+
 export function WorkspaceMonitoringDashboard(props: DashboardProps) {
   const { client, range, update, locale, t } = props;
   const [summary, setSummary] = useState<MonitoringSummary>();
   const [counts, setCounts] = useState<DeploymentCounts>();
   const [nodes, setNodes] = useState<NodeMonitoring>();
+  const [relay, setRelay] = useState<Snapshot | null>();
   const [error, setError] = useState<string>();
   const [dismissed, setDismissed] = useState(false);
   const [refresh, setRefresh] = useState(0);
+
+  const relayRange = relayRanges[monitoringRange(range)];
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
+  useEffect(() => {
+    const request = client.commands["relay.history"].query({ range: relayRange, section: "Overview" });
+    const polling = poll(
+      request,
+      setRelay,
+      () => setRelay(null),
+      () => {},
+    );
+    return () => polling.stop();
+  }, [client, relayRange, refresh]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
   useEffect(() => {
@@ -255,6 +281,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
         summary={summary}
         counts={counts}
         nodes={nodes}
+        relay={relay}
         costUnavailable={!!error}
         notice={
           error && !dismissed ? (
