@@ -52,7 +52,7 @@ const useCloudStatusPresentation = ({
   settingUp,
 }: ReturnType<typeof useCloudProjectStatus>) => {
   const { t } = useTranslation("projects");
-  if (error || state?.away?.state === "held")
+  if (error || state?.away?.state === "held" || state?.replaced?.total)
     return {
       label: t("cloudStatus.attention", { defaultValue: "Sync needs attention" }),
       icon: CloudAlert,
@@ -161,6 +161,9 @@ const CloudStatusDetails = ({ ctx, projectId }: { ctx: WorkbenchModuleContext; p
             </Text>
           )}
           {sync?.away?.state === "held" && <CloudReturnActions projectId={projectId} changes={sync.away} />}
+          {sync?.replaced && sync.replaced.total > 0 && (
+            <CloudReturnActions projectId={projectId} changes={sync.replaced} />
+          )}
           {(setupError || error) && <AlertMessage compact status="error" title={setupError ?? error ?? ""} />}
           {sync?.toolSetup?.state === "setting-up" && (
             <Text color="fg.muted">

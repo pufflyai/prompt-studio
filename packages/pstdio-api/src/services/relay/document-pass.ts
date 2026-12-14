@@ -80,6 +80,8 @@ export const initializeDocumentPass = async (
         assets: createRecordAssets(deps.assetTransferService, owner, workSignal),
         relay: relay(documentId),
         canWrite: input.canWrite,
+        // The local owner directory is derived from discovery. Its record edits live on the separate stream.
+        trackReadOnlyChanges: input.readOnly && name !== "records",
         quarantine: quarantine(documentId),
       });
       return { documentId, sync: traceDocumentSync(owner, name === "records" ? "directory" : "document", sync) };
@@ -90,6 +92,7 @@ export const initializeDocumentPass = async (
     documentId: recordStreamId,
     relay: relay(recordStreamId),
     canWrite: input.canWrite,
+    trackReadOnlyChanges: input.readOnly,
     store: traceRecordStreamStore(
       owner,
       deps.extensionStorageService.documents.recordStream(owner),

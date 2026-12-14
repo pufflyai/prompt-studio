@@ -89,6 +89,34 @@ const device = (relay: ReturnType<typeof relayFixture>["relay"], limits?: { byte
   };
 };
 
+test("a download-only replica distinguishes received changes from unsent local edits", async () => {
+  const { relay, writes } = relayFixture();
+  const writer = device(relay);
+  const reader = device(relay);
+  const sync = createDocumentSync({
+    owner,
+    store: reader.store,
+    space,
+    documentId,
+    relay,
+    canWrite: async () => false,
+    trackReadOnlyChanges: true,
+    quarantine: async () => {},
+  });
+  await writer.set("shared", "remote");
+  await writer.sync.synchronize();
+  await sync.synchronize();
+  expect(await reader.values()).toEqual({ shared: "remote" });
+  expect((await sync.status()).pending).toBe(false);
+  await reader.set("local", "unsent");
+  await sync.synchronize();
+  expect((await sync.status()).pending).toBe(true);
+  expect(writes).toHaveLength(1);
+  sync.close();
+  reader.sync.close();
+  writer.sync.close();
+});
+
 test("referenced blob roots upload before publication and download before local merge", async () => {
   const f = relayFixture();
   const root = await createSyncId();

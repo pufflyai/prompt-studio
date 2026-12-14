@@ -102,6 +102,14 @@ for (const legacy of [false, true])
         ),
       ).toBe(true);
       expect((await reader.deps.projectService.list()).map(({ id }) => id)).toEqual([authorProject.id]);
+      // A disabled tool can still have local saves from before the device reconnected.
+      await recovered.records.commit({
+        operationId: "offline-save",
+        edits: [{ recordId: "private-note", replace: "Unsent" }],
+      });
+      expect(await until(async () => ((await syncStatus())?.pendingItems ?? 0) > 0)).toBe(true);
+      expect((await syncStatus())?.state).toBe("waiting-to-sync");
+      expect((await records.read("private-note")).exists).toBe(false);
     } finally {
       stop.abort();
       await Promise.all([projectInfo.done, documents.done]);

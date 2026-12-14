@@ -129,6 +129,7 @@ test.each([
   "removed",
   "deleted",
   "retry",
+  "invalid config",
 ])("a recovered folder preserves the published tool choice (%s)", async (choice) => {
   const { deps } = handle;
   const { id } = await deps.projectService.create({ name: "Published choice" });
@@ -150,9 +151,26 @@ test.each([
   if (choice === "retry") await retryProjectExtensions(deps, id, true);
   const path = join(root, "folder");
   await mkdir(path);
-  await initializeProjectWorkspace(deps, id, { provider_id: "pstdio.root", params: { path } }, undefined, {
-    backgroundTools: true,
-  });
+  const config = join(path, ".pstdio/config.json");
+  if (choice === "invalid config") {
+    await mkdir(join(path, ".pstdio"));
+    await writeFile(config, "invalid");
+  }
+  const folder = await initializeProjectWorkspace(
+    deps,
+    id,
+    { provider_id: "pstdio.root", params: { path } },
+    undefined,
+    {
+      backgroundTools: true,
+    },
+  );
+  if (choice === "invalid config") {
+    expect(folder.setup_error).toContain("not a valid");
+    await rm(config);
+    const response = await handle.app.request(`/v1/projects/${id}/retry-setup`, { method: "POST" });
+    expect(response.status).toBe(200);
+  }
   await pendingProjectTools(deps, id);
   const instances = await deps.extensionService.listProjectExtensionInstances(id);
   expect(

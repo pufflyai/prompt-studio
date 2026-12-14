@@ -38,6 +38,13 @@ const acknowledgeDocument = (input: Pick<DocumentSyncInput, "store" | "owner">, 
     missingUpdate(document, remote) ? undefined : revision,
   );
 
+const pendingChanges = (input: DocumentSyncInput, remote: Y.Doc, acknowledgedRevision: number) => {
+  const { store, owner } = input;
+  return store.revision
+    ? store.revision(owner).then((revision) => revision !== acknowledgedRevision)
+    : store.transaction(owner, async ({ document }) => !!missingUpdate(document, remote));
+};
+
 export const createDocumentSync = (input: DocumentSyncInput) => {
   const { owner, store, space, documentId, relay } = input;
   const limits = input.limits ?? latestStateLimits;
@@ -237,6 +244,7 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
     if (!writable) {
       await read();
       (await mergeLocal())?.destroy();
+      if (input.trackReadOnlyChanges) await acknowledge();
       downloaded = !incomplete;
       return;
     }
@@ -264,10 +272,8 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
     // transaction after synchronization must immediately stop reporting synced.
     status: async () => {
       const pending =
-        writable &&
-        (store.revision
-          ? (await store.revision(owner)) !== acknowledgedRevision
-          : await store.transaction(owner, async ({ document }) => !!missingUpdate(document, remote)));
+        (writable || input.trackReadOnlyChanges === true) &&
+        (await pendingChanges(input, remote, acknowledgedRevision));
       return { downloaded, pending, needsAttention: incomplete };
     },
     close: () => remote.destroy(),

@@ -11,9 +11,10 @@ export const CloudReturnActions = ({
   changes,
 }: {
   projectId: string;
-  changes: NonNullable<ProjectSyncStatus["away"]>;
+  changes: NonNullable<ProjectSyncStatus["away" | "replaced"]>;
 }) => {
   const { t } = useTranslation("projects");
+  const replaced = !("state" in changes);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const action = useMutation({
     mutationFn: (selected: ProjectReturnAction) => getApiClient().account.resolveReturnedChanges(projectId, selected),
@@ -21,10 +22,15 @@ export const CloudReturnActions = ({
   return (
     <Stack gap="sm" role="group" aria-label={t("cloudReturn.title", { defaultValue: "Review offline changes" })}>
       <Text>
-        {t("cloudReturn.summary", {
-          defaultValue: "Review {{total}} offline changes before syncing.",
-          total: changes.total,
-        })}
+        {replaced
+          ? t("cloudReturn.replaced", {
+              defaultValue: "Cloud kept newer edits instead of {{total}} offline changes from this device.",
+              total: changes.total,
+            })
+          : t("cloudReturn.summary", {
+              defaultValue: "Review {{total}} offline changes before syncing.",
+              total: changes.total,
+            })}
       </Text>
       {changes.records.length > 0 && (
         <Stack as="ul" gap="xs" maxH="8rem" overflowY="auto" ps="md">
@@ -36,7 +42,12 @@ export const CloudReturnActions = ({
         </Stack>
       )}
       {action.error && <AlertMessage compact status="error" title={action.error.message} />}
-      {confirmDiscard ? (
+      {replaced && (
+        <Button size="sm" variant="outline" loading={action.isPending} onClick={() => action.mutate("dismiss")}>
+          {t("cloudReturn.dismiss", { defaultValue: "Dismiss" })}
+        </Button>
+      )}
+      {!replaced && confirmDiscard && (
         <Stack gap="xs">
           <Text>
             {t("cloudReturn.confirm", {
@@ -52,7 +63,8 @@ export const CloudReturnActions = ({
             </Button>
           </HStack>
         </Stack>
-      ) : (
+      )}
+      {!replaced && !confirmDiscard && (
         <HStack flexWrap="wrap">
           <Button size="sm" loading={action.isPending} onClick={() => action.mutate("apply")}>
             {t("cloudReturn.apply", { defaultValue: "Sync offline changes" })}

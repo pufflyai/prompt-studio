@@ -209,18 +209,20 @@ const initializeLocalProjectWorkspace = async (
   if (options.backgroundTools && pendingProjectTools(deps, projectId)) return workspace;
   await deps.workspaceService.setInitializing(workspace.id, true);
   try {
+    if (options.backgroundTools) {
+      const pending =
+        workspace.provider_params_json.toolSetupPending ??
+        (workspace.provider_params_json.backgroundTools ? "retry" : true);
+      await deps.workspaceService.updateProviderProjection(workspace.id, {
+        provider_params_json: { ...workspace.provider_params_json, backgroundTools: true, toolSetupPending: pending },
+      });
+    }
     await traceSetupPhase("project.config", { project_id: projectId, workspace_id: workspace.id }, () =>
       ensureWorkspaceConfig(rootPath, rootPath, workspace.id, projectId, deps, { restored: options.restored }),
     );
     if (!options.backgroundTools)
       return await configureProjectTools(deps, projectId, workspace, rootPath, setupExtensions, options);
 
-    const pending =
-      workspace.provider_params_json.toolSetupPending ??
-      (workspace.provider_params_json.backgroundTools ? "retry" : true);
-    await deps.workspaceService.updateProviderProjection(workspace.id, {
-      provider_params_json: { ...workspace.provider_params_json, backgroundTools: true, toolSetupPending: pending },
-    });
     const ready = (await deps.workspaceService.setSetupError(workspace.id, null)) ?? workspace;
     startProjectTools(deps, projectId, ready, setupExtensions, options);
     return ready;

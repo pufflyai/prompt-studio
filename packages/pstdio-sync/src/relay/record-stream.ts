@@ -370,6 +370,10 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
       }
       downloaded = !incomplete;
     },
-    status: async () => ({ downloaded, pending: writable && (await store.pending()), needsAttention: incomplete }),
+    status: async () => ({
+      downloaded,
+      pending: (writable || input.trackReadOnlyChanges === true) && (await store.pending()),
+      needsAttention: incomplete,
+    }),
   };
 };
