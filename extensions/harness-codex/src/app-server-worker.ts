@@ -81,10 +81,10 @@ export const createCodexWorker = (
   };
   rpc.retain(owner);
   const thread = createCodexThread(rpc, identity, owner);
-  const load = (run: StartSpawnInput & Partial<ResumeSpawnInput>) => {
+  const load = (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation = false) => {
     if (closed) throw new Error("Codex owner disposed.");
     const signal = run.signal ? AbortSignal.any([run.signal, disposal.signal]) : disposal.signal;
-    return thread.load({ ...run, signal }).then((id) => {
+    return thread.load({ ...run, signal }, rotateInvocation).then((id) => {
       commandStateChanged?.();
       return id;
     });
@@ -154,7 +154,7 @@ export const createCodexWorker = (
     runInput.signal?.addEventListener("abort", abort, { once: true });
     try {
       runInput.signal?.throwIfAborted();
-      const id = await load(runInput);
+      const id = await load(runInput, !command);
       await prepareNativeRun(rpc, operation, id, runInput, command);
       runInput.signal?.throwIfAborted();
       if (closed) throw new Error("Codex owner disposed.");
