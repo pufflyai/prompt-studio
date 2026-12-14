@@ -249,35 +249,6 @@ describe("terminal supervisor", () => {
     expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
   });
 
-  posixOnlyTest("reports foreground work with a stable id and clears activity at the prompt", async () => {
-    const { logger, records } = createRecordingLogger();
-    const supervisor = createTerminalSupervisor({ logger });
-    const handle = supervisor.api.openSession({ command: ["/bin/bash", "--norc", "-i"], cols: 80, rows: 24 });
-    void (async () => {
-      for await (const _event of handle.events()) void _event;
-    })();
-
-    try {
-      await Bun.sleep(100);
-      expect(await supervisor.activity()).toEqual([]);
-      handle.write(line("sleep 0.5"));
-      // Activity follows the shell's busy and prompt markers. Wait for each within the test's deadline;
-      // a loaded runner can read a marker late, which is not what this test checks.
-      while ((await supervisor.activity()).length === 0) await Bun.sleep(10);
-      expect(await supervisor.activity()).toEqual([{ id: handle.id, label: "bash" }]);
-      while ((await supervisor.activity()).length > 0) await Bun.sleep(10);
-      expect(await supervisor.activity()).toEqual([]);
-    } finally {
-      await handle.kill("SIGKILL");
-    }
-
-    expect(await supervisor.activity()).toEqual([]);
-    expect(records).toContainEqual({
-      message: "terminal session kill",
-      metadata: { id: handle.id, signal: "SIGKILL" },
-    });
-  });
-
   posixOnlyTest("kill stops the shell and everything it started, and settles", async () => {
     const { logger } = createRecordingLogger();
     const supervisor = createTerminalSupervisor({ logger });

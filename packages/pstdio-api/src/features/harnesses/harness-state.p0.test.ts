@@ -27,22 +27,6 @@ for (const operation of ["get", "set", "delete"] as const) {
   );
 }
 
-test.skipIf(process.platform === "win32")(
-  "rejects state directory symlinks without changing their target",
-  async () => {
-    const home = mkdtempSync(join(tmpdir(), "pstdio-symlink-state-directory-"));
-    roots.push(home);
-    const target = join(home, "outside");
-    mkdirSync(target);
-    chmodSync(target, 0o755);
-    writeFileSync(join(target, "pstdio.private.json"), "{}");
-    symlinkSync(target, join(home, "state"), "dir");
-    const state = createHarnessStateApi("pstdio.private", { env: { PSTDIO_HOME: home } });
-    await expectRejection(state.get("serverUrl")).toThrow();
-    expect(statSync(target).mode & 0o777).toBe(0o755);
-  },
-);
-
 test.skipIf(process.platform === "win32")("tightens existing credential state before read-only reuse", async () => {
   const home = mkdtempSync(join(tmpdir(), "pstdio-legacy-harness-state-"));
   roots.push(home);

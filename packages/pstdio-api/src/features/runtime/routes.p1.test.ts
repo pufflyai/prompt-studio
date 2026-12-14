@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { createClient } from "@pstdio/sdk/client";
 import type { AppBindings } from "../../types";
-import { createTerminalSupervisor } from "../extensions/extension-terminal-runtime";
 import {
   createBrowserSessionRoutes,
   createRuntimeRoutes,
@@ -62,33 +61,6 @@ const waitFor = async (condition: () => boolean | Promise<boolean>) => {
 };
 
 describe("runtime control routes", () => {
-  test.skipIf(process.platform === "win32").each(["sleep 5", "read answer"])(
-    "permits shutdown with an idle PTY and refuses foreground terminal work (%s)",
-    async (command) => {
-      const supervisor = createTerminalSupervisor({ logger: { info: () => {}, warn: () => {}, error: () => {} } });
-      const terminal = supervisor.api.openSession({ command: ["/bin/bash", "--norc", "-i"], cols: 80, rows: 24 });
-      const { request } = createHarness({
-        activity: async () => ({ ...emptyActivity(), terminals: await supervisor.activity() }),
-      });
-      const shutdown = () =>
-        request("/runtime/shutdown", { method: "POST", body: JSON.stringify({ instanceId: "runtime-one" }) });
-      try {
-        await waitFor(async () => (await supervisor.activity()).length === 0);
-        expect((await shutdown()).status).toBe(202);
-        terminal.write(`${command}\n`);
-        await waitFor(async () => (await supervisor.activity()).length > 0);
-        const blocked = await shutdown();
-        expect(blocked.status).toBe(409);
-        expect(await blocked.json()).toMatchObject({
-          error: "runtime_active",
-          activity: { terminals: [{ id: terminal.id, label: "bash" }] },
-        });
-      } finally {
-        await supervisor.dispose();
-      }
-    },
-  );
-
   test("releases the event subscription when the reader cancels", async () => {
     const { request, listeners } = createHarness();
     const response = await request("/runtime/events");

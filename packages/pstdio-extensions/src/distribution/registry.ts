@@ -62,7 +62,7 @@ export const chooseCompatibleRelease = (releases: RegistryRelease[], hostApi: st
     )
     .sort((a, b) => Bun.semver.order(b.version, a.version))[0] ?? null;
 
-export const createRegistryClient = (registry: string) => {
+export const createRegistryClient = (registry: string, requestTimeoutMs = 10_000) => {
   const base = registry.replace(/\/$/, "");
   const url = new URL(base);
   if (
@@ -76,7 +76,7 @@ export const createRegistryClient = (registry: string) => {
     const embedded = embeddedRegistryResponse(base, path);
     if (embedded) return embedded;
     let response: Response;
-    const deadline = AbortSignal.timeout(10_000);
+    const deadline = AbortSignal.timeout(requestTimeoutMs);
     try {
       response = await fetch(`${base}${path}`, { signal: signal ? AbortSignal.any([signal, deadline]) : deadline });
     } catch (error) {
