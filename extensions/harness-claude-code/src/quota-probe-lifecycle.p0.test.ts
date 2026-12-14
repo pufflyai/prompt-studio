@@ -6,6 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readClaudeUsage } from "./quota-probe";
 
+// The Windows fixture includes launcher startup and quota I/O before the production cleanup timeout starts.
+const fixtureTimeoutMs = process.platform === "win32" ? 7_000 : 1_500;
+
 for (const behavior of ["graceful", "stubborn", ...(process.platform === "win32" ? [] : ["leader-first"])]) {
   test(`quota inspection cleans up a ${behavior} native child behind a launcher`, async () => {
     const directory = await mkdtemp(join(tmpdir(), "claude-quota-tree-"));
@@ -24,7 +27,7 @@ for (const behavior of ["graceful", "stubborn", ...(process.platform === "win32"
       const result = await Promise.race([
         readClaudeUsage(undefined, command),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error("Quota cleanup did not finish.")), 1500);
+          timer = setTimeout(() => reject(new Error("Quota fixture did not finish.")), fixtureTimeoutMs);
         }),
       ]);
       if (behavior === "leader-first") {
