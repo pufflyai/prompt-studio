@@ -8,7 +8,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { authoringDraftFailed } from "./src/authoring-draft-hook";
 import { commands } from "./src/commands";
-import { openCommand, page, view } from "./src/navigation";
+import { header, openCommand, page, revisitPage, tabs, view } from "./src/navigation";
 import { decisionViewer, resourceContributions } from "./src/resources";
 
 export default defineExtension({
@@ -37,9 +37,9 @@ export default defineExtension({
   commandPaletteResources: resourceContributions
     .filter((item) => item.kind.id !== "requirement")
     .map((item) => item.search),
-  views: [view],
+  views: [view, header, ...tabs],
   placements: [decisionViewer],
-  pages: [page, ...resourceContributions.map((item) => item.page)],
+  pages: [page, revisitPage, ...resourceContributions.map((item) => item.page)],
   navigationItems: [
     defineNavigationItem({
       id: "book",

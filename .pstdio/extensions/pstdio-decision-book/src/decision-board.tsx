@@ -7,34 +7,38 @@ import { type DecisionActions, DecisionCard } from "./decision-card";
 import { DecisionFeed, useFeed } from "./decision-feed";
 import { cardKey, decisionId, decisionKind, newest } from "./decision-list";
 import { DecisionShell } from "./decision-shell";
-import { type Change, type Decision, type DecisionView, type Proposal, queue, tabProposal, views } from "./decisions";
-import { IdeaActions } from "./idea-actions";
+import { type Change, type Decision, type DecisionView, type Proposal, queue, views } from "./decisions";
 
 interface BoardProps extends DecisionActions {
   items: Decision[];
   demo?: boolean;
+  revisit?: boolean;
   view?: DecisionView;
   record?: Decision;
   navigate?: (view: DecisionView, row?: Decision, reviewAmendment?: boolean) => void;
   initialAudit?: Audit[];
   capture: (idea: string, proposal?: Proposal, audit?: Verdict, description?: string) => Promise<Decision>;
 }
-function showExample({ items, rules }: BoardProps) {
-  return (
-    !items.some((row) => row.history.some((event) => event.proposal?.canvas === tabProposal.canvas)) &&
-    rules.some((r) => r.ref === tabProposal.ref && r.statement.includes(tabProposal.conflict))
-  );
-}
 function useNavigation(props: BoardProps) {
   const [localView, setView] = useState<DecisionView>("Ideas");
   const view = props.view ?? localView;
   const feed = useFeed(view);
-  const [draft, write] = useState({ title: "", details: "" });
   const [result, notify] = useState<{ title: string; id: string; discarded?: boolean }>();
   const generation = useRef(0);
   const [ticket, setTicket] = useState<Audit>();
   const [focus, setFocus] = useState("");
-  const [deck, updateDeck] = useState<string[]>();
+  const round = () => {
+    const rows = queue(props.items, "Decisions");
+    const local = rows
+      .filter((row) => !row.canonical)
+      .sort(newest)
+      .reverse();
+    const accepted = rows
+      .filter((row) => row.canonical?.status === "accepted")
+      .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+    return [...local, ...accepted].map((row) => row.id);
+  };
+  const [deck, updateDeck] = useState<string[] | undefined>(() => (props.revisit ? round() : undefined));
   const pick = (source?: Audit) => {
     generation.current++;
     setTicket(source);
@@ -52,13 +56,10 @@ function useNavigation(props: BoardProps) {
     generation.current++;
     updateDeck(ids);
   };
-  const approved = queue(props.items, "Decisions")
-    .filter((row) => !row.canonical)
-    .sort(newest)
-    .reverse();
-  const remaining = deck?.flatMap((id) => approved.filter((row) => row.id === id));
+  const available = new Map(deck ? queue(props.items, "Decisions").map((row) => [row.id, row]) : []);
+  const remaining = deck?.filter((id) => available.has(id));
   const rows = queue(props.items, view, true);
-  const item = remaining ? remaining[0] : (props.record ?? rows.find((row) => row.id === focus));
+  const item = remaining ? available.get(remaining[0]) : (props.record ?? rows.find((row) => row.id === focus));
   const open = (name: string, id = "") => {
     notify(undefined);
     generation.current++;
@@ -71,10 +72,10 @@ function useNavigation(props: BoardProps) {
       );
     setView(target);
     setFocus(id);
-    updateDeck(undefined);
+    if (!props.revisit) updateDeck(undefined);
   };
-  const revisit = () => setDeck(approved.map((row) => row.id));
-  const next = () => setDeck(remaining?.slice(1).map((row) => row.id));
+  const revisit = () => setDeck(round());
+  const next = () => setDeck(remaining?.slice(1));
   const crumbs: BreadcrumbItem[] = [];
   if (remaining) crumbs.push({ title: "Revisit", onClick: revisit });
   if (item) crumbs.push({ title: view === "Ideas" && !remaining ? decisionId(item, true) : decisionId(item) });
@@ -115,18 +116,6 @@ function useNavigation(props: BoardProps) {
       return;
     }
   };
-  const create = async (title: string, details?: string, proposal?: Proposal) => {
-    try {
-      const start = generation.current;
-      const entry = await props.capture(title, proposal, undefined, details);
-      if (!proposal) write((current) => (current === draft ? { title: "", details: "" } : current));
-      if (start !== generation.current) return;
-      if (props.navigate) props.navigate("Ideas", entry);
-      else open("Ideas", entry.id);
-    } catch {
-      return;
-    }
-  };
   return {
     result,
     feed,
@@ -134,8 +123,6 @@ function useNavigation(props: BoardProps) {
     generation,
     ticket,
     pick,
-    draft,
-    write,
     view,
     open,
     select,
@@ -144,10 +131,8 @@ function useNavigation(props: BoardProps) {
     item,
     crumbs,
     revisit,
-    create,
     move,
     rows,
-    approved,
   };
 }
 function pending(batch: Audit[], items: Decision[]) {
@@ -161,7 +146,7 @@ export function DecisionBoard(props: BoardProps) {
   const tickets = pending(props.initialAudit ?? [], props.items);
 
   const nav = useNavigation(props);
-  const { view, open, select, remaining, next, item, crumbs, revisit, create, move, rows, approved } = nav;
+  const { view, open, select, remaining, next, item, crumbs, move, rows } = nav;
   const { busy, capture } = props;
   const { feed } = nav;
   return (
@@ -196,8 +181,8 @@ export function DecisionBoard(props: BoardProps) {
       {remaining && !item && (
         <Stack align="center">
           <EmptyState size="sm" title="End of this round" />
-          <Button size="sm" onClick={() => open("Ideas")}>
-            Back to Ideas
+          <Button size="sm" onClick={nav.revisit}>
+            Start again
           </Button>
         </Stack>
       )}
@@ -207,37 +192,18 @@ export function DecisionBoard(props: BoardProps) {
           {...props}
           item={item}
           ideaId={view === "Ideas" && !remaining ? true : undefined}
-          cancel={() => open(view)}
           change={move}
           skip={remaining ? next : undefined}
           review={(row) => open(decisionKind(row) === "idea" ? "Ideas" : "Decisions", row.id)}
-          switchTo={(p) => create(p.question, undefined, p)}
         />
       )}
       {!item && !remaining && !nav.ticket && (
         <DecisionFeed
           key={view}
           feed={feed}
-          amendments={props.amendments}
-          onAmendment={props.onAmendment}
           tickets={view === "Ideas" ? tickets : []}
           pick={nav.pick}
-          actions={
-            view === "Ideas" && (
-              <IdeaActions
-                busy={busy}
-                draft={nav.draft}
-                write={nav.write}
-                submit={create}
-                hasDecisions={!!approved.length}
-                revisit={revisit}
-                example={showExample(props) ? () => create(tabProposal.question, undefined, tabProposal) : undefined}
-              />
-            )
-          }
-          onRule={props.onRule}
           rows={rows}
-          rules={props.rules}
           view={view}
           select={select}
         />

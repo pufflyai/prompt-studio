@@ -21,27 +21,11 @@ export function DecisionGroups({ rows, mode, reveal, render, tickets }: Props) {
     if (item.id === "Core") item.statusIcon = Layers;
     if (item.id === "Extensions") item.statusIcon = Boxes;
   }
-  const closed = Object.fromEntries(
-    [...rows.map((row) => row.id), ...tickets.map((ticket) => ticket.id)].map((id) => [id, false]),
-  );
   return (
-    <Stack
-      flex="1"
-      minH="0"
-      gap="0"
-      css={{
-        // Only preview children wrap. The renderer measures the resulting row height.
-        '& [id^="decision-preview-"]': {
-          height: "auto",
-          py: "sm",
-          color: "fg.muted",
-          "& p": { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-        },
-      }}
-    >
+    <Stack flex="1" minH="0" gap="0">
       <KanbanRendererList
         items={items}
-        expandedGroups={{ ...closed, ...expanded, ...changes }}
+        expandedGroups={{ ...expanded, ...changes }}
         onExpandedGroupChange={(id, value) => set((prev) => ({ ...prev, [id]: value }))}
       />
     </Stack>

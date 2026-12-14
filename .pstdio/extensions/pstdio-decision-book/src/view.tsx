@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { makeClient } from "./client";
 
 function View(props: {
+  tab?: BookTab;
   BookApp: typeof import("./app").BookApp;
   context: ExtensionViewRenderContext<WebviewHostProps>;
 }) {
@@ -15,18 +16,22 @@ function View(props: {
   return (
     <ChakraProvider value={psTheme}>
       <ThemePreferenceProvider initialPreference={hostProps.themePreference}>
-        <BookApp client={client} hostProps={hostProps} />
+        <BookApp client={client} hostProps={hostProps} tab={props.tab} />
       </ThemePreferenceProvider>
     </ChakraProvider>
   );
 }
-export default defineExtensionView({
-  async render(context) {
-    // The rich text editor registers languages while its module loads.
-    await installPrismGlobal();
-    const { BookApp } = await import("./app");
-    const root = createRoot(context.mount);
-    root.render(<View BookApp={BookApp} context={context} />);
-    return () => root.unmount();
-  },
-});
+export type BookTab = "Decisions" | "Ideas" | "Conflicts" | "Pending changes";
+export const bookView = (tab?: BookTab) =>
+  defineExtensionView({
+    async render(context) {
+      // The rich text editor registers languages while its module loads.
+      await installPrismGlobal();
+      const { BookApp } = await import("./app");
+      const root = createRoot(context.mount);
+      root.render(<View tab={tab} BookApp={BookApp} context={context} />);
+      return () => root.unmount();
+    },
+  });
+
+export default bookView();

@@ -3,11 +3,14 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
+import { saveAmendment } from "./amendments";
 import { decisionCommands as commands } from "./decision-commands";
+import { hasAmendment } from "./decision-list";
 import { tabProposal } from "./decisions";
 import { BOOK_PATH, serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
 import { readBook } from "./read";
+import { requestChanges } from "./request-changes";
 
 test("visual review binds the workspace, preview and decision version without editing the rule", async () => {
   const root = await mkdtemp(join(tmpdir(), "decision-book-"));
@@ -103,10 +106,54 @@ test("visual review binds the workspace, preview and decision version without ed
     expect(after.decisions[0].history).toHaveLength(2);
     expect(after.rules).toEqual(book.rules);
     expect(after.amendments).toHaveLength(1);
+    expect(hasAmendment(saved, after.amendments)).toBe(true);
+    expect(hasAmendment(saved, [])).toBe(false);
     expect(after.amendments[0].operations).toEqual([
       { type: "AMEND", before: book.rules[0], after: { ...book.rules[0], statement: proposal.choice } },
     ]);
     expect(after.amendments[0].appliedRevision).toBeNull();
+    for (const [index, title] of [
+      [1, "Selected title"],
+      [2, "Not selected"],
+    ] as const) {
+      const before = book.rules[index];
+      await saveAmendment(ctx, {
+        workspaceId: "local",
+        title,
+        reason: "Test",
+        operations: [{ type: "AMEND", before, after: { ...before, title } }],
+      });
+    }
+    const selected = (await readBook(ctx)).amendments
+      .filter((a) => a.title !== "Not selected")
+      .map(({ id, digest }) => ({ id, digest }));
+    const calls: unknown[] = [];
+    const requestContext = {
+      ...ctx,
+      sessions: {
+        create: async (input: unknown) => {
+          calls.push(input);
+          return { id: "session", title: "Changes" };
+        },
+      },
+      navigation: { open: (target: unknown) => calls.push(target) },
+    } as unknown as typeof ctx;
+    const request = (changes: typeof selected) => requestChanges.run(requestContext, { workspaceId: "local", changes });
+    expect(selected).toHaveLength(2);
+    await expect(requestChanges.run(requestContext, { workspaceId: "other", changes: selected })).rejects.toThrow();
+    await expect(request([])).rejects.toThrow();
+    await expect(request([{ ...selected[0], digest: "old" }])).rejects.toThrow();
+    await expect(request([selected[0], selected[0]])).rejects.toThrow();
+    expect(calls).toHaveLength(0);
+    await request(selected);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({ workspaceId: "local" });
+    const prompt = JSON.stringify(calls[0]);
+    for (const change of selected) expect(prompt).toContain(change.digest);
+    expect(prompt).toContain("Selected title");
+    expect(prompt).not.toContain("Not selected");
+    expect(calls[1]).toMatchObject({ kind: "panel", resource: { id: "session" } });
+    expect((await readBook(ctx)).rules).toEqual(book.rules);
     const discard = { ...key, version: saved.history.length, change: { type: "discard-alternative" as const } };
     await commands["decisions.change"].run(ctx, discard);
     const updated = (await readBook(ctx)).decisions[0];

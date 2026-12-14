@@ -767,10 +767,8 @@ test("retains active and queued semantic edits across account retirement without
   }
 });
 
-test.each([
-  "pstdio.decision-book",
-  "pstdio.requirement-book",
-])("disconnecting a %s form commits its latest unblurred text through the original owner", async (extensionId) => {
+test("disconnecting a Requirement Book form commits its latest unblurred text through the original owner", async () => {
+  const extensionId = "pstdio.requirement-book";
   const projectId = "project";
   const read = { commandId: `${extensionId}.command.drafts.read-editing` };
   const command = {
@@ -863,8 +861,8 @@ test.each([
 test.each([
   false,
   true,
-])("a held Decision Book save returns its own revision and preserves newer text (close while held: %s)", async (closeWhileHeld) => {
-  const extensionId = "pstdio.decision-book";
+])("a held Requirement Book save returns its own revision and preserves newer text (close while held: %s)", async (closeWhileHeld) => {
+  const extensionId = "pstdio.requirement-book";
   const projectId = "project";
   const read = { commandId: `${extensionId}.command.drafts.read-editing` };
   const command = { commandId: `${extensionId}.command.drafts.save-editing` };

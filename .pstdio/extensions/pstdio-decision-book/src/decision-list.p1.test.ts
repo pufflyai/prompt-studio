@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import {
-  alternativeDraft,
   bookGroups,
   canonicalDecisions,
   cardKey,
@@ -31,13 +30,6 @@ test("date groups use the local day of last activity and the domain is independe
   };
   expect(bookGroups([item], "Date", now)[0].label).toBe("Yesterday");
   expect(bookGroups([item], "Domain", now)[0].label).toBe("Navigation");
-});
-test("switching puts the original choice in alternatives without transferring Canvas approval", () => {
-  const result = alternativeDraft(accepted.proposal!);
-  expect(result.choice).toBe(accepted.proposal!.alternative!);
-  expect(result.alternative).toBe(accepted.proposal!.choice);
-  expect(result.canvas).toBe("");
-  expect(accepted.preview).toBe("example");
 });
 test("only approved decisions may be reaffirmed", () => {
   expect(() => advance(proposed, { type: "keep" })).toThrow();

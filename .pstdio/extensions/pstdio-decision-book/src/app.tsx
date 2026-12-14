@@ -1,17 +1,16 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import type { WebviewHostProps } from "@pstdio/sdk/extensions";
-import { AlertMessage, DeleteConfirmationModal } from "@pstdio/ui";
-import { AdaptiveTabs } from "./adaptive-tabs";
-import { AuthoringForm } from "./authoring-form";
-import { RuleEditor } from "./book-editor";
+import { AlertMessage } from "@pstdio/ui";
+import { PendingChanges } from "./book-amendment";
 import type { BookClient } from "./client";
 import { decisionKind } from "./decision-list";
 import { DecisionWorkspace } from "./decision-workspace";
-import { views } from "./decisions";
 import type { BookData } from "./read";
 import { useAuthoring } from "./use-authoring";
+import type { BookTab } from "./view";
 
 interface Props {
+  tab?: BookTab;
   client: BookClient;
   hostProps: WebviewHostProps;
 }
@@ -32,19 +31,9 @@ export function BookApp(props: Props) {
         )}
       </Stack>
     );
-  const { resource, isRecord, record, view } = resolveView(data, hostProps);
+  const { isRecord, record } = resolveView(data, hostProps);
   return (
     <Stack h="100dvh" minH="0" minW="0" gap="0" bg="bg" color="fg">
-      {!resource && data.exists && (
-        <Stack px="sm" py="0" borderBottomWidth="1px" borderColor="border.subtle">
-          <AdaptiveTabs
-            name="Decision views"
-            labels={views}
-            current={view}
-            select={(review) => state.run(() => client.page.updateParams({ review }))}
-          />
-        </Stack>
-      )}
       {isRecord && !record && <AlertMessage status="error" title="This record is unavailable in this workspace." />}
       {state.error && (
         <AlertMessage status="error" title="Could not update the book" onClose={() => state.setError("")}>
@@ -56,49 +45,21 @@ export function BookApp(props: Props) {
           <Text>No canonical book exists in this revision.</Text>
         </Stack>
       ) : null}
-      {data.exists && state.editor && (
-        <RuleEditor
-          key={state.editor.ref}
-          rule={state.editor}
-          rules={data.rules}
-          onSave={state.save}
-          onCancel={() => state.setEditor(null)}
-        />
-      )}
-      {data.exists && !state.editor && (!isRecord || record) && (
-        <DecisionWorkspace
-          client={client}
-          data={data}
-          state={state}
-          projectId={hostProps.projectId!}
-          record={record}
-          view={view}
-        />
-      )}
-      <DeleteConfirmationModal
-        open={Boolean(state.removing)}
-        onClose={() => state.setRemoving(null)}
-        headline={`Propose removing ${state.removing?.ref ?? "rule"}?`}
-        notificationText="Inspect the rule removal and incoming reference changes in Conflicts before applying them to the working branch."
-        buttonText="Propose removal"
-        onDelete={state.remove}
-      />
-      {state.form && (
-        <AuthoringForm
-          key={JSON.stringify([data.workspaceId, state.form, state.chapter])}
-          mode={state.form}
-          chapter={state.chapter}
-          data={data}
-          client={client}
-          isCurrentWorkspace={state.isCurrentWorkspace}
-          onClose={() => {
-            state.setForm(null);
-            state.refresh();
-          }}
-          onSaved={state.formSaved}
-          onDraftSaved={state.cacheDraft}
-        />
-      )}
+      {data.exists &&
+        (!isRecord || record) &&
+        (props.tab === "Pending changes" ? (
+          <PendingChanges key={data.workspaceId} data={data} state={state} client={client} />
+        ) : (
+          <DecisionWorkspace
+            client={client}
+            data={data}
+            state={state}
+            projectId={hostProps.projectId!}
+            record={record}
+            revisit={!props.tab && !hostProps.resource}
+            view={record && decisionKind(record) === "idea" ? "Ideas" : (props.tab ?? "Decisions")}
+          />
+        ))}
     </Stack>
   );
 }
@@ -109,8 +70,5 @@ function resolveView(data: BookData, hostProps: WebviewHostProps) {
   const record = isRecord
     ? data.decisions.find((row) => row.id === resource.id && (resource.type !== "idea" || !row.canonical))
     : undefined;
-  const review = String(hostProps.pageParams.review ?? "");
-  const list = views.find((name) => name === review) ?? "Decisions";
-  const view = record && decisionKind(record) === "idea" ? "Ideas" : list;
-  return { resource, isRecord, record, view };
+  return { isRecord, record };
 }

@@ -18,6 +18,7 @@ import {
 import { readBook, requireBook } from "./read";
 import { announce } from "./records";
 import { git, readRepository, resolveWorkspace, writeRepository } from "./repository";
+import { requestChanges } from "./request-changes";
 
 const createChapter = defineCommand({
   id: "chapters.create",
@@ -44,6 +45,7 @@ const createChapter = defineCommand({
 });
 
 export const commands = {
+  "amendments.request": requestChanges,
   ...decisionCommands,
   ...amendmentCommands,
   ...bookCommands,

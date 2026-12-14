@@ -1,4 +1,13 @@
 {
+  "book.book": "Registre des décisions",
+  "book.actions": "Actions du registre",
+  "book.revisit": "Revoir les décisions",
+  "book.suggest": "Proposer une idée",
+  "book.decisions": "Décisions",
+  "book.ideas": "Idées",
+  "book.conflicts": "Conflits",
+  "book.pending": "Modifications en attente",
+  "book.request": "Demander un changement",
   "book.resource.idea": "Idée",
   "book.resolve.idea": "Résoudre une idée",
   "book.search.idea": "Rechercher des idées",

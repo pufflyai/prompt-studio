@@ -11,7 +11,14 @@ export function BookAcceptance(props: { conditions: Rule["acceptance"] }) {
       </Text>
       <List.Root gap="xs" ps="md" listStyleType="disc" textStyle="paragraph/S/regular">
         {conditions.map((condition) => (
-          <List.Item key={condition.statement}>{condition.statement}</List.Item>
+          <List.Item key={condition.statement}>
+            {condition.statement}
+            {condition.tests.map((test) => (
+              <Text key={test} color="fg.muted" textStyle="paragraph/XS/regular">
+                {test}
+              </Text>
+            ))}
+          </List.Item>
         ))}
       </List.Root>
     </Stack>

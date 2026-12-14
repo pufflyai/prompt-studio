@@ -13,7 +13,7 @@ interface VersionProps {
 function RuleVersion(props: VersionProps) {
   const { label, rule, onOpen } = props;
   return (
-    <Stack gap="sm" p="md" borderWidth="1px" borderColor="border.subtle" minW="0">
+    <Stack gap="sm" p="md" borderWidth="1px" borderColor="border.subtle" minW="0" overflowWrap="anywhere">
       <Text textStyle="label/S/medium" color="fg.muted">
         {label}
       </Text>
@@ -21,17 +21,23 @@ function RuleVersion(props: VersionProps) {
         <>
           <Text textStyle="label/M/medium">{rule.title}</Text>
           <Text textStyle="paragraph/XS/regular" color="fg.muted">
-            {rule.ref}
+            {rule.ref} · Chapter {rule.chapter} · {rule.section} · L{rule.level} · {rule.status}
           </Text>
           <MarkdownPreview defaultState={rule.statement} isEditable={false} fullWidth />
           {rule.rationale && <Text>Tradeoffs · {rule.rationale}</Text>}
           {rule.alternative && <Text>Alternative · {rule.alternative}</Text>}
           <BookAcceptance conditions={rule.acceptance} />
-          <HStack flexWrap="wrap" gap="xs">
-            {[...rule.governing, ...rule.related].map((ref) => (
-              <RuleTag key={ref} reference={ref} onOpen={onOpen} />
-            ))}
-          </HStack>
+          {(["governing", "related"] as const).map(
+            (key) =>
+              rule[key].length > 0 && (
+                <HStack key={key} flexWrap="wrap" gap="xs">
+                  <Text textStyle="label/S/medium">{key === "governing" ? "Governing" : "Related"}</Text>
+                  {rule[key].map((ref) => (
+                    <RuleTag key={ref} reference={ref} onOpen={onOpen} />
+                  ))}
+                </HStack>
+              ),
+          )}
         </>
       ) : (
         <Text color="fg.muted" textStyle="paragraph/S/regular">

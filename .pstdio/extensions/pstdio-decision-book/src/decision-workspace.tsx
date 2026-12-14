@@ -1,4 +1,4 @@
-import { RuleTools } from "./book-browser";
+import { workbenchCommands } from "@pstdio/sdk/extensions";
 import type { BookClient } from "./client";
 import { DecisionBoard } from "./decision-board";
 import { decisionKind, decisionLabel } from "./decision-list";
@@ -14,11 +14,12 @@ interface Props {
   projectId: string;
   view: DecisionView;
   record?: Decision;
+  revisit: boolean;
 }
 const identify = (item: Decision) => ({ workspaceId: item.workspaceId, id: item.id, version: item.history.length });
-export function DecisionWorkspace({ data, state, client, projectId, view, record }: Props) {
+export function DecisionWorkspace({ data, state, client, projectId, view, record, revisit }: Props) {
   const { workspaceId } = data;
-  const rule = record?.canonical && data.rules.find((r) => r.ref === record.id);
+
   const chapter = state.source?.type === "chapter" ? state.chapter : undefined;
   // Show the saved result immediately, even while the updated book is still loading.
   const save = async (command: () => Promise<Decision>) => {
@@ -26,55 +27,62 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
     state.cacheDecision(saved);
     return saved;
   };
-  const openConflicts = async () =>
+  const openTab = (id: string) =>
     client.navigation.open({
-      kind: "page",
-      page: { kind: "page", id: "book" },
-      params: { review: "Conflicts" },
+      kind: "compound",
+      targets: [bookTarget, { kind: "panel", panel: { kind: "page-slot", page: bookTarget.page, id } }],
     });
   return (
     <DecisionBoard
+      revisit={revisit}
+      chat={(item, instruction) =>
+        state.run(async () => {
+          await client.navigation.open({
+            kind: "command",
+            target: {
+              command: workbenchCommands.openSessionDraft,
+              params: {
+                label: "Decision Book",
+                text: [
+                  instruction,
+                  `Decision Book · ${decisionLabel(item)}`,
+                  `Workspace ${workspaceId} · ID ${item.id}`,
+                  "Use pst pstdio.decision-book read to check the latest entry. Stage proposed rule changes for review.",
+                ].join("\n"),
+              },
+            },
+          });
+          await state.closeDialog();
+        })
+      }
       key={JSON.stringify([workspaceId, view, record?.id])}
       view={view}
       record={record}
       navigate={(next, row, reviewAmendment) =>
         state.run(async () => {
-          if (!row) return client.navigation.open({ ...bookTarget, params: { review: next } });
+          if (!row) return openTab(next.toLowerCase());
           const kind = decisionKind(row);
           const label = decisionLabel(row);
-          if (!state.source || state.source.id !== row.id)
-            return client.navigation.open(openTarget(kind, row.id, label, projectId, kind === "idea" || !!record));
+          if (!state.source || state.source.id !== row.id) {
+            await client.navigation.open(openTarget(kind, row.id, label, projectId, kind === "idea" || !!record));
+            return state.closeDialog();
+          }
           if (kind !== state.source.type) {
             const { resource, page } = resourceTarget(kind, row.id, label, projectId);
             await client.navigation.open({ kind: "viewer", operation: "replace", from: state.source, resource, page });
           }
-          if (reviewAmendment) await openConflicts();
+          if (reviewAmendment) await openTab("pending");
         })
       }
-      tools={rule && <RuleTools rule={rule} chapters={data.chapters} state={state} />}
       items={chapter ? data.decisions.filter((d) => d.canonical?.chapter === chapter) : data.decisions}
       busy={state.busy}
       rules={data.rules}
       onRule={state.open}
       amendments={data.amendments}
-      onAmendment={({ id, digest }, action) =>
-        state.run(async () => {
-          if (action === "discard") return client.commands["amendments.discard"]({ id });
-          return client.commands[`amendments.${action}`]({ id, expectedDigest: digest });
-        })
-      }
       capture={(idea, proposal, audit, description) =>
         save(() => client.commands["decisions.capture"]({ workspaceId, idea, proposal, audit, description }))
       }
-      change={async (item, change) => {
-        if (rule && change.type === "discard-alternative")
-          return state.save(
-            { ...rule, alternative: undefined },
-            "Discard the alternative and retain the current decision.",
-            rule,
-          );
-        return save(() => client.commands["decisions.change"]({ ...identify(item), change }));
-      }}
+      change={(item, change) => save(() => client.commands["decisions.change"]({ ...identify(item), change }))}
       inspect={async (item) => {
         const result = await client.commands["decisions.preview"](identify(item));
         await client.navigation.open({
@@ -90,22 +98,6 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
         });
         return result.preview;
       }}
-      suggest={(item) =>
-        state.run(async () => {
-          const p = item.proposal!;
-          const rule = data.rules.find((r) => r.ref === p.ref);
-          if (!rule || !p.conflict || rule.statement.split(p.conflict).length !== 2)
-            throw new Error("Rule changed. Check the original clause before amending.");
-          const after = { ...rule, statement: rule.statement.replace(p.conflict, () => p.choice) };
-          await client.commands["amendments.create"]({
-            workspaceId,
-            title: p.question,
-            reason: p.rationale || p.context || p.choice,
-            operations: [{ type: "AMEND", before: rule, after }],
-          });
-          await openConflicts();
-        })
-      }
     />
   );
 }

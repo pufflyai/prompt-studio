@@ -5,35 +5,85 @@ import {
   l10n,
   packageAsset,
   params,
+  type ViewRef,
+  workbenchCommands,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { bookMenu } from "./book-menu";
-
 import { readIndex } from "./read-index";
-
 import { ruleTarget } from "./targets";
 
-export const view = defineView({
-  id: "book",
-  title: l10n("book.title", "Decision Book"),
+export const header = defineView({
+  id: "book-actions",
+  title: l10n("book.actions", "Decision Book actions"),
   body: {
-    kind: "webview",
-    entry: packageAsset("./view.tsx", import.meta.url),
-    capabilities: ["commands.execute", "editing.session", "navigation.open", "page.params.update", "clipboard.write"],
+    kind: "actionBar",
+    orientation: "horizontal",
+    query: () => ({
+      items: [
+        {
+          id: "revisit",
+          label: l10n("book.revisit", "Revisit decisions"),
+          icon: "history",
+          action: { kind: "dialog", page: { kind: "page", id: "revisit" } },
+        },
+        {
+          id: "suggest",
+          label: l10n("book.suggest", "Suggest an idea"),
+          icon: "plus",
+          action: {
+            kind: "command",
+            target: {
+              command: workbenchCommands.openSessionDraft,
+              params: {
+                label: "Suggest an idea",
+                text: "Help me develop this idea and capture it with pst pstdio.decision-book decisions capture. My idea is ",
+              },
+            },
+          },
+        },
+      ],
+    }),
   },
 });
+const webview = (id: string, title: string, path: string, actions?: ViewRef) =>
+  defineView({
+    id,
+    title: l10n(`book.${id}`, title),
+    header: actions ? { view: actions } : undefined,
+    body: {
+      kind: "webview",
+      entry: packageAsset(path, import.meta.url),
+      capabilities: ["commands.execute", "navigation.open", "clipboard.write", "placement.close"],
+    },
+  });
+export const view = webview("book", "Decision Book", "./view.tsx");
+export const tabs = [
+  webview("decisions", "Decisions", "./decisions-view.ts", header.ref),
+  webview("ideas", "Ideas", "./ideas-view.ts", header.ref),
+  webview("conflicts", "Conflicts", "./conflicts-view.ts", header.ref),
+  webview("pending", "Pending changes", "./pending-view.ts"),
+];
 export const page = definePage({
   id: "book",
   title: l10n("book.title", "Decision Book"),
   icon: "book-open",
   path: "book",
   mode: workbenchModes.project,
-  params: {
-    chapter: { type: "number", default: 1 },
-    review: { type: "string", default: "" },
-    form: { type: "string", default: "", values: ["", "rule", "chapter"] },
-  },
-  main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page", tab: bookMenu },
+  main: { kind: "panels", landing: "decisions", fixedTabs: true },
+  slots: tabs.map((tab, order) => ({
+    id: tab.id,
+    region: "main" as const,
+    order,
+    tab: { query: () => ({ label: tab.title }) },
+    item: { kind: "view" as const, view: tab.ref, presence: "open" as const },
+  })),
+});
+export const revisitPage = definePage({
+  id: "revisit",
+  title: l10n("book.revisit", "Revisit decisions"),
+  path: "revisit",
+  mode: workbenchModes.project,
+  main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
 export const openCommand = defineCommand({

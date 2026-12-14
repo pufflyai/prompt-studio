@@ -2,39 +2,36 @@ import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
 import { MarkdownPreview } from "@pstdio/ui/rich-text";
 import { ArrowUpRight, Check, ClipboardCheck, ShieldCheck, X } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { TabPreview } from "./adaptive-tabs";
 import { AuditDetails } from "./audit-deck";
 
 import { RuleIdTag } from "./book-resource-tag";
 import { Confirm, isConfirmation } from "./decision-confirm";
-import { ConflictAlert, hasAmendment, Resolve } from "./decision-conflict";
+import { ConflictAlert, Resolve } from "./decision-conflict";
 import { Choices, competingIdeas, DecisionInfo, type Panel, Section } from "./decision-details";
-import type { AmendmentReview } from "./decision-feed";
-import { DecisionForm, seedProposal } from "./decision-form";
 import { LinkedText, PullRequests } from "./decision-links";
-import { alternativeDraft, authorityOf, decisionId, descriptionOf, titleOf } from "./decision-list";
+import { authorityOf, decisionId, descriptionOf, hasAmendment, titleOf } from "./decision-list";
 import { LinkedRules } from "./decision-rules";
-import { type Change, currentAlternative, type Decision, type Proposal, tabCanvas } from "./decisions";
+import { type Change, currentAlternative, type Decision, tabCanvas } from "./decisions";
 import { IdeaArchive } from "./idea-archive";
 import type { Rule } from "./model";
+import type { BookData } from "./read";
 
-export interface DecisionActions extends AmendmentReview {
-  tools?: ReactNode;
+export interface DecisionActions {
+  amendments?: BookData["amendments"];
+  chat?: (item: Decision, text: string) => void;
   rules: Rule[];
   busy: boolean;
   onRule: (ref: string) => void;
   change: (item: Decision, action: Change) => Promise<unknown>;
   inspect: (item: Decision) => Promise<string>;
-  suggest?: (item: Decision) => void;
 }
 export interface Props extends DecisionActions {
   item: Decision;
   items: Decision[];
   ideaId?: boolean;
-  cancel: () => void;
   review: (row: Decision) => void;
-  switchTo: (proposal: Proposal) => void;
   skip?: () => void;
 }
 const stages = {
@@ -51,7 +48,7 @@ const stages = {
 };
 const canonicalLabel = (item: Decision) =>
   `${item.canonical?.status === "accepted" ? "Accepted" : "Proposed"} · L${item.canonical?.level}`;
-function Heading({ item, tools, vote, ideaId, busy, change }: Props & { vote: (positive: boolean) => void }) {
+function Heading({ item, chat, vote, ideaId, busy, change }: Props & { vote: (positive: boolean) => void }) {
   const { proposal: p, stage } = item;
   const status = ideaId && stage === "review" ? "Ready for review" : stages[stage];
   const drag = useRef<number[]>([]);
@@ -80,18 +77,22 @@ function Heading({ item, tools, vote, ideaId, busy, change }: Props & { vote: (p
         </HStack>
         <Text>{item.canonical ? canonicalLabel(item) : status}</Text>
         <IdeaArchive item={item} busy={busy} change={change} />
-        {tools}
+        {chat && (
+          <Button size="xs" variant="outline" ml="auto" onClick={() => chat(item, "Help me revise this entry.")}>
+            Discuss in chat
+          </Button>
+        )}
       </HStack>
       <Text as="h2" textStyle="heading/M">
         <LinkedText text={titleOf(item)} />
       </Text>
-      {p?.context && stage !== "idea" && (
+      {p?.context && (
         <Text textStyle="paragraph/M/regular" color="fg.muted" whiteSpace="pre-wrap">
           <LinkedText text={p.context} />
         </Text>
       )}
-      {p && stage !== "idea" && <Statement item={item} />}
-      {stage === "discarded" && !p && item.description && <Text>{item.description}</Text>}
+      {p && <Statement item={item} />}
+      {!p && item.description && <Text>{item.description}</Text>}
       <PullRequests urls={p?.pullRequests} />
     </Stack>
   );
@@ -129,10 +130,17 @@ function Actions({
   item,
   busy,
   skip,
-  suggest,
+  amendments,
+  chat,
   toggle,
   vote,
 }: Props & { toggle: (panel: Panel) => void; vote: (positive: boolean) => void }) {
+  if (skip && item.canonical)
+    return (
+      <Button alignSelf="end" size="sm" onClick={skip}>
+        Next decision
+      </Button>
+    );
   if (skip)
     return (
       <HStack gap="sm" flexWrap="wrap" borderTopWidth="1px" borderColor="border.subtle" pt="md">
@@ -178,8 +186,13 @@ function Actions({
           <Button size="sm" variant="ghost" colorPalette="red" onClick={() => toggle("Retire")}>
             Retire…
           </Button>
-          {item.proposal?.conflict && !hasAmendment(item) && suggest && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => suggest(item)}>
+          {item.proposal?.conflict && !hasAmendment(item, amendments ?? []) && chat && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => chat(item, "Draft a rule amendment for this decision.")}
+            >
               Draft rule amendment
             </Button>
           )}
@@ -216,22 +229,17 @@ export function DecisionCard(props: Props) {
         </HStack>
       </Stack>
     );
-  if (panel === "Switch")
-    return (
-      <Stack gap="md">
-        <Text textStyle="heading/S">New proposal from alternative</Text>
-        <DecisionForm
-          onRule={onRule}
-          item={{ ...item, proposal: alternativeDraft(seedProposal(item)) }}
-          rules={rules}
-          busy={busy}
-          onCancel={() => set("")}
-          onPropose={props.switchTo}
-        />
-      </Stack>
-    );
   const toggle = (next: Panel) => set(next === panel ? "" : next);
-  const discard = () => change(item, { type: "discard-alternative" });
+  const discard = props.chat
+    ? () => props.chat?.(item, "Discard the alternative and retain the current choice.")
+    : () => change(item, { type: "discard-alternative" });
+  const switchTo = props.chat
+    ? () =>
+        props.chat?.(
+          item,
+          "Propose the alternative as a new idea. Keep the current choice as its alternative and require a fresh review.",
+        )
+    : undefined;
   const audit = history[0]?.type === "audit" ? history[0] : null;
   const submit = [...history].reverse().find((e) => e.type === "submit" || e.type === "reopen");
   const decide = () => {
@@ -245,7 +253,7 @@ export function DecisionCard(props: Props) {
           discard={discard}
           busy={busy}
           onRule={onRule}
-          switchTo={() => set("Switch")}
+          switchTo={switchTo}
         />
         <Text>
           Verdict {audit.verdict} {audit.feedback}
@@ -276,39 +284,26 @@ export function DecisionCard(props: Props) {
           {controls}
         </ConflictAlert>
       )}
-      {stage === "idea" ? (
-        <DecisionForm
-          onRule={onRule}
-          rules={rules}
-          item={item}
+      {p?.canvas && <Design path={p.canvas} open={() => check()} />}
+      {error && <AlertMessage status="error" title={error} onClose={() => warn("")} />}
+      {p && (
+        <Choices
+          competing={competingIdeas(props)}
+          review={props.review}
+          rationale={p.rationale}
+          alternative={p.alternative}
           busy={busy}
-          onCancel={props.cancel}
-          onPropose={(proposal) => change(item, { type: "propose", proposal })}
+          {...(!archived && { discard, switchTo })}
         />
-      ) : (
-        <>
-          {p?.canvas && <Design path={p.canvas} open={() => check()} />}
-          {error && <AlertMessage status="error" title={error} onClose={() => warn("")} />}
-          {p && (
-            <Choices
-              competing={competingIdeas(props)}
-              review={props.review}
-              rationale={p.rationale}
-              alternative={p.alternative}
-              busy={busy}
-              {...(!archived && { discard, switchTo: () => toggle("Switch") })}
-            />
-          )}
-          {submit?.type === "submit" && (
-            <Section icon={ClipboardCheck} label={`Evidence ${submit.revision}`}>
-              <Text whiteSpace="pre-wrap">{submit.evidence}</Text>
-            </Section>
-          )}
-        </>
+      )}
+      {submit?.type === "submit" && (
+        <Section icon={ClipboardCheck} label={`Evidence ${submit.revision}`}>
+          <Text whiteSpace="pre-wrap">{submit.evidence}</Text>
+        </Section>
       )}
       {!conflict && controls}
       <DecisionInfo {...props} />
-      {p && stage !== "idea" && <LinkedRules proposal={p} onRule={onRule} rules={rules} canonical={!!item.canonical} />}
+      {p && <LinkedRules proposal={p} onRule={onRule} rules={rules} canonical={!!item.canonical} />}
     </Stack>
   );
 }
@@ -360,7 +355,7 @@ function usePreview({ item, inspect, busy, skip, change }: Props, set: (name: Pa
     }
   };
   const vote = (positive: boolean) => {
-    if (busy || checking) return;
+    if (item.canonical || busy || checking) return;
     if (skip) {
       if (positive) void change(item, { type: "keep" });
       else set("Retire");

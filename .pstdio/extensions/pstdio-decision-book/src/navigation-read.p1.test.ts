@@ -163,7 +163,7 @@ test("book review retains current labels and stored history without separate rev
     const presentation = await bookMenu.query!(ctx, {
       renderer: { resource: { type: "requirement", id: book.rules[0].ref }, pageParams: {} },
     } as never);
-    expect(JSON.stringify(presentation.menu)).not.toContain("New finding");
+    expect(presentation.menu).toBeUndefined();
     expect(presentation.label).toBe(`${book.rules[0].ref} ${book.rules[0].title}`);
     book.rules[0].title = "Changed on disk";
     await writeFile(join(root, BOOK_PATH), serializeBook(book));

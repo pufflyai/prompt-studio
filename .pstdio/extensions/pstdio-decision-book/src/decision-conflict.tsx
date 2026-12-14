@@ -2,7 +2,7 @@ import { Button, HStack, Link, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
 import { ArrowUpRight, GitFork } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Decision, Proposal } from "./decisions";
+import type { Proposal } from "./decisions";
 
 export function ConflictAlert({
   proposal,
@@ -46,8 +46,4 @@ export function Resolve({ busy, vote }: { busy: boolean; vote: (positive: boolea
       </Button>
     </HStack>
   );
-}
-export function hasAmendment(item: Decision) {
-  const event = [...item.history].reverse().find((e) => e.type === "approve" || e.type === "reopen");
-  return event?.type === "approve" && event.draftAmendment;
 }

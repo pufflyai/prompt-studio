@@ -24,3 +24,13 @@ test("selecting another rule replaces the current viewer instead of mounting ano
   expect(target.resource.id).toBe(book.rules[1].ref);
   expect(ruleSelectionTarget(book.rules[1], book.chapters[0], "project").kind).toBe("page");
 });
+
+test("the book has four fixed host tabs and offers chat in the header", async () => {
+  const { page, header } = await import("./navigation");
+  expect(page.main).toMatchObject({ kind: "panels", fixedTabs: true, landing: "decisions" });
+  expect(page.slots.map((slot) => slot.id)).toEqual(["decisions", "ideas", "conflicts", "pending"]);
+  expect(
+    page.slots.every((slot) => slot.region === "main" && slot.item.kind === "view" && slot.item.presence === "open"),
+  ).toBe(true);
+  expect(header.body).toMatchObject({ kind: "actionBar", orientation: "horizontal" });
+});

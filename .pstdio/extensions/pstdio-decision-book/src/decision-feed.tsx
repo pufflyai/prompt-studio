@@ -1,5 +1,5 @@
 import { Button, HStack, IconButton, Stack, Tabs, Text } from "@chakra-ui/react";
-import { EmptyState, ScrollArea, Tooltip } from "@pstdio/ui";
+import { EmptyState, Tooltip } from "@pstdio/ui";
 import {
   type CollectionFilterProps,
   EMPTY_VIEW_FILTER,
@@ -8,28 +8,19 @@ import {
   type ViewFilterGroup,
 } from "@pstdio/ui/collection-view";
 import { Settings2 } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Audit } from "./audit";
-import { type AmendmentProps, BookAmendment } from "./book-amendment";
-import { ConflictAlert } from "./decision-conflict";
 import { DecisionGroups } from "./decision-groups";
-import { bookGroups, decisionId, descriptionOf, domainOf, matches, titleOf } from "./decision-list";
-import { DecisionRow, decisionItem } from "./decision-row";
+import { decisionId, domainOf, matches, titleOf } from "./decision-list";
+import { decisionItem } from "./decision-row";
 import { DecisionToolbar } from "./decision-toolbar";
 import type { Decision, DecisionView } from "./decisions";
 
-export interface AmendmentReview {
-  amendments?: AmendmentProps["amendment"][];
-  onAmendment?: AmendmentProps["onAction"];
-}
-interface Props extends AmendmentReview {
+interface Props {
   view: DecisionView;
   rows: Decision[];
-  rules: AmendmentProps["rules"];
   feed: ReturnType<typeof useFeed>;
-  onRule: (ref: string) => void;
   select: (id: string) => void;
-  actions?: ReactNode;
   tickets: Audit[];
   pick: (source: Audit) => void;
 }
@@ -118,7 +109,7 @@ function Display({ feed }: { feed: Props["feed"] }) {
     </>
   );
 }
-function entries({ rows, tickets, view, feed, amendments }: Props, query: string) {
+function entries({ rows, tickets, view, feed }: Props, query: string) {
   const ideas = view === "Ideas";
   const decisions = rows.map((row) => {
     const draft = row.stage === "idea";
@@ -132,23 +123,7 @@ function entries({ rows, tickets, view, feed, amendments }: Props, query: string
     ticket,
     attributes: { status: "Ready for review", domain: ticket.domain ?? "General", source: "Ticket" },
   }));
-  const changes =
-    view === "Conflicts"
-      ? (amendments ?? [])
-          .filter((item) => !item.appliedRevision)
-          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-          .map((amendment) => ({
-            id: amendment.id,
-            title: amendment.title,
-            amendment,
-            attributes: {
-              status: amendment.issues.length ? "Reconciliation required" : "Proposed rule change",
-              domain: "Rules",
-              source: "Rule",
-            },
-          }))
-      : [];
-  const all = [...decisions, ...audits, ...changes];
+  const all = [...decisions, ...audits];
   const availableStatuses = view === "Decisions" ? activeStatuses : [];
   const fields: CollectionFilterProps["fields"] = [
     field(
@@ -175,9 +150,7 @@ function entries({ rows, tickets, view, feed, amendments }: Props, query: string
     .filter((entry) =>
       "row" in entry
         ? matches(entry.row, query)
-        : JSON.stringify("ticket" in entry ? entry.ticket : entry.amendment)
-            .toLowerCase()
-            .includes(query.trim().toLowerCase()),
+        : JSON.stringify(entry.ticket).toLowerCase().includes(query.trim().toLowerCase()),
     );
   return { fields, list: filterRowsByView(results, feed.filter, fields) };
 }
@@ -190,7 +163,7 @@ function emptyLabel(view: DecisionView, available: number | boolean, query: stri
   return view === "Ideas" ? "No ideas yet" : "No decisions yet";
 }
 export function DecisionFeed(props: Props) {
-  const { view, feed, select, actions, pick } = props;
+  const { view, feed, select, pick } = props;
   const { mode, properties, filter, setFilter } = feed;
   const [query, search] = useState("");
   const { fields, list } = entries(props, query);
@@ -198,20 +171,15 @@ export function DecisionFeed(props: Props) {
   const ideas = view === "Ideas";
   const display = view === "Decisions" ? <Display feed={feed} /> : null;
   const statusOf = (row: Decision) => (ideas && row.stage === "review" ? "Ready for review" : rowStatus(row));
+  const domain = (row: Decision) => (properties.includes("Domain") ? domainOf(row) : undefined);
   const rowProps = (row: Decision) => ({
     label: decisionId(row, ideas || undefined),
     status: properties.includes("Status") ? statusOf(row) : undefined,
     title: titleOf(row),
-    description: descriptionOf(row),
     visual: !!row.proposal?.canvas,
     level: row.canonical?.level,
     conflict: row.stage === "proposed" && row.proposal?.conflict ? row.proposal.ref : undefined,
-    context: [
-      properties.includes("Domain") && domainOf(row),
-      row.canonical?.governing.length && `Under ${row.canonical.governing.join(", ")}`,
-    ]
-      .filter(Boolean)
-      .join(" · "),
+    domain: view === "Conflicts" ? row.proposal?.ref : domain(row),
     open: () => select(row.id),
   });
   const tickets = list.flatMap((entry) =>
@@ -220,7 +188,6 @@ export function DecisionFeed(props: Props) {
           decisionItem(entry.id, {
             label: entry.ticket.ticket,
             title: entry.title,
-            description: entry.ticket.choice,
             status: "Ready for review",
             conflict: entry.ticket.assessment === "conflict" ? entry.ticket.ref : undefined,
             open: () => pick(entry.ticket),
@@ -231,65 +198,25 @@ export function DecisionFeed(props: Props) {
   return (
     <Stack w="full" minH="0" flex="1" gap="0">
       <DecisionToolbar
-        actions={actions}
         display={display}
         fields={fields}
         filter={filter}
         onFilterChange={setFilter}
         query={query}
         search={search}
-        itemLabel={ideas ? "Idea" : "Decision"}
+        itemLabel={view.slice(0, -1)}
         optionsFor={(f) => (f.type.kind === "enum" && Array.isArray(f.type.options) ? f.type.options : [])}
       />
       {!list.length && <EmptyState size="sm" title={emptyLabel(view, rowsAvailable(props), query, filter)} />}
-      {list.length > 0 && view !== "Conflicts" && (
+      {list.length > 0 && (
         <DecisionGroups
           key={JSON.stringify([mode, query.trim(), filter])}
-          mode={ideas ? undefined : mode}
+          mode={view === "Decisions" ? mode : undefined}
           rows={decisions}
           tickets={tickets}
           reveal={Boolean(query.trim()) || filter !== defaults(view)}
           render={(row) => decisionItem(row.id, rowProps(row))}
         />
-      )}
-      {list.length > 0 && view === "Conflicts" && (
-        <ScrollArea flex="1" minH="0" contentProps={{ w: "full", minW: "0" }}>
-          <Stack gap="0" px="sm" py="xs">
-            {list.map(
-              (entry) =>
-                "amendment" in entry &&
-                props.onAmendment && (
-                  <Stack key={entry.id} py="sm">
-                    <BookAmendment
-                      amendment={entry.amendment}
-                      rules={props.rules}
-                      onOpen={props.onRule}
-                      onAction={props.onAmendment}
-                    />
-                  </Stack>
-                ),
-            )}
-            {bookGroups(decisions, "Date").map((group) => (
-              <details key={group.label} open>
-                <summary>
-                  {group.label} · {group.rows.length}
-                </summary>
-                {group.rows.map((row) => (
-                  <Stack key={row.id} gap="xs" pb="sm">
-                    <DecisionRow {...rowProps(row)} />
-                    {row.proposal && (
-                      <ConflictAlert proposal={row.proposal} onRule={props.onRule}>
-                        <Button size="sm" variant="outline" alignSelf="start" onClick={() => select(row.id)}>
-                          Resolve conflict
-                        </Button>
-                      </ConflictAlert>
-                    )}
-                  </Stack>
-                ))}
-              </details>
-            ))}
-          </Stack>
-        </ScrollArea>
       )}
     </Stack>
   );

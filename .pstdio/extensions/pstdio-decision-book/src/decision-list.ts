@@ -1,6 +1,7 @@
 import type { KanbanRendererListItem as ListItem } from "@pstdio/ui/kanban-renderer";
-import { type Decision, isVisual, type Proposal } from "./decisions";
+import type { Decision, Proposal } from "./decisions";
 import { type Chapter, chapterReference, type Rule } from "./model";
+import type { Amendment } from "./records";
 
 const storedNumber = (row: Decision) => (/^IDEA-\d+$/.test(row.id) ? Number(row.id.slice(5)) : row.serial);
 export const nextId = (items: Decision[]) =>
@@ -30,17 +31,21 @@ export const lastActivity = (item: Decision) => item.history.at(-1)?.at ?? item.
 export const newest = (left: Decision, right: Decision) => lastActivity(right).localeCompare(lastActivity(left));
 export const authorityOf = (p?: Proposal) => (p?.canvas ? "Human approval" : (p?.authority ?? "Human approval"));
 
-export const alternativeDraft = (p: Proposal): Proposal => ({
-  ...p,
-  question: (p.alternative ?? "").split(/ so that /i)[0].trim(),
-  choice: p.alternative ?? "",
-  alternative: p.choice,
-  rationale: "",
-  canvas: "",
-  conflict: "",
-  pullRequests: [],
-  authority: isVisual(p) ? "Human approval" : p.authority,
-});
+export function hasAmendment(item: Decision, amendments: Amendment[]) {
+  const p = item.proposal;
+  if (!p?.conflict) return false;
+  return amendments.some(
+    (a) =>
+      a.workspaceId === item.workspaceId &&
+      a.operations.some(
+        ({ before, after }) =>
+          before?.ref === p.ref &&
+          before.statement.includes(p.conflict) &&
+          after?.statement === before.statement.replace(p.conflict, () => p.choice),
+      ),
+  );
+}
+
 export const searchText = (item: Decision) =>
   [
     decisionId(item),
@@ -136,7 +141,7 @@ export function bookGroups(items: Decision[], mode: string, now = new Date()) {
   }
   return mode === "Domain" ? result.sort((a, b) => a.label.localeCompare(b.label)) : result;
 }
-// Passive updates still advance the command version, but should not remount an open editor.
+// Passive updates still advance the command version, but should not reset review feedback.
 export const cardKey = (row: Decision) =>
   `${row.id}:${row.history.filter((event) => !["priority", "keep", "discard-alternative"].includes(event.type)).length}`;
 

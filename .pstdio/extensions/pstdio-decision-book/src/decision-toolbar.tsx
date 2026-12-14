@@ -1,12 +1,10 @@
-import { HStack, IconButton, Input, InputGroup, Stack } from "@chakra-ui/react";
+import { HStack, IconButton, Input, InputGroup } from "@chakra-ui/react";
 import { Tooltip } from "@pstdio/ui";
 import { CollectionFilter, type CollectionFilterProps } from "@pstdio/ui/collection-view";
 import { Search, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { useWidth } from "./adaptive-tabs";
 
 interface Props extends CollectionFilterProps {
-  actions?: ReactNode;
   display?: ReactNode;
   query: string;
   search: (value: string) => void;
@@ -53,24 +51,12 @@ function SearchControl({ query, search }: Pick<Props, "query" | "search">) {
     </InputGroup>
   );
 }
-export function DecisionToolbar({ actions, display, query, search, ...filter }: Props) {
-  const { node, width } = useWidth();
-  const separate = width < 640;
+export function DecisionToolbar({ display, query, search, ...filter }: Props) {
   return (
-    <Stack ref={node} px="md" gap="xs" borderBottomWidth="1px" borderColor="border.subtle">
-      {separate && actions && (
-        <HStack gap="xs" flexWrap="wrap">
-          {actions}
-        </HStack>
-      )}
-      <HStack gap="xs" minH="9" flexWrap="wrap">
-        {!separate && actions}
-        <HStack flex="1" minW="0" justify="end" gap="xs" flexWrap="wrap">
-          <SearchControl query={query} search={search} />
-          <CollectionFilter {...filter} />
-          {display}
-        </HStack>
-      </HStack>
-    </Stack>
+    <HStack px="md" justify="end" gap="xs" minH="9" flexWrap="wrap" borderBottomWidth="1px" borderColor="border.subtle">
+      <SearchControl query={query} search={search} />
+      <CollectionFilter {...filter} />
+      {display}
+    </HStack>
   );
 }
