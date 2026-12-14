@@ -1,0 +1,17 @@
+{
+  "tests": {
+    "name": "pstdio-tests",
+    "command": "bun install --frozen-lockfile && bun run test:p0 --runner bun",
+    "cpu": "4",
+    "memory": "8Gi",
+    "diskGiB": 32
+  },
+  "preview": {
+    "name": "pstdio-preview",
+    "command": "bun install --frozen-lockfile && bun run build -- --scope pstdio-dashboard --include-dependencies && bun --conditions=source .pstdio/cloud/preview.ts",
+    "port": 3000,
+    "cpu": "4",
+    "memory": "8Gi",
+    "diskGiB": 32
+  }
+}

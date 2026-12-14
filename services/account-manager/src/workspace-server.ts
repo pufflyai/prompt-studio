@@ -1,6 +1,7 @@
 import { identitySchema } from "pstdio-sync-contracts";
 import { z } from "zod";
 import { createWorkspaceGateway } from "./workspaces/gateway";
+import { workspaceJobs } from "./workspaces/jobs";
 
 const address = z
   .url()
@@ -34,11 +35,29 @@ const config = z
           .map((name) => name.trim())
           .filter(Boolean),
       )
-      .pipe(z.array(z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)).min(1)),
+      .pipe(z.array(z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)))
+      .default([]),
+    WORKSPACES_JOBS: z.string().optional(),
+    WORKSPACES_JOB_STORAGE: z.string().optional(),
     WORKSPACES_HOST: z.string().default("127.0.0.1"),
     WORKSPACES_PORT: z.coerce.number().int().min(1).max(65535).default(8080),
   })
+  .refine(
+    (value) => value.WORKSPACES_TEMPLATES.length > 0 || !!value.WORKSPACES_JOBS,
+    "Configure workspace jobs or manual workspace templates.",
+  )
   .parse(process.env);
+function configuredJobs() {
+  if (!config.WORKSPACES_JOBS) return;
+  try {
+    return workspaceJobs({
+      ...JSON.parse(config.WORKSPACES_JOB_STORAGE ?? ""),
+      policy: JSON.parse(config.WORKSPACES_JOBS),
+    });
+  } catch {
+    throw new Error("Invalid workspace job policy or storage configuration");
+  }
+}
 const monitoringConfig = z.strictObject({
   origin: address.refine((value) => new URL(value).origin === value),
   readerToken: z.string().min(32).max(512),
@@ -61,6 +80,7 @@ const server = Bun.serve({
   maxRequestBodySize: 64 * 1024,
   idleTimeout: 50,
   fetch: createWorkspaceGateway({
+    jobs: configuredJobs(),
     managerOrigin: config.WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN ?? config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
     allowLaunch: config.WORKSPACES_ALLOW_LAUNCH,
     monitoring,

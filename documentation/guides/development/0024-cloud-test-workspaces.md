@@ -1,5 +1,7 @@
 # Docker test workspaces
 
+For signed-in Cloud tests and previews, use [project workspace templates](../../../infra/workspace/README.md). This guide covers separately equipped environments for suites that require a Docker daemon.
+
 This setup stays in the owning extension under [RB 1.A.3](../../requirement-book/book.json). Cloud Control owns the test image extension, Git transfer and operator admission sources. Use this setup for trusted repository tests. Keep provider configuration, certificates, manifests with operator values and build output outside Git. No host Docker socket, node filesystem mount, cloud credential or shared daemon enters a workspace.
 
 ## Runtime and lifecycle
