@@ -68,7 +68,7 @@ const harnessShutdownCases: Array<
   ["the runtime stops cleanly", {}],
   ["project setup waits for its extension-owned subprocess", { projectSetupNeedsProcess: true }],
   ["project setup waits for its backend worker", { projectSetupNeedsWorker: true }],
-  ["session and artifact hooks need worker shutdown", { hookNeedsWorker: true }],
+  ["session, project-open, artifact hooks and queued harness starts need worker shutdown", { hookNeedsWorker: true }],
   ["the runtime fails to stop", { runtimeFails: true }],
   ["runtime, process, and worker cleanup fail", { runtimeFails: true, stopFails: true }],
   ["runtime, process, worker, and database cleanup fail", { runtimeFails: true, stopFails: true, dbFails: true }],
@@ -107,7 +107,7 @@ test.each(
     },
     startupAbort: new AbortController(),
     startupDone: Promise.resolve(),
-    getStartupBackgroundDone: done,
+    getStartupBackgroundDone: drainHook,
     drainProjectSetups: () => {
       if (options.projectSetupNeedsProcess) return processDisposed.promise;
       if (options.projectSetupNeedsWorker) return workerDisposed.promise;
@@ -133,7 +133,7 @@ test.each(
     automationService: { close: done },
     terminalSupervisor: { dispose: done },
     closeDb: async () => {
-      if (options.hookNeedsWorker) expect(drainedHooks).toBe(2);
+      if (options.hookNeedsWorker) expect(drainedHooks).toBe(5);
       order.push("database");
       if (dbFails) throw databaseFailure;
     },
@@ -141,8 +141,8 @@ test.each(
     closeAccount: async () => {
       order.push("account");
     },
-    stopQueueReadiness: done,
-    sessionQueueLifecycle: { close: done } as never,
+    stopQueueReadiness: drainHook,
+    sessionQueueLifecycle: { close: drainHook } as never,
     harnessRegistry: {
       dispose: async () => {
         harnessEntered.resolve();
