@@ -271,30 +271,31 @@ test("chat stays stopped when a visible content shrink brings the tail near the 
   const previousHeight = await viewport.evaluate((element) => element.scrollHeight);
   await preview.getByRole("button", { name: "Resize panel", exact: true }).click();
   await expect.poll(() => viewport.evaluate((element) => element.scrollHeight)).toBeLessThan(previousHeight);
-  const readingTop = await viewport.evaluate(
-    async (element, button) => {
-      // This arm isolates a completed shrink from the existing concurrent resize/arrival case.
-      await Promise.all(
-        element.ownerDocument
-          .getAnimations()
-          .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
-          .map((animation) => animation.finished.catch(() => {})),
-      );
-      let previous = "";
-      let stableFrames = 0;
-      while (stableFrames < 3) {
-        await new Promise(requestAnimationFrame);
-        const current = [element.scrollTop, element.scrollHeight, element.clientHeight, element.clientWidth].join();
-        stableFrames = current === previous ? stableFrames + 1 : 0;
-        previous = current;
-      }
-      // Sample at arrival so a late resize clamp between browser commands cannot stale the reading position.
-      const top = element.scrollTop;
-      (button as HTMLButtonElement).click();
-      return top;
-    },
-    await batch.elementHandle(),
-  );
+  await viewport.evaluate(async (element) => {
+    // This arm isolates a completed shrink from the existing concurrent resize/arrival case.
+    await Promise.all(
+      element.ownerDocument
+        .getAnimations()
+        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => {})),
+    );
+    let previous = "";
+    let stableFrames = 0;
+    while (stableFrames < 3) {
+      await new Promise(requestAnimationFrame);
+      const current = [element.scrollTop, element.scrollHeight, element.clientHeight, element.clientWidth].join();
+      stableFrames = current === previous ? stableFrames + 1 : 0;
+      previous = current;
+    }
+  });
+  await batch.click();
+  const batchPositions = await viewport.evaluate((element) => {
+    const events: { event: string; top: number }[] = Reflect.get(element, "__chatResizeEvidence") ?? [];
+    // The fixture records this position on click, before the batch handler can change the transcript.
+    return events.filter(({ event }) => event === "action:Append response batch").map(({ top }) => top);
+  });
+  expect(batchPositions).toHaveLength(2);
+  const [, readingTop] = batchPositions;
   await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
   await expect(latest).toBeVisible();
