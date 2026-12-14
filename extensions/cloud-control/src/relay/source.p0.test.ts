@@ -116,6 +116,37 @@ test("failure pages continue after a full batch at one timestamp", async () => {
   expect(second).toMatchObject({ rows: [older], next: null });
 });
 
+test("the monitoring dashboard can fetch all Relay charts in one snapshot", async () => {
+  const { ctx, requests } = fixture();
+  const snapshot = await readSnapshot(ctx, { section: "All" });
+  expect(snapshot.panels.map(({ id }) => id)).toEqual([
+    "latency",
+    "errors",
+    "storage",
+    "resources",
+    "cleanup",
+    "live",
+    "capacity",
+    "ingestion",
+    "sync",
+    "blobs",
+    "tls",
+    "deployments",
+  ]);
+  expect(requests.filter(({ pathname }) => pathname === "/health")).toHaveLength(1);
+});
+
+test("the GCP estimate distinguishes a disabled monitoring gateway from an empty VM inventory", async () => {
+  const { ctx, health } = fixture();
+  const read = () => monitoringCommands["deployed.monitoring-compute-cost"].run(ctx, { range: "hour" });
+  expect(await read()).toMatchObject({ monthlyUsd: null, reason: "empty-inventory" });
+  ctx.account.workspaceRequest = async () => ({ status: 404 });
+  expect(await read()).toMatchObject({ monthlyUsd: null, reason: "monitoring-disabled" });
+  ctx.account.workspaceRequest = async ({ path }) =>
+    path.endsWith("/health") ? { status: 200, body: health() } : { status: 400 };
+  expect(await read()).toMatchObject({ monthlyUsd: null, reason: "inventory-unavailable" });
+});
+
 test("the GCP estimate prices observed instances by shape and region and leaves gaps and Spot VMs unpriced", async () => {
   const { ctx, health, address } = fixture();
   let extraInstance: "e2-medium" | "spot" | "invalid" | undefined;

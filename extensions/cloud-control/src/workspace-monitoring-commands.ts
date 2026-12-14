@@ -85,6 +85,7 @@ const summary = defineCommand({
       peak,
       points,
       runningByTemplate: runningByTemplate(activity),
+      templateHistory: activity.byTemplate ?? null,
       ...bounds,
       ...cost,
       monthlyCostUsd,

@@ -5,7 +5,7 @@ import { type DashboardDataSource, type DashboardDefinition, DashboardRenderer }
 import { type ReactNode, useEffect, useState } from "react";
 import { gcpComputeCostUnavailable } from "./gcp-compute-cost";
 import type { Snapshot, WindowRange } from "./relay/model";
-import { RelayMonitoringOverview, type RelaySectionControl } from "./relay/overview";
+import { RelayMonitoringOverview } from "./relay/overview";
 import { poll } from "./relay/poll";
 import { WorkspaceComputeCost } from "./workspace-compute-cost";
 import { ActivityChart } from "./workspace-monitoring-chart";
@@ -25,7 +25,7 @@ import {
   type Translate,
 } from "./workspace-monitoring-ui";
 import { RunningNodesChart } from "./workspace-node-history-chart";
-import { WorkspaceTemplateBars } from "./workspace-template-bars";
+import { WorkspaceTemplateChart } from "./workspace-template-chart";
 
 interface DashboardProps {
   client: MonitoringClient;
@@ -33,7 +33,6 @@ interface DashboardProps {
   update(params: PageParams): void;
   locale: string;
   t: Translate;
-  relaySection: RelaySectionControl;
 }
 
 interface OverviewProps {
@@ -41,7 +40,6 @@ interface OverviewProps {
   counts?: DeploymentCounts;
   nodes?: NodeMonitoring;
   relay?: Snapshot | null;
-  relaySection?: RelaySectionControl;
   cost?: ComputeCostMonitoring;
   historyUnavailable?: boolean;
   notice?: ReactNode;
@@ -55,7 +53,6 @@ export function WorkspaceMonitoringOverview({
   counts,
   nodes,
   relay,
-  relaySection,
   cost,
   historyUnavailable,
   notice,
@@ -138,9 +135,9 @@ export function WorkspaceMonitoringOverview({
             </Stack>
             <RunningNodesChart key={range} nodes={nodes} locale={locale} t={t} />
           </SimpleGrid>
-          {summary && <WorkspaceTemplateBars rows={summary.runningByTemplate} locale={locale} t={t} />}
+          {summary && <WorkspaceTemplateChart summary={summary} locale={locale} t={t} />}
           <WorkspaceComputeCost cost={cost} locale={locale} t={t} />
-          <RelayMonitoringOverview snapshot={relay} section={relaySection} t={t} />
+          <RelayMonitoringOverview snapshot={relay} t={t} />
         </Stack>
       </Stack>
     </ScrollArea>
@@ -153,8 +150,7 @@ const relayRanges = { hour: "1h", day: "24h", week: "7d" } satisfies Record<
 >;
 
 export function WorkspaceMonitoringDashboard(props: DashboardProps) {
-  const { client, range, update, locale, t, relaySection } = props;
-  const section = relaySection.value;
+  const { client, range, update, locale, t } = props;
   const [summary, setSummary] = useState<MonitoringSummary>();
   const [counts, setCounts] = useState<DeploymentCounts>();
   const [nodes, setNodes] = useState<NodeMonitoring>();
@@ -167,7 +163,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
   const relayRange = relayRanges[monitoringRange(range)];
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
   useEffect(() => {
-    const request = client.commands["relay.history"].query({ range: relayRange, section });
+    const request = client.commands["relay.history"].query({ range: relayRange, section: "All" });
     const polling = poll(
       request,
       setRelay,
@@ -175,7 +171,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
       () => {},
     );
     return () => polling.stop();
-  }, [client, relayRange, section, refresh]);
+  }, [client, relayRange, refresh]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
   useEffect(() => {
@@ -264,7 +260,6 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
         counts={counts}
         nodes={nodes}
         relay={relay}
-        relaySection={relaySection}
         cost={cost}
         historyUnavailable={!!error}
         notice={

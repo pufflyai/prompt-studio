@@ -62,7 +62,7 @@ export function estimateGcpComputeCost(
   for (const { metric, values } of series) {
     const rate = gcpInstanceHourlyUsd(metric);
     for (const [time, value] of values ?? []) {
-      const count = value.trim() ? Number(value) : NaN;
+      const count = Number(value);
       const sample = samples.get(time) ?? { hourlyUsd: 0, unpriced: 0, instances: 0, invalid: false };
       samples.set(time, sample);
       if (!Number.isSafeInteger(count) || count <= 0) {
@@ -85,6 +85,7 @@ export function estimateGcpComputeCost(
     unpricedInstances: current?.unpriced ?? 0,
     instances: current && !current.invalid ? current.instances : null,
     history: { start, end, points },
+    reason: current ? undefined : ("empty-inventory" as const),
   };
 }
 
@@ -93,4 +94,5 @@ export const gcpComputeCostUnavailable = {
   unpricedInstances: 0,
   instances: null,
   history: undefined,
+  reason: "inventory-unavailable" as const,
 };

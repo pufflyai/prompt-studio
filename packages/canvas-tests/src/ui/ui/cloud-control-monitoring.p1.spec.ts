@@ -71,7 +71,9 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
   }
 
   const templateChart = templates.locator("[data-pstdio-chart]");
-  await expect(templateChart.getByText("very-long-…-name", { exact: true })).toBeVisible();
+  await expect(templateChart.getByText("very-long-ar…te-name", { exact: true })).toBeVisible();
+  await expect(templateChart.getByText("finished-preview", { exact: true })).toBeVisible();
+  await expect(templateChart.getByText(/Dec 14, \d+:\d{2}/).first()).toBeVisible();
   for (const block of blocks.slice(2)) {
     const heading = block.getByRole("heading", { level: 2 });
     await heading.scrollIntoViewIfNeeded();
@@ -90,6 +92,12 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
     "CPU and memory · busiest instance",
     "Expired cleanup backlog",
     "Capacity and headroom",
+    "Live canary delivery",
+    "Observation age",
+    "Encrypted sync round trip",
+    "Blob integrity round trip",
+    "TLS certificate lifetime",
+    "Observed Relay builds",
   ];
   await expect(relay.locator("[data-pstdio-chart]")).toHaveCount(metrics.length);
   for (const name of metrics) {
@@ -97,9 +105,6 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
     await heading.scrollIntoViewIfNeeded();
     await expect(heading).toBeInViewport();
   }
-  await relay.getByText("Storage", { exact: true }).click();
-  await expect(relay.getByRole("heading", { name: "Blob integrity round trip" })).toBeVisible();
-  await expect(relay.getByRole("heading", { name: "Relay request latency" })).toHaveCount(0);
   await page.clock.fastForward(91_000);
   await expect(relayHeader.getByText("Unknown", { exact: true })).toBeVisible();
 });

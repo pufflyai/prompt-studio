@@ -1,22 +1,16 @@
 import { Flex, SimpleGrid, Stack, Text } from "@chakra-ui/react";
-import { Chip, EmptyState, SegmentedControl } from "@pstdio/ui";
+import { Chip, EmptyState } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { Translate } from "../workspace-monitoring-ui";
 import { HealthTimeline, SeriesChart } from "./charts";
-import { relayHealth, relayHealthMaxAgeMs, type Section, type Snapshot } from "./model";
-
-export interface RelaySectionControl {
-  value: Section;
-  onChange(section: Section): void;
-}
+import { relayHealth, relayHealthMaxAgeMs, type Snapshot } from "./model";
 
 interface RelayMonitoringOverviewProps {
   snapshot?: Snapshot | null;
-  section?: RelaySectionControl;
   t: Translate;
 }
 
-export function RelayMonitoringOverview({ snapshot, section, t }: RelayMonitoringOverviewProps) {
+export function RelayMonitoringOverview({ snapshot, t }: RelayMonitoringOverviewProps) {
   const queriedAt = snapshot?.queriedAt;
   const [expired, setExpired] = useState<number>();
   useEffect(() => {
@@ -37,13 +31,6 @@ export function RelayMonitoringOverview({ snapshot, section, t }: RelayMonitorin
   };
   const historyTitle = t("cloud-workspaces.relay-health-history", "Relay health over time");
   const noObservation = t("cloud-workspaces.relay-no-observations", "No observations in this range.");
-  const sectionOptions: { value: Section; label: string }[] = [
-    { value: "Overview", label: t("cloud-workspaces.relay-section-overview", "Overview") },
-    { value: "Sync", label: t("cloud-workspaces.relay-section-sync", "Sync") },
-    { value: "Storage", label: t("cloud-workspaces.relay-section-storage", "Storage") },
-    { value: "Infrastructure", label: t("cloud-workspaces.relay-section-infrastructure", "Infrastructure") },
-    { value: "Failures", label: t("cloud-workspaces.relay-section-failures", "Failures") },
-  ];
   const titles: Record<string, string> = {
     latency: t("cloud-workspaces.relay-request-latency", "Relay request latency"),
     errors: t("cloud-workspaces.relay-request-failures", "Relay request failures"),
@@ -69,16 +56,6 @@ export function RelayMonitoringOverview({ snapshot, section, t }: RelayMonitorin
         </Text>
         {connected && <Chip>{labels[health]}</Chip>}
       </Flex>
-      {section && (
-        <Stack align="start" overflowX="auto" flexShrink={0}>
-          <SegmentedControl
-            aria-label={t("cloud-workspaces.relay-section", "Relay monitoring section")}
-            value={section.value}
-            onValueChange={(value) => section.onChange(value as Section)}
-            options={sectionOptions}
-          />
-        </Stack>
-      )}
       {snapshot === undefined && (
         <Text role="status" color="fg.muted">
           {t("cloud-workspaces.monitoring-loading-count", "Loading…")}
@@ -99,29 +76,23 @@ export function RelayMonitoringOverview({ snapshot, section, t }: RelayMonitorin
             </Text>
             <HealthTimeline intervals={connected.health} domain={domain} />
           </Stack>
-          {section && section.value !== connected.section ? (
-            <Text role="status" color="fg.muted">
-              {t("cloud-workspaces.monitoring-loading-count", "Loading…")}
-            </Text>
-          ) : (
-            <SimpleGrid minChildWidth="min(100%, calc({sizes.xs} - {spacing.md} / 2))" gap="md" alignItems="start">
-              {connected.panels.map((panel) => {
-                const title = titles[panel.id] ?? panel.title;
-                return (
-                  <Stack key={panel.id} minW="0" gap="xs">
-                    <Text as="h3" textStyle="label/M/medium">
-                      {title}
-                    </Text>
-                    {panel.points.some(({ value }) => value !== null) ? (
-                      <SeriesChart panel={{ ...panel, title }} domain={domain} />
-                    ) : (
-                      <Text color="fg.muted">{panel.error ?? noObservation}</Text>
-                    )}
-                  </Stack>
-                );
-              })}
-            </SimpleGrid>
-          )}
+          <SimpleGrid minChildWidth="min(100%, calc({sizes.xs} - {spacing.md} / 2))" gap="md" alignItems="start">
+            {connected.panels.map((panel) => {
+              const title = titles[panel.id] ?? panel.title;
+              return (
+                <Stack key={panel.id} minW="0" gap="xs">
+                  <Text as="h3" textStyle="label/M/medium">
+                    {title}
+                  </Text>
+                  {panel.points.some(({ value }) => value !== null) ? (
+                    <SeriesChart panel={{ ...panel, title }} domain={domain} />
+                  ) : (
+                    <Text color="fg.muted">{panel.error ?? noObservation}</Text>
+                  )}
+                </Stack>
+              );
+            })}
+          </SimpleGrid>
         </>
       )}
     </Stack>

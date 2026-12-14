@@ -2,7 +2,7 @@ import type { CommandContext } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { estimateGcpComputeCost, gcpComputeCostUnavailable } from "../gcp-compute-cost";
 import type { MonitoringWindow } from "../workspace-monitoring-data";
-import { localOnly, MonitoringAccessError, openMonitoring } from "./connection";
+import { localOnly, MonitoringAccessError, MonitoringNotConfiguredError, openMonitoring } from "./connection";
 import {
   checks,
   lanes,
@@ -17,7 +17,7 @@ import {
 
 export const inputSchema = z.object({
   range: z.enum(["1h", "24h", "7d"]).default("24h"),
-  section: z.enum(["Overview", "Sync", "Storage", "Infrastructure", "Failures"]).default("Overview"),
+  section: z.enum(["Overview", "Sync", "Storage", "Infrastructure", "Failures", "All"]).default("Overview"),
 });
 const sample = z.tuple([z.number().finite(), z.string().max(64)]);
 const resultSchema = z.object({
@@ -121,8 +121,12 @@ export async function readGcpComputeCost(ctx: CommandContext, window: Monitoring
     const body = await query("/metrics", search);
     const { result } = resultSchema.parse(body).data;
     return estimateGcpComputeCost(result, { start, end, steps: monitoringHistorySteps });
-  } catch {
+  } catch (error) {
     ctx.signal.throwIfAborted();
+    if (error instanceof MonitoringNotConfiguredError)
+      return { ...gcpComputeCostUnavailable, reason: "monitoring-disabled" as const };
+    if (error instanceof MonitoringAccessError)
+      return { ...gcpComputeCostUnavailable, reason: "monitoring-access" as const };
     return gcpComputeCostUnavailable;
   }
 }

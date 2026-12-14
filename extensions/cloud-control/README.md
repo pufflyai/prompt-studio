@@ -26,7 +26,7 @@ Open **Cloud Control** to see every connected workspace: the deployed controller
 
 Open a workspace deployment and select **Monitoring**. The cards show distinct PSX extensions with an available stable release and personal accounts in Account Manager. Accounts include disabled personal accounts and exclude team accounts. A missing metric appears as unavailable.
 
-The workspace charts show running counts over the selected range and current counts by template. **Running nodes** shows Ready Kubernetes nodes over the same range. **Relay health** includes latency, request failures, storage, and resource usage from the selected Cloud deployment.
+The workspace charts show running counts over the selected range and a time series for each template, including templates that stopped running during the range. **Running nodes** shows Ready Kubernetes nodes over the same range. **Relay health** includes latency, request failures, storage, and resource usage from the selected Cloud deployment.
 
 **Estimated monthly cost** projects 730 hours of VM compute at the observed size and mix of the deployment’s GKE service and workspace pools. The chart shows hourly compute cost over the selected range. The estimate uses Google’s published on-demand E2 rates by machine type and region. It requires the updated GKE collector and account-manager gateway and excludes disks, networking, billing discounts, and cluster management fees. Missing inventory or unsupported pricing leaves the affected interval unavailable.
 

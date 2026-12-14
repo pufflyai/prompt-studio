@@ -6,7 +6,6 @@ import { psTheme } from "@pstdio/ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
-import type { Section } from "./relay/model";
 import { deployedMachineKind } from "./resources";
 import type { MonitoringCommands } from "./workspace-monitoring-client";
 import { WorkspaceMonitoringDashboard } from "./workspace-monitoring-dashboard";
@@ -27,7 +26,6 @@ export default defineExtensionView({
       const machine = resource?.type === deployedMachineKind.id ? resource : undefined;
       const signIn = selectedWorkspaceSignIn(machine);
       const [revision, setRevision] = useState(0);
-      const [relaySection, setRelaySection] = useState<Section>("Overview");
       useEffect(() => client.events.subscribe(accountEvents.changed, () => setRevision((value) => value + 1)), []);
       const range = monitoringRange(params?.["monitoring-range"]);
       const locale = context.locale;
@@ -60,7 +58,6 @@ export default defineExtensionView({
                 locale={locale}
                 t={t}
                 update={update}
-                relaySection={{ value: relaySection, onChange: setRelaySection }}
               />
             )}
           </Box>

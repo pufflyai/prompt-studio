@@ -31,6 +31,21 @@ export function WorkspaceComputeCost({ cost, locale, t }: WorkspaceComputeCostPr
     ({ segment }, index) => points[index - 1]?.segment !== segment && points[index + 1]?.segment !== segment,
   );
   const color = chartColor("vis.categorical.2");
+  const reason = {
+    "monitoring-disabled": t(
+      "cloud-workspaces.monitoring-gcp-disabled",
+      "Cloud monitoring is disabled on this deployment.",
+    ),
+    "monitoring-access": t(
+      "cloud-workspaces.monitoring-gcp-access",
+      "Sign in as a Cloud deployment operator to see VM costs.",
+    ),
+    "inventory-unavailable": t(
+      "cloud-workspaces.monitoring-gcp-inventory-unavailable",
+      "Cloud monitoring could not read GKE VM inventory.",
+    ),
+    "empty-inventory": t("cloud-workspaces.monitoring-gcp-no-instances", "No current GKE VM inventory is available."),
+  };
   return (
     <Stack as="section" minW="0" gap="sm">
       <Text as="h2" textStyle="heading/S">
@@ -67,7 +82,7 @@ export function WorkspaceComputeCost({ cost, locale, t }: WorkspaceComputeCostPr
                     count: format.number.format(cost.unpricedInstances),
                   },
                 )
-              : t("cloud-workspaces.monitoring-gcp-no-instances", "No current GKE VM inventory is available.")
+              : reason[cost.reason ?? "inventory-unavailable"]
           }
         />
       )}
