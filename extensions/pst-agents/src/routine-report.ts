@@ -32,6 +32,7 @@ export async function notifyChannel(
   run: AgentRun,
   worker: boolean,
   edits: StorageGroup["edits"],
+  canNotify: boolean,
 ) {
   if (
     !run.admissionKey ||
@@ -44,9 +45,10 @@ export async function notifyChannel(
   if (!receipt || receipt.requestId !== run.requestId || receipt.sessionId !== run.sessionId) return;
   if (!receipt.assistantMessageIds.length) return;
   const answer = await confirmedReply(ctx, receipt);
-  if (answer === undefined) return worker ? "retry" : "defer";
+  if (canNotify && answer === undefined) return worker ? "retry" : "defer";
   if (!answer) return;
   await retainReply(ctx, run, answer, edits);
+  if (!canNotify) return;
   const message = routineReport(answer)?.channel;
   if (!message) return;
   if (!worker) return "defer";

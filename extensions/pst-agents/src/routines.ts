@@ -229,15 +229,12 @@ async function settleOccurrence(
   if (success) status = "completed";
   else if (run.requestStatus === "cancelled") status = "cancelled";
   let reason: string = run.exitCause ?? "unknown_terminal";
-  if (
-    success &&
-    current.routine.enabled &&
-    current.agent.enabled &&
-    current.routine.revision === saved.occurrence.revision
-  ) {
-    const notification = await notifyChannel(ctx, saved.occurrence, run, worker, edits).catch(() =>
-      worker ? "retry" : "defer",
-    );
+  if (success) {
+    const canNotify =
+      current.routine.enabled && current.agent.enabled && current.routine.revision === saved.occurrence.revision;
+    const notification = await notifyChannel(ctx, saved.occurrence, run, worker, edits, canNotify).catch(() => {
+      if (canNotify) return worker ? "retry" : "defer";
+    });
     // Active occurrences are picked up by the next minute's scheduled worker.
     if (notification === "defer") return;
     if (notification === "retry") {

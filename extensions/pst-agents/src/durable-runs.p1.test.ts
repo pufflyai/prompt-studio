@@ -462,8 +462,10 @@ test.each([
   "quiet",
   "legacy",
   "paused",
+  "already paused",
 ])("Activity and delivery respect the model's %s choice", async (choice) => {
   const messages = {
+    "already paused": "Needs approval.",
     paused: "Needs approval.",
     legacy: "Choose a time.",
     short: "Please choose a release window.",
@@ -594,6 +596,7 @@ test.each([
     expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
     return;
   }
+  if (choice === "already paused") await pauseRoutine(ctx, routine.id, routine.revision, false);
   if (choice === "paused") {
     const read = ctx.sessions.getConversation;
     ctx.sessions.getConversation = async (id) => {
@@ -615,7 +618,7 @@ test.each([
   expect(settled.items[0]?.answer?.text).toBe(activity);
   if (channel) expect(JSON.stringify(settled.items)).not.toContain(channel);
   expect(sent).toEqual(
-    channel && choice !== "paused"
+    channel && !choice.endsWith("paused")
       ? [expect.objectContaining({ message: channel, routineId: routine.id, routineRevision: routine.revision })]
       : [],
   );
