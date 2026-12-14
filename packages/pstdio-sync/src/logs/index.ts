@@ -1,3 +1,4 @@
+export { RetainedLogHistoryError } from "./log-checkpoint";
 export { createLogCollection, type LogDirectoryEntry, type LogRemote } from "./log-collection";
 export { decodeLogCursor, encodeLogCursor, type LogCursor, logBatchEnd, logPageLimit } from "./log-cursor";
 export { followLogPages } from "./log-follow";

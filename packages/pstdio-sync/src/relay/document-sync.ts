@@ -51,6 +51,20 @@ const pendingChanges = (input: DocumentSyncInput, remote: Y.Doc, acknowledgedRev
     : store.transaction(owner, async ({ document }) => !!missingUpdate(document, remote));
 };
 
+const readOnlyContentAvailable = async (
+  { store, owner }: DocumentSyncInput,
+  remote: Y.Doc,
+  merge: () => Promise<Y.Doc | null>,
+) => {
+  // A directory can announce a text file before the writer publishes its initial history.
+  if (store.initialHistory && isEmptyDocument(remote))
+    return store.transaction(owner, async ({ document }) => !isEmptyDocument(document));
+  const merged = await merge();
+  merged?.destroy();
+  // Adopting independent histories needs a writer. Until then the remote text has not been applied.
+  return merged !== null;
+};
+
 export const createDocumentSync = (input: DocumentSyncInput) => {
   const { owner, store, space, documentId, relay } = input;
   const limits = input.limits ?? latestStateLimits;
@@ -249,14 +263,9 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
     writable = (await input.canWrite?.()) ?? true;
     if (!writable) {
       await read();
-      // A directory can announce a text file before the writer publishes its initial history.
-      // Keep local text available, but an empty reader must wait for the source.
-      const awaitingSeed = store.initialHistory && isEmptyDocument(remote);
-      if (!awaitingSeed) (await mergeLocal())?.destroy();
+      const available = await readOnlyContentAvailable(input, remote, mergeLocal);
       if (input.trackReadOnlyChanges === true) await acknowledge();
-      downloaded =
-        !incomplete &&
-        (!awaitingSeed || (await store.transaction(owner, async ({ document }) => !isEmptyDocument(document))));
+      downloaded = !incomplete && available;
       return;
     }
     while (true) {

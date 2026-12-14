@@ -1,7 +1,13 @@
 import { extensionTransportName } from "pstdio-api-contracts/extension-host";
 import type { StorageOwner } from "pstdio-sync";
 import type { SyncSpace } from "pstdio-sync/encryption";
-import { createLogStreamSync, type LogDirectoryEntry, type LogRemote, type LogStreamStore } from "pstdio-sync/logs";
+import {
+  createLogStreamSync,
+  type LogDirectoryEntry,
+  type LogRemote,
+  type LogStreamStore,
+  RetainedLogHistoryError,
+} from "pstdio-sync/logs";
 import type { DocumentRelay, SubscribeDocument } from "pstdio-sync/relay";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 
@@ -60,10 +66,23 @@ export const createRelayLogs = (input: {
       state.tail = next.catch(() => {});
       return next;
     };
+    const readRetained = async <T>(read: () => Promise<T>, local?: () => Promise<T>) => {
+      try {
+        return await run(read);
+      } catch (error) {
+        // Keep the repair visible through status, even when the local read succeeds.
+        if (input.readOnly && local && error instanceof RetainedLogHistoryError) return local();
+        throw error;
+      }
+    };
     state.remote = {
       publish: () => (input.readOnly ? Promise.resolve() : run(sync.publish)),
-      read: (options) => run(() => sync.read(options)),
-      plan: (options) => run(() => sync.plan(options)),
+      read: (options) =>
+        readRetained(
+          () => sync.read(options),
+          () => store.read(options),
+        ),
+      plan: (options) => readRetained(() => sync.plan(options), store.plan?.bind(store, options)),
       compact: () => run(sync.compact),
     };
     documents.add(documentId);

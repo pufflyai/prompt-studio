@@ -233,6 +233,22 @@ const textDevice = async (relay: ReturnType<typeof relayFixture>["relay"], sourc
   };
 };
 
+test("a reader awaiting adoption keeps local edits and does not report the remote history downloaded", async () => {
+  const { relay } = relayFixture();
+  const writer = await textDevice(relay, "initial");
+  const reader = await textDevice(relay, "initial", true);
+  try {
+    reader.text().insert(0, "offline ");
+    await writer.sync.synchronize();
+    await reader.sync.synchronize();
+    expect(await reader.sync.status()).toMatchObject({ downloaded: false, pending: true });
+    expect(reader.text().toString()).toBe("offline initial");
+  } finally {
+    writer.close();
+    reader.close();
+  }
+});
+
 test("a local text seed waits for its writer when there is no remote history", async () => {
   const { relay, writes, states } = relayFixture();
   const local = await textDevice(relay, "Offline text", true);

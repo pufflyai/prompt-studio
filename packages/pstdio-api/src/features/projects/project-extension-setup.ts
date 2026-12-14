@@ -59,6 +59,7 @@ const enableDefaultProjectExtensions = async (
   deps: ProjectsRouteDeps,
   projectId: string,
   existingExtensionIds: Set<string>,
+  published: Set<string>,
 ) => {
   const defaults = await resolveDefaultExtensionsConfig();
   const names = new Set(
@@ -79,7 +80,12 @@ const enableDefaultProjectExtensions = async (
       )
     )
       continue;
-    if (!pack && existingExtensionIds.has(installedSource.extension_id)) continue;
+    // A pending default pack can retry a partial install, never override a shared selection.
+    if (
+      published.has(installedSource.extension_id) ||
+      (!pack && existingExtensionIds.has(installedSource.extension_id))
+    )
+      continue;
     try {
       if (pack) await enableDefaultPack(deps, projectId, existingExtensionIds, instance.id);
       else await deps.extensionService.setProjectExtensionEnabled(instance.id, true);
@@ -165,12 +171,13 @@ export const setupProjectExtensions = async (
     }),
   );
   await traceSetupPhase("project.extension_enable", { project_id: projectId }, async () => {
+    let published = new Set<string>();
     if (preservePublished) {
       const instances = await deps.extensionService.listProjectExtensionInstances(projectId);
       const ids = instances.map(({ installedSource }) => installedSource.extension_id);
-      for (const id of await publishedChoices(deps, projectId, ids)) preservedExtensionIds.add(id);
+      published = await publishedChoices(deps, projectId, ids);
     }
-    await enableDefaultProjectExtensions(deps, projectId, preservedExtensionIds);
+    await enableDefaultProjectExtensions(deps, projectId, preservedExtensionIds, published);
   });
   await adoptWorkspacesTool(deps, projectId);
 

@@ -43,7 +43,13 @@ test("an extension's active log follower reads encrypted changes through its reg
       controller.abort();
       await transport.close();
     });
-    return { transport, subscriptions, log: service.logs.open(owner, { name: "comments" }, "project"), controller };
+    return {
+      service,
+      transport,
+      subscriptions,
+      log: service.logs.open(owner, { name: "comments" }, "project"),
+      controller,
+    };
   };
   const offline = await peer(true);
   await offline.log.append("waiting", { id: "waiting" });
@@ -63,4 +69,31 @@ test("an extension's active log follower reads encrypted changes through its reg
   expect(second.transport.has("another-owner-document")).toBe(false);
   second.controller.abort();
   expect((await iterator.next()).done).toBe(true);
+  const device = first.service.logs.open(owner, { name: "device", writer: "device" }, "project");
+  await device.append("local", { id: "local" });
+  await first.transport.publish();
+  await first.transport.close();
+  const empty = numberRelayFixture();
+  const reader = createRelayLogs({
+    owner,
+    space,
+    service: first.service.logs,
+    readOnly: true,
+    signal: first.controller.signal,
+    relay: (documentId) => empty.relay(documentId),
+  });
+  try {
+    expect((await device.read()).entries.map((entry) => entry.id)).toEqual(["local"]);
+    expect((await reader.status()).needsAttention).toBe(true);
+  } finally {
+    await reader.close();
+  }
+  const retained = await peer(true);
+  expect((await retained.log.read()).entries.map((entry) => entry.id)).toEqual(["first", "second"]);
+  const idOnRelay = retained.subscriptions[0]!;
+  const missing = numberRelayFixture();
+  Object.assign(relays.relay(idOnRelay), missing.relay(idOnRelay));
+  expect((await retained.log.read()).entries.map((entry) => entry.id)).toEqual(["first", "second"]);
+  expect((await retained.transport.status()).needsAttention).toBe(true);
+  expect(missing.requests(idOnRelay).writes).toBe(0);
 });

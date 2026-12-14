@@ -168,22 +168,22 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
       }, 1000);
   };
   // Serialize catalog work per project. A stalled tool cannot hold other downloads or retries.
-  const activations = new Map<RelayWorkbench, { next?: Map<string, string>; done: Promise<void> }>();
+  const activations = new Map<RelayWorkbench, { owners: Map<string, string>; done: Promise<void> }>();
   const scheduleActivation = (config: RelayWorkbench, owners: Map<string, string>) => {
     const previous = activations.get(config);
     if (previous) {
-      previous.next = owners;
+      previous.owners = owners;
       return;
     }
-    const job = { next: owners as Map<string, string> | undefined, done: Promise.resolve() };
+    const job = { owners, done: Promise.resolve() };
     activations.set(config, job);
     job.done = (async () => {
       try {
-        while (job.next && isCurrent(config)) {
-          const next = job.next;
-          job.next = undefined;
-          await extensions.activate(config, next).catch(() => retryDiscovery(config.workbenchId));
+        while (isCurrent(config)) {
+          const started = job.owners;
+          await extensions.activate(config, () => job.owners).catch(() => retryDiscovery(config.workbenchId));
           if (isCurrent(config)) statusChanged(config.workbenchId);
+          if (job.owners === started) break;
         }
       } finally {
         activations.delete(config);
@@ -194,8 +194,9 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
     for (const [workbenchId, config] of [...workbenches]) {
       if (!isCurrent(config)) continue;
       for (const owners of lifecycleOwners) owners.ensure(config);
-      const owners = await extensions.download(config).catch(() => retryDiscovery(workbenchId));
-      if (owners && isCurrent(config)) scheduleActivation(config, owners);
+      await extensions
+        .download(config, (owners) => scheduleActivation(config, owners))
+        .catch(() => retryDiscovery(workbenchId));
       statusChanged(workbenchId);
     }
   };

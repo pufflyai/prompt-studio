@@ -111,7 +111,7 @@ export const createRelayExtensionConnections = (input: {
     await Promise.all(obsolete.map(([key, connection]) => stop(key, connection)));
   };
 
-  const download = async (config: RelayWorkbench) => {
+  const download = async (config: RelayWorkbench, onReaders: (owners: Map<string, string>) => void) => {
     const { workbenchId } = config;
     const [{ owners, enabled, announced }, stored] = await Promise.all([
       inventory(workbenchId),
@@ -121,19 +121,20 @@ export const createRelayExtensionConnections = (input: {
     if (!isCurrent(config)) return;
     // Document transport can start while the extension runtime is still preparing its sources.
     for (const id of owners.keys()) ensureDownload(config, id);
+    onReaders(owners);
     const localIds = [...new Set([...stored, ...enabled.map(({ installedSource }) => installedSource.extension_id)])];
     if (localIds.some((id) => !announced.has(id)))
       await deps.projectInfoService.write(workbenchId, { dataOwners: localIds });
-    return owners;
   };
 
-  const activate = async (config: RelayWorkbench, owners: Map<string, string>) => {
+  const activate = async (config: RelayWorkbench, latestOwners: () => Map<string, string>) => {
     const { workbenchId } = config;
     const snapshot = await deps.extensionRuntimeCatalog.get(workbenchId);
     if (!isCurrent(config)) return;
     const workspace = await deps.workspaceService.getDefault(workbenchId);
     if (!isCurrent(config)) return;
-    const desired = new Map([...owners.keys()].map((id) => [id, downloadOnly]));
+    // A refresh may have started more readers while the catalog was loading.
+    const desired = new Map([...latestOwners().keys()].map((id) => [id, downloadOnly]));
     for (const source of snapshot.enabledSources) {
       desired.set(source.installedSource.extension_id, extensionOwnerContextKey({ source, snapshot, workspace }));
     }

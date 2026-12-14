@@ -17,7 +17,8 @@ export const createPublishedToolActivation = (input: {
 }) => {
   const { deps, projectId, signal } = input;
   let desired: string | undefined;
-  let attempted: string | undefined;
+  let requested = 0;
+  let attempted = 0;
   let running: Promise<void> | undefined;
   let failed: { key: string; delay: number; error: string } | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -25,7 +26,7 @@ export const createPublishedToolActivation = (input: {
   const drain = async () => {
     while (desired !== undefined && !signal.aborted) {
       const candidate = desired;
-      attempted = candidate;
+      attempted = requested;
       try {
         const catalog = await openPublishedCatalog(deps, projectId, signal);
         const policy = await catalog.readPolicy();
@@ -51,7 +52,7 @@ export const createPublishedToolActivation = (input: {
         retryLater(candidate, error);
         return;
       }
-      if (candidate === desired) return;
+      if (requested === attempted) return;
     }
   };
 
@@ -74,13 +75,15 @@ export const createPublishedToolActivation = (input: {
       .then(drain)
       .finally(() => {
         running = undefined;
-        if (desired !== attempted) start();
+        if (requested !== attempted) start();
         input.changed?.();
       });
     input.changed?.();
   };
   return {
     select(key: string) {
+      // Local choices can change during activation even if the remote selector did not.
+      requested++;
       if (key !== desired) {
         clearTimeout(retry);
         retry = undefined;
@@ -89,6 +92,7 @@ export const createPublishedToolActivation = (input: {
       start();
     },
     retry() {
+      requested++;
       clearTimeout(retry);
       retry = undefined;
       start();

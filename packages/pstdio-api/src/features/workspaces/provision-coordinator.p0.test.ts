@@ -211,6 +211,14 @@ describe("provisionProjectWorkspaces", () => {
       [{ code: "sync_failed", severity: "error", message: "tool failed", extensionId: "example.tool" }],
       [],
     );
+    await runWorkspaceProvisioning(
+      deps,
+      { projectId: "p1", workspace: row, repoPath: "/repo", background: true },
+      hooks,
+    );
+    expect(row.provider_params_json?.toolProvisionError).toBe("tool failed");
+    await provisionProjectWorkspaces(deps, "p1", makeHooks(undefined, []));
+    expect(row.provider_params_json?.toolProvisionError).toBeUndefined();
     await provisionProjectWorkspaces(deps, "p1", hooks);
     expect(row.setup_error).toBeNull();
     expect(row.provider_params_json?.toolProvisionError).toBe("tool failed");

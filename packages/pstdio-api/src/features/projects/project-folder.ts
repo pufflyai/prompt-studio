@@ -2,12 +2,6 @@ import { basename } from "node:path";
 import type { CreateProjectInput, ExtensionSetupWarning } from "pstdio-api-contracts";
 import { apiLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
-import {
-  installRepoDefaultExtensions,
-  registerInstalledExtensionSources,
-  resolveDefaultExtensionsConfig,
-} from "../extensions/default-extensions";
-import { syncRepoExtensionsForProject } from "../extensions/repo-extensions";
 import { inProjectWorkspaceQueue, runWorkspaceProvisioning } from "../workspaces/provision-coordinator";
 import { ensureWorkspaceConfig } from "../workspaces/workspace-config";
 import { PROVIDER_READY_TIMEOUT_MS } from "../workspaces/workspace-provider-creation";
@@ -21,7 +15,8 @@ import {
 } from "../workspaces/workspace-provider-service";
 import type { ProjectsRouteDeps } from "./deps";
 import { restoreProjectArtifacts } from "./project-artifacts";
-import { publishedChoices, retryProjectExtensions, setupProjectExtensions } from "./project-extension-setup";
+import { retryProjectExtensions, setupProjectExtensions } from "./project-extension-setup";
+import { setupRepoExtensions } from "./setup-repo-extensions";
 
 const creations = new Map<string, Promise<unknown>>();
 export const withFolderCreation = async <T>(path: string | null, create: () => Promise<T>) => {
@@ -97,37 +92,7 @@ const configureProjectTools = async (
     const setupError = await extensionSetupError(setupExtensions);
     if (setupError) throw new Error(setupError);
   });
-  const defaults = await traceSetupPhase("project.defaults", context, () =>
-    resolveDefaultExtensionsConfig(process.env),
-  );
-  const defaultsByName = new Map<string, string>();
-  await traceSetupPhase("project.repo_extensions", context, () =>
-    installRepoDefaultExtensions({
-      defaultExtensions: defaults.defaultExtensions,
-      repoPath: rootPath,
-      releaseRef: deps.extensionUpgradeService?.releaseRef,
-      registerInstalledSources: async (installed) => {
-        await registerInstalledExtensionSources(deps.extensionService, installed);
-        for (const source of installed) defaultsByName.set(source.installName, source.metadata.id);
-      },
-    }),
-  );
-  // Repo defaults are installed after the user defaults. Respect shared choices before importing either copy.
-  const restricted = options.restored || options.backgroundTools;
-  if (restricted && defaultsByName.size) {
-    const choices = await publishedChoices(deps, projectId, [...defaultsByName.values()]);
-    for (const [name, id] of defaultsByName) if (choices.has(id)) defaultsByName.delete(name);
-  }
-  await traceSetupPhase("project.repo_sync", context, () =>
-    syncRepoExtensionsForProject({
-      extensionService: deps.extensionService,
-      installedExtensionSourcesService: deps.installedExtensionSourcesService,
-      projectId,
-      repoPath: rootPath,
-      // Only defaults this host just installed are trusted in a restored folder.
-      enable: restricted ? (name) => defaultsByName.has(name) : undefined,
-    }),
-  );
+  await setupRepoExtensions(deps, context, rootPath, Boolean(options.restored || options.backgroundTools));
   if (
     hasPendingRestoredFolderSetup(workspace) ||
     workspace.provider_params_json.restrictedDiscoveryPending ||

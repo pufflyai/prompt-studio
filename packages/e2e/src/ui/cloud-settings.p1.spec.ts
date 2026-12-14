@@ -16,6 +16,15 @@ test("Cloud offers sign-in immediately and keeps deployment selection under Adva
   await page.route("**/v1/account", (route) =>
     route.fulfill({ status: 500, json: { error: "Account status unavailable" } }),
   );
+  await page.route("**/v1/account/deployment", (route) =>
+    route.fulfill({
+      json: {
+        deploymentOrigin: "https://saved.example.test",
+        managerOrigin: "https://saved.example.test/accounts",
+        activeManagerOrigin: "https://other.example.test/accounts",
+      },
+    }),
+  );
   await page.goto(`/projects/${project.id}/`);
   await expect(page.locator("footer").getByRole("button", { name: "Cloud sync", exact: true })).toHaveCount(0);
   await page.getByRole("option", { name: "Settings", exact: true }).click();
@@ -31,9 +40,16 @@ test("Cloud offers sign-in immediately and keeps deployment selection under Adva
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
   await page.getByRole("button", { name: "Advanced", exact: true }).click();
   const url = page.getByRole("textbox", { name: "Deployment URL" });
-  await expect(url).toHaveValue(/^https:/);
+  await expect(url).toHaveValue("https://saved.example.test");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeEnabled();
+  await save.click();
+  const confirm = page.getByRole("button", { name: "Sign out and switch deployment", exact: true });
+  await expect(confirm).toBeVisible();
+  await page.unroute("**/v1/account/deployment");
   await url.fill("http://invalid.example.test");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await save.click();
+  await confirm.click();
   await expect(page.getByRole("alert")).toBeVisible();
   const microsoft = page.getByRole("button", { name: "Sign in with Microsoft" });
   await expect(microsoft).toBeVisible();

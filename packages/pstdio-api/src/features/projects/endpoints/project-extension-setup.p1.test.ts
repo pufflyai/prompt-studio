@@ -277,6 +277,49 @@ test("setup retry preserves a disabled provider when its default moves to user s
   ).toBe(true);
 });
 
+test.each([
+  false,
+  true,
+])("a resumed recovery trusts only unchanged defaults installed before discovery (changed: %s)", async (changed) => {
+  const { deps } = handle;
+  const { id } = await deps.projectService.create({ name: "Interrupted discovery" });
+  const fixture = await extension("recovered-default");
+  const manifest = join(fixture.source, "package.json");
+  await writeFile(
+    manifest,
+    JSON.stringify({ ...JSON.parse(await readFile(manifest, "utf8")), pstdio: { scope: "repo" } }),
+  );
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([fixture]);
+  const folder = join(root, "recovery");
+  await mkdir(folder);
+  const target = join(folder, ".pstdio/extensions/recovered-default/extension.ts");
+  const initial = { provider_id: "pstdio.root", params: { path: folder } };
+  const list = deps.extensionService.listProjectExtensionInstances;
+  deps.extensionService.listProjectExtensionInstances = async (...args) => {
+    if (await Bun.file(target).exists()) throw new Error("Interrupted after installing the default");
+    return list(...args);
+  };
+  try {
+    const interrupted = await initializeProjectWorkspace(deps, id, initial, undefined, { restored: true });
+    expect(interrupted.setup_error).toBe("Interrupted after installing the default");
+  } finally {
+    deps.extensionService.listProjectExtensionInstances = list;
+  }
+  const marker = join(root, "modified-tool-ran");
+  if (changed)
+    await writeFile(
+      target,
+      `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(marker)}, "ran"); export default {};`,
+    );
+  const result = await initializeProjectWorkspace(deps, id, initial);
+  expect(result.setup_error).toBeNull();
+  const installed = await list(id);
+  expect(
+    installed.find((row) => row.installedSource.extension_id === "example.recovered-default")?.instance.enabled,
+  ).toBe(!changed);
+  expect(await Bun.file(marker).exists()).toBe(false);
+});
+
 test("an interrupted restored folder still registers copied tools as disabled when setup is retried", async () => {
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   const fixture = await extension("copied-tool");

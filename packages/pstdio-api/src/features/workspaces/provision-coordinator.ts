@@ -76,7 +76,7 @@ export const runWorkspaceProvisioning = async <W extends ProvisionWorkspace>(
     if (!input.background) await deps.workspaceService.setInitializing(workspace.id, true);
     try {
       const { payload, error } = await provisionWorkspaceFiles(deps, { ...input, workspace: current }, hooks);
-      if (error) throw new Error(error);
+      if (error) return await reportToolFailure(deps, input, current, error);
       const result = await deps.workspaceService.setSetupError(workspace.id, null);
       hooks.fireReadyAsync(deps, projectId, workspaceEvents.ready, payload);
       return (result ?? current) as W;
@@ -90,6 +90,19 @@ export const runWorkspaceProvisioning = async <W extends ProvisionWorkspace>(
 
 const withProvisionError = (params: Record<string, unknown>, message: string | null) =>
   message ? { ...params, toolProvisionError: message } : params;
+
+const reportToolFailure = async <W extends ProvisionWorkspace>(
+  deps: ProvisionCoordinatorDeps,
+  input: ProvisionInput<W> & { background?: boolean },
+  current: NonNullable<Awaited<ReturnType<ProvisionCoordinatorDeps["workspaceService"]["get"]>>>,
+  error: string,
+) => {
+  if (!input.background) throw new Error(error);
+  const updated = await deps.workspaceService.updateProviderProjection(current.id, {
+    provider_params_json: withProvisionError(current.provider_params_json, error),
+  });
+  return (updated ?? current) as W;
+};
 
 const maintainWorkspace = (
   deps: ProvisionCoordinatorDeps,

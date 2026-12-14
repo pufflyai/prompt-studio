@@ -240,6 +240,7 @@ type InstallRepoDefaultExtensionsInput = {
   releaseRef?: string;
   prepareSharedCheckout?: typeof createSharedNamedSourceCheckout;
   registerInstalledSources?: InstallDefaultExtensionsDeps["registerInstalledSources"];
+  beforePromote?: (source: InstalledExtensionSource) => Promise<void>;
 };
 
 const defaultInstalledPath = (entry: DefaultExtensionEntry, root: string, name: string) => {
@@ -260,10 +261,14 @@ const isInstalledUserExtension = (entry: DefaultExtensionEntry, extensionsRoot: 
   return existsSync(join(defaultInstalledPath(entry, extensionsRoot, installName), "package.json"));
 };
 
-const materializeRepoDefault = async (input: InstallExtensionSourceInput) => {
+const materializeRepoDefault = async (
+  input: InstallExtensionSourceInput,
+  beforePromote: InstallRepoDefaultExtensionsInput["beforePromote"],
+) => {
   let installed: InstalledExtensionSource | undefined;
   try {
     installed = await installExtensionSource(input);
+    await beforePromote?.(installed);
     if (installed.installation) await activatePreparedInstall(installed.installation);
     return installed;
   } catch (error) {
@@ -315,14 +320,17 @@ export const installRepoDefaultExtensions = async (input: InstallRepoDefaultExte
           }
 
           const installInput = toInstallInput(resolved.entry, input.releaseRef);
-          const installed = await materializeRepoDefault({
-            ...installInput,
-            existsOk: false,
-            force: false,
-            prepareNamedSource,
-            repoPath: input.repoPath,
-            retainBackup: Boolean(input.registerInstalledSources),
-          });
+          const installed = await materializeRepoDefault(
+            {
+              ...installInput,
+              existsOk: false,
+              force: false,
+              prepareNamedSource,
+              repoPath: input.repoPath,
+              retainBackup: Boolean(input.registerInstalledSources),
+            },
+            input.beforePromote,
+          );
           if (installed) {
             prepared.push(installed);
             materialized.push(resolved.installName);

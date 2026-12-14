@@ -26,6 +26,8 @@ const CloudManagerSettings = ({
   const [confirmation, setConfirmation] = useState<{ current: string; target: string | null }>();
   const current = selection.activeManagerOrigin;
   const origin = draft ?? selection.deploymentOrigin ?? new URL(selection.managerOrigin).origin;
+  const targetManager = `${origin.trim().replace(/\/+$/, "")}/accounts`;
+  const unchanged = targetManager === selection.managerOrigin && (!current || current === targetManager);
   const submit = (target: string | null, confirmed = false) => {
     if (current && !confirmed) return setConfirmation({ current, target });
     save(target, confirmed, () => {
@@ -52,7 +54,7 @@ const CloudManagerSettings = ({
         <HStack>
           <Button
             variant="outline"
-            disabled={disabled || !origin.trim() || origin.trim() === selection.deploymentOrigin}
+            disabled={disabled || !origin.trim() || unchanged}
             onClick={() => submit(origin.trim())}
           >
             {t("cloud.save", { defaultValue: "Save" })}

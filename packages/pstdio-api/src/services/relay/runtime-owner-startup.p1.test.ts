@@ -26,6 +26,9 @@ test("a blocked extension start does not hold up another extension's Cloud saves
   const startReader = coreRecords.startCoreRecordSync;
   const readers = spyOn(coreRecords, "startCoreRecordSync");
   const liveReaders = new Set<string>();
+  const lateOwner = "test.late-owner";
+  const lateReader = Promise.withResolvers<void>();
+  let lateStarts = 0;
   let blocked = false;
   try {
     const project = await app.deps.projectService.create({ name: "Independent downloads" });
@@ -91,6 +94,10 @@ test("a blocked extension start does not hold up another extension's Cloud saves
     };
     readers.mockImplementation((input) => {
       const reader = startReader(input);
+      if (input.ownerId === lateOwner) {
+        lateStarts++;
+        lateReader.resolve();
+      }
       if (input.ownerId !== slow) return reader;
       liveReaders.add(slow);
       return {
@@ -153,12 +160,25 @@ test("a blocked extension start does not hold up another extension's Cloud saves
       state: status.state,
       incomplete: status.sources?.filter((source) => !source.downloaded).map((source) => [source.id, source.error]),
     }).toEqual({ offlineReady: true, state: "waiting-to-sync", incomplete: [] });
+    // A refresh can discover another owner while the previous catalog lookup is still blocked.
+    await app.deps.projectInfoService.write(stalled.id, { dataOwners: [lateOwner] });
+    await runtime.retry(stalled.id);
+    await lateReader.promise;
+    releaseCatalog.resolve();
     releaseFolder.resolve();
     const activated = Date.now() + 2000;
     while (liveReaders.has(slow) && Date.now() < activated) await Bun.sleep(10);
     expect(liveReaders.has(slow)).toBe(false);
     expect((await app.deps.projectInfoService.read(project.id)).dataOwners).toContain(disabledId);
     expect((await runtime.status(project.id)).sources?.find(({ id }) => id === disabledId)?.pending).toBe(true);
+    const until = Date.now() + 3000;
+    while (
+      !(await runtime.status(stalled.id)).sources?.find(({ id }) => id === lateOwner)?.downloaded &&
+      Date.now() < until
+    )
+      await Bun.sleep(10);
+    expect((await runtime.status(stalled.id)).sources?.find(({ id }) => id === lateOwner)?.downloaded).toBe(true);
+    expect(lateStarts).toBe(1);
   } finally {
     releaseCatalog.resolve();
     releaseFolder.resolve();

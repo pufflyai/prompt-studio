@@ -134,7 +134,7 @@ test.each(["default", "harness"])(
   30_000,
 );
 
-test.each(["retry", "disabled", "other", "root validation failure"])(
+test.each(["retry", "disabled", "published disable", "other", "root validation failure"])(
   "default pack recovery preserves the %s choice",
   async (mode) =>
     withPacks(async ({ handle, createProject, publish, unavailable, root }) => {
@@ -184,7 +184,14 @@ test.each(["retry", "disabled", "other", "root validation failure"])(
           sourceHash: fingerprintUpgradeWorkingTree(join(root, "alice.code")),
         });
       unavailable.delete("bob.notes");
-      expect(await retryProjectExtensions(handle.deps, projectId)).toEqual([]);
+      if (mode === "published disable") {
+        const { records } = await handle.deps.extensionStorageService.open({ owner: publishedOwner(projectId) });
+        await records.commit({
+          operationId: "shared-disable",
+          edits: [{ recordId: "alice.code", replace: { revision: "a".repeat(64), enabled: false } }],
+        });
+      }
+      expect(await retryProjectExtensions(handle.deps, projectId, mode === "published disable")).toEqual([]);
       expect(
         (await handle.deps.extensionService.getProjectExtensionInstance(projectId, pack.instance.id))?.instance.enabled,
       ).toBe(shouldRecover);

@@ -233,6 +233,26 @@ test("catch-up reapplies an unchanged shared disable to a local override", async
   expect(activation.status()).toBeUndefined();
   expect((await installed(project.id)).instance.enabled).toBe(false);
   expect(await readFile(draft, "utf8")).toBe("preserve");
+  const service = app.deps.extensionService;
+  const apply = service.activatePublishedExtensions;
+  let changed = false;
+  service.activatePublishedExtensions = async (plans) => {
+    const result = await apply(plans);
+    if (!changed) {
+      changed = true;
+      await service.setProjectExtensionEnabled(local.instance.id, true);
+      activation.retry();
+    }
+    return result;
+  };
+  try {
+    activation.select("disabled");
+    await activation.done();
+    expect(changed).toBe(true);
+    expect((await installed(project.id)).instance.enabled).toBe(false);
+  } finally {
+    service.activatePublishedExtensions = apply;
+  }
 });
 
 test("catch-up restores an evicted published cache and retains extension data", async () => {
