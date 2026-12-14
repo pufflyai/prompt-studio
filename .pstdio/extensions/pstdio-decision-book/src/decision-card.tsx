@@ -31,6 +31,7 @@ export interface Props extends DecisionActions {
   skip?: () => void;
 }
 const stages = {
+  canonical: "",
   discarded: "Discarded",
   audited: "Audit",
   proposed: "Ready for review",

@@ -1,14 +1,15 @@
 import { IconButton as ActionIconButton, Button, HStack, Stack, Text } from "@chakra-ui/react";
-import { ResizableSplitLayout, ScrollArea, SearchableMenu, TreeList } from "@pstdio/ui";
+import { ScrollArea, SearchableMenu } from "@pstdio/ui";
 import { MarkdownPreview } from "@pstdio/ui/rich-text";
-import { FileText, Pencil } from "lucide-react";
-import { useRef } from "react";
+import { Pencil } from "lucide-react";
+
 import { BookAcceptance } from "./book-acceptance";
 import { RuleEditor } from "./book-editor";
 import { type Chapter, findRule, type Rule } from "./book-model";
 import { RuleIdTag, RuleTag } from "./book-resource-tag";
 
 interface BrowserProps {
+  list?: boolean;
   rules: Rule[];
   chapters: Chapter[];
   onMove: (rule: Rule, chapter: number) => void;
@@ -35,6 +36,9 @@ function RulePreview(props: PreviewProps) {
     <Stack h="full" minH="0" minW="0" w="full" gap="0">
       <HStack px="md" py="2xs" gap="sm" minW="0" flexShrink="0" borderBottomWidth="1px" borderColor="border.subtle">
         <RuleIdTag reference={rule.ref} />
+        <Text textStyle="label/S/regular" color="fg.muted">
+          {rule.status === "accepted" ? "Accepted" : "Proposed"}
+        </Text>
         <Text as="h2" textStyle="label/M/medium" minW="0" flex="1" truncate title={rule.title}>
           {rule.title}
         </Text>
@@ -91,76 +95,33 @@ function RulePreview(props: PreviewProps) {
 }
 export function BookBrowser(props: BrowserProps) {
   const { rules, chapters, onMove, chapter, selected, editor, onSelect, onOpen, onEdit, onSave, onCancel } = props;
-  const treeScroll = useRef<HTMLDivElement>(null);
-  const results = rules.filter((rule) => rule.chapter === chapter);
+  if (props.list) {
+    const results = rules.filter((rule) => rule.chapter === chapter);
+    return (
+      <ScrollArea flex="1" minH="0">
+        <Stack p="md" gap="xs">
+          {results.map((rule) => (
+            <Button key={rule.ref} size="sm" variant="ghost" justifyContent="start" onClick={() => onSelect(rule.ref)}>
+              {rule.ref} <Text truncate>{rule.title}</Text>
+            </Button>
+          ))}
+          {!results.length && <Text color="fg.muted">No decisions yet.</Text>}
+        </Stack>
+      </ScrollArea>
+    );
+  }
   const rule = findRule(rules, selected);
+  if (editor) return <RuleEditor key={editor.ref} rule={editor} rules={rules} onSave={onSave} onCancel={onCancel} />;
+  if (!rule) return <Text p="md">Decision unavailable.</Text>;
   return (
-    <ResizableSplitLayout
-      flex="1"
-      minH="0"
-      defaultSizePx={300}
-      contentMinSizePx={320}
-      collapsible={false}
-      separator="line"
-      resizablePanel={
-        <ScrollArea
-          flex="1"
-          h="full"
-          minH="0"
-          minW="0"
-          viewportRef={treeScroll}
-          contentProps={{ minW: "0", w: "full" }}
-        >
-          <TreeList
-            virtualize
-            scrollRef={treeScroll}
-            rowVariant="compact"
-            nodeGap="0"
-            sections={[...new Set(results.map((rule) => rule.section))].map((section) => ({
-              id: section,
-              label: section || undefined,
-              collapsible: false,
-              nodes: results
-                .filter((item) => item.section === section)
-                .map((item) => ({
-                  id: item.ref,
-                  label: item.title,
-                  tooltip: `${item.ref} ${item.title}`,
-                  icon: <FileText />,
-                  rowVariant: "file" as const,
-                  isNavigable: true,
-                })),
-            }))}
-            activeNodeId={selected}
-            onNavigate={(event) => onSelect(event.nodeId)}
-          />
-          {!results.length && (
-            <Text p="sm" color="fg.muted">
-              No rules yet.
-            </Text>
-          )}
-        </ScrollArea>
-      }
-      contentPanel={
-        <>
-          {editor && <RuleEditor key={editor.ref} rule={editor} rules={rules} onSave={onSave} onCancel={onCancel} />}
-          {!editor && rule && (
-            <RulePreview
-              rule={rule}
-              rules={rules}
-              chapters={chapters}
-              onMove={onMove}
-              onOpen={onOpen}
-              onEdit={onEdit}
-            />
-          )}
-          {!editor && !rule && (
-            <Text p="md" color="fg.muted">
-              Select a rule.
-            </Text>
-          )}
-        </>
-      }
+    <RulePreview
+      key={rule.ref}
+      rule={rule}
+      rules={rules}
+      chapters={chapters}
+      onMove={onMove}
+      onOpen={onOpen}
+      onEdit={onEdit}
     />
   );
 }

@@ -9,7 +9,8 @@ import { useBook } from "./use-book";
 export function useAuthoring(client: BookClient, props: WebviewHostProps) {
   const book = useBook(client);
   const { data, run } = book;
-  const resource = props.resource?.type === "requirement" ? props.resource.id : "";
+  const resource =
+    props.resource?.type === "requirement" || props.resource?.type === "decision" ? props.resource.id : "";
   const route = resourceSelection(data, props.resource, props.pageParams);
   const routeChapter = route.chapter;
   const review = String(props.pageParams.review ?? "");
@@ -24,7 +25,7 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
     setForm(routeForm as FormMode);
     void client.page.updateParams({ form: null }).catch((error) => book.setError(String(error)));
   }, [client, routeForm, ready, book.setError]);
-  const [search, setSearch] = useState(false);
+
   useEffect(() => {
     setSelected(resource);
     setEditor((current) => (current?.chapter === routeChapter && !review && resource === current.ref ? current : null));
@@ -103,8 +104,7 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
     setEditor,
     form,
     setForm,
-    search,
-    setSearch,
+
     chapter,
     section,
     focusedId: route.focusedId,

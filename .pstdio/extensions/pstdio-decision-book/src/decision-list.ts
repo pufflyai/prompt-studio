@@ -1,4 +1,5 @@
 import { type Decision, isVisual, type Proposal } from "./decisions";
+import type { Chapter, Rule } from "./model";
 
 const storedNumber = (row: Decision) => (/^IDEA-\d+$/.test(row.id) ? Number(row.id.slice(5)) : row.serial);
 export const nextId = (items: Decision[]) =>
@@ -16,13 +17,14 @@ export function decisionId(
   row: Decision,
   idea = row.stage === "discarded" || row.stage === "idea" || row.stage === "proposed",
 ) {
+  if (row.canonical) return row.id;
   return `${idea ? "IDEA" : "D"}-${String(storedNumber(row) ?? 0).padStart(3, "0")}`;
 }
 export const auditOf = (item: Decision) => (item.history[0]?.type === "audit" ? item.history[0].source : undefined);
 export const titleOf = (item: Decision) => item.proposal?.question ?? item.idea;
 export const descriptionOf = (item: Decision) => item.proposal?.choice ?? item.description ?? auditOf(item)?.choice;
 export const domainOf = (item: Decision) =>
-  item.proposal?.domain ?? auditOf(item)?.domain ?? item.proposal?.category ?? "General";
+  item.canonical?.domain ?? item.proposal?.domain ?? auditOf(item)?.domain ?? item.proposal?.category ?? "General";
 export const lastActivity = (item: Decision) => item.history.at(-1)?.at ?? item.createdAt ?? "";
 export const newest = (left: Decision, right: Decision) => lastActivity(right).localeCompare(lastActivity(left));
 export const authorityOf = (p?: Proposal) => (p?.canvas ? "Human approval" : (p?.authority ?? "Human approval"));
@@ -38,7 +40,7 @@ export const alternativeDraft = (p: Proposal): Proposal => ({
   pullRequests: [],
   authority: isVisual(p) ? "Human approval" : p.authority,
 });
-export const matches = (item: Decision, query: string) =>
+export const searchText = (item: Decision) =>
   [
     decisionId(item),
     decisionId(item, true),
@@ -47,10 +49,30 @@ export const matches = (item: Decision, query: string) =>
     domainOf(item),
     item.idea,
     JSON.stringify(item.history),
-  ]
-    .join(" ")
-    .toLowerCase()
-    .includes(query.trim().toLowerCase());
+  ].join(" ");
+export const matches = (item: Decision, query: string) =>
+  !query || searchText(item).toLowerCase().includes(query.trim().toLowerCase());
+
+// Project the versioned rules on every read so a branch change never leaves stale copies in local history.
+export function canonicalDecisions(workspaceId: string, chapters: Chapter[], rules: Rule[]) {
+  const domains = new Map(chapters.map((c) => [c.id, c.title]));
+  return rules.map<Decision>((rule) => ({
+    id: rule.ref,
+    workspaceId,
+    idea: rule.title,
+    description: rule.statement,
+    canonical: { chapter: rule.chapter, domain: domains.get(rule.chapter) ?? rule.section, status: rule.status },
+    stage: "canonical",
+    history: [],
+  }));
+}
+export const decisionKind = (row: Decision) =>
+  ["idea", "proposed", "discarded"].includes(row.stage) ? ("idea" as const) : ("decision" as const);
+export const decisionLabel = (row: Decision) => {
+  const title = row.canonical ? `${row.canonical.domain} · ${titleOf(row)}` : titleOf(row);
+  return `${decisionId(row)} ${title}`;
+};
+
 export function dayLabel(at: string, now = new Date()) {
   if (!at) return "Earlier";
   const date = new Date(at);

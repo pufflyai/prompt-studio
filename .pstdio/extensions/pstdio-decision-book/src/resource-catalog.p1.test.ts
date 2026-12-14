@@ -5,6 +5,7 @@ import { resourceEntries, resourceSelection } from "./resource-catalog";
 test("book resources have distinct identities and navigate to their own content", () => {
   const book = bookFixture();
   const data = {
+    decisions: [],
     chapters: book.chapters,
     rules: book.rules,
     findings: [{ id: "finding", title: "Review gap", requirements: [book.rules[0].ref], resolved: true }],
@@ -33,6 +34,7 @@ test("book resources have distinct identities and navigate to their own content"
 test("extension chapter and rule resources expose the RBE namespace", () => {
   const book = bookFixture();
   const data = {
+    decisions: [],
     ...book,
     chapters: [{ id: 3, title: "Planner", group: "Extensions" as const }],
     rules: [{ ...book.rules[0], chapter: 3, ref: "RBE 3.A.1" }],

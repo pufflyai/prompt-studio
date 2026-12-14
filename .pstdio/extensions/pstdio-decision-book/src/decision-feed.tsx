@@ -26,7 +26,9 @@ interface Props {
   tickets: Audit[];
   pick: (source: Audit) => void;
 }
+const canonicalStatus = (row: Decision) => (row.canonical?.status === "accepted" ? "Accepted" : "Proposed");
 const stages = {
+  canonical: "",
   discarded: "Discarded",
   proposed: "Ready for review",
   idea: "Draft",
@@ -61,7 +63,7 @@ function BookRow({ row, select, properties }: { row: Decision; select: Props["se
       )}
       {properties.includes("Status") && (
         <Text color="fg.muted" textStyle="label/S/regular">
-          {stages[row.stage]}
+          {row.canonical ? canonicalStatus(row) : stages[row.stage]}
         </Text>
       )}
     </Button>
@@ -105,9 +107,9 @@ function IdeaRow({ title, description, label, status, open, visual }: IdeaProps)
     </Stack>
   );
 }
-const approved: ViewFilterGroup = {
+const visibleDecisions: ViewFilterGroup = {
   conjunction: "and",
-  rules: [{ attributeId: "status", condition: "is-any-of", value: ["Approved"] }],
+  rules: [{ attributeId: "status", condition: "is-any-of", value: ["Approved", "Accepted", "Proposed"] }],
 };
 const field = (id: string, label: string, values: string[]) => ({
   id,
@@ -115,14 +117,14 @@ const field = (id: string, label: string, values: string[]) => ({
   filterable: true,
   type: { kind: "enum" as const, options: [...new Set(values)].sort().map((value) => ({ value, label: value })) },
 });
-const defaults = (page: DecisionView) => (page === "Book" ? approved : EMPTY_VIEW_FILTER);
+const defaults = (page: DecisionView) => (page === "Decisions" ? visibleDecisions : EMPTY_VIEW_FILTER);
 export function useFeed(view: DecisionView) {
   const [mode, sort] = useState("Date");
   const [properties, display] = useState(["Status"]);
   const [filter, setFilter] = useState<ViewFilterGroup>(() => defaults(view));
   useLayoutEffect(() => {
     setFilter(defaults(view));
-    sort("Date");
+    sort(view === "Decisions" ? "Domain" : "Date");
   }, [view]);
   return { mode, sort, properties, display, filter, setFilter, clear: () => setFilter(defaults(view)) };
 }
@@ -180,6 +182,7 @@ function entries({ rows, tickets, view, feed }: Props, query: string) {
   const decisions = rows.map((row) => {
     const draft = row.stage === "idea";
     let status = isApproved(row) ? "Approved" : stages[row.stage];
+    if (row.canonical) status = canonicalStatus(row);
     if (ideas && row.stage !== "discarded") status = draft ? "Draft" : "Ready for review";
     return { id: row.id, title: titleOf(row), row, attributes: { status, domain: domainOf(row), source: "Idea" } };
   });
@@ -234,7 +237,7 @@ export function DecisionFeed(props: Props) {
   const { fields, list } = entries(props, query);
   const decisions = list.flatMap((entry) => ("row" in entry ? [entry.row] : []));
   const ideas = view === "Ideas";
-  const display = view === "Book" ? <Display feed={feed} /> : null;
+  const display = view === "Decisions" ? <Display feed={feed} /> : null;
   return (
     <Stack w="full" minH="0" flex="1" gap="0">
       <DecisionToolbar

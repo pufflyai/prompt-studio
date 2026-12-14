@@ -1,6 +1,6 @@
-import { Box, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, Stack } from "@chakra-ui/react";
 import { Breadcrumb, type BreadcrumbItem, ScrollArea } from "@pstdio/ui";
-import { BookOpen } from "lucide-react";
+
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { AdaptiveTabs } from "./adaptive-tabs";
 import { type DecisionView, views } from "./decisions";
@@ -25,30 +25,16 @@ export function useWidth() {
 export function DecisionShell({ view, open, crumbs, demo, children }: Props) {
   return (
     <Stack minH="0" minW="0" flex="1" gap="0">
-      <Box borderBottomWidth="1px" borderColor="border.subtle">
-        <Stack gap="sm" px="md" py="xs">
-          {demo && (
-            <HStack justify="space-between">
-              <HStack gap="sm">
-                <Box color="purple.fg">
-                  <BookOpen size={20} />
-                </Box>
-                <Text textStyle="heading/S">Decision Book</Text>
-              </HStack>
-
-              <Text textStyle="label/S/regular" color="fg.muted">
-                Demo
-              </Text>
-            </HStack>
-          )}
+      {demo && (
+        <Box px="md" py="xs">
           <AdaptiveTabs labels={views} name="Decision views" current={view} select={open} />
-        </Stack>
-      </Box>
+        </Box>
+      )}
       {crumbs.length === 0 ? (
         children
       ) : (
         <Stack flex="1" minH="0" gap="md">
-          {crumbs.length > 0 && (
+          {demo && (
             <Stack w="full" px="md" pt="sm">
               <Breadcrumb items={[{ title: view, onClick: () => open(view) }, ...crumbs]} />
             </Stack>
@@ -59,7 +45,7 @@ export function DecisionShell({ view, open, crumbs, demo, children }: Props) {
             minH="0"
             contentProps={{ w: "full", minW: "0" }}
           >
-            <Stack gap="md" minW="0" px="md" pb="lg" w="full" maxW="4xl" mx="auto">
+            <Stack gap="md" minW="0" px="md" py="lg" w="full" maxW="4xl" mx="auto">
               {children}
             </Stack>
           </ScrollArea>

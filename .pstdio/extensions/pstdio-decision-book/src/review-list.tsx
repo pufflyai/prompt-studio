@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Button, Stack, Text } from "@chakra-ui/react";
 import { BookFinding } from "./book-findings";
 import { BookSuggestion, type SuggestionAction } from "./book-suggestion";
 import type { BookClient } from "./client";
@@ -30,6 +30,23 @@ export function ReviewList(props: Props) {
   const suggestions = data.suggestions.filter((item) => !focusedId || item.id === focusedId);
   return (
     <Stack gap="md" maxW="6xl">
+      {!focusedId && data.counts[section] > 0 && (
+        <Button
+          size="xs"
+          variant="ghost"
+          alignSelf="end"
+          onClick={() =>
+            run(() =>
+              client.commands["review.mark-read"]({
+                workspaceId: data.workspaceId,
+                ids: (section === "Findings" ? data.findings : data.suggestions).map((item) => item.id),
+              }),
+            )
+          }
+        >
+          Mark all read ({data.counts[section]})
+        </Button>
+      )}
       {section === "Findings" && (
         <>
           {findings.map((finding) => (

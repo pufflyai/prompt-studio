@@ -1,11 +1,14 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import type { WebviewHostProps } from "@pstdio/sdk/extensions";
-import { AlertMessage, Palette, ScrollArea } from "@pstdio/ui";
+import { AlertMessage, ScrollArea } from "@pstdio/ui";
+import { AdaptiveTabs } from "./adaptive-tabs";
 import { AuthoringForm } from "./authoring-form";
 import { BookBrowser } from "./book-browser";
-import { BookControls } from "./book-controls";
 import type { BookClient } from "./client";
+import { decisionKind } from "./decision-list";
 import { DecisionWorkspace } from "./decision-workspace";
+import { views } from "./decisions";
+import type { BookData } from "./read";
 import { ReviewList } from "./review-list";
 import { useAuthoring } from "./use-authoring";
 
@@ -30,20 +33,20 @@ export function BookApp(props: Props) {
         )}
       </Stack>
     );
-  const decisions = !hostProps.resource && !section;
-  const heading = decisions
-    ? "Decision Book"
-    : (section ?? data.chapters.find((chapter) => chapter.id === state.chapter)?.title ?? "Decision Book");
+  const { resource, isRecord, record, decisions, view } = resolveView(data, hostProps, Boolean(section));
   return (
     <Stack h="100dvh" minH="0" minW="0" gap="0" bg="bg" color="fg">
-      <BookControls
-        data={data}
-        heading={heading}
-        section={section}
-        client={client}
-        run={state.run}
-        onSearch={() => state.setSearch(true)}
-      />
+      {!resource && data.exists && (
+        <Stack px="md" py="xs" borderBottomWidth="1px" borderColor="border.subtle">
+          <AdaptiveTabs
+            name="Decision views"
+            labels={[...views, "Findings", "Suggestions"]}
+            current={section ?? view}
+            select={(review) => state.run(() => client.page.updateParams({ review }))}
+          />
+        </Stack>
+      )}
+      {isRecord && !record && <AlertMessage status="error" title="This record is unavailable in this workspace." />}
       {state.error && (
         <AlertMessage status="error" title="Could not update the book" onClose={() => state.setError("")}>
           {state.error}
@@ -52,10 +55,6 @@ export function BookApp(props: Props) {
       {!data.exists ? (
         <Stack p="lg" gap="md">
           <Text>No canonical book exists in this revision.</Text>
-          <Text color="fg.muted">
-            Choose a working workspace containing the migrated book. Accepted intent appears when that repository
-            migration reaches the target branch.
-          </Text>
         </Stack>
       ) : null}
       {data.exists && section ? (
@@ -73,15 +72,23 @@ export function BookApp(props: Props) {
         </ScrollArea>
       ) : null}
       {data.exists && decisions && (
-        <DecisionWorkspace client={client} data={data} state={state} projectId={hostProps.projectId} />
+        <DecisionWorkspace
+          client={client}
+          data={data}
+          state={state}
+          projectId={hostProps.projectId!}
+          record={record}
+          view={view}
+        />
       )}
-      {data.exists && !section && !decisions ? (
+      {data.exists && !section && !decisions && (!isRecord || record) ? (
         <BookBrowser
           rules={data.rules}
           chapters={data.chapters}
           onMove={state.move}
           chapter={state.chapter}
-          selected={state.selected}
+          selected={record?.id ?? state.selected}
+          list={resource?.type === "chapter"}
           editor={state.editor}
           onSelect={state.open}
           onOpen={state.open}
@@ -90,22 +97,6 @@ export function BookApp(props: Props) {
           onCancel={() => state.setEditor(null)}
         />
       ) : null}
-      <Palette
-        open={state.search}
-        label="Search requirements"
-        placeholder="Find an RB / RBE reference, title, or statement…"
-        onClose={() => state.setSearch(false)}
-        entries={data.rules.map((rule) => ({
-          id: rule.ref,
-          label: rule.title,
-          secondaryLabel: rule.ref,
-          searchText: rule.statement,
-          onActivate: () => {
-            state.setSearch(false);
-            state.open(rule.ref);
-          },
-        }))}
-      />
       {state.form && (
         <AuthoringForm
           key={JSON.stringify([data.workspaceId, state.form, state.chapter])}
@@ -124,4 +115,15 @@ export function BookApp(props: Props) {
       )}
     </Stack>
   );
+}
+
+function resolveView(data: BookData, hostProps: WebviewHostProps, section: boolean) {
+  const resource = hostProps.resource;
+  const isRecord = resource?.type === "idea" || resource?.type === "decision";
+  const record = isRecord ? data.decisions.find((row) => row.id === resource.id) : undefined;
+  const decisions = (!resource && !section) || (record && !record.canonical);
+  const review = String(hostProps.pageParams.review ?? "");
+  const list = views.find((name) => name === review) ?? "Decisions";
+  const view = record && decisionKind(record) === "idea" ? "Ideas" : list;
+  return { resource, isRecord, record, decisions, view };
 }

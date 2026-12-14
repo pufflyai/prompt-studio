@@ -1,6 +1,5 @@
 import {
   defineCommand,
-  defineNavigationTree,
   definePage,
   defineView,
   l10n,
@@ -9,10 +8,10 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { bookMenu } from "./book-menu";
-import { queue } from "./decisions";
+
 import { readIndex } from "./read-index";
-import { changed } from "./records";
-import { resourceTarget, ruleTarget } from "./targets";
+
+import { ruleTarget } from "./targets";
 
 export const view = defineView({
   id: "book",
@@ -53,64 +52,4 @@ export const openCommand = defineCommand({
     } else ctx.navigation.open({ kind: "page", page: page.ref });
     return { opened: true };
   },
-});
-export const navigationView = defineView({
-  id: "chapters",
-  title: l10n("book.title", "Decision Book"),
-  body: {
-    kind: "tree",
-    refreshEvents: [changed],
-    async body(ctx) {
-      let data: Awaited<ReturnType<typeof readIndex>>;
-      try {
-        data = await readIndex(ctx);
-      } catch {
-        return [];
-      }
-      const ideas = queue(data.decisions, "Ideas").length;
-      return [
-        {
-          id: "review",
-          collapsible: false,
-          nodes: [
-            {
-              id: "Ideas",
-              label: "Ideas",
-              icon: "lightbulb",
-              badge: ideas ? { label: String(ideas) } : undefined,
-              target: { kind: "page" as const, page: page.ref, params: { review: "" } },
-            },
-            ...["Findings", "Suggestions"].map((section) => ({
-              id: section,
-              label: section,
-              badge: data.counts[section as keyof typeof data.counts]
-                ? { label: String(data.counts[section as keyof typeof data.counts]) }
-                : undefined,
-              target: { kind: "page" as const, page: page.ref, params: { review: section } },
-            })),
-          ],
-        },
-        ...["Core", "Extensions"].map((group) => ({
-          id: group,
-          label: group,
-          collapsible: false,
-          nodes: data.chapters
-            .filter((chapter) => chapter.group === group)
-            .map((chapter) => ({
-              id: `chapter-${chapter.id}`,
-              label: chapter.title,
-              icon: "library",
-              target: resourceTarget("chapter", String(chapter.id), chapter.title, ctx.projectId),
-            })),
-        })),
-      ];
-    },
-  },
-});
-export const navigationTree = defineNavigationTree({
-  id: "chapters",
-  owner: page.ref,
-  slot: "content",
-  view: navigationView.ref,
-  resourceScope: "project",
 });

@@ -1,4 +1,10 @@
 {
+  "book.resource.idea": "Idée",
+  "book.resolve.idea": "Résoudre une idée",
+  "book.search.idea": "Rechercher des idées",
+  "book.resource.decision": "Décision",
+  "book.resolve.decision": "Résoudre une décision",
+  "book.search.decision": "Rechercher des décisions",
   "book.title": "Registre des décisions",
   "book.decide": "Enregistrer une décision",
   "book.capture": "Enregistrer une idée",

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { pullRequest, verdictSchema } from "./audit";
+import type { Rule } from "./model";
 
-export const views = ["Ideas", "Book", "Conflicts"] as const;
+export const views = ["Decisions", "Ideas", "Conflicts"] as const;
 export type DecisionView = (typeof views)[number];
 export const tabCanvas = ".pstdio/extensions/pstdio-decision-book/src/tabs.canvas.tsx";
 export const tabProposal = {
@@ -70,7 +71,18 @@ export interface Decision {
   description?: string;
   createdAt?: string;
   serial?: number;
-  stage: "idea" | "discarded" | "proposed" | "approved" | "review" | "verified" | "rejected" | "retired" | "audited";
+  canonical?: { chapter: number; domain: string; status: Rule["status"] };
+  stage:
+    | "canonical"
+    | "idea"
+    | "discarded"
+    | "proposed"
+    | "approved"
+    | "review"
+    | "verified"
+    | "rejected"
+    | "retired"
+    | "audited";
   proposal?: Proposal;
   preview?: string;
   history: ((Change | { type: "priority"; selected: boolean }) & {
@@ -164,6 +176,7 @@ export const advance = (item: Decision, input: Change): Decision => {
 export const isApproved = (item: Decision) => ["approved", "verified", "review"].includes(item.stage);
 export const queue = (items: Decision[], view: DecisionView, all = false) =>
   items.filter((item) => {
+    if (item.canonical) return view === "Decisions";
     if (view === "Ideas")
       return (
         (all && item.stage === "discarded") ||

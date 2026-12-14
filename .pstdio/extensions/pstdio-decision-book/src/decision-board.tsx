@@ -7,12 +7,15 @@ import { type DecisionActions, DecisionCard } from "./decision-card";
 import { DecisionFeed, useFeed } from "./decision-feed";
 import { cardKey, decisionId, newest } from "./decision-list";
 import { DecisionShell } from "./decision-shell";
-import { type Decision, type DecisionView, type Proposal, queue, tabProposal, views } from "./decisions";
+import { type Change, type Decision, type DecisionView, type Proposal, queue, tabProposal, views } from "./decisions";
 import { IdeaActions } from "./idea-actions";
 
 interface BoardProps extends DecisionActions {
   items: Decision[];
   demo?: boolean;
+  view?: DecisionView;
+  record?: Decision;
+  navigate?: (view: DecisionView, row?: Decision) => void;
   reviewAmendment?: () => void;
   initialAudit?: Audit[];
   capture: (idea: string, proposal?: Proposal, audit?: Verdict, description?: string) => Promise<Decision>;
@@ -24,7 +27,8 @@ function showExample({ items, rules }: BoardProps) {
   );
 }
 function useNavigation(props: BoardProps) {
-  const [view, setView] = useState<DecisionView>("Ideas");
+  const [localView, setView] = useState<DecisionView>("Ideas");
+  const view = props.view ?? localView;
   const feed = useFeed(view);
   const [draft, write] = useState({ title: "", details: "" });
   const [result, notify] = useState<{ title: string; id: string; amendment?: boolean; discarded?: boolean }>();
@@ -38,21 +42,35 @@ function useNavigation(props: BoardProps) {
   };
   const select = (id: string) => {
     generation.current++;
-    setFocus(id);
+    if (props.navigate)
+      props.navigate(
+        view,
+        props.items.find((row) => row.id === id),
+      );
+    else setFocus(id);
   };
   const setDeck = (ids?: string[]) => {
     generation.current++;
     updateDeck(ids);
   };
-  const approved = queue(props.items, "Book").sort(newest).reverse();
+  const approved = queue(props.items, "Decisions")
+    .filter((row) => !row.canonical)
+    .sort(newest)
+    .reverse();
   const remaining = deck?.flatMap((id) => approved.filter((row) => row.id === id));
   const rows = queue(props.items, view, true);
-  const item = remaining ? remaining[0] : rows.find((row) => row.id === focus);
+  const item = remaining ? remaining[0] : (props.record ?? rows.find((row) => row.id === focus));
   const open = (name: string, id = "") => {
     notify(undefined);
     generation.current++;
     setTicket(undefined);
-    setView(views.find((v) => v === name) ?? "Ideas");
+    const target = views.find((v) => v === name) ?? "Ideas";
+    if (props.navigate)
+      props.navigate(
+        target,
+        props.items.find((row) => row.id === id),
+      );
+    setView(target);
     setFocus(id);
     updateDeck(undefined);
   };
@@ -62,29 +80,40 @@ function useNavigation(props: BoardProps) {
   if (remaining) crumbs.push({ title: "Revisit", onClick: revisit });
   if (item) crumbs.push({ title: view === "Ideas" && !remaining ? decisionId(item, true) : decisionId(item) });
   if (ticket) crumbs.push({ title: ticket.ticket });
+  function routeChange(action: Change, saved: unknown) {
+    if (!props.navigate || !saved) return false;
+    if (action.type === "approve" && action.draftAmendment) props.reviewAmendment?.();
+    else if (["approve", "reject", "reopen", "propose", "verify", "fix"].includes(action.type))
+      props.navigate(view, saved as Decision);
+    return true;
+  }
+  function afterChange(row: Decision, action: Change) {
+    if (["propose", "restore"].includes(action.type)) {
+      feed.clear();
+      open("Ideas", row.id);
+    } else if (action.type === "discard") {
+      open("Ideas");
+      notify({ title: `${decisionId(row, true)} discarded`, id: row.id, discarded: true });
+    } else if (remaining) next();
+    else if (["retire", "reject", "approve"].includes(action.type)) {
+      open(view);
+      if (row.proposal?.conflict && action.type === "reject")
+        notify({ title: `Kept ${row.proposal.ref}. Proposal closed.`, id: row.id });
+      if (action.type === "approve" && action.draftAmendment)
+        notify({
+          title: `Proposal approved. Change to ${row.proposal?.ref} drafted for review.`,
+          id: row.id,
+          amendment: true,
+        });
+    }
+  }
   const move: DecisionActions["change"] = async (row, action) => {
     try {
       const start = generation.current;
-      await props.change(row, action);
+      const saved = await props.change(row, action);
       if (generation.current !== start) return;
-      if (["propose", "restore"].includes(action.type)) {
-        feed.clear();
-        open("Ideas", row.id);
-      } else if (action.type === "discard") {
-        open("Ideas");
-        notify({ title: `${decisionId(row, true)} discarded`, id: row.id, discarded: true });
-      } else if (remaining) next();
-      else if (["retire", "reject", "approve"].includes(action.type)) {
-        open(view);
-        if (row.proposal?.conflict && action.type === "reject")
-          notify({ title: `Kept ${row.proposal.ref}. Proposal closed.`, id: row.id });
-        if (action.type === "approve" && action.draftAmendment)
-          notify({
-            title: `Proposal approved. Change to ${row.proposal?.ref} drafted for review.`,
-            id: row.id,
-            amendment: true,
-          });
-      }
+      if (!remaining && routeChange(action, saved)) return;
+      afterChange(row, action);
     } catch {
       return;
     }
@@ -94,7 +123,9 @@ function useNavigation(props: BoardProps) {
       const start = generation.current;
       const entry = await props.capture(title, proposal, undefined, details);
       if (!proposal) write((current) => (current === draft ? { title: "", details: "" } : current));
-      if (start === generation.current) open("Ideas", entry.id);
+      if (start !== generation.current) return;
+      if (props.navigate) props.navigate("Ideas", entry);
+      else open("Ideas", entry.id);
     } catch {
       return;
     }
@@ -231,7 +262,7 @@ function DecisionResult({ props, nav }: { props: BoardProps; nav: ReturnType<typ
           Undo
         </Button>
       ) : (
-        <Button size="sm" variant="outline" onClick={review || (() => open("Book", result.id))}>
+        <Button size="sm" variant="outline" onClick={review || (() => open("Decisions", result.id))}>
           {review ? "Open Suggestions" : "View decision"}
         </Button>
       )}

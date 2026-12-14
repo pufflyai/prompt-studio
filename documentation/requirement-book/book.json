@@ -3042,7 +3042,7 @@
       "chapter": 23,
       "title": "Register book resources",
       "level": 2,
-      "statement": "Rules, chapters, findings and suggestions have registered resource kinds with distinct icons, resolvable identities, search and resource pages. Opening a record retains its chapter or review context, including resolved findings.",
+      "statement": "Every rule appears as a decision with its original reference, content and intent status. Ideas and decisions have distinct resource kinds, global search results, direct links and native breadcrumbs. The book uses a flat view selector without a nested navigation tree, extra header or workspace picker. Chapter, rule, finding and suggestion links remain resolvable.",
       "rationale": "",
       "status": "accepted",
       "section": "Behavior",

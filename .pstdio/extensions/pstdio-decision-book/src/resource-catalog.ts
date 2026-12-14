@@ -1,6 +1,9 @@
+import { decisionKind, decisionLabel, searchText } from "./decision-list";
+import type { Decision } from "./decisions";
 import { type Chapter, chapterReference, type Rule, type Section } from "./model";
-
 export const resourceSpecs = [
+  { id: "idea", label: "Idea", plural: "Ideas", icon: "lightbulb", section: null },
+  { id: "decision", label: "Decision", plural: "Decisions", icon: "book-open-check", section: null },
   { id: "requirement", label: "Rule", plural: "Rules", icon: "list-checks", section: null },
   { id: "chapter", label: "Chapter", plural: "Chapters", icon: "library", section: null },
   { id: "finding", label: "Finding", plural: "Findings", icon: "triangle-alert", section: "Findings" },
@@ -8,6 +11,7 @@ export const resourceSpecs = [
 ] as const;
 export type BookResourceType = (typeof resourceSpecs)[number]["id"];
 interface ResourceData {
+  decisions: Decision[];
   chapters: Chapter[];
   rules: Rule[];
   findings: { id: string; title: string; requirements: string[] }[];
@@ -19,6 +23,15 @@ interface ResourceData {
   }[];
 }
 export const resourceEntries = (data: ResourceData, type: BookResourceType) => {
+  if (type === "idea" || type === "decision")
+    return data.decisions
+      .filter((row) => decisionKind(row) === type)
+      .map((row) => ({
+        id: row.id,
+        label: decisionLabel(row),
+        text: searchText(row),
+        chapter: row.canonical?.chapter ?? data.rules.find((r) => r.ref === row.proposal?.ref)?.chapter ?? 1,
+      }));
   if (type === "requirement")
     return data.rules.map((rule) => ({
       id: rule.ref,

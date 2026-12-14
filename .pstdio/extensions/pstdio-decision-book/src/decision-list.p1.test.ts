@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test";
-import { alternativeDraft, bookGroups, cardKey, decisionId, nextId, numberExisting } from "./decision-list";
+import {
+  alternativeDraft,
+  bookGroups,
+  canonicalDecisions,
+  cardKey,
+  decisionId,
+  nextId,
+  numberExisting,
+} from "./decision-list";
 import { advance, capture, precedents, proposalSchema, queue, tabExample } from "./decisions";
+import { bookFixture } from "./model.fixture";
 
 const proposed = tabExample("IDEA-104", "w");
 const accepted = advance(proposed, { type: "approve", preview: "example", replace: true });
@@ -8,8 +17,8 @@ const rejected = advance(proposed, { type: "reject", feedback: "Leave as is." })
 test("Ideas combines proposals and drafts and the default Book shows only approved choices", () => {
   const items = [proposed, accepted, rejected, capture("new", "w", "Reduce clutter")];
   expect(queue(items, "Ideas").map((item) => item.stage)).toEqual(["proposed", "idea"]);
-  expect(queue(items, "Book")).toEqual([accepted]);
-  expect(queue(items, "Book", true)).toEqual([accepted, rejected]);
+  expect(queue(items, "Decisions")).toEqual([accepted]);
+  expect(queue(items, "Decisions", true)).toEqual([accepted, rejected]);
   expect(decisionId(accepted)).toBe("D-104");
   expect(decisionId(proposed)).toBe("IDEA-104");
 });
@@ -65,4 +74,15 @@ test("numbering keeps legacy identities stable when new items arrive in another 
   const rows = numberExisting([capture(nextId(old), "w", "Three"), ...old]);
   expect(rows.map((item) => decisionId(item))).toEqual(["IDEA-003", "IDEA-002", "IDEA-001"]);
   expect(rows[1].id).toBe("zz");
+});
+
+test("versioned decisions preserve proposed intent and never enter the idea review queue", () => {
+  const { chapters, rules } = bookFixture();
+  const items = canonicalDecisions("w", chapters, [rules[0], { ...rules[1], status: "proposed" }]);
+  expect(queue(items, "Decisions").map((row) => [decisionId(row), row.canonical?.status])).toEqual([
+    ["RB 1.A.1", "accepted"],
+    ["RB 1.A.2", "proposed"],
+  ]);
+  expect(queue(items, "Ideas", true)).toEqual([]);
+  expect(bookGroups(items, "Domain")[0].label).toBe("Workspaces");
 });

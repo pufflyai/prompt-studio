@@ -1,5 +1,5 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { decisionId } from "./decision-list";
+import { canonicalDecisions, decisionId } from "./decision-list";
 import { type Book, operationIssues } from "./model";
 import { readRecordGroups } from "./read-index";
 import { digest, suggestionDigest } from "./records";
@@ -10,7 +10,7 @@ export const readBook = async (
   input: { workspaceId?: string; revision?: "working" | "accepted"; query?: string } = {},
 ) => {
   const snapshot = await readRepository(ctx, input.workspaceId, input.revision);
-  const [workspaces, records] = await Promise.all([ctx.workspaces.list(), readRecordGroups(ctx)]);
+  const records = await readRecordGroups(ctx);
   const { suggestions: allSuggestions, findings: allFindings, reads, drafts } = records;
   const suggestions = allSuggestions
     .filter((item) => item.workspaceId === snapshot.workspaceId)
@@ -43,8 +43,8 @@ export const readBook = async (
     rules,
     retired: snapshot.book?.retired ?? [],
     exists: Boolean(snapshot.book),
-    decisions:
-      snapshot.revision === "accepted"
+    decisions: [
+      ...(snapshot.revision === "accepted"
         ? []
         : records.decisions.filter(
             (item) =>
@@ -52,22 +52,12 @@ export const readBook = async (
               (!query ||
                 decisionId(item).toLowerCase().includes(query) ||
                 JSON.stringify(item).toLowerCase().includes(query)),
-          ),
+          )),
+      ...canonicalDecisions(snapshot.workspaceId, snapshot.book?.chapters ?? [], rules),
+    ],
     suggestions,
     findings,
     drafts: drafts.filter((item) => item.workspaceId === snapshot.workspaceId),
-    workspaces: workspaces
-      .filter(
-        (item) =>
-          (item.executionKind ?? item.execution_kind) === "local" &&
-          (item.providerState ?? item.provider_state) === "ready",
-      )
-      .map((item) => ({
-        id: item.id,
-        label: item.shorthand ?? item.workspace_shorthand ?? item.name ?? item.id,
-        branch: item.branch,
-        isDefault: item.isDefault ?? item.is_default,
-      })),
     counts: {
       Findings: findings.filter((item) => !item.resolved && item.unread).length,
       Suggestions: suggestions.filter((item) => item.unread).length,

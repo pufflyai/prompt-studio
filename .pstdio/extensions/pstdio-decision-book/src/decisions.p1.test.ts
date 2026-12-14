@@ -117,7 +117,7 @@ test("discard hides drafts and proposals, retaining the original identity, stage
     expect(queue([discarded], "Ideas")).toEqual([]);
     expect(queue([discarded], "Ideas", true)).toEqual([discarded]);
     expect(queue([discarded], "Conflicts")).toEqual([]);
-    expect(queue([discarded], "Book", true)).toEqual([]);
+    expect(queue([discarded], "Decisions", true)).toEqual([]);
     expect(() => advance(discarded, { type: "discard" })).toThrow();
     const restored = advance(discarded, { type: "restore" });
     expect(restored.id).toBe(row.id);

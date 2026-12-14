@@ -8,7 +8,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { authoringDraftFailed } from "./src/authoring-draft-hook";
 import { commands } from "./src/commands";
-import { navigationTree, navigationView, openCommand, page, view } from "./src/navigation";
+import { openCommand, page, view } from "./src/navigation";
 import { resourceContributions } from "./src/resources";
 
 export default defineExtension({
@@ -33,10 +33,12 @@ export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   commands: [...Object.values(commands), openCommand, ...resourceContributions.map((item) => item.resolve)],
   resourceKinds: resourceContributions.map((item) => item.kind),
-  commandPaletteResources: resourceContributions.map((item) => item.search),
-  views: [view, navigationView],
+  // Each versioned rule has a decision entry. Keep rule links resolvable without duplicate search results.
+  commandPaletteResources: resourceContributions
+    .filter((item) => item.kind.id !== "requirement")
+    .map((item) => item.search),
+  views: [view],
   pages: [page, ...resourceContributions.map((item) => item.page)],
-  navigationTrees: [navigationTree],
   navigationItems: [
     defineNavigationItem({
       id: "book",

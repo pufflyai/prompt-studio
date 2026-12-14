@@ -4,7 +4,7 @@
 
 Run `bun install --frozen-lockfile` in the checkout, then open it in Prompt Studio LOCAL. The project discovers the [Decision Book extension](../../.pstdio/extensions/pstdio-decision-book/README.md) from the checkout. Enable the checkout copy in Extensions. If an installed Requirement Book is also enabled, disable it there. Its private records remain separate. [Try a review](../../.pstdio/extensions/pstdio-decision-book/README.md#try-a-review) to see an idea move through Canvas review into the book.
 
-Open Decision Book and select a workspace containing this book to inspect its working source. Accepted intent reads the target branch; it will contain the book only after repository review and merge. Different Git revisions are review states, not independently editable authorities.
+Open Decision Book to inspect every rule as a decision in the working source. Accepted intent reads the target branch; it will contain the book only after repository review and merge. Different Git revisions are review states, not independently editable authorities.
 
 Each rule has a stable reference, chapter, L0–L3 detail level, statement, status, governing/related references and acceptance conditions. `accepted` describes governing intent in this revision; it does not mean implemented, released or verified. `proposed` retains unaccepted plans and source-derived candidates. Do not silently promote these while importing them.
 
@@ -18,9 +18,9 @@ pst pstdio.decision-book read --revision accepted
 
 The underlying JSON can be read directly without a running extension. Edit it once on a working branch; validate schema and references before preparing a PR. Keep procedures in guidance and guides, API usage in references, and decision rationale in ADRs. Link those documents to governing book entries instead of copying policy back into them.
 
-Use the native Decision Book ▾ menu to create a rule, chapter or finding. Rules, chapters, findings and suggestions are independently searchable resources with distinct icons. Rule suggestions expose ADD, AMEND, MOVE and REMOVE changes. Apply writes only to a working workspace; it does not commit, merge or accept the change.
+Use the native Decision Book ▾ menu to create a rule, chapter or finding. Use global search to open an idea, decision, chapter, finding or suggestion. Each rule appears once as a decision. Rule suggestions expose ADD, AMEND, MOVE and REMOVE changes. Apply writes only to a working workspace; it does not commit, merge or accept the change.
 
-Decision Book records implementation evidence submitted through the decision command and visual review outcomes in workspace records. Automatic evidence checks are outside the prototype. Findings and suggestions remain available. Level and intent status remain in canonical files without badges in the reading view. Choose the working book by workspace; accepted intent remains available through the CLI.
+Decision Book records implementation evidence submitted through the decision command and visual review outcomes in workspace records. Automatic evidence checks are outside the prototype. Findings and suggestions remain available. Decisions display the original accepted or proposed status. Use the CLI to read a specific workspace or the target branch.
 
 For bulk imports, put a complete authored book under `.pstdio/extension-storage/pstdio.decision-book/imports/`, run `book validate --path imports/<name>.json`, then `book import --path imports/<name>.json --workspace-id <id> --expected-digest <digest>`. Import checks the whole book and target revision, rejects surviving legacy requirement authorities, and preserves the accepted branch.
 

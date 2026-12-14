@@ -7,7 +7,7 @@ import { bookMenu } from "./book-menu";
 import { advance, tabExample } from "./decisions";
 import { BOOK_PATH, serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
-import { navigationView } from "./navigation";
+import { readBook } from "./read";
 import { readIndex } from "./read-index";
 import { readRecord, saveRecord } from "./records";
 import { resourceContributions } from "./resources";
@@ -72,13 +72,32 @@ test("book review retains current labels, read counts and stored history", async
       replace: true,
     });
     await saveRecord(storage, "decision", advance(approved, { type: "submit", revision: "test", evidence: "Sample" }));
-    const sections = await navigationView.body.body(ctx);
-    const ideas = sections[0].nodes.find((node) => node.id === "Ideas")!;
-    expect("badge" in ideas ? ideas.badge : undefined).toEqual({ label: "1" });
-    const findingNode = sections[0].nodes.find((node) => node.id === "Findings")!;
-    expect(findingNode.label).toBe("Findings");
-    expect("badge" in findingNode ? findingNode.badge : undefined).toEqual({ label: "1" });
-    expect(sections[1].nodes[0].label).toBe("Workspaces");
+    const data = await readBook(ctx);
+    expect(data.counts.Findings).toBe(1);
+    expect(data.decisions.slice(1).map((item) => item.id)).toEqual(book.rules.map((rule) => rule.ref));
+    const decision = resourceContributions.find((c) => c.kind.id === "decision")!;
+    const idea = resourceContributions.find((c) => c.kind.id === "idea")!;
+    const ref = book.rules[0].ref;
+    const matches = await decision.search.query(ctx, { query: "Preserve user work", limit: 10 } as never);
+    expect(matches.items.map((item) => item.id)).toEqual(book.rules.map((rule) => rule.ref));
+    expect(matches.items[0].target).toMatchObject({
+      page: { id: "decision" },
+      parent: { page: { id: "book" } },
+      resource: { type: "decision", id: ref },
+    });
+    expect((await decision.resolve.run(ctx, { reference: ref }))?.label).toContain(book.rules[0].title);
+    expect((await decision.resolve.run(ctx, { reference: approved.id }))?.label).toContain("D-001");
+    await saveRecord(storage, "decision", tabExample("IDEA-002", "workspace"));
+    await saveRecord(storage, "decision", tabExample("IDEA-003", "other"));
+    const ideas = await idea.search.query(ctx, { query: "every tab", limit: 10 } as never);
+    expect(ideas.items.map((item) => item.id)).toEqual(["IDEA-002"]);
+    expect(
+      (
+        await bookMenu.query!(ctx, {
+          renderer: { resource: { type: "idea", id: "IDEA-002" }, pageParams: {} },
+        } as never)
+      ).label,
+    ).toContain("IDEA-002");
     await reviewCommands["review.mark-read"].run(ctx, { ids: ["manual"] });
     expect((await readIndex(ctx)).counts.Findings).toBe(0);
     await reviewCommands["findings.save"].run(ctx, {

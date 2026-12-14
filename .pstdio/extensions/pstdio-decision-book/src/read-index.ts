@@ -1,5 +1,5 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { numberExisting } from "./decision-list";
+import { canonicalDecisions, numberExisting } from "./decision-list";
 import type { Decision } from "./decisions";
 import { type Draft, digest, type Finding, type ReadRecord, type Suggestion, suggestionDigest } from "./records";
 import { readRepository } from "./repository";
@@ -37,7 +37,10 @@ export const readIndex = async (ctx: ExtensionContextBase) => {
   return {
     chapters: snapshot.book?.chapters ?? [],
     rules,
-    decisions: records.decisions.filter((item) => item.workspaceId === snapshot.workspaceId),
+    decisions: [
+      ...records.decisions.filter((item) => item.workspaceId === snapshot.workspaceId),
+      ...canonicalDecisions(snapshot.workspaceId, snapshot.book?.chapters ?? [], rules),
+    ],
     suggestions,
     findings,
     counts: {

@@ -1,17 +1,21 @@
 import type { BookClient } from "./client";
 import { DecisionBoard } from "./decision-board";
-import type { Decision } from "./decisions";
+import { decisionKind, decisionLabel } from "./decision-list";
+import type { Decision, DecisionView } from "./decisions";
 import type { BookData } from "./read";
+import { bookTarget, resourceTarget } from "./targets";
 import type { useAuthoring } from "./use-authoring";
 
 interface Props {
   data: BookData;
   state: ReturnType<typeof useAuthoring>;
   client: BookClient;
-  projectId?: string;
+  projectId: string;
+  view: DecisionView;
+  record?: Decision;
 }
 const identify = (item: Decision) => ({ workspaceId: item.workspaceId, id: item.id, version: item.history.length });
-export function DecisionWorkspace({ data, state, client, projectId }: Props) {
+export function DecisionWorkspace({ data, state, client, projectId, view, record }: Props) {
   const { workspaceId } = data;
   // Show the saved result immediately, even while the updated book is still loading.
   const save = async (command: () => Promise<Decision>) => {
@@ -27,7 +31,18 @@ export function DecisionWorkspace({ data, state, client, projectId }: Props) {
     });
   return (
     <DecisionBoard
-      key={workspaceId}
+      key={JSON.stringify([workspaceId, view, record?.id])}
+      view={view}
+      record={record}
+      navigate={(next, row) =>
+        state.run(() =>
+          client.navigation.open(
+            row
+              ? resourceTarget(decisionKind(row), row.id, decisionLabel(row), projectId)
+              : { ...bookTarget, params: { review: next } },
+          ),
+        )
+      }
       items={data.decisions}
       busy={state.busy}
       rules={data.rules}
