@@ -113,11 +113,11 @@ pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <ref
 
 ## Project checks every two hours
 
-New Supervisors check the project every two hours, starting at midnight UTC. The default prompt asks Supervisor to handle work it can, record progress in the workplan and ask one question at a time. If nothing needs your attention, it gives a brief status update. Activity shows the reply and keeps the automation instructions in the underlying session.
+New Supervisors check the project every two hours, starting at midnight UTC. When Supervisor needs a decision, it leads with one bold question in plain English and briefly explains the choice. It records other topics in the workplan and brings them up one at a time on later checks. Ask for a full summary when you want one. Otherwise, a check that needs no input gives a brief status update.
 
 Supervisor decides whether to include a separate message for an approved Channels destination. To enable delivery, [configure Supervisor alerts](../pst-channels/README.md#supervisor-alerts). Without approval the reply stays in Activity.
 
-Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates.
+Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing default project checks use the latest guidance on future wakes. Custom prompts and schedules come from your saved settings.
 
 ## Daily routines
 

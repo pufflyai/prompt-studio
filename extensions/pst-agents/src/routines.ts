@@ -4,10 +4,18 @@ import { loadAgent, requireDevice } from "./profiles";
 import { nextOccurrence, type Routine, type RoutineSettings, routineSettings } from "./routine-config";
 import { executeOccurrence } from "./routine-execution";
 import { notifyChannel } from "./routine-report";
-import { loadOccurrence, loadRoutine, type Occurrence, occurrenceKey, updateOccurrence } from "./routine-store";
+import {
+  loadOccurrence,
+  loadRoutine,
+  type Occurrence,
+  occurrenceKey,
+  snapshotProjectCheckPrompt,
+  updateOccurrence,
+} from "./routine-store";
 import { hash, isTerminalRequest, refreshRun } from "./runs";
 import { stageRoutine } from "./stage-routine";
 import { StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { projectStatusCheck } from "./supervisor-defaults";
 
 export { loadRoutine, readRoutine } from "./routine-store";
 
@@ -179,6 +187,10 @@ export async function dispatchOccurrence(
   const existing = await loadOccurrence(ctx, id);
   if (existing) return executeOccurrence(ctx, id);
   const { status, reason } = occurrenceDisposition(routine, agent.enabled, due, options.manual);
+  let asset = record.asset;
+  if (asset && status !== "skipped" && routine.name === projectStatusCheck.name) {
+    asset = await snapshotProjectCheckPrompt(ctx.storage, asset);
+  }
   const occurrence: Occurrence = {
     id,
     routineId,
@@ -204,7 +216,7 @@ export async function dispatchOccurrence(
       {
         recordId: ctx.storage.records.id(occurrenceKey(id)),
         replace: occurrence,
-        ...(record.asset ? { asset: record.asset } : {}),
+        ...(asset ? { asset } : {}),
       },
     ]);
   } catch (error) {

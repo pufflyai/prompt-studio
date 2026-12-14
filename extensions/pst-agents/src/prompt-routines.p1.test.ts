@@ -6,6 +6,7 @@ import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { loadRoutine, occurrenceKey, routineKey } from "./routine-store";
 import { configureRoutine, createRoutine, dispatchOccurrence } from "./routines";
 import { readMarkdown, saveRecords, stageMarkdown } from "./storage";
+import { projectStatusActivityPrompt, projectStatusCheck } from "./supervisor-defaults";
 
 const task = "  Review this e\u0301xample.\r\n  Keep these bytes.\t\n";
 async function fixture() {
@@ -21,7 +22,7 @@ async function fixture() {
 
 test("a routine needs only its prompt and schedule, submits exact bytes and never invokes a process", async () => {
   const f = await fixture();
-  const routine = await createRoutine(f.ctx, { agentId: f.agent.id, time: "09:00", timezone: "UTC", prompt: task });
+  const routine = await createRoutine(f.ctx, { ...projectStatusCheck, agentId: f.agent.id, prompt: task });
   const occurrence = await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T09:00:00.000Z", { manual: true });
   expect(occurrence.status).toBe("submitted");
   expect(f.inputs[0]?.prompt).toBe(task);
@@ -29,6 +30,35 @@ test("a routine needs only its prompt and schedule, submits exact bytes and neve
   const { record } = await loadRoutine(f.ctx, routine.id);
   expect(JSON.parse(await readMarkdown(f.ctx.storage, record.asset))).toEqual({ prompt: task });
 });
+
+const previousHourlyPrompt =
+  "Review the workplan, blocked or stale tickets, unfinished sessions, pull requests and CI since the last check. Take the next safe steps to unblock work, resume stalled tasks and verify progress. Update the relevant records. Escalate only critical blockers that still require the user after your attempts.";
+const previousTwoHourPrompt =
+  'Review the workplan, tickets, sessions, pull requests and CI. Resolve what you can safely and record progress in the workplan. If you need input, choose the most time-sensitive unresolved issue. Explain its impact briefly and ask one concrete question. Leave other issues for later checks. If nothing needs attention, give a short status update. Decide yourself whether anything is urgent enough to message the approved Channels destination. Write that message for the channel audience, without secrets or private context. Do not repeat an unchanged alert. Return a JSON object with "activity" containing your reply and "channel" containing your chosen message or null. Do not send separately.';
+
+for (const { cadence, previousPrompt, expectedPrompt } of [
+  { cadence: "hourly", previousPrompt: previousHourlyPrompt, expectedPrompt: projectStatusActivityPrompt },
+  { cadence: "every-two-hours", previousPrompt: previousTwoHourPrompt, expectedPrompt: projectStatusCheck.prompt },
+] as const) {
+  test(`a saved default ${cadence} project check uses current guidance on its next wake`, async () => {
+    const f = await fixture();
+    const routine = await createRoutine(f.ctx, {
+      ...projectStatusCheck,
+      agentId: f.agent.id,
+      cadence,
+      prompt: previousPrompt,
+    });
+    const { record } = await loadRoutine(f.ctx, routine.id);
+    const dueAt = "2026-12-11T09:00:00.000Z";
+    const occurrence = await dispatchOccurrence(f.ctx, routine.id, dueAt, { manual: true });
+    expect(occurrence.status).toBe("submitted");
+    expect(f.inputs[0]?.prompt).toBe(expectedPrompt);
+    expect(await loadRoutine(f.ctx, routine.id)).toMatchObject({
+      routine: { revision: routine.revision, cadence },
+      record: { asset: record.asset },
+    });
+  });
+}
 
 for (const status of ["checking", "ready"] as const) {
   test(`legacy ${status} occurrence ignores its saved executable and preserves its frozen payload`, async () => {
