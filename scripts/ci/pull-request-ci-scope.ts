@@ -140,7 +140,7 @@ const requiredEditedRows = (
 
 const selectsNativeUiQuarantine = (input: CiScopeInput) =>
   input.legacyNativeUiQuarantine ||
-  ["playwright-ui", "playwright-component"].some((runner) =>
+  ["playwright-ui", "playwright-component", "playwright"].some((runner) =>
     quarantineFiles(runner, { platform: "darwin", arch: "arm64" }).some((file) => input.tests.includes(file)),
   );
 
