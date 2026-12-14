@@ -174,6 +174,15 @@ export async function cancelUpcoming(ctx: ExtensionContextBase, agentId: string,
   return { nextDueAt };
 }
 
+async function findConcurrentOccurrence(ctx: CommandContext, occurrence: Occurrence, updatedPrompt: boolean) {
+  if (await loadOccurrence(ctx, occurrence.id)) return occurrence.id;
+  if (updatedPrompt) {
+    const { routine } = await loadRoutine(ctx, occurrence.routineId);
+    const id = await occurrenceId(routine, occurrence.dueAt);
+    if (await loadOccurrence(ctx, id)) return id;
+  }
+}
+
 export async function dispatchOccurrence(
   ctx: CommandContext,
   routineId: string,
@@ -226,11 +235,8 @@ export async function dispatchOccurrence(
     ]);
   } catch (error) {
     if (!(error instanceof StaleRevision)) throw error;
-    if (await loadOccurrence(ctx, id)) return executeOccurrence(ctx, id);
-    if (!updatedPrompt) throw error;
-    const latest = (await loadRoutine(ctx, routineId)).routine;
-    const committedId = await occurrenceId(latest, dueAt);
-    if (!(await loadOccurrence(ctx, committedId))) throw error;
+    const committedId = await findConcurrentOccurrence(ctx, occurrence, Boolean(updatedPrompt));
+    if (!committedId) throw error;
     return executeOccurrence(ctx, committedId);
   }
   return executeOccurrence(ctx, id);
