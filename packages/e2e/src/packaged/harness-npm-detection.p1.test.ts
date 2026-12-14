@@ -85,8 +85,11 @@ beforeAll(async () => {
 }, HARNESS_SETUP_ALLOWANCE);
 
 afterAll(async () => {
-  if (runtime) await stopProcess(runtime.child);
-  rmSync(root, { recursive: true, force: true });
+  try {
+    if (runtime) await stopProcess(runtime.child);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 const expectProbeExited = async (command: string) => {
