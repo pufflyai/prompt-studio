@@ -146,9 +146,9 @@ const setup = async (beforeAdmission?: (input: SessionSubmissionInput) => void |
     },
   };
   const drain = (connection = running) => drainInbound(ctx, connection, transport, async () => true);
-  const finish = (index: number) => {
+  const finish = (index: number, assistantMessageIds = ["first"]) => {
     const key = submitted[index]!.key;
-    completed.set(key, { ...completed.get(key)!, status: "completed", assistantMessageIds: ["first"] });
+    completed.set(key, { ...completed.get(key)!, status: "completed", assistantMessageIds });
   };
   return { storage, drain, submitted, posts, finish, ctx, transport };
 };
@@ -503,6 +503,7 @@ test.each([
   const turns = [tag, thanks, question];
   for (const turn of turns) expect(await acceptInbound(storage, turn)).toBe("persisted");
   const { messages } = await ctx.sessions.getConversation("session-1");
+  messages.push({ id: "trailing", role: "assistant", parts: [{ type: "reasoning", text: "private" }] });
   for (const [index, turn] of turns.entries()) {
     await drain();
     await drain();
@@ -511,7 +512,7 @@ test.each([
     );
     if (index) expect(submitted[index]?.prompt).toContain("NO_SLACK_REPLY");
     expect(submitted[index]?.prompt).toEndWith(turn.text);
-    finish(index);
+    finish(index, ["first", "trailing"]);
     messages[0]!.parts = [{ type: "text", text: index === 1 ? "NO_SLACK_REPLY" : "Answer" }];
     if (index === 1 && replyMode === "stream")
       transport.stream = async () => {
@@ -526,4 +527,21 @@ test.each([
     [root.threadTs, "Answer"],
     [root.threadTs, "Answer"],
   ]);
+});
+
+test("a terminal tool followed by reasoning cannot leak the earlier progress to Slack", async () => {
+  const { storage, ctx, drain, finish, posts } = await setup();
+  await acceptInbound(storage, root);
+  await drain();
+  await drain();
+  const { messages } = await ctx.sessions.getConversation("session-1");
+  messages.push(
+    { id: "tool", role: "assistant", parts: [{ type: "tool", tool: "sample" }] },
+    { id: "trailing", role: "assistant", parts: [{ type: "reasoning", text: "private" }] },
+  );
+  finish(0, ["first", "tool", "trailing"]);
+  await drain();
+  await drain();
+  expect(posts).toHaveLength(0);
+  expect((await readInbound(storage, inboundId(root))).value?.diagnostic).toBe("missing_reply");
 });

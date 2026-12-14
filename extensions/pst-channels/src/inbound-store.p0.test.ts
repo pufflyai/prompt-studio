@@ -176,3 +176,18 @@ test("a mention in an existing thread follows only later authorized replies in t
   expect(await acceptInbound(storage, later)).toBe("persisted");
   expect((await pendingInbound(storage, 10)).records.map((row) => row.fields.id)).toEqual([tag, later].map(inboundId));
 });
+
+test("a recent reply in an old thread can arrive before its mention", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  const seconds = Math.floor(Date.now() / 1000);
+  const tag = { ...root, messageTs: `${seconds}.000002` };
+  const follower = { ...reply, messageTs: `${seconds}.000003` };
+  expect(await acceptInbound(storage, follower)).toBe("retry");
+  expect(await acceptInbound(storage, tag)).toBe("persisted");
+  expect(await acceptInbound(storage, { ...reply, messageTs: `${seconds}.000001` })).toBe("ignored");
+  expect(await acceptInbound(storage, follower)).toBe("persisted");
+  expect((await pendingInbound(storage, 10)).records.map((row) => row.fields.id)).toEqual(
+    [tag, follower].map(inboundId),
+  );
+});

@@ -229,9 +229,15 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
   if (message.kind === "app_mention") return { anchor, rootId };
   if (first) return "ignored";
   const { roots } = await deferredRoots(storage);
-  // Slack can deliver the reply before a recent root or before retrying a backpressured root.
-  const rootAge = Date.now() - Number(message.threadTs) * 1000;
-  return roots.some(({ id }) => id === rootId) || (rootAge >= -allowedSlackClockSkew && rootAge < deferredRootAge)
+  // A fresh mention may still be in flight, even if the thread is years old.
+  const now = Date.now();
+  const recent = (ts: string, windowMs: number) => {
+    const age = now - Number(ts) * 1000;
+    return age >= -allowedSlackClockSkew && age < windowMs;
+  };
+  return roots.some(({ id }) => id === rootId) ||
+    recent(message.threadTs, deferredRootAge) ||
+    recent(message.messageTs, 15_000)
     ? "retry"
     : "ignored";
 };
