@@ -411,3 +411,21 @@ test("control reload after cancelled rotation does not restore the first request
     "shell_environment_policy.set": { PSTDIO_INVOCATION_TOKEN: "" },
   });
 });
+
+test("a cancelled first start retries with a new thread when no rollout was saved", async () => {
+  const p = setup();
+  const a = input("retry", "project");
+  const controller = new AbortController();
+  const held = p.holdNext("thread/start");
+  const attempt = p.runtime
+    .run({ ...a, signal: controller.signal, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "first" } })
+    .catch((error) => error);
+  await held.requested;
+  controller.abort();
+  held.reply();
+  expect(await attempt).toBeInstanceOf(Error);
+  const retry = await p.runtime.run({ ...a, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "second" } });
+  expect(p.calls.filter((call) => call.method === "thread/start")).toHaveLength(2);
+  expect(p.calls.some((call) => call.method === "thread/resume")).toBe(false);
+  await retry.stop();
+});

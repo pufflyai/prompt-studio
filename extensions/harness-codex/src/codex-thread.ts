@@ -59,6 +59,13 @@ export const createCodexThread = (
     if (loaded && !changed) return { run, id: threadId };
     if (loaded) await unloadForInvocation(run.signal);
     run.signal?.throwIfAborted();
+    // A cancelled or rejected first start has no saved rollout and the host has no ID to resume.
+    if (!run.agentSessionId && !turnRevision && !goalRevision) {
+      threadId = undefined;
+      transcriptPath = null;
+      model = undefined;
+      return { run, id: undefined };
+    }
     return { run: { ...run, agentSessionId: threadId }, id: undefined };
   };
   const loadThread = async (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation = false) => {
