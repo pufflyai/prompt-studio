@@ -202,6 +202,39 @@ test("a shared disable reaches a private override without executing an incompati
   expect((await installed(project.id)).installedSource.source_path).toBe(previous.installedSource.source_path);
 });
 
+test("catch-up reapplies an unchanged shared disable to a local override", async () => {
+  const project = await app.deps.projectService.create({ name: "Disabled override" });
+  const source = createTestExtensionSource({
+    root,
+    installName: "local-copy",
+    name: "unrelated",
+    displayName: "Local copy",
+  });
+  const { asset, publication } = await stage(project.id, source);
+  const catalog = await openPublishedCatalog(app.deps, project.id);
+  await catalog.select({ ...publication, enabled: false }, asset);
+  const activation = createPublishedToolActivation({
+    deps: app.deps,
+    projectId: project.id,
+    signal: new AbortController().signal,
+    requiredOwners: () => {},
+  });
+  activation.select("disabled");
+  await activation.done();
+  expect(activation.status()).toBeUndefined();
+  const local = await installed(project.id);
+  expect(local.instance.enabled).toBe(false);
+  const draft = join(local.installedSource.source_path, "draft.txt");
+  await writeFile(draft, "preserve");
+  await app.deps.extensionService.setProjectExtensionEnabled(local.instance.id, true);
+  expect((await installed(project.id)).instance.enabled).toBe(true);
+  activation.retry();
+  await activation.done();
+  expect(activation.status()).toBeUndefined();
+  expect((await installed(project.id)).instance.enabled).toBe(false);
+  expect(await readFile(draft, "utf8")).toBe("preserve");
+});
+
 test("catch-up restores an evicted published cache and retains extension data", async () => {
   const project = await app.deps.projectService.create({ name: "Evicted cache" });
   const source = createTestExtensionSource({
