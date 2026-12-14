@@ -1,12 +1,26 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const clickPositions = (viewport: Locator, label: string) =>
+interface ViewportObservation {
+  top: number;
+  height: number;
+  viewportHeight: number;
+  visible: boolean;
+}
+
+const clickObservations = (viewport: Locator, label: string) =>
   viewport.evaluate((element, label) => {
-    const events: { event: string; top: number }[] = Reflect.get(element, "__chatResizeEvidence") ?? [];
+    const events: (ViewportObservation & { event: string })[] = Reflect.get(element, "__chatResizeEvidence") ?? [];
     // The fixture records the position before the button's handler changes the transcript.
-    return events.filter(({ event }) => event === `action:${label}`).map(({ top }) => top);
+    return events.filter(({ event }) => event === `action:${label}`);
   }, label);
+
+const restoredReadingPosition = (hiddenTop: number, observation: ViewportObservation) => {
+  const { top, height, viewportHeight, visible } = observation;
+  const maxTop = height - viewportHeight;
+  // The restored viewport can clamp the old offset when the visible transcript is remeasured.
+  return visible && viewportHeight > 0 && (top === hiddenTop || (maxTop < hiddenTop && Math.abs(top - maxTop) <= 1));
+};
 
 test.afterEach(async ({ page }, testInfo) => {
   if (testInfo.status === testInfo.expectedStatus) return;
@@ -200,12 +214,13 @@ test("chat preserves stopped following at the tail across hidden arrivals", asyn
     .toBeLessThanOrEqual(2);
   await preview.getByRole("button", { name: "Stop following", exact: true }).click();
   await preview.getByRole("button", { name: "Hide conversation" }).click();
-  const hiddenPositions = await clickPositions(viewport, "Hide conversation");
-  expect(hiddenPositions).toHaveLength(1);
-  const [readingTop] = hiddenPositions;
+  await expect(viewport).toBeHidden();
   await batch.click();
   await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await preview.getByRole("button", { name: "Show conversation" }).click();
+  const hideClicks = await clickObservations(viewport, "Hide conversation");
+  expect(hideClicks).toHaveLength(1);
+  const readingTop = hideClicks[0]!.top;
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
   await preview.getByRole("button", { name: "Scroll to latest message" }).click();
@@ -223,29 +238,34 @@ test("chat stays stopped after a hidden round trip without arrivals", async ({ p
     .toBeLessThanOrEqual(2);
   await preview.getByRole("button", { name: "Stop following", exact: true }).click();
   await preview.getByRole("button", { name: "Hide conversation" }).click();
-  const hiddenPositions = await clickPositions(viewport, "Hide conversation");
-  expect(hiddenPositions).toHaveLength(1);
-  const [hiddenTop] = hiddenPositions;
+  await expect(viewport).toBeHidden();
   await preview.getByRole("button", { name: "Show conversation" }).click();
+  const hideClicks = await clickObservations(viewport, "Hide conversation");
+  expect(hideClicks).toHaveLength(1);
+  const hiddenTop = hideClicks[0]!.top;
+  await expect(preview.getByText(/^Step 30\./)).toBeInViewport();
   await expect
-    .poll(() =>
-      viewport.evaluate((element, hiddenTop) => {
-        // The restored viewport can clamp the old offset when the visible transcript is remeasured.
-        const maxTop = element.scrollHeight - element.clientHeight;
-        return element.scrollTop === hiddenTop || (maxTop < hiddenTop && Math.abs(element.scrollTop - maxTop) <= 1);
-      }, hiddenTop!),
-    )
+    .poll(async () => {
+      const observation = await viewport.evaluate((element) => ({
+        top: element.scrollTop,
+        height: element.scrollHeight,
+        viewportHeight: element.clientHeight,
+        visible: element.getClientRects().length > 0,
+      }));
+      return restoredReadingPosition(hiddenTop, observation);
+    })
     .toBe(true);
   // Let the native restoration scroll event reach the follower before the next arrival.
   await viewport.evaluate(
     () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   );
   await batch.click();
-  const batchPositions = await clickPositions(viewport, "Append response batch");
-  expect(batchPositions).toHaveLength(2);
-  const [, readingTop] = batchPositions;
+  const batchClicks = await clickObservations(viewport, "Append response batch");
+  expect(batchClicks).toHaveLength(2);
+  const beforeArrival = batchClicks[1]!;
+  expect(restoredReadingPosition(hiddenTop, beforeArrival)).toBe(true);
   await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(beforeArrival.top);
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
 });
 
@@ -311,9 +331,9 @@ test("chat stays stopped when a visible content shrink brings the tail near the 
     }
   });
   await batch.click();
-  const batchPositions = await clickPositions(viewport, "Append response batch");
-  expect(batchPositions).toHaveLength(2);
-  const [, readingTop] = batchPositions;
+  const batchClicks = await clickObservations(viewport, "Append response batch");
+  expect(batchClicks).toHaveLength(2);
+  const readingTop = batchClicks[1]!.top;
   await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
   await expect(latest).toBeVisible();
