@@ -163,6 +163,7 @@
   "cloud-workspaces.monitoring-none-running": "Aucun espace de travail n’est en cours d’exécution.",
   "cloud-workspaces.monitoring-workspace-history-unavailable": "L’historique des espaces de travail est indisponible.",
   "cloud-workspaces.monitoring-counts-command": "Lire les totaux de PSX et des comptes",
+  "cloud-workspaces.monitoring-deployment-totals": "Totaux du déploiement",
   "cloud-workspaces.monitoring-psx-extensions": "Extensions disponibles sur PSX",
   "cloud-workspaces.monitoring-user-accounts": "Comptes utilisateur",
   "cloud-workspaces.monitoring-monthly-cost-partial": "Coût mensuel estimé · partiel",
