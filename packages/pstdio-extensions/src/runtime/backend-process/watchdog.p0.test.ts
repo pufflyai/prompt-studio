@@ -23,13 +23,18 @@ test("a host that was blocked does not blame a worker whose answers are still un
 
 test("a worker that stops answering is stopped", async () => {
   const reasons: string[] = [];
+  const stopped = Promise.withResolvers<void>();
   const watchdog = createWatchdog(
     () => {},
-    (reason) => reasons.push(reason),
+    (reason) => {
+      reasons.push(reason);
+      stopped.resolve();
+    },
     { heartbeatMs: 20, unresponsiveMs: 100 },
   );
   try {
-    await Bun.sleep(200);
+    // A delayed host tick restarts the watchdog. Wait for the stop signal within Bun's test timeout.
+    await stopped.promise;
     expect(reasons).toHaveLength(1);
   } finally {
     watchdog.stop();
