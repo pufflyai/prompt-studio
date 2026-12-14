@@ -1,7 +1,6 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { agentSchema, profileGeneration } from "./profiles";
-import { StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { identityKey, requireRecord, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 const scheduledWakeSchema = z.object({
   id: z.string(),
@@ -35,23 +34,10 @@ export function requireMatchingWake(
   }
 }
 
-async function discardWake(storage: ExtensionStorageApi, published: ScheduledWake) {
-  for (;;) {
-    const { record, wake } = await readScheduledWake(storage, published.id);
-    if (!wake || wake.profileGeneration !== published.profileGeneration) return;
-    try {
-      await saveRecords(storage, [{ recordId: record.recordId, expectedRevision: record.revision, deleted: true }]);
-      return;
-    } catch (error) {
-      if (!(error instanceof StaleRevision)) throw error;
-    }
-  }
-}
-
 export async function saveScheduledWake(
   storage: ExtensionStorageApi,
   wake: ScheduledWake,
-  ownerId: string,
+  identityRevision: string,
   prompt: string,
 ) {
   const saved = await readScheduledWake(storage, wake.id);
@@ -61,8 +47,14 @@ export async function saveScheduledWake(
     return;
   }
   try {
+    const identity = requireRecord(
+      await storage.records.read(storage.records.id(identityKey(identityRevision))),
+      "Supervisor instructions are unavailable.",
+    );
     const asset = await stageMarkdown(storage, prompt);
+    // Deletion retires instruction revisions before sweeping scheduled wakes.
     await saveRecords(storage, [
+      { recordId: identity.recordId, expectedRevision: identity.revision, set: {} },
       { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: wake, asset },
     ]);
   } catch (error) {
@@ -70,18 +62,6 @@ export async function saveScheduledWake(
     const current = await readScheduledWake(storage, wake.id);
     if (!current.wake) throw error;
     requireMatchingWake(current.wake, wake);
-  }
-  // Profile deletion also sweeps the wake index. Recheck after publication in case the sweep passed before this save.
-  const owner = await storage.records.read(ownerId);
-  const agent = agentSchema.safeParse(owner.value);
-  if (
-    owner.deleted ||
-    !agent.success ||
-    agent.data.deleting ||
-    profileGeneration(agent.data) !== wake.profileGeneration
-  ) {
-    await discardWake(storage, wake);
-    throw new Error("This wake belongs to an earlier Supervisor profile.");
   }
 }
 

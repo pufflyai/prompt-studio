@@ -235,6 +235,30 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   expect(f.inputs).toHaveLength(1);
 });
 
+test("deletion wins against a wake waiting to publish its prompt", async () => {
+  const f = await fixture();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const commit = f.ctx.storage.records.commit;
+  f.ctx.storage.records.commit = async (group) => {
+    if (group.edits.some((edit) => edit.recordId.includes("scheduled-wake:"))) {
+      held.resolve();
+      await release.promise;
+    }
+    return commit(group);
+  };
+  const pending = scheduleWake.run(f.ctx, f.task);
+  await held.promise;
+  try {
+    expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({ deleted: true });
+  } finally {
+    release.resolve();
+  }
+  await expect(pending).rejects.toThrow();
+  expect((await listScheduledWakes.run(f.ctx, {})).items).toEqual([]);
+  expect(f.enqueued).toHaveLength(0);
+});
+
 test("a wake belonging to a deleted Supervisor cannot start under its replacement", async () => {
   const f = await fixture();
   const prior = profileGeneration(f.agent);

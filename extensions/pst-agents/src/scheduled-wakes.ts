@@ -133,7 +133,7 @@ export const scheduleWake = defineCommand({
       agentId = agents[0]!.id;
     }
     const wake = scheduledWake.parse({ ...input, agentId });
-    const { agent, record: owner } = await loadAgent(ctx.storage, wake.agentId);
+    const { agent } = await loadAgent(ctx.storage, wake.agentId);
     await requireDevice(ctx, agent);
     const generation = profileGeneration(agent);
     const wakeId = await scheduledWakeRunId(agent.id, wake.key);
@@ -150,7 +150,7 @@ export const scheduleWake = defineCommand({
         promptHash: await hash(wake.prompt),
         createdAt: new Date().toISOString(),
       },
-      owner.recordId,
+      agent.identityRevision,
       wake.prompt,
     );
     const { wake: saved } = await readScheduledWake(ctx.storage, wakeId);

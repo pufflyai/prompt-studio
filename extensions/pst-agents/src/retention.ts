@@ -214,8 +214,7 @@ async function eraseSettings(ctx: ExtensionContextBase, profile: StorageRecord, 
       profile = await records.read(profile.recordId);
     }
   }
-  for (const index of [routineIndex, channelApprovalIndex, learningIndex, scheduledWakeIndex])
-    await erase(index.name, agent.id);
+  for (const index of [routineIndex, channelApprovalIndex, learningIndex]) await erase(index.name, agent.id);
   const policy = await records.read(records.id(policyKey(agent.id)));
   if (policy.exists && !policy.deleted) {
     await requireDevice(ctx, agent);
@@ -277,6 +276,10 @@ export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, ex
     );
     removed += swept.removed;
   }
+  profile = await ctx.storage.records.read(profile.recordId);
+  // A new wake is saved only while its instruction revision still belongs to the profile.
+  const wakes = await sweepErasedRecords(ctx, profile, scheduledWakeIndex.name, async () => true);
+  removed += wakes.removed;
   const retainedRuns = runs.retained + external.retained;
   if (retainedRuns) return { deleted: false, removed, retainedRuns, assetsCollected: false };
   profile = await ctx.storage.records.read(profile.recordId);
