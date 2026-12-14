@@ -122,19 +122,7 @@ const examples = () => {
       2910,
       ["RB 4.A.4", "RB 4.A.7"],
     ),
-    advance(
-      example(
-        87,
-        "Editor",
-        "Discard edits on close.",
-        "Remove unsaved text on close so that nothing stays on disk.",
-        "Closing by mistake loses work.",
-        "Keep a temporary copy so that the text can be restored.",
-        "The rule editor can hold private text before it is submitted. On shared computers a later user could see unfinished work from the previous session.",
-        14,
-      ),
-      { type: "retire", feedback: "Accidental closures lost work." },
-    ),
+    advance(capture("IDEA-87", "demo", "Discard edits on close."), { type: "discard" }),
   ];
 };
 interface Props {

@@ -253,7 +253,6 @@ function linkedHistory(item: Decision, ref: string) {
     if (!current || ["discard-alternative", "priority", "keep"].includes(event.type)) continue;
     if (event.type === "reopen") {
       current.state = "reopened";
-      current = undefined;
       continue;
     }
     if (["discard", "retire", "reject"].includes(event.type)) previous = current.state;

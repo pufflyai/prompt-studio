@@ -17,6 +17,7 @@ import {
 } from "./decisions";
 import { type Book, findRule, removalOperations } from "./model";
 import { requireBook } from "./read";
+import { pendingDiscard } from "./read-index";
 import {
   type Amendment,
   announce,
@@ -133,16 +134,25 @@ async function stageLocalDiscard(
     revision,
   );
 }
-function hasRemoval(pending: Amendment[], id: string, alternative: boolean) {
+function hasRemoval(pending: Amendment[], id: string) {
   return pending
     .flatMap((a) => a.operations)
-    .some(
-      (op) =>
-        op.before?.ref === id &&
-        (op.type === "REMOVE" || (alternative && op.before.alternative && !op.after?.alternative)),
-    );
+    .some((op) => op.before?.ref === id && (op.type === "REMOVE" || (op.before.alternative && !op.after?.alternative)));
 }
 export const decisionCommands = {
+  "decisions.withdraw": defineCommand({
+    id: "decisions.withdraw",
+    title: l10n("book.withdraw", "Withdraw workspace discard"),
+    mutating: true,
+    params: { ...identify, digest: params.text({ required: true }) },
+    async run(ctx, input) {
+      const { item, revision } = await load(ctx, input);
+      if (pendingDiscard(item)[0]?.digest !== input.digest) throw new Error("The pending discard changed.");
+      delete item.pendingDiscard;
+      await saveRecord(ctx.storage, "decision", item, revision);
+      await announce(ctx, item.workspaceId);
+    },
+  }),
   "decisions.stage-discard": defineCommand({
     id: "decisions.stage-discard",
     title: l10n("book.stageDiscard", "Propose discarding an entry or alternative"),
@@ -166,7 +176,6 @@ export const decisionCommands = {
         if (alternative && !before.alternative) throw new Error("No alternative to discard.");
         const existing = await listRecords<Amendment>(ctx.storage, "suggestion");
         const pending = existing.filter((a) => a.workspaceId === workspaceId && !a.appliedRevision);
-        if (hasRemoval(pending, id, alternative)) return;
         const { alternative: removed, ...after } = before;
         const amendment = prepareAmendment(book, snapshot, {
           id: digest([workspaceId, id, type, snapshot.digest, pending.map((a) => a.id).sort()]),
@@ -176,6 +185,9 @@ export const decisionCommands = {
             : "Remove the entry and update incoming references.",
           operations: alternative ? [{ type: "AMEND", before, after }] : removalOperations(book, before),
         });
+        if (pending.some((a) => digest(a.operations) === digest(amendment.operations))) return;
+        if (hasRemoval(pending, id))
+          throw new Error("These removals overlap. Review the existing proposal in Pending changes.");
         await saveRecord(ctx.storage, "suggestion", amendment);
       }
       await announce(ctx, workspaceId);

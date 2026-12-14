@@ -34,7 +34,7 @@ Open **Decision Book → Ideas** to start. The dashboard saves decisions per wor
 ### Manage ideas and decisions
 
 - Use **Revisit decisions** to review accepted entries. Discard, Skip and the chat icon stay in the footer. Skip leaves history untouched. The chat icon opens an unsent discussion.
-- **Discard** and **Discard alternative** open a confirmation. Confirm to add the proposal to **Pending changes**. The entry stays unchanged until the proposal is applied. A rule removal includes updates to incoming references. A workspace discard applies to the version you reviewed. Changing that entry invalidates its pending request.
+- **Discard** and **Discard alternative** open a confirmation. Confirm to add the proposal to **Pending changes**. The entry stays unchanged until the proposal is applied. A rule removal includes updates to incoming references. Choose **Undo** to withdraw a pending workspace discard. A workspace discard applies to the version you reviewed. Changing that entry invalidates its pending request.
 - Applied workspace discards retain history. Restore the entry under **Ideas → Filter → Status → Discarded** to recover its prior acceptance.
 - Accepting a versioned proposal and choosing **Switch to this idea** prepare chat drafts.
 - Use **Display** to regroup decisions by domain or date. An accepted IDEA-094 becomes D-094. Open a decision to verify submitted evidence or request a fix. Evidence is part of the decision’s history. If the Canvas changed, choose **Reopen for design review** to return it to Ideas.

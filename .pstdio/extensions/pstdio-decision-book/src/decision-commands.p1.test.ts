@@ -42,6 +42,7 @@ async function fixture(root: string, build: () => unknown) {
     },
   });
   const book = bookFixture();
+  Object.assign(book.rules[0], { alternative: "Other option" });
   book.rules[1].related.push(book.rules[0].ref);
   await mkdir(join(root, "documentation/requirement-book"), { recursive: true });
   await writeFile(join(root, BOOK_PATH), serializeBook(book));
@@ -220,6 +221,7 @@ test("visual review binds the workspace, preview and decision version without ed
     await expect(stage(book.rules[0].ref, 0, false, "stale")).rejects.toThrow("changed");
     await stage(book.rules[0].ref);
     await stage(book.rules[0].ref);
+    await expect(stage(book.rules[0].ref, 0, true)).rejects.toThrow("overlap");
     await stage(second.id);
     await stage(moved.id, 1, true);
     const pending = await readBook(ctx);
@@ -235,6 +237,13 @@ test("visual review binds the workspace, preview and decision version without ed
     await commands["decisions.change"].run(ctx, { ...key, id: second.id, version: 0, change: { type: "discard" } });
     expect((await readBook(ctx)).discards).toHaveLength(1);
     await expect(request(pending.discards)).rejects.toThrow("current");
+    const local = (await readBook(ctx)).discards[0];
+    const undo = () => commands["decisions.withdraw"].run(ctx, { ...key, id: moved.id, digest: local.digest });
+    await undo();
+    expect((await readBook(ctx)).discards).toHaveLength(0);
+    await stage(moved.id, 1);
+    await expect(undo()).rejects.toThrow("changed");
+    await expect(request([local])).rejects.toThrow("current");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

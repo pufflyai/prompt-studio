@@ -128,6 +128,25 @@ export function PendingChanges({ data, state, client }: Props) {
                 {op.type} {op.after?.ref ?? op.before?.ref}
               </Badge>
             ))}
+            {"local" in item && (
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={state.busy}
+                onClick={() =>
+                  state.run(() =>
+                    client.commands["decisions.withdraw"]({
+                      workspaceId: data.workspaceId,
+                      id: item.local.id,
+                      version: item.local.version,
+                      digest: item.digest,
+                    }),
+                  )
+                }
+              >
+                Undo
+              </Button>
+            )}
             <Comparison item={item} data={data} state={state} />
           </HStack>
         ))}

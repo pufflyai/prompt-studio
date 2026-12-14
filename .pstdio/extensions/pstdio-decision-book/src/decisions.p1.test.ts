@@ -108,6 +108,9 @@ test("reopening withdraws the previous local preference without erasing its feed
   const proposal = act({ type: "propose", proposal: tabProposal });
   const approved = advance(proposal, { type: "approve", preview: "a", replace: true, feedback: "Keep the tab order" });
   const reopened = advance(approved, { type: "reopen" });
+  const again = advance(reopened, { type: "approve", preview: "b", replace: true });
+  const restored = advance(advance(again, { type: "discard" }), { type: "restore" });
+  expect(precedents([restored], tabProposal.ref)[0].state).toBe("approve");
   expect(precedents([reopened], tabProposal.ref)[0]).toMatchObject({
     state: "reopened",
     correction: "Keep the tab order",
