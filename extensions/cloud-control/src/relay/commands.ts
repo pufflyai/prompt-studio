@@ -1,6 +1,6 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
 import { checkConnection } from "./connection";
-import { readFailures } from "./failures";
+import { readFailures, readLogPage } from "./failures";
 import { inputSchema, readSnapshot } from "./source";
 
 const inputs = {
@@ -34,5 +34,11 @@ export const commands = {
     cli: true,
     params: { range: inputs.range, before: params.text() },
     run: (ctx, input) => readFailures(ctx, inputSchema.parse(input).range, input.before),
+  }),
+  "relay.log-page": defineCommand({
+    id: "relay.log-page",
+    title: "Read a page of redacted service failures",
+    params: { range: inputs.range, before: params.text() },
+    run: (ctx, input) => readLogPage(ctx, inputSchema.parse(input).range, input.before),
   }),
 };

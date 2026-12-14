@@ -49,6 +49,7 @@ import { settingsSchema as testingSettings } from "./src/testing/settings";
 import {
   catalogPage,
   cloudDevicesView,
+  cloudLogsView,
   deployedPage,
   instancePage,
   instancesPage,
@@ -164,6 +165,7 @@ export default defineExtension({
   views: [
     workspacesView,
     cloudDevicesView,
+    cloudLogsView,
     relayMonitoringView,
     templatesView,
     machinesView,

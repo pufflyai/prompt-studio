@@ -380,6 +380,7 @@
         "src/deployed-machines-webview.tsx",
         "src/cloud-devices-view.tsx",
         "src/relay/main.tsx",
+        "src/relay/logs-webview.tsx",
         // The operator runs prepare.ts, and the image starts start.ts by path.
         "src/codex-template/{prepare,start}.ts"
       ],
