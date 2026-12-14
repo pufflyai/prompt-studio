@@ -13,7 +13,7 @@ import {
 } from "./indexes";
 import { learningIndex } from "./learning-storage";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
-import { configureAgent, createAgent, profileGeneration } from "./profiles";
+import { configureAgent, createAgent, loadAgent, profileGeneration } from "./profiles";
 import { deleteAgent } from "./retention";
 import { routineFixture } from "./routine.test-fixture";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
@@ -55,6 +55,8 @@ test("Supervisor schedules a durable wake without starting a session", async () 
     enqueued.push(input);
     return { id: "job", status: "queued", notBefore: input.notBefore } as AutomationRun;
   };
+  f.ctx.automation.get = async () => ({ id: "job", status: "queued", notBefore: at }) as AutomationRun;
+  const before = await loadAgent(f.ctx.storage, f.agent.id);
   const input = { agentId: f.agent.id, key: "next-decision", at, prompt: "Ask about the next open decision." };
   expect(await scheduleWake.run(f.ctx, { key: input.key, at, prompt: input.prompt })).toMatchObject({
     id: "job",
@@ -68,8 +70,8 @@ test("Supervisor schedules a durable wake without starting a session", async () 
   await expect(scheduleWake.run(f.ctx, { ...input, prompt: "Different decision.", attempt: 2 })).rejects.toThrow(
     "original time and task",
   );
-  expect(enqueued).toHaveLength(2);
-  expect(enqueued[0]).toEqual(enqueued[1]);
+  expect(enqueued).toHaveLength(1);
+  expect((await loadAgent(f.ctx.storage, f.agent.id)).record.revision).toBe(before.record.revision);
   expect(enqueued[0]).toMatchObject({
     command: dispatchScheduledWake.ref,
     notBefore: at,
@@ -83,8 +85,33 @@ test("Supervisor schedules a durable wake without starting a session", async () 
     harness: { ...f.agent.harness, model: "different-model" },
   });
   await scheduleWake.run(f.ctx, input);
-  expect(enqueued[2]).toEqual(enqueued[0]);
+  expect(enqueued).toHaveLength(1);
   expect(f.inputs).toHaveLength(0);
+});
+
+test("an expired automation attempt requires an explicit retry of the original wake", async () => {
+  const f = await routineFixture();
+  let attempts = 0;
+  f.ctx.automation.enqueue = async () => ({ id: `job-${++attempts}`, status: "queued" }) as AutomationRun;
+  f.ctx.automation.get = async () => undefined;
+  const input = {
+    agentId: f.agent.id,
+    key: "next-decision",
+    at: "2026-01-01T10:15:00Z",
+    prompt: "Follow up.",
+  };
+  const first = await scheduleWake.run(f.ctx, input);
+  await expect(scheduleWake.run(f.ctx, input)).rejects.toThrow("out of the host's recovery window");
+  expect(attempts).toBe(1);
+  const retry = await scheduleWake.run(f.ctx, { ...input, attempt: 2 });
+  expect(retry).toMatchObject({ id: "job-2", wakeId: first.wakeId });
+});
+
+test("rejects a request that cannot fit in host automation before reserving its key", async () => {
+  const f = await routineFixture();
+  const task = { key: "next", at: new Date(Date.now() + 60_000).toISOString(), prompt: "é".repeat(32_767) };
+  await expect(scheduleWake.run(f.ctx, task)).rejects.toThrow("64 KiB");
+  expect(await queueWake(f.ctx, { ...task, prompt: "Follow up." })).toMatchObject({ status: "queued" });
 });
 
 test("choosing a Supervisor is explicit when the project has more than one profile", async () => {
