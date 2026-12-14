@@ -1,4 +1,4 @@
-import type { ExtensionContextBase, StorageRecord } from "@pstdio/sdk/extensions";
+import type { ExtensionContextBase, SessionHistoryHit, StorageRecord } from "@pstdio/sdk/extensions";
 import { sourceFileSchema } from "./learning-candidate";
 import type { LearningReview } from "./learning-storage";
 import { readMemory } from "./memory";
@@ -27,29 +27,47 @@ export async function requireSourceReceipt(ctx: ExtensionContextBase, review: Le
   return receipt;
 }
 
+export class ReviewSourceUnavailable extends Error {}
+
 export async function sourceContext(ctx: ExtensionContextBase, review: LearningReview) {
   const receipt = await requireSourceReceipt(ctx, review);
   const answerIds = new Set(receipt.assistantMessageIds);
   const messages = new Map<string, string>();
-  let cursor: string | undefined;
-  for (let pageIndex = 0; pageIndex < 8; pageIndex++) {
-    const page = await ctx.sessions.history.read({
-      sessionId: review.sourceSessionId,
-      cursor,
-      limit: 32,
-      maxBytes: 16 * 1024,
-    });
-    for (const item of page.items) {
-      if (item.sessionId !== receipt.sessionId || !item.excerpt.trim()) continue;
-      const belongsToRequest =
-        item.role === "user" ? item.requestId === receipt.requestId : answerIds.has(item.messageId);
-      if (belongsToRequest) messages.set(item.messageId, item.excerpt);
+  const belongsToRequest = (item: SessionHistoryHit) =>
+    item.sessionId === receipt.sessionId &&
+    item.excerpt.trim() &&
+    (item.role === "user" ? item.requestId === receipt.requestId : answerIds.has(item.messageId));
+
+  // Read nearby user messages in short threads. For longer threads, anchor on
+  // the first answer so earlier requests do not spend the remaining text budget.
+  async function collect(pages: number, messageId?: string, cursor?: string) {
+    for (let pageIndex = 0; pageIndex < pages; pageIndex++) {
+      const page = await ctx.sessions.history.read({
+        sessionId: receipt.sessionId,
+        messageId,
+        cursor,
+        limit: 32,
+        maxBytes: 16 * 1024,
+      });
+      if (page.coverage === "unavailable") throw new Error("Saved review history is temporarily unavailable.");
+      for (const item of page.items.filter(belongsToRequest)) messages.set(item.messageId, item.excerpt);
+      if (!page.nextCursor) return null;
+      cursor = page.nextCursor;
     }
-    if (!page.nextCursor) break;
-    cursor = page.nextCursor;
+    return cursor;
   }
+
+  const cursor = await collect(2);
+  if (cursor) {
+    const firstAnswer = receipt.assistantMessageIds[0];
+    if (firstAnswer) await collect(8, firstAnswer);
+    else await collect(6, undefined, cursor);
+  }
+  if (!messages.size || (cursor && answerIds.size && ![...messages.keys()].some((id) => answerIds.has(id))))
+    throw new ReviewSourceUnavailable("The completed request could not be found within the saved history limit.");
   const file = sourceFileSchema.parse({ messages: [...messages].map(([id, text]) => ({ id, text })) });
-  if (bytes(JSON.stringify(file)) > 128 * 1024) throw new Error("Review source exceeded its context bound.");
+  if (bytes(JSON.stringify(file)) > 128 * 1024)
+    throw new ReviewSourceUnavailable("The completed request exceeds the review's context limit.");
   return file;
 }
 

@@ -491,6 +491,54 @@ describe("ordinary review consent and recovery", () => {
   });
 });
 
+test("uses a receipt's answer to find a recent request in a long ordinary session", async () => {
+  const f = await fixture();
+  await f.enable();
+  const read = f.ctx.sessions.history.read;
+  f.ctx.sessions.history.read = async (input) => {
+    const page = await read(input);
+    if (input.sessionId !== "source-session") return page;
+    if (input.messageId === "source-answer") return { ...page, items: [page.items[1]!] };
+    return {
+      ...page,
+      items: [{ ...page.items[0]!, requestId: "earlier-request", excerpt: "Earlier task" }],
+      nextCursor: "earlier-page",
+    };
+  };
+  f.setOutput(
+    JSON.stringify({
+      reason: "Learn from the completed answer",
+      operations: [
+        { kind: "add", entryId: "fact", content: "Reuse the shared helper", sourceMessageIds: ["source-answer"] },
+      ],
+    }),
+  );
+  const review = await admitLearning(f.ctx, "foreground");
+  expect((await processLearning(f.ctx, review!.id)).state).toBe("pending");
+  expect(f.submissions[0]!.prompt).toContain("The implementation reused a shared helper.");
+  expect(f.submissions[0]!.prompt).not.toContain("Earlier task");
+});
+
+test("proposal publication compares the Supervisor configuration after staging its snapshot", async () => {
+  const f = await fixture();
+  await f.enable();
+  const review = await admitLearning(f.ctx, "foreground");
+  const commit = f.ctx.storage.records.commitIfCurrent;
+  f.ctx.storage.records.commitIfCurrent = async (input) => {
+    if (
+      input.edits.some(
+        ({ replace }) =>
+          typeof replace === "object" && replace !== null && "state" in replace && replace.state === "pending",
+      )
+    )
+      await f.changeConfig();
+    return commit(input);
+  };
+  expect((await processLearning(f.ctx, review!.id)).state).toBe("running");
+  expect((await processLearning(f.ctx, review!.id)).state).toBe("cancelled");
+  expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
+});
+
 test("a lost review receipt cannot cause resubmission when the source receipt also becomes unavailable", async () => {
   const f = await fixture();
   await f.enable();

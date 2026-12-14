@@ -3,7 +3,7 @@ import { readAnswer } from "./activity-details";
 import { withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
 import { publishCandidate } from "./learning-candidate";
-import { requireSourceReceipt, reviewPrompt, sourceContext } from "./learning-source";
+import { ReviewSourceUnavailable, requireSourceReceipt, reviewPrompt, sourceContext } from "./learning-source";
 import {
   cancelLearning,
   checkReviewReceipt,
@@ -273,6 +273,8 @@ async function processFailure(ctx: ExtensionContextBase, id: string, error: unkn
   if (!["running", "queued"].includes(saved.review.state)) return saved.review;
   if (!(await currentPolicy(ctx, saved.review)) || reviewExpired(saved.review)) return cancelLearning(ctx, id);
   if (error instanceof StaleRevision) return saved.review;
+  if (error instanceof ReviewSourceUnavailable)
+    return updateReview(ctx, saved, { state: "failed", reason: error.message });
   return updateReview(ctx, saved, {
     reason: "Review progress is unavailable. The same request will be checked again within its time limit.",
   });
