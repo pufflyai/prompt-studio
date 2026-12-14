@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import type { NavigationTargetPage } from "@pstdio/sdk/extensions";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers, type TreeViewSection, type WorkbenchPanelInstance } from "../../model";
 import { toPanelInstance } from "../../model/registries/layout/panel-api";
@@ -187,6 +188,125 @@ for (const [region, params] of (["side", "secondary"] as const).flatMap((region)
       environment.IS_REACT_ACT_ENVIRONMENT = previous;
     }
   });
+
+const openPinnedFolder = async (w: ReturnType<typeof filesWorkbench>, viewId: string) => {
+  w.pages.registerPage({
+    id: "folder",
+    ref: page("folder"),
+    path: "folder",
+    modeId: "project",
+    resource: { kinds: [kind] },
+    document: { metadataKey: "path" },
+    main: { kind: "panels", landing: "files" },
+    slots: [
+      {
+        id: "files",
+        region: "main",
+        item: { kind: "view", view: { kind: "view", id: viewId }, presence: "open" },
+      },
+    ],
+  });
+  await w.navigation.openTarget({
+    kind: "page",
+    page: page("folder"),
+    region: "side",
+    open: "pin",
+    resource: { type: "workspace", id: "project-folder", extensionId: "example" },
+  });
+  const owner = w.layout.getLayout().regions.side.widgets[0]!;
+  const navigate = createTreeNavigator({ workbench: w, treeViewId: "tree", hostRegion: "side", owner });
+  const openFile = (
+    target: NavigationTargetPage = { kind: "page", page: page("files"), resource: file("src/app.ts") },
+  ) =>
+    act(async () =>
+      navigate({
+        nodeId: "src/app.ts",
+        intent: { id: "target", payload: target },
+      }),
+    );
+  return { owner, openFile };
+};
+
+test.each(["file", "home"] as const)("a pinned folder with a %s viewer handles a document row", async (viewId) => {
+  const w = filesWorkbench();
+  try {
+    const { owner, openFile } = await openPinnedFolder(w, viewId);
+    await openFile();
+    const side = w.layout.getLayout().regions.side.widgets;
+    expect(side).toHaveLength(viewId === "file" ? 1 : 2);
+    expect(side.find((widget) => widget.widgetId === owner.widgetId)).toMatchObject({
+      tabRetention: "persistent",
+      pageContext: { page: page("folder") },
+    });
+    expect(side.find((widget) => widget.resource?.metadata?.path === "src/app.ts")?.pageContext?.page).toEqual(
+      page(viewId === "file" ? "folder" : "files"),
+    );
+    expect(w.pages.store.getState().location?.page).toEqual(page("home"));
+  } finally {
+    await w.dispose();
+  }
+});
+
+test("switching a folder preview to an already open file keeps the folder page context", async () => {
+  const w = filesWorkbench();
+  try {
+    await w.navigation.openTarget({ kind: "page", page: page("files"), resource: file("src/app.ts") });
+    const { openFile } = await openPinnedFolder(w, "file");
+    await openFile();
+    const layout = w.layout.getLayout();
+    expect(layout.regions.side.widgets).toHaveLength(1);
+    expect(layout.regions.side.widgets[0]).toMatchObject({
+      resource: file("src/app.ts"),
+      tabRetention: "persistent",
+      pageContext: { page: page("folder") },
+    });
+    expect(w.pages.store.getState().location?.page).toEqual(page("home"));
+  } finally {
+    await w.dispose();
+  }
+});
+
+test("a folder tree still opens a same-workspace page link without a file selection", async () => {
+  const w = filesWorkbench();
+  try {
+    const { openFile } = await openPinnedFolder(w, "file");
+    const { metadata: _metadata, ...workspace } = file("src/app.ts");
+    await openFile({ kind: "page", page: page("files"), resource: workspace });
+    const side = w.layout.getLayout().regions.side.widgets;
+    expect(side).toHaveLength(1);
+    expect(side[0]?.pageContext?.page).toEqual(page("files"));
+  } finally {
+    await w.dispose();
+  }
+});
+
+test("a folder tree follows document pages in their owning mode", async () => {
+  const w = filesWorkbench();
+  try {
+    const { openFile } = await openPinnedFolder(w, "file");
+    w.modes.registerMode({ id: "other", activate() {} });
+    w.pages.registerPage({
+      ...w.pages.getPage("home")!,
+      id: "other-home",
+      ref: page("other-home"),
+      path: "other",
+      modeId: "other",
+    });
+    w.pages.registerPage({
+      ...w.pages.getPage("files")!,
+      id: "other-files",
+      ref: page("other-files"),
+      path: "other-files",
+      modeId: "other",
+      parentId: "other-home",
+    });
+    await openFile({ kind: "page", page: page("other-files"), resource: file("src/app.ts") });
+    expect(w.modes.getActiveModeId()).toBe("other");
+    expect(w.pages.store.getState().location?.page).toEqual(page("other-files"));
+  } finally {
+    await w.dispose();
+  }
+});
 
 test("a Files menu on a page in Main keeps the routed location", async () => {
   const w = filesWorkbench();

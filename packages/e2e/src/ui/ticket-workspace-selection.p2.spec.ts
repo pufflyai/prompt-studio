@@ -89,8 +89,12 @@ test("a ticket keeps selection and document context while its workspaces preview
     const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
     const sideTab = (name: string) =>
       page.locator('[data-workbench-panel-header="side"]').getByRole("tab", { name, exact: true });
+    const rootFiles = page.waitForRequest(
+      (sent) => sent.url().includes("file-tree.tree.body/execute") && (sent.postData() ?? "").includes(root.id),
+    );
     await rootRow.click();
-    await expect(sideTab("Project folder")).toHaveAttribute("aria-selected", "true");
+    await expect(sideTab("Files")).toHaveAttribute("aria-selected", "true");
+    await rootFiles;
     await expect(body).toHaveAttribute("aria-selected", "true");
     await expect(rootRow).toHaveAttribute("aria-selected", "false");
     await expect(breadcrumb).toContainText(ticket.shorthand);
@@ -101,7 +105,12 @@ test("a ticket keeps selection and document context while its workspaces preview
     await page.getByRole("button", { name: "Hide Side Panel" }).click();
     expect(await finishObservingRows()).toEqual([]);
     await linkedRow.click();
-    await expect(sideTab(linkedWorkspace.workspace_shorthand)).toHaveAttribute("aria-selected", "true");
+    await expect(sideTab("Workspace")).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page
+        .locator('[data-workbench-region="side"]')
+        .getByText(linkedWorkspace.name ?? linkedWorkspace.workspace_shorthand, { exact: true }),
+    ).toBeVisible();
     await expect(body).toHaveAttribute("aria-selected", "true");
     await expect(page).toHaveURL(/\/ticket\?resource=/);
     await expect(breadcrumb).toContainText(ticket.shorthand);
@@ -110,7 +119,7 @@ test("a ticket keeps selection and document context while its workspaces preview
     await expect(file).toHaveAttribute("aria-selected", "true");
     // Previewing a workspace keeps the open ticket document selected.
     await rootRow.click();
-    await expect(sideTab("Project folder")).toHaveAttribute("aria-selected", "true");
+    await expect(sideTab("Files")).toHaveAttribute("aria-selected", "true");
     await expect(file).toHaveAttribute("aria-selected", "true");
     await expect(rootRow).toHaveAttribute("aria-selected", "false");
     await body.click();
