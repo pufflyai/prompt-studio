@@ -1,5 +1,11 @@
 import "@pstdio/ui/style.css";
-import { createWebviewClient, defineExtensionView, type WebviewHostProps } from "@pstdio/sdk/extensions";
+import {
+  createWebviewClient,
+  defineExtensionView,
+  viewDataEvents,
+  type WebviewHostProps,
+  workbenchCommands,
+} from "@pstdio/sdk/extensions";
 import { useScopedQuery, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { Activity, useSyncExternalStore } from "react";
@@ -33,14 +39,14 @@ export const cloudView = (screen: "status" | "details" | "settings" | "team") =>
         const flags = useScopedQuery(
           client.queries.query({
             id: "cloud.feature-flags",
-            dependsOn: ["view.feature-flags.changed"],
+            events: [viewDataEvents.featureFlagsChanged],
             async read() {
               const { outcome } = await context.host.call("commands.execute", {
-                commandId: "workbench.featureFlags.read",
+                commandId: workbenchCommands.readFeatureFlags.id,
                 params: {},
               });
               if (!outcome.ok) throw new Error(outcome.reason);
-              return outcome.value as { teams_enabled: boolean; managed_extensions_enabled: boolean };
+              return outcome.value as NonNullable<typeof workbenchCommands.readFeatureFlags.result>;
             },
           }),
           visible && (screen === "settings" || screen === "team"),

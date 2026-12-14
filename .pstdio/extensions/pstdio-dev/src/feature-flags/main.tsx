@@ -1,3 +1,4 @@
+import { viewDataEvents, workbenchCommands } from "@pstdio/sdk/extensions";
 import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -37,18 +38,18 @@ const Widget = () => {
   const flags = useQuery({
     queryKey: key,
     networkMode: "always",
-    queryFn: () => execute("workbench.featureFlags.read", { includePending: true }),
+    queryFn: () => execute(workbenchCommands.readFeatureFlags.id, { includePending: true }),
     enabled: visible,
     retry: false,
   });
   useEffect(
     () =>
-      client.events.subscribe("view.feature-flags.changed", () => {
+      client.events.subscribe(viewDataEvents.featureFlagsChanged, () => {
         void queries.invalidateQueries({ queryKey: key });
       }),
     [client, queries],
   );
-  const save = (patch: Partial<Flags>) => execute("workbench.featureFlags.update", patch);
+  const save = (patch: Partial<Flags>) => execute(workbenchCommands.updateFeatureFlags.id, patch);
   const controls = {
     notifications_enabled: useFlag("notifications_enabled", save),
     machine_tokens_enabled: useFlag("machine_tokens_enabled", save),

@@ -1,5 +1,5 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
-import type { ExtensionViewRenderContext } from "@pstdio/sdk/extensions";
+import type { ExtensionViewRenderContext, workbenchCommands } from "@pstdio/sdk/extensions";
 import {
   AlertMessage,
   PopoverHeader,
@@ -10,12 +10,7 @@ import {
 } from "@pstdio/ui";
 import { Flag } from "lucide-react";
 
-export type Flags = {
-  notifications_enabled: boolean;
-  machine_tokens_enabled: boolean;
-  teams_enabled: boolean;
-  managed_extensions_enabled: boolean;
-};
+export type Flags = NonNullable<typeof workbenchCommands.readFeatureFlags.result>;
 
 interface FlagControl {
   pending?: boolean;
