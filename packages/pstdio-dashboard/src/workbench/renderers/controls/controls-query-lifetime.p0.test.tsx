@@ -6,7 +6,7 @@ import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers, type WorkbenchCore } from "../../model";
 import { settingsLeaveGuard } from "../../shell/settings/settings-leave-guard";
-import { SettingsPageContext } from "../../shell/settings/settings-page-context";
+import { type SettingsCredentialFieldsProps, SettingsPageContext } from "../../shell/settings/settings-page-context";
 import { useRendererRead } from "../use-renderer-read";
 import { WorkbenchControlsView } from "./controls-view";
 
@@ -230,4 +230,60 @@ test("refresh updates untouched controls while keeping the revision of an unsave
   expect(editor().readOnly).toBe(false);
   expect(writes).toEqual([{ channel: "mine", branch: "trunk", revision: "a" }]);
   expect(editor().defaultValues).toEqual(saved);
+});
+
+test("settings save and reset credential-only edits outside extension values", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  const registry = getWorkbenchRenderers(core);
+  const writes: unknown[] = [];
+  const CredentialFields = (_props: SettingsCredentialFieldsProps) => null;
+  registry.registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    queryScope: { projectId: "project", extensionId: "example" },
+    executeQuery: () => ({
+      params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
+      values: { channel: "first" },
+    }),
+    apply: async ({ values }) => {
+      writes.push(values);
+    },
+  });
+  await act(async () => {
+    tree = create(
+      <ChakraProvider value={psTheme}>
+        <SettingsPageContext value={{ workbench: core, title: "Settings", credentialFields: CredentialFields }}>
+          <WorkbenchControlsView
+            workbench={core}
+            contribution={registry.getControlsRenderer("settings")!}
+            placement={{ instanceId: "one", panelId: "settings", closable: false }}
+          />
+        </SettingsPageContext>
+      </ChakraProvider>,
+    );
+  });
+  const fields = () => tree!.root.findByType(CredentialFields);
+  const actions = () => settingsLeaveGuard(core).getActions()!;
+  const enter = () =>
+    act(async () => {
+      fields().props.onDraft({
+        save: async () => {
+          writes.push("host");
+        },
+      });
+    });
+  const original = fields();
+  expect(original.props).toMatchObject({ projectId: "project", extensionId: "example" });
+  await enter();
+  expect(actions().dirty).toBe(true);
+  await act(async () => actions().reset());
+  expect(fields()).not.toBe(original);
+  expect(actions().dirty).toBe(false);
+  expect(writes).toEqual([]);
+  await enter();
+  await act(async () => actions().save());
+  expect(writes).toEqual(["host", { channel: "first" }]);
+  expect(actions().dirty).toBe(false);
 });

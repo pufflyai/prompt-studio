@@ -7,7 +7,7 @@ import {
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import { newSlackConnection, onAssignedDevice, startConnection, stop } from "./connection";
-import { slackChannelId, slackTeamId, slackTokenVariable } from "./gateway-protocol";
+import { slackChannelId, slackTeamId } from "./gateway-protocol";
 import { channelsChanged, type Health, readConnection, readDestination } from "./store";
 
 const status: Record<Health, string> = {
@@ -15,7 +15,7 @@ const status: Record<Health, string> = {
   queued: "Connecting…",
   starting: "Connecting…",
   verified: "Connected",
-  credential_unavailable: `Allow ${slackTokenVariable} in Extensions, then turn Slack off and on again.`,
+  credential_unavailable: "Check the Slack credentials, then turn Slack off and on again.",
   wrong_workspace: "The bot belongs to another workspace. Check the workspace ID.",
   workspace_unavailable: "Open the project folder on the device where you connected Slack.",
   offline: "Offline",
@@ -102,7 +102,8 @@ export const channelSettings = defineView({
                 defaultValue: teamId,
                 singleLine: true,
                 readOnly: Boolean(value?.desired || value?.runId),
-                description: `Use the ID beginning with T. Set ${slackTokenVariable} in the host environment and allow it in Extensions.`,
+                description:
+                  "Use the ID beginning with T. Enter your bot token below. Incoming messages also need an app token.",
               },
               {
                 id: "channelId",

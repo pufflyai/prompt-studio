@@ -8,10 +8,11 @@ In a linked local project, install this package with `pst extensions add /absolu
 
 ## Set up Slack
 
-1. Install a bot for a single Slack workspace. For sends, grant `chat:write` and invite the bot to the intended channel. Use a workspace-level bot token. Keep the token in the Prompt Studio launch environment as `CHANNELS_SLACK_BOT_TOKEN`.
-2. In Extensions, find Channels and allow that variable for the project and source. When you change the environment, restart Prompt Studio. Paste the token only into your environment configuration.
-3. Open **Settings → Channels** and select **Slack**. Enter the workspace ID beginning with `T`. To set a default destination, add the channel or DM ID beginning with `C`, `G` or `D`. Check who can see that destination.
-4. Choose **Save**. **Connected** means Slack verified the bot and workspace. The current device runs the connection. Turn **Enabled** off and save before changing the workspace.
+1. Install a bot for a single Slack workspace. For sends, grant `chat:write` and invite the bot to the intended channel.
+2. Open **Settings → Channels** and select **Slack**. Enter the workspace ID beginning with `T`. To set a default destination, add the channel or DM ID beginning with `C`, `G` or `D`. Check who can see that destination.
+3. Enter the workspace bot token in `CHANNELS_SLACK_BOT_TOKEN`. To receive messages, also enter the Socket Mode token in `CHANNELS_SLACK_APP_TOKEN`. Choose **Save**. **Connected** means Slack verified the bot and workspace.
+
+Prompt Studio stores the tokens in the host’s credential manager (Keychain on macOS) and grants Channels access for this project and source. Blank fields keep existing values. Turn **Enabled** off and save before replacing tokens or changing workspaces. Turn it back on to reconnect. To remove saved credentials, revoke environment access for Channels in Extensions. You can also supply these variables in the Prompt Studio launch environment and allow their names in Extensions.
 
 For additional destinations, task permissions, inbound messages or troubleshooting, run **Open Slack tools** from the command palette. **Conversations** shows which session handles a Slack thread. **Deliveries** shows whether Slack accepted a message and helps you recover an interrupted send.
 
@@ -50,7 +51,7 @@ The adapter state stores expiry, subscription, lock and queue metadata in local 
 
 Grant the bot the read scope for each conversation type it can reply to. Use `channels:read` for public channels, `groups:read` for private channels, `im:read` for DMs, and `mpim:read` for group DMs. Channels checks the current audience before every thread reply and withholds the reply if Slack reports an external or pending share, or the audience cannot be verified.
 
-1. Enable Socket Mode and event subscriptions in the same Slack app. Give its app-level token the `connections:write` scope. Set `CHANNELS_SLACK_APP_TOKEN` in the Prompt Studio launch environment and grant it for this project and extension source.
+1. Enable Socket Mode and event subscriptions in the same Slack app. Give its app-level token the `connections:write` scope. Enter that token in `CHANNELS_SLACK_APP_TOKEN` in **Settings → Channels**.
 2. Subscribe to `app_mention` and the message events for conversations the bot will handle, such as `message.channels`, `message.groups` or `message.im`. Give the bot the corresponding read scopes and invite it to the authorized channels. Use the same app installation for both tokens.
 3. In **Slack tools → Connections**, stop the connection, set the exact Slack App ID through **Configure Slack inbound**, and restart. In **Bindings**, choose the exact channel or DM, allowed Slack member IDs, and either an installed harness or Supervisor. All members who can see that thread can see the assistant's replies.
 4. Mention the bot in a new channel message to start a conversation. An authorized member can reply in that same thread without another mention. In an allowed DM, a top-level message starts a conversation.

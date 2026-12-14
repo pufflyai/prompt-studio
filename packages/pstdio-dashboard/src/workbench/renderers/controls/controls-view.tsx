@@ -69,6 +69,42 @@ export const WorkbenchControlsView = (props: WorkbenchControlsViewProps) => {
   const { contribution, placement } = props;
   return <WorkbenchControlsForm key={JSON.stringify([contribution.id, resourceKey(placement.resource)])} {...props} />;
 };
+// Only the host renders and submits credential inputs. Never put secrets into a
+// renderer query, extension command, undo record or optimistic projection.
+const useSettingsCredentials = (contribution: RegisteredControlsRendererContribution, pending: boolean) => {
+  const page = useContext(SettingsPageContext);
+  const Fields = page?.credentialFields;
+  const { projectId, extensionId } = contribution.queryScope ?? {};
+  const [draft, setDraft] = useState<{ save: () => Promise<void> }>();
+  const [revision, setRevision] = useState(0);
+  const reset = () => {
+    setDraft(undefined);
+    setRevision((n) => n + 1);
+  };
+  const fields =
+    Fields && projectId && extensionId && contribution.apply && !contribution.updateValue ? (
+      <Fields
+        key={JSON.stringify([projectId, extensionId, revision])}
+        projectId={projectId}
+        extensionId={extensionId}
+        disabled={pending}
+        onDraft={setDraft}
+      />
+    ) : null;
+  return {
+    fields,
+    reset,
+    dirty: Boolean(draft),
+    async save() {
+      if (!draft) return;
+      await draft.save();
+      reset();
+    },
+  };
+};
+
+const isDirty = (changed: ControlsViewState["changed"], credentials: boolean) =>
+  credentials || Object.keys(changed).length > 0;
 const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const { workbench, contribution, placement, renderParamField } = props;
   const resource = placement.resource;
@@ -81,6 +117,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const pageParams = usePageParams(workbench, placement);
   const [state, setState] = useState<ControlsViewState>(initialState);
   const [pending, setPending] = useState(false);
+  const credentials = useSettingsCredentials(contribution, pending);
   const changes = useRef(0);
   const query = {
     sourceId: contribution.id,
@@ -102,7 +139,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   const accepted = read.acceptedValue;
   const rowId = row.id;
   const hasSettingsSave = Boolean(settingsPage && contribution.apply);
-  const dirty = Object.keys(state.changed).length > 0;
+  const dirty = isDirty(state.changed, credentials.dirty);
   const editingSettings = hasSettingsSave && !contribution.updateValue && dirty;
   useEffect(() => {
     if (!accepted) {
@@ -172,6 +209,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     setPending(true);
     setState((previous) => ({ ...previous, error: undefined }));
     try {
+      await credentials.save();
       await mutations.submit(
         { rowId, attributes: reset ? (contribution.defaultValues ?? {}) : state.values },
         async () => {
@@ -205,13 +243,15 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
           dirty,
           saving: pending,
           onSave: () => submit(false),
-          onReset: () =>
+          onReset: () => {
+            credentials.reset();
             setState((previous) => ({
               ...previous,
               changed: {},
               error: undefined,
               values: controlsValues(contribution.defaultValues, read.acceptedValue),
-            })),
+            }));
+          },
         }
       : undefined,
   );
@@ -235,6 +275,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
           onChange={handleChange}
           renderParamField={renderParamField}
         />
+        {credentials.fields}
       </Stack>
     );
   return (

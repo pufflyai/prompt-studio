@@ -30,15 +30,66 @@ const setup = () => {
   });
   sources.set("project-1", source("hash-1"));
   const path = join(root, "state", "extension-process-environment.json");
+  const stored = new Map<string, string>();
   const create = () =>
     createProcessEnvironmentPermissions({
       path,
+      secrets: {
+        get: async (name) => stored.get(name) ?? null,
+        set: async (name, value) => {
+          stored.set(name, value);
+        },
+        delete: async (name) => stored.delete(name),
+      },
       findSource: async (projectId, extensionId) => (extensionId === "acme.agent" ? sources.get(projectId) : undefined),
     });
-  return { path, sources, source, create, permissions: create() };
+  return { path, sources, source, create, stored, permissions: create() };
 };
 
 describe("process environment permissions", () => {
+  test("credential edits preserve other current names and never restore revoked or stale access", async () => {
+    const { permissions, stored, sources, source, create } = setup();
+    const project = "project-1";
+    const id = "acme.agent";
+    const { sourceIdentity } = await permissions.read(project, id);
+    const save = (name: string, value: string) =>
+      permissions.grant(project, id, {
+        names: [name],
+        sourceIdentity,
+        credentials: { [name]: value },
+      });
+    await Promise.all([save("GH_TOKEN", "first"), save("ANTHROPIC_API_KEY", "second")]);
+    await save("GH_TOKEN", "rotated");
+    expect([...stored.values()].sort()).toEqual(["rotated", "second"]);
+    const lease = await create().authorize(project, source("hash-1"), ["GH_TOKEN"]);
+    expect(await lease.readCredentials()).toEqual({ GH_TOKEN: "rotated" });
+    lease.release();
+    await permissions.revoke(project, id);
+    expect(stored.size).toBe(0);
+    expect((await save("GH_TOKEN", "new")).granted).toEqual(["GH_TOKEN"]);
+    sources.set(project, source("hash-2"));
+    expect((await permissions.read(project, id)).storedNames).toEqual([]);
+    const current = await permissions.read(project, id);
+    await permissions.grant(project, id, { names: ["GH_TOKEN"], sourceIdentity: current.sourceIdentity });
+    expect(stored.size).toBe(0);
+  });
+
+  test("rejected secret writes leave no new credential in the store", async () => {
+    const { path, stored, permissions } = setup();
+    const { sourceIdentity } = await permissions.read("project-1", "acme.agent");
+    const save = (name: string) =>
+      permissions.grant("project-1", "acme.agent", {
+        names: ["GH_TOKEN"],
+        sourceIdentity,
+        credentials: { [name]: "private" },
+      });
+    await expect(save("UNDISCLOSED")).rejects.toThrow("Only selected names");
+    mkdirSync(path, { recursive: true });
+    await expect(save("GH_TOKEN")).rejects.toThrow();
+    expect(stored.size).toBe(0);
+    expect((await permissions.read("project-1", "acme.agent")).granted).toEqual([]);
+  });
+
   test("a source starts with requested names and no grant", async () => {
     const { permissions } = setup();
 

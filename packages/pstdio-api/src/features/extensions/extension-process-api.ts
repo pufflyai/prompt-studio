@@ -184,8 +184,7 @@ export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunner
   // it back to the extension through the result.
   const prepareEnvironment = async (input: ProcessRunInput, active = ensureActive) => {
     // A granted name the host has no value for is skipped rather than failing a host-started process.
-    const names =
-      input.envFromHost ?? (await options.grantedNames?.())?.filter((name) => process.env[name] !== undefined) ?? [];
+    const names = input.envFromHost ?? (await options.grantedNames?.()) ?? [];
     if (names.length === 0)
       return {
         env: { ...options.defaultEnvironment, ...createExtensionProcessEnvironment(process.env, input.env) },
@@ -199,10 +198,13 @@ export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunner
       );
     const lease = await options.hostEnvironment(names);
     try {
+      const saved = await lease.readCredentials();
+      const available =
+        input.envFromHost ?? names.filter((name) => process.env[name] !== undefined || Object.hasOwn(saved, name));
       active();
       const env = {
         ...options.defaultEnvironment,
-        ...createExtensionProcessEnvironment(process.env, input.env, process.platform, names),
+        ...createExtensionProcessEnvironment({ ...process.env, ...saved }, input.env, process.platform, available),
       };
       const requested = new Set(names.map((name) => name.toUpperCase()));
       const secrets = Object.entries(env).flatMap(([name, value]) =>

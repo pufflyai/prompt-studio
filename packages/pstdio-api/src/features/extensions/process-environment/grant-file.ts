@@ -9,6 +9,7 @@ const grantSchema = z.object({
   sourceIdentity: z.string(),
   names: z.array(z.string()),
   grantedAt: z.string(),
+  secretRefs: z.record(z.string(), z.uuid()).optional(),
 });
 const fileSchema = z.object({ version: z.literal(1), grants: z.array(grantSchema) });
 

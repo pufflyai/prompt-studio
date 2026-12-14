@@ -465,3 +465,46 @@ test.skipIf(process.platform !== "win32")(
     }
   },
 );
+
+test("a saved credential reaches only a granted child and survives a host restart without appearing in settings", async () => {
+  const values = new Map<string, string>();
+  const path = join(root, "secret-test.json");
+  const create = () =>
+    createProcessEnvironmentPermissions({
+      path,
+      findSource: async () => source,
+      secrets: {
+        get: async (name: string) => values.get(name) ?? null,
+        set: async (name: string, value: string) => {
+          values.set(name, value);
+        },
+        delete: async (name: string) => {
+          values.delete(name);
+        },
+      },
+    });
+  const first = create();
+  const { sourceIdentity } = await first.read("project-1", "acme.agent");
+  const names = ["EXTENSION_AGENT_TOKEN"];
+  const secret = "local-vault-credential";
+  const request = { names, sourceIdentity, credentials: { EXTENSION_AGENT_TOKEN: secret } };
+  const response = await first.grant("project-1", "acme.agent", request);
+  expect(response.storedNames).toEqual(names);
+  expect(JSON.stringify(response)).not.toContain(secret);
+  expect(await Bun.file(path).text()).not.toContain(secret);
+  const permissions = create();
+  const api = createProcessApi({
+    extensionId: "acme.agent",
+    hostEnvironment: (allowed) => permissions.authorize("project-1", source, allowed),
+  });
+  const marker = join(root, "saved-secret");
+  const run = await api.run({
+    command: reporter(marker, "console.log(process.env.EXTENSION_AGENT_TOKEN)"),
+    envFromHost: names,
+  });
+  expect(await Bun.file(marker).text()).toBe(secret);
+  expect(JSON.stringify(run)).not.toContain(secret);
+  expect(process.env.EXTENSION_AGENT_TOKEN).toBe(TOKEN);
+  await permissions.revoke("project-1", "acme.agent");
+  expect(values.size).toBe(0);
+});

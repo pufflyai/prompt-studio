@@ -8,6 +8,7 @@ import {
 } from "../../model";
 import { settingsLeaveGuard } from "./settings-leave-guard";
 import { SettingsOverlay } from "./settings-overlay";
+import type { SettingsHostFields } from "./settings-page-context";
 import {
   isSettingsScopeVisible,
   settingsItemResource,
@@ -17,7 +18,7 @@ import {
 import { SettingsSurfacePanel } from "./settings-surface-panel";
 import { buildSettingsTreeBody, FALLBACK_SECTION_ID } from "./settings-tree";
 
-export interface WorkbenchSettingsModuleOptions {
+export interface WorkbenchSettingsModuleOptions extends SettingsHostFields {
   /** Maps a preference scope (e.g. "project") to its scope id; project entries hide until this resolves. */
   resolveScopeId?: (scope: PreferenceScope) => string | undefined;
   /** Heading shown at the top of the settings overlay. */
@@ -120,7 +121,12 @@ export const createWorkbenchSettingsModule = (
         body: {
           kind: "react",
           render: (input) => (
-            <SettingsSurfacePanel input={input} settings={ctx.settings} resolveScopeId={options.resolveScopeId} />
+            <SettingsSurfacePanel
+              credentialFields={options.credentialFields}
+              input={input}
+              settings={ctx.settings}
+              resolveScopeId={options.resolveScopeId}
+            />
           ),
         },
       });
@@ -132,6 +138,7 @@ export const createWorkbenchSettingsModule = (
           kind: "react",
           render: (input) => (
             <SettingsOverlay
+              credentialFields={options.credentialFields}
               input={input}
               settings={ctx.settings}
               navTreeId={WORKBENCH_SETTINGS_NAV_WIDGET_ID}
