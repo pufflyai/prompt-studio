@@ -44,6 +44,10 @@ const checkIds = async (
   if (value) await onAssignedDevice(ctx, value);
   if (value && value.teamId !== teamId && (value.desired || value.runId))
     throw new Error("Turn off Slack before changing the workspace.");
+  if (!channelId && teamId !== saved.teamId && saved.destination.value?.teamId === teamId)
+    throw new Error(
+      `Enter the previous default channel ${saved.destination.value.channelId} or choose another channel.`,
+    );
   if (saved.channelId && teamId !== saved.teamId && saved.channelId === channelId)
     throw new Error("Choose a channel in the new workspace or clear the channel ID.");
   if (saved.channelId && !channelId && teamId === saved.teamId)
@@ -136,9 +140,10 @@ export const channelSettings = defineView({
                 defaultValue: teamId,
                 singleLine: true,
                 readOnly: Boolean(value?.desired || value?.runId),
-                description: value?.inboundAppId
-                  ? "Use the ID beginning with T."
-                  : "Use the ID beginning with T. For incoming messages, choose Open Slack tools → Configure Slack inbound and add a binding.",
+                description:
+                  !value || value.inboundAppId
+                    ? "Use the ID beginning with T."
+                    : "To receive messages, turn Slack off and save. In Open Slack tools, configure Slack inbound and restart. For Supervisor, approve the channel in Supervisor → Instructions → Channels before adding a binding.",
               },
               {
                 id: "channelId",

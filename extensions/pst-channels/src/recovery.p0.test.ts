@@ -129,6 +129,12 @@ test("switching workspaces never reuses the previous app or default channel", as
   expect((await readConnection(storage)).value?.inboundAppId).toBeUndefined();
   expect((await form.query(ctx)).values).toMatchObject({ teamId: "T456", channelId: "" });
   expect((await readDestination(storage, "default")).value?.teamId).toBe("T123");
+  await expect(
+    form.onApply(ctx, {
+      renderer,
+      values: { ...(await form.query(ctx)).values, teamId: "T123" },
+    }),
+  ).rejects.toThrow("C123");
   await form.onApply(ctx, { renderer, values: { ...(await form.query(ctx)).values, channelId: "C456" } });
   expect((await readDestination(storage, "default")).value).toMatchObject({ teamId: "T456", channelId: "C456" });
 });

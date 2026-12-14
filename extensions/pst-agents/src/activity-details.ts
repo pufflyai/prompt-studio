@@ -59,12 +59,12 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
   return async (receipt: SessionSubmissionReceipt) => {
     if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
     const answer = await readAnswer(ctx, receipt);
-    if (answer) return answer;
+    if ((answer && !answer.truncated) || typeof ctx.sessions.getConversation !== "function") return answer;
     const { sessionId } = receipt;
     const pending = conversations.get(sessionId) ?? ctx.sessions.getConversation(sessionId).catch(() => null);
     conversations.set(sessionId, pending);
     const conversation = await pending;
-    return conversation && conversationAnswer(conversation, receipt);
+    return (conversation && conversationAnswer(conversation, receipt)) ?? answer;
   };
 }
 
