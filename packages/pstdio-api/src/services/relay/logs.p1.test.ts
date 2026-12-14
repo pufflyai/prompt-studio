@@ -84,7 +84,7 @@ test("an extension's active log follower reads encrypted changes through its reg
   });
   try {
     expect((await device.read()).entries.map((entry) => entry.id)).toEqual(["local"]);
-    expect((await reader.status()).needsAttention).toBe(true);
+    expect(await reader.status()).toMatchObject({ needsAttention: true, pending: true });
   } finally {
     await reader.close();
   }
@@ -92,8 +92,12 @@ test("an extension's active log follower reads encrypted changes through its reg
   expect((await retained.log.read()).entries.map((entry) => entry.id)).toEqual(["first", "second"]);
   const idOnRelay = retained.subscriptions[0]!;
   const missing = numberRelayFixture();
+  const original = { ...relays.relay(idOnRelay) };
   Object.assign(relays.relay(idOnRelay), missing.relay(idOnRelay));
   expect((await retained.log.read()).entries.map((entry) => entry.id)).toEqual(["first", "second"]);
-  expect((await retained.transport.status()).needsAttention).toBe(true);
+  expect(await retained.transport.status()).toMatchObject({ needsAttention: true, pending: true });
   expect(missing.requests(idOnRelay).writes).toBe(0);
+  Object.assign(relays.relay(idOnRelay), original);
+  await retained.log.read();
+  expect(await retained.transport.status()).toMatchObject({ needsAttention: false, pending: false });
 });
