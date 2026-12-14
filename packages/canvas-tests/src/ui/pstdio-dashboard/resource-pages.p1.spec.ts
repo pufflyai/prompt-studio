@@ -107,6 +107,7 @@ test("an explicit move inserts a tab and an ordinary open uses the resource page
   await expect(sideTab).toHaveCount(0);
   const recordTab = tray.getByRole("tab", { name: "Resource A", exact: true });
   await companion.click();
+  await expect(main.getByText("Companion content", { exact: true })).toBeVisible();
   await recordTab.click();
   await expect(main.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
   await expect(main.locator('[data-resource-editor="A"]')).toHaveAttribute("data-editor-mount", mount!);
@@ -149,16 +150,19 @@ test("moving Home clears its selection and New record opens the standalone recor
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
   await page.mouse.up();
   await expect(side.getByRole("tab", { name: "Home", exact: true })).toBeVisible();
-  await expect(home).not.toHaveAttribute("aria-selected", "true");
+  await expect(home).toHaveAttribute("aria-selected", "false");
   await header.focus();
   await page.keyboard.press("Alt+Shift+N");
   const tray = main.locator('[data-workbench-tab-tray="main"]');
   await expect(tray).toHaveCount(0);
   await expect(header.locator("[data-workbench-page-drag-handle]")).toHaveText("Resource Created 1");
   await expect(main.getByRole("textbox", { name: "Draft for Created 1" })).toBeVisible();
-  // The new record restores Home as the selected ancestor, while Home itself stays in Side.
+  // Main routes to a child of Home, so the Sidenav selects its ancestor while the Home view stays in Side.
   await expect(header.getByRole("navigation", { name: "breadcrumb" })).toContainText("Home");
   await expect(home).toHaveAttribute("aria-selected", "true");
+  await expect(side.getByRole("tab", { name: "Home", exact: true })).toBeVisible();
+  await preview.getByRole("button", { name: "Open tabbed page", exact: true }).click();
+  await expect(home).toHaveAttribute("aria-selected", "false");
   await expect(side.getByRole("tab", { name: "Home", exact: true })).toBeVisible();
 });
 
