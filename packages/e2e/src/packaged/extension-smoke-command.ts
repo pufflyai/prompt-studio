@@ -6,8 +6,38 @@ interface FailedSmokeReport {
   checks?: { id?: unknown; status?: unknown; phase?: unknown; message?: unknown }[];
 }
 
+// Only report known check names and failure classes. Raw output may contain
+// browser data or make a different failure look like a quarantined crash.
+const smokeCheckIds = new Set([
+  "setup",
+  "install-check",
+  "host-registration",
+  "page-load",
+  "webview-load",
+  "runtime-diagnostics",
+]);
+function unexpectedExit(error: TestCommandError) {
+  const message = `Unexpected extension smoke process exit ${error.status} (signal ${error.signal ?? "none"}).`;
+  let report: FailedSmokeReport | null;
+  try {
+    report = JSON.parse(error.stdout);
+  } catch {
+    return new Error(message);
+  }
+  const failures = new Set<string>();
+  if (Array.isArray(report?.checks)) {
+    for (const check of report.checks) {
+      if (check?.status !== "failed" || typeof check.id !== "string" || !smokeCheckIds.has(check.id)) continue;
+      const deadline =
+        typeof check.message === "string" && /^(?:Error: )?Dashboard readiness deadline exceeded\b/.test(check.message);
+      failures.add(deadline ? `${check.id} (readiness deadline)` : check.id);
+    }
+  }
+  return new Error(failures.size ? `${message} Failed checks: ${[...failures].join(", ")}.` : message);
+}
+
 const requireOnlyBrowserSetupFailure = (error: TestCommandError) => {
-  if (error.status !== 3 || error.signal) throw new Error("Unexpected extension smoke process exit.");
+  if (error.status !== 3 || error.signal) throw unexpectedExit(error);
   let report: FailedSmokeReport | null;
   try {
     report = JSON.parse(error.stdout);

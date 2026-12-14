@@ -1,5 +1,13 @@
 # agents
 
+## 0.2.1
+
+_2026-12-14_
+
+### Patch Changes
+
+- d1fa9dc: Run Supervisor learning reviews in ordinary sessions with its configured model and keep owner approval for memory proposals.
+
 ## 0.2.0
 
 _2026-12-13_

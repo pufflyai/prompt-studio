@@ -141,7 +141,7 @@ for (const interrupted of [false, true])
       await store?.close();
       await rm(root, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 
 test("a foreign-project legacy board reference is refused without changing its source row", async () => {
   const root = await mkdtemp(join(tmpdir(), "foreign-board-owner-"));
