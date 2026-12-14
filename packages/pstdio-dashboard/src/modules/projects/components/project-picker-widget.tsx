@@ -7,6 +7,7 @@ import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import { useProjectNameOperations } from "@/shared/projects/project-name-operations";
+import { useTeamsEnabled } from "@/shared/settings/synced-settings";
 import type { WorkbenchPanelRenderInput } from "@/workbench/public/react";
 import { useWorkbenchStore, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { type ProjectCloudState, useCloudProjectStates } from "../data/cloud-project-states";
@@ -95,7 +96,9 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
   const listId = useId();
   const [searchTerm, setSearchTerm] = useState("");
   const [highlightedProjectId, setHighlightedProjectId] = useState<string>();
-  const [selectedTeamId, setSelectedTeamId] = useProjectPickerAccount(input.instance.pageContext);
+  const teamsEnabled = useTeamsEnabled();
+  const [pickedTeamId, setSelectedTeamId] = useProjectPickerAccount(input.instance.pageContext);
+  const selectedTeamId = teamsEnabled ? pickedTeamId : undefined;
   const selectedProjectIdValue = useWorkbenchStore(
     input.workbench.context.store,
     (state) => state.values[dashboardSelectedProjectIdContextKey],
@@ -112,6 +115,7 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
   const localProjects = teamUnavailable
     ? []
     : createDashboardProjects().filter(({ id }) => {
+        if (!teamsEnabled) return true;
         const accountId = catalog.teamProjectOwners[id] ?? catalog.teamProjects[id];
         if (selectedTeamId) return accountId === selectedTeamId;
         return !accountId || !teamIds.has(accountId);
@@ -204,7 +208,7 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
       }}
       onSearchKeyDown={handleSearchKeyDown}
     >
-      {(catalog.teamAccounts.length > 0 || selectedTeamId !== undefined) && (
+      {teamsEnabled && (catalog.teamAccounts.length > 0 || selectedTeamId !== undefined) && (
         <HStack gap="xs" px="sm" py="xs" aria-label="Cloud account" role="group" flexWrap="wrap">
           <Button size="xs" variant="ghost" aria-pressed={!selectedTeamId} onClick={() => selectAccount()}>
             Personal

@@ -66,10 +66,17 @@ test("upgrading preserves device identity and global settings without replaying 
       updated_at: stamp,
       notifications_enabled: true,
       machine_tokens_enabled: true,
+      teams_enabled: false,
+      managed_extensions_enabled: false,
       max_concurrent_sessions: 3,
     });
     expect(await createEnvironmentDBService(connection.db).get()).toEqual({ environmentId: "retained-device" });
-    await store.update({ notifications_enabled: false, max_concurrent_sessions: 5 });
+    await store.update({
+      teams_enabled: true,
+      managed_extensions_enabled: true,
+      notifications_enabled: false,
+      max_concurrent_sessions: 5,
+    });
     await connection.close();
     connection = await createDb({ path });
     await assertStorage();
@@ -78,6 +85,8 @@ test("upgrading preserves device identity and global settings without replaying 
       created_at: stamp,
       notifications_enabled: false,
       machine_tokens_enabled: true,
+      teams_enabled: true,
+      managed_extensions_enabled: true,
       max_concurrent_sessions: 5,
     });
     expect(await createEnvironmentDBService(connection.db).get()).toEqual({ environmentId: "retained-device" });

@@ -1,6 +1,14 @@
 import { Code2, SquareKanban } from "lucide-react";
 import type { ComponentType } from "react";
-import { type OnboardingHarness, type OnboardingInfo, type OnboardingWorkArea, onboardingExtensions } from "./types";
+import {
+  catalogId,
+  type OnboardingHarness,
+  type OnboardingInfo,
+  type OnboardingWorkArea,
+  onboardingExtensions,
+  type PackEntry,
+  packMembers,
+} from "./types";
 
 export const harnessChoices: { id: OnboardingHarness; name: string }[] = [
   { id: "codex", name: "Codex" },
@@ -37,7 +45,6 @@ const extensions: Record<string, ExtensionChoice> = {
   workspaces: { name: "Workspaces" },
   "pstdio-terminal": { name: "Terminal" },
   planner: { name: "Project Planner" },
-  reports: { name: "Agent Reports" },
   artifacts: { name: "Artifacts" },
   notes: { name: "Notes" },
 };
@@ -64,10 +71,10 @@ export const resolveExtensionChoices = (inventory?: Parameters<typeof resolveHar
       ]),
   ]);
 
-type ExtensionEntry = { displayName: string; icon?: string | null };
+type ExtensionEntry = PackEntry & { displayName: string; icon?: string | null };
 export interface WorkExtensionInventory {
-  extensions: readonly (ExtensionEntry & { extensionId: string; installName: string; enabled: boolean })[];
-  marketplace: readonly (ExtensionEntry & { extensionId?: string; installName: string; installed?: boolean })[];
+  extensions: readonly (ExtensionEntry & { extensionId: string; enabled: boolean })[];
+  marketplace: readonly (ExtensionEntry & { installed?: boolean })[];
 }
 
 const isHarness = (id?: string) => id?.startsWith("pstdio.harness-");
@@ -77,19 +84,27 @@ export const resolveWorkExtensionSections = (
   inventory: WorkExtensionInventory,
   packs?: OnboardingInfo["packs"],
 ) => {
-  const choices = resolveExtensionChoices(inventory);
+  const marketplace = inventory.marketplace.map((entry) => ({ ...entry, extensionId: catalogId(entry) }));
+  const choices = resolveExtensionChoices({ extensions: inventory.extensions, marketplace });
+  const selectedIds = new Set(onboardingExtensions(selected, packs));
+  const tools: string[] = [];
+  // Visiting newly added IDs also expands nested packs and deduplicates shared members.
+  for (const id of selectedIds) {
+    const members = packMembers(inventory, id);
+    if (members) {
+      for (const member of members) selectedIds.add(member);
+    } else tools.push(id);
+  }
   const installed = new Map<string, WorkExtensionInventory["extensions"][number]>();
   for (const entry of inventory.extensions) {
-    if (!isHarness(entry.extensionId) && (entry.enabled || !installed.has(entry.extensionId)))
-      installed.set(entry.extensionId, entry);
+    if (isHarness(entry.extensionId) || entry.extensionPack) continue;
+    if (entry.enabled || !installed.has(entry.extensionId)) installed.set(entry.extensionId, entry);
   }
   const toAdd = new Map<string, ExtensionChoice>([
     ...[...installed.values()]
       .filter(({ enabled }) => enabled)
       .map(({ extensionId, displayName, icon }) => [extensionId, { name: displayName, icon }] as const),
-    ...onboardingExtensions(selected, packs)
-      .filter((id) => !installed.get(id)?.enabled)
-      .map((id) => [id, choices[id] ?? { name: id }] as const),
+    ...tools.filter((id) => !installed.get(id)?.enabled).map((id) => [id, choices[id] ?? { name: id }] as const),
   ]);
   const installedNames = new Set([...installed.values()].map(({ installName }) => installName));
   return {
@@ -97,10 +112,11 @@ export const resolveWorkExtensionSections = (
     installedExtensions: [...installed.values()]
       .filter(({ extensionId }) => !toAdd.has(extensionId))
       .map(({ extensionId, displayName, icon }) => ({ key: extensionId, name: displayName, icon })),
-    availableExtensions: inventory.marketplace
+    availableExtensions: marketplace
       .filter(
-        ({ extensionId, installName, installed: onDevice }) =>
+        ({ extensionId, installName, installed: onDevice, extensionPack }) =>
           !onDevice &&
+          !extensionPack &&
           !isHarness(extensionId) &&
           (extensionId
             ? !installed.has(extensionId) && !toAdd.has(extensionId)

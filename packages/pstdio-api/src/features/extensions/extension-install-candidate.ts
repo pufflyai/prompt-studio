@@ -89,10 +89,11 @@ const prepareFromBundle = async (candidate: InstallCandidate) => {
           ? source.preparedRelease
           : source.runtimeBundle &&
             (await importPreparedReleaseBundle(source.runtimeBundle, installPath, sourceHash, true));
-      if (prepared) retainPreparedRevision(prepared);
+      if (prepared) await retainPreparedRevision(prepared, input.signal);
       return prepared;
     },
   );
+  input.signal?.throwIfAborted();
   if (!revision) throw new Error("The cached runtime bundle does not match the extension source.");
   const result = await traceSetupPhase("extension.validate_bundle", { extension: candidate.installName }, () =>
     validatePreparedInstall(installPath, extensionsRoot, false, revision),

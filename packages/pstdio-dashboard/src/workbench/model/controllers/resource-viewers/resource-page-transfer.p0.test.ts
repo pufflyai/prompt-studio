@@ -40,8 +40,8 @@ test("opening a distinct semantic view of an existing resource reaches that rend
   });
   await openSide("a");
   await w.navigation.openPage({ page: viewerPage("history"), resource: viewerResource("a") });
-  expect(w.layout.getActivePanel("main")?.viewId).toBe("history");
-  expect(w.layout.getActivePanel("main")?.resource?.id).toBe("a");
+  expect(w.pages.getContent()?.viewId).toBe("history");
+  expect(w.pages.getContent()?.resource?.id).toBe("a");
   expect(w.layout.listPanelInstances("side")).toHaveLength(0);
 });
 

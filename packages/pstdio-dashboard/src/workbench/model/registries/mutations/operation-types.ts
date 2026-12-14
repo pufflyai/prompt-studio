@@ -54,6 +54,8 @@ export interface OperationPreview {
   domain: string;
   intent?: unknown;
   status: OperationStatus;
+  /** Verifying a previously failed write, not applying a new intent. */
+  checking?: true;
   startedAt: number;
   showPending?: true;
 }

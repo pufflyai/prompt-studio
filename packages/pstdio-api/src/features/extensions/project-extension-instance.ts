@@ -4,6 +4,7 @@ import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { getExtensionApiVersionError, readExtensionIcon } from "pstdio-extensions";
 import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
+import { currentPackDetails } from "./retired-extensions";
 
 export const publicExtensionVisibility = (extensionId: string | undefined, sourceRef?: string | null) =>
   extensionId && parseRegistrySourceRef(sourceRef)?.id === extensionId ? ("public" as const) : ("unknown" as const);
@@ -125,7 +126,10 @@ export const toProjectExtensionInstance = (
     ),
     ...(processEnvironment ? { processEnvironment } : {}),
     ...(Array.isArray(manifest.extensionPack)
-      ? { extensionPack: manifest.extensionPack.filter((id): id is string => typeof id === "string") }
+      ? currentPackDetails(
+          installedSource.extension_id,
+          manifest.extensionPack.filter((id): id is string => typeof id === "string"),
+        )
       : {}),
   };
 };

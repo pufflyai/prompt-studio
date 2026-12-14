@@ -140,10 +140,6 @@ pst pstdio.planner ticket-tag create --name <name> [--type <single_select|multi_
 pst pstdio.planner ticket-tag delete --tag <tag>
 ```
 
-## Historical Reports compatibility
-
-`pst reports read --id <RP-reference>` remains available with the Reports compatibility extension. New implementation and review handoffs use resource Activity; see the shipped `use-resource-activity` skill.
-
 Workspace params must match the provider declaration. Unknown keys, invalid values, and missing required values fail before creation. Omitted params use declared defaults. For Git worktrees, `base` defaults to the current branch; pass `base: main` explicitly to start from `main`. Errors list the accepted params and options.
 
 ## Troubleshooting
@@ -214,4 +210,4 @@ stay local to each client. Old locally saved views are dropped. See the
 
 ## Resource Activity
 
-Use `pst resources activity list`, `read`, `publish`, `resolve`, `handoff`, `attach`, and `download`. Every command takes `--resource` with complete ResourceRef JSON. `publish --file <json>` accepts a comment or a typed implementation/review outcome. See the shipped `use-resource-activity` skill for schemas and revision rules. Sessions are context, not Activity destinations. Historical Reports commands are compatibility tools; new handoffs use Activity.
+Use `pst resources activity list`, `read`, `publish`, `resolve`, `handoff`, `attach`, and `download`. Every command takes `--resource` with complete ResourceRef JSON. `publish --file <json>` accepts a comment or a typed implementation/review outcome. See the shipped `use-resource-activity` skill for schemas and revision rules. Sessions are context, not Activity destinations.

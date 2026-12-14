@@ -36,15 +36,7 @@
     "failedToSetDefaultModel": "No se pudo establecer el modelo predeterminado",
     "defaultsLabel": "Agente y modelo predeterminados"
   },
-  "betaFeatures": {
-    "title": "Funciones beta",
-    "description": "Prueba funciones beta. Este ajuste se aplica a todos los proyectos y paneles conectados a esta instalación.",
-    "notifications": "Notificaciones",
-    "notificationsDescription": "Muestra notificaciones cuando una tarea requiera tu atención o termine.",
-    "machineTokens": "Tokens de máquina",
-    "machineTokensDescription": "Crea tokens de proyecto para que otro equipo pueda conectarse a esta instalación.",
-    "loading": "Cargando ajustes…"
-  },
+  "machineTokens": "Tokens de máquina",
   "developerTools": {
     "title": "Herramientas para desarrolladores",
     "description": "Herramientas para revisar cómo funciona esta app. Estos ajustes se guardan solo en este dispositivo."

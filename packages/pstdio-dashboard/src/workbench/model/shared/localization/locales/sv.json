@@ -391,7 +391,6 @@
   "mode": "läge",
   "goToDestination": "Gå till {{name}}",
   "runtime": "Körmiljö",
-  "experimental": "Experimentellt",
   "projectFolder": "Projektmapp",
   "template": "Mall",
   "templates": "Mallar",

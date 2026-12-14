@@ -133,7 +133,7 @@ export const runHostCacheReuse = async () => {
     utimesSync(retiredRoot, eightDaysAgo, eightDaysAgo);
     utimesSync(activeRoot, eightDaysAgo, eightDaysAgo);
     expect(existsSync(retired.entryPath)).toBe(true);
-    maintainPreparedCache();
+    await maintainPreparedCache();
     expect(existsSync(retiredRoot)).toBe(false);
     expect(existsSync(activeRoot)).toBe(true);
     expect(existsSync(active!.preparedRevision!.entryPath)).toBe(true);

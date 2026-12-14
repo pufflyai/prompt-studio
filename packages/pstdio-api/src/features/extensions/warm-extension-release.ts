@@ -6,7 +6,7 @@ import { copyExtensionSource } from "./copy-extension-source";
 import { hashExtensionSource } from "./extension-runtime";
 import { trackPreparationStage } from "./preparation-stages";
 import { importPreparedReleaseBundle } from "./prepared-release-bundle";
-import { resolveInstallSource } from "./resolve-install-source";
+import { resolveRegistrySource } from "./resolve-install-source";
 
 export type RegistryReleaseTarget = { url: string; id: string; release: RegistryRelease };
 export type ExtensionReleasePrefetchTarget = RegistryReleaseTarget;
@@ -16,7 +16,7 @@ export const warmExtensionRelease = async (target: ExtensionReleasePrefetchTarge
   const root = await mkdtemp(join(tmpdir(), "pstdio-extension-prefetch-"));
   const stage = trackPreparationStage([root]);
   try {
-    const source = await resolveInstallSource({ registrySource: target, source: target.id, signal }, root);
+    const source = await resolveRegistrySource({ source: target.id, signal }, target, root, "prefetch");
     if (!("runtimeBundle" in source) || !source.runtimeBundle) return;
     const normalized = join(root, "normalized");
     await copyExtensionSource(source.path, normalized);

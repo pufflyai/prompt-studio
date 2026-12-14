@@ -172,8 +172,7 @@ One card per changed file:
 
 ## Artifact Source Of Truth
 
-Ticket attachments are planner-owned. Agent-produced validation, review, test,
-and implementation evidence is report-owned and lives under `.pstdio/extension-storage/pstdio.reports/reports/`.
+Ticket attachments are planner-owned. Agents publish validation, review, test and implementation evidence to the ticket’s Activity feed.
 The dashboard loads planner ticket file metadata/content through planner
 commands and should not treat ticket folders as the source of truth for result
 artifacts.
@@ -187,8 +186,7 @@ planner file query so re-saved artifact content updates in place.
 
 - `.pstdio/extension-storage/pstdio.planner/tickets/<ticket>/files/` as regular ticket attachments
 
-`pst pstdio.reports reports save --name <name>` uploads report evidence from
-`.pstdio/extension-storage/pstdio.reports/reports/<name>/files/` into report-owned blob storage.
+`pst resources activity publish` attaches evidence to an Activity entry on the resource.
 
 ## Errors and Empty States
 
@@ -203,7 +201,7 @@ planner file query so re-saved artifact content updates in place.
 
 - No workspace selected: diff query disabled
 - No files: panel shows an empty state
-- Reports but no changed files: report links remain available from the ticket or workspace context
+- Ticket Activity remains available when the workspace has no changed files.
 
 ## Verification
 
