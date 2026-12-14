@@ -3,7 +3,7 @@ import type { PageParams } from "@pstdio/sdk/extensions";
 import { ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import { ActivityChart, CostChart } from "./workspace-monitoring-chart";
-import type { MonitoringClient, MonitoringSummary } from "./workspace-monitoring-client";
+import type { MonitoringClient, MonitoringSummary, NodeMonitoring } from "./workspace-monitoring-client";
 import {
   Metric,
   MonitoringAction,
@@ -12,6 +12,7 @@ import {
   monitoringFormat,
   type Translate,
 } from "./workspace-monitoring-ui";
+import { RunningNodesChart } from "./workspace-node-history-chart";
 import { WorkspaceTemplateBars } from "./workspace-template-bars";
 
 interface DashboardProps {
@@ -24,13 +25,14 @@ interface DashboardProps {
 
 interface OverviewProps {
   summary: MonitoringSummary;
-  activeNodes: number | null | undefined;
+  nodes: NodeMonitoring | undefined;
   range: string;
   locale: string;
   t: Translate;
 }
 
-function ActiveNodeMetric({ activeNodes, locale, t }: Omit<OverviewProps, "summary" | "range">) {
+function ActiveNodeMetric({ nodes, locale, t }: Omit<OverviewProps, "summary" | "range">) {
+  const activeNodes = nodes?.activeNodes;
   const format = monitoringFormat(locale, t);
   let value = t("cloud-workspaces.monitoring-unavailable", "Unavailable");
   if (activeNodes === undefined) value = t("cloud-workspaces.monitoring-loading-count", "Loading…");
@@ -39,7 +41,7 @@ function ActiveNodeMetric({ activeNodes, locale, t }: Omit<OverviewProps, "summa
 }
 
 export function WorkspaceMonitoringOverview(props: OverviewProps) {
-  const { summary, activeNodes, range, locale, t } = props;
+  const { summary, nodes, range, locale, t } = props;
   const { usage } = summary;
   const format = monitoringFormat(locale, t);
   return (
@@ -49,7 +51,7 @@ export function WorkspaceMonitoringOverview(props: OverviewProps) {
           label={t("cloud-workspaces.history-running-now", "Running now")}
           value={format.number.format(summary.running)}
         />
-        <ActiveNodeMetric activeNodes={activeNodes} locale={locale} t={t} />
+        <ActiveNodeMetric nodes={nodes} locale={locale} t={t} />
         <Metric
           label={t("cloud-workspaces.history-peak", "Peak in range")}
           value={format.number.format(summary.peak)}
@@ -68,7 +70,10 @@ export function WorkspaceMonitoringOverview(props: OverviewProps) {
         />
       </Grid>
       <WorkspaceTemplateBars rows={summary.runningByTemplate} locale={locale} t={t} />
-      <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" }} gap="sm">
+      <Grid
+        templateColumns={{ base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))", xl: "repeat(3, minmax(0, 1fr))" }}
+        gap="sm"
+      >
         <SimpleCard minW="0">
           <SimpleCardBody>
             <Stack gap="sm">
@@ -79,6 +84,7 @@ export function WorkspaceMonitoringOverview(props: OverviewProps) {
             </Stack>
           </SimpleCardBody>
         </SimpleCard>
+        <RunningNodesChart key={range} nodes={nodes} locale={locale} t={t} />
         <SimpleCard minW="0">
           <SimpleCardBody>
             <Stack gap="sm">
@@ -113,7 +119,7 @@ export function WorkspaceMonitoringOverview(props: OverviewProps) {
 export function WorkspaceMonitoringDashboard(props: DashboardProps) {
   const { client, range, update, locale, t } = props;
   const [summary, setSummary] = useState<MonitoringSummary>();
-  const [activeNodes, setActiveNodes] = useState<number | null>();
+  const [nodes, setNodes] = useState<NodeMonitoring>();
   const [error, setError] = useState<string>();
   const [dismissed, setDismissed] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -123,7 +129,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
     const abort = new AbortController();
     let loading = false;
     const request = client.commands["deployed.monitoring-summary"].query({ range });
-    const nodes = client.commands["deployed.monitoring-active-nodes"].query(undefined);
+    const nodeQuery = client.commands["deployed.monitoring-active-nodes"].query({ range });
     const loadSummary = async () => {
       try {
         const value = await request.refresh(abort.signal);
@@ -137,10 +143,10 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
     };
     const loadNodes = async () => {
       try {
-        const value = await nodes.refresh(abort.signal);
-        if (!abort.signal.aborted) setActiveNodes(value.activeNodes);
+        const value = await nodeQuery.refresh(abort.signal);
+        if (!abort.signal.aborted) setNodes(value);
       } catch {
-        if (!abort.signal.aborted) setActiveNodes(null);
+        if (!abort.signal.aborted) setNodes({ activeNodes: null });
       }
     };
     const load = async () => {
@@ -197,17 +203,14 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
               {t("cloud-workspaces.monitoring-loading", "Loading workspace monitoring…")}
             </Text>
           )}
-          {!summary && activeNodes !== undefined && (
-            <ActiveNodeMetric activeNodes={activeNodes} locale={locale} t={t} />
+          {!summary && nodes && (
+            <>
+              <ActiveNodeMetric nodes={nodes} locale={locale} t={t} />
+              <RunningNodesChart key={range} nodes={nodes} locale={locale} t={t} />
+            </>
           )}
           {summary && (
-            <WorkspaceMonitoringOverview
-              summary={summary}
-              activeNodes={activeNodes}
-              range={range}
-              locale={locale}
-              t={t}
-            />
+            <WorkspaceMonitoringOverview summary={summary} nodes={nodes} range={range} locale={locale} t={t} />
           )}
         </Stack>
       </ScrollArea>

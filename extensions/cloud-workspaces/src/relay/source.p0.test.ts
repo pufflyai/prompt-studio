@@ -50,6 +50,7 @@ test("active node count uses the selected deployment's Ready telemetry and disti
   ctx.settings.all = async () => ({ relayMonitoringDeployment: deployment.id });
   let count: string | undefined = "3";
   let query = "";
+  const requests: URL[] = [];
   let responseDeployment = deployment.id;
   ctx.connections.request = async <T>(_id: string, input: Parameters<ExtensionConnectionsApi["request"]>[1]) => {
     if (input.path === "/health") {
@@ -59,7 +60,12 @@ test("active node count uses the selected deployment's Ready telemetry and disti
         body: { status: "ok", schemaVersion: 1, environment: "prod", deployment } as T,
       };
     }
-    query = new URL(input.path, "https://metrics.example.test").searchParams.get("query") ?? "";
+    const url = new URL(input.path, "https://metrics.example.test");
+    requests.push(url);
+    query = url.searchParams.get("query") ?? "";
+    const start = Number(url.searchParams.get("start"));
+    const end = Number(url.searchParams.get("end"));
+    const step = Number(url.searchParams.get("step"));
     expect(input.headers?.["x-pstdio-monitoring-deployment"]).toBe(deployment.id);
     return {
       status: 200,
@@ -69,13 +75,46 @@ test("active node count uses the selected deployment's Ready telemetry and disti
       },
       body: {
         status: "success",
-        data: { result: count === undefined ? [] : [{ metric: {}, value: [1, count] }] },
+        data: {
+          result:
+            count === undefined
+              ? []
+              : [
+                  url.pathname.endsWith("/query_range")
+                    ? {
+                        metric: {},
+                        values: [
+                          [start, count],
+                          [start + 2 * step, "0"],
+                          [end - step, "2"],
+                        ],
+                      }
+                    : { metric: {}, value: [1, count] },
+                ],
+        },
       } as T,
     };
   };
   const read = () => monitoringCommands["deployed.monitoring-active-nodes"].run(ctx, {});
   expect(await read()).toEqual({ activeNodes: 3 });
   expect(query).toContain('kube_node_status_condition{environment="prod",condition="Ready",status="true"}');
+  const history = await monitoringCommands["deployed.monitoring-active-nodes"].run(ctx, { range: "week" });
+  const request = requests.at(-1)!;
+  const start = Number(request.searchParams.get("start"));
+  const end = Number(request.searchParams.get("end"));
+  const step = Number(request.searchParams.get("step"));
+  expect(request.pathname).toBe("/prometheus/api/v1/query_range");
+  expect(end - start).toBe(7 * 24 * 3600);
+  expect(history.activeNodes).toBeNull();
+  expect(history.nodeHistory).toMatchObject({ start, end });
+  expect(history.nodeHistory?.points).toHaveLength(121);
+  expect(history.nodeHistory?.points.slice(0, 3)).toEqual([
+    { time: start, value: 3 },
+    { time: start + step, value: null },
+    { time: start + 2 * step, value: 0 },
+  ]);
+  expect(history.nodeHistory?.points.at(-1)).toEqual({ time: end, value: null });
+
   count = "0";
   expect(await read()).toEqual({ activeNodes: 0 });
   count = undefined;
@@ -83,4 +122,7 @@ test("active node count uses the selected deployment's Ready telemetry and disti
   count = "5";
   responseDeployment = "other";
   expect(await read()).toEqual({ activeNodes: null });
+  expect(await monitoringCommands["deployed.monitoring-active-nodes"].run(ctx, { range: "hour" })).toEqual({
+    activeNodes: null,
+  });
 });

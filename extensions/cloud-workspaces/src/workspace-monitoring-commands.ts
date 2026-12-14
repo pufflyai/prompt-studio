@@ -99,8 +99,10 @@ const activeNodes = defineCommand({
   id: "deployed.monitoring-active-nodes",
   title: l10n("cloud-workspaces.monitoring-active-nodes-command", "Read active Kubernetes nodes"),
   cli: true,
-  async run(ctx) {
-    return { activeNodes: await readActiveNodes(ctx) };
+  params: { range: rangeParam },
+  async run(ctx, { range }) {
+    const window = range ? monitoringWindow(range, Math.floor(Date.now() / 1000) * 1000) : undefined;
+    return readActiveNodes(ctx, window);
   },
 });
 
