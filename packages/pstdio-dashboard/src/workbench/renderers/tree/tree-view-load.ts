@@ -68,7 +68,9 @@ export const loadExpandedTreeChildren = async (
 export const expandDefaultTreeSections = (trees: TreeRendererRegistry, treeId: string, stateScope?: string) => {
   const tree = trees.getTreeRenderer(treeId);
   if (!tree || (stateScope && trees.treeStore.getState().statesByTreeId[treeStateKey(treeId, stateScope)])) return;
-  trees.expandSections(treeId, tree.defaultExpandedSectionIds ?? [], stateScope);
+  for (const sectionId of tree.defaultExpandedSectionIds ?? []) {
+    trees.setSectionExpanded(treeId, sectionId, true, stateScope);
+  }
 };
 
 export const loadTreeData = async (
