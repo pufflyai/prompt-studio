@@ -35,6 +35,8 @@ test("a worker that stops answering is stopped", async () => {
   try {
     // A delayed host tick restarts the watchdog. Wait for the stop signal within Bun's test timeout.
     await stopped.promise;
+    // Keep observing for another five heartbeats so duplicate termination is detected.
+    await Bun.sleep(100);
     expect(reasons).toHaveLength(1);
   } finally {
     watchdog.stop();
