@@ -118,10 +118,15 @@ const configureProjectTools = async (
       enable: options.restored ? (name) => installed.materialized.includes(name) : undefined,
     }),
   );
-  if (hasPendingRestoredFolderSetup(workspace) || workspace.provider_params_json.toolSetupError) {
+  if (
+    hasPendingRestoredFolderSetup(workspace) ||
+    workspace.provider_params_json.toolSetupError ||
+    workspace.provider_params_json.toolProvisionError
+  ) {
     const {
       [restoredFolderSetupPending]: _pending,
       toolSetupError: _error,
+      toolProvisionError: _provision,
       ...params
     } = workspace.provider_params_json;
     await deps.workspaceService.updateProviderProjection(workspace.id, { provider_params_json: params });

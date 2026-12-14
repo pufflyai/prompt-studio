@@ -36,7 +36,10 @@ export const retryProjectSetupHandler =
     const home = await deps.workspaceService.getDefault(id);
     if (!home || (!home.root_path && !home.provider_ref_json && !home.provider_operation_id))
       return c.json({ error: "Attach an initial workspace before retrying setup." }, 409);
-    const retryTools = home.provider_id === "pstdio.root" && Boolean(home.provider_params_json.toolSetupError);
+    const retryTools =
+      home.provider_id === "pstdio.root" &&
+      home.provider_params_json.backgroundTools === true &&
+      Boolean(home.provider_params_json.toolSetupError || home.provider_params_json.toolProvisionError);
     return withFolderCreation(home.root_path ?? id, async () => {
       const workspace = await initializeProjectWorkspace(
         deps,

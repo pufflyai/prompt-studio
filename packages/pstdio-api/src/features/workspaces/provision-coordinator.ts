@@ -88,6 +88,9 @@ export const runWorkspaceProvisioning = async <W extends ProvisionWorkspace>(
   });
 };
 
+const withProvisionError = (params: Record<string, unknown>, message: string | null) =>
+  message ? { ...params, toolProvisionError: message } : params;
+
 const maintainWorkspace = (
   deps: ProvisionCoordinatorDeps,
   projectId: string,
@@ -110,10 +113,12 @@ const maintainWorkspace = (
         { projectId, workspace, repoPath: workspace.root_path! },
         hooks,
       ));
-      if (message && workspace.provider_params_json?.backgroundTools === true) {
-        await deps.workspaceService.updateProviderProjection(id, {
-          provider_params_json: { ...workspace.provider_params_json, toolSetupError: message },
-        });
+      if (workspace.provider_params_json?.backgroundTools === true) {
+        const { toolProvisionError, ...params } = workspace.provider_params_json;
+        if ((toolProvisionError ?? null) !== message)
+          await deps.workspaceService.updateProviderProjection(id, {
+            provider_params_json: withProvisionError(params, message),
+          });
         message = null;
       }
     } catch (error) {

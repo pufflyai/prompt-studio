@@ -14,6 +14,7 @@ import {
 import { withProjectExtensionChoices } from "../extensions/project-extension-choices";
 import { createProjectExtensionLifecycle } from "../extensions/project-extension-lifecycle";
 import { openPublishedCatalog } from "../extensions/publication/catalog";
+import { scheduleProjectWorkspaceProvisioning } from "../workspaces/provision-coordinator";
 import type { ProjectsRouteDeps } from "./deps";
 
 const enableDefaultPack = (deps: ProjectsRouteDeps, projectId: string, preserved: Set<string>, instanceId: string) =>
@@ -44,7 +45,11 @@ const enableDefaultPack = (deps: ProjectsRouteDeps, projectId: string, preserved
       return;
     }
     await deps.preferencesDBService.set({ ...key, project_id: projectId, sync: "device", value: true });
-    const enabled = await createProjectExtensionLifecycle(deps).setEnabled(projectId, instance.id, true, {
+    // Default setup can already own the workspace queue. Never await another pass on that queue.
+    const enabled = await createProjectExtensionLifecycle({
+      ...deps,
+      provisionProjectWorkspaces: async () => scheduleProjectWorkspaceProvisioning(deps, projectId),
+    }).setEnabled(projectId, instance.id, true, {
       defaultSelection: true,
     });
     if (enabled) await deps.preferencesDBService.remove(key);

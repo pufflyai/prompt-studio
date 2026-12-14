@@ -6,6 +6,7 @@ import { retryProjectExtensions, setupProjectExtensions } from "../projects/proj
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import { toExtensionEnableInput } from "./install-extension-source";
 import { withPacks } from "./pack-install.fixture";
+import { publishedOwner } from "./publication/catalog";
 
 test(
   "forced pack replacement adds members to every project using its shared source",
@@ -69,6 +70,35 @@ test(
       ).toContain("bob.extra");
     }),
   30_000,
+);
+
+test(
+  "a recovered default pack respects a removed member",
+  async () =>
+    withPacks(async ({ handle, createProject }) => {
+      const first = await createProject();
+      const job = handle.deps.extensionInstallations.enqueue({
+        installName: "alice.code",
+        extensionId: "alice.code",
+        displayName: "Code",
+        projectId: first,
+      });
+      await handle.deps.extensionInstallations.wait(job.id);
+      const id = await createProject(false);
+      const { records } = await handle.deps.extensionStorageService.open({ owner: publishedOwner(id) });
+      await records.commit({
+        operationId: "remove",
+        edits: [{ recordId: "alice.common", replace: { removed: true, teamPolicyRevision: "policy-1" } }],
+      });
+      process.env.PSTDIO_DEFAULT_EXTENSIONS = '["alice.code"]';
+      await setupProjectExtensions(handle.deps, id, true, new Set(), true);
+      const enabled = (await handle.deps.extensionService.listEnabledSourcesForProject(id)).map(
+        ({ installedSource }) => installedSource.extension_id,
+      );
+      expect(enabled).toContain("alice.code");
+      expect(enabled).not.toContain("alice.common");
+    }),
+  30000,
 );
 
 test.each(["default", "harness"])(

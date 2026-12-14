@@ -213,7 +213,9 @@ describe("provisionProjectWorkspaces", () => {
     );
     await provisionProjectWorkspaces(deps, "p1", hooks);
     expect(row.setup_error).toBeNull();
-    expect(row.provider_params_json?.toolSetupError).toBe("tool failed");
+    expect(row.provider_params_json?.toolProvisionError).toBe("tool failed");
+    await provisionProjectWorkspaces(deps, "p1", makeHooks(undefined, []));
+    expect(row.provider_params_json?.toolProvisionError).toBeUndefined();
     await provisionProjectWorkspaces(deps, "p1", {
       ...hooks,
       ensureConfig: async () => {
