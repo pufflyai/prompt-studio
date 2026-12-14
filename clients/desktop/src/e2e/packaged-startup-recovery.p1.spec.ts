@@ -64,8 +64,9 @@ test("keeps waiting for a slow runtime and opens automatically without replacing
       await expect(status).toContainText("Opening Prompt Studio");
       await expect(copyLogs).not.toBeVisible();
       await page.evaluate(() => {
-        const schedule = window.setTimeout.bind(window);
-        window.setTimeout = (handler, timeout, ...args) => {
+        const renderer: Window = window;
+        const schedule = renderer.setTimeout.bind(renderer);
+        renderer.setTimeout = (handler, timeout, ...args) => {
           const timer = schedule(handler, timeout, ...args);
           if (timeout === 10_000) document.documentElement.dataset.startupNoticeScheduled = "true";
           return timer;
