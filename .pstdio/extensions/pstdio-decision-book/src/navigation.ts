@@ -10,6 +10,8 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { readIndex } from "./read-index";
+import { changed } from "./records";
+import { resolveWorkspace } from "./repository";
 import { ruleTarget } from "./targets";
 
 export const header = defineView({
@@ -18,31 +20,35 @@ export const header = defineView({
   body: {
     kind: "actionBar",
     orientation: "horizontal",
-    query: () => ({
-      items: [
-        {
-          id: "revisit",
-          label: l10n("book.revisit", "Revisit decisions"),
-          icon: "history",
-          action: { kind: "dialog", page: { kind: "page", id: "revisit" } },
-        },
-        {
-          id: "suggest",
-          label: l10n("book.suggest", "Suggest an idea"),
-          icon: "plus",
-          action: {
-            kind: "command",
-            target: {
-              command: workbenchCommands.openSessionDraft,
-              params: {
-                label: "Suggest an idea",
-                text: "Help me develop this idea and capture it with pst pstdio.decision-book decisions capture. My idea is ",
+    refreshEvents: [changed],
+    async query(ctx) {
+      const { workspace } = await resolveWorkspace(ctx);
+      return {
+        items: [
+          {
+            id: "revisit",
+            label: l10n("book.revisit", "Revisit decisions"),
+            icon: "history",
+            action: { kind: "dialog", page: { kind: "page", id: "revisit" } },
+          },
+          {
+            id: "suggest",
+            label: l10n("book.suggest", "Suggest an idea"),
+            icon: "plus",
+            action: {
+              kind: "command",
+              target: {
+                command: workbenchCommands.openSessionDraft,
+                params: {
+                  label: "Suggest an idea",
+                  text: `Help me develop this idea and capture it with pst pstdio.decision-book decisions capture --workspace-id ${workspace.id}. My idea is `,
+                },
               },
             },
           },
-        },
-      ],
-    }),
+        ],
+      };
+    },
   },
 });
 const webview = (id: string, title: string, path: string, actions?: ViewRef) =>

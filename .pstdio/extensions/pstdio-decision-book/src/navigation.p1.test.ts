@@ -33,4 +33,19 @@ test("the book has four fixed host tabs and offers chat in the header", async ()
     page.slots.every((slot) => slot.region === "main" && slot.item.kind === "view" && slot.item.presence === "open"),
   ).toBe(true);
   expect(header.body).toMatchObject({ kind: "actionBar", orientation: "horizontal" });
+  if (header.body.kind !== "actionBar") throw new Error("Missing actions");
+  const ctx = {
+    settings: { get: async () => "book-workspace" },
+    workspaces: {
+      get: async (id: string) => ({
+        id,
+        rootPath: "/book",
+        providerState: "ready",
+        executionKind: "local",
+        capabilities: { files: "write" },
+      }),
+    },
+  };
+  const { items } = await header.body.query(ctx as never);
+  expect(JSON.stringify(items.find((item) => item.id === "suggest"))).toContain("--workspace-id book-workspace");
 });
