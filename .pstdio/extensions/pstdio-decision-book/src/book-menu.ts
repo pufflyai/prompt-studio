@@ -1,4 +1,5 @@
 import type { PlacementTabPresentation } from "@pstdio/sdk/extensions";
+import { decisionKind } from "./decision-list";
 import { readIndex } from "./read-index";
 import { resolveEntry, resourceSelection, resourceSpecs } from "./resource-catalog";
 import { resourceTarget } from "./targets";
@@ -36,7 +37,10 @@ export const bookMenu: PlacementTabPresentation = {
 export const decisionPanelMenu: PlacementTabPresentation = {
   async query(ctx, { renderer }) {
     const id = renderer.resource?.id;
-    const entry = id && resolveEntry(await readIndex(ctx), "decision", id);
+    const data = await readIndex(ctx);
+    const record = data.decisions.find((item) => item.id === id);
+    const type = record ? decisionKind(record) : "decision";
+    const entry = id && resolveEntry(data, type, id);
     if (!entry) return { label: renderer.resource?.label ?? "Decision" };
     return {
       label: entry.label,
@@ -48,7 +52,7 @@ export const decisionPanelMenu: PlacementTabPresentation = {
               id: "open-page",
               label: "Open as page",
               icon: "arrow-up-right",
-              action: resourceTarget("decision", entry.id, entry.label, ctx.projectId),
+              action: resourceTarget(type, entry.id, entry.label, ctx.projectId),
             },
           ],
         },

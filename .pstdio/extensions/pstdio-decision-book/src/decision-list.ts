@@ -110,17 +110,18 @@ export function bookGroups(items: Decision[], mode: string, now = new Date()) {
     rows.push(item);
     groups.set(label, rows);
   }
-  const result = [...groups].map(([label, rows]) => ({ label, rows }));
+  const result = [...groups].map(([name, rows]) => {
+    const area = mode === "Hierarchy" ? rows[0].canonical?.group : undefined;
+    return { area, label: area ? name.slice(area.length + 3) : name, rows };
+  });
   if (mode === "Hierarchy") {
     for (const { rows } of result) {
       rows.sort((a, b) => (a.canonical && b.canonical ? numeric.compare(a.id, b.id) : newest(a, b)));
     }
-    return result.sort(
-      (a, b) => Number(!!a.rows[0].canonical) - Number(!!b.rows[0].canonical) || numeric.compare(a.label, b.label),
-    );
+    return result.sort((a, b) => numeric.compare(a.area ?? "", b.area ?? "") || numeric.compare(a.label, b.label));
   }
   return mode === "Domain" ? result.sort((a, b) => a.label.localeCompare(b.label)) : result;
 }
 // Passive updates still advance the command version, but should not remount an open editor.
 export const cardKey = (row: Decision) =>
-  `${row.id}:${row.history.filter((event) => event.type !== "priority" && event.type !== "keep").length}`;
+  `${row.id}:${row.history.filter((event) => !["priority", "keep", "discard-alternative"].includes(event.type)).length}`;

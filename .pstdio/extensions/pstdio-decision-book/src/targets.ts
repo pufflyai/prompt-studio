@@ -14,10 +14,17 @@ export const resourceTarget = (type: BookResourceType, id: string, label: string
   parent: bookTarget,
 });
 export const decisionPanel = { kind: "placement", id: "decision", extensionId: bookTarget.page.extensionId } as const;
-export function openTarget(type: BookResourceType, id: string, label: string, projectId: string) {
+export function openTarget(
+  type: BookResourceType,
+  id: string,
+  label: string,
+  projectId: string,
+  retain = type === "idea",
+) {
+  const open = retain ? ("pin" as const) : ("preview" as const);
   const target = resourceTarget(type, id, label, projectId);
-  return type === "decision"
-    ? { kind: "panel" as const, panel: decisionPanel, open: "preview" as const, resource: target.resource }
+  return type === "decision" || type === "idea"
+    ? { kind: "panel" as const, panel: decisionPanel, open, resource: target.resource }
     : target;
 }
 export const ruleTarget = (id: string, label: string, projectId: string, chapter: Chapter) => ({

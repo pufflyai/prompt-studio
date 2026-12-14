@@ -111,6 +111,17 @@ test("book review retains current labels and stored history without separate rev
     await saveRecord(storage, "decision", tabExample("IDEA-003", "other"));
     const ideas = await idea.search.query(ctx, { query: "every tab", limit: 10 } as never);
     expect(ideas.items.map((item) => item.id)).toEqual(["IDEA-002"]);
+    expect(ideas.items[0].target).toMatchObject({
+      kind: "panel",
+      open: "pin",
+      resource: { type: "idea", id: "IDEA-002" },
+    });
+    const ideaTab = await decisionPanelMenu.query!(ctx, {
+      renderer: { resource: { type: "idea", id: "IDEA-002" } },
+    } as never);
+    expect(ideaTab.menu?.[0].rows[0]).toMatchObject({
+      action: { page: { id: "idea" }, resource: { type: "idea", id: "IDEA-002" } },
+    });
     expect(
       (
         await bookMenu.query!(ctx, {

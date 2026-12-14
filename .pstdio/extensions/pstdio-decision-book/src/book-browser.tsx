@@ -6,10 +6,13 @@ import { BookAcceptance } from "./book-acceptance";
 import { RuleEditor } from "./book-editor";
 import { type Chapter, findRule, type Rule } from "./book-model";
 import { RuleIdTag, RuleTag } from "./book-resource-tag";
+import { Choices, DecisionInfo, EntryHeading } from "./decision-details";
 import { DecisionRow } from "./decision-row";
+import type { Decision } from "./decisions";
 
 interface BrowserProps {
   list?: boolean;
+  items?: Decision[];
   rules: Rule[];
   chapters: Chapter[];
   onMove: (rule: Rule, chapter: number) => void;
@@ -24,6 +27,7 @@ interface BrowserProps {
   onCancel: () => void;
 }
 interface PreviewProps {
+  items?: Decision[];
   chapters: Chapter[];
   onMove: (rule: Rule, chapter: number) => void;
   rule: Rule;
@@ -34,74 +38,82 @@ interface PreviewProps {
 }
 function RulePreview(props: PreviewProps) {
   const { rule, rules, chapters, onMove, onOpen, onEdit } = props;
+  const item = props.items?.find((row) => row.canonical && row.id === rule.ref);
   return (
-    <Stack h="full" minH="0" minW="0" w="full" gap="0">
-      <HStack px="md" py="2xs" gap="sm" minW="0" flexShrink="0" borderBottomWidth="1px" borderColor="border.subtle">
-        <RuleIdTag reference={rule.ref} />
-        <Text textStyle="label/S/regular" color="fg.muted">
-          {rule.status === "accepted" ? "Accepted" : "Proposed"}
-        </Text>
-        <Text as="h2" textStyle="label/M/medium" minW="0" flex="1" truncate title={rule.title}>
-          {rule.title}
-        </Text>
-        <HStack gap="2xs" flexShrink="0">
-          <SearchableMenu
-            lazyMount
-            trigger={
-              <Button size="xs" variant="ghost">
-                Move
-              </Button>
-            }
-            items={chapters
-              .filter(
-                (item) =>
-                  item.id !== rule.chapter && item.group === chapters.find((entry) => entry.id === rule.chapter)?.group,
-              )
-              .map((item) => ({ id: String(item.id), label: item.title, onSelect: () => onMove(rule, item.id) }))}
-            searchPlaceholder="Choose chapter…"
-            emptyState="Add another chapter first"
-          />
-          <ActionIconButton aria-label="Edit rule" size="xs" variant="ghost" onClick={() => onEdit(rule)}>
-            <Pencil />
-          </ActionIconButton>
-          <ActionIconButton
-            aria-label="Propose removal"
-            size="xs"
-            variant="ghost"
-            colorPalette="red"
-            onClick={() => props.onRemove(rule)}
-          >
-            <Trash2 />
-          </ActionIconButton>
-        </HStack>
-      </HStack>
-      <ScrollArea flex="1" minH="0">
-        <Stack p="md" gap="md">
+    <ScrollArea flex="1" minH="0" contentProps={{ w: "full", minW: "0" }}>
+      <Stack gap="lg" minW="0" px="md" py="lg" w="full" maxW="4xl" mx="auto" overflowWrap="anywhere">
+        <EntryHeading
+          title={rule.title}
+          metadata={
+            <>
+              <RuleIdTag reference={rule.ref} />
+              <Text textStyle="label/S/regular" color="fg.muted">
+                {rule.status === "accepted" ? "Accepted" : "Proposed"}
+              </Text>
+              <Text>L{rule.level}</Text>
+              <HStack ml="auto" gap="2xs" flexShrink="0">
+                <SearchableMenu
+                  lazyMount
+                  trigger={
+                    <Button size="xs" variant="ghost">
+                      Move
+                    </Button>
+                  }
+                  items={chapters
+                    .filter(
+                      (item) =>
+                        item.id !== rule.chapter &&
+                        item.group === chapters.find((entry) => entry.id === rule.chapter)?.group,
+                    )
+                    .map((item) => ({ id: String(item.id), label: item.title, onSelect: () => onMove(rule, item.id) }))}
+                  searchPlaceholder="Choose chapter…"
+                  emptyState="Add another chapter first"
+                />
+                <ActionIconButton aria-label="Edit rule" size="xs" variant="ghost" onClick={() => onEdit(rule)}>
+                  <Pencil />
+                </ActionIconButton>
+                <ActionIconButton
+                  aria-label="Propose removal"
+                  size="xs"
+                  variant="ghost"
+                  colorPalette="red"
+                  onClick={() => props.onRemove(rule)}
+                >
+                  <Trash2 />
+                </ActionIconButton>
+              </HStack>
+            </>
+          }
+        >
+          <Text color="fg.muted" textStyle="paragraph/M/regular">
+            {chapters.find((c) => c.id === rule.chapter)?.title}
+          </Text>
           <MarkdownPreview defaultState={rule.statement} isEditable={false} fullWidth />
-          {rule.rationale && <Text>{rule.rationale}</Text>}
-          {rule.governing.length > 0 && (
+        </EntryHeading>
+        <Choices rationale={rule.rationale} />
+        {item && <DecisionInfo item={item} items={props.items ?? []} />}
+        {rule.governing.length > 0 && (
+          <HStack flexWrap="wrap" gap="xs">
+            {rule.governing.map((ref) => (
+              <RuleTag key={ref} reference={ref} onOpen={onOpen} />
+            ))}
+          </HStack>
+        )}
+        <BookAcceptance conditions={rule.acceptance} />
+        {rule.related.length > 0 && (
+          <Stack gap="sm">
+            <Text as="h3" textStyle="label/M/medium">
+              Related
+            </Text>
             <HStack flexWrap="wrap" gap="xs">
-              {rule.governing.map((ref) => (
-                <RuleTag key={ref} reference={ref} onOpen={onOpen} />
+              {rule.related.map((ref) => (
+                <RuleTag key={ref} reference={ref} title={findRule(rules, ref)?.title} onOpen={onOpen} />
               ))}
             </HStack>
-          )}
-          <BookAcceptance conditions={rule.acceptance} />
-          {rule.related.length > 0 && (
-            <Stack gap="sm">
-              <Text as="h3" textStyle="label/M/medium">
-                Related
-              </Text>
-              <HStack flexWrap="wrap" gap="xs">
-                {rule.related.map((ref) => (
-                  <RuleTag key={ref} reference={ref} title={findRule(rules, ref)?.title} onOpen={onOpen} />
-                ))}
-              </HStack>
-            </Stack>
-          )}
-        </Stack>
-      </ScrollArea>
-    </Stack>
+          </Stack>
+        )}
+      </Stack>
+    </ScrollArea>
   );
 }
 export function BookBrowser(props: BrowserProps) {
@@ -117,6 +129,7 @@ export function BookBrowser(props: BrowserProps) {
               label={rule.ref}
               title={rule.title}
               description={rule.statement}
+              level={rule.level}
               status={rule.status === "accepted" ? "Accepted" : "Proposed"}
               open={() => onSelect(rule.ref)}
             />
@@ -132,6 +145,7 @@ export function BookBrowser(props: BrowserProps) {
   return (
     <RulePreview
       key={rule.ref}
+      items={props.items}
       rule={rule}
       rules={rules}
       chapters={chapters}

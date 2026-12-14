@@ -12,7 +12,8 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { Audit } from "./audit";
 import { type AmendmentProps, BookAmendment } from "./book-amendment";
 import { ConflictAlert } from "./decision-conflict";
-import { bookGroups, decisionId, descriptionOf, domainOf, matches, newest, titleOf } from "./decision-list";
+import { DecisionGroups } from "./decision-groups";
+import { decisionId, descriptionOf, domainOf, matches, newest, titleOf } from "./decision-list";
 import { DecisionRow } from "./decision-row";
 import { DecisionToolbar } from "./decision-toolbar";
 import type { Decision, DecisionView } from "./decisions";
@@ -196,6 +197,37 @@ export function DecisionFeed(props: Props) {
   const decisions = list.flatMap((entry) => ("row" in entry ? [entry.row] : []));
   const ideas = view === "Ideas";
   const display = view === "Decisions" ? <Display feed={feed} /> : null;
+  const render = (row: Decision) => {
+    const status = ideas && row.stage === "review" ? "Ready for review" : rowStatus(row);
+    const conflict = row.stage === "proposed" && row.proposal?.conflict ? row.proposal : undefined;
+    return (
+      <Stack key={row.id} gap="xs" minW="0">
+        <DecisionRow
+          label={decisionId(row, ideas || undefined)}
+          status={properties.includes("Status") ? status : undefined}
+          title={titleOf(row)}
+          description={descriptionOf(row)}
+          visual={!!row.proposal?.canvas}
+          level={row.canonical?.level}
+          conflict={conflict?.ref}
+          context={[
+            properties.includes("Domain") && domainOf(row),
+            row.canonical?.governing.length && `Under ${row.canonical.governing.join(", ")}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          open={() => select(row.id)}
+        />
+        {view === "Conflicts" && conflict && (
+          <ConflictAlert proposal={conflict} onRule={props.onRule}>
+            <Button size="sm" variant="outline" alignSelf="start" onClick={() => select(row.id)}>
+              Resolve conflict
+            </Button>
+          </ConflictAlert>
+        )}
+      </Stack>
+    );
+  };
   return (
     <Stack w="full" minH="0" flex="1" gap="0">
       <DecisionToolbar
@@ -225,20 +257,7 @@ export function DecisionFeed(props: Props) {
                 </Stack>
               ),
           )}
-          {ideas &&
-            decisions
-              .sort(newest)
-              .map((row) => (
-                <DecisionRow
-                  key={row.id}
-                  label={decisionId(row, true)}
-                  status={row.stage === "review" ? "Ready for review" : stages[row.stage]}
-                  title={titleOf(row)}
-                  description={descriptionOf(row)}
-                  visual={!!row.proposal?.canvas}
-                  open={() => select(row.id)}
-                />
-              ))}
+          {ideas && decisions.sort(newest).map(render)}
           {ideas &&
             list.map(
               (entry) =>
@@ -246,6 +265,7 @@ export function DecisionFeed(props: Props) {
                   <DecisionRow
                     key={entry.id}
                     label={entry.ticket.ticket}
+                    conflict={entry.ticket.assessment === "conflict" ? entry.ticket.ref : undefined}
                     title={entry.title}
                     description={entry.ticket.choice}
                     status="Ready for review"
@@ -253,46 +273,15 @@ export function DecisionFeed(props: Props) {
                   />
                 ),
             )}
-          {!ideas &&
-            bookGroups(decisions, mode).map((group) => (
-              <Stack key={group.label} gap="0">
-                <Text as="h2" color="fg.muted" textStyle="label/S/medium" pt="md" pb="xs" px="sm">
-                  {group.label}
-                </Text>
-                {group.rows.map((row) => (
-                  <Stack
-                    key={row.id}
-                    gap="xs"
-                    ms={mode === "Hierarchy" && row.canonical ? `${Math.max(0, row.canonical.level - 1) * 12}px` : 0}
-                    borderStartWidth={mode === "Hierarchy" && row.canonical?.governing.length ? "1px" : 0}
-                    borderColor="border.subtle"
-                  >
-                    <DecisionRow
-                      label={decisionId(row)}
-                      status={properties.includes("Status") ? rowStatus(row) : undefined}
-                      title={titleOf(row)}
-                      description={descriptionOf(row)}
-                      visual={!!row.proposal?.canvas}
-                      context={[
-                        properties.includes("Domain") && domainOf(row),
-                        row.canonical && `L${row.canonical.level}`,
-                        row.canonical?.governing.length && `Under ${row.canonical.governing.join(", ")}`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      open={() => select(row.id)}
-                    />
-                    {view === "Conflicts" && row.proposal && (
-                      <ConflictAlert proposal={row.proposal} onRule={props.onRule}>
-                        <Button size="sm" variant="outline" alignSelf="start" onClick={() => select(row.id)}>
-                          Resolve conflict
-                        </Button>
-                      </ConflictAlert>
-                    )}
-                  </Stack>
-                ))}
-              </Stack>
-            ))}
+          {!ideas && (
+            <DecisionGroups
+              key={JSON.stringify([mode, query.trim(), filter])}
+              mode={mode}
+              rows={decisions}
+              reveal={Boolean(query.trim()) || filter !== defaults(view)}
+              render={render}
+            />
+          )}
           {!list.length && <EmptyState size="sm" title={emptyLabel(view, rowsAvailable(props), query, filter)} />}
         </Stack>
       </ScrollArea>

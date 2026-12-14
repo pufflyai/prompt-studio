@@ -45,6 +45,7 @@ export const ruleRefs = (p?: Proposal) => [...new Set([p?.ref ?? "", ...(p?.refs
 const feedback = z.string().trim().max(4000).optional();
 export const changeSchema = z.discriminatedUnion("type", [
   verdictSchema,
+  z.object({ type: z.literal("discard-alternative") }),
   z.object({ type: z.literal("discard") }),
   z.object({ type: z.literal("restore") }),
   z.object({ type: z.literal("keep") }),
@@ -118,6 +119,15 @@ const checkProposal = (p: Proposal) => {
   if (p.conflict && !p.ref) throw new Error("Link the conflicting rule.");
 };
 const targets: Record<Change["type"], Partial<Record<Decision["stage"], Decision["stage"]>>> = {
+  "discard-alternative": {
+    proposed: "proposed",
+    approved: "approved",
+    review: "review",
+    verified: "verified",
+    rejected: "rejected",
+    retired: "retired",
+    audited: "audited",
+  },
   discard: { idea: "discarded", proposed: "discarded" },
   restore: { discarded: "idea" },
   keep: { approved: "approved", verified: "verified", review: "review" },
@@ -143,12 +153,28 @@ const previousStage = (item: Decision) => {
   const prior = [...item.history].reverse().find((event) => event.type === "propose" || event.type === "reopen");
   return prior?.type === "propose" ? "proposed" : "idea";
 };
+export function currentAlternative(item: Decision) {
+  if (item.proposal) return item.proposal.alternative;
+  const first = item.history[0];
+  if (first?.type === "audit" && !item.history.some((e) => e.type === "discard-alternative"))
+    return first.source.alternative;
+}
+function withoutAlternative(next: Decision, item: Decision) {
+  if (!currentAlternative(item)) throw new Error("No alternative to discard.");
+  if (item.proposal) {
+    next.proposal = { ...item.proposal };
+    delete next.proposal.alternative;
+  }
+  return next;
+}
 export const advance = (item: Decision, input: Change): Decision => {
   const action = changeSchema.parse(input);
   const stage = targets[action.type][item.stage];
   if (!stage) throw new Error("This decision has changed. Check its current stage.");
   const next: Decision = { ...item, stage, history: [...item.history, { ...action, at: new Date().toISOString() }] };
   switch (action.type) {
+    case "discard-alternative":
+      return withoutAlternative(next, item);
     case "restore":
       next.stage = previousStage(item);
       break;
@@ -230,7 +256,8 @@ function linkedHistory(item: Decision, ref: string) {
       if (!current) continue;
       rows.push(current);
     }
-    if (!current || event.type === "priority" || event.type === "keep") continue;
+    if (!current || event.type === "discard-alternative" || event.type === "priority" || event.type === "keep")
+      continue;
     current.state = event.type === "restore" ? "propose" : event.type;
     if (event.feedback) current.correction = [current.correction, event.feedback].filter(Boolean).join("\n");
   }

@@ -106,5 +106,22 @@ test("the hierarchy keeps chapter and reference numbers in order and preserves g
     ["RB 10.A.1"],
     ["RBE 1.A.1"],
   ]);
+  expect(groups.map((g) => g.area)).toEqual(["Core", "Core", "Extensions"]);
+  expect(groups[0].label).toBe("RB2 · Workspaces");
   expect(groups[0].rows[1].canonical).toMatchObject({ level: 3, governing: ["RB 2.A.2", "RB 1.A.3"] });
+});
+
+test("discarding an alternative leaves the proposal, approval, conflict and past choices intact", () => {
+  for (const original of [proposed, accepted]) {
+    const next = advance(original, { type: "discard-alternative" });
+    expect(next.stage).toBe(original.stage);
+    expect(cardKey(next)).toBe(cardKey(original));
+    expect(next.preview).toBe(original.preview);
+    expect(next.proposal?.alternative).toBeUndefined();
+    expect(next.proposal?.choice).toBe(original.proposal?.choice);
+    expect(next.proposal?.conflict).toBe(original.proposal?.conflict);
+    expect(next.history[0].proposal?.alternative).toBeTruthy();
+    expect(precedents([next], original.proposal!.ref)).toEqual(precedents([original], original.proposal!.ref));
+    expect(() => advance(next, { type: "discard-alternative" })).toThrow();
+  }
 });

@@ -107,6 +107,12 @@ test("visual review binds the workspace, preview and decision version without ed
       { type: "AMEND", before: book.rules[0], after: { ...book.rules[0], statement: proposal.choice } },
     ]);
     expect(after.amendments[0].appliedRevision).toBeNull();
+    const discard = { ...key, version: saved.history.length, change: { type: "discard-alternative" as const } };
+    await commands["decisions.change"].run(ctx, discard);
+    const updated = (await readBook(ctx)).decisions[0];
+    expect(updated.proposal?.alternative).toBeUndefined();
+    expect(updated.history[0].proposal?.alternative).toEqual(proposal.alternative);
+    await expect(commands["decisions.change"].run(ctx, discard)).rejects.toThrow("Refresh");
     expect((await readBook(ctx, { query: "D-001" })).decisions[0].id).toBe(item.id);
     const second = await commands["decisions.capture"].run(ctx, { workspaceId: "local", idea: "Another choice" });
     expect(second.id).toBe("IDEA-002");

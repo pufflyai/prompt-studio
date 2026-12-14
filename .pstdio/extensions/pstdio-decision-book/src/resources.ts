@@ -40,7 +40,7 @@ export const resourceContributions = resourceSpecs.map((spec) => {
     mode: workbenchModes.project,
     parent: { kind: "page", id: "book" },
     resource: { kinds: [kind.ref] },
-    ...(spec.id === "decision" ? { panelView: decisionPanel } : {}),
+    ...(spec.id === "decision" || spec.id === "idea" ? { panelView: decisionPanel } : {}),
     main: { kind: "view", view: { kind: "view", id: "book" }, cardinality: "one", presentation: "page", tab: bookMenu },
     slots: [],
   });
@@ -87,7 +87,9 @@ export const decisionViewer = definePlacement({
   item: {
     kind: "binding",
     binding: {
-      kinds: [resourceContributions.find((item) => item.kind.id === "decision")!.kind.ref],
+      kinds: resourceContributions
+        .filter(({ kind }) => kind.id === "decision" || kind.id === "idea")
+        .map(({ kind }) => kind.ref),
       view: { kind: "view", id: "book" },
       cardinality: "many",
     },

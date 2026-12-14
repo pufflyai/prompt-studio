@@ -34,20 +34,24 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
       key={JSON.stringify([workspaceId, view, record?.id])}
       view={view}
       record={record}
-      navigate={(next, row) =>
-        state.run(() =>
-          client.navigation.open(
-            row
-              ? (record ? resourceTarget : openTarget)(decisionKind(row), row.id, decisionLabel(row), projectId)
-              : { ...bookTarget, params: { review: next } },
-          ),
-        )
+      navigate={(next, row, reviewAmendment) =>
+        state.run(async () => {
+          if (!row) return client.navigation.open({ ...bookTarget, params: { review: next } });
+          const kind = decisionKind(row);
+          const label = decisionLabel(row);
+          if (!state.source || state.source.id !== row.id)
+            return client.navigation.open(openTarget(kind, row.id, label, projectId));
+          if (kind !== state.source.type) {
+            const { resource, page } = resourceTarget(kind, row.id, label, projectId);
+            await client.navigation.open({ kind: "viewer", operation: "replace", from: state.source, resource, page });
+          }
+          if (reviewAmendment) await openConflicts();
+        })
       }
       items={data.decisions}
       busy={state.busy}
       rules={data.rules}
       onRule={state.open}
-      reviewAmendment={() => state.run(openConflicts)}
       amendments={data.amendments}
       onAmendment={({ id, digest }, action) =>
         state.run(async () => {

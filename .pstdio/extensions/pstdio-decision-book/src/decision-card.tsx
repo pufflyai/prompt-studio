@@ -6,12 +6,12 @@ import { TabPreview } from "./adaptive-tabs";
 import { AuditDetails } from "./audit-deck";
 import { Confirm, isConfirmation } from "./decision-confirm";
 import { ConflictAlert, hasAmendment, Resolve } from "./decision-conflict";
-import { Choices, DecisionInfo, type Panel, Section } from "./decision-details";
+import { Choices, DecisionInfo, EntryHeading, type Panel, Section } from "./decision-details";
 import { DecisionForm, seedProposal } from "./decision-form";
 import { LinkedText, PullRequests } from "./decision-links";
 import { alternativeDraft, authorityOf, decisionId, descriptionOf, titleOf } from "./decision-list";
 import { LinkedRules } from "./decision-rules";
-import { type Change, type Decision, type Proposal, tabCanvas } from "./decisions";
+import { type Change, currentAlternative, type Decision, type Proposal, tabCanvas } from "./decisions";
 import { IdeaArchive } from "./idea-archive";
 import type { Rule } from "./model";
 
@@ -47,34 +47,36 @@ function Heading({ item, vote, ideaId, busy, change }: Props & { vote: (positive
   const { proposal: p, stage } = item;
   const drag = useRef<number[]>([]);
   return (
-    <Stack gap="sm">
-      <HStack flexWrap="wrap" color="fg.muted" gap="sm" textStyle="label/S/medium">
-        <Text title={item.id}>{decisionId(item, ideaId)}</Text>
-        <HStack gap="xs">
-          <ShieldCheck size={14} />
-          <Text>{authorityOf(p)}</Text>
-        </HStack>
-        <Text>{ideaId && stage === "review" ? "Ready for review" : stages[stage]}</Text>
-        <IdeaArchive item={item} busy={busy} change={change} />
-      </HStack>
-      <Stack
-        gap="sm"
-        touchAction="pan-y"
-        onPointerDown={(event) => {
-          drag.current = [event.clientX, event.clientY];
-          if (event.pointerType !== "mouse" && !(event.target as HTMLElement).closest("a,button"))
-            event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerUp={(event) => {
-          const [x, y] = drag.current;
-          const dx = event.clientX - x;
-          if (event.pointerType !== "mouse" && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(event.clientY - y) * 2)
-            vote(dx > 0);
-        }}
+    <Stack
+      gap="sm"
+      touchAction="pan-y"
+      onPointerDown={(event) => {
+        drag.current = [];
+        if (event.pointerType === "mouse" || (event.target as HTMLElement).closest("a,button")) return;
+        drag.current = [event.clientX, event.clientY];
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerUp={(event) => {
+        const [x, y] = drag.current;
+        const dx = event.clientX - x;
+        if (event.pointerType !== "mouse" && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(event.clientY - y) * 2)
+          vote(dx > 0);
+      }}
+    >
+      <EntryHeading
+        title={titleOf(item)}
+        metadata={
+          <>
+            <Text title={item.id}>{decisionId(item, ideaId)}</Text>
+            <HStack gap="xs">
+              <ShieldCheck size={14} />
+              <Text>{authorityOf(p)}</Text>
+            </HStack>
+            <Text>{ideaId && stage === "review" ? "Ready for review" : stages[stage]}</Text>
+            <IdeaArchive item={item} busy={busy} change={change} />
+          </>
+        }
       >
-        <Text as="h2" textStyle="heading/M">
-          <LinkedText text={titleOf(item)} />
-        </Text>
         {p?.context && stage !== "idea" && (
           <Text textStyle="paragraph/M/regular" color="fg.muted" whiteSpace="pre-wrap">
             <LinkedText text={p.context} />
@@ -85,9 +87,10 @@ function Heading({ item, vote, ideaId, busy, change }: Props & { vote: (positive
             <LinkedText text={descriptionOf(item) ?? ""} />
           </Text>
         )}
-      </Stack>
-      {stage === "discarded" && !p && item.description && <Text>{item.description}</Text>}
-      <PullRequests urls={p?.pullRequests} />
+
+        {stage === "discarded" && !p && item.description && <Text>{item.description}</Text>}
+        <PullRequests urls={p?.pullRequests} />
+      </EntryHeading>
     </Stack>
   );
 }
@@ -196,6 +199,7 @@ export function DecisionCard(props: Props) {
       </Stack>
     );
   const toggle = (next: Panel) => set(next === panel ? "" : next);
+  const discard = () => change(item, { type: "discard-alternative" });
   const audit = history[0]?.type === "audit" ? history[0] : null;
   const submit = [...history].reverse().find((e) => e.type === "submit" || e.type === "reopen");
   const decide = () => {
@@ -204,7 +208,13 @@ export function DecisionCard(props: Props) {
   if (audit && stage === "audited")
     return (
       <Stack gap="lg">
-        <AuditDetails source={audit.source} onRule={onRule} switchTo={() => set("Switch")} />
+        <AuditDetails
+          source={{ ...audit.source, alternative: currentAlternative(item) }}
+          discard={discard}
+          busy={busy}
+          onRule={onRule}
+          switchTo={() => set("Switch")}
+        />
         <Text>
           Verdict {audit.verdict} {audit.feedback}
         </Text>
@@ -212,6 +222,7 @@ export function DecisionCard(props: Props) {
       </Stack>
     );
   const conflict = stage === "proposed" && p?.conflict;
+  const archived = stage === "discarded";
   const controls = isConfirmation(panel) ? (
     <Confirm
       item={item}
@@ -251,7 +262,7 @@ export function DecisionCard(props: Props) {
               rationale={p.rationale}
               alternative={p.alternative}
               busy={busy}
-              switchTo={stage === "discarded" ? undefined : () => toggle("Switch")}
+              {...(!archived && { discard, switchTo: () => toggle("Switch") })}
             />
           )}
           {submit?.type === "submit" && (

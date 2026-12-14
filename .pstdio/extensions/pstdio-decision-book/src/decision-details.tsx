@@ -6,6 +6,27 @@ import type { Props } from "./decision-card";
 import { LinkedText } from "./decision-links";
 import { type Decision, precedents, ruleRefs } from "./decisions";
 
+export function EntryHeading({
+  title,
+  metadata,
+  children,
+}: {
+  title: string;
+  metadata: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Stack gap="sm" minW="0" overflowWrap="anywhere">
+      <HStack flexWrap="wrap" color="fg.muted" gap="sm" textStyle="label/S/medium">
+        {metadata}
+      </HStack>
+      <Text as="h2" textStyle="heading/M">
+        <LinkedText text={title} />
+      </Text>
+      {children}
+    </Stack>
+  );
+}
 export type Panel = "Switch" | "Reopen" | "Approve" | "Correct" | "Retire" | "";
 export function Section({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
   return (
@@ -24,9 +45,10 @@ interface Options {
   rationale?: string;
   alternative?: string;
   switchTo?: () => void;
+  discard?: () => void;
   busy?: boolean;
 }
-export function Choices({ rationale, alternative, switchTo, busy }: Options) {
+export function Choices({ rationale, alternative, switchTo, discard, busy }: Options) {
   return (
     <>
       {rationale && (
@@ -41,12 +63,19 @@ export function Choices({ rationale, alternative, switchTo, busy }: Options) {
           <Text>
             <LinkedText text={alternative} />
           </Text>
-          {switchTo && (
-            <Button alignSelf="start" variant="outline" size="sm" disabled={busy} onClick={switchTo}>
-              <ArrowRightLeft />
-              Switch to this idea
-            </Button>
-          )}
+          <HStack flexWrap="wrap">
+            {switchTo && (
+              <Button alignSelf="start" variant="outline" size="sm" disabled={busy} onClick={switchTo}>
+                <ArrowRightLeft />
+                Switch to this idea
+              </Button>
+            )}
+            {discard && (
+              <Button size="sm" variant="ghost" disabled={busy} onClick={discard}>
+                Discard alternative
+              </Button>
+            )}
+          </HStack>
         </Section>
       )}
     </>
@@ -54,6 +83,7 @@ export function Choices({ rationale, alternative, switchTo, busy }: Options) {
 }
 const labels = {
   propose: "Proposed",
+  "discard-alternative": "Alternative discarded",
   discard: "Discarded",
   restore: "Restored",
   approve: "Approved",
@@ -68,7 +98,7 @@ const labels = {
   priority: "Priority changed",
 };
 export function DecisionInfo({ item, items }: Pick<Props, "item" | "items">) {
-  const linked = ruleRefs(item.proposal)
+  const linked = (item.canonical ? [item.id] : ruleRefs(item.proposal))
     .flatMap((ref) => precedents(items, ref))
     .filter((other) => other.id !== item.id);
   const related = [...new Map(linked.map((other) => [`${other.id}:${other.version}`, other])).values()];

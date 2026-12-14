@@ -23,10 +23,14 @@ export function AuditDetails({
   source,
   onRule,
   switchTo,
+  discard,
+  busy,
 }: {
   source: Audit;
   onRule: (ref: string) => void;
   switchTo?: () => void;
+  discard?: () => void;
+  busy?: boolean;
 }) {
   return (
     <Stack gap="md" overflowWrap="anywhere">
@@ -41,7 +45,13 @@ export function AuditDetails({
         {source.choice}
       </Text>
       <PullRequests urls={source.pullRequest ? [source.pullRequest] : []} />
-      <Choices rationale={source.rationale} alternative={source.alternative} switchTo={switchTo} />
+      <Choices
+        rationale={source.rationale}
+        alternative={source.alternative}
+        switchTo={switchTo}
+        discard={discard}
+        busy={busy}
+      />
       <Section icon={ClipboardCheck} label="Evidence">
         <Text textStyle="paragraph/S/regular">{source.evidence}</Text>
         <Text textStyle="label/S/regular">

@@ -3,7 +3,15 @@ import { SearchableMenu } from "@pstdio/ui";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { LinkedRules } from "./decision-rules";
-import { authorities, categories, type Decision, isVisual, type Proposal, proposalSchema } from "./decisions";
+import {
+  authorities,
+  categories,
+  currentAlternative,
+  type Decision,
+  isVisual,
+  type Proposal,
+  proposalSchema,
+} from "./decisions";
 import type { Rule } from "./model";
 
 interface Props {
@@ -23,7 +31,7 @@ export function seedProposal(item: Decision): Proposal {
     context: item.description ?? prior?.source.context ?? "",
     domain: prior?.source.domain ?? "General",
     choice: prior?.feedback || prior?.source.choice || "",
-    alternative: prior?.source.alternative ?? "",
+    alternative: currentAlternative(item) ?? "",
     rationale: prior?.source.rationale ?? "",
     pullRequests: prior?.source.pullRequest ? [prior.source.pullRequest] : [],
     ref: prior?.source.ref ?? "",
@@ -134,7 +142,15 @@ export function DecisionForm({ item, onCancel, onPropose, rules, busy, onRule }:
       </Field.Root>
       <LinkedRules proposal={p} edit={set} rules={rules} onRule={onRule} />
       <HStack justify="end" flexWrap="wrap">
-        <Button variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={() => {
+            set(seedProposal(item));
+            onCancel();
+          }}
+        >
           Cancel
         </Button>
         <Button variant="solid" size="sm" disabled={!valid || busy} onClick={() => onPropose(p)}>
@@ -162,6 +178,11 @@ function ProposalText({ proposal: p, edit }: { proposal: Proposal; edit: (value:
             value={p[field] ?? ""}
             onChange={(e) => edit({ ...p, [field]: e.target.value })}
           />
+          {field === "alternative" && p.alternative && (
+            <Button size="xs" variant="ghost" onClick={() => edit({ ...p, alternative: "" })}>
+              Discard alternative
+            </Button>
+          )}
           {field === "choice" && <Field.ErrorText>Include the outcome after “so that”.</Field.ErrorText>}
         </Field.Root>
       ))}

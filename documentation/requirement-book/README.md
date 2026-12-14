@@ -18,7 +18,7 @@ pst pstdio.decision-book read --revision accepted
 
 The underlying JSON can be read directly without a running extension. Edit it once on a working branch; validate schema and references before preparing a PR. Keep procedures in guidance and guides, API usage in references, and decision rationale in ADRs. Link those documents to governing book entries instead of copying policy back into them.
 
-Use the native Decision Book ▾ menu to create a rule or chapter. Use global search to open an idea, decision or chapter. Each rule appears once as a decision. The list shows chapter, level and governing references. Select a decision to preview it in the side panel. Right-click its tab and choose **Open as page** for the full breadcrumb.
+Use the native Decision Book ▾ menu to create a rule or chapter. Use global search to open an idea, decision or chapter. Each rule appears once as a decision. The list shows chapter, level and governing references. Expand groups and rows to read more. Select an idea or decision to preview it in the side panel. Right-click its tab and choose **Open as page** for the full breadcrumb.
 
 Capture proposals in **Ideas** and review disputed rules and pending ADD, AMEND, MOVE and REMOVE changes in **Conflicts**. Applying a change writes to a working branch. It does not commit, merge or accept the change.
 

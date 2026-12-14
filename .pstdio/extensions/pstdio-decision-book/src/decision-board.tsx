@@ -15,8 +15,7 @@ interface BoardProps extends DecisionActions, AmendmentReview {
   demo?: boolean;
   view?: DecisionView;
   record?: Decision;
-  navigate?: (view: DecisionView, row?: Decision) => void;
-  reviewAmendment?: () => void;
+  navigate?: (view: DecisionView, row?: Decision, reviewAmendment?: boolean) => void;
   initialAudit?: Audit[];
   capture: (idea: string, proposal?: Proposal, audit?: Verdict, description?: string) => Promise<Decision>;
 }
@@ -31,7 +30,7 @@ function useNavigation(props: BoardProps) {
   const view = props.view ?? localView;
   const feed = useFeed(view);
   const [draft, write] = useState({ title: "", details: "" });
-  const [result, notify] = useState<{ title: string; id: string; amendment?: boolean; discarded?: boolean }>();
+  const [result, notify] = useState<{ title: string; id: string; discarded?: boolean }>();
   const generation = useRef(0);
   const [ticket, setTicket] = useState<Audit>();
   const [focus, setFocus] = useState("");
@@ -82,8 +81,8 @@ function useNavigation(props: BoardProps) {
   if (ticket) crumbs.push({ title: ticket.ticket });
   function routeChange(action: Change, saved: unknown) {
     if (!props.navigate || !saved) return false;
-    if (action.type === "approve" && action.draftAmendment) props.reviewAmendment?.();
-    else if (["approve", "reject", "reopen", "propose"].includes(action.type)) props.navigate(view, saved as Decision);
+    if (["approve", "reject", "reopen", "propose"].includes(action.type))
+      props.navigate(view, saved as Decision, action.type === "approve" && action.draftAmendment);
     return true;
   }
   function afterChange(row: Decision, action: Change) {
@@ -102,7 +101,6 @@ function useNavigation(props: BoardProps) {
         notify({
           title: `Proposal approved. Change to ${row.proposal?.ref} drafted for review.`,
           id: row.id,
-          amendment: true,
         });
     }
   }
@@ -111,7 +109,7 @@ function useNavigation(props: BoardProps) {
       const start = generation.current;
       const saved = await props.change(row, action);
       if (generation.current !== start) return;
-      if (!remaining && routeChange(action, saved)) return;
+      if (action.type === "discard-alternative" || (!remaining && routeChange(action, saved))) return;
       afterChange(row, action);
     } catch {
       return;
@@ -250,7 +248,6 @@ export function DecisionBoard(props: BoardProps) {
 function DecisionResult({ props, nav }: { props: BoardProps; nav: ReturnType<typeof useNavigation> }) {
   const { result, move, open } = nav;
   if (!result) return null;
-  const review = result.amendment && props.reviewAmendment;
   const discarded = result.discarded && props.items.find((row) => row.id === result.id);
   return (
     <AlertMessage status="success" title={result.title} onClose={() => nav.notify(undefined)}>
@@ -264,8 +261,8 @@ function DecisionResult({ props, nav }: { props: BoardProps; nav: ReturnType<typ
           Undo
         </Button>
       ) : (
-        <Button size="sm" variant="outline" onClick={review || (() => open("Decisions", result.id))}>
-          {review ? "Review amendment" : "View decision"}
+        <Button size="sm" variant="outline" onClick={() => open("Decisions", result.id)}>
+          View decision
         </Button>
       )}
     </AlertMessage>

@@ -68,6 +68,7 @@ export function BookApp(props: Props) {
       )}
       {data.exists && !decisions && (!isRecord || record) ? (
         <BookBrowser
+          items={data.decisions}
           rules={data.rules}
           chapters={data.chapters}
           onMove={state.move}

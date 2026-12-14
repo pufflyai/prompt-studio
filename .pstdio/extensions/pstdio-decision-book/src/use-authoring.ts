@@ -46,7 +46,13 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
     void client.navigation
       .open(
         props.resource?.type !== "requirement"
-          ? openTarget("decision", rule.ref, `${rule.ref} ${rule.title}`, props.projectId!)
+          ? openTarget(
+              "decision",
+              rule.ref,
+              `${rule.ref} ${rule.title}`,
+              props.projectId!,
+              props.resource?.type === "decision" || props.resource?.type === "idea",
+            )
           : ruleSelectionTarget(
               rule,
               data!.chapters.find((chapter) => chapter.id === rule.chapter)!,
@@ -118,6 +124,7 @@ export function useAuthoring(client: BookClient, props: WebviewHostProps) {
   };
   return {
     ...book,
+    source: props.resource,
     selected: effectiveSelected,
     setSelected,
     editor,
