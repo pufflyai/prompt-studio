@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createAuthorityFixture } from "./authority.fixture";
 import * as implementation from "./index";
 import { authenticationConfig, createAuthenticationFixture } from "./manager-authentication.fixture";
-import { createOAuthCodeFixture, oauthBrowserCookie } from "./oauth-code.fixture";
+import { createOAuthCodeFixture, fixtureMicrosoftClient, oauthBrowserCookie } from "./oauth-code.fixture";
 
 const fixture = createAuthorityFixture(implementation);
 beforeAll(() => fixture.initialize());
@@ -162,6 +162,63 @@ test("web OAuth sign-in ignores caller-supplied native approval context", async 
     const rejected = await handler(new Request(callbackURL, { headers: browser }));
     expect(rejected.status).toBe(401);
     expect(rejected.headers.get("location")).toBeNull();
+  } finally {
+    oauth.close();
+    await auth.close();
+  }
+});
+
+test("one sign-in allowlist checks verified Google addresses and Microsoft directory identities", async () => {
+  const tenantId = crypto.randomUUID();
+  const objectId = crypto.randomUUID();
+  const config = {
+    ...authenticationConfig(fixture.databaseUrl),
+    signInAllowlist: [{ email: "allowed@fixture.test" }, { microsoft: { tenantId, objectId } }],
+    microsoft: fixtureMicrosoftClient,
+  };
+  const auth = implementation.createManagerAuthentication(config);
+  const oauth = await createOAuthCodeFixture();
+  const handler = implementation.createManagerHandler(auth, config.origin);
+  const params = new URLSearchParams({
+    callback: "http://127.0.0.1:54321/callback",
+    state: "owned-restricted-state-012345678901234567890",
+  });
+  const login = async (provider: "google" | "microsoft", claims: Record<string, unknown>) => {
+    const start = await handler(new Request(`${config.origin}/v1/native-login?${params}&provider=${provider}`));
+    const callback = await oauth.complete(provider, new URL(start.headers.get("location")!), {
+      claims: { sub: crypto.randomUUID(), ...claims },
+    });
+    return handler(new Request(callback, { headers: { cookie: oauthBrowserCookie(start) } }));
+  };
+  try {
+    const denied = await login("google", { email: "other@fixture.test" });
+    expect(denied.status).toBe(302);
+    const error = new URL(denied.headers.get("location")!);
+    expect(error.pathname).toBe("/v1/native-error");
+    expect(oauthBrowserCookie(denied)).not.toContain("session_token=");
+    const returned = await handler(new Request(error));
+    const local = new URL(returned.headers.get("location")!);
+    expect(local.origin).toBe("http://127.0.0.1:54321");
+    expect(local.searchParams.get("error")).toBe("provider-denied");
+    expect(local.searchParams.get("code")).toBeNull();
+
+    const approved = await login("google", { email: "allowed@fixture.test" });
+    expect(new URL(approved.headers.get("location")!).pathname).toBe("/v1/native-callback");
+    expect(oauthBrowserCookie(approved)).toContain("session_token=");
+
+    for (const claims of [
+      { tid: tenantId, oid: crypto.randomUUID() },
+      { tid: crypto.randomUUID(), oid: objectId },
+      { tid: tenantId },
+    ]) {
+      const rejected = await login("microsoft", { ...claims, email: "allowed@fixture.test", email_verified: true });
+      expect(new URL(rejected.headers.get("location")!).pathname).toBe("/v1/native-error");
+      expect(oauthBrowserCookie(rejected)).not.toContain("session_token=");
+    }
+
+    const microsoft = await login("microsoft", { tid: tenantId, oid: objectId, email: undefined });
+    expect(new URL(microsoft.headers.get("location")!).pathname).toBe("/v1/native-callback");
+    expect(oauthBrowserCookie(microsoft)).toContain("session_token=");
   } finally {
     oauth.close();
     await auth.close();
