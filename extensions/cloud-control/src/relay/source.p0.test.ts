@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { monitoringCommands } from "../workspace-monitoring-commands";
 import { checkConnection } from "./connection";
-import { readFailures } from "./failures";
+import { readFailures, readLogPage } from "./failures";
 import { readSnapshot } from "./source";
 
 function fixture() {
@@ -82,6 +82,38 @@ test("Cloud monitoring rejects mismatched or changed sign-ins", async () => {
     return { status: 200, body: health() };
   };
   expect(await read()).toEqual({ extensions: null, accounts: null });
+});
+
+test("the log query distinguishes a backend outage from revoked access", async () => {
+  const { ctx, health } = fixture();
+  let status = 503;
+  ctx.account.workspaceRequest = async ({ path }) =>
+    path.endsWith("/health") ? { status: 200, body: health() } : { status };
+
+  expect(await readLogPage(ctx, "24h")).toEqual({ status: "unavailable" });
+  status = 403;
+  expect(await readLogPage(ctx, "24h")).toEqual({
+    status: "access",
+    message: "Cloud monitoring is restricted to deployment operators.",
+  });
+});
+
+test("failure pages continue after a full batch at one timestamp", async () => {
+  const { ctx, health, address } = fixture();
+  const timestamp = BigInt(Date.now() - 60_000) * 1_000_000n;
+  const tied = { timestamp: String(timestamp), service: "relay", code: "request_failed" };
+  const older = { ...tied, timestamp: String(timestamp - 1n) };
+  ctx.account.workspaceRequest = async ({ path }) => {
+    const url = address(path);
+    if (url.pathname === "/health") return { status: 200, body: health() };
+    const end = BigInt(url.searchParams.get("end")!);
+    return { status: 200, body: end > timestamp ? Array.from({ length: 200 }, () => tied) : [older] };
+  };
+  const first = await readFailures(ctx, "24h");
+  expect(first.boundaryLimited).toBe(true);
+  expect(typeof first.next).toBe("string");
+  const second = await readFailures(ctx, "24h", first.next!);
+  expect(second).toMatchObject({ rows: [older], next: null });
 });
 
 test("active node count uses the selected deployment's Ready telemetry and distinguishes zero from missing data", async () => {

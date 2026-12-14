@@ -61,6 +61,29 @@ function workspaceReply(response: Response, body: unknown) {
   return { status: response.status, ...(body !== null && { body }) };
 }
 
+function workspaceReadUnavailable(error: unknown, response?: Response) {
+  return (
+    (response !== undefined && response.status >= 500) ||
+    error instanceof TypeError ||
+    (error instanceof DOMException && error.name === "TimeoutError") ||
+    (error instanceof ManagerRequestDenied && error.status >= 500)
+  );
+}
+
+function fetchWorkspace(url: URL, request: CloudWorkspaceRequest, token: string, signal: AbortSignal) {
+  return fetch(url, {
+    method: request.method,
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(request.body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(request.idempotencyKey ? { "idempotency-key": request.idempotencyKey } : {}),
+    },
+    body: request.body === undefined ? undefined : JSON.stringify(request.body),
+    redirect: "error",
+    signal,
+  });
+}
+
 export function createNativeWorkspaceRequests(input: {
   current: () => Promise<DeviceLogin>;
   manager: ReturnType<typeof createNativeManagerCall>;
@@ -104,25 +127,26 @@ export function createNativeWorkspaceRequests(input: {
     const request = cloudWorkspaceRequestSchema.parse(raw);
     const login = await input.current();
     assertExpectedSession(login, request.expected);
-    const grant = await authenticate(login);
-    signal?.throwIfAborted();
-    const url = workspaceUrl(grant.base, request.path);
-    if (!matchesDeviceLogin(login, await input.current())) throw changed();
+    let response: Response | undefined;
+    try {
+      const grant = await authenticate(login);
+      signal?.throwIfAborted();
+      const url = workspaceUrl(grant.base, request.path);
+      if (!matchesDeviceLogin(login, await input.current())) throw changed();
 
-    const response = await fetch(url, {
-      method: request.method,
-      headers: {
-        authorization: `Bearer ${grant.token}`,
-        ...(request.body !== undefined ? { "content-type": "application/json" } : {}),
-        ...(request.idempotencyKey ? { "idempotency-key": request.idempotencyKey } : {}),
-      },
-      body: request.body === undefined ? undefined : JSON.stringify(request.body),
-      redirect: "error",
-      signal: AbortSignal.any([input.shutdown, AbortSignal.timeout(45_000), ...(signal ? [signal] : [])]),
-    });
-    if (response.status === 401 && cached === grant) cached = undefined;
-    const { body } = await readProtectedResponse(response, "authorization", [grant.token, login.token]);
-    if (!matchesDeviceLogin(login, await input.current())) throw changed();
-    return workspaceReply(response, body);
+      const cancellation = AbortSignal.any([input.shutdown, AbortSignal.timeout(45_000), signal ?? input.shutdown]);
+      response = await fetchWorkspace(url, request, grant.token, cancellation);
+      if (response.status === 401 && cached === grant) cached = undefined;
+      const { body } = await readProtectedResponse(response, "authorization", [grant.token, login.token]);
+      if (!matchesDeviceLogin(login, await input.current())) throw changed();
+      return workspaceReply(response, body);
+    } catch (error) {
+      if (request.method !== "GET" || !workspaceReadUnavailable(error, response)) throw error;
+      signal?.throwIfAborted();
+      input.shutdown.throwIfAborted();
+      if (!matchesDeviceLogin(login, await input.current())) throw changed();
+      // When headers arrived before the interruption, keep any error status the service sent.
+      return { status: response?.ok === false ? response.status : 503 };
+    }
   };
 }

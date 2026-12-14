@@ -44,6 +44,21 @@ test("an older account service reports that Cloud Workspaces are unavailable", a
   ).rejects.toThrow("Cloud Workspaces are unavailable on this deployment");
 });
 
+test("a workspace read distinguishes a temporary grant outage from a denied grant", async () => {
+  let status = 503;
+  const request = createNativeWorkspaceRequests({
+    current: async () => original,
+    manager: async () => {
+      throw new ManagerRequestDenied(status);
+    },
+    shutdown: new AbortController().signal,
+  });
+  const input = { expected: workspaceSession(original), method: "GET", path: "/v1/workspaces" } as const;
+  expect(await request(input)).toEqual({ status: 503 });
+  status = 403;
+  await expect(request(input)).rejects.toThrow("Account service request denied");
+});
+
 test("the native workspace broker retains failures and rejects reflected credentials", async () => {
   const request = createNativeWorkspaceRequests({
     current: async () => original,
@@ -57,6 +72,21 @@ test("the native workspace broker retains failures and rejects reflected credent
   const input = { expected: workspaceSession(original), method: "GET", path: "/v1/workspaces" } as const;
   const network = spyOn(globalThis, "fetch");
   try {
+    network.mockRejectedValueOnce(new TypeError("fetch failed"));
+    expect(await request(input)).toEqual({ status: 503 });
+    const interrupted = (status: number) =>
+      new Response(
+        new ReadableStream({
+          start: (controller) => controller.error(new TypeError("connection closed")),
+        }),
+        { status },
+      );
+    network.mockResolvedValueOnce(interrupted(200));
+    expect(await request(input)).toEqual({ status: 503 });
+    network.mockResolvedValueOnce(interrupted(403));
+    expect(await request(input)).toEqual({ status: 403 });
+    network.mockResolvedValueOnce(new Response("{", { status: 503, headers: { "content-type": "application/json" } }));
+    expect(await request(input)).toEqual({ status: 503 });
     network.mockResolvedValueOnce(new Response("Ingress error page", { status: 503 }));
     expect(await request(input)).toEqual({ status: 503, body: { error: "Cloud Workspaces returned HTTP 503." } });
     network.mockResolvedValueOnce(Response.json({ reflected: "fixture-workspace-grant" }));

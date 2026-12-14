@@ -1,6 +1,6 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { openMonitoring } from "./connection";
+import { MonitoringAccessError, MonitoringUnavailableError, openMonitoring } from "./connection";
 import { type WindowRange, windows } from "./model";
 
 const timestamp = z.string().regex(/^\d{19}$/);
@@ -71,10 +71,21 @@ export const readFailures = async (ctx: CommandContext, range: WindowRange, befo
       seen[key] = (seen[key] ?? 0) + 1;
     }
   const boundaryLimited = page.length === 200 && Object.values(seen).reduce((sum, count) => sum + count, 0) === 200;
+  const end = boundaryLimited && oldest ? String(BigInt(oldest) - 1n) : oldest;
   const next =
-    page.length === 200 && oldest && !boundaryLimited
-      ? Buffer.from(JSON.stringify({ ...cursor, end: oldest, seen })).toString("base64url")
+    page.length === 200 && end && BigInt(end) >= BigInt(cursor.start)
+      ? Buffer.from(JSON.stringify({ ...cursor, end, seen: boundaryLimited ? {} : seen })).toString("base64url")
       : null;
   await assertCurrent();
   return { deployment, rows, next, boundaryLimited, truncated: page.length === 200 };
 };
+
+export async function readLogPage(ctx: CommandContext, range: WindowRange, before?: string) {
+  try {
+    return { status: "ok" as const, page: await readFailures(ctx, range, before) };
+  } catch (error) {
+    if (error instanceof MonitoringUnavailableError) return { status: "unavailable" as const };
+    if (error instanceof MonitoringAccessError) return { status: "access" as const, message: error.message };
+    throw error;
+  }
+}

@@ -122,6 +122,17 @@ export const cloudDevicesView = defineView({
   },
 });
 
+export const cloudLogsView = defineView({
+  id: "service-logs",
+  title: l10n("cloud-workspaces.logs", "Logs"),
+  icon: "scroll-text",
+  body: {
+    kind: "webview",
+    entry: packageAsset("./relay/logs-webview.tsx", import.meta.url),
+    capabilities: ["commands.query"],
+  },
+});
+
 export const instancesPage = definePage({
   id: "instances",
   title: l10n("cloud-workspaces.control", "Cloud Control"),
@@ -145,9 +156,16 @@ export const instancesPage = definePage({
       item: { kind: "view", view: relayMonitoringView.ref, presence: "open" },
     },
     {
-      id: "devices",
+      id: "service-logs",
       region: "main",
       order: 2,
+      tab: { query: () => ({ label: cloudLogsView.title }) },
+      item: { kind: "view", view: cloudLogsView.ref, presence: "open" },
+    },
+    {
+      id: "devices",
+      region: "main",
+      order: 3,
       tab: { query: () => ({ label: cloudDevicesView.title }) },
       item: { kind: "view", view: cloudDevicesView.ref, presence: "open" },
     },
