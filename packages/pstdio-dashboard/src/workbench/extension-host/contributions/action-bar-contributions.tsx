@@ -30,6 +30,7 @@ export const registerWorkbenchExtensionActionBars = (input: RegisterWorkbenchExt
         header: view.header ? { viewId: contributionRefId(view.header.view) } : undefined,
         body: {
           kind: "react",
+          actionBarOrientation: body.orientation,
           render: (render) => (
             <WorkbenchActionBar
               key={ownerId}

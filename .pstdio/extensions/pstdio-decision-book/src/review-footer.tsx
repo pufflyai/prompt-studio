@@ -69,7 +69,7 @@ export function ReviewFooter(props: Props & { preview: string; check: () => Prom
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => set(undefined)}>
             Cancel
           </Button>
-          <Button size="sm" disabled={busy} onClick={submit}>
+          <Button size="sm" variant={confirm === "discard" ? "destructive" : "solid"} disabled={busy} onClick={submit}>
             {labels[confirm]}
           </Button>
         </>
@@ -80,7 +80,7 @@ export function ReviewFooter(props: Props & { preview: string; check: () => Prom
               Restore
             </Button>
           ) : (
-            <Button size="sm" variant="ghost" colorPalette="red" disabled={busy} onClick={discard}>
+            <Button size="sm" variant="destructive" disabled={busy} onClick={discard}>
               <Trash2 />
               Discard
             </Button>

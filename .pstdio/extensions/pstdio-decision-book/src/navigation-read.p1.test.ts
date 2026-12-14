@@ -10,6 +10,7 @@ import { BOOK_PATH, serializeBook } from "./model";
 import { bookFixture } from "./model.fixture";
 import { readBook } from "./read";
 import { readRecord, saveRecord } from "./records";
+import { statusRecordedAt } from "./repository";
 import { resourceContributions } from "./resources";
 
 test("book review retains current labels and stored history without separate review lists", async () => {
@@ -51,6 +52,13 @@ test("book review retains current labels and stored history without separate rev
         workspaces: { getDefault: async () => workspace, list: async () => [workspace] } as never,
       },
     });
+    const recorded = (await run({ command: ["git", "log", "-1", "--format=%ct"], cwd: root })).stdout;
+    const at = () => statusRecordedAt(ctx, root, book.rules[0].ref, "accepted");
+    expect(await at()).toEqual(new Date(Number(recorded) * 1000).toISOString());
+    await writeFile(join(root, BOOK_PATH), serializeBook(book).replace('"accepted"', '"proposed"'));
+    expect(await at()).toBeNull();
+    expect(await statusRecordedAt(ctx, root, book.rules[0].ref, "proposed")).toBeNull();
+    await writeFile(join(root, BOOK_PATH), serializeBook(book));
     const resolver = resourceContributions.find((item) => item.kind.id === "requirement")!.resolve;
     await saveRecord(storage, "finding", {
       id: "manual",

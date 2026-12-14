@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { BOOK_PATH, type Book, parseBook, serializeBook } from "./model";
+import { BOOK_PATH, type Book, parseBook, ruleSchema, serializeBook } from "./model";
 import { digest } from "./records";
 
 export const resolveWorkspace = async (ctx: ExtensionContextBase, id?: string, writable = false) => {
@@ -17,6 +17,22 @@ export const resolveWorkspace = async (ctx: ExtensionContextBase, id?: string, w
 };
 export const git = async (ctx: ExtensionContextBase, root: string, args: string[]) =>
   ctx.process.run({ command: ["git", ...args], cwd: root });
+// Query only the open rule. Git's committer time records the status line, not the original review.
+export async function statusRecordedAt(ctx: ExtensionContextBase, root: string, reference: string, status: string) {
+  const ref = ruleSchema.shape.ref.parse(reference).replaceAll(".", "\\.");
+  const range = `/^[ ]*"ref": *"${ref}"/,/^[ ]*"status":/`;
+  const result = await git(ctx, root, ["blame", "--line-porcelain", "-L", range, "--", BOOK_PATH]);
+  if (result.exitCode) return null;
+  const last =
+    result.stdout
+      .trimEnd()
+      .split(/\n(?=[0-9a-f]{40,64} \d+ \d+)/)
+      .at(-1) ?? "";
+  if (/^0+ /.test(last) || !last.endsWith(`"status": "${status}",`)) return null;
+  const seconds = last.match(/^committer-time (\d+)$/m)?.[1];
+  return seconds ? new Date(Number(seconds) * 1000).toISOString() : null;
+}
+
 const requireGit = async (ctx: ExtensionContextBase, root: string, args: string[]) => {
   const result = await git(ctx, root, args);
   if (result.exitCode) throw new Error(result.stderr.trim() || "Git operation failed.");

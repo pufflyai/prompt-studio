@@ -6,7 +6,7 @@ import { Section } from "./decision-details";
 import { PullRequests } from "./decision-links";
 import { auditOf, decisionId, descriptionOf, titleOf } from "./decision-list";
 import { precedents, ruleRefs } from "./decisions";
-import { termsFor } from "./glossary";
+import { termsFor } from "./terms";
 
 export function References({ rules, item, items, onRule, review, glossary, conflicts }: Props) {
   const p = item.proposal;
@@ -28,15 +28,16 @@ export function References({ rules, item, items, onRule, review, glossary, confl
     audit?.alternative,
   ].join(" ");
   const links = [...content.matchAll(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g)];
-  const terms = termsFor(
-    [
-      item.stage === "accepted" ? "Decision" : "Idea",
-      rule && "Rule",
-      p?.canvas && "Canvas",
-      p?.conflict && "Conflict",
-      content,
-    ].join(" "),
-  );
+  const terms = termsFor([item.id, ...refs, p?.canvas && "Canvas", content].join(" "));
+  if (
+    !refs.length &&
+    !related.length &&
+    !links.length &&
+    !audit?.pullRequest &&
+    !p?.pullRequests?.length &&
+    !(glossary && terms.length)
+  )
+    return null;
   return (
     <Section label="References" icon={Link2}>
       <HStack gap="xs" flexWrap="wrap">
@@ -57,7 +58,7 @@ export function References({ rules, item, items, onRule, review, glossary, confl
           {label}
         </Link>
       ))}
-      {glossary && (
+      {glossary && terms.length > 0 && (
         <HStack gap="sm" flexWrap="wrap" textStyle="label/S/regular">
           <BookOpen size={14} />
           <Text>Glossary</Text>

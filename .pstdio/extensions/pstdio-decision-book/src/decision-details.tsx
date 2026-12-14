@@ -1,7 +1,7 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { Activity } from "@pstdio/ui";
 import { ArrowRightLeft, GitBranch, History, type LucideIcon, Scale } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { Props } from "./decision-card";
 import { LinkedText } from "./decision-links";
 import { decisionId } from "./decision-list";
@@ -61,7 +61,7 @@ export function Choices({ rationale, alternative, switchTo, discard, busy, compe
               </Button>
             )}
             {discard && (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={discard}>
+              <Button size="sm" variant="destructive" disabled={busy} onClick={discard}>
                 Discard alternative
               </Button>
             )}
@@ -94,7 +94,45 @@ const labels = {
   fix: "Changes requested",
   priority: "Priority changed",
 };
-export function DecisionInfo({ item, amendments }: Props) {
+function EventTime({ at }: { at?: string | null }) {
+  if (!at || !Number.isFinite(Date.parse(at))) return null;
+  return (
+    <Text asChild color="fg.muted" textStyle="paragraph/S/regular">
+      <time dateTime={at}>{new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" })}</time>
+    </Text>
+  );
+}
+function RuleEvent({ item, statusTime }: Pick<Props, "item" | "statusTime">) {
+  const { workspaceId, id: reference, canonical } = item;
+  const status = canonical!.status;
+  const [at, setAt] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    setAt(null);
+    void statusTime?.({ workspaceId, reference, status })
+      .then((result) => {
+        if (active) setAt(result.at);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, reference, status, statusTime]);
+  return (
+    <Activity.Event icon={<History size={12} />}>
+      <Text>
+        {status === "accepted" ? "Accepted" : "Proposed"} in {canonical!.group} · {reference}
+      </Text>
+      {at && (
+        <HStack gap="xs" flexWrap="wrap" color="fg.muted" textStyle="paragraph/S/regular">
+          <Text>Recorded in Git</Text>
+          <EventTime at={at} />
+        </HStack>
+      )}
+    </Activity.Event>
+  );
+}
+export function DecisionInfo({ item, amendments, statusTime }: Props) {
   const events = item.history
     .map((event, index) => ({ event, index }))
     .filter(({ event }) => event.type !== "priority")
@@ -111,18 +149,13 @@ export function DecisionInfo({ item, amendments }: Props) {
               .map((a) => (
                 <Activity.Event key={a.id} icon={<History size={12} />}>
                   <Text>
-                    {a.appliedRevision ? "Applied" : "Proposed"} · {a.title} · {new Date(a.updatedAt).toLocaleString()}
+                    {a.appliedRevision ? "Applied" : "Proposed"} · {a.title}
                   </Text>
+                  <EventTime at={a.updatedAt} />
                   <Text>{a.reason}</Text>
                 </Activity.Event>
               ))}
-          {item.canonical && (
-            <Activity.Event icon={<History size={12} />}>
-              <Text>
-                {item.canonical.status === "accepted" ? "Accepted" : "Proposed"} in {item.canonical.group} · {item.id}
-              </Text>
-            </Activity.Event>
-          )}
+          {item.canonical && <RuleEvent item={item} statusTime={statusTime} />}
           {events.map(({ event, index }) => (
             <Activity.Event key={index} icon={<History size={12} />}>
               <Stack gap="xs" textStyle="paragraph/S/regular">
@@ -132,7 +165,7 @@ export function DecisionInfo({ item, amendments }: Props) {
                       ? "Accepted and drafted a rule change"
                       : labels[event.type]}
                   </Text>
-                  <Text color="fg.muted">{new Date(event.at).toLocaleString()}</Text>
+                  <EventTime at={event.at} />
                 </HStack>
                 <PastDecision event={event} earlier={index !== latest} />
                 {event.feedback && <Text>{event.feedback}</Text>}
@@ -141,7 +174,8 @@ export function DecisionInfo({ item, amendments }: Props) {
           ))}
           {item.createdAt && (
             <Activity.Event icon={<History size={12} />}>
-              <Text>Idea captured · {new Date(item.createdAt).toLocaleString()}</Text>
+              <Text>Idea captured</Text>
+              <EventTime at={item.createdAt} />
             </Activity.Event>
           )}
         </Activity.Timeline>

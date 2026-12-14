@@ -6,6 +6,7 @@ import { useState } from "react";
 import { TabPreview } from "./adaptive-tabs";
 import { BookAcceptance } from "./book-acceptance";
 import { RuleIdTag } from "./book-resource-tag";
+import type { BookClient } from "./client";
 import type { Conflict } from "./conflicts";
 import { Choices, competingIdeas, DecisionInfo, Section } from "./decision-details";
 import { LinkedText } from "./decision-links";
@@ -17,6 +18,7 @@ import type { BookData } from "./read";
 import { ReviewFooter } from "./review-footer";
 
 export interface DecisionActions {
+  statusTime?: BookClient["commands"]["status.time"];
   amendments?: BookData["amendments"];
   glossary?: (term: string) => void;
   chat?: (item: Decision, text: string) => void;
@@ -36,31 +38,12 @@ export interface Props extends DecisionActions {
 }
 function Statement({ item }: { item: Decision }) {
   const text = descriptionOf(item) ?? "";
-  const [expanded, set] = useState(false);
-  const long = text.length > 550;
-  const show = long && !expanded;
-  const content = item.canonical ? (
+  return item.canonical ? (
     <MarkdownPreview defaultState={text} isEditable={false} fullWidth />
   ) : (
     <Text textStyle="paragraph/M/regular">
       <LinkedText text={text} />
     </Text>
-  );
-  return (
-    <>
-      {show ? (
-        <Text textStyle="paragraph/M/regular" lineClamp={4}>
-          <LinkedText text={text} />
-        </Text>
-      ) : (
-        content
-      )}
-      {long && (
-        <Button variant="ghost" size="xs" alignSelf="start" aria-expanded={expanded} onClick={() => set(!expanded)}>
-          {expanded ? "Show less" : "Read more"}
-        </Button>
-      )}
-    </>
   );
 }
 function Design({ path, open }: { path: string; open: () => void }) {

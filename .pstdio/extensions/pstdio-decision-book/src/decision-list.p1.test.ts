@@ -10,6 +10,12 @@ import {
 } from "./decision-list";
 import { advance, capture, precedents, proposalSchema, queue, tabExample } from "./decisions";
 import { bookFixture } from "./model.fixture";
+import { termsFor } from "./terms";
+
+test("References only links matching Prompt Studio terms", () => {
+  expect(termsFor("Idea, agent, decision, draft, tradeoff, implementation, conflict and project")).toEqual([]);
+  expect(termsFor("Planner workspaces and Canvases for RBE 23.A.1")).toEqual(["Canvas", "Planner", "RBE", "Workspace"]);
+});
 
 const proposed = tabExample("IDEA-104", "w");
 const accepted = advance(proposed, { type: "approve", preview: "example", replace: true });

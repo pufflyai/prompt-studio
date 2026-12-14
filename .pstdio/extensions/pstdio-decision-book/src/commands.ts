@@ -18,7 +18,7 @@ import {
 } from "./model";
 import { readBook, requireBook } from "./read";
 import { announce } from "./records";
-import { git, readRepository, resolveWorkspace, writeRepository } from "./repository";
+import { git, readRepository, resolveWorkspace, statusRecordedAt, writeRepository } from "./repository";
 import { requestChanges } from "./request-changes";
 
 const createChapter = defineCommand({
@@ -58,6 +58,19 @@ export const commands = {
     cli: true,
     params: { workspaceId: params.text(), revision: params.text(), query: params.text() },
     run: (ctx, input) => readBook(ctx, { ...input, revision: input.revision === "accepted" ? "accepted" : "working" }),
+  }),
+  "status.time": defineCommand({
+    id: "status.time",
+    title: l10n("book.status.time", "Read the recorded rule status time"),
+    params: {
+      workspaceId: params.text({ required: true }),
+      reference: params.text({ required: true }),
+      status: params.text({ required: true }),
+    },
+    async run(ctx, input) {
+      const { root } = await resolveWorkspace(ctx, input.workspaceId);
+      return { at: await statusRecordedAt(ctx, root, input.reference, input.status) };
+    },
   }),
   "workspace.select": defineCommand({
     id: "workspace.select",

@@ -1,4 +1,5 @@
 import { workbenchCommands } from "@pstdio/sdk/extensions";
+import { useMemo } from "react";
 import type { BookClient } from "./client";
 import { DecisionBoard } from "./decision-board";
 import { decisionKind, decisionLabel } from "./decision-list";
@@ -19,6 +20,7 @@ interface Props {
 const identify = (item: Decision) => ({ workspaceId: item.workspaceId, id: item.id, version: item.history.length });
 export function DecisionWorkspace({ data, state, client, projectId, view, record, revisit }: Props) {
   const { workspaceId } = data;
+  const statusTime = useMemo(() => client.commands["status.time"], [client]);
 
   const chapter = state.source?.type === "chapter" ? state.chapter : undefined;
   // Show the saved result immediately, even while the updated book is still loading.
@@ -38,6 +40,7 @@ export function DecisionWorkspace({ data, state, client, projectId, view, record
   return (
     <DecisionBoard
       chapter={chapter}
+      statusTime={statusTime}
       revisit={revisit}
       glossary={(term) =>
         state.run(async () => {

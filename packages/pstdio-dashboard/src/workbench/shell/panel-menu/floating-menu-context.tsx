@@ -9,11 +9,14 @@ import {
   useState,
 } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
+import { sharedTabActions } from "../region/region-tabs-visibility";
 import { useWorkbenchActivePanel } from "../shared/use-workbench-active-panel";
+import { useWorkbenchStore } from "../shared/use-workbench-store";
 
 const FloatingMenuContext = createContext<{
   panel?: WorkbenchPanelRegion;
   page: boolean;
+  tabActions: boolean;
   compact: boolean;
   bounds: RefObject<HTMLDivElement | null>;
   size: { width: number; height: number };
@@ -23,6 +26,7 @@ const FloatingMenuContext = createContext<{
   setHeaderPresent(value: boolean): void;
 }>({
   page: false,
+  tabActions: false,
   compact: false,
   bounds: { current: null },
   size: { width: 0, height: 0 },
@@ -43,6 +47,12 @@ export const WorkbenchMenuHeaderProvider = (props: {
   const { workbench, panel, children } = props;
   const owner = useWorkbenchActivePanel(workbench, panel);
   const page = panel === "main" && Boolean(owner && workbench.pages.getContent()?.widgetId === owner.widgetId);
+  const current = useWorkbenchStore(workbench.pages.store, (state) => state.pages[state.activePageId ?? ""]);
+  const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
+  const tabActions = useWorkbenchStore(
+    workbench.views.store,
+    () => panel === "main" && !fullscreen && sharedTabActions(current, workbench.views),
+  );
   const bounds = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [compact, setCompact] = useState(false);
@@ -78,7 +88,9 @@ export const WorkbenchMenuHeaderProvider = (props: {
     return () => observer.disconnect();
   }, [panel]);
   return (
-    <FloatingMenuContext value={{ panel, page, compact, bounds, size, ids, setOpen, headerPresent, setHeaderPresent }}>
+    <FloatingMenuContext
+      value={{ panel, page, tabActions, compact, bounds, size, ids, setOpen, headerPresent, setHeaderPresent }}
+    >
       {children}
     </FloatingMenuContext>
   );

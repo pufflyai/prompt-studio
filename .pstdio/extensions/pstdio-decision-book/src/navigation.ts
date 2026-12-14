@@ -67,8 +67,8 @@ export const tabs = [
   webview("decisions", "Decisions", "./decisions-view.ts", header.ref),
   webview("ideas", "Ideas", "./ideas-view.ts", header.ref),
   webview("conflicts", "Conflicts", "./conflicts-view.ts", header.ref),
-  webview("pending", "Pending changes", "./pending-view.ts"),
-  webview("glossary", "Glossary", "./glossary-view.ts"),
+  webview("pending", "Pending changes", "./pending-view.ts", header.ref),
+  webview("glossary", "Glossary", "./glossary-view.ts", header.ref),
 ];
 export const page = definePage({
   id: "book",

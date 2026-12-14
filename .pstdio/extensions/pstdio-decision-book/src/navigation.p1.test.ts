@@ -25,13 +25,14 @@ test("selecting another rule replaces the current viewer instead of mounting ano
   expect(ruleSelectionTarget(book.rules[1], book.chapters[0], "project").kind).toBe("page");
 });
 
-test("the book has five fixed host tabs and offers chat in the header", async () => {
-  const { page, header } = await import("./navigation");
+test("the book has five fixed host tabs and shares one action bar across all tabs", async () => {
+  const { page, header, tabs } = await import("./navigation");
   expect(page.main).toMatchObject({ kind: "panels", fixedTabs: true, landing: "decisions" });
   expect(page.slots.map((slot) => slot.id)).toEqual(["decisions", "ideas", "conflicts", "pending", "glossary"]);
   expect(
     page.slots.every((slot) => slot.region === "main" && slot.item.kind === "view" && slot.item.presence === "open"),
   ).toBe(true);
+  expect(tabs.map((tab) => tab.header?.view)).toEqual(tabs.map(() => header.ref));
   expect(header.body).toMatchObject({ kind: "actionBar", orientation: "horizontal" });
   if (header.body.kind !== "actionBar") throw new Error("Missing actions");
   const ctx = {

@@ -66,15 +66,6 @@ export function DecisionBoard(props: BoardProps) {
     open(target);
     select(row.id);
   };
-  const next = () => {
-    if (!item) return;
-    if (revisit) return skip((prev) => [...prev, item.id]);
-    const ideas = queue(items, "Ideas").sort(newest);
-    const index = ideas.findIndex((r) => r.id === item.id);
-    if (ideas.length > 1) return show(ideas[(index + 1) % ideas.length], true);
-    if (props.navigate) props.navigate("Ideas");
-    else open("Ideas");
-  };
   const crumbs = crumb(item, ticket);
   return (
     <DecisionShell view={view} open={open} demo={props.demo} crumbs={crumbs}>
@@ -110,7 +101,7 @@ export function DecisionBoard(props: BoardProps) {
           {...props}
           item={item}
           conflicts={conflicts.get(item.id) ?? []}
-          skip={revisit || item.stage === "idea" ? next : undefined}
+          skip={revisit ? () => skip((prev) => [...prev, item.id]) : undefined}
           count={revisit ? remaining.length : undefined}
           review={(row) => show(row)}
           change={async (row, action) => {

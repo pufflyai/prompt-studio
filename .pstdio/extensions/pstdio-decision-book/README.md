@@ -11,9 +11,9 @@ pst pstdio.decision-book open
 
 An idea becomes a decision when accepted. **Decisions** groups accepted rules and workspace decisions by chapter or domain. **Ideas** includes proposed rules and unaccepted workspace ideas. Every versioned entry keeps its RB or RBE reference. The extension derives these entries from the current book on each read.
 
-Search globally by reference, title or text. Selecting an entry opens its detail in the side panel. Right-click a panel tab and choose **Open as page** to see its breadcrumb and copy its link. **References** collects links to rules, related entries, pull requests and definitions in the **Glossary**. History retains proposals, evidence and feedback.
+Search globally by reference, title or text. Selecting an entry opens its detail in the side panel. Right-click a panel tab and choose **Open as page** to see its breadcrumb and copy its link. **References** collects links to rules, related entries, pull requests and definitions in the **Glossary**. History shows local event times. For versioned entries, **Recorded in Git** shows when Git recorded the current status line. The original review time may differ. Uncommitted status changes have no Git timestamp.
 
-Choose **Suggest an idea** in the header or **Discuss in chat** on an entry. Both open an unsent draft. Ask in chat to create, amend, move or remove rules. Use the [decision writing guide](../../../documentation/requirement-book/README.md#writing-decisions-for-a-first-time-reader) to describe context, choice and outcome. Include tradeoffs and alternatives when known.
+Choose **Suggest an idea** at the right of the tabs or **Discuss in chat** on an entry. Both open an unsent draft. Ask in chat to create, amend, move or remove rules. Use the [decision writing guide](../../../documentation/requirement-book/README.md#writing-decisions-for-a-first-time-reader) to describe context, choice and outcome. Include tradeoffs and alternatives when known.
 
 Links owned by the former Requirement Book extension still require that extension. Search the RB or RBE reference in Decision Book to get a new link. Chapters have their own resource pages.
 
@@ -28,7 +28,7 @@ Open **Decision Book → Ideas** to start. The dashboard saves decisions per wor
 ### Try a review
 
 1. Choose **Suggest an idea** and describe a proposal to replace a clause. Ask the agent to link the rule and quote the exact clause. Visual proposals require a repository-relative `*.canvas.tsx` design. Enable UI Canvas and run `bun x pstdio-canvas watch` from the repository root to inspect it.
-2. Look for an orange fork in **Ideas**. Open the idea and follow the rule link under **References**. Use **Skip** to move on, **Discard** to close the idea or **Accept** to record a decision. Inspect any linked Canvas before confirming. Accepting a competing proposal also stages a rule amendment.
+2. Look for an orange fork in **Ideas**. Open the idea and follow the rule link under **References**. Use **Discard** to close the idea or **Accept** to record a decision. Inspect any linked Canvas before confirming. Accepting a competing proposal also stages a rule amendment.
 3. In **Pending changes**, choose **Compare** to inspect the proposed changes. Select the proposals to apply and choose **Request change**. This starts one agent session for the selection. Reconcile stale content before application. The accepted rule stays in force until the change is merged.
 
 ### Manage ideas and decisions
