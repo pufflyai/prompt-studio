@@ -10,6 +10,7 @@ import type {
 } from "pstdio-api-contracts";
 import type { RequestFn, RequestOptions } from "./request";
 
+/** @deprecated Use client.activity.publish for durable feedback. The inbox retires in API 0.7. */
 export type NotificationsClient = {
   query(projectId: string, input?: ListNotificationsQuery): Promise<Page<Notification>>;
   /** @deprecated Use query for the required nullable cursor contract. */
@@ -30,15 +31,15 @@ export type NotificationsClient = {
     options?: Pick<RequestOptions, "signal">,
   ): Promise<Notification | null>;
   setStatusByKey(projectId: string, key: string, input: SetNotificationStatusInput): Promise<Notification[]>;
-  /** @deprecated Use setStatus. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   markRead(projectId: string, id: string): Promise<Notification>;
-  /** @deprecated Use setStatus or setStatusByKey. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   dismiss(projectId: string, id: string): Promise<Notification>;
-  /** @deprecated Use setStatus or setStatusByKey. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   markDone(projectId: string, id: string): Promise<Notification>;
-  /** @deprecated Use setStatus or setStatusByKey. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   snooze(projectId: string, id: string, until: string): Promise<Notification>;
-  /** @deprecated Use setStatus or setStatusByKey. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   resolveByDedupeKey(
     projectId: string,
     input: { dedupeKey: string; status?: Extract<NotificationStatus, "done" | "dismissed" | "expired"> },

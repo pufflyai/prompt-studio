@@ -32,6 +32,7 @@ export const createExtensionManagementClient = (request: RequestFn) => ({
       body,
       signal: options?.signal,
     }),
+  /** @deprecated The inbox retires in API 0.7. Use client.activity.publish for durable feedback. */
   createNotification: (projectId: string, extensionId: string, body: Omit<CreateNotificationInput, "projectId">) =>
     request<Notification>(`${projectPath(projectId)}/${encodeURIComponent(extensionId)}/notifications`, {
       method: "POST",

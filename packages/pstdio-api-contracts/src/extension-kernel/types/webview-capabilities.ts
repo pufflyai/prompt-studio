@@ -129,15 +129,15 @@ export interface WebviewNotificationShowParams {
   message?: string;
 }
 
-/** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+/** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
 export type WebviewNotificationActionParams = Omit<CreateNotificationInput, "projectId">;
-/** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+/** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
 export interface WebviewNotificationResolveParams {
   id?: string;
   dedupeKey?: string;
   status?: Extract<NotificationStatus, "done" | "dismissed" | "expired">;
 }
-/** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+/** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
 export type WebviewNotificationDismissParams = Pick<WebviewNotificationResolveParams, "id" | "dedupeKey">;
 
 export interface WebviewPageParamsUpdateParams {
@@ -267,11 +267,11 @@ export interface WebviewHostCapabilityParams {
   "navigation.open": WebviewNavigationOpenParams;
   "placement.close": Record<string, never>;
   "notification.show": CommandNotice | WebviewNotificationShowParams;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.action": WebviewNotificationActionParams;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.resolve": WebviewNotificationResolveParams;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.dismiss": WebviewNotificationDismissParams;
   "preferences.get":
     | WebviewPreferencesGetParams
@@ -318,11 +318,11 @@ export interface WebviewHostCapabilityResults {
   "navigation.open": void;
   "placement.close": void;
   "notification.show": void;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.action": Notification;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.resolve": Notification | { resolved: number; notifications: Notification[] };
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
+  /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.dismiss": Notification | { resolved: number; notifications: Notification[] };
   "preferences.get": WebviewPreferencesSetParams["value"] | WebviewCommandQuerySnapshot | undefined;
   "preferences.set": { name: string; value: WebviewPreferencesSetParams["value"] };

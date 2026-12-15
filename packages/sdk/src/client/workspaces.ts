@@ -35,7 +35,9 @@ export type WorkspaceClient = ReturnType<typeof createWorkspaceDiffClient> & {
   watchFiles(workspaceId: string, input: WorkspaceDiffWatchInput): Promise<void>;
   /** Resolve a protected existing local entry for platform integrations. */
   resolveEntry(workspaceId: string, path: string): Promise<WorkspaceResolvedEntry>;
+  /** @deprecated Capacity limits retire in API 0.7. Read (await client.runtime.environment()).environmentId for the ID only. */
   getCapacity(): Promise<WorkspaceCapacity>;
+  /** @deprecated Workspace limits retire in API 0.7. */
   updateCapacity(input: UpdateWorkspaceCapacityInput): Promise<WorkspaceCapacity>;
   queryProviders(
     projectId: string,

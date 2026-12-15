@@ -15,7 +15,9 @@ const workspaceProviderRefShape = {
   data: jsonObjectSchema,
 } satisfies Record<keyof WorkspaceProviderRef, z.ZodType>;
 
+/** @deprecated Workspace limits retire in API 0.7. */
 export const updateWorkspaceCapacityInputSchema = z.object({ limit: z.number().int().positive().nullable() }).strict();
+/** @deprecated Workspace limits retire in API 0.7. */
 export const workspaceCapacitySchema = z.object({
   deviceId: z.string(),
   deviceName: z.string(),
@@ -23,6 +25,7 @@ export const workspaceCapacitySchema = z.object({
   limit: z.number().int().positive().nullable(),
 });
 export type { WorkspaceCapacity } from "./extension-kernel/types/workspaces";
+/** @deprecated Workspace limits retire in API 0.7. */
 export type UpdateWorkspaceCapacityInput = z.infer<typeof updateWorkspaceCapacityInputSchema>;
 
 export const workspaceProviderRefSchema = z.object(workspaceProviderRefShape);
