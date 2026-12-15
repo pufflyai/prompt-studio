@@ -1,4 +1,7 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   type CommandContext,
   DEFAULT_DATA_TABLE_SETTINGS,
@@ -7,9 +10,13 @@ import {
 } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { type DeliveryTransport, resolveDelivery } from "./delivery";
+import { gatewayStream } from "./gateway-protocol";
+import { gatewayReactions, receiveReactions, recoverReaction } from "./gateway-reactions";
 import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
+import { authorizeReaction, reactionPermissions } from "./reaction-permission";
 import type { SlackMessage } from "./slack-ingress";
+import { openSlackOutbound } from "./slack-outbound";
 import { type Connection, channelIndexes, deliveryJournal, listDeliveries } from "./store";
 import { channelViews } from "./views";
 
@@ -548,4 +555,300 @@ test.each([
   await drain();
   expect(posts).toHaveLength(0);
   expect((await readInbound(storage, inboundId(root))).value?.diagnostic).toBe("missing_reply");
+});
+
+test.each(["reply", "skip", "fail"])("only new authorized messages get eyes until %s", async (outcome) => {
+  const { storage, ctx, transport, finish, posts } = await setup(() => {
+    if (outcome === "fail") throw refused("Unavailable");
+  });
+  const calls: string[] = [];
+  const accept = (message: SlackMessage) => acceptInbound(storage, message, () => calls.push("add"));
+  const worker = { ...ctx, clearReaction: (event: { messageTs: string }) => calls.push(`remove ${event.messageTs}`) };
+  const drain = () => drainInbound(worker, running, transport, async () => true);
+  expect(await accept({ ...root, senderId: "U456" })).toBe("ignored");
+  expect(await accept({ ...root, kind: "message" })).toBe("ignored");
+  expect(calls).toEqual([]);
+  expect(await accept(root)).toBe("persisted");
+  expect(await accept({ ...root, eventId: "Ev999" })).toBe("persisted");
+  await Bun.sleep(0);
+  expect(calls).toEqual(["add"]);
+  if (outcome === "skip") await writeBinding(storage, { ...binding, enabled: false });
+  await drain();
+  await drain();
+  if (outcome === "reply") {
+    expect(calls).toEqual(["add"]);
+    finish(0);
+    await drain();
+    await drain();
+  }
+  expect(calls).toEqual(["add", `remove ${root.messageTs}`]);
+  expect(posts).toHaveLength(outcome === "reply" ? 1 : 0);
+});
+
+test("eyes stay until Slack accepts the first stream chunk and clear before stop", async () => {
+  const { storage, ctx, transport, finish } = await setup();
+  await writeBinding(storage, { ...binding, replyMode: "stream" });
+  const calls: string[] = [];
+  const reactions = gatewayReactions(running, async () => calls.push("remove"));
+  const worker = { ...ctx, clearReaction: reactions.remove };
+  transport.stream = async ({ action }) => {
+    calls.push(action.kind);
+    return { kind: "delivered", messageId: "1710000010.123456" };
+  };
+  await acceptInbound(storage, root, () => calls.push("add"));
+  const drain = () => drainInbound(worker, running, transport, async () => true);
+  await drain();
+  await drain();
+  finish(0);
+  await drain();
+  await drain();
+  expect(calls.slice(0, 4)).toEqual(["add", "start", "remove", "stop"]);
+});
+
+test("multipart clears eyes after the first post while the second waits for retry", async () => {
+  const { storage, ctx, transport, finish } = await setup();
+  await writeBinding(storage, { ...binding, replyMode: "multipart" });
+  const { messages } = await ctx.sessions.getConversation("session-1");
+  messages[0]!.parts = [{ type: "text", text: "a".repeat(4000) }];
+  const calls: string[] = [];
+  const reactions = gatewayReactions(running, async () => calls.push("remove"));
+  const worker = { ...ctx, clearReaction: reactions.remove };
+  transport.post = async () => {
+    calls.push("post");
+    if (calls.length === 4) return { kind: "rateLimited", retryAfterMs: 2000 };
+    return { kind: "delivered", messageId: "1710000010.123456" };
+  };
+  await acceptInbound(storage, root, () => calls.push("add"));
+  const drain = () => drainInbound(worker, running, transport, async () => true);
+  await drain();
+  await drain();
+  finish(0);
+  await drain();
+  await drain();
+  expect(calls).toEqual(["add", "post", "remove", "post"]);
+  const recovered: string[] = [];
+  await recoverReaction(
+    storage,
+    running,
+    root.appId,
+    {
+      ...running,
+      version: 1,
+      kind: "checkReaction",
+      channelId: root.channelId,
+      messageTs: root.messageTs,
+      botUserId: root.botUserId,
+    },
+    (event) => recovered.push(event.id),
+  );
+  expect(recovered).toEqual([inboundId(root)]);
+  try {
+    setSystemTime(Date.now() + 3000);
+    await drain();
+    expect(calls.slice(0, 5)).toEqual(["add", "post", "remove", "post", "post"]);
+    expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("revoking a binding during persistence suppresses eyes", async () => {
+  const { storage } = await setup();
+  const commit = storage.records.commit.bind(storage.records);
+  storage.records.commit = async (input) => {
+    storage.records.commit = commit;
+    await writeBinding(storage, { ...binding, enabled: false });
+    return commit(input);
+  };
+  const calls: string[] = [];
+  const reactions = gatewayReactions(running, async () => calls.push("add"));
+  await acceptInbound(storage, root, (event) => reactions.accept(storage, event, async () => true));
+  await Bun.sleep(0);
+  expect(calls).toEqual([]);
+});
+
+test.each([
+  "normal",
+  "shared",
+  "restart",
+  "revoked",
+])("accepted Slack request checks the live audience before eyes and admission (%s)", async (scenario) => {
+  const shared = scenario === "shared";
+  const calls: string[] = [];
+  const removed = Promise.withResolvers<void>();
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test")
+        return Response.json({ ok: true, team_id: root.teamId, user_id: root.botUserId });
+      if (method === "/api/conversations.info")
+        return Response.json({
+          ok: true,
+          channel: { id: root.channelId, is_ext_shared: false, is_pending_ext_shared: shared },
+        });
+      if (method.startsWith("/api/reactions.")) {
+        const fields = await request.formData();
+        calls.push([method, fields.get("timestamp"), fields.get("name")].join(" "));
+        if (method.endsWith("remove")) removed.resolve();
+      } else calls.push(method);
+      return Response.json({ ok: true, ts: "1710000002.000003" });
+    },
+  });
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-ack-"));
+  try {
+    const { storage, ctx, finish } = await setup(() => {
+      calls.push("admission");
+    });
+    await writeBinding(storage, { ...binding, replyMode: "stream" });
+    const transport = await openSlackOutbound({
+      teamId: root.teamId,
+      token: "xoxb-fake-for-loopback-only",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+    try {
+      const denied = Promise.withResolvers<void>();
+      const permissions = reactionPermissions({ teamId: running.teamId, generation: running.generation }, (frame) => {
+        void (async () => {
+          if (scenario === "revoked") await writeBinding(storage, { ...binding, enabled: false });
+          const response = await authorizeReaction(storage, running, [...gatewayStream()(frame)][0], async () => true);
+          if (response) permissions.receive([...gatewayStream()(response)][0]);
+          denied.resolve();
+        })();
+      });
+      const receive = receiveReactions(running, transport.botUserId, transport.react, () => {}, permissions.check);
+      const reactions = gatewayReactions({ teamId: running.teamId, generation: running.generation }, async (frame) => {
+        for (const value of gatewayStream()(frame)) {
+          if ((value as { action: string }).action === "add") calls.push("request");
+          if (scenario !== "restart" || (value as { action: string }).action === "add") receive(value);
+        }
+      });
+      const drain = () =>
+        drainInbound(
+          { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+          running,
+          transport,
+          async () => true,
+        );
+      expect(await acceptInbound(storage, root, (event) => reactions.accept(storage, event, async () => true))).toBe(
+        "persisted",
+      );
+      if (scenario === "revoked") await denied.promise;
+      await drain();
+      // The worker polls every 500 ms. Exercise a normal pass without
+      // synchronizing admission on the reaction response.
+      await Bun.sleep(100);
+      await drain();
+      if (scenario === "revoked") {
+        expect((await readInbound(storage, inboundId(root))).value?.diagnostic).toBe("binding_changed");
+        expect(calls).toEqual(["request"]);
+        return;
+      }
+      if (shared) {
+        expect((await readInbound(storage, inboundId(root))).value?.diagnostic).toBe("audience_unavailable");
+        expect(calls).not.toContain("admission");
+        expect(calls.some((call) => call.startsWith("/api/reactions."))).toBe(false);
+        return;
+      }
+      finish(0);
+      await drain();
+      await drain();
+      if (scenario === "restart") {
+        expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
+        const recovered = gatewayReactions(
+          { teamId: running.teamId, generation: running.generation },
+          async (frame) => {
+            for (const value of gatewayStream()(frame)) receive(value);
+          },
+        );
+        await transport.recoverReactions((channelId, messageTs) => {
+          void recoverReaction(
+            storage,
+            running,
+            root.appId,
+            { ...running, version: 1, kind: "checkReaction", channelId, messageTs, botUserId: root.botUserId },
+            recovered.remove,
+          );
+        });
+      }
+      await removed.promise;
+      expect(calls.indexOf("request")).toBeLessThan(calls.indexOf("admission"));
+      expect(calls.filter((call) => !call.endsWith("stopStream"))).toEqual([
+        "request",
+        `/api/reactions.add ${root.messageTs} eyes`,
+        "admission",
+        "/api/chat.startStream",
+        `/api/reactions.remove ${root.messageTs} eyes`,
+      ]);
+    } finally {
+      await transport.close();
+    }
+  } finally {
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("a slow binding recheck cannot delay ingress or overtake admission and cleanup", async () => {
+  const calls: string[] = [];
+  const { storage, ctx, transport } = await setup(() => {
+    calls.push("admission");
+    throw refused("Unavailable");
+  });
+  const blocked = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const read = storage.records.read.bind(storage.records);
+  let reads = 0;
+  storage.records.read = async (id) => {
+    if (id === storage.records.id("binding/C123") && ++reads === 2) {
+      blocked.resolve();
+      await release.promise;
+    }
+    return read(id);
+  };
+  const reactions = gatewayReactions(running, async (frame) =>
+    calls.push(([...gatewayStream()(frame)][0] as { action: string }).action),
+  );
+  const drain = () =>
+    drainInbound(
+      { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+      running,
+      transport,
+      async () => true,
+    );
+  expect(await acceptInbound(storage, root, (event) => reactions.accept(storage, event, async () => true))).toBe(
+    "persisted",
+  );
+  await blocked.promise;
+  await drain();
+  await drain();
+  release.resolve();
+  await Bun.sleep(0);
+  expect(calls).toEqual(["add", "admission", "remove"]);
+});
+
+test("a follow-up receives eyes even while the preceding admission is blocked", async () => {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const { storage, drain } = await setup(async () => {
+    entered.resolve();
+    await release.promise;
+  });
+  await acceptInbound(storage, root);
+  await drain();
+  const processing = drain();
+  await entered.promise;
+  const added = Promise.withResolvers<void>();
+  const reactions = gatewayReactions(running, async () => added.resolve());
+  try {
+    expect(await acceptInbound(storage, reply, (event) => reactions.accept(storage, event, async () => true))).toBe(
+      "persisted",
+    );
+    await added.promise;
+  } finally {
+    release.resolve();
+    await processing;
+  }
 });

@@ -55,6 +55,8 @@ The adapter state stores expiry, subscription, lock and queue metadata in local 
 
 ## Accept Slack threads
 
+Grant the bot `reactions:write` and reauthorize existing Slack apps after adding the scope. Channels adds 👀 to each newly accepted message while it waits for a reply. It clears the reaction when the reply starts or the request is skipped or fails. Messages still work if Slack denies the reaction.
+
 Grant the bot the read scope for each conversation type it can reply to. Use `channels:read` for public channels, `groups:read` for private channels, `im:read` for DMs, and `mpim:read` for group DMs. Channels checks the current audience before every thread reply and withholds the reply if Slack reports an external or pending share, or the audience cannot be verified.
 
 1. Enable Socket Mode and event subscriptions in the same Slack app. Give its app-level token the `connections:write` scope. In **Settings → Channels**, turn **Enabled** off and save before changing the token on an existing connection. Enter the token in **Socket Mode app token** and save.

@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { createSlackAdapter } from "@chat-adapter/slack";
 import { ErrorCode, type Logger, LogLevel, WebClient, type WebClientOptions } from "@slack/web-api";
 import { Chat, ConsoleLogger } from "chat";
@@ -10,6 +11,9 @@ import {
   slackMessageId,
 } from "./delivery";
 import { slackChannelId } from "./gateway-protocol";
+import type { Reaction } from "./gateway-reactions";
+import { reactionMarkers } from "./reaction-markers";
+import { errorCode, platformError, postFailure } from "./slack-errors";
 import { slackFileId, slackFileName } from "./slack-ingress";
 import { SlackState } from "./slack-state";
 
@@ -131,7 +135,14 @@ export const openSlackOutbound = async ({
   stateRoot: string;
   teamId: string;
   token: string | undefined;
-}): Promise<DeliveryTransport & { botUserId: string; close(): Promise<void> }> => {
+}): Promise<
+  DeliveryTransport & {
+    botUserId: string;
+    react: Reaction;
+    recoverReactions: ReturnType<typeof reactionMarkers>["recover"];
+    close(): Promise<void>;
+  }
+> => {
   if (!token?.startsWith("xoxb-")) {
     throw new SlackConnectionError("credential_unavailable", "Grant a Slack bot token to start this connection.");
   }
@@ -146,6 +157,8 @@ export const openSlackOutbound = async ({
     throw new SlackConnectionError("wrong_workspace", "The token must belong to this Slack workspace.");
   }
 
+  // Keep slow reactions out of the reply and audience lookup request queue.
+  const reactionClient = new WebClient(token, { ...webClientOptions, slackApiUrl: apiUrl });
   const adapter = createSlackAdapter({
     apiUrl,
     mode: "webhook",
@@ -164,8 +177,10 @@ export const openSlackOutbound = async ({
     throw new SlackConnectionError("offline", "Could not open Slack adapter state.");
   }
 
-  const allowsThreadReply = async (id: string) => {
-    const { channel } = await client.conversations.info({ channel: id });
+  const shutdown = new AbortController();
+  const markers = reactionMarkers(stateRoot, teamId, auth.user_id);
+  const allowsThreadReply = async (id: string, api = client) => {
+    const { channel } = await api.conversations.info({ channel: id });
     return (
       channel?.id === id &&
       channel.is_ext_shared === false &&
@@ -175,14 +190,35 @@ export const openSlackOutbound = async ({
       !channel.pending_connected_team_ids?.length
     );
   };
-  // An unsuccessful lookup cannot have posted anything. Retry a transient
-  // lookup within the existing delivery window without exposing reply text.
+  // Share in-flight checks with reactions, but never make a required lookup
+  // wait on optional work or inherit its failures.
+  const active = new Map<string, Promise<boolean>>();
   let nextLookupAt = 0;
+  let nextReactionAt = 0;
+  const lookup = (channel: string, api: WebClient) => {
+    const current = active.get(channel);
+    if (api === reactionClient && current) return current;
+    const task = allowsThreadReply(channel, api).finally(() => {
+      if (active.get(channel) === task) active.delete(channel);
+    });
+    active.set(channel, task);
+    return task;
+  };
+  const reactionAllowed = async (channel: string, signal?: AbortSignal) => {
+    if (signal?.aborted || Date.now() < Math.max(nextLookupAt, nextReactionAt)) return false;
+    try {
+      return (await lookup(channel, reactionClient)) && !signal?.aborted;
+    } catch (error) {
+      const failure = postFailure(error);
+      if (failure.kind === "rateLimited") nextReactionAt = Math.max(nextReactionAt, Date.now() + failure.retryAfterMs);
+      throw error;
+    }
+  };
   const checkThread = async (channel: string): Promise<PostResult | undefined> => {
     const remaining = nextLookupAt - Date.now();
     if (remaining > 0) return { kind: "rateLimited", retryAfterMs: remaining };
     try {
-      if (!(await allowsThreadReply(channel))) return { kind: "rejected" };
+      if (!(await lookup(channel, client))) return { kind: "rejected" };
     } catch (error) {
       const failure = postFailure(error);
       if (failure.kind === "rateLimited") nextLookupAt = Math.max(nextLookupAt, Date.now() + failure.retryAfterMs);
@@ -201,8 +237,33 @@ export const openSlackOutbound = async ({
 
   return {
     botUserId: auth.user_id,
-    close: () => chat.shutdown(),
     slackFile,
+    close() {
+      shutdown.abort();
+      return chat.shutdown();
+    },
+    recoverReactions: markers.recover,
+    async react(action, channel, timestamp, signal, authorize, warn) {
+      const args = { channel, timestamp, name: "eyes" };
+      if (action === "add") {
+        // Slack may apply the write and lose the response. Persist intent first.
+        if (!(await reactionAllowed(channel, signal))) return;
+        if (authorize && !(await authorize())) return;
+        const cancelled = () => signal?.aborted || shutdown.signal.aborted;
+        if (cancelled()) return;
+        if (!(await markers.remember(channel, timestamp))) return;
+        if (cancelled()) return markers.forget(channel, timestamp);
+        return addEyes(reactionClient, args, markers);
+      }
+      const removed = await removeEyes(
+        reactionClient,
+        args,
+        (ms) => sleep(ms, undefined, { signal: shutdown.signal }),
+        () => markers.owns(channel, timestamp),
+        warn,
+      );
+      if (removed) await markers.forget(channel, timestamp);
+    },
     async audience(target) {
       if (target.botUserId !== auth.user_id) return false;
       const result = await checkThread(target.channelId);
@@ -263,48 +324,52 @@ export const openSlackOutbound = async ({
   };
 };
 
-const definitiveRejection = new Set([
-  "channel_not_found",
-  "channel_type_not_supported",
-  "cannot_reply_to_message",
-  "restricted_action_read_only_channel",
-  "not_in_channel",
-  "is_archived",
-  "invalid_auth",
-  "account_inactive",
-  "token_revoked",
-  "missing_scope",
-  "no_permission",
-  "msg_too_long",
-  "no_text",
-  "restricted_action_thread_locked",
-  "message_not_in_streaming_state",
-]);
+type EyesArgs = { channel: string; timestamp: string; name: string };
 
-const errorCode = (error: unknown) => (error && typeof error === "object" && "code" in error ? error.code : undefined);
+const addEyes = async (client: WebClient, args: EyesArgs, markers: ReturnType<typeof reactionMarkers>) => {
+  try {
+    await client.reactions.add(args);
+  } catch (error) {
+    if (platformError(error) === "already_reacted") return markers.forget(args.channel, args.timestamp);
+    if (postFailure(error).kind !== "uncertain") await markers.forget(args.channel, args.timestamp);
+    throw error;
+  }
+};
 
-const postFailure = (error: unknown): PostResult => {
-  const code = errorCode(error);
-  if (!error || typeof error !== "object") return { kind: "uncertain" };
-  if (code === ErrorCode.RateLimitedError || code === "RATE_LIMITED") {
-    const after = "retryAfter" in error ? error.retryAfter : undefined;
-    if (typeof after === "number" && Number.isFinite(after) && after >= 0) {
-      return { kind: "rateLimited", retryAfterMs: after * 1000 };
+// A terminal message has no later worker pass. Removal is idempotent,
+// so back off independently until Slack recovers or the gateway closes.
+export const removeEyes = async (
+  client: WebClient,
+  args: EyesArgs,
+  wait: (ms: number) => Promise<void>,
+  owns: () => Promise<boolean>,
+  warn?: () => void,
+) => {
+  let report = warn;
+  let checkedAbsence = false;
+  let backoff = 1000;
+  while (true) {
+    try {
+      if (!(await owns())) return false;
+      await client.reactions.remove(args);
+      return true;
+    } catch (error) {
+      const reason = platformError(error);
+      if (reason === "message_not_found" || (reason === "no_reaction" && checkedAbsence)) return true;
+      if (reason === "no_reaction") {
+        // A lost add response can precede Slack applying the write, even
+        // across a gateway restart. Keep the marker for one delayed check.
+        checkedAbsence = true;
+        await wait(1000);
+        continue;
+      }
+      const failure = postFailure(error);
+      if (failure.kind === "rejected") throw error;
+      report?.();
+      report = undefined;
+      const delay = failure.kind === "rateLimited" ? Math.max(failure.retryAfterMs, backoff) : backoff;
+      await wait(delay);
+      backoff = Math.min(backoff * 2, 300_000);
     }
-    return { kind: "rateLimited", retryAfterMs: 0 };
   }
-
-  // Only a documented rejection from Slack is safe to classify as a definite failure.
-  const response = "data" in error ? error.data : undefined;
-  if (
-    code === ErrorCode.PlatformError &&
-    response &&
-    typeof response === "object" &&
-    "error" in response &&
-    typeof response.error === "string" &&
-    definitiveRejection.has(response.error)
-  ) {
-    return { kind: "rejected" };
-  }
-  return { kind: "uncertain" };
 };

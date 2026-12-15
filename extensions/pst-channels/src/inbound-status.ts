@@ -3,8 +3,13 @@ import { type Inbound, readInbound } from "./inbound-store";
 import { hasSkippedFiles, removeQueuedFiles, saveWithCleanup, unsubmittedFiles } from "./slack-files";
 import { channelsChanged } from "./store";
 
+export type InboundContext = CommandContext & {
+  addReaction?: (event: Inbound) => void;
+  clearReaction?: (event: Inbound) => void;
+};
+
 export const setInboundStatus = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   event: Inbound,
   status: Inbound["status"],
   diagnostic?: string,
@@ -36,6 +41,7 @@ export const setInboundStatus = async (
   const ended = status === "failed" || status === "skipped";
   const cleanup = ended ? unsubmittedFiles(next) : [];
   const saved = await saveWithCleanup(ctx.storage, current.record, next, cleanup);
+  if (saved && (ended || status === "completed" || status === "uncertain")) ctx.clearReaction?.(event);
   if (saved && cleanup.length) await removeQueuedFiles(ctx).catch(() => undefined);
   if (saved) await ctx.events.emit(channelsChanged, { section: "conversations" });
   return saved;
