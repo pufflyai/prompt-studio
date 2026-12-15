@@ -11,7 +11,13 @@ import {
   requireLocalProject,
   requireProfileGeneration,
 } from "./profiles";
-import { expiredRunReason, isExpired, isTerminalRequest, RunReceiptUnavailable } from "./run-expiry";
+import {
+  expiredRunReason,
+  isExpired,
+  isRunSessionMissing,
+  isTerminalRequest,
+  RunReceiptUnavailable,
+} from "./run-expiry";
 import { requireAdmissionOwner, unconfirmedScheduledAdmission } from "./run-owner";
 import { type AgentRun, isMatchingRunReceipt, wakeSchema } from "./run-schema";
 import { hash, loadRun, refreshRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
@@ -132,11 +138,11 @@ async function savedWakeOutcome(ctx: CommandContext, wakeId: string) {
       if (isMatchingRunReceipt(run, receipt)) {
         return { status: "succeeded" as const, error: null, requestId: receipt.requestId };
       }
-      if (run.sessionId && (await ctx.sessions.get(run.sessionId)) === null) {
-        return { status: "refused" as const, error: expiredRunReason };
-      }
     } catch (error) {
       if (isExpired(error)) return { status: "refused" as const, error: expiredRunReason };
+    }
+    if (await isRunSessionMissing(ctx, run).catch(() => false)) {
+      return { status: "refused" as const, error: expiredRunReason };
     }
   }
   if (run.requestId) return { status: "succeeded" as const, error: null, requestId: run.requestId };

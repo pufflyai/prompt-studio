@@ -23,6 +23,7 @@ import {
   RunReceiptUnavailable,
   recordExpired,
   recoverMissingRunReceipt,
+  recoverUnavailableRunReceipt,
   saveRunRefusal,
 } from "./run-expiry";
 import {
@@ -100,8 +101,7 @@ async function refreshRunWithEvidence(ctx: ExtensionContextBase, id: string) {
   try {
     receipt = await ctx.sessions.submissions.get({ key: saved.run.admissionKey });
   } catch (error) {
-    if (isExpired(error)) return { run: await recordExpired(ctx, saved) };
-    throw new RunReceiptUnavailable(error);
+    return { run: await recoverUnavailableRunReceipt(ctx, saved, error) };
   }
   if (!receipt) return { run: await recoverMissingRunReceipt(ctx, saved) };
   return { run: await saveReceipt(ctx, saved, receipt), receipt };

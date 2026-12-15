@@ -1009,6 +1009,29 @@ test.each([true, false])("Activity can review a deleted wake (receipt error: %s)
   expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ status: "refused", sessionId: null });
 });
 
+test.each(["wake commands", "new task"])("a deleted wake with an unavailable receipt allows %s", async (action) => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  expect(await dispatch(f.ctx, wakeId)).toMatchObject({ status: "submitted", sessionId: "s1" });
+  const getReceipt = f.ctx.sessions.submissions.get;
+  const run = await readRun(f.ctx.storage, wakeId);
+  f.ctx.sessions.submissions.get = async (input) => {
+    if (input.key === run.admissionKey) throw new Error("Receipt service unavailable");
+    return getReceipt(input);
+  };
+  const getSession = f.ctx.sessions.get;
+  f.ctx.sessions.get = async (id) => (id === "s1" ? null : getSession(id));
+  if (action === "wake commands") {
+    expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([{ wakeId, status: "refused" }]);
+    await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("The session was deleted");
+  } else {
+    expect(
+      await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "next-task", prompt: "Check progress." }),
+    ).toMatchObject({ status: "submitted", sessionId: "s2" });
+  }
+  expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ status: "refused", sessionId: null });
+});
+
 test("several terminal sessions cannot prevent dismissal of an unconfirmed wake", async () => {
   const f = await fixture();
   f.ctx.sessions.submissions.submit = async () => {

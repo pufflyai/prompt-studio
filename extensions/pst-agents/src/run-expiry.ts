@@ -50,6 +50,11 @@ export const expiredRunReason = "The session was deleted. Start a new conversati
 
 export const isExpired = (error: unknown) => error instanceof Error && error.message === "expired_submission_key";
 
+export async function isRunSessionMissing(ctx: ExtensionContextBase, run: AgentRun) {
+  if (!run.sessionId || isTerminalRequest(run)) return false;
+  return (await ctx.sessions.get(run.sessionId)) === null;
+}
+
 export async function recordExpired(
   ctx: ExtensionContextBase,
   saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
@@ -73,7 +78,17 @@ export async function recoverMissingRunReceipt(
   ctx: ExtensionContextBase,
   saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
 ) {
-  const { run } = saved;
-  if (!run.sessionId || isTerminalRequest(run)) return run;
-  return (await ctx.sessions.get(run.sessionId)) === null ? recordExpired(ctx, saved) : run;
+  return (await isRunSessionMissing(ctx, saved.run)) ? recordExpired(ctx, saved) : saved.run;
+}
+
+export async function recoverUnavailableRunReceipt(
+  ctx: ExtensionContextBase,
+  saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
+  error: unknown,
+) {
+  if (isExpired(error)) return recordExpired(ctx, saved);
+  if (saved.run.triggerKind === "scheduled" && (await isRunSessionMissing(ctx, saved.run).catch(() => false))) {
+    return recordExpired(ctx, saved);
+  }
+  throw new RunReceiptUnavailable(error);
 }
