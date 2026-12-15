@@ -32,14 +32,19 @@ import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
+import { RunReceiptUnavailable, recoverMissingRunReceipt } from "./run-expiry";
 import { type AgentRun, taskFiles } from "./run-schema";
 import { loadRun, openRunSession, refreshRun, runKind, wakeAgent } from "./runs";
 import { stateSetEnabled } from "./state-commands";
 
 const agentId = params.text({ required: true, label: "Supervisor" });
 const cursor = params.text({ label: "Page cursor" });
-const savedAnswer = (run: AgentRun, sessionAvailable: boolean, receipt: SessionSubmissionReceipt | null) =>
-  run.triggerKind === "routine" && sessionAvailable && !receipt ? (run.routineReply ?? null) : null;
+function savedAnswer(run: AgentRun, sessionAvailable: boolean, receipt: SessionSubmissionReceipt | null) {
+  if (!sessionAvailable || receipt) return null;
+  if (run.triggerKind === "routine") return run.routineReply ?? null;
+  if (run.triggerKind === "scheduled") return run.scheduledReply ?? null;
+  return null;
+}
 const canReflectOnReceipt = (receipt: SessionSubmissionReceipt | null) =>
   receipt?.status === "completed" && receipt.exitCause === "completed";
 export const activitySubmit = defineCommand({
@@ -150,6 +155,7 @@ export const activityList = defineCommand({
           startsSession: Boolean(session && !run.threadId),
           isLearning,
           isAutomated,
+          isScheduled: run.triggerKind === "scheduled",
           canReflect:
             learning && run.status !== "abandoned" && run.triggerKind !== "learning" && canReflectOnReceipt(receipt),
           canOpen: Boolean(session) || needsResolution,
@@ -252,7 +258,8 @@ export const routinesList = defineCommand({
   },
 });
 
-async function refreshActivityRun(ctx: CommandContext, run: AgentRun) {
+async function refreshActivityRun(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
+  const { run } = saved;
   const isScheduled = run.triggerKind === "scheduled";
   if (isScheduled && run.status === "abandoned") {
     const { receipt } = await readTurnReceipt(ctx, run);
@@ -263,6 +270,10 @@ async function refreshActivityRun(ctx: CommandContext, run: AgentRun) {
     return { run: await refreshRun(ctx, run.id) };
   } catch (error) {
     if (!isScheduled || (run.status !== "uncertain" && !run.sessionId)) throw error;
+    if (error instanceof RunReceiptUnavailable && run.sessionId) {
+      const current = await recoverMissingRunReceipt(ctx, saved).catch(() => run);
+      if (!current.sessionId) return { run: current };
+    }
     return { run, receiptUnavailable: true };
   }
 }
@@ -276,7 +287,7 @@ export const activityOpen = defineCommand({
     const saved = await loadRun(ctx.storage, input.itemId);
     if (!saved || saved.run.agentId !== agent.id) throw new Error("This Activity item is unavailable.");
     const isScheduled = saved.run.triggerKind === "scheduled";
-    const { run, receiptUnavailable } = await refreshActivityRun(ctx, saved.run);
+    const { run, receiptUnavailable } = await refreshActivityRun(ctx, saved);
     if (run.sessionId) return openRunSession(ctx, run);
     if (run.admissionKey && !isScheduled) {
       if (run.status === "refused")

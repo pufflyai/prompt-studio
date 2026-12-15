@@ -78,7 +78,10 @@ function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissi
       if (afterTool > 0) return null;
       continue;
     }
-    return { ...activityExcerpt(text, routine ? reportBytes : undefined), createdAt: message.createdAt };
+    return {
+      ...activityExcerpt(text, routine ? reportBytes : undefined),
+      ...(message.createdAt == null ? {} : { createdAt: message.createdAt }),
+    };
   }
   return undefined;
 }
@@ -100,31 +103,33 @@ async function activityConversation(read: Promise<Conversation>, timeoutMs: numb
   }
 }
 
-export async function confirmedReply(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
+export async function confirmedReply(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt, routine: boolean) {
   if (receipt.status !== "completed" || receipt.exitCause !== "completed") return null;
   // The scheduled worker can wait for cold harness history without holding the Activity page.
   const conversation = await activityConversation(ctx.sessions.getConversation(receipt.sessionId), 15_000);
-  return conversation ? conversationAnswer(conversation, receipt, true) : undefined;
+  return conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
 }
 
 export function readActivityAnswers(ctx: ExtensionContextBase) {
   // History flattens text across tool calls. Only the structured conversation
   // distinguishes a reply from progress followed by a tool and no reply.
   const conversations = new Map<string, Promise<Conversation>>();
-  return async (receipt: SessionSubmissionReceipt, run: AgentRun) => {
-    if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
-    const routine = run.triggerKind === "routine";
-    if (routine && run.routineReply) return run.routineReply;
-
-    const { sessionId } = receipt;
+  function readConversation(sessionId: string) {
     const pending =
       conversations.get(sessionId) ?? Promise.resolve().then(() => ctx.sessions.getConversation(sessionId));
     conversations.set(sessionId, pending);
-    const conversation = await activityConversation(pending, routine ? 4000 : 1500);
+    return pending;
+  }
+  return async (receipt: SessionSubmissionReceipt, run: AgentRun) => {
+    if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
+    const routine = run.triggerKind === "routine";
+    const preview = routine ? run.routineReply : run.scheduledReply;
+    if (preview) return preview;
+
+    const conversation = await activityConversation(readConversation(receipt.sessionId), routine ? 4000 : 1500);
     const answer = conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
     if (routine) return answer ? visibleRoutineReply(answer) : null;
-    if (answer !== undefined) return answer;
-    if (run.triggerKind === "scheduled") return null;
+    if (answer !== undefined || run.triggerKind === "scheduled") return answer ?? null;
     return readAnswer(ctx, receipt);
   };
 }
@@ -152,9 +157,9 @@ function savedAdmissionStatus(receipt: SessionSubmissionReceipt | null, run: Age
 }
 
 export function readSessions(ctx: ExtensionContextBase) {
-  const pending = new Map<string, ReturnType<typeof ctx.sessions.get>>();
+  const pending = new Map<string, Promise<Awaited<ReturnType<typeof ctx.sessions.get>> | undefined>>();
   return (id: string) => {
-    const session = pending.get(id) ?? ctx.sessions.get(id).catch(() => null);
+    const session = pending.get(id) ?? ctx.sessions.get(id).catch(() => undefined);
     pending.set(id, session);
     return session;
   };
@@ -192,8 +197,11 @@ export async function readActivityTurn(
 ) {
   const { receipt, status, sessionExpired } = await readTurnReceipt(ctx, run, readSession);
   const sessionId = sessionExpired ? null : (receipt?.sessionId ?? run.sessionId);
-  const needsResolution = !sessionId && (status === "refused" || run.status === "uncertain");
   const session = sessionId ? await readSession(sessionId) : null;
+  if (run.triggerKind === "scheduled" && status === "receipt-unavailable" && sessionId && session === null) {
+    return { receipt, status: "refused", sessionId: null, session: null, needsResolution: true };
+  }
+  const needsResolution = !sessionId && (status === "refused" || run.status === "uncertain");
   return { receipt, status, sessionId, session, needsResolution };
 }
 

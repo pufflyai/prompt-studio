@@ -21,6 +21,7 @@ import { deleteAgent } from "./retention";
 import { routineFixture } from "./routine.test-fixture";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { readRun, refreshRun, runKind } from "./runs";
+import { scheduledWakeCompletionHook } from "./scheduled-wake-replies";
 import {
   cancelScheduledWake,
   dispatchScheduledWake,
@@ -943,6 +944,7 @@ test("a one-time wake shows the final question without substituting progress fro
   if (!("admissionKey" in run)) throw new Error("Expected a submitted wake.");
   const receipt = f.receipts.get(run.admissionKey!)!;
   receipt.status = "completed";
+  receipt.exitCause = "completed";
   receipt.assistantMessageIds = ["reply"];
   const progress = "I checked the release workflow.";
   const question = "**Should I prepare a release with the Activity fix?**";
@@ -973,6 +975,38 @@ test("a one-time wake shows the final question without substituting progress fro
     ],
   });
   expect(await read()).toMatchObject({ answer: { text: question, truncated: false } });
+  await scheduledWakeCompletionHook.run(
+    { ...f.ctx, eventId: "completed", deliveryId: "wake-completed" },
+    { sessionId: receipt.sessionId, projectId: f.ctx.projectId },
+  );
+  f.ctx.sessions.getConversation = async () => {
+    throw new Error("Conversation unavailable again");
+  };
+  expect(await read()).toMatchObject({ answer: { text: question, truncated: false } });
+});
+
+test.each([true, false])("Activity can review a deleted wake (receipt error: %s)", async (error) => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  expect(await dispatch(f.ctx, wakeId)).toMatchObject({ status: "submitted", sessionId: "s1" });
+  f.ctx.sessions.submissions.get = async () => {
+    if (error) throw new Error("Receipt service unavailable");
+    return null;
+  };
+  f.ctx.sessions.get = async () => {
+    throw new Error("Session service unavailable");
+  };
+  const read = async () => (await activityList.run(f.ctx, { agentId: f.agent.id })).items[0];
+  expect(await read()).toMatchObject({ status: "receipt-unavailable", needsResolution: false });
+  f.ctx.sessions.get = async () => null;
+  expect(await read()).toMatchObject({ status: "refused", needsResolution: true, canOpen: true });
+  const opened: string[] = [];
+  f.ctx.navigation.open = (target) => {
+    if (target.kind === "dialog" && target.resource) opened.push(target.resource.id);
+  };
+  await activityOpen.run(f.ctx, { agentId: f.agent.id, itemId: wakeId });
+  expect(opened).toEqual([wakeId]);
+  expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ status: "refused", sessionId: null });
 });
 
 test("several terminal sessions cannot prevent dismissal of an unconfirmed wake", async () => {

@@ -7,6 +7,8 @@ export const taskFiles = z
   .array(z.strictObject({ fileId: z.string().min(1).max(128), name: z.string().min(1).max(512) }))
   .max(100);
 
+const replyPreview = z.object({ text: z.string().max(4096), truncated: z.boolean(), createdAt: z.number().optional() });
+
 export const runSchema = z.strictObject({
   id: z.string(),
   projectId: z.string(),
@@ -40,9 +42,8 @@ export const runSchema = z.strictObject({
   triggerKind: z.enum(["manual", "routine", "scheduled", "learning"]).optional(),
   routineId: z.string().optional(),
   routineRevision: z.string().optional(),
-  routineReply: z
-    .object({ text: z.string().max(4096), truncated: z.boolean(), createdAt: z.number().optional() })
-    .optional(),
+  routineReply: replyPreview.optional(),
+  scheduledReply: replyPreview.optional(),
   reason: z.string().optional(),
 });
 export type AgentRun = z.infer<typeof runSchema>;

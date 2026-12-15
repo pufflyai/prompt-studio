@@ -104,6 +104,11 @@ function Response({
             <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
           </HStack>
           {!item.answer && reflect}
+          {!item.answer && item.isScheduled && item.status === "completed" && item.canOpen && (
+            <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
+              {t("agents.fullAnswer", "Read full answer ↗")}
+            </Button>
+          )}
           {item.needsResolution && (
             <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
               {t("agents.reviewActivity", "Review task")}
