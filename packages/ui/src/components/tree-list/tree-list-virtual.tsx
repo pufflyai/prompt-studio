@@ -1,10 +1,12 @@
 import { Box } from "@chakra-ui/react";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { type ReactNode, type RefObject, useContext, useLayoutEffect } from "react";
+import { Component, type ComponentProps, type ReactNode, type RefObject, useContext, useLayoutEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { shallow } from "zustand/shallow";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import type { TreeListProps } from "./tree-list";
 import type { TreeListDropIndicator } from "./tree-list-drop-indicator";
-import type { VirtualRow } from "./tree-list-model";
+import { isActiveNode, type VirtualRow } from "./tree-list-model";
 import { toSectionDragId } from "./tree-list-reorder";
 import { TreeListRow } from "./tree-list-row";
 import { TreeListSelectionContext } from "./tree-list-selection-context";
@@ -53,7 +55,105 @@ const VirtualRowContent = (props: {
   );
 };
 
+interface VirtualTreeListRowProps extends ComponentProps<typeof TreeListRow> {
+  index: number;
+  start: number;
+  measure: (element: HTMLDivElement | null) => void;
+  sortable: boolean;
+  indicator: TreeListDropIndicator | null;
+  padding: TreeListProps["nodeGap"];
+  sectionGap: TreeListProps["sectionGap"];
+  nextSectionId?: string;
+}
+
+const rowStateChanged = (current: VirtualTreeListRowProps, next: VirtualTreeListRowProps) => {
+  const { row } = current;
+  if (row.kind === "section-header") return (row.key === current.focusRowId) !== (row.key === next.focusRowId);
+  if (row.kind !== "node") return false;
+  const id = row.node.id;
+  return (
+    (id === current.focusRowId) !== (id === next.focusRowId) ||
+    isActiveNode(id, current.activeNodeId) !== isActiveNode(id, next.activeNodeId) ||
+    current.expandedNodeIds.includes(id) !== next.expandedNodeIds.includes(id)
+  );
+};
+
+// Compare the fields of rebuilt row descriptors before rendering the measured
+// box or drag host. Forward events through current props even when reusing the row.
+class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
+  private focus = (id: string) => this.props.onRowFocus(id);
+  private navigate: NonNullable<TreeListProps["onNavigate"]> = (event) => this.props.onNavigate?.(event);
+  private toggleSection = (id: string) => this.props.onToggleSection?.(id);
+  private toggleNode = (id: string) => this.props.onToggleNode?.(id);
+  private menu: NonNullable<TreeListProps["onSectionContextMenu"]> = (...args) =>
+    this.props.onSectionContextMenu?.(...args);
+  private move: NonNullable<TreeListProps["onMoveNode"]> = (...args) => this.props.onMoveNode?.(...args);
+
+  shouldComponentUpdate(next: VirtualTreeListRowProps) {
+    const current = this.props;
+    return (
+      !shallow(current.row, next.row) ||
+      rowStateChanged(current, next) ||
+      current.index !== next.index ||
+      current.start !== next.start ||
+      current.measure !== next.measure ||
+      current.sortable !== next.sortable ||
+      current.indicator !== next.indicator ||
+      current.padding !== next.padding ||
+      current.sectionGap !== next.sectionGap ||
+      current.nextSectionId !== next.nextSectionId ||
+      current.nodeGap !== next.nodeGap ||
+      current.rowVariant !== next.rowVariant ||
+      current.linkComponent !== next.linkComponent ||
+      Boolean(current.onNavigate) !== Boolean(next.onNavigate) ||
+      Boolean(current.onMoveNode) !== Boolean(next.onMoveNode) ||
+      Boolean(current.onSectionContextMenu) !== Boolean(next.onSectionContextMenu)
+    );
+  }
+
+  render() {
+    const { index, start, measure, sortable, indicator, padding, sectionGap, nextSectionId, ...content } = this.props;
+    const { row, onNavigate, onSectionContextMenu, onMoveNode } = content;
+    return (
+      <Box
+        ref={measure}
+        data-index={index}
+        data-tree-list-row={row.kind}
+        position="absolute"
+        top="0"
+        left="0"
+        w="full"
+        pb={padding}
+        style={{ transform: `translateY(${start}px)` }}
+      >
+        <VirtualRowContent sortable={sortable} row={row} indicator={indicator}>
+          <TreeListRow
+            {...content}
+            onRowFocus={this.focus}
+            onNavigate={onNavigate && this.navigate}
+            onToggleSection={this.toggleSection}
+            onToggleNode={this.toggleNode}
+            onSectionContextMenu={onSectionContextMenu && this.menu}
+            onMoveNode={onMoveNode && this.move}
+          />
+        </VirtualRowContent>
+        {sortable && row.sectionId !== nextSectionId ? (
+          <SectionGap sectionId={row.sectionId} nextSectionId={nextSectionId} gap={sectionGap} indicator={indicator} />
+        ) : null}
+      </Box>
+    );
+  }
+}
+
+const sortableIds = (rows: VirtualRow[]) =>
+  rows.flatMap((row) => {
+    if (row.kind === "section-header") return [toSectionDragId(row.sectionId)];
+    if (row.kind === "node" && row.level === 0) return [row.node.id];
+    return [];
+  });
+
 export const VirtualTreeList = (props: VirtualTreeListProps) => {
+  const getSortableIds = useShallow(sortableIds);
   const selection = useContext(TreeListSelectionContext);
   const {
     rows,
@@ -120,57 +220,36 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
         const rowGap = endsSection || startsNextGroup ? sectionGap : nodeGap;
 
         return (
-          <Box
+          <VirtualTreeListRow
             key={virtualItem.key}
-            ref={virtualizer.measureElement}
-            data-index={virtualItem.index}
-            data-tree-list-row={row.kind}
-            position="absolute"
-            top="0"
-            left="0"
-            w="full"
-            pb={!nextRow || (sortable && endsSection) ? "0" : rowGap}
-            style={{ transform: `translateY(${virtualItem.start}px)` }}
-          >
-            <VirtualRowContent sortable={sortable} row={row} indicator={indicator}>
-              <TreeListRow
-                row={row}
-                expandedNodeIds={expandedNodeIds}
-                activeNodeId={activeNodeId}
-                focusRowId={keyboard.focusRowId}
-                rowVariant={rowVariant}
-                nodeGap={nodeGap}
-                linkComponent={linkComponent}
-                onRowFocus={keyboard.onRowFocus}
-                onNavigate={onNavigate}
-                onToggleSection={onToggleSection}
-                onToggleNode={onToggleNode}
-                onSectionContextMenu={onSectionContextMenu}
-                onMoveNode={onMoveNode}
-              />
-            </VirtualRowContent>
-            {sortable && row.sectionId !== rows[virtualItem.index + 1]?.sectionId ? (
-              <SectionGap
-                sectionId={row.sectionId}
-                nextSectionId={rows[virtualItem.index + 1]?.sectionId}
-                gap={sectionGap}
-                indicator={indicator}
-              />
-            ) : null}
-          </Box>
+            measure={virtualizer.measureElement}
+            index={virtualItem.index}
+            start={virtualItem.start}
+            padding={!nextRow || (sortable && endsSection) ? "0" : rowGap}
+            sortable={sortable}
+            indicator={indicator}
+            sectionGap={sectionGap}
+            nextSectionId={nextRow?.sectionId}
+            row={row}
+            expandedNodeIds={expandedNodeIds}
+            activeNodeId={activeNodeId}
+            focusRowId={keyboard.focusRowId}
+            rowVariant={rowVariant}
+            nodeGap={nodeGap}
+            linkComponent={linkComponent}
+            onRowFocus={keyboard.onRowFocus}
+            onNavigate={onNavigate}
+            onToggleSection={onToggleSection}
+            onToggleNode={onToggleNode}
+            onSectionContextMenu={onSectionContextMenu}
+            onMoveNode={onMoveNode}
+          />
         );
       })}
     </Box>
   );
   return sortable ? (
-    <SortableContext
-      items={rows.flatMap((row) => {
-        if (row.kind === "section-header") return [toSectionDragId(row.sectionId)];
-        if (row.kind === "node" && row.level === 0) return [row.node.id];
-        return [];
-      })}
-      strategy={verticalListSortingStrategy}
-    >
+    <SortableContext items={getSortableIds(rows)} strategy={verticalListSortingStrategy}>
       {content}
     </SortableContext>
   ) : (

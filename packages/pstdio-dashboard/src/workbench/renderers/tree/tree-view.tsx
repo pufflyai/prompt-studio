@@ -21,7 +21,7 @@ import { useTreeActionInput } from "./tree-inline-input";
 import { toTreeListSection } from "./tree-list-adapter";
 import { TreeModeReturn } from "./tree-mode-return";
 import { TreeParamsDialog } from "./tree-params-dialog";
-import { pinnedOnlyNodeIds } from "./tree-pinned-only";
+import { pinnedOnlyNodeIds, pinnedSelection } from "./tree-pinned-only";
 import { useTreeScrollRestoration, useTreeViewState } from "./tree-presentation-state";
 import { createTreeTabDropHandler } from "./tree-tab-drop";
 import { TreeViewBody } from "./tree-view-body";
@@ -232,7 +232,6 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     draggable: isSidenav,
     expandedNodeIds: treeState.expandedNodeIds,
     expandedSectionIds: treeState.expandedSectionIds,
-    activeNodeId: activeNodeSelection,
     onToggleSection: toggleSection,
     onToggleNode: toggleNode,
     onReorderNodes,
@@ -262,7 +261,11 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
       >
         <PinnedTree
           slot="header"
-          tree={{ ...treeControls, sections: visibleHeaderSections }}
+          tree={{
+            ...treeControls,
+            sections: visibleHeaderSections,
+            activeNodeId: pinnedSelection(visibleHeaderSections, activeNodeSelection),
+          }}
           onReorderSections={onReorderSections}
         />
         {isSidenav ? <TreeModeReturn workbench={workbench} /> : null}
@@ -281,6 +284,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
         >
           <TreeViewBody
             {...treeControls}
+            activeNodeId={activeNodeSelection}
             loadingContent={props.loadingContent}
             error={error}
             loading={loading}
@@ -296,7 +300,11 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
         </TreeViewport>
         <PinnedTree
           slot="footer"
-          tree={{ ...treeControls, sections: visibleFooterSections }}
+          tree={{
+            ...treeControls,
+            sections: visibleFooterSections,
+            activeNodeId: pinnedSelection(visibleFooterSections, activeNodeSelection),
+          }}
           onReorderSections={onReorderSections}
         />
         {visibilityOpen ? (

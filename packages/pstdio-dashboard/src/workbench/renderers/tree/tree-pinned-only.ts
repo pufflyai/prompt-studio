@@ -1,4 +1,4 @@
-import type { TreeListSection } from "@pstdio/ui";
+import type { TreeListNode, TreeListSection } from "@pstdio/ui";
 import type { TreeViewSection } from "../../model";
 
 export const pinnedOnlyNodeIds = (sections: readonly TreeViewSection[]) =>
@@ -12,4 +12,16 @@ export const withoutPinnedOnlyRows = (sections: TreeListSection[], ids: Readonly
     if (nodes.length === section.nodes.length) return [section];
     return nodes.length > 0 || section.pagination ? [{ ...section, nodes }] : [];
   });
+};
+
+const containsNode = (nodes: TreeListNode[], id: string): boolean =>
+  nodes.some((node) => node.id === id || (node.children && containsNode(node.children, id)));
+
+// Body navigation should not invalidate the pinned header and footer.
+export const pinnedSelection = (sections: TreeListSection[], active: string | string[] | undefined) => {
+  if (!active || !sections.length) return undefined;
+  const includes = (id: string) => sections.some((section) => containsNode(section.nodes, id));
+  if (typeof active === "string") return includes(active) ? active : undefined;
+  const selection = active.filter(includes);
+  return selection.length ? selection : undefined;
 };

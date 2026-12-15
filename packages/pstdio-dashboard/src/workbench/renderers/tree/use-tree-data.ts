@@ -62,6 +62,7 @@ export const useTreeData = (
     getWorkbenchRenderers(workbench).getTreeRenderer(treeViewId),
     navigationRegistrations,
   ]);
+  const stableGroupScope = useSharedEqualValue(groupScope, [queryKey, navigationRegistrations]);
   const pages = useTreePages(
     workbench,
     {
@@ -139,12 +140,23 @@ export const useTreeData = (
         ),
     },
   });
+  // Moves depend on the latest read and operation state. Retain the event
+  // handler across selection changes without retaining a previous move target.
+  const currentMove = useRef(movement.moveNode);
+  useLayoutEffect(() => {
+    currentMove.current = movement.moveNode;
+  });
+  const [move] = useState(
+    () =>
+      (...args: Parameters<NonNullable<typeof movement.moveNode>>) =>
+        currentMove.current?.(...args),
+  );
   return {
-    ...movement,
+    moveNode: movement.moveNode && move,
     body: previewTreeResources(movement.body, movement.childrenByNodeId, changes),
     header: pages.header,
     footer: pages.footer,
-    groupScope,
+    groupScope: stableGroupScope,
     childrenByNodeId: NO_CHILDREN,
     loadChildren: loadNode,
     error: read.error ?? null,
