@@ -51,7 +51,7 @@ const setup = async (value?: Connection, previousRun = automationRun("terminal",
     overrides: {
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
-        getDevice: async () => ({ deviceId: local.deviceId, deviceName: "Local", activeCount: 0, limit: 1 }),
+        getDevice: async () => ({ deviceId: local.deviceId, deviceName: "Local" }),
         list: async () => [{ id: local.workspaceId, isDefault: true, rootPath: "/test", executionKind: "local" }],
       },
       automation: {
@@ -304,7 +304,7 @@ test("a running gateway belongs to the supervisor invocation and reports offline
 test("a worker on another device cannot change the assigned connection", async () => {
   const { ctx, storage } = await setup({ ...baseConnection, health: "queued" });
   ctx.source = "automation";
-  ctx.workspaces.getDevice = async () => ({ deviceId: "other", deviceName: "Other", activeCount: 0, limit: 1 });
+  ctx.workspaces.getDevice = async () => ({ deviceId: "other", deviceName: "Other" });
   ctx.process.spawn = () => {
     throw new Error("Cannot start the gateway on another device");
   };

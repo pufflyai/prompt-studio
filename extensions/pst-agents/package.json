@@ -7,7 +7,7 @@
   "main": "./extension.ts",
   "icon": "bot",
   "engines": {
-    "pstdio": "^0.7.0"
+    "pstdio": "^0.6.7 || ^0.7.0"
   },
   "pstdio": {
     "scope": "repo"
