@@ -127,12 +127,10 @@ test.each([
       ),
     ).toBe(true);
     expect(attempts).toBe(1);
-    // Automatic retries can clear the observed failure while the tool is being prepared.
-    expect(
-      await until(async () =>
-        Boolean((await fixture.activity.status()).error || (await fixture.publication!.status()).needsAttention),
-      ),
-    ).toBe(true);
+    // Start a fresh Activity backoff after tool setup. An older one can expire
+    // between reading the error and Download selecting the failed sources.
+    await fixture.activity.retry();
+    expect((await fixture.activity.status()).error).toBeTruthy();
     expect((await fixture.download()).status).toBe(202);
     expect(await until(() => entered)).toBe(true);
     let connected = false;
