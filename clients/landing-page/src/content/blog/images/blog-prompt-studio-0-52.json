@@ -3,14 +3,7 @@
   "width": 1600,
   "height": 400,
   "layout": "scatter",
-  "kinds": [
-    "page",
-    "command",
-    "editor",
-    "skill",
-    "hook",
-    "automation"
-  ],
+  "kinds": ["page", "command", "editor", "skill", "hook", "automation"],
   "count": 12,
   "scale": 1.32,
   "offsetX": 0,
