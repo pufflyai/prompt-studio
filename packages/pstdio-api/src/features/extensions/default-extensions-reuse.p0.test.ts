@@ -2,10 +2,11 @@ import { expect, mock, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { resolveAppConfig } from "../../app-config";
 import { installDefaultExtensions, installMissingDefaultExtensions } from "./default-extensions";
 import { installed, writeExtension } from "./default-extensions-test-fixtures";
 
-test("keeps replacing development defaults from their local sources", async () => {
+test.each(["pstdio-skills", "pstdio.skills"])("refreshes %s from the workspace offline in development", async (id) => {
   const home = mkdtempSync(join(tmpdir(), "default-extensions-development-"));
   const target = join(home, "extensions", "pstdio-skills");
   writeExtension(target, "pstdio-skills", "user");
@@ -13,10 +14,12 @@ test("keeps replacing development defaults from their local sources", async () =
   const install = mock(async () => installed);
   try {
     await installDefaultExtensions({
-      env: { PSTDIO_HOME: home, PSTDIO_DEFAULT_EXTENSIONS: '["pstdio-skills"]' },
+      env: { PSTDIO_HOME: home, PSTDIO_DISABLE_EMBED_MANIFEST: "1", PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([id]) },
+      releaseRef: resolveAppConfig({ env: {} }).extensions.release?.ref,
+      prepareSharedCheckout: () => Promise.reject(new Error("Development starters must work offline")),
       installExtensionSource: install,
     });
-    expect(install).toHaveBeenCalledWith(expect.objectContaining({ force: true, installName: "pstdio-skills" }));
+    expect(install).toHaveBeenCalledWith(expect.objectContaining({ force: true, skipInstall: true }));
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

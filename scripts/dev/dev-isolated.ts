@@ -5,7 +5,7 @@
 
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { isAbsolute, join, posix, resolve } from "node:path";
 import { readRuntimeToken, waitForRuntimeDescriptor } from "./desktop-runtime-startup";
@@ -110,18 +110,6 @@ export const resolveIsolatedDefaultExtensions = (
     resolveWorkingTreeDefaultExtensions(platform === "win32" ? WINDOWS_CONTAINER_WORKTREE : repoRoot, posix.resolve),
   );
 
-export const resolveIsolatedExtensionReleaseRef = (
-  repoRoot: string,
-  env: Record<string, string | undefined> = process.env,
-  readFile: (path: string) => string = (path) => readFileSync(path, "utf8"),
-) => {
-  if (env.PSTDIO_EXTENSION_RELEASE_REF) return env.PSTDIO_EXTENSION_RELEASE_REF;
-  const manifest = JSON.parse(readFile(resolve(repoRoot, "packages/pstdio/package.json"))) as { version?: unknown };
-  if (typeof manifest.version !== "string" || !manifest.version) {
-    throw new Error("packages/pstdio/package.json does not provide a version");
-  }
-  return `pstdio@${manifest.version}`;
-};
 export const composeMountPaths = ({
   gitCommonDir,
   platform = process.platform,
@@ -161,7 +149,7 @@ const composeEnv = (
       : resolveIsolatedHome(repoRoot, projectName),
   PSTDIO_ISOLATED_CA_DIR: join(resolveStackDirectory(repoRoot, projectName), "extra-ca"),
   PSTDIO_DEFAULT_EXTENSIONS: resolveIsolatedDefaultExtensions(repoRoot),
-  PSTDIO_EXTENSION_RELEASE_REF: resolveIsolatedExtensionReleaseRef(repoRoot),
+  PSTDIO_EXTENSION_RELEASE_REF: process.env.PSTDIO_EXTENSION_RELEASE_REF ?? "psx:https://base.prompt.studio/psx",
   PSTDIO_DESKTOP_FLOW: desktopMode ? "1" : "0",
   ...(hostPorts
     ? {

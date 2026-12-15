@@ -37,7 +37,12 @@ const withRuntime = async <T>(
       PATH: path,
       PSTDIO_LOG_LEVEL: "info",
       PSTDIO_LOG_PATH: join(home, options.log ?? "smoke.jsonl"),
-      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify(options.defaults ?? harnesses.map(({ extension }) => extension)),
+      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify(
+        (options.defaults ?? harnesses.map(({ extension }) => extension)).map((installName) => ({
+          source: `pstdio.${installName}`,
+          installName,
+        })),
+      ),
       APPDATA: join(home, "app-data"),
       LOCALAPPDATA: join(home, "local-app-data"),
       USERPROFILE: home,
@@ -100,7 +105,11 @@ const getJson = async <T>(
 ): Promise<T> => {
   const response = await fetch(new URL(pathname, runtime.baseUrl), {
     method: request?.method,
-    headers: { ...runtimeAuthorization(runtime.descriptor), "content-type": "application/json" },
+    headers: {
+      ...runtimeAuthorization(runtime.descriptor),
+      "content-type": "application/json",
+      "x-pstdio-catalog-origins": "registry",
+    },
     body: request?.body && JSON.stringify(request.body),
     signal: AbortSignal.timeout(90_000),
   }).catch((error) => {

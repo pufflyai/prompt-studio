@@ -67,7 +67,9 @@ test("restored catalog work completes after deferred app dependencies are ready"
     await entered.promise;
     // Recovery waits for the remaining app dependencies instead of running against a partial host.
     await Bun.sleep(20);
-    expect(services?.extensionInstallations.list()).toMatchObject([{ id, status: "queued" }]);
+    expect(services?.extensionInstallations.list()).toMatchObject([
+      { id, installName: "pstdio.base-themes", status: "queued" },
+    ]);
     release.resolve();
     handle = await opening;
     await handle.deps.extensionInstallations.wait(id);

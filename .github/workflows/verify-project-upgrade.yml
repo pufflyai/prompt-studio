@@ -202,7 +202,7 @@ jobs:
         if: inputs.ref == ''
         working-directory: __test-tmp__/upgrade-candidate
         env:
-          PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.pair.outputs.to }}
+          PSTDIO_EXTENSION_RELEASE_REF: psx:https://base.prompt.studio/psx
         run: |
           set -euo pipefail
           bun run build -- --scope pstdio --include-dependencies

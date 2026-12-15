@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
+import { reviewExtensionReplacement } from "./packaged-extension-replacement";
 import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
@@ -87,7 +88,13 @@ test(
       run("extensions", "publication", "disable", "example.unrelated");
       expect(JSON.parse(run("extensions", "publication", "list"))[0].value.enabled).toBe(false);
       expect((await fetch(`${url}/${encodeURIComponent(active.id)}`, { method: "DELETE", headers })).status).toBe(204);
-      run("extensions", "add", source, "--name", "unrelated", "--skip-install", "--force");
+      const replacement = await reviewExtensionReplacement(
+        host.descriptor,
+        project.id,
+        "example.unrelated",
+        "unrelated",
+      );
+      run("extensions", "add", source, "--skip-install", ...replacement);
       run("extensions", "publication", "publish", "unrelated");
       const republished = JSON.parse(run("extensions", "publication", "list"))[0];
       expect(republished.deleted).toBe(false);

@@ -7,6 +7,7 @@ const extensionInstallationSchema = z.object({
   id: z.string(),
   installName: z.string(),
   extensionId: z.string().optional(),
+  direct: z.boolean().optional(),
   displayName: z.string(),
   projectId: z.string(),
   status: z.enum(["queued", "running", "completed", "failed"]),

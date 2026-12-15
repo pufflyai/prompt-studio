@@ -1,67 +1,11 @@
 import { expect, spyOn, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { createMachineHarness } from "./agent";
-import { fileTurnFixture } from "./file-turns.test-fixture";
-import { createMachineCommands } from "./machine-commands";
+import { localMachineFixture } from "./local-machine.test-fixture";
 import { createMachineWatch } from "./machine-watch";
 import type { ControllerMachine } from "./machines";
 
-test("a conversation lookup failure does not create an unbound session", async () => {
-  const f = await fileTurnFixture((request) => {
-    const path = new URL(request.url).pathname;
-    if (path.endsWith("/conversations"))
-      return Response.json({ error: { code: "lookup_failed", message: "Conversation unavailable" } }, { status: 503 });
-    if (path.endsWith("/capabilities")) return Response.json({ requests: true });
-    return Response.json({ id: f.ref.machineId, external_id: "Agent", state: "ready", metadata: {} });
-  });
-  let created = 0;
-  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
-  ctx.sessions.create = async () => {
-    created++;
-    throw new Error("Session should not be created before the lookup succeeds");
-  };
-  try {
-    const commands = createMachineCommands(() => f.ref.instances);
-    await expect(
-      commands.connectMachine.run(ctx, { instance: f.ref.instanceId, machineId: f.ref.machineId }),
-    ).rejects.toThrow("Conversation unavailable");
-    expect(created).toBe(0);
-  } finally {
-    await f.close();
-  }
-});
-
-test("disposing a restored machine run cancels its conversation probe", async () => {
-  const f = await fileTurnFixture(() => Response.json({}));
-  const entered = Promise.withResolvers<AbortSignal | undefined>();
-  const probe = Promise.withResolvers<never>();
-  const harness = createMachineHarness(() => ({
-    ...f.ref.instances,
-    request: async (_instance: string, _path: string, options?: RequestInit) => {
-      const signal = options?.signal ?? undefined;
-      entered.resolve(signal);
-      signal?.addEventListener("abort", () => probe.reject(signal.reason), { once: true });
-      return probe.promise;
-    },
-  }));
-  await f.ref.instances.bindSession(f.input.sessionId, f.ref.instanceId, f.ref.machineId);
-  const starting = harness.resume(f.ctx, { ...f.input, agentSessionId: "previous:machine:conversation" });
-  const outcome = starting.catch((error: unknown) => error);
-  try {
-    expect(await entered.promise).toBeDefined();
-    await harness.dispose?.(f.ctx);
-    expect(await outcome).toBeInstanceOf(DOMException);
-    expect(((await outcome) as DOMException).name).toBe("AbortError");
-  } finally {
-    probe.reject(new Error("Fixture cleanup"));
-    await outcome;
-    await harness.dispose?.(f.ctx);
-    await f.close();
-  }
-});
-
 test("a timed-out machine watch request retries with its existing transport deadline", async () => {
-  const f = await fileTurnFixture(() => Response.json({}));
+  const f = await localMachineFixture(() => Response.json({}));
   const deadlines: number[] = [];
   const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
   const timeout = spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {

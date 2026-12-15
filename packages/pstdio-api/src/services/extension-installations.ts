@@ -1,14 +1,14 @@
 import { AsyncResource } from "node:async_hooks";
 import { createInstallationStorage, type ExtensionInstallation } from "./extension-installations-storage";
 
-type InstallationIdentity = Pick<ExtensionInstallation, "installName" | "displayName" | "extensionId" | "projectId">;
+type Selection = Pick<ExtensionInstallation, "installName" | "displayName" | "extensionId" | "projectId" | "direct">;
 interface InstallationEntry {
   job: ExtensionInstallation;
   completion: ReturnType<typeof Promise.withResolvers<void>>;
 }
 interface InstallationOptions {
   path?: string;
-  installCatalog: (installName: string, signal: AbortSignal, projectId: string) => Promise<void>;
+  installCatalog: (name: string, signal: AbortSignal, projectId: string, direct?: boolean) => Promise<void>;
   afterCatalogInstall?: (installName: string, projectId: string) => Promise<void>;
 }
 
@@ -40,7 +40,10 @@ class ExtensionInstallationService {
 
   constructor(private readonly options: InstallationOptions) {
     this.storage = createInstallationStorage(options.path);
-    for (const job of this.storage.read()) {
+    for (const saved of this.storage.read()) {
+      // Older jobs used a checkout name for scheduling. Keep the approved
+      // publisher-qualified identity when resuming or coalescing them.
+      const job = { ...saved, installName: saved.extensionId ?? saved.installName };
       const entry = {
         job: job.status === "running" ? { ...job, status: "queued" as const } : job,
         completion: completion(),
@@ -86,7 +89,7 @@ class ExtensionInstallationService {
     const { installName, projectId } = entry.job;
     try {
       await this.persist();
-      await this.options.installCatalog(installName, this.lifetime.signal, projectId);
+      await this.options.installCatalog(installName, this.lifetime.signal, projectId, entry.job.direct);
       await this.options.afterCatalogInstall?.(installName, projectId);
       entry.job = { ...entry.job, status: "completed", completedAt: new Date().toISOString() };
       entry.completion.resolve();
@@ -111,7 +114,7 @@ class ExtensionInstallationService {
   }
 
   /** Accepts a selection without waiting for it. Pending work is shared; failed work is retried. */
-  enqueue(identity: InstallationIdentity) {
+  enqueue(identity: Selection) {
     this.lifetime.signal.throwIfAborted();
     const key = keyOf(identity);
     const existing = this.entries.get(key);

@@ -52,10 +52,8 @@ Workspaces always live in `$PSTDIO_HOME/workspaces`.
 | -------- | ------- | ------- |
 | `PSTDIO_API_TOKEN` | token from `runtime.json` | Bearer token for authenticated requests to the runtime. |
 | `PSTDIO_ACCOUNT_MANAGER_ORIGIN` | `https://base.prompt.studio/accounts` | HTTPS account service address used by `pst login`. Set it before starting the host. `--manager` overrides it for one login. |
-| `PSTDIO_SIGNED_EXTENSION_CATALOG` | packaged extension catalog | Exact HTTPS URL of the signed catalog envelope. |
-| `PSTDIO_EXTENSION_CATALOG_TRUST_FILE` | unset | Absolute operator-owned public trust file for a signed catalog. |
-| `PSTDIO_EXTENSION_CATALOG` | packaged extension catalog | Deprecated local or unsigned HTTPS catalog selector. |
-| `PSTDIO_DEFAULT_EXTENSIONS` | catalog entries marked as defaults | JSON array, or `{ "defaultExtensions": [...] }`. Extensions to install and enable for new projects. Each one installs in the scope its `pstdio.scope` declares. `[]` installs none. |
+| `PSTDIO_EXTENSION_RELEASE_REF` | public PSX | Set `psx:https://your-registry.example` for a private PSX registry. [Migrate old catalog settings](../extensions/0002-manifest-and-installation.md#migrate-a-custom-catalog) before restarting. |
+| `PSTDIO_DEFAULT_EXTENSIONS` | Home, Sessions, Onboarding and Prompt Studio Skills | JSON array, or `{ "defaultExtensions": [...] }`. Extensions to install and enable for new projects. Each one installs in the scope its `pstdio.scope` declares. `[]` installs none. |
 | `PSTDIO_AUTOMATION_RUNS_PER_MINUTE` | `60` | New automation runs accepted per minute, for each caller and project. |
 | `PSTDIO_EVENT_BUS_BUFFER_SIZE` | service default | Optional positive integer. How many recent sync events the runtime keeps for replay. |
 | `PSTDIO_LOG_LEVEL` | `error` | Runtime log level. |

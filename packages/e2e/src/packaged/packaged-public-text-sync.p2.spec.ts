@@ -181,6 +181,14 @@ for (const presentation of ["native", "installed"] as const) {
       .poll(() => readPublicTextCopy(secondFolder, "paper.public-text-source", "selected.md"))
       .toBe(`${online}: offline second`);
     await fixture.peer.restart();
+    // Both hosts must reconnect and exchange the installed source's offline edits before checking the editors.
+    await Promise.all(
+      [first, second].map((device) =>
+        expect
+          .poll(async () => (await device.client.account.projectSyncStatus(project.id)).state, { timeout: 30_000 })
+          .toBe("synced"),
+      ),
+    );
     const merged = `offline first: ${online}: offline second`;
     await expect.poll(left.readText).toBe(merged);
     await expect.poll(right.readText).toBe(merged);

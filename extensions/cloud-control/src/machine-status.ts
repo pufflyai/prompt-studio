@@ -12,7 +12,7 @@ export function unavailableMachineMessage(
   if (isTerminal(machine)) {
     const reason = machine.reason_code ? ` (${machine.reason_code})` : "";
     if (checkpoint?.state === "ready" && checkpoint.conversation_restore === "supported")
-      return `Machine is ${machine.state}${reason}. Its runtime is destroyed. Use Resume machine to restore its saved conversation, or Relaunch machine to start fresh.`;
+      return `Machine is ${machine.state}${reason}. Its runtime is destroyed. Use Resume machine to restore its checkpoint, or Relaunch machine to start fresh.`;
     return `Machine is ${machine.state}${reason}. Its runtime is destroyed and it has no resumable conversation checkpoint. Use Relaunch machine to start fresh.`;
   }
   if (["queued", "provisioning", "connected"].includes(machine.state))

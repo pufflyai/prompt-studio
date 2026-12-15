@@ -2,47 +2,15 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseExtensionCatalog } from "pstdio-extensions/distribution";
 import { resolveCatalogIcon } from "./catalog-icon";
-import { packagedExtensionCatalog } from "./extension-catalog";
 import { loadRegistryCatalog } from "./registry-catalog";
 
-test("registry discovery preserves configured listing choices for every publisher", async () => {
-  const home = await mkdtemp(join(tmpdir(), "registry-catalog-"));
-  const previousHome = process.env.PSTDIO_HOME;
-  process.env.PSTDIO_HOME = home;
-  const server = Bun.serve({
-    port: 0,
-    fetch: () =>
-      Response.json({
-        items: ["alice.service", "pstdio.service", "bob.notes"].map((id) => ({ id, displayName: id, description: "" })),
-        nextCursor: null,
-      }),
-  });
+test("PSX reports an unavailable marketplace without a matching offline cache", async () => {
+  const server = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 503 }) });
   try {
-    const recommendations = parseExtensionCatalog({
-      version: 1,
-      extensions: ["alice.service", "pstdio.service"].map((id) => ({
-        extensionId: id,
-        installName: id,
-        displayName: id,
-        description: "",
-        default: false,
-        listed: false,
-        origin: { kind: "git", url: "https://example.test/tools", path: id, ref: "{hostRelease}" },
-      })),
-    });
-    const catalog = await loadRegistryCatalog(server.url.origin, recommendations);
-    expect(catalog.extensions).toContainEqual(expect.objectContaining({ extensionId: "alice.service", listed: false }));
-    expect(catalog.extensions).toContainEqual(
-      expect.objectContaining({ extensionId: "pstdio.service", listed: false }),
-    );
-    expect(catalog.extensions).toContainEqual(expect.objectContaining({ extensionId: "bob.notes" }));
+    await expect(loadRegistryCatalog(server.url.origin)).rejects.toThrow("PSX");
   } finally {
     await server.stop();
-    if (previousHome === undefined) delete process.env.PSTDIO_HOME;
-    else process.env.PSTDIO_HOME = previousHome;
-    await rm(home, { recursive: true, force: true });
   }
 });
 
@@ -77,8 +45,8 @@ test("registry discovery omits removed pack members from live and cached results
   let offline = false;
   const server = Bun.serve({
     port: 0,
-    fetch: () =>
-      offline
+    fetch: (request) =>
+      offline || new URL(request.url).pathname !== "/api/catalog"
         ? new Response(null, { status: 503 })
         : Response.json({
             items: [
@@ -105,7 +73,7 @@ test("registry discovery omits removed pack members from live and cached results
   try {
     for (const cached of [false, true]) {
       offline = cached;
-      const catalog = await loadRegistryCatalog(server.url.origin, { version: 1, extensions: [] });
+      const catalog = await loadRegistryCatalog(server.url.origin);
       expect(catalog.extensions.map((entry) => entry.extensionId)).toEqual([
         "alice.reports",
         "pstdio.planning",
@@ -115,9 +83,8 @@ test("registry discovery omits removed pack members from live and cached results
       ]);
       expect(catalog.extensions[2]?.extensionPack).toEqual(["pstdio.workspaces"]);
       expect(catalog.extensions[1]?.extensionPack).toEqual(["pstdio.planner"]);
-      expect(catalog.extensions[1]?.description).toBe(
-        packagedExtensionCatalog.extensions.find((entry) => entry.extensionId === "pstdio.planning")!.description,
-      );
+      expect(catalog.extensions[1]?.description).toBe("");
+      await expect(loadRegistryCatalog(`${server.url.origin}/another`)).rejects.toThrow("PSX");
     }
   } finally {
     await server.stop();

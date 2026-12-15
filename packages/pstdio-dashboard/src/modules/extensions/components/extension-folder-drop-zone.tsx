@@ -1,7 +1,7 @@
 import { Box, Button, HStack, Icon, Popover, Portal, Spinner, Stack, Text } from "@chakra-ui/react";
-import { AlertMessage } from "@pstdio/ui";
-import { FolderOpen, FolderPlus } from "lucide-react";
-import { type DragEvent, useState } from "react";
+import { AlertMessage, ResourceActionMenu } from "@pstdio/ui";
+import { ChevronDown, FolderOpen, FolderPlus, Github, Plus } from "lucide-react";
+import { type DragEvent, type RefObject, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ExtensionActionState } from "./extension-action-feedback";
 
@@ -9,9 +9,12 @@ export interface ExtensionFolderDropZoneProps {
   /** Status text for the folder copy while it is running. */
   addingLabel?: string;
   onDropFolder: (directory: FileSystemDirectoryEntry) => void;
-  /** Chooses a folder on the host to install or link. */
-  onChooseFolder?: () => void;
-  /** The last folder install or link that failed. It opens beside the Choose folder button. */
+  installMenu?: {
+    trigger?: RefObject<HTMLButtonElement | null>;
+    onFolder: () => void;
+    onGitHub: () => void;
+  };
+  /** The last folder install or link that failed. */
   error?: ExtensionActionState;
   onDismissError?: () => void;
   onRetryError?: () => void;
@@ -20,7 +23,7 @@ export interface ExtensionFolderDropZoneProps {
 const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
 
 export const ExtensionFolderDropZone = (props: ExtensionFolderDropZoneProps) => {
-  const { addingLabel, onDropFolder, onChooseFolder, error, onDismissError, onRetryError } = props;
+  const { addingLabel, onDropFolder, installMenu, error, onDismissError, onRetryError } = props;
   const { t } = useTranslation("projects");
   const [dragging, setDragging] = useState(false);
   const [dropError, setDropError] = useState<string>();
@@ -96,11 +99,29 @@ export const ExtensionFolderDropZone = (props: ExtensionFolderDropZoneProps) => 
       >
         <Popover.Anchor asChild>
           <Box marginTop="xs">
-            {onChooseFolder && (
-              <Button size="xs" variant="outline" disabled={adding} onClick={onChooseFolder}>
-                <FolderOpen />
-                {t("projectSettings.extensionsPanel.dropZone.choose")}
-              </Button>
+            {installMenu && (
+              <ResourceActionMenu
+                actions={[
+                  {
+                    key: "folder",
+                    label: `${t("projectSettings.extensionsPanel.install.folder", "Install from folder")}…`,
+                    icon: <FolderOpen />,
+                    onClick: installMenu.onFolder,
+                  },
+                  {
+                    key: "repo",
+                    label: `${t("projectSettings.extensionsPanel.install.github", "Install from GitHub")}…`,
+                    icon: <Github />,
+                    onClick: installMenu.onGitHub,
+                  },
+                ]}
+              >
+                <Button size="xs" variant="outline" disabled={adding} ref={installMenu.trigger}>
+                  <Plus />
+                  {t("projectSettings.extensionsPanel.install.title", "Install extension")}
+                  <ChevronDown />
+                </Button>
+              </ResourceActionMenu>
             )}
           </Box>
         </Popover.Anchor>

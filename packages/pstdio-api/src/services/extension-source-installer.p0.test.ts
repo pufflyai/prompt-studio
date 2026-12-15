@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,51 +39,20 @@ const source = (path: string, scope = "user", version = "1.0.0") => {
   writeFileSync(join(path, "package.json"), manifest(scope, version));
   writeFileSync(join(path, "extension.ts"), "export default {};");
 };
-const git = (cwd: string, ...args: string[]) => {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
-  expect(result.status, result.stderr).toBe(0);
-};
-const installer = (workspace: { root_path: string | null; execution_kind: string }, origin?: string) => {
-  const entry = {
-    installName: "catalog-tool",
-    displayName: "Tool",
-    description: "",
-    default: false,
-    origin: { kind: "git" as const, url: origin ?? "file:///unused", path: "tool", ref: "{hostRelease}" },
-  };
-  return createExtensionSourceInstaller({
+const installer = (workspace: { root_path: string | null; execution_kind: string }) =>
+  createExtensionSourceInstaller({
     deps: {
       workspaceService: { getDefault: async () => workspace },
-      release: { source: "git", ref: "host-release" },
+      release: { source: "registry", ref: "psx:https://base.prompt.studio/psx" },
     } as never,
     install: installExtensionSource,
-    catalogEntry: async (name) => (name === "catalog-tool" ? entry : undefined),
-    releaseRefFor: () => "host-release",
   });
-};
-
-test("installs catalog refs chosen by the host and respects an explicit branch and name", async () => {
-  const repo = join(root, "catalog");
-  source(join(repo, "tool"));
-  git(repo, "init", "-b", "host-release");
-  git(repo, "add", ".");
-  git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "First release");
-  git(repo, "checkout", "-b", "development");
-  source(join(repo, "tool"), "user", "2.0.0");
-  git(repo, "add", ".");
-  git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Development");
-  const install = installer({ root_path: null, execution_kind: "remote" }, new URL(`file://${repo}`).href);
-  const first = await install("project", { source: { kind: "catalog", name: "catalog-tool" }, skipInstall: true });
-  expect(first.metadata.version).toBe("1.0.0");
-  expect(first.targetPath).toBe(join(root, "home/extensions/catalog-tool"));
-  const branch = await install("project", {
-    source: { kind: "catalog", name: "catalog-tool", ref: "development" },
-    installName: "custom",
-    skipInstall: true,
-  });
-  expect(branch.metadata.version).toBe("2.0.0");
-  expect(branch.installName).toBe("custom");
-  expect(branch.source.kind).toBe("named");
+test("requires explicit GitHub origins for branch installs", async () => {
+  const install = installer({ root_path: null, execution_kind: "remote" });
+  await expectRejection(install("project", { source: { kind: "catalog", name: "pstdio.reports" } })).toThrow("retired");
+  await expectRejection(install("project", { source: { kind: "catalog", name: "acme.notes", ref: "dev" } })).toThrow(
+    "GitHub repository URL",
+  );
 });
 
 test("does not treat a remote execution path as a host project folder", async () => {

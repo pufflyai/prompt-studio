@@ -1,4 +1,4 @@
-import { loadExtensionCatalog } from "./extension-catalog";
+import { starterExtensionIds } from "pstdio-extensions/distribution";
 
 export type DefaultExtensionEntry =
   | string
@@ -26,14 +26,7 @@ const toConfig = (parsed: unknown): DefaultExtensionsConfig => {
 
 export const resolveDefaultExtensionsConfig = async (env: Record<string, string | undefined> = process.env) => {
   const raw = env.PSTDIO_DEFAULT_EXTENSIONS;
-  if (!raw) {
-    const catalog = await loadExtensionCatalog({ env });
-    return {
-      defaultExtensions: catalog.extensions
-        .filter((extension) => extension.default || extension.alwaysEnabled)
-        .map((extension) => extension.installName),
-    };
-  }
+  if (!raw) return { defaultExtensions: [...starterExtensionIds] as DefaultExtensionEntry[] };
 
   try {
     return toConfig(JSON.parse(raw) as unknown);

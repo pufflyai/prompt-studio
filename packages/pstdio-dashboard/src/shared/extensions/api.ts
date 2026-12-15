@@ -51,19 +51,3 @@ export const getExtensionArtifactImageUrl = (
   path: string,
   webviewId: string,
 ) => getApiClient().extensions.artifacts.imageUrl(projectId, instanceId, mountId, path, webviewId);
-interface DroppedExtensionFolder {
-  name: string;
-  force?: boolean;
-  /** Each file's name is its path relative to the folder root. */
-  files: File[];
-}
-
-export const addLocalExtensionFolder = (projectId: string, folder: DroppedExtensionFolder, client = getApiClient()) => {
-  const upload = new FormData();
-  upload.append("kind", "upload");
-  if (folder.force) upload.append("force", "true");
-  upload.append("folderName", folder.name);
-  upload.append("installName", folder.name);
-  for (const file of folder.files) upload.append("files", file, file.name);
-  return client.extensions.install(projectId, { upload });
-};

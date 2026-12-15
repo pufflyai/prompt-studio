@@ -127,9 +127,14 @@ export const prepareInstallCandidate = async (candidate: InstallCandidate) => {
     if (prepared) return prepared;
   }
 
-  const linkedInstalledDependencies = await traceSetupPhase("extension.prepare_dependencies", context, () =>
-    prepareInstallDependencies({ installInput: input, installPath, source, targetPath }),
-  );
+  // An in-place review validates the existing copy. Even linking dependencies here
+  // would write to the user's live folder without a rollback transaction.
+  const linkedInstalledDependencies =
+    candidate.preserveExistingSource && input.reviewedTarget
+      ? false
+      : await traceSetupPhase("extension.prepare_dependencies", context, () =>
+          prepareInstallDependencies({ installInput: input, installPath, source, targetPath }),
+        );
   input.signal?.throwIfAborted();
   const checked = await traceSetupPhase("extension.validate", context, () =>
     validatePreparedInstall(installPath, extensionsRoot, input.allowUnsupportedApiVersion === true),

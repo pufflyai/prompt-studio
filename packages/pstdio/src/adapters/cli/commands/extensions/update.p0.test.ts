@@ -52,6 +52,19 @@ const makeDeps = (extensions: ProjectExtensionInstance[]) => {
 };
 
 describe("extensions update", () => {
+  test("reports unavailable PSX discovery instead of declaring copies up to date", async () => {
+    const { deps, logs } = makeDeps([]);
+    const run = createHandler({
+      ...deps,
+      listProjectExtensions: async () => ({
+        extensions: [],
+        marketplace: [],
+        marketplaceError: "Check registry settings",
+      }),
+    });
+    await expect(run(argv())).rejects.toThrow("Check registry settings");
+    expect(logs).toEqual([]);
+  });
   test("asks the host to upgrade a named extension instance", async () => {
     const planner = extension("pstdio-planner");
     const { deps, logs, upgradeProjectExtension } = makeDeps([planner]);
@@ -158,11 +171,24 @@ describe("extensions update", () => {
     expect(process.exitCode).toBe(1);
   });
 
+  test("updates the eligible PSX copy alongside pinned Git and local copies with published alternatives", async () => {
+    const git = extension("pinned", {
+      canUpgrade: false,
+      hasPublishedAlternative: true,
+      gitSource: { url: "https://github.com/acme/tool", path: ".", commit: "a".repeat(40) },
+    });
+    const local = extension("local", { canUpgrade: false, hasPublishedAlternative: true });
+    const psx = extension("managed", { extensionId: git.extensionId, enabled: false, scope: "global" });
+    const { deps, upgradeProjectExtension } = makeDeps([git, psx, local]);
+    await createHandler(deps)(argv());
+    expect(upgradeProjectExtension).toHaveBeenCalledTimes(1);
+    expect(upgradeProjectExtension).toHaveBeenCalledWith("project-1", psx.id);
+  });
+
   test("reports preserved local files and continues upgrading other extensions", async () => {
-    const edited = extension("edited", { canUpgrade: false, hasPublishedAlternative: true });
-    const managed = extension("edited", { id: "managed-instance", enabled: false, scope: "global" });
+    const edited = extension("edited");
     const clean = extension("clean");
-    const { deps, logs, upgradeProjectExtension } = makeDeps([managed, edited, clean]);
+    const { deps, logs, upgradeProjectExtension } = makeDeps([edited, clean]);
     upgradeProjectExtension.mockImplementation(async (_project, instanceId) => {
       if (instanceId === edited.id)
         throw new PstdioApiError("Local edits need review.", 409, extensionUpgradeNeedsReviewCode);
