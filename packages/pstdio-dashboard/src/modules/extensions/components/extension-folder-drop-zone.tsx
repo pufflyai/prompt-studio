@@ -1,5 +1,5 @@
-import { Box, Button, HStack, Icon, Menu, Popover, Portal, Spinner, Stack, Text } from "@chakra-ui/react";
-import { AlertMessage } from "@pstdio/ui";
+import { Box, Button, HStack, Icon, Popover, Portal, Spinner, Stack, Text } from "@chakra-ui/react";
+import { AlertMessage, ResourceActionMenu } from "@pstdio/ui";
 import { ChevronDown, FolderOpen, FolderPlus, Github, Plus } from "lucide-react";
 import { type DragEvent, type RefObject, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -100,29 +100,28 @@ export const ExtensionFolderDropZone = (props: ExtensionFolderDropZoneProps) => 
         <Popover.Anchor asChild>
           <Box marginTop="xs">
             {installMenu && (
-              <Menu.Root>
-                <Menu.Trigger asChild>
-                  <Button size="xs" variant="outline" disabled={adding} ref={installMenu.trigger}>
-                    <Plus />
-                    {t("projectSettings.extensionsPanel.install.title", "Install extension")}
-                    <ChevronDown />
-                  </Button>
-                </Menu.Trigger>
-                <Portal>
-                  <Menu.Positioner>
-                    <Menu.Content>
-                      <Menu.Item value="folder" onSelect={installMenu.onFolder}>
-                        <FolderOpen />
-                        {t("projectSettings.extensionsPanel.install.folder", "Install from folder")}…
-                      </Menu.Item>
-                      <Menu.Item value="repo" onSelect={installMenu.onGitHub}>
-                        <Github />
-                        {t("projectSettings.extensionsPanel.install.github", "Install from GitHub")}…
-                      </Menu.Item>
-                    </Menu.Content>
-                  </Menu.Positioner>
-                </Portal>
-              </Menu.Root>
+              <ResourceActionMenu
+                actions={[
+                  {
+                    key: "folder",
+                    label: `${t("projectSettings.extensionsPanel.install.folder", "Install from folder")}…`,
+                    icon: <FolderOpen />,
+                    onClick: installMenu.onFolder,
+                  },
+                  {
+                    key: "repo",
+                    label: `${t("projectSettings.extensionsPanel.install.github", "Install from GitHub")}…`,
+                    icon: <Github />,
+                    onClick: installMenu.onGitHub,
+                  },
+                ]}
+              >
+                <Button size="xs" variant="outline" disabled={adding} ref={installMenu.trigger}>
+                  <Plus />
+                  {t("projectSettings.extensionsPanel.install.title", "Install extension")}
+                  <ChevronDown />
+                </Button>
+              </ResourceActionMenu>
             )}
           </Box>
         </Popover.Anchor>
