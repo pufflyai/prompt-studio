@@ -403,10 +403,16 @@ test("switches one project to a separate published provider and preserves the lo
   const localNote = join(localPath, "notes.txt");
   await writeFile(localNote, "local only");
   const previousHome = process.env.PSTDIO_HOME;
+  const previousTargets = process.env.PSTDIO_LOG_TARGETS;
   process.env.PSTDIO_HOME = f.options.env.PSTDIO_HOME;
+  // The host and its preparation workers share this home. Keep their diagnostics
+  // without waiting on the same log file lock while the workers shut down.
+  process.env.PSTDIO_LOG_TARGETS = "stdout";
   cleanups.push(async () => {
     if (previousHome === undefined) delete process.env.PSTDIO_HOME;
     else process.env.PSTDIO_HOME = previousHome;
+    if (previousTargets === undefined) delete process.env.PSTDIO_LOG_TARGETS;
+    else process.env.PSTDIO_LOG_TARGETS = previousTargets;
   });
   const handle = await createTestApp({
     storageRoot: join(f.root, "storage"),
