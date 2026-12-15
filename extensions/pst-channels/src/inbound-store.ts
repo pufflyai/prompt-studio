@@ -10,6 +10,8 @@ export type Binding = {
   appId: string;
   channelId: string;
   senderIds: string[];
+  allowEveryone?: boolean;
+  channelName?: string;
   workspaceId: string;
   replyMode?: "multipart" | "stream";
   sessionId?: string;
@@ -200,7 +202,7 @@ export const allowsInbound = (
   binding.appId === message.appId &&
   binding.teamId === message.teamId &&
   binding.channelId === message.channelId &&
-  binding.senderIds.includes(message.senderId);
+  (binding.allowEveryone === true || binding.senderIds.includes(message.senderId));
 
 const deferredRoots = async (storage: ExtensionStorageApi) => {
   const record = await storage.records.read(storage.records.id("slack-deferred-roots"));

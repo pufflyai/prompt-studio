@@ -55,6 +55,7 @@ export const channelIndexes: StorageRecordIndex[] = [
     orderBy: [{ field: "alias", direction: "asc" }],
     fields: {
       alias: { path: ["alias"], type: "string" },
+      channelName: { path: ["channelName"], type: "string" },
       channelId: { path: ["channelId"], type: "string" },
       teamId: { path: ["teamId"], type: "string" },
     },
@@ -136,6 +137,40 @@ export const readDestination = async (storage: ExtensionStorageApi, alias: strin
 
 export const writeDestination = (storage: ExtensionStorageApi, observed: StorageRecord, next: Destination) =>
   save(storage, observed, { ...next, audienceRevision: storage.ids.create() });
+
+// Supervisor can review this audience before approving a source. No delivery grant is created.
+export const registerSourceAudience = async (
+  storage: ExtensionStorageApi,
+  teamId: string,
+  channelId: string,
+  channelName?: string,
+) => {
+  const saved = await storage.records.query({
+    index: "destinations",
+    where: {
+      all: [
+        { field: "teamId", op: "eq", value: teamId },
+        { field: "channelId", op: "eq", value: channelId },
+      ],
+    },
+    limit: 1,
+  });
+  if (saved.records.length) return;
+  const first = await readDestination(storage, "default");
+  const alias = first.value ? `slack-${channelId.toLowerCase()}` : "default";
+  const previous = alias === "default" ? first : await readDestination(storage, alias);
+  if (
+    previous.value ||
+    !(await writeDestination(storage, previous.record, {
+      schema: 1,
+      alias,
+      teamId,
+      channelId,
+      ...(channelName ? { channelName } : {}),
+    }))
+  )
+    throw new Error("The Slack destination changed. Check the channel and try again.");
+};
 
 export const listDestinations = (storage: ExtensionStorageApi, cursor?: string) =>
   storage.records.query({ index: "destinations", limit: 50, cursor });

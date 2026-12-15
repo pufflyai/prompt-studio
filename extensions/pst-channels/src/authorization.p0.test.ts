@@ -267,4 +267,19 @@ test("explicit Slack names resolve separately from aliases, including names with
     Date.now(),
   );
   expect((await send("#team_updates")).destination).toBe("default");
+  await writeDestination(storage, (await readDestination(storage, "another")).record, {
+    schema: 1,
+    teamId: "T123",
+    channelId: "C789",
+    alias: "another",
+    channelName: "dev_team",
+  });
+  await expect(send("#dev_team")).rejects.toThrow();
+  await issueOutboundGrant(
+    storage,
+    owner,
+    { subject, destination: "another", expiresAt: Date.now() + 60_000, maxDeliveries: 1 },
+    Date.now(),
+  );
+  expect((await send("#dev_team")).destination).toBe("another");
 });

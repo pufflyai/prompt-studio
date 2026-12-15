@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { inboxIndexes, readBinding } from "./inbound-store";
+import { allowsInbound, inboxIndexes, readBinding } from "./inbound-store";
+import { channelSettings } from "./settings";
 import { channelIndexes, readConnection, readDestination, writeConnection, writeDestination } from "./store";
-import { chooseTarget, targetOptions } from "./target-options";
+import { removeSource, saveSource, targetOptions } from "./target-options";
 
 const setup = async () => {
   const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
@@ -65,32 +66,94 @@ const setup = async () => {
   });
   return { ctx, storage };
 };
-test("targets offer active project sessions and installed harnesses, exclude disabled Supervisor, and fence stale selections", async () => {
+
+const harness = {
+  harnessId: "pstdio.harness-codex.harness.codex",
+  model: "selected-model",
+  params: { effort: "high" },
+};
+const action = async (ctx: Awaited<ReturnType<typeof setup>>["ctx"], id = "add-source", channel?: string) => {
+  const result = await channelSettings.body.query(ctx);
+  const item = result.actionBindings?.find((a) => a.id === id && (!channel || a.groupId === channel));
+  if (!item) throw new Error(`Missing source action ${id}`);
+  return item.params as {
+    snapshot: string;
+    channel: string;
+    target: string;
+    allow?: string;
+    respond: string;
+    harness?: typeof harness;
+  };
+};
+
+test("one Slack connection has independent sources with one target each, including harness options", async () => {
+  const { ctx, storage } = await setup();
+  ctx.process.run = async () => ({
+    exitCode: 0,
+    stdout: JSON.stringify({ teamId: "T123", appId: "A123", channelName: "second" }),
+    stderr: "",
+  });
+  const first = {
+    ...(await action(ctx)),
+    channel: "https://app.slack.com/client/T123/C123",
+    target: "new",
+    harness,
+    allow: "https://app.slack.com/team/U123",
+    respond: "threads",
+  };
+  await saveSource.run(ctx, first);
+  const second = { ...(await action(ctx)), channel: "C456", target: "new", harness, respond: "mentions" };
+  await saveSource.run(ctx, second);
+  const destinations = await storage.records.query({ index: "destinations", limit: 10 });
+  expect(destinations.records.map((r) => r.fields.channelId).sort()).toEqual(["C123", "C456"]);
+  expect((await storage.records.query({ index: "grants", limit: 10 })).records).toHaveLength(0);
+  const a = (await readBinding(storage, "C123")).value;
+  const b = (await readBinding(storage, "C456")).value;
+  expect(a?.harness).toEqual(harness);
+  expect(a?.mentionsOnly).toBeFalsy();
+  expect(b?.mentionsOnly).toBe(true);
+  const event = { teamId: "T123", appId: "A123", channelId: "C456", senderId: "U789" };
+  expect(allowsInbound(a, { ...event, channelId: "C123" })).toBe(false);
+  expect(allowsInbound(b, event)).toBe(true);
+  expect(allowsInbound(b, { ...event, teamId: "T999" })).toBe(false);
+  expect(allowsInbound({ ...b!, allowEveryone: false }, event)).toBe(false);
+  const form = await channelSettings.body.query(ctx);
+  expect(form.groups?.map((g) => g.id)).toEqual(["connection", "C123", "C456"]);
+  const edit = await action(ctx, "edit-source", "C123");
+  expect(edit).toMatchObject({ allow: "U123", respond: "threads", harness });
+  await expect(saveSource.run(ctx, first)).rejects.toThrow("already");
+  await saveSource.run(ctx, { ...edit, allow: "U456" });
+  await expect(saveSource.run(ctx, edit)).rejects.toThrow("changed");
+  const remove = await action(ctx, "remove-source", "C123");
+  await removeSource.run(ctx, remove);
+  const updated = await channelSettings.body.query(ctx);
+  expect(updated.groups?.map((g) => g.id)).toEqual(["connection", "C456"]);
+  expect((await readBinding(storage, "C456")).value).toEqual(b);
+  expect((await readBinding(storage, "C123")).value?.enabled).toBe(false);
+  await expect(removeSource.run(ctx, remove)).rejects.toThrow("changed");
+});
+
+test("only eligible targets are listed and changing the target replaces its configuration", async () => {
   const { ctx, storage } = await setup();
   const choices = await targetOptions.run(ctx, {});
   expect(choices.map((c) => c.label).join(" ")).toContain("New session");
-  expect(choices.map((c) => c.label).join(" ")).toContain("Existing");
   expect(choices.map((c) => c.label).join(" ")).not.toMatch(/Other|Supervisor/);
-  const input = {
-    target: choices.find((c) => c.label.includes("New session"))!.id,
-    allow: "https://app.slack.com/team/U123",
-    respond: "mentions" as const,
-  };
-  await chooseTarget.run(ctx, input);
-  expect((await readBinding(storage, "C123")).value).toMatchObject({
-    enabled: true,
-    mentionsOnly: true,
-    senderIds: ["U123"],
-    harness: { harnessId: "pstdio.harness-codex.harness.codex" },
-  });
-  await expect(chooseTarget.run(ctx, input)).rejects.toThrow("changed");
-  const off = (await targetOptions.run(ctx, {})).find((c) => c.label.includes("Off"))!;
-  await chooseTarget.run(ctx, { target: off.id });
-  expect((await readBinding(storage, "C123")).value?.enabled).toBe(false);
-});
-
-test("the owner sees Supervisor only for an enabled profile and must explicitly link the first member", async () => {
-  const { ctx } = await setup();
+  const input = { ...(await action(ctx)), channel: "C123", target: "new", respond: "mentions" };
+  await expect(saveSource.run(ctx, input)).rejects.toThrow("model");
+  await expect(
+    saveSource.run(ctx, { ...input, harness, channel: "https://app.slack.com/client/T999/C123" }),
+  ).rejects.toThrow("workspace");
+  await expect(
+    saveSource.run(ctx, { ...input, harness, allow: "https://slack.com.example.org/team/U123" }),
+  ).rejects.toThrow("member IDs");
+  await saveSource.run(ctx, { ...input, harness, allow: "U123" });
+  const edit = await action(ctx, "edit-source", "C123");
+  ctx.sessions.get = async () => ({ id: "saved", workspaceId: "workspace", agent: "codex" }) as never;
+  await saveSource.run(ctx, { ...edit, target: choices.find((c) => c.label.includes("Existing"))!.id });
+  const next = (await readBinding(storage, "C123")).value;
+  expect(next?.sessionId).toBe("saved");
+  expect(next?.harness).toBeUndefined();
+  expect(next?.senderIds).toEqual(["U123"]);
   const available = await ctx.extensions!.list();
   available.extensions[1]!.enabled = true;
   available.extensions[1]!.status = "loaded";
@@ -103,18 +166,5 @@ test("the owner sees Supervisor only for an enabled profile and must explicitly 
   })) as typeof ctx.commands.execute;
   expect((await targetOptions.run(ctx, {})).some((c) => c.label === "Supervisor")).toBe(false);
   enabled = true;
-  const target = (await targetOptions.run(ctx, {})).find((c) => c.label === "Supervisor")!;
-  await expect(chooseTarget.run(ctx, { target: target.id })).rejects.toThrow("profile link");
-  await expect(
-    chooseTarget.run(ctx, { target: target.id, allow: "https://slack.com.example.org/team/U123" }),
-  ).rejects.toThrow("member IDs");
-});
-test("editing only allowed members preserves thread follow-ups", async () => {
-  const { ctx, storage } = await setup();
-  const target = async () => (await targetOptions.run(ctx, {})).find((c) => c.label.includes("New session"))!.id;
-  await chooseTarget.run(ctx, { target: await target(), allow: "U123", respond: "threads" });
-  await chooseTarget.run(ctx, { target: await target(), allow: "U456" });
-  const { value } = await readBinding(storage, "C123");
-  expect(value?.senderIds).toEqual(["U456"]);
-  expect(value?.mentionsOnly).toBeFalsy();
+  expect((await targetOptions.run(ctx, {})).some((c) => c.label === "Supervisor")).toBe(true);
 });

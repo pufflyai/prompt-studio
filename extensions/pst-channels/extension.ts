@@ -5,15 +5,16 @@ import { connectionCommands, connectionOpened, connectionSchedule } from "./src/
 import { grantCommands } from "./src/grant-commands";
 import { inboxIndexes } from "./src/inbound-store";
 import { conversations, grants } from "./src/inspect";
-import { channelSettings, settingsPanel } from "./src/settings";
+import { channelSettings, channelsSection, settingsPanel } from "./src/settings";
 import { channelIndexes } from "./src/store";
 import { configureAlerts, queueAlert } from "./src/supervisor-alerts";
 import { supervisorDestinations } from "./src/supervisor-destinations";
 
-import { chooseTarget, targetOptions } from "./src/target-options";
+import { removeSource, saveSource, targetOptions } from "./src/target-options";
 export default defineExtension({
   commands: [
-    chooseTarget,
+    saveSource,
+    removeSource,
     targetOptions,
     conversations,
     grants,
@@ -28,6 +29,7 @@ export default defineExtension({
   hooks: [connectionOpened],
   schedules: [connectionSchedule],
   views: [channelSettings],
+  settingsSections: [channelsSection],
   settingsPanels: [settingsPanel],
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   storageIndexes: [...channelIndexes, ...inboxIndexes],

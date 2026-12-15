@@ -1,11 +1,11 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
 import { prepareBindingApproval, verifyBindingApproval } from "./binding-approval";
-import { slackChannelId } from "./gateway-protocol";
+import { slackChannelId, slackUserId } from "./gateway-protocol";
 import { type Binding, readBinding, writeBinding } from "./inbound-store";
 import { requireSession } from "./session-target";
 import { slackAppId } from "./slack-ingress";
-import { channelsChanged, readConnection, writeConnection } from "./store";
+import { channelsChanged, readConnection, registerSourceAudience, writeConnection } from "./store";
 
 const expectedGeneration = params.number({
   label: l10n("bindings.generation", "Current route generation"),
@@ -65,7 +65,7 @@ export const inboundAppParams = {
   }),
 };
 
-const ownerConnection = async (ctx: CommandContext) => {
+export const ownerConnection = async (ctx: CommandContext) => {
   const identity = requireTaskAuthority(ctx);
   ownerPrincipal(identity);
   if (!ctx.sessions.submissions) {
@@ -127,16 +127,18 @@ const bindingTarget = ({
   sessionId,
   harnessId,
   model,
+  options,
 }: {
   agentTarget?: Binding["agentTarget"];
   sessionId?: string;
   harnessId?: string;
   model?: string;
+  options?: Record<string, string | boolean>;
 }) => {
   if (sessionId) return { sessionId };
   if (agentTarget) return { agentTarget };
   if (!harnessId) throw new Error("Choose a provider.");
-  return { harness: { harnessId, ...(model ? { model } : {}) } };
+  return { harness: { harnessId, ...(model ? { model } : {}), ...(options ? { params: options } : {}) } };
 };
 
 const configureBinding = defineCommand({
@@ -145,67 +147,90 @@ const configureBinding = defineCommand({
   title: l10n("bindings.configure", "Save Slack binding"),
   cli: { path: ["bindings", "configure"] },
   params: bindingParams,
-  async run(
-    ctx,
-    {
-      channelId,
-      senderIds,
-      harnessId,
-      agentId,
-      sessionId,
-      mentionsOnly,
-      connectionRevision,
-      model,
-      generation,
-      replyMode,
-    },
-  ) {
-    const { record: connectionRecord, value: connection } = await ownerConnection(ctx);
-    if (connectionRevision && connectionRevision !== connectionRecord.revision)
-      throw new Error("Slack changed. Choose a target again.");
-    if (!connection.inboundAppId) throw new Error("Configure a Slack Socket Mode app before creating a binding.");
-    const allowed = [...new Set(senderIds.split(/[\s,]+/).filter(Boolean))].sort();
-    if (
-      !slackChannelId.test(channelId) ||
-      !allowed.length ||
-      allowed.length > 32 ||
-      allowed.some((id) => !/^[UW][A-Z0-9]{2,40}$/.test(id))
-    ) {
-      throw new Error("Enter a channel ID and 1–32 exact Slack member IDs.");
-    }
-    const observed = await readBinding(ctx.storage, channelId);
-    if (observed.value?.generation !== generation) throw new Error("The binding changed. Use its current generation.");
-    if ([harnessId, agentId, sessionId].filter(Boolean).length !== 1 || (!harnessId && model)) {
-      throw new Error("Choose a new session, existing session or approved Supervisor.");
-    }
-    if (sessionId) await requireSession(ctx, connection, sessionId);
-    const agentTarget = agentId
-      ? await verifyBindingApproval(ctx, {
-          agentId,
-          channelId,
-          generation,
-          connectionRevision: connectionRecord.revision,
-        })
-      : undefined;
-    const target = bindingTarget({ agentTarget, sessionId, harnessId, model });
-    const pendingRetirement = bindingRetirement(observed.value, true);
-    const next: Binding = {
-      schema: 1,
-      generation: (generation ?? 0) + 1,
-      enabled: !pendingRetirement,
-      teamId: connection.teamId,
-      appId: connection.inboundAppId,
-      channelId,
-      senderIds: allowed,
-      workspaceId: connection.workspaceId,
-      ...target,
-      ...(mentionsOnly ? { mentionsOnly: true } : {}),
-      ...(pendingRetirement ? { pendingRetirement } : {}),
-      ...(replyMode === "multipart" || replyMode === "stream" ? { replyMode } : {}),
-    };
-    return saveBindingChange(ctx, next, observed, connectionRecord.revision);
-  },
+  run: (ctx, input) => configureSource(ctx, input),
 });
+
+type SourceConfig = {
+  channelId: string;
+  senderIds: string;
+  harnessId?: string;
+  agentId?: string;
+  sessionId?: string;
+  mentionsOnly?: boolean;
+  connectionRevision?: string;
+  model?: string;
+  generation?: number;
+  replyMode?: string;
+};
+
+const validateMembers = (channelId: string, senderIds: string, allowEveryone = false) => {
+  const allowed = [...new Set(senderIds.split(/[\s,]+/).filter(Boolean))].sort();
+  if (
+    !slackChannelId.test(channelId) ||
+    (!allowed.length && !allowEveryone) ||
+    (allowEveryone && allowed.length > 0) ||
+    allowed.length > 32 ||
+    allowed.some((id) => !slackUserId.test(id))
+  ) {
+    throw new Error("Enter a channel ID and 1–32 exact Slack member IDs.");
+  }
+  return allowed;
+};
+
+type SourceSettings = { allowEveryone: boolean; channelName?: string; options?: Record<string, string | boolean> };
+export const configureSource = async (ctx: CommandContext, input: SourceConfig, source?: SourceSettings) => {
+  const {
+    channelId,
+    senderIds,
+    harnessId,
+    agentId,
+    sessionId,
+    mentionsOnly,
+    connectionRevision,
+    model,
+    generation,
+    replyMode,
+  } = input;
+  const { record: connectionRecord, value: connection } = await ownerConnection(ctx);
+  if (connectionRevision && connectionRevision !== connectionRecord.revision)
+    throw new Error("Slack changed. Choose a target again.");
+  if (!connection.inboundAppId) throw new Error("Connect Slack with an app token to receive messages.");
+  const allowed = validateMembers(channelId, senderIds, source?.allowEveryone);
+  const observed = await readBinding(ctx.storage, channelId);
+  if (observed.value?.generation !== generation) throw new Error("The binding changed. Use its current generation.");
+  if ([harnessId, agentId, sessionId].filter(Boolean).length !== 1 || (!harnessId && model)) {
+    throw new Error("Choose a new session, existing session or approved Supervisor.");
+  }
+  if (sessionId) await requireSession(ctx, connection, sessionId);
+  if (source) await registerSourceAudience(ctx.storage, connection.teamId, channelId, source.channelName);
+  const agentTarget = agentId
+    ? await verifyBindingApproval(ctx, {
+        agentId,
+        channelId,
+        generation,
+        connectionRevision: connectionRecord.revision,
+      })
+    : undefined;
+  const target = bindingTarget({ agentTarget, sessionId, harnessId, model, options: source?.options });
+  const pendingRetirement = bindingRetirement(observed.value, true);
+  const next: Binding = {
+    schema: 1,
+    generation: (generation ?? 0) + 1,
+    enabled: !pendingRetirement,
+    teamId: connection.teamId,
+    appId: connection.inboundAppId,
+    channelId,
+    senderIds: allowed,
+    ...(source?.allowEveryone ? { allowEveryone: true } : {}),
+    ...(source?.channelName ? { channelName: source?.channelName } : {}),
+    workspaceId: connection.workspaceId,
+    ...target,
+    ...(mentionsOnly ? { mentionsOnly: true } : {}),
+    ...(pendingRetirement ? { pendingRetirement } : {}),
+    ...(replyMode === "multipart" || replyMode === "stream" ? { replyMode } : {}),
+  };
+  return saveBindingChange(ctx, next, observed, connectionRecord.revision);
+};
 
 const disableBinding = defineCommand({
   id: "bindings-disable",

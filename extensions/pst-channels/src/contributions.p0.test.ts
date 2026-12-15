@@ -12,13 +12,13 @@ test("Channels has one project settings form with Slack setup actions and no sta
   expect(extension).not.toHaveProperty("navigationItems");
   expect(extension).not.toHaveProperty("pages");
   expect(extension.commands?.some((command) => command.id === "open-tools")).toBe(false);
+  expect(extension.settingsSections).toMatchObject([{ id: "channels", collapsible: true }]);
+  expect(panel?.section?.id).toBe("channels");
+  expect(view?.title).toBe("Slack");
   expect(view?.body).toMatchObject({
-    toolbarActions: expect.arrayContaining(
-      ["choose-target", "configure-supervisor-alerts", "grants-issue", "grants-revoke", "deliveries-resolve"].map(
-        (id) => expect.objectContaining({ command: expect.objectContaining({ id }) }),
-      ),
-    ),
+    toolbarActions: [{ id: "add-source" }, { id: "edit-source" }, { id: "remove-source" }],
   });
+  expect(JSON.stringify(view?.body)).not.toContain("secondary");
 });
 
 test("delivery resolution keeps its stable values and has translated French choices", async () => {

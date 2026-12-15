@@ -1,79 +1,88 @@
 import { type CommandContext, commandRef, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { inboundCommands } from "./bindings";
+import { configureSource, inboundCommands, ownerConnection } from "./bindings";
 import { newSlackConnection } from "./connection";
-import { readBinding } from "./inbound-store";
+import { type Binding, readBinding } from "./inbound-store";
 import { canReceive } from "./session-target";
-import { readConnection, readDestination } from "./store";
+import { discoverSlack, parseChannel } from "./slack-setup";
+import { type Connection, readConnection, readDestination } from "./store";
 
 const supervisors = commandRef<Record<string, never>, { items: { id: string; enabled: boolean }[] }>({
   extensionId: "pstdio.agents",
   id: "list",
 });
-const providers = [
-  ["pstdio.harness-copilot", "copilot", "GitHub Copilot"],
-  ["pstdio.harness-pi", "pi", "Pi"],
-  ["pstdio.harness-codex", "codex", "Codex"],
-  ["pstdio.harness-claude-code", "claude-code", "Claude Code"],
-  ["pstdio.harness-open-code", "opencode", "OpenCode"],
-] as const;
-type Selection = { agentId: string } | { harnessId: string } | { sessionId: string } | { off: true };
-
 const choices = async (ctx: CommandContext) => {
-  const { value: connection, record } = await readConnection(ctx.storage);
-  const destination = await readDestination(ctx.storage, "default");
-  const channel = destination.value;
-  const binding = channel ? (await readBinding(ctx.storage, channel.channelId)).value : undefined;
+  const { value } = await readConnection(ctx.storage);
+  const options: { id: string; label: string }[] = [{ id: "new", label: "New session" }];
   const available = await ctx.extensions?.list();
-  const installed = new Set(
-    available?.extensions.filter((e) => e.enabled && e.status === "loaded").map((e) => e.extensionId),
-  );
-  const options: { id: string; label: string; selection: Selection }[] = [];
-  const add = (label: string, selection: Selection) => {
-    // The owner confirms one specific installation, channel, and target.
-    const id = Bun.CryptoHasher.hash(
-      "sha256",
-      JSON.stringify([
-        connection?.teamId,
-        connection?.inboundAppId,
-        connection?.workspaceId,
-        connection?.deviceId,
-        connection?.generation,
-        destination.record.revision,
-        binding?.generation,
-        selection,
-      ]),
-      "hex",
-    );
-    options.push({ id, label, selection });
-  };
-  if (installed.has("pstdio.agents")) {
+  if (available?.extensions.some((e) => e.extensionId === "pstdio.agents" && e.enabled && e.status === "loaded")) {
     const profiles = await ctx.commands.execute(supervisors, { params: {} }).catch(() => null);
     if (profiles?.ok)
-      for (const profile of profiles.value.items.filter((p) => p.enabled))
-        add(profile.id === "project-agent" ? "Supervisor" : `Supervisor · ${profile.id}`, { agentId: profile.id });
+      for (const profile of profiles.value.items.filter((p) => p.enabled)) {
+        options.push({
+          id: `supervisor/${profile.id}`,
+          label: profile.id === "project-agent" ? "Supervisor" : `Supervisor · ${profile.id}`,
+        });
+      }
   }
-  for (const [extension, id, name] of providers) {
-    if (installed.has(extension)) add(`New session · ${name}`, { harnessId: `${extension}.harness.${id}` });
-  }
-  const local = connection ?? (await newSlackConnection(ctx, "").catch(() => undefined));
+  const local = value ?? (await newSlackConnection(ctx, "").catch(() => undefined));
   if (local) {
     const sessions = await ctx.sessions
       .query({ workspaceId: local.workspaceId, limit: 100, orderBy: "lastActivity" })
       .catch(() => null);
     for (const session of sessions?.items.filter((s) => canReceive(s, local)) ?? [])
-      add(`Existing session · ${session.title || "Untitled"} (${session.id.slice(0, 8)})`, { sessionId: session.id });
+      options.push({
+        id: `session/${session.id}`,
+        label: `Existing session · ${session.title || "Untitled"} (${session.id.slice(0, 8)})`,
+      });
   }
-  add("Off", { off: true });
-  return { options, connection, channel, binding, revision: record.revision };
+  return options;
 };
-
 export const targetOptions = defineCommand({
   id: "target-options",
   title: l10n("settings.targets", "Message targets"),
   params: {},
-  async run(ctx) {
-    return (await choices(ctx)).options.map(({ id, label }) => ({ id, label }));
-  },
+  run: (ctx) => choices(ctx),
+});
+
+export const sourceInput = {
+  allow: params.text({
+    label: l10n("sources.allow", "Allowed users (optional)"),
+    description: l10n(
+      "sources.allowHelp",
+      "Paste Slack profile links or member IDs. Leave blank to allow everyone in this channel.",
+    ),
+  }),
+  respond: params.select({
+    label: l10n("settings.respond", "Respond to"),
+    required: true,
+    defaultValue: "mentions",
+    options: [
+      { value: "mentions", label: "Mentions only", localizedLabel: l10n("settings.mentions", "Mentions only") },
+      {
+        value: "threads",
+        label: "Mentions and follow-ups",
+        localizedLabel: l10n("settings.threads", "Mentions and follow-ups"),
+      },
+    ],
+  }),
+  target: params.select({
+    label: l10n("settings.target", "Target"),
+    required: true,
+    options: { command: targetOptions.ref, valueField: "id", labelField: "label" },
+    description: l10n(
+      "sources.targetHelp",
+      "A new session starts per thread. An existing session shares context across threads. Replies are visible to the channel.",
+    ),
+  }),
+  harness: params.harness({
+    label: l10n("sources.model", "Provider and model"),
+    metadata: { visibleWhen: { key: "target", equals: "new" } },
+  }),
+};
+export const channelInput = params.text({
+  required: true,
+  label: l10n("sources.channel", "Slack channel"),
+  description: l10n("sources.link", "Paste the channel link or ID. Invite the Slack app to this channel."),
 });
 
 const memberIds = (input: string) =>
@@ -86,67 +95,94 @@ const memberIds = (input: string) =>
     })
     .join(",");
 
-export const chooseTarget = defineCommand({
-  id: "choose-target",
-  title: l10n("settings.chooseTarget", "Choose target"),
+// Scope the dialog to a specific installation and source, without exposing internal revisions.
+export const sourceSnapshot = (connection?: Connection, binding?: Binding) =>
+  Bun.CryptoHasher.hash(
+    "sha256",
+    JSON.stringify([
+      connection?.teamId,
+      connection?.inboundAppId,
+      connection?.workspaceId,
+      connection?.deviceId,
+      connection?.generation,
+      binding?.channelId,
+      binding?.generation,
+    ]),
+    "hex",
+  );
+export const currentSource = (connection: Connection, binding?: Binding) =>
+  binding &&
+  binding.teamId === connection.teamId &&
+  binding.appId === connection.inboundAppId &&
+  binding.workspaceId === connection.workspaceId &&
+  (binding.enabled || binding.pendingRetirement?.enableAfterRetirement)
+    ? binding
+    : undefined;
+
+const checkSource = async (ctx: CommandContext, channel: string, snapshot: string, editing: boolean) => {
+  const { channelId, teamId } = parseChannel(channel.trim());
+  if (!channelId) throw new Error("Paste a Slack channel link or ID.");
+  const { record, value: connection } = await ownerConnection(ctx);
+  if (teamId && teamId !== connection.teamId) throw new Error("Select a channel in the connected Slack workspace.");
+  const { value: binding } = await readBinding(ctx.storage, channelId);
+  const current = currentSource(connection, binding);
+  if ((editing && !current) || snapshot !== sourceSnapshot(connection, editing ? current : undefined))
+    throw new Error("Slack or this source changed. Reopen Slack settings.");
+  if (!editing && current) throw new Error("This channel is already a source. Edit it instead.");
+  return {
+    connection,
+    channelId,
+    current,
+    common: { channelId, generation: binding?.generation, connectionRevision: record.revision },
+  };
+};
+const snapshot = params.text({ required: true });
+export const saveSource = defineCommand({
+  id: "save-source",
+  title: l10n("sources.save", "Save source"),
   requiresOwnerConfirmation: true,
-  params: {
-    target: params.select({
-      label: l10n("settings.target", "Target"),
-      required: true,
-      description: l10n(
-        "settings.targetHint",
-        "New sessions start per thread. An existing session shares its context across threads. Replies are visible to everyone in the channel.",
-      ),
-      options: { command: targetOptions.ref, valueField: "id", labelField: "label" },
-    }),
-    respond: params.select({
-      label: l10n("settings.respond", "Respond to"),
-      description: l10n("settings.respondHint", "Defaults to mentions only. Leave blank to keep your current setting."),
-      options: [
-        { value: "mentions", label: "Mentions only", localizedLabel: l10n("settings.mentions", "Mentions only") },
-        {
-          value: "threads",
-          label: "Mentions and follow-ups",
-          localizedLabel: l10n("settings.threads", "Mentions and follow-ups"),
-        },
-      ],
-    }),
-    allow: params.text({
-      label: l10n("settings.allow", "Allow"),
-      description: l10n(
-        "settings.allowHint",
-        "For only you, paste your Slack profile link or member ID. Separate people with commas. Leave blank to keep current access.",
-      ),
-    }),
-  },
-  async run(ctx, { target, respond, allow }) {
-    const { options, connection, channel, binding, revision } = await choices(ctx);
-    const selection = options.find((o) => o.id === target)?.selection;
-    if (!selection) throw new Error("Slack or the selected target changed. Choose a target again.");
-    if (!connection || !channel || connection.teamId !== channel.teamId)
-      throw new Error("Connect Slack and save a channel first.");
-    const common = { channelId: channel.channelId, generation: binding?.generation, connectionRevision: revision };
-    if ("off" in selection) {
-      if (binding) await inboundCommands.disableBinding.run(ctx, common);
-      return;
+  params: { snapshot, editing: params.boolean(), channel: channelInput, ...sourceInput },
+  async run(ctx, { channel, snapshot, editing, target, harness, respond, allow }) {
+    const { connection, current, common, channelId } = await checkSource(ctx, channel, snapshot, !!editing);
+    if (!connection.inboundAppId) throw new Error("Connect Slack with an app token to receive messages.");
+    if (!(await choices(ctx)).some((option) => option.id === target))
+      throw new Error("The selected target is no longer available.");
+    if (target === "new" && !harness?.harnessId) throw new Error("Choose a provider and model for new sessions.");
+    const senderIds = allow?.trim() ? memberIds(allow) : "";
+    if (allow?.trim() && !senderIds.replaceAll(",", ""))
+      throw new Error("Enter Slack member IDs or leave the field blank.");
+    const destination = (await readDestination(ctx.storage, "default")).value;
+    let channelName = current?.channelName;
+    if (destination?.channelId === channelId && destination.teamId === connection.teamId)
+      channelName ??= destination.channelName;
+    if (!editing && !(destination?.teamId === connection.teamId && destination.channelId === channelId)) {
+      const details = await discoverSlack(ctx, channelId);
+      if (details.teamId !== connection.teamId || details.appId !== connection.inboundAppId)
+        throw new Error("The Slack workspace or app changed. Reconnect Slack.");
+      channelName = details.channelName;
     }
-    if (!connection.inboundAppId) throw new Error("Reconnect Slack with an app token to receive messages.");
-    const current =
-      binding?.enabled &&
-      binding.teamId === connection.teamId &&
-      binding.appId === connection.inboundAppId &&
-      binding.workspaceId === connection.workspaceId
-        ? binding
-        : undefined;
-    const senderIds = allow?.trim() ? memberIds(allow) : current?.senderIds.join(",");
-    if (!senderIds) throw new Error("Paste your Slack profile link or member ID to allow messages.");
-    await inboundCommands.configureBinding.run(ctx, {
-      ...common,
-      ...selection,
-      senderIds,
-      mentionsOnly: respond ? respond === "mentions" : !current || Boolean(current.mentionsOnly),
-      replyMode: current?.replyMode,
-    });
+    await configureSource(
+      ctx,
+      {
+        ...common,
+        senderIds,
+        mentionsOnly: respond === "mentions",
+        replyMode: current?.replyMode,
+        ...(target === "new" ? { harnessId: harness?.harnessId, model: harness?.model } : {}),
+        ...(target.startsWith("supervisor/") ? { agentId: target.slice("supervisor/".length) } : {}),
+        ...(target.startsWith("session/") ? { sessionId: target.slice("session/".length) } : {}),
+      },
+      { channelName, allowEveryone: !allow?.trim(), options: target === "new" ? harness?.params : undefined },
+    );
+  },
+});
+export const removeSource = defineCommand({
+  id: "remove-source",
+  title: l10n("sources.remove", "Remove source"),
+  requiresOwnerConfirmation: true,
+  params: { channel: channelInput, snapshot },
+  async run(ctx, { channel, snapshot }) {
+    const { common } = await checkSource(ctx, channel, snapshot, true);
+    await inboundCommands.disableBinding.run(ctx, common);
   },
 });
