@@ -12,7 +12,7 @@ Each action has one default shortcut. The Keyboard shortcuts reference groups as
 | --- | --- | --- | --- |
 | Notes | G N notes | N note; F folder | R rename; M move selected note |
 | Planner | G K tickets/Kanban; G T timeline | T ticket | S status; R refine; I implement; B split into children |
-| Artifacts | G A artifacts | A artifact | P publish; V revisions; R rename selected artifact |
+| Pages | G A Pages | A artifact | P publish; V revisions; R rename selected artifact |
 | Reports | — | R report | O read; S save, using normal command forms |
 | Font Editor | G F editor | G glyph | R rename; C move codepoint; B build; V validate, while the editor is visible |
 | Shape Art | G S studio | P piece | R render; P read, while the studio is visible |
@@ -22,7 +22,7 @@ Each action has one default shortcut. The Keyboard shortcuts reference groups as
 
 Creation uses the first letter of the resource-kind ID. Shared letters split into numbered choices automatically: C A offers artifact and animation actions when both tools are enabled. Navigation conflicts use the same numbered chooser: G K offers Tickets and Kiln, and G R offers Scribble and Social Radar. Each chooser shows the full action label.
 
-Creation runs the same UI flow as the rest of the application. Notes open immediately. Tickets use the board's rich creation dialog, including properties and attachments. Artifacts open the library's existing creation choices.
+Creation runs the same UI flow as the rest of the application. Notes open immediately. Tickets use the board's rich creation dialog, including properties and attachments. Creating an artifact in Pages opens the library's existing creation choices.
 
 The host derives setup actions from public metadata:
 
@@ -45,7 +45,7 @@ Ctrl+Tab and Ctrl+Shift+Tab circulate through globally numbered tabs. Plain 1–
 
 ## Embedded editors and previews
 
-Managed webviews negotiate entry chords with the host. Artifacts installs the public keyboard relay in both sandbox documents. Nested content can request keyboard-mode entry, a numbered tab, or a panel control; it cannot forward arbitrary extension commands. The host takes the plain keys after entry and restores the selected editor's focus and caret on exit. Local dialogs and text composition retain their input.
+Managed webviews negotiate entry chords with the host. Pages installs the public keyboard relay in both sandbox documents. Nested content can request keyboard-mode entry, a numbered tab, or a panel control; it cannot forward arbitrary extension commands. The host takes the plain keys after entry and restores the selected editor's focus and caret on exit. Local dialogs and text composition retain their input.
 
 ## Release dependency
 

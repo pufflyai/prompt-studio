@@ -1,26 +1,26 @@
-# Artifacts
+# Pages
 
-Artifacts lets agents publish self-contained HTML pages, such as reports, charts, or small tools, and lets you browse every saved version in Prompt Studio.
+The Pages extension lets agents publish self-contained HTML pages, such as reports, charts, or small tools, and lets you browse every saved version in Prompt Studio.
 
 Keep draft HTML, prototype sources, and screenshots under `.pstdio/extension-storage/pstdio.artifacts/drafts/<name>/`. Published snapshots use this extension's storage too. See [extension file storage](../../documentation/guides/extensions/0008-extension-storage.md).
 
-Install Artifacts once for your user, then turn it on in each project that should use it. Installing from a project turns it on there. Each project has its own library. Published versions are snapshots; publishing again adds a version instead of changing an old one.
+Install Pages once for your user, then turn it on in each project that should use it. Installing from a project turns it on there. Each project has its own library. Published versions are snapshots; publishing again adds a version instead of changing an old one.
 
 ## Install
 
-Artifacts is an optional extension in the extension catalog. Its install name is `artifacts`; installing it does not make published pages public. Open **Extensions**, find **Artifacts** under **Available**, and select **Install**. You can also run:
+Pages is an optional extension in the extension catalog. Its extension ID is `pstdio.artifacts`; installing it does not make published pages public. Open **Extensions**, find **Pages** under **Available**, and select **Install**. You can also run:
 
 ```sh
-pst extensions add pstdio-artifacts
+pst extensions add pstdio.artifacts
 ```
 
 ## Create a page
 
-Open **Artifacts** and click the **Project brief** or **System diagram** button under **Make something new**. Each example starts and opens an agent session using your project’s configured agent. The agent uses the project’s available context and the `publish-artifact` skill to publish the result here. You can also ask any session to create and publish another kind of interactive page.
+Open **Pages** and click the **Project brief** or **System diagram** button under **Make something new**. Each example starts and opens an agent session using your project’s configured agent. The agent uses the project’s available context and the `publish-artifact` skill to publish the result here. You can also ask any session to create and publish another kind of interactive page.
 
 ## Publish a page
 
-Agents publish pages with the `pst pstdio.artifacts` commands. Artifacts gives agents a `publish-artifact` skill that explains the steps, so you can simply ask an agent to publish a page.
+Agents publish pages with the `pst pstdio.artifacts` commands. Pages gives agents a `publish-artifact` skill that explains the steps, so you can simply ask an agent to publish a page.
 
 ```sh
 pst pstdio.artifacts publish --file_path ./dist/index.html --favicon '📦' --label 'First draft' --json
@@ -47,7 +47,7 @@ The preview blocks navigation to other pages, including Prompt Studio pages and 
 
 ## Browse artifacts
 
-Open **Artifacts** in the project navigation. The library shows a grid of page previews with their names and edit dates. Select a card to open the artifact. Cards also work with the keyboard.
+Open **Pages** in the project navigation. The library shows a grid of page previews with their names and edit dates. Select a card to open the artifact. Cards also work with the keyboard.
 
 Artifacts are also searchable resources. Search by their current name to open them from global search or choose them in a resource picker. Each artifact appears once and disappears from search when deleted.
 
@@ -58,7 +58,7 @@ The library and each artifact open as pages, like Tickets. Opening another artif
 Choose a saved revision from the **Versions** dropdown on the right of the panel header. The menu has a maximum height and scrolls through the history. Each version shows its creation date and time. New versions appear without resetting the current preview, and your selected version is remembered when you reopen the reader. Use the action menu beside the breadcrumb to:
 
 - Rename the artifact. The new name applies to all versions and later updates. The saved HTML does not change.
-- Delete the artifact. After you confirm, Artifacts removes all its versions and their saved copies. Your original source files stay.
+- Delete the artifact. After you confirm, Pages removes all its versions and their saved copies. Your original source files stay.
 
 ## Export an artifact
 
@@ -100,7 +100,7 @@ The root element's `data-theme` attribute is `light` or `dark`, and `prefers-col
 
 ## Limits
 
-- Artifacts accepts `.html` and `.htm` files in UTF-8, up to 16 MiB. Put scripts, styles, and images inside the HTML file. Artifacts does not run a build step, a server, a Markdown renderer, or React source code.
+- Pages accepts `.html` and `.htm` files in UTF-8, up to 16 MiB. Put scripts, styles, and images inside the HTML file. Pages does not run a build step, a server, a Markdown renderer, or React source code.
 - The title comes from the page's first `<title>`, or from the file name when there is none. The emoji and the version label are optional.
 - A published page runs in a locked-down frame. Its scripts run, but it cannot reach Prompt Studio, read the dashboard, make network requests, submit forms, or open other pages. Links and redirects to other sites are blocked.
 - Commands that update or read an artifact accept only the URL that `publish` returned, not a full browser address.

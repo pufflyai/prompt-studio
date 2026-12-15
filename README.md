@@ -79,7 +79,7 @@ Prompt Studio keeps extension-owned project files in `.pstdio/extension-storage/
 
 ## Build an extension
 
-Every tool in Prompt Studio is an extension, including the ones we ship: Notes, Planner, Artifacts, Reports, and the agent harnesses. Our extensions use the same public API as yours.
+Every tool in Prompt Studio is an extension, including the ones we ship: Notes, Planner, Pages, Reports, and the agent harnesses. Our extensions use the same public API as yours.
 
 Start with the [extension guide](https://prompt.studio/docs/guides/extensions/authoring/), or ask your agent to build one for you.
 

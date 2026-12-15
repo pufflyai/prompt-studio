@@ -57,7 +57,7 @@ export const previewExtensions = [
   {
     installName: "artifacts",
     extensionId: "pstdio.artifacts",
-    displayName: "Artifacts",
+    displayName: "Pages",
     icon: "AppWindow",
   },
   { installName: "notes", extensionId: "pstdio.notes", displayName: "Notes", icon: "NotebookPen" },
