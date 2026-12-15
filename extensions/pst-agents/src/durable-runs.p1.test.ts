@@ -457,14 +457,7 @@ test("Activity consults saved history when the conversation snapshot predates th
   expect(items[0]?.answer?.text).toBe("All done");
 });
 
-test.each([
-  "short",
-  "multibyte",
-  "quiet",
-  "legacy",
-  "paused",
-  "already paused",
-])("Activity and delivery respect the model's %s choice", async (choice) => {
+const checkDelivery = async (choice: string) => {
   const messages = {
     "already paused": "Needs approval.",
     paused: "Needs approval.",
@@ -641,4 +634,11 @@ test.each([
       ? [expect.objectContaining({ message: channel, routineId: routine.id, routineRevision: routine.revision })]
       : [],
   );
-});
+};
+
+// The short case waits 1.65 s for each of two conversation reads before checking delivery.
+test("Activity and delivery respect the model's short choice", () => checkDelivery("short"), 15_000);
+test.each(["multibyte", "quiet", "legacy", "paused", "already paused"])(
+  "Activity and delivery respect the model's %s choice",
+  checkDelivery,
+);
