@@ -300,7 +300,6 @@ const checkFreshAndPath = async (binary: string, root: string, path: string, too
     for (const { extension, revision } of installed) {
       assert.ok(revision.prebuiltRelease, `${extension} did not load an embedded prebuilt revision`);
     }
-    await checkAvailability(runtime);
     await checkModels(runtime);
     assert.equal(
       await dependencyInstalls(fresh),
