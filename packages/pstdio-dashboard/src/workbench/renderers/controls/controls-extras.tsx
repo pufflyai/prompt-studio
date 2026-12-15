@@ -4,6 +4,17 @@ import { workbenchText } from "../../model/shared/localization";
 import { ViewToolbarActions } from "../view-toolbar-actions";
 import type { WorkbenchControlsViewProps } from "./controls-view";
 
+export const credentialPlacement = ({
+  params,
+  groups,
+}: {
+  params?: unknown[];
+  groups?: { id: string; collapsible?: boolean }[];
+}) => {
+  if (!params?.length && groups?.length === 1 && groups[0]?.collapsible) return `group/${groups[0].id}`;
+  return params?.length || groups?.length ? "footer" : "standalone";
+};
+
 export const controlsExtras = (
   props: WorkbenchControlsViewProps,
   credentials: ReactNode,

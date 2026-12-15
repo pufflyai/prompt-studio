@@ -28,7 +28,7 @@ import { collectionReadIdentity, useCollectionOperations } from "../use-collecti
 import { usePageParams } from "../use-page-params";
 import { useRendererRead } from "../use-renderer-read";
 import { mergeControlDraft } from "./control-draft";
-import { controlsExtras } from "./controls-extras";
+import { controlsExtras, credentialPlacement } from "./controls-extras";
 import { ControlsFooter } from "./controls-footer";
 import { HarnessControl } from "./harness-control";
 import { SettingsControlsReset } from "./settings-controls-reset";
@@ -156,16 +156,24 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       contribution.id,
       query.queryScope?.projectId,
     );
-    setState((previous) => ({
-      ...previous,
-      params: result.params ?? [],
-      groups: result.groups ?? [],
-      values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
-      readOnly: Boolean(result.readOnly),
-      loading: false,
-    }));
+    setState((previous) => {
+      const readOnly = Boolean(result.readOnly);
+      // Changing parents would discard the host's uncontrolled password inputs.
+      // Keep the draft and its form revision together until save or reset.
+      if (credentials.dirty && credentialPlacement(previous) !== credentialPlacement(result))
+        return { ...previous, readOnly };
+      return {
+        ...previous,
+        params: result.params ?? [],
+        groups: result.groups ?? [],
+        values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
+        readOnly,
+        loading: false,
+      };
+    });
   }, [
     accepted,
+    credentials.dirty,
     editingSettings,
     contribution.defaultValues,
     contribution.id,
@@ -257,20 +265,12 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
         }
       : undefined,
   );
+  const closeError = () => setState((previous) => ({ ...previous, error: undefined }));
   const actionError = state.error ? (
-    <AlertMessage
-      compact
-      status="error"
-      title={state.error}
-      onClose={() => setState((previous) => ({ ...previous, error: undefined }))}
-    />
+    <AlertMessage compact status="error" title={state.error} onClose={closeError} />
   ) : null;
-  const extras = controlsExtras(
-    props,
-    credentials.fields,
-    Boolean(settingsPage),
-    dirty || pending || state.readOnly || state.loading,
-  );
+  const actionsDisabled = dirty || pending || state.readOnly || state.loading;
+  const extras = controlsExtras(props, credentials.fields, Boolean(settingsPage), actionsDisabled);
   const content = (
     <ControlsContent
       extras={extras}
@@ -327,7 +327,7 @@ const ControlsContent = (props: ControlsContentProps) => {
   const { state, contribution, readOnly, onChange, renderParamField } = props;
   const settingsPage = useContext(SettingsPageContext);
   if (state.loading) return <SettingsContentSkeleton />;
-  const grouped = !state.params.length && state.groups.length === 1 && state.groups[0]?.collapsible;
+  const grouped = credentialPlacement(state).startsWith("group/");
   if (state.params.length || state.groups.length)
     return (
       <>

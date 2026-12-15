@@ -259,6 +259,7 @@ test("settings save and reset credential-only edits outside extension values", a
   let readOnly = false;
   let rejectApply = true;
   let labels: Record<string, string> = { GH_TOKEN: "Token" };
+  let grouped = true;
   const CredentialFields = (_props: SettingsCredentialFieldsProps) => null;
   registry.registerControlsRenderer({
     id: "settings",
@@ -270,7 +271,7 @@ test("settings save and reset credential-only edits outside extension values", a
         {
           id: "slack",
           title: "Slack",
-          collapsible: true,
+          collapsible: grouped,
           params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
         },
       ],
@@ -313,6 +314,10 @@ test("settings save and reset credential-only edits outside extension values", a
   expect(actions().dirty).toBe(true);
   await toggle();
   expect(fields()).toBe(original);
+  grouped = false;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(fields()).toBe(original);
+  expect(actions().dirty).toBe(true);
   expect(original.props).toMatchObject({ projectId: "project", extensionId: "example" });
   await enter();
   expect(actions().dirty).toBe(true);
