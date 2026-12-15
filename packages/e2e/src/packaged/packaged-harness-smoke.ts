@@ -271,8 +271,6 @@ supports_websockets = false
         // A real workspace provision starts the upgraded harness workers before our first CLI request.
         // Workers are shared by source revision across projects on the same desktop runtime.
         await createProject(runtime, join(home, "project-to-provision"));
-        const availability = await readAvailability(runtime, upgradeHarnesses, projectId);
-        await Bun.write(signalReport, JSON.stringify({ upgrades: signals, availability }));
         await checkModels(runtime, upgradeHarnesses, projectId);
         const conversations = await Promise.allSettled(
           upgradeHarnesses.map((harness) => checkConversation(runtime, projectId, harness, fixture)),
