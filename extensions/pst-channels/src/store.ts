@@ -157,8 +157,13 @@ export const registerSourceAudience = async (
   });
   if (saved.records.length) return;
   const first = await readDestination(storage, "default");
-  const alias = first.value ? `slack-${channelId.toLowerCase()}` : "default";
-  const previous = alias === "default" ? first : await readDestination(storage, alias);
+  let alias = first.value ? `slack-${channelId.toLowerCase()}` : "default";
+  let previous = alias === "default" ? first : await readDestination(storage, alias);
+  // A user may have reassigned the original alias. Leave its audience and grants alone.
+  if (previous.value) {
+    alias = `slack-${Bun.CryptoHasher.hash("sha256", storage.ids.create(), "hex").slice(0, 20)}`;
+    previous = await readDestination(storage, alias);
+  }
   if (
     previous.value ||
     !(await writeDestination(storage, previous.record, {
