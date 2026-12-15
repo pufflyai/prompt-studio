@@ -1,5 +1,3 @@
-import { canonicalExtensionId } from "./extension-identity.ts";
-
 // Private host contracts. These are not re-exported through the public SDK.
 export * from "./extension-identity.ts";
 export { createExtensionUpgradePool } from "./extension-upgrade-pool.ts";
@@ -20,18 +18,6 @@ export const extensionUpgradeNeedsReviewCode = "extension_upgrade_needs_review";
 export const extensionReloadRequiredCode = "extension_reload_required";
 export type ExtensionReloadTarget = { extensionId: string; instanceId?: string };
 
-export const selectExtensionUpgradeCandidates = <
-  T extends { extensionId: string; canUpgrade: boolean; hasPublishedAlternative?: boolean },
->(
-  extensions: T[],
-) => {
-  const localProviders = new Set(
-    extensions
-      .filter((extension) => extension.hasPublishedAlternative)
-      .map(({ extensionId }) => canonicalExtensionId(extensionId)),
-  );
-  return extensions.filter(
-    ({ extensionId, canUpgrade, hasPublishedAlternative }) =>
-      hasPublishedAlternative || (canUpgrade && !localProviders.has(canonicalExtensionId(extensionId))),
-  );
-};
+// A published alternative requires a separate decision to switch sources.
+export const selectExtensionUpgradeCandidates = <T extends { canUpgrade: boolean }>(extensions: T[]) =>
+  extensions.filter(({ canUpgrade }) => canUpgrade);

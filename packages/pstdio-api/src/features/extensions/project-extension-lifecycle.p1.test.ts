@@ -42,7 +42,11 @@ const createDeps = (input: { skills?: unknown[] } = {}) => {
   const provisionProjectWorkspaces = mock(async () => {});
   return {
     deps: {
-      accountService: { projectSyncStatus: mock(async (_id: string) => ({ state: "local" })) },
+      projectService: { get: async (id: string) => ({ id }) },
+      accountService: {
+        readManagedProjectPolicy: async () => null,
+        projectSyncStatus: mock(async (_id: string) => ({ state: "local" })),
+      },
       eventBus: { emit: mock(() => {}) },
       extensionAutomationPreferencesService: { list: mock(async () => []), set: mock(async (row: unknown) => row) },
       extensionConnectionService: { removeExtension: mock(async () => {}) },

@@ -66,6 +66,31 @@ export interface ExtensionDetailProps {
   onUninstall: () => void;
 }
 
+const InstalledSource = ({ extension }: { extension: ProjectExtensionInstance }) => {
+  const { t } = useTranslation("projects");
+  return (
+    <Stack gap="3xs">
+      {extension.gitSource && (
+        <Text textStyle="label/XS" fontFamily="mono" overflowWrap="anywhere">
+          GitHub · {extension.gitSource.url} · {extension.gitSource.path} · {extension.gitSource.commit}
+        </Text>
+      )}
+      <Text textStyle="label/XS" color="fg.subtle">
+        {t("projectSettings.extensionsPanel.detail.sourcePath")}
+      </Text>
+      <Text
+        textStyle="label/XS"
+        fontFamily="mono"
+        color="fg.muted"
+        wordBreak="break-all"
+        data-testid="extension-detail-source-path"
+      >
+        {extension.sourcePath}
+      </Text>
+    </Stack>
+  );
+};
+
 export const ExtensionDetail = (props: ExtensionDetailProps) => {
   const {
     extension,
@@ -197,20 +222,7 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                 </Text>
               )}
 
-              <Stack gap="3xs">
-                <Text textStyle="label/XS" color="fg.subtle">
-                  {t("projectSettings.extensionsPanel.detail.sourcePath")}
-                </Text>
-                <Text
-                  textStyle="label/XS"
-                  fontFamily="mono"
-                  color="fg.muted"
-                  wordBreak="break-all"
-                  data-testid="extension-detail-source-path"
-                >
-                  {extension.sourcePath}
-                </Text>
-              </Stack>
+              <InstalledSource extension={extension} />
 
               {failed && (
                 <ExtensionDetailHealth extension={extension} upgrading={changingSource} onUpgrade={onUpgrade} />

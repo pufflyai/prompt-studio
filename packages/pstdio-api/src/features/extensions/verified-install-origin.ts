@@ -1,6 +1,10 @@
 import { resolve } from "node:path";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
+import { resolvePstdioHome } from "pstdio-paths";
+import { bundledStarter } from "./extension-bootstrap";
+import { runExtensionPreparation } from "./extension-preparation";
+import { readBaseline } from "./extension-upgrade-baseline";
 
 /** Provenance is identical for every namespace; an asserted manifest publisher grants nothing. */
 export const verifiedInstallOrigin = (
@@ -11,4 +15,28 @@ export const verifiedInstallOrigin = (
   const registry = parseRegistrySourceRef(source.ref);
   if (source.kind === "named" && registry && canonicalExtensionId(registry.id) === canonicalExtensionId(extensionId))
     return { sourcePath: resolve(targetPath), ref: source.ref! };
+};
+
+export const matchesInstalledRelease = async (
+  source: { source_kind: string; source_path: string; source_ref: string | null },
+  extensionId: string,
+  registry?: string,
+  allowSeed = false,
+) => {
+  const ref = source.source_ref;
+  if (!ref || source.source_kind !== "registry") return false;
+  const recorded = parseRegistrySourceRef(ref);
+  if (!recorded || canonicalExtensionId(recorded.id) !== extensionId) return false;
+  if (recorded.registry !== registry) {
+    const seed = allowSeed && bundledStarter(extensionId);
+    if (!seed || recorded.registry !== seed.url || recorded.version !== seed.release.version) return false;
+  }
+  const baseline = readBaseline(resolvePstdioHome(), ref);
+  return (
+    !!baseline &&
+    baseline ===
+      (await runExtensionPreparation<string>("install.fingerprint", { path: source.source_path }).catch(
+        () => undefined,
+      ))
+  );
 };

@@ -1,9 +1,11 @@
 import { basename, dirname, join, resolve } from "node:path";
 import type { ProjectExtensionInstance } from "pstdio-api-contracts";
+import { gitSourceSchema } from "pstdio-api-contracts";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { getExtensionApiVersionError, readExtensionIcon } from "pstdio-extensions";
 import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
+import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { parseLinkedFolderRef } from "./linked-folder-source";
 import { currentPackDetails } from "./retired-extensions";
 
@@ -112,6 +114,7 @@ export const toProjectExtensionInstance = (
     description: optionalString(manifest.description),
     icon: instanceIcon(installedSource, manifest.icon),
     sourcePath: installedSource.source_path,
+    gitSource: gitSourceSchema.safeParse(parseExtensionSourceRef(installedSource.source_ref ?? null)).data,
     scope: sourceScope(installedSource.source_path),
     author: extensionSourceAuthor(installedSource.extension_id, installedSource.source_kind),
     ownership: installedSource.source_kind === "local_path" ? "mine" : "unknown",

@@ -279,6 +279,7 @@ export const createInstalledSourceRegistrar =
     try {
       if (existing && (input.installation || !hasUnchangedInstalledSourceRegistration(existing, values)))
         await deps.authorizeChange?.(existing.id);
+      await input.verifyBeforeActivation?.();
       if (input.installation) await activatePreparedInstall(input.installation);
       const { installedSource, created, superseded } = await registerRow(deps, input, existing, values, discovered);
       if (!installedSource) throw new Error(`Installed extension not found: ${input.installName}`);

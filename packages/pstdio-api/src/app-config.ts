@@ -1,5 +1,6 @@
 import { expandHomePath, isPackagedRuntime, resolvePstdioDbPath, resolvePstdioStoragePath } from "pstdio-paths";
 
+export const DEFAULT_REGISTRY_REF = "psx:https://base.prompt.studio/psx";
 const DEFAULT_EVENT_BUFFER_SIZE = 1000;
 const DEFAULT_AUTOMATION_RUNS_PER_MINUTE = 60;
 
@@ -59,7 +60,7 @@ const resolveRelease = (input: ResolveAppConfigInput): ExtensionRelease | null =
   if (root && ref) return { source: "workspace", ref, root };
   if (ref?.startsWith("psx:")) return { source: "registry", ref };
   if (ref) return { source: "git", ref };
-  return { source: "registry", ref: "psx:https://base.prompt.studio/psx" };
+  return { source: "registry", ref: DEFAULT_REGISTRY_REF };
 };
 
 export const resolveAppConfig = (input: ResolveAppConfigInput): AppConfig => {

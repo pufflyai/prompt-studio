@@ -28,18 +28,23 @@ const withPublishedStatus = (installed: ProjectExtensionInstance, published?: Pr
   };
 };
 
+export const projectMarketplace = (marketplace: Inventory["marketplace"], installed: ProjectExtensionInstance[]) => {
+  const names = new Set(installed.map((entry) => entry.installName));
+  const ids = new Set(installed.map((entry) => entry.extensionId));
+  return marketplace.map((entry) => ({
+    ...entry,
+    installed: entry.extensionId ? ids.has(entry.extensionId) : names.has(entry.installName),
+  }));
+};
+
 /** The installed read owns current project state even when discovery finishes later. */
 export const mergeExtensionInventory = (installed: Inventory | undefined, complete: Inventory | undefined) => {
   if (!installed || !complete) return installed ?? complete;
   const publication = new Map(complete.extensions.map((entry) => [entry.id, entry]));
-  const names = new Set(installed.extensions.map((entry) => entry.installName));
-  const ids = new Set(installed.extensions.map((entry) => entry.extensionId));
   return {
     ...installed,
     extensions: installed.extensions.map((entry) => withPublishedStatus(entry, publication.get(entry.id))),
-    marketplace: complete.marketplace.map((entry) => ({
-      ...entry,
-      installed: names.has(entry.installName) || Boolean(entry.extensionId && ids.has(entry.extensionId)),
-    })),
+    marketplace: projectMarketplace(complete.marketplace, installed.extensions),
+    marketplaceError: complete.marketplaceError,
   };
 };

@@ -261,20 +261,7 @@ try {
   const updatedProject = retirement
     ? await createInstalledProject(active.page, join(home, "Windows updated project"))
     : project;
-  if (retirement) {
-    // Sessions moved from core into a separately installed tool; a replacement project installs it explicitly.
-    await active.page.evaluate(async (projectId) => {
-      const response = await fetch(`/v1/projects/${projectId}/extensions/install`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${localStorage.getItem("pstdio.browserSession")}`,
-        },
-        body: JSON.stringify({ source: { kind: "catalog", name: "pstdio-session-browser" }, force: true }),
-      });
-      if (!response.ok) throw new Error(`Sessions installation failed: ${response.status} ${await response.text()}`);
-    }, updatedProject.id);
-  } else {
+  if (!retirement) {
     // A breaking extension API step leaves the tools installed by the baseline without
     // contributions until they are upgraded. Upgrade every enabled tool through the per-tool
     // endpoint that Extensions > Upgrade all uses (the UI also upgrades disabled tools, which

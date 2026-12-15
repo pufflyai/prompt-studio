@@ -16,6 +16,13 @@ export class ExtensionRegistryError extends Error {
   }
 }
 
+export class ExtensionRegistryUnavailableError extends ExtensionRegistryError {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "ExtensionRegistryUnavailableError";
+  }
+}
+
 const identity = z.string().regex(/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/);
 export const registryVersionSchema = z
   .string()
@@ -64,12 +71,13 @@ export const chooseCompatibleRelease = (releases: RegistryRelease[], hostApi: st
 
 export const createRegistryClient = (registry: string, requestTimeoutMs = 10_000) => {
   const base = registry.replace(/\/$/, "");
-  const url = new URL(base);
+  const url = URL.parse(base);
   if (
-    url.protocol !== "https:" &&
-    !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
+    !url ||
+    (url.protocol !== "https:" &&
+      !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
   ) {
-    throw new Error("PSX requires HTTPS (loopback HTTP is allowed for isolated tests)");
+    throw new ExtensionRegistryError("PSX requires HTTPS (loopback HTTP is allowed for isolated tests)");
   }
   const request = async (path: string, signal?: AbortSignal) => {
     signal?.throwIfAborted();
@@ -80,10 +88,15 @@ export const createRegistryClient = (registry: string, requestTimeoutMs = 10_000
     try {
       response = await fetch(`${base}${path}`, { signal: signal ? AbortSignal.any([signal, deadline]) : deadline });
     } catch (error) {
-      throw new ExtensionRegistryError("Extension registry is unreachable. Try again when the connection returns.", {
-        cause: error,
-      });
+      throw new ExtensionRegistryUnavailableError(
+        "Extension registry is unreachable. Try again when the connection returns.",
+        {
+          cause: error,
+        },
+      );
     }
+    if (response.status >= 500 || response.status === 408 || response.status === 429)
+      throw new ExtensionRegistryUnavailableError(`PSX is unavailable (${response.status}). Try again later.`);
     if (!response.ok) throw new ExtensionRegistryError(`Extension registry request failed (${response.status})`);
     return response;
   };

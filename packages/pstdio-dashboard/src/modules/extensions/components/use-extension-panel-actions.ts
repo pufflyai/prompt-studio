@@ -1,15 +1,17 @@
 import type { MarketplaceExtension, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { PstdioApiError } from "@pstdio/sdk/client";
+import { installTargetSchema } from "pstdio-api-contracts";
 import { createExtensionUpgradePool, extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
 import { useTranslation } from "react-i18next";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import type { DirectReview } from "@/shared/extensions/direct-install";
 import {
-  useAddLocalExtensionFolder,
-  useInstallHostFolder,
+  useDirectInstall,
   useInstallMarketplaceExtension,
   useSetProjectExtensionEnabled,
   useUpgradeProjectExtension,
 } from "@/shared/extensions/use-project-extensions";
+import { classifyApiWrite } from "@/workbench/public/index";
 import { confirmedExtensionEdits, marketplaceActionKey } from "./extension-actions";
 import { useExtensionActions } from "./use-extension-actions";
 
@@ -20,16 +22,12 @@ const extensionSource = (id: string, label: string) => ({
   label,
 });
 
-const alreadyInstalled = (error: unknown) =>
-  error instanceof PstdioApiError && error.code === "extension_already_installed";
-
 export const useExtensionPanelActions = (projectId: string | undefined, capacity?: number) => {
   const { t } = useTranslation("projects");
   const feedback = useExtensionActions(projectId);
   const upgrade = useUpgradeProjectExtension(projectId);
   const install = useInstallMarketplaceExtension(projectId);
-  const addFolder = useAddLocalExtensionFolder(projectId);
-  const hostFolder = useInstallHostFolder(projectId);
+  const direct = useDirectInstall(projectId);
   const toggle = useSetProjectExtensionEnabled(projectId);
   const handleUpgrade = (extension: ProjectExtensionInstance, pool?: ReturnType<typeof createExtensionUpgradePool>) =>
     feedback.run(
@@ -87,92 +85,74 @@ export const useExtensionPanelActions = (projectId: string | undefined, capacity
         source: extensionSource(`installed:${extension.id}`, extension.displayName),
       },
     );
-  const handleInstall = async (extension: MarketplaceExtension<true>, force = false) => {
+  const handleInstall = async (extension: MarketplaceExtension<true>, approval?: string) => {
+    const id = extension.extensionId ?? extension.installName;
     await feedback.run(
       marketplaceActionKey(extension.installName),
       {
         running: t("projectSettings.extensionsPanel.feedback.installingButton"),
         failed: t("projectSettings.extensionsPanel.marketplace.installFailed"),
       },
-      async () => {
-        try {
-          return await install.mutateAsync({ installName: extension.installName, force });
-        } catch (error) {
-          if (alreadyInstalled(error) && !force) {
-            feedback.setReplacement({ name: extension.displayName, retry: () => handleInstall(extension, true) });
-          }
-          throw error;
-        }
+      () => {
+        const expectedTarget = approval;
+        approval = undefined;
+        return install.mutateAsync({ id, expectedTarget });
       },
       {
         installedId: (result) => result.extension.id,
-        handled: (error) => alreadyInstalled(error) && !force,
+        handled: (error) => {
+          if (!(error instanceof PstdioApiError) || error.code !== "extension_target_changed") return false;
+          const target = installTargetSchema.safeParse(error.details).data;
+          const token = target?.existing?.expectedTarget;
+          if (!token || target?.id !== id) return false;
+          feedback.setReplacement({
+            name: extension.displayName,
+            target: { ...target, displayName: extension.displayName },
+            retry: () => handleInstall(extension, token),
+          });
+          return true;
+        },
         draft: { extension: extension.displayName, installName: extension.installName },
         source: extensionSource(marketplaceActionKey(extension.installName), extension.displayName),
       },
     );
   };
-  const handleDrop = async (directory: FileSystemDirectoryEntry, force = false) => {
-    await feedback.run(
-      "$folder",
+  const handleDirectInstall = async (review: DirectReview) => {
+    const { id, installName } = review.target;
+    let rejected: PstdioApiError | undefined;
+    const installed = await feedback.run(
+      "$direct",
       {
-        running: t("projectSettings.extensionsPanel.dropZone.uploading", { name: directory.name }),
-        failed: t("projectSettings.extensionsPanel.dropZone.failed"),
+        running: t("projectSettings.extensionsPanel.feedback.installingButton"),
+        failed: t("projectSettings.extensionsPanel.marketplace.installFailed"),
       },
-      async () => {
-        try {
-          return await addFolder.mutateAsync({ directory, force });
-        } catch (error) {
-          if (alreadyInstalled(error) && !force) {
-            feedback.setReplacement({ name: directory.name, retry: () => handleDrop(directory, true) });
-          }
-          throw error;
-        }
-      },
+      () => direct.mutateAsync(review),
       {
         installedId: (result) => result.extension.id,
-        handled: (error) => alreadyInstalled(error) && !force,
-        draft: { folder: directory.name, force },
+        draft: { extension: id, installName },
+        // The review dialog retains the input and always inspects again before retry.
+        handled: (error) => {
+          if (
+            !(error instanceof PstdioApiError) ||
+            (error.code !== "github_timeout" && classifyApiWrite(error) === "unknown")
+          )
+            return false;
+          rejected = error;
+          return true;
+        },
       },
     );
-  };
-  const handleChooseFolder = async (path: string, link: boolean, force = false) => {
-    const name = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
-    await feedback.run(
-      "$folder",
-      link
-        ? {
-            running: t("projectSettings.extensionsPanel.linkFolder.linking", { name }),
-            failed: t("projectSettings.extensionsPanel.linkFolder.failed"),
-          }
-        : {
-            running: t("projectSettings.extensionsPanel.dropZone.uploading", { name }),
-            failed: t("projectSettings.extensionsPanel.dropZone.failed"),
-          },
-      async () => {
-        try {
-          return await hostFolder.mutateAsync({ path, link, force });
-        } catch (error) {
-          if (alreadyInstalled(error) && !force) {
-            feedback.setReplacement({ name, retry: () => handleChooseFolder(path, link, true) });
-          }
-          throw error;
-        }
-      },
-      {
-        installedId: (result) => result.extension.id,
-        handled: (error) => alreadyInstalled(error) && !force,
-        draft: { folder: path, link, force },
-      },
-    );
+    if (installed) return;
+    const failure = feedback.getSnapshot().actions.$direct;
+    feedback.dismiss("$direct", failure);
+    throw rejected ?? new Error(failure?.error ?? failure?.label ?? "Check the installation in System activity.");
   };
   return {
     ...feedback,
-    handleChooseFolder,
+    handleDirectInstall,
     handleUpgrade,
     handleUpgradeAll,
     handleToggle,
     handleInstall,
-    handleDrop,
   };
 };

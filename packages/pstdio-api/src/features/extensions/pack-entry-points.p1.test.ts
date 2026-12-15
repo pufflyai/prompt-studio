@@ -26,11 +26,19 @@ test(
       }
       await publish("bob.notes");
       await publish("alice.code", ["alice.common", "bob.notes"], "1.1.0");
-      const response = await handle.app.request(`/v1/projects/${projects[0]}/extensions/install`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ source: { kind: "catalog", name: "alice.code" }, force: true }),
-      });
+      const install = (options: { installName?: string; force?: boolean; expectedTarget?: string }) =>
+        handle.app.request(`/v1/projects/${projects[0]}/extensions/install`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ source: { kind: "catalog", name: "alice.code" }, ...options }),
+        });
+      const switched = await install({ installName: "another" });
+      expect(switched.status).toBe(409);
+      expect((await switched.json()).details.existing.switchOnly).toBe(true);
+      const conflict = await install({ force: true });
+      expect(conflict.status).toBe(409);
+      const expectedTarget = (await conflict.json()).details.existing.expectedTarget;
+      const response = await install({ force: true, expectedTarget });
       expect(response.status).toBe(201);
       for (const projectId of projects) {
         const enabled = (await handle.deps.extensionService.listProjectExtensionInstances(projectId)).filter(
@@ -164,9 +172,7 @@ test.each(["retry", "disabled", "published disable", "unattempted", "other", "ro
           await syncInstalledExtensionsForProject({ extensionService: handle.deps.extensionService, projectId });
         else
           await expectRejection(setupProjectExtensions(handle.deps, projectId, false)).toThrow(
-            rootValidationFails
-              ? "Pack root cannot claim its resources yet"
-              : "Extension registry request failed (503)",
+            rootValidationFails ? "Pack root cannot claim its resources yet" : "PSX is unavailable (503)",
           );
       } finally {
         runtimeCatalog.validateResourcePrefixes = validateResourcePrefixes;
