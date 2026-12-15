@@ -159,13 +159,12 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     setState((previous) => {
       const readOnly = Boolean(result.readOnly);
       // Changing parents would discard the host's uncontrolled password inputs.
-      // Keep the draft and its form revision together until save or reset.
-      if (credentials.dirty && credentialPlacement(previous) !== credentialPlacement(result))
-        return { ...previous, readOnly };
+      const layout =
+        credentials.dirty && credentialPlacement(previous) !== credentialPlacement(result) ? previous : result;
       return {
         ...previous,
-        params: result.params ?? [],
-        groups: result.groups ?? [],
+        params: layout.params ?? [],
+        groups: layout.groups ?? [],
         values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
         readOnly,
         loading: false,

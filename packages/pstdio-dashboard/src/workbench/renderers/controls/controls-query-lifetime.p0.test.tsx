@@ -275,13 +275,13 @@ test("settings save and reset credential-only edits outside extension values", a
           params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
         },
       ],
-      values: { channel: "first" },
+      values: { channel: grouped ? "first" : "updated" },
       readOnly,
       credentialFields: labels,
     }),
     apply: async ({ values, validateOnly }) => {
       if (validateOnly) {
-        writes.push("validate");
+        writes.push(["validate", values]);
         return;
       }
       if (rejectApply) throw new Error("apply failed");
@@ -314,10 +314,6 @@ test("settings save and reset credential-only edits outside extension values", a
   expect(actions().dirty).toBe(true);
   await toggle();
   expect(fields()).toBe(original);
-  grouped = false;
-  await act(async () => registry.refreshControlsRenderer("settings"));
-  expect(fields()).toBe(original);
-  expect(actions().dirty).toBe(true);
   expect(original.props).toMatchObject({ projectId: "project", extensionId: "example" });
   await enter();
   expect(actions().dirty).toBe(true);
@@ -326,14 +322,19 @@ test("settings save and reset credential-only edits outside extension values", a
   expect(actions().dirty).toBe(false);
   expect(writes).toEqual([]);
   await enter();
+  const beforeRefresh = fields();
+  grouped = false;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(fields()).toBe(beforeRefresh);
+  expect(actions().dirty).toBe(true);
   await act(async () => {
     await expect(Promise.resolve(actions().save())).rejects.toThrow("apply failed");
   });
-  expect(writes).toEqual(["validate", "host"]);
+  expect(writes).toEqual([["validate", { channel: "updated" }], "host"]);
   expect(actions().dirty).toBe(true);
   rejectApply = false;
   await act(async () => actions().save());
-  expect(writes).toEqual(["validate", "host", { channel: "first" }]);
+  expect(writes).toEqual([["validate", { channel: "updated" }], "host", { channel: "updated" }]);
   expect(actions().dirty).toBe(false);
   await enter();
   readOnly = true;
