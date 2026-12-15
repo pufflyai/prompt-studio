@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { viewDataEvents } from "pstdio-api-contracts/extension-kernel";
 import { type RuntimeArtifactMount, resolveArtifactMountRoot } from "pstdio-extensions";
 import { apiLogger } from "../../../lib/logger";
 import { resolveWorkspaceFilesPath } from "../command-environment/workspace-files";
@@ -12,10 +13,14 @@ type WatchTarget = { projectId: string; mount: RuntimeArtifactMount; root: strin
 // workspaces hold mount copies, so other workspace updates, such as worktree status, are skipped.
 // A deleted workspace row carries only its id.
 const watchSetTables = new Set(["extension_instances", "installed_extension_sources", "projects"]);
-const changesWatchSet = (event: { table: string; op: string; data: unknown }) =>
-  event.table === "workspaces"
-    ? event.op === "delete" || (event.data as { is_default?: unknown } | null)?.is_default === true
-    : watchSetTables.has(event.table);
+const changesWatchSet = (event: { table: string; op: string; data: unknown }) => {
+  // A deferred index replacement can finish after the source change was already processed.
+  if (event.table === "extension_events")
+    return (event.data as { eventId?: string } | null)?.eventId === viewDataEvents.extensionCatalogChanged.id;
+  if (event.table === "workspaces")
+    return event.op === "delete" || (event.data as { is_default?: unknown } | null)?.is_default === true;
+  return watchSetTables.has(event.table);
+};
 
 /**
  * Watches every `watch: true` artifact mount of every enabled extension, in the copy that mount

@@ -271,7 +271,7 @@ for (const { heldSource, cold } of [
     }
   });
 
-test("offline saves keep known pending counts and new documents invalidate discovery without loading it", async () => {
+const emptyRelayFixture = async (readOnly: boolean) => {
   const app = await createTestApp();
   // Empty wire-level documents need neither updates nor blobs to complete their first download.
   const peer = Bun.serve({
@@ -291,6 +291,8 @@ test("offline saves keep known pending counts and new documents invalidate disco
   const project = await app.deps.projectService.create({ name: "Sync progress" });
   const owner = { workbenchId: project.id, extensionId: "example.notes" };
   const sync = createExtensionDocumentSync({
+    readOnly,
+    canWrite: async () => !readOnly,
     owner,
     deps: app.deps,
     config: {
@@ -303,6 +305,28 @@ test("offline saves keep known pending counts and new documents invalidate disco
     },
     access: async () => ({ token: "access", expiresAt: new Date(Date.now() + 60_000).toISOString() }),
   });
+  return { app, peer, owner, sync };
+};
+
+test("a retained log directory missing from an empty relay stays pending before a reader opens the log", async () => {
+  const { app, peer, owner, sync } = await emptyRelayFixture(true);
+  try {
+    await app.deps.extensionStorageService.documents.open("records").transaction(owner, async ({ document }) => {
+      document
+        .getMap("append-logs")
+        .set("project-log", { name: "comments", scope: "project", writer: "project", stream: "project" });
+    });
+    await sync.synchronize(new AbortController().signal);
+    expect(await sync.status()).toMatchObject({ pending: true, pendingItems: 1 });
+  } finally {
+    sync.close();
+    await peer.stop(true);
+    await app.close();
+  }
+});
+
+test("offline saves keep known pending counts and new documents invalidate discovery without loading it", async () => {
+  const { app, peer, owner, sync } = await emptyRelayFixture(false);
   const listing = spyOn(app.deps.extensionStorageService.documents, "list");
   const pendingLogs = spyOn(app.deps.extensionStorageService.logs, "pending");
   try {

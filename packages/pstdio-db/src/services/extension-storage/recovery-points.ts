@@ -5,6 +5,7 @@ import type { AssetStore, StorageOwner } from "pstdio-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { projects, recovery_point_owners, recovery_points, owners as storageOwners } from "../../db/schemas.pg";
 import { assertStorageProjectAdmitted } from "../../db/storage-admission";
+import { withDocumentFileTransaction } from "./document-files";
 import type { createDocumentStorageDBService } from "./document-storage";
 import {
   dataOwners,
@@ -33,17 +34,19 @@ const isDiskFull = (error: unknown): boolean => {
   return code === "ENOSPC" || code === "53100" || ("cause" in error && isDiskFull(error.cause));
 };
 
+const freeDiskBytes = async () => {
+  const disk = await statfs(process.cwd());
+  return disk.bavail * disk.bsize;
+};
+
 export const createRecoveryPoints = (
   db: DbClient,
   documents: Documents,
-  options: { freeBytes?: () => Promise<number> } = {},
+  options: { freeBytes?: () => Promise<number>; legacyRecoveryOwners?: readonly string[] } = {},
 ) => {
-  const freeBytes =
-    options.freeBytes ??
-    (async () => {
-      const disk = await statfs(process.cwd());
-      return disk.bavail * disk.bsize;
-    });
+  const freeBytes = options.freeBytes ?? freeDiskBytes;
+  const currentOwners = (id: string) =>
+    withDocumentFileTransaction(db, (tx) => dataOwners(tx, id, options.legacyRecoveryOwners));
   const owners = createOwnerRestore(db, documents);
   const files = recoveryFilesFor(db);
   // Capture, restore and data deletion of one project run one at a time, so a point never holds a
@@ -113,7 +116,7 @@ export const createRecoveryPoints = (
     if (!dueRecoveryHours(await savedPoints(db, projectId), now).length) return;
     const write = (room?: number) =>
       db.transaction(async (tx) => {
-        const content = await readProjectContent(tx, projectId, files);
+        const content = await readProjectContent(tx, projectId, files, options.legacyRecoveryOwners);
         if (!content.some((owner) => owner.hasData)) return;
         const filesByHash = new Map(content.map((owner) => [owner.file.sha256, owner.file.bytes]));
         const size = [...filesByHash.values()].reduce((total, bytes) => total + bytes, 0);
@@ -137,7 +140,7 @@ export const createRecoveryPoints = (
   const keepCurrent = async (projectId: string, hours: RecoveryHours) => {
     try {
       await db.transaction(async (tx) => {
-        const content = await readProjectContent(tx, projectId, files);
+        const content = await readProjectContent(tx, projectId, files, options.legacyRecoveryOwners);
         await writeSlots(tx, projectId, { write: [hours], drop: [] }, new Date().toISOString(), content);
       });
       await pruneRecoveryProject(db, projectId);
@@ -183,7 +186,7 @@ export const createRecoveryPoints = (
     });
     const known = new Set([
       ...rows.map((row) => canonicalExtensionId(row.extension_id)),
-      ...(await dataOwners(db, projectId)).map(canonicalExtensionId),
+      ...(await currentOwners(projectId)).map(canonicalExtensionId),
     ]);
     if (input.extensionId && !known.has(input.extensionId))
       throw new RecoveryPointError("This extension has no data in the project or the recovery point.");
@@ -248,7 +251,7 @@ export const createRecoveryPoints = (
         .from(recovery_point_owners)
         .innerJoin(storageOwners, eq(storageOwners.id, recovery_point_owners.owner_id))
         .where(eq(recovery_point_owners.project_id, projectId));
-      const current = await dataOwners(db, projectId);
+      const current = await currentOwners(projectId);
       return (await savedPoints(db, projectId)).map((point) => ({
         ...point,
         extensions: [

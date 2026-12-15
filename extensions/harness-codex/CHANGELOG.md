@@ -1,5 +1,13 @@
 # harness-codex
 
+## 0.48.8
+
+_2026-12-15_
+
+### Patch Changes
+
+- Keep delegated task credentials scoped to each Codex request and rotate them on resume.
+
 ## 0.48.7
 
 _2026-12-14_

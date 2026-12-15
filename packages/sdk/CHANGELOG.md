@@ -1,5 +1,40 @@
 # @pstdio/sdk
 
+## 0.52.0
+
+_2026-12-15_
+
+### Minor Changes
+
+- b000b8d: Expose bounded saved-history search and source excerpts with scoped continuation and explicit unavailable coverage.
+- 34dc781: Export extensions as ZIP files from extension details or the CLI, and simplify rename dialogs with a full-width name input and Save action.
+- f5d6c2d: Extension views can save a choice that stays on one device. `client.preferences.set(name, value, { scope: "device" })` stores the value for the active project on this device only, so view state such as a canvas camera or zoom no longer follows you to other devices.
+- 3f4a115: Add bounded collection for extension-owned assets whose references the host can prove are unreachable.
+- 404d702: Keep extension reads and confirmed quit responsive when a running command delays an index update. Expose the oldest pending extension refresh in runtime diagnostics.
+- 53a8841: Install an extension from a folder with Choose folder, or link a shared folder, such as one in OneDrive, so its changes arrive as updates.
+- 0b1db2a: Add device-local private extension storage and require owner settlement before project sharing.
+- 9b11ae4: Choose a Prompt Studio Cloud deployment for this device with `pst cloud-deployment`. The SDK exposes the selected deployment and lets extension commands use the signed-in Cloud account for workspace requests.
+- 5112c38: Recover keyed session submissions with durable receipts and request-correlated results.
+- f02ee17: Prepare optional extension-pack membership and registry-origin discovery contracts for PSX installation.
+
+### Patch Changes
+
+- d203c27: Add optional placement before or after a target to native chat queue move actions.
+- 573b037: Move feature switches from Settings to the Prompt Studio Dev status bar widget, hide Teams and Managed Extensions by default, and expose workbench commands to read and update flags.
+- 8c9e878: Allow extensions to declare fixed HTTP endpoints so users can connect by entering an API token. Display four asterisks for saved tokens on those connections.
+- c610666: Keep the "No harness available" warning for harnesses that are missing or not installed, but hide it while a slow or restarting backend leaves the availability check unanswered.
+- 07efc71: Deprecate the unused restricted-session declarations. Use normal session submissions and bounded history for ordinary reviews.
+- 005ae81: Let Activity hand-ins and reviews omit the Git revision, so projects without Git can hand in and review work.
+
+  Reply to individual Activity review findings and resolve each discussion after addressing it.
+
+- 2c7f231: Let native chat hide response activity between turns while keeping Stop and follow-ups available.
+- b000b8d: Allow session submissions to atomically guard several extension records before admitting new work.
+- 6db978d: Remove the session instruction API from nightly and preview builds. Extensions can write AGENTS.md in their own workspace and submit tasks with its workspace ID. Upgrades keep session history and receipts. Pending work that depends on retired host instructions fails so it cannot run without them.
+- 2868c36: Let extension navigation entries show a New activity dot when their resources have unseen changes.
+- 5b1ed24: Allow project Settings forms to request masked credential fields and validate changes before Prompt Studio grants access. Save credentials in the host credential manager. Keep unsaved settings paired with their original revisions across refreshes.
+- cf26cf7: Expose host-verified owner, session request and automation identities to extension commands.
+
 ## 0.51.0
 
 _2026-12-08_

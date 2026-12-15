@@ -14,6 +14,7 @@ import { ProjectFolderWidget } from "./components/project-folder-widget";
 import { ProjectPickerWidget } from "./components/project-picker-widget";
 import { getLocalProjectDeletion } from "./data/local-project-deletion";
 import { createDashboardProjects } from "./data/project-data";
+import { registerProjectCloudStatus } from "./project-cloud-status";
 import { registerProjectOpening } from "./project-opening";
 import {
   clearSelectedProject,
@@ -306,6 +307,7 @@ export const createProjectsModule = (input: CreateProjectsModuleInput = {}) =>
 
       return [
         projectOpening,
+        registerProjectCloudStatus(ctx),
         ...(initialProjectSelection ? [initialProjectSelection] : []),
         ...(singleProjectSelection ? [singleProjectSelection] : []),
         ...(selectedProjectDeletionSync ? [selectedProjectDeletionSync] : []),

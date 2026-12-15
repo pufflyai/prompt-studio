@@ -1,4 +1,5 @@
 {
+  "meter.extensionsWaiting": "Tillägg väntar",
   "meter.off": "Av",
   "meter.offLabel": "Prestandaövervakningen är avstängd. Visa prestandainformation.",
   "popover.ago": "för 30 s sedan",
@@ -7,6 +8,7 @@
   "popover.backendTitle": "Server",
   "popover.browserBody": "En webbläsarflik kan inte mäta processoranvändningen.",
   "popover.browserTitle": "Processoranvändning mäts i skrivbordsappen",
+  "popover.catalogWait": "En uppdatering av tillägg har väntat i {{seconds}} s.",
   "popover.copied": "Prestandamätningen kopierades",
   "popover.copy": "Kopiera prestandamätningen",
   "popover.cpu": "Processor",

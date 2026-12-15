@@ -1,5 +1,13 @@
 # agents
 
+## 0.2.3
+
+_2026-12-15_
+
+### Patch Changes
+
+- Give new Supervisors linked milestone updates, ticket-based assignment and safeguards for recovering stalled work and failed checks.
+
 ## 0.2.2
 
 _2026-12-14_

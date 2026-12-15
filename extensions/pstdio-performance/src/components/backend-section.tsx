@@ -84,6 +84,13 @@ export const BackendSection = (props: BackendSectionProps) => {
   return (
     <Stack gap="xs" data-testid="performance-backend">
       <SectionLabel title={t("popover.backendTitle", "Backend")} detail={t("popover.window", "last 30 s")} />
+      {history.catalogWaitMs !== null && (
+        <Text textStyle="label/XS" color="fg.warning">
+          {t("popover.catalogWait", "An extension refresh has been waiting for {{seconds}} s.", {
+            seconds: Math.floor(history.catalogWaitMs / 1000),
+          })}
+        </Text>
+      )}
       <ChartRow
         title={t("popover.responseTime", "Response time")}
         value={

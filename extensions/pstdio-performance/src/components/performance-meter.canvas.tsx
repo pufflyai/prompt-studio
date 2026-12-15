@@ -4,6 +4,7 @@ import { PerformanceMeter } from "./performance-meter";
 import {
   backendSnapshot,
   browserSnapshot,
+  catalogWaitSnapshot,
   reconnectingSnapshot,
   smoothSnapshot,
   underLoadSnapshot,
@@ -24,6 +25,10 @@ const meta = {
 export default meta;
 type Story = CanvasFrame<typeof meta>;
 export const Backend: Story = { id: "extensions-performance-meter--backend" };
+export const CatalogWait: Story = {
+  id: "extensions-performance-meter--catalog-wait",
+  args: { snapshot: catalogWaitSnapshot },
+};
 export const Reconnecting: Story = {
   id: "extensions-performance-meter--reconnecting",
   args: { snapshot: reconnectingSnapshot },

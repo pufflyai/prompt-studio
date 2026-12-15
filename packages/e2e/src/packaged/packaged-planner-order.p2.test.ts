@@ -60,7 +60,8 @@ const runScenario = async (signal: AbortSignal, setClose: (close: () => Promise<
     const project = await first.client.projects.create(
       folderProjectInput({ name: "Offline board order" }, first.folder),
     );
-    phase("project created");
+    await first.client.projects.open(project.id);
+    phase("project created and opened");
     await signInCloudAcceptanceDevice(first, fixture.peer.origin);
     await first.client.account.syncProject(project.id);
     const created: Ticket[] = [];
@@ -83,6 +84,13 @@ const runScenario = async (signal: AbortSignal, setClose: (close: () => Promise<
       () => second.client.projects.query(),
       ({ items }) => items.some(({ id }) => id === project.id),
     );
+    // This scenario moves tickets offline. Finish the initial download before attaching the local folder.
+    await waitFor(
+      signal,
+      () => second.client.account.projectSyncStatus(project.id),
+      (status) => status.offlineReady,
+    );
+    phase("second project downloaded");
     await second.client.projects.chooseFolder(project.id, { path: second.folder, clone: false });
     phase("second project folder chosen");
     await waitFor(
@@ -90,11 +98,13 @@ const runScenario = async (signal: AbortSignal, setClose: (close: () => Promise<
       () => second.client.account.projectSyncStatus(project.id),
       (status) => status.offlineReady,
     );
+    phase("second folder offline ready");
     await waitFor(
       signal,
       () => second.client.extensions.listCommands(project.id),
       ({ commands }) => commands.some(({ id }) => id === `${owner}.command.read-tickets`),
     );
+    phase("second Planner ready");
     const read = async (device: typeof first) =>
       (await device.command<{ tickets: Ticket[] }>(project.id, owner, "read-tickets")).tickets;
     await waitFor(

@@ -77,8 +77,10 @@ const device = async (
   const service = createDocumentStorageDBService(db);
   const assets = createAssets();
   const failures: unknown[] = [];
-  const start = (startLimits = limits) =>
+  const start = (startLimits = limits, readOnly = false) =>
     createRecordStreamSync({
+      canWrite: readOnly ? async () => false : undefined,
+      trackReadOnlyChanges: readOnly,
       space,
       documentId,
       relay,
@@ -564,6 +566,27 @@ test("a joining device compacts the downloaded tail after another device's lates
   expect(fixture.latest()!.stateId).not.toBe(previous);
   expect(fixture.latest()!.through).toBe(fixture.updates().at(-1)!.sequence);
   for (const id of [...left, ...right]) expect(await joining.value(id)).toBe(body);
+});
+
+test("a read-only holder reports lost records pending until a writer restores the stream", async () => {
+  const fixture = createRelay();
+  const writer = await device(fixture.relay);
+  const local = await device(fixture.relay);
+  const reader = local.restart(undefined, true);
+  await reader.synchronize();
+  expect((await reader.status()).pending).toBe(false);
+  await writer.records.commit({ operationId: "seed", edits: [{ recordId: "note", replace: "Saved" }] });
+  await writer.sync.synchronize();
+  await reader.synchronize();
+  expect(await local.value("note")).toBe("Saved");
+  fixture.lose();
+  await reader.synchronize();
+  expect((await reader.status()).pending).toBe(true);
+  expect(fixture.latest()).toBeFalsy();
+  await writer.sync.synchronize();
+  await reader.synchronize();
+  expect((await reader.status()).pending).toBe(false);
+  expect(await local.value("note")).toBe("Saved");
 });
 
 test("a device catches up without looping when another device founds a stream the relay lost", async () => {

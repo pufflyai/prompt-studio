@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { restoredFolderSetupPending } from "../workspaces/workspace-provider-identity";
-import { listRepoExtensionRoots } from "./repo-extension-roots";
+import { listRepoExtensionRoots, readyRepoExtensionFolder } from "./repo-extension-roots";
 
 const readyWorkspace = {
   execution_kind: "local" as const,
@@ -53,6 +53,16 @@ describe("listRepoExtensionRoots", () => {
         ],
       },
     ]);
+  });
+
+  test("a usable Cloud folder waits for restricted discovery even across a failed install", () => {
+    const home = { ...readyWorkspace, root_path: "/repos/recovered" };
+    const pending = { backgroundTools: true, restrictedDiscoveryPending: true };
+    expect(readyRepoExtensionFolder({ ...home, provider_params_json: pending })).toBeNull();
+    expect(
+      readyRepoExtensionFolder({ ...home, provider_params_json: { ...pending, toolSetupError: "Install failed" } }),
+    ).toBeNull();
+    expect(readyRepoExtensionFolder({ ...home, provider_params_json: { backgroundTools: true } })).toBe(home.root_path);
   });
 
   test("discovers a restored folder only after workspace setup is ready", async () => {

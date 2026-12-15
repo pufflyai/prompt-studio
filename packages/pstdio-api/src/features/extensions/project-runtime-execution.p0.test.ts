@@ -46,6 +46,19 @@ test("index installation waits for a nested event after its parent finishes", as
   expect(installed).toBe(true);
 });
 
+test("a deferred replacement retains the original load time including source preparation", async () => {
+  const { executions, read } = runtime();
+  const lease = executions.start(await read())!;
+  const startedAt = performance.now() - 8000;
+  try {
+    await expect(executions.pauseInstallation(startedAt)).rejects.toThrow("deferred");
+    expect(executions.deferredSince()).toBe(startedAt);
+  } finally {
+    await lease.run(async () => {});
+  }
+  expect(executions.deferredSince()).toBeUndefined();
+});
+
 test("a replacement cancels a held stream and releases its generation", async () => {
   const { executions, read } = runtime();
   const began = Promise.withResolvers<void>();

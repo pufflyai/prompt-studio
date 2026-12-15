@@ -114,25 +114,17 @@ test("repeated relay shutdown requests let the collector finish cleanup", async 
     await Bun.write(marker, "started");`,
     async ({ directory, stop }) => {
       const shutdownMarker = join(directory, "collector-stopped");
-      const cleanupStarted = Promise.withResolvers<void>();
-      const watcher = watch(directory, (_event, name) => {
-        if (name === "collector-stopped.starting") cleanupStarted.resolve();
-      });
-      try {
-        const exiting = stop();
-        await Promise.race([
-          cleanupStarted.promise,
-          exiting.then(() => {
-            throw new Error("Relay exited before collector cleanup started");
-          }),
-        ]);
-        const repeated = stop();
-        await Bun.write(`${shutdownMarker}.release`, "release");
-        expect(await repeated).toBe(0);
-        expect(await Bun.file(shutdownMarker).text()).toBe("stopped");
-      } finally {
-        watcher.close();
+      const cleanupStarted = Bun.file(`${shutdownMarker}.starting`);
+      const exiting = stop();
+      // The marker is the handshake. A delayed directory notification can miss the cleanup window.
+      while (!(await cleanupStarted.exists())) {
+        const exitCode = await Promise.race([exiting, Bun.sleep(5)]);
+        if (exitCode !== undefined) throw new Error("Relay exited before collector cleanup started");
       }
+      const repeated = stop();
+      await Bun.write(`${shutdownMarker}.release`, "release");
+      expect(await repeated).toBe(0);
+      expect(await Bun.file(shutdownMarker).text()).toBe("stopped");
     },
   );
 });
