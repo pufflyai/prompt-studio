@@ -13,12 +13,18 @@ import { openPublishedCatalog, publishExtension, publishedOwner } from "./public
 
 let root: string;
 let handle: Awaited<ReturnType<typeof createTestApp>>;
-let previous: { home?: string; defaults?: string };
+let previous: { home?: string; defaults?: string; logTargets?: string };
 beforeEach(async () => {
   // The runtime watches these install folders. Give each test its own home so
   // fixture writes cannot race a watcher from a previous test.
   root = await mkdtemp(join(tmpdir(), "combined-workspaces-"));
-  previous = { home: process.env.PSTDIO_HOME, defaults: process.env.PSTDIO_DEFAULT_EXTENSIONS };
+  previous = {
+    home: process.env.PSTDIO_HOME,
+    defaults: process.env.PSTDIO_DEFAULT_EXTENSIONS,
+    logTargets: process.env.PSTDIO_LOG_TARGETS,
+  };
+  // Keep diagnostics in the test output. Worker shutdown can block on the shared log file lock.
+  process.env.PSTDIO_LOG_TARGETS = "stdout";
   process.env.PSTDIO_HOME = join(root, "home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   await mkdir(join(process.env.PSTDIO_HOME, "extensions"), { recursive: true });
@@ -31,6 +37,7 @@ afterEach(async () => {
     for (const [key, value] of [
       ["PSTDIO_HOME", previous.home],
       ["PSTDIO_DEFAULT_EXTENSIONS", previous.defaults],
+      ["PSTDIO_LOG_TARGETS", previous.logTargets],
     ])
       if (value === undefined) delete process.env[key!];
       else process.env[key!] = value;
@@ -38,9 +45,11 @@ afterEach(async () => {
   }
 });
 
-const source = async (name: string, installName = name) => {
-  const path = join(process.env.PSTDIO_HOME!, "extensions", installName);
-  await mkdir(path);
+const source = (name: string, installName = name) =>
+  writeSource(name, join(process.env.PSTDIO_HOME!, "extensions", installName));
+
+const writeSource = async (name: string, path: string) => {
+  await mkdir(path, { recursive: true });
   const manifest = {
     name,
     publisher: "pstdio",
@@ -206,8 +215,11 @@ test("an in-place private Workspaces edit never becomes a new shared package", a
 
 test("an unchanged older Workspaces installation upgrades before the shared Git provider is retired", async () => {
   const project = await handle.deps.projectService.create({ name: "Old workspace browser" });
-  const legacy = await source("git-workspaces");
-  const oldBrowser = await source("workspaces");
+  // Run the upgrade in its own install root. A live scan of the old folders can otherwise
+  // re-register the retired provider after adoption removes it.
+  const home = join(root, "upgrade");
+  const legacy = await writeSource("git-workspaces", join(home, "extensions", "git-workspaces"));
+  const oldBrowser = await writeSource("workspaces", join(home, "extensions", "workspaces"));
   await writeFile(join(oldBrowser.path, "extension.ts"), "export default {};\n");
   const old = await enableSource(project.id, "git-workspaces", legacy);
   const browser = await enableSource(project.id, "workspaces", oldBrowser);
@@ -221,14 +233,15 @@ test("an unchanged older Workspaces installation upgrades before the shared Git 
       instanceId: instanceId!,
       expectedRevision: (await catalog.read(id!)).revision,
     });
-  const combined = await source("workspaces", "next-workspaces");
+  const combined = await writeSource("workspaces", join(root, "next-workspaces"));
   const installed = await installDefaultExtensions({
+    env: { PSTDIO_HOME: home },
     config: {
       defaultExtensions: [{ source: combined.path, installName: "workspaces", skipInstall: true, force: true }],
     },
     registerInstalledSources: (items) => registerInstalledExtensionSources(handle.deps.extensionService, items),
   });
-  expect(installed).toHaveLength(1);
+  expect(installed.map(({ targetPath }) => targetPath)).toEqual([oldBrowser.path]);
   expect(await combinedWorkspacesSource(oldBrowser.path)).toBe(true);
   await adoptWorkspacesTool(
     handle.deps,
