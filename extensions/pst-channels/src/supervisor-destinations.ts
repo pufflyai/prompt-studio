@@ -8,7 +8,7 @@ export const supervisorDestinations = defineCommand({
   params: { cursor: params.text() },
   async run(ctx, { cursor }) {
     const { value: connection } = await readConnection(ctx.storage);
-    if (!connection || connection.deviceId !== (await ctx.workspaces.getCapacity()).deviceId)
+    if (!connection || connection.deviceId !== (await ctx.workspaces.getDevice()).deviceId)
       return { items: [], nextCursor: null };
     const { inboundAppId: appId = "", teamId } = connection;
     const page = await listDestinations(ctx.storage, cursor);

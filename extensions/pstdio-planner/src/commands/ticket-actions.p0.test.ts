@@ -119,20 +119,20 @@ describe("createWorkspaceCommand", () => {
   });
 });
 
-describe("proposal notifications", () => {
-  test("refine ticket starts refinement without emitting a proposal review notification", async () => {
+describe("proposal comments", () => {
+  test("refine ticket starts refinement without emitting a proposal review comment", async () => {
     const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Proposal" } }));
-    const notifications: unknown[] = [];
+    const comments: unknown[] = [];
 
     await refineTicketCommand.run(
       ...makeCommandArgs({
         storage,
         params: { ticket: ticket.shorthand },
         overrides: {
-          notify: {
-            action: async (input: unknown) => {
-              notifications.push(input);
+          activity: {
+            publish: async (_ref: unknown, input: unknown) => {
+              comments.push(input);
               return {};
             },
           } as never,
@@ -141,22 +141,22 @@ describe("proposal notifications", () => {
       }),
     );
 
-    expect(notifications).toEqual([]);
+    expect(comments).toEqual([]);
   });
 
-  test("proposal refined emits a proposal review notification", async () => {
+  test("proposal refined emits a proposal review comment", async () => {
     const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Proposal" } }));
-    const notifications: unknown[] = [];
+    const comments: unknown[] = [];
 
     await proposalRefinedCommand.run(
       ...makeCommandArgs({
         storage,
         params: { id: ticket.shorthand },
         overrides: {
-          notify: {
-            action: async (input: unknown) => {
-              notifications.push(input);
+          activity: {
+            publish: async (_ref: unknown, input: unknown) => {
+              comments.push(input);
               return {};
             },
           } as never,
@@ -164,19 +164,10 @@ describe("proposal notifications", () => {
       }),
     );
 
-    expect(notifications).toEqual([
-      expect.objectContaining({
-        actions: expect.arrayContaining([
-          expect.objectContaining({ command: "pstdio.planner.command.approve-proposal", label: "Approve" }),
-        ]),
-        dedupeKey: `pstdio-planner:ticket:${ticket.id}:proposal-refined`,
-        kind: "needs_review",
-        target: expect.objectContaining({ id: ticket.id, type: "ticket" }),
-      }),
-    ]);
+    expect(comments).toMatchObject([{ kind: "comment", body: "Proposal ready for review." }]);
   });
 
-  test("approve proposal resolves the proposal notification", async () => {
+  test("approve proposal records approval in activity", async () => {
     const storage = createMemoryStorage();
     const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Proposal" } }));
     const resolutions: unknown[] = [];
@@ -186,8 +177,8 @@ describe("proposal notifications", () => {
         storage,
         params: { ticket: ticket.shorthand },
         overrides: {
-          notify: {
-            resolve: async (input: unknown) => {
+          activity: {
+            publish: async (_ref: unknown, input: unknown) => {
               resolutions.push(input);
               return [];
             },
@@ -196,7 +187,7 @@ describe("proposal notifications", () => {
       }),
     );
 
-    expect(resolutions).toEqual([{ dedupeKey: `pstdio-planner:ticket:${ticket.id}:proposal-refined`, status: "done" }]);
+    expect(resolutions).toMatchObject([{ kind: "comment", body: "Proposal approved." }]);
   });
 });
 
