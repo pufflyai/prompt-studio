@@ -99,6 +99,7 @@ export interface ExtensionWorkspaceProvider {
 }
 
 /** Live capacity of the device serving the request. This setting is never synced. */
+/** @deprecated Workspace limits retire in API 0.7. */
 export interface WorkspaceCapacity {
   deviceId: string;
   deviceName: string;

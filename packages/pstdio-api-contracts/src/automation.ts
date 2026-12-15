@@ -4,6 +4,7 @@ import { jsonObjectSchema } from "./extensions/common";
 
 export const automationRunStatusSchema = z.enum(["queued", "running", "succeeded", "failed", "cancelled", "rejected"]);
 
+/** @deprecated Machine credentials retire in API 0.7. */
 export const issueAutomationTokenInputSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
@@ -17,6 +18,7 @@ export const issueAutomationTokenInputSchema = z
   })
   .strict();
 
+/** @deprecated Machine credentials retire in API 0.7. */
 export const automationTokenRecordSchema = z.object({
   id: z.string(),
   principalId: z.string(),
@@ -30,7 +32,9 @@ export const automationTokenRecordSchema = z.object({
   createdAt: z.string(),
 });
 
+/** @deprecated Machine credentials retire in API 0.7. */
 export const issueAutomationTokenResponseSchema = automationTokenRecordSchema.extend({ token: z.string() });
+/** @deprecated Machine credentials retire in API 0.7. */
 export const listAutomationTokensResponseSchema = z.object({ tokens: z.array(automationTokenRecordSchema) });
 
 export const createAutomationRunInputSchema = z
@@ -79,9 +83,13 @@ export const automationRunEventSchema = z.object({
 export const listAutomationRunEventsResponseSchema = z.object({ events: z.array(automationRunEventSchema) });
 
 export type AutomationRunStatus = z.infer<typeof automationRunStatusSchema>;
+/** @deprecated Machine credentials retire in API 0.7. */
 export type IssueAutomationTokenInput = z.infer<typeof issueAutomationTokenInputSchema>;
+/** @deprecated Machine credentials retire in API 0.7. */
 export type AutomationTokenRecord = z.infer<typeof automationTokenRecordSchema>;
+/** @deprecated Machine credentials retire in API 0.7. */
 export type IssueAutomationTokenResponse = z.infer<typeof issueAutomationTokenResponseSchema>;
+/** @deprecated Machine credentials retire in API 0.7. */
 export type ListAutomationTokensResponse = z.infer<typeof listAutomationTokensResponseSchema>;
 export type CreateAutomationRunInput = z.infer<typeof createAutomationRunInputSchema>;
 export type AutomationRunError = z.infer<typeof automationRunErrorSchema>;
