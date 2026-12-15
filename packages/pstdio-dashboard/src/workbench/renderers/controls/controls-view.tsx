@@ -28,7 +28,7 @@ import { collectionReadIdentity, useCollectionOperations } from "../use-collecti
 import { usePageParams } from "../use-page-params";
 import { useRendererRead } from "../use-renderer-read";
 import { mergeControlDraft } from "./control-draft";
-import { controlsExtras, credentialPlacement } from "./controls-extras";
+import { controlsExtras, credentialPlacement, retainCredentialLayout } from "./controls-extras";
 import { ControlsFooter } from "./controls-footer";
 import { HarnessControl } from "./harness-control";
 import { SettingsControlsReset } from "./settings-controls-reset";
@@ -161,12 +161,14 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       const readOnly = Boolean(result.readOnly);
       // Changing parents would discard the host's uncontrolled password inputs.
       const layout =
-        credentials.dirty && credentialPlacement(previous) !== credentialPlacement(result) ? previous : result;
+        credentials.dirty && credentialPlacement(previous) !== credentialPlacement(result)
+          ? retainCredentialLayout(previous, result)
+          : result;
       return {
         ...previous,
         params: layout.params ?? [],
         groups: layout.groups ?? [],
-        actionBindings: layout.actionBindings,
+        actionBindings: result.actionBindings,
         values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
         readOnly,
         loading: false,
