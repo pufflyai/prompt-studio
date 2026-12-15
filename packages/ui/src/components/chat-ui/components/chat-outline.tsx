@@ -199,6 +199,7 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
         id={outlineId}
         data-outline-rail=""
         aria-label="Conversation outline"
+        aria-live="off"
         onKeyDown={moveFocus}
         onClick={(event) => {
           const index = outlineButtonIndex(event.target);
@@ -226,7 +227,7 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
                     prompt={entry.prompt}
                     reply={entry.reply}
                     pitch={pitch}
-                    compact={compact}
+                    showLabel={compact && open}
                     active={activeEntry === item.index}
                   />
                 </Box>
@@ -245,12 +246,12 @@ interface ChatOutlineButtonProps {
   prompt: string;
   reply?: string;
   pitch: number;
-  compact: boolean;
+  showLabel: boolean;
   active: boolean;
 }
 
 const ChatOutlineButton = (props: ChatOutlineButtonProps) => {
-  const { index, prompt, reply, pitch, compact, active } = props;
+  const { index, prompt, reply, pitch, showLabel, active } = props;
   return (
     <Tooltip
       closeDelay={0}
@@ -270,7 +271,7 @@ const ChatOutlineButton = (props: ChatOutlineButtonProps) => {
         style={{ height: pitch }}
       >
         <Box as="span" data-outline-mark="" aria-hidden="true" />
-        {compact && (
+        {showLabel && (
           <Box as="span" data-outline-label="">
             {prompt}
           </Box>
