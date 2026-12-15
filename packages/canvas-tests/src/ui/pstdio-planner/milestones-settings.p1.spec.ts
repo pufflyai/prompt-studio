@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-test("Timeline settings let keyboard users open and edit a saved milestone", async ({ page }) => {
+test("Milestones settings let keyboard users open and edit a saved milestone", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "extensions/pstdio-planner/src/views/timeline-settings-panel.canvas.tsx#Default",
+    "extensions/pstdio-planner/src/views/milestones-settings-panel.canvas.tsx#Default",
   );
 
   const milestone = preview.getByRole("button", { name: "Preview", exact: true });
