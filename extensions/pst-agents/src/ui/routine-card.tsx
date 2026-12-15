@@ -1,6 +1,5 @@
 import { Box, Button, Card, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { resolveIconComponent, Tooltip } from "@pstdio/ui";
-import { RichMessage } from "@pstdio/ui/rich-text";
+import { LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import type { Translate } from "./shared";
 
 const Plus = resolveIconComponent("plus");
@@ -94,7 +93,7 @@ export function RoutineCard({
             )}
           </HStack>
         </HStack>
-        <RichMessage key={routine.promptPreview} defaultState={routine.promptPreview} fullWidth />
+        <LazyRichMessage key={routine.promptPreview} defaultState={routine.promptPreview} fullWidth />
       </Card.Body>
     </Card.Root>
   );

@@ -1,6 +1,5 @@
 import { Button, HStack, IconButton, Spinner, Text } from "@chakra-ui/react";
-import { Activity, resolveIconComponent, Tooltip } from "@pstdio/ui";
-import { RichMessage } from "@pstdio/ui/rich-text";
+import { Activity, LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { Fragment } from "react";
 import { Files } from "./activity-files";
 import type { ActivityTurn, ActivityViewProps } from "./activity-view";
@@ -69,7 +68,7 @@ function Response({
   );
   const message = item.answer && (
     <>
-      <RichMessage key={item.answer.text} defaultState={item.answer.text} fullWidth />
+      <LazyRichMessage key={item.answer.text} defaultState={item.answer.text} fullWidth />
       {item.answer.truncated && item.canOpen && (
         <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
           {t("agents.fullAnswer", "Read full answer ↗")}
@@ -163,7 +162,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
                     borderTopWidth="1px"
                     borderColor="border.subtle"
                   >
-                    <RichMessage key={item.id} defaultState={item.markdown} fullWidth />
+                    <LazyRichMessage key={item.id} defaultState={item.markdown} fullWidth />
                     <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />
                   </Activity.Reply>
                 )}
@@ -182,7 +181,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
           <Response item={first} view={view} root />
         ) : (
           <>
-            <RichMessage key={first.id} defaultState={first.markdown} fullWidth />
+            <LazyRichMessage key={first.id} defaultState={first.markdown} fullWidth />
             <Files files={first.attachments} runId={first.id} readImage={view.readImage} t={t} />
           </>
         )}

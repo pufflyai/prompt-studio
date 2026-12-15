@@ -1,5 +1,6 @@
 import { Button, Card, Stack, Text } from "@chakra-ui/react";
-import { MarkdownEditor, RichMessage } from "@pstdio/ui/rich-text";
+import { LazyRichMessage } from "@pstdio/ui";
+import { LazyMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import { useState } from "react";
 import { ManageChannels } from "./channel-dialog";
 import { MemorySettings } from "./memory-settings";
@@ -57,7 +58,7 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
           }
         }}
       />
-      <MarkdownEditor
+      <LazyMarkdownEditor
         key={editorKey}
         isEditable
         ariaLabel={t("agents.identity", "Instructions")}
@@ -75,7 +76,7 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
                 "Instructions changed. Review the saved version before applying your draft.",
               )}
             </Text>
-            <RichMessage key={data.identity.revision} defaultState={data.identity.markdown} fullWidth />
+            <LazyRichMessage key={data.identity.revision} defaultState={data.identity.markdown} fullWidth />
           </Card.Body>
         </Card.Root>
       )}
