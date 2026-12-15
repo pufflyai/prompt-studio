@@ -1,6 +1,12 @@
+import { join } from "node:path";
 import { runTestCommand, TestCommandError } from "../scripts/run-test-command";
 
 interface FailedSmokeReport {
+  host?: { version?: unknown };
+  extension?: { id?: unknown; sourceHash?: unknown };
+  coverage?: { projectContext?: unknown; visited?: unknown; unexercised?: unknown; counts?: unknown };
+  evidence?: { directory?: unknown; browserLog?: unknown; hostLog?: unknown };
+  durations?: Record<string, unknown>;
   result?: unknown;
   exitCode?: unknown;
   checks?: { id?: unknown; status?: unknown; phase?: unknown; message?: unknown }[];
@@ -61,13 +67,34 @@ const requireOnlyBrowserSetupFailure = (stdout: string) => {
     // Keep the original error out of this failure: its long browser signature can
     // survive report truncation while a later cleanup or additional failure is lost.
     throw new Error("Extension smoke reported cleanup or additional failures; inspect its retained result.");
-  return { message: failed[0]!.message, checks: report.checks };
+  return { message: failed[0]!.message, checks: report.checks, report };
 };
 
 // The terminal merges browser stderr with stdout. Classify only the completed
 // --keep-home report, so truncated logs cannot hide cleanup or other failures.
-export const earlySmokeExit = (report: string) => {
-  const { message, checks } = requireOnlyBrowserSetupFailure(report);
+export const earlySmokeExit = (stdout: string, directory: string) => {
+  const { message, checks, report } = requireOnlyBrowserSetupFailure(stdout);
+  const { coverage, evidence } = report;
+  if (
+    typeof report.host?.version !== "string" ||
+    !report.host.version ||
+    report.extension?.id !== "test.smoke" ||
+    typeof report.extension.sourceHash !== "string" ||
+    !report.extension.sourceHash ||
+    coverage?.projectContext !== "scratch" ||
+    !Array.isArray(coverage.visited) ||
+    !Array.isArray(coverage.unexercised) ||
+    !coverage.counts ||
+    typeof coverage.counts !== "object" ||
+    Array.isArray(coverage.counts) ||
+    !["setup", "host-setup", "install-check", "browser-setup"].every((key) =>
+      Number.isFinite(report.durations?.[key]),
+    ) ||
+    evidence?.directory !== directory ||
+    evidence.hostLog !== join(directory, "evidence/host.log") ||
+    evidence.browserLog !== join(directory, "evidence/browser.jsonl")
+  )
+    return new Error("Missing or incomplete retained extension smoke evidence.");
   if (
     checks.length === smokeCheckIds.size &&
     [...smokeCheckIds].every((id) => {
