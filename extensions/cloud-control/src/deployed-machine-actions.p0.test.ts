@@ -13,7 +13,7 @@ import {
 import { canOpenDeployedPreview, projectDeployedMachineResource } from "./deployed-machine-resource";
 import { listDeployedMachines } from "./deployed-machines-commands";
 import { openDeployedPreview } from "./deployed-preview";
-import { dismissedDeployedMachineKey } from "./deployed-selection";
+import { deployedSelectionWorker, dismissedDeployedMachineKey } from "./deployed-selection";
 import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import type { ControllerMachine } from "./machines";
 
@@ -363,4 +363,21 @@ test.each([
     const { rows } = await listDeployedMachines.run(ctx, {});
     expect(rows[0]).toMatchObject({ id: machine.id, template: "docs-project", state });
   }
+});
+
+test.each(["stop", "selection"])("a failed %s worker shows a safe reason on its machine row", async (operation) => {
+  const { ctx, machine } = fixture("ready", false);
+  const request = ctx.connections.request;
+  ctx.connections.request = async () => {
+    throw new Error("private diagnostic");
+  };
+  const failed =
+    operation === "stop"
+      ? stopDeployedWorkspaceWorker.run(ctx, { machineId: machine.id })
+      : deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true });
+  await expect(failed).rejects.toThrow("private diagnostic");
+  ctx.connections.request = request;
+  const { rows } = await listDeployedMachines.run(ctx, {});
+  expect(rows[0]?.reason).toContain("Could not");
+  expect(rows[0]?.reason).not.toContain("private diagnostic");
 });

@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { discoverGitWorkspace } from "./discovery";
 import { gitFixture } from "./git.test-fixture";
 
@@ -62,4 +63,20 @@ test("Git choice discovery tolerates an invalid user branch sort configuration",
   const repo = await repository();
   await repo.git("config", "branch.sort", "invalid-sort-field");
   expect(await discoverGitWorkspace(repo.context())).toMatchObject({ params: { base: { defaultValue: "main" } } });
+});
+
+test("Git discovery hides the provider when the executable is missing", async () => {
+  const ctx = makeCommandContext({
+    storage: createMemoryStorage(),
+    params: {},
+    overrides: {
+      workspaces: { getDefault: async () => ({ id: "home", executionKind: "local", rootPath: "/example" }) },
+      process: {
+        run: async () => {
+          throw new Error("ENOENT: git");
+        },
+      },
+    },
+  });
+  expect(await discoverGitWorkspace(ctx)).toBeNull();
 });

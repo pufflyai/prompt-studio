@@ -46,18 +46,18 @@ const workspaceHasActiveTickets = async (
 export const reportCleanupFailure = async (
   ctx: Pick<TicketCleanupContext, "activity" | "logger" | "projectId" | "extensionId">,
   ids: string[],
-  type: "ticket" | "workspace" = "ticket",
+  body = "Workspace cleanup failed. Check the workspace list and retry any remaining deletions.",
 ) => {
   const { projectId, extensionId } = ctx;
   if (!projectId || !extensionId) return;
   await inBatches(ids, async (id) => {
     try {
       await ctx.activity.publish(
-        { projectId, extensionId: type === "workspace" ? "pstdio" : extensionId, type, id },
+        { projectId, extensionId, type: "ticket", id },
         {
           kind: "comment",
           key: crypto.randomUUID(),
-          body: "Workspace cleanup failed. Check the workspace list and retry any remaining deletions.",
+          body,
         },
       );
     } catch {
@@ -89,8 +89,7 @@ export const deleteUnusedLinkedWorkspaces = async (
         const linked = new Set<string>();
         if (!(await workspaceHasActiveTickets(ctx, workspace.id, linked, selected)))
           await ctx.workspaces.delete(workspace.id).catch((error) => {
-            if (deleted) affected.add(workspace.id);
-            else for (const id of linked) affected.add(id);
+            for (const id of linked) affected.add(id);
             failureCount++;
             if (failures.length < 20) failures.push(error);
           });
@@ -103,8 +102,14 @@ export const deleteUnusedLinkedWorkspaces = async (
       "Workspace cleanup failed. " +
       errors.map((item) => (item instanceof Error ? item.message : String(item))).join("; ");
     ctx.logger.warn(body);
-    if (!deleted && !(error instanceof AggregateError)) for (const id of selected) affected.add(id);
-    await reportCleanupFailure(ctx, [...affected], deleted ? "workspace" : "ticket");
+    if (deleted) return "Ticket deleted. Workspace cleanup failed. Check the workspace list for any remaining folders.";
+    if (error instanceof AggregateError) await reportCleanupFailure(ctx, [...affected]);
+    else
+      await reportCleanupFailure(
+        ctx,
+        [...selected],
+        "Workspace cleanup could not be verified for this archive operation.",
+      );
   }
 };
 

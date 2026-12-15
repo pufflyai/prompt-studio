@@ -1,7 +1,7 @@
 import type { ExtensionContextBase, ResourceRef } from "@pstdio/sdk/extensions";
 import { usesCloudAccount, type WorkspaceAccess, workspaceAccountKey, workspaceSignIn } from "./deployed-controller";
 import { type ControllerMachine, isTerminal } from "./machines";
-import { deployedMachineKind } from "./resources";
+import { changed, deployedMachineKind } from "./resources";
 
 export function canOpenDeployedPreview(machine: ControllerMachine, cloudAccount = false) {
   if (cloudAccount) {
@@ -45,3 +45,19 @@ export function projectDeployedMachineResource(
     },
   } satisfies ResourceRef;
 }
+
+// Keep an account's last operation failure on its machine row, even after the command has returned.
+export const machineActionErrorKey = (id: string) => "machine-action-error:" + id;
+export const recordMachineAction = async (
+  ctx: Pick<ExtensionContextBase, "storage" | "events" | "logger">,
+  id: string,
+  message: string | null,
+) => {
+  try {
+    if (message) await ctx.storage.set(machineActionErrorKey(id), message);
+    else await ctx.storage.delete(machineActionErrorKey(id));
+    await ctx.events.emit(changed, {});
+  } catch {
+    ctx.logger.warn("Could not update machine action state.", { id });
+  }
+};

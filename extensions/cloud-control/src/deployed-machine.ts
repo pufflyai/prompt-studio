@@ -20,7 +20,11 @@ import {
   workspaceTargetAccess,
 } from "./deployed-controller";
 import { readTestOutput, readWorkspaceLogs } from "./deployed-machine-output";
-import { deployedMachineIdentity, projectDeployedMachineResource } from "./deployed-machine-resource";
+import {
+  deployedMachineIdentity,
+  projectDeployedMachineResource,
+  recordMachineAction,
+} from "./deployed-machine-resource";
 import {
   deployedInstanceTarget,
   deployedMachineId,
@@ -84,19 +88,11 @@ export const stopDeployedWorkspaceWorker = defineCommand({
         machine = change.workspace;
         if (change.changed) await ctx.events.emit(changed, {});
       }
+      await recordMachineAction(ctx, target.id, null);
       return { machineId, state: machine.state };
     } catch (error) {
-      if (target && !ctx.signal.aborted) {
-        try {
-          await ctx.activity.publish(target, {
-            kind: "comment",
-            key: crypto.randomUUID(),
-            body: "Could not stop workspace. Check its current state before retrying.",
-          });
-        } catch {
-          ctx.logger.warn("Could not record workspace shutdown failure.", { machineId });
-        }
-      }
+      if (target && !ctx.signal.aborted)
+        await recordMachineAction(ctx, target.id, "Could not stop workspace. Check its current state before retrying.");
       throw error;
     }
   },

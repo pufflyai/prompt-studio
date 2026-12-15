@@ -8,10 +8,10 @@ import {
   workspaceSignIn,
 } from "./deployed-controller";
 import { stopDeployedWorkspaceWorker } from "./deployed-machine";
-import { deployedMachineIdentity } from "./deployed-machine-resource";
+import { deployedMachineIdentity, recordMachineAction } from "./deployed-machine-resource";
 import { deployedMachineId, workspaceMutationSignIn } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
-import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
+import { deployedMachineActionsSlot, deployedMachineKind } from "./resources";
 
 export function dismissedDeployedMachineKey(id: string, access?: WorkspaceAccess) {
   const account = access ? workspaceAccountKey(access) : null;
@@ -34,13 +34,24 @@ export const deployedSelectionWorker = defineCommand({
     const access = await workspaceAccess(ctx, expectedCloudSignIn ?? null);
     const results = await Promise.allSettled(
       rowIds.map(async (machineId) => {
-        const machine = await getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal);
-        if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
-        if (remove) {
-          await ctx.storage.set(dismissedDeployedMachineKey(machineId, access), true);
-          await ctx.resources.removed(deployedMachineIdentity(ctx, machineId, access));
+        const target = deployedMachineIdentity(ctx, machineId, access);
+        try {
+          const machine = await getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal);
+          if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
+          if (remove) {
+            await ctx.resources.removed(target);
+            await ctx.storage.set(dismissedDeployedMachineKey(machineId, access), true);
+          }
+          await recordMachineAction(ctx, target.id, null);
+        } catch (error) {
+          if (!ctx.signal.aborted)
+            await recordMachineAction(
+              ctx,
+              target.id,
+              "Could not update this workspace. Check its current state before retrying.",
+            );
+          throw error;
         }
-        await ctx.events.emit(changed, {});
       }),
     );
     const failures = results.flatMap((result, index) =>
