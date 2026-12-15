@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { fileTurnFixture } from "./file-turns.test-fixture";
 import { createInstances } from "./instances";
+import { localMachineFixture } from "./local-machine.test-fixture";
 import { createMachineCommands } from "./machine-commands";
 import { createSelectionCommands, instanceRowId } from "./selection-commands";
 
@@ -69,7 +69,7 @@ test.each([
 
 test("canceling Delete stops its changes read and preserves the machine row", async () => {
   const controller = new AbortController();
-  const f = await fileTurnFixture((request) => {
+  const f = await localMachineFixture((request) => {
     const path = new URL(request.url).pathname;
     if (path.endsWith("/changes")) {
       return Response.json({ workspace: { id: f.ref.machineId, state: "canceled", change_cursor: 2 } });
@@ -106,7 +106,7 @@ test("canceling Delete stops its changes read and preserves the machine row", as
 
 test("canceling Delete stops waiting for the machine and keeps its row", async () => {
   const waiting = Promise.withResolvers<void>();
-  const f = await fileTurnFixture((request) => {
+  const f = await localMachineFixture((request) => {
     const path = new URL(request.url).pathname;
     if (path.endsWith("/cancel")) return Response.json({ id: f.ref.machineId, state: "terminating", change_cursor: 1 });
     if (path.endsWith("/changes")) {

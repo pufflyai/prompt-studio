@@ -76,6 +76,12 @@ A workspace deployment page has **Monitoring**, **Machines**, and **Templates** 
 
 Local instances require Docker and a PocketCoder executable. Supply its absolute path, install it on PATH, or build it in a separate PocketCoder checkout. Prompt Studio does not provide that repository's build command.
 
+The **PocketCoder machine** workspace type manages the machine lifecycle.
+**Connect to agent** opens Codex on the machine’s relay workspace. The machine’s
+device must be online, and its metadata must include `pstdio.device_id` and
+`pstdio.workspace_id`. Existing PocketCoder agent sessions can be read in
+Sessions. Follow-ups require an active relay-connected Codex session.
+
 Local instance state lives in the host's private data directory. Runtime owner keys expire after one day and stay outside project files. Build a local Prompt Studio/Codex template with:
 
 ```sh
