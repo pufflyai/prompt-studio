@@ -25,6 +25,11 @@ async function dismissMachine(
   existing: Awaited<ReturnType<CommandContext["storage"]["records"]["read"]>>,
 ) {
   const records = ctx.storage.records;
+  const checkSuperseded = async () => {
+    const current = await records.read(recordId);
+    if (!current.deleted && current.value === true) return false;
+    throw new Error("Machine removal was superseded");
+  };
   const operationId = crypto.randomUUID();
   // The operation ID marks a retryable claim. Only true means link cleanup finished.
   const saved = await records.commit({
@@ -34,14 +39,14 @@ async function dismissMachine(
   if (saved.state === "refused" || saved.state === "needs-attention")
     throw new Error(saved.reason ?? "Cannot save dismissal");
   const claim = await records.read(recordId);
-  if (claim.value !== operationId) return false;
+  if (claim.value !== operationId) return checkSuperseded();
   try {
     await ctx.resources.removed(target);
     const completed = await records.commitIfCurrent({
       operationId: crypto.randomUUID(),
       edits: [{ recordId, expectedRevision: claim.revision, replace: true }],
     });
-    if (!completed) return false;
+    if (!completed) return checkSuperseded();
     if (completed.state === "refused" || completed.state === "needs-attention")
       throw new Error(completed.reason ?? "Cannot complete dismissal");
   } catch (error) {
