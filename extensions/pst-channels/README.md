@@ -32,13 +32,15 @@ All configuration and inspection commands use the `pst pstdio.channels` namespac
 
 ## Supervisor alerts
 
-Recurring alerts require owner approval for the specific routine revision and Slack destination. Check the routine with `pst pstdio.agents routines show --routine-id <id>` and the audience with `pst pstdio.channels destinations list`. Adding a source does not authorize alerts.
+In the workbench command palette, use **Configure Supervisor alerts** to approve or disable alerts. Recurring alerts require owner approval for the specific routine revision and Slack destination. Check the routine with `pst pstdio.agents routines show --routine-id <id>` and the audience with `pst pstdio.channels destinations list`. Adding a source does not authorize alerts.
 
 The selected routine can send one message per run. Supervisor decides when to alert you and what to say. A routine reply with no channel message stays in Activity. Use `pst pstdio.channels deliveries list` to check Slack delivery. Changing the destination audience or editing, pausing or resuming the routine requires fresh approval.
 
 ## Delivery and recovery
 
 An unexpected supervisor exit can leave the last connection status visible until the next reconciliation. Prompt Studio cleans up the old gateway, and Channels starts a fresh generation on the assigned device. If a credential or workspace needs attention, correct the values in Settings, enable Slack and save.
+
+The workbench command palette includes **Authorize Slack deliveries**, **Revoke Slack authorization** and **Resolve uncertain delivery**. Use **Change Slack destination** with the alias `default` to replace an old workspace’s default. Confirm the new audience and issue fresh grants.
 
 Sending outside the originating thread requires an owner-issued grant for a specific task and destination. A native agent task requires its session and request IDs. An automation requires the durable run ID and the original command reference. Set an expiry within 24 hours and a quota of 1–50 deliveries. Channels selects the single matching grant for the verified task and destination. Use `--authorization-grant` if several apply.
 

@@ -135,7 +135,10 @@ test("one Slack connection has independent sources with one target each, includi
 
 test("only eligible targets are listed and changing the target replaces its configuration", async () => {
   const { ctx, storage } = await setup();
+  const query = ctx.sessions.query;
+  ctx.sessions.query = async (input) => (input?.cursor ? query(input) : { items: [], nextCursor: "page-2" });
   const choices = await targetOptions.run(ctx, {});
+  expect(choices.some((c) => c.id === "session/saved")).toBe(true);
   expect(choices.map((c) => c.label).join(" ")).toContain("New session");
   expect(choices.map((c) => c.label).join(" ")).not.toMatch(/Other|Supervisor/);
   const input = { ...(await action(ctx)), channel: "C123", target: "new", respond: "mentions" };
@@ -150,6 +153,8 @@ test("only eligible targets are listed and changing the target replaces its conf
   const edit = await action(ctx, "edit-source", "C123");
   ctx.sessions.get = async () => ({ id: "saved", workspaceId: "workspace", agent: "codex" }) as never;
   await saveSource.run(ctx, { ...edit, target: choices.find((c) => c.label.includes("Existing"))!.id });
+  ctx.sessions.query = async () => ({ items: [], nextCursor: null });
+  await saveSource.run(ctx, { ...(await action(ctx, "edit-source", "C123")), respond: "threads" });
   const next = (await readBinding(storage, "C123")).value;
   expect(next?.sessionId).toBe("saved");
   expect(next?.harness).toBeUndefined();

@@ -41,3 +41,16 @@ test("delivery resolution keeps its stable values and has translated French choi
     "deliveries.abandon": "Abandonner cet envoi",
   });
 });
+
+test("owner administration is searchable outside Slack settings", () => {
+  for (const id of [
+    "grants-issue",
+    "grants-revoke",
+    "deliveries-resolve",
+    "configure-supervisor-alerts",
+    "edit-destination",
+  ]) {
+    const command = extension.commands?.find((command) => command.id === id);
+    expect(command).toMatchObject({ requiresOwnerConfirmation: true, palette: [{ group: "Slack" }] });
+  }
+});

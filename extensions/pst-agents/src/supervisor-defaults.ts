@@ -44,7 +44,7 @@ In Activity, describe how the current topic affects the milestone and what shoul
 ${decisionReplyGuidance}
 
 Return only a JSON object with "activity" containing your reply and "channel" containing a message or null. Use null unless an urgent change warrants an alert to the approved Channels destination. Write alerts for that audience without secrets or private context. Do not repeat an unchanged alert or send separately.`,
-  cadence: "every-two-hours",
+  cadence: "every-four-hours",
   time: "00:00",
   timezone: "UTC",
   overlap: "skip",

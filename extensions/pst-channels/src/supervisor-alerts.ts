@@ -58,6 +58,7 @@ export const alertParams = {
 
 export const configureAlerts = defineCommand({
   id: "configure-supervisor-alerts",
+  palette: [{ group: "Slack" }],
   title: l10n("alerts.configure", "Configure Supervisor alerts"),
   requiresOwnerConfirmation: true,
   cli: { path: ["alerts", "configure"] },

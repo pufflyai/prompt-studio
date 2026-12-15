@@ -283,3 +283,26 @@ test("explicit Slack names resolve separately from aliases, including names with
   );
   expect((await send("#dev_team")).destination).toBe("another");
 });
+
+test("an owner can replace a previous workspace's default without reusing its grants", async () => {
+  const { storage } = await setup();
+  const destination = await readDestination(storage, "default");
+  await writeDestination(storage, destination.record, {
+    schema: 1,
+    alias: "default",
+    teamId: "T999",
+    channelId: "C999",
+  });
+  const old = await readDestination(storage, "default");
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { projectId: encoded.projectId } });
+  const [option] = await channelCommands.destinationAudience.run(ctx, { alias: "default" });
+  const input = { alias: "default", channelId: "C123", audience: option!.id };
+  const task = { ...ctx, invocation: { ...ctx.invocation, authority: encoded } };
+  const human = { ...ctx, invocation: { ...ctx.invocation, authority: owner } };
+  await expect(channelCommands.editDestination.run(task, input)).rejects.toThrow();
+  await channelCommands.editDestination.run(human, input);
+  const updated = await readDestination(storage, "default");
+  expect(updated.value).toMatchObject({ teamId: "T123", channelId: "C123" });
+  expect(updated.value?.audienceRevision).not.toBe(old.value?.audienceRevision);
+  await expect(channelCommands.editDestination.run(human, input)).rejects.toThrow("changed");
+});

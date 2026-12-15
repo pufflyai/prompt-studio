@@ -5,7 +5,7 @@
   "agents.agent": "Supervisor",
   "agents.configure": "Configurer Supervisor",
   "agents.create": "Configurer Supervisor",
-  "agents.createDescription": "Configurer Supervisor avec une vérification du projet toutes les deux heures. Suspendez-la dans Routines.",
+  "agents.createDescription": "Configurer Supervisor avec une vérification du projet toutes les quatre heures. Suspendez-la dans Routines.",
   "agents.cursor": "Curseur de pagination",
   "agents.decision": "Résolution",
   "agents.emptyDescription": "Configurez Supervisor sur l’appareil qui l’exécutera.",

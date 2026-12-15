@@ -10,8 +10,7 @@ const supervisors = commandRef<Record<string, never>, { items: { id: string; ena
   extensionId: "pstdio.agents",
   id: "list",
 });
-const choices = async (ctx: CommandContext) => {
-  const { value } = await readConnection(ctx.storage);
+const supervisorChoices = async (ctx: CommandContext) => {
   const options: { id: string; label: string }[] = [{ id: "new", label: "New session" }];
   const available = await ctx.extensions?.list();
   if (available?.extensions.some((e) => e.extensionId === "pstdio.agents" && e.enabled && e.status === "loaded")) {
@@ -24,16 +23,25 @@ const choices = async (ctx: CommandContext) => {
         });
       }
   }
+  return options;
+};
+const choices = async (ctx: CommandContext) => {
+  const options = await supervisorChoices(ctx);
+  const { value } = await readConnection(ctx.storage);
   const local = value ?? (await newSlackConnection(ctx, "").catch(() => undefined));
   if (local) {
-    const sessions = await ctx.sessions
-      .query({ workspaceId: local.workspaceId, limit: 100, orderBy: "lastActivity" })
-      .catch(() => null);
-    for (const session of sessions?.items.filter((s) => canReceive(s, local)) ?? [])
-      options.push({
-        id: `session/${session.id}`,
-        label: `Existing session · ${session.title || "Untitled"} (${session.id.slice(0, 8)})`,
-      });
+    let cursor: string | undefined;
+    do {
+      const sessions = await ctx.sessions
+        .query({ workspaceId: local.workspaceId, limit: 100, orderBy: "lastActivity", cursor })
+        .catch(() => null);
+      for (const session of sessions?.items.filter((s) => canReceive(s, local)) ?? [])
+        options.push({
+          id: `session/${session.id}`,
+          label: `Existing session · ${session.title || "Untitled"} (${session.id.slice(0, 8)})`,
+        });
+      cursor = sessions?.nextCursor ?? undefined;
+    } while (cursor);
   }
   return options;
 };
@@ -145,7 +153,12 @@ export const saveSource = defineCommand({
   async run(ctx, { channel, snapshot, editing, target, harness, respond, allow }) {
     const { connection, current, common, channelId } = await checkSource(ctx, channel, snapshot, !!editing);
     if (!connection.inboundAppId) throw new Error("Connect Slack with an app token to receive messages.");
-    if (!(await choices(ctx)).some((option) => option.id === target))
+    // configureSource checks an existing session by ID, even if it is absent from the picker.
+    if (
+      target !== "new" &&
+      !target.startsWith("session/") &&
+      !(await supervisorChoices(ctx)).some((option) => option.id === target)
+    )
       throw new Error("The selected target is no longer available.");
     if (target === "new" && !harness?.harnessId) throw new Error("Choose a provider and model for new sessions.");
     const senderIds = allow?.trim() ? memberIds(allow) : "";

@@ -70,7 +70,7 @@ const configureDestination = defineCommand({
     revision: params.text({ label: l10n("destinations.revision", "Expected destination revision"), required: true }),
   },
   async run(ctx, { alias, channelId, revision }) {
-    if (alias === "default") throw new Error("The default destination cannot be reassigned.");
+    if (alias === "default") ownerPrincipal(requireTaskAuthority(ctx));
     if (!validAlias.test(alias) || !slackChannelId.test(channelId))
       throw new Error("Enter a valid alias and channel ID.");
     const { value: connection } = await readConnection(ctx.storage);
@@ -88,7 +88,7 @@ const configureDestination = defineCommand({
   },
 });
 
-// Use a short snapshot in the menu. Raw storage revisions can exceed dialog limits.
+// Use a short snapshot in the confirmation dialog. Raw storage revisions can exceed dialog limits.
 const destinationSnapshot = (revision: string) => Bun.CryptoHasher.hash("sha256", revision, "hex");
 
 const destinationAudience = defineCommand({
@@ -106,6 +106,8 @@ const destinationAudience = defineCommand({
 
 const editDestination = defineCommand({
   id: "edit-destination",
+  palette: [{ group: "Slack" }],
+  requiresOwnerConfirmation: true,
   title: l10n("destinations.configure", "Change Slack destination"),
   params: {
     alias: destinationAlias,
@@ -280,6 +282,7 @@ export const resolveParams = {
 
 const resolve = defineCommand({
   id: "deliveries-resolve",
+  palette: [{ group: "Slack" }],
   requiresOwnerConfirmation: true,
   title: l10n("deliveries.resolve", "Resolve uncertain delivery"),
   cli: { path: ["deliveries", "resolve"] },
