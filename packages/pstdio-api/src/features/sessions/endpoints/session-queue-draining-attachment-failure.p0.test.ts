@@ -18,11 +18,6 @@ describe("session queue draining with a corrupted attachment entry", () => {
     const isolated = await createIsolatedApp({ deferExit: true });
     try {
       const project = await createProject(isolated.app, "Corrupted Attachment Drain Project");
-      await isolated.app.request("/v1/settings", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({}),
-      });
 
       const holder = await isolated.deps.sessionService.create({
         project_id: project.id,

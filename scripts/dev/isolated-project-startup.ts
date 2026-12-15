@@ -8,19 +8,31 @@ const DOCKER_FAILURE_LIMIT = 5;
 type Project = { id: string; name: string };
 type ProjectAnswer = { projects?: Project[]; status?: number };
 
-/** One request for the demo project; a container that is still booting answers nothing. */
-const askForProject = async (apiPort: number, token: string | undefined): Promise<ProjectAnswer> => {
-  try {
-    const response = await fetch(`http://127.0.0.1:${apiPort}/v1/projects/query`, {
-      headers: token ? { authorization: `Bearer ${token}` } : undefined,
-      signal: AbortSignal.timeout(10_000),
-    });
+/** Read the isolated home, including projects beyond the first page. */
+const askForProject = async (baseUrl: string, token: string | undefined): Promise<ProjectAnswer> => {
+  const url = new URL("/v1/projects/query", baseUrl);
+  const projects: Project[] = [];
+  const signal = AbortSignal.timeout(10_000);
+  while (true) {
+    const response = await fetch(url, { headers: token ? { authorization: `Bearer ${token}` } : undefined, signal });
     if (!response.ok) return { status: response.status };
-    return { status: response.status, projects: (await response.json()).items as Project[] };
-  } catch {
-    return {};
+    const page = (await response.json()) as { items: Project[]; nextCursor: string | null };
+    projects.push(...page.items);
+    if (!page.nextCursor) return { status: response.status, projects };
+    url.searchParams.set("cursor", page.nextCursor);
   }
 };
+
+export const findDemoProject = async (baseUrl: string, token: string | undefined) => {
+  const { projects, status } = await askForProject(baseUrl, token);
+  if (!projects) throw new Error(`Reading isolated projects failed: HTTP ${status}`);
+  return projects.find((entry) => entry.name === SEEDED_PROJECT_NAME);
+};
+
+if (import.meta.main) {
+  const project = await findDemoProject(process.env.PSTDIO_API_URL!, process.env.PSTDIO_API_TOKEN);
+  if (project) console.log(project.id);
+}
 
 const selectSeededProject = (projects: Project[], seededProjectId?: () => string | undefined) => {
   if (!projects.length) return undefined;
@@ -57,7 +69,9 @@ export const waitForSeededProject = async (
     }
   };
   while (running()) {
-    const { projects, status } = await askForProject(apiPort, token());
+    const { projects, status } = await askForProject(`http://127.0.0.1:${apiPort}`, token()).catch(
+      (): ProjectAnswer => ({}),
+    );
     const project = selectSeededProject(projects ?? [], seededProjectId);
     if (project) return project;
     rejected = status === 401 || status === 403 ? rejected + 1 : 0;

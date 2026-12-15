@@ -129,7 +129,7 @@ test("packaged session APIs expose usage, execution exits, and guarded follow-up
     const rows = (
       await request(`/projects/${project.id}/sessions?createdFrom=${encodeURIComponent(session.created_at)}`)
     ).items;
-    expect(rows).toMatchObject([{ id: session.id, usage: page.items[0].usage }]);
+    expect(rows).toMatchObject([{ id: session.id, usage }]);
     const execute = async (id: string, params: unknown) =>
       (
         await request(`/projects/${project.id}/extensions/commands/test.session-query.command.${id}/execute`, {

@@ -34,10 +34,13 @@ test("an extension preview waits for the isolated stack to finish seeding", asyn
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    fetch: () => Response.json({ items: [orphan, project], nextCursor: null }),
+    fetch: (request) =>
+      new URL(request.url).searchParams.get("cursor") === "next+page"
+        ? Response.json({ items: [project], nextCursor: null })
+        : Response.json({ items: [orphan], nextCursor: "next+page" }),
   });
   const readinessMarkers = ["stale-project", project.id];
-  const monitor = { isContainerRunning: () => true, readContainerLogs: () => "" };
+  const monitor = { isContainerRunning: () => readinessMarkers.length > 0, readContainerLogs: () => "" };
   try {
     expect(
       await waitForSeededProject(

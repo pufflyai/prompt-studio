@@ -572,7 +572,12 @@ const files = async (api: StackApi, seed: Seed, originalProjectFiles?: Record<st
   return digests;
 };
 
-export const readUpgradeProject = async (api: StackApi, seed: Seed, originalProjectFiles?: Record<string, string>) => {
+export const readUpgradeProject = async (
+  api: StackApi,
+  seed: Seed,
+  stage: "baseline" | "candidate",
+  originalProjectFiles?: Record<string, string>,
+) => {
   const prefix = `/projects/${seed.id}`;
   const { items: projects } = await api.get<{ items: { id: string; name: string }[] }>("/projects/query");
   assert.equal(projects.find(({ id }) => id === seed.id)?.name, seed.name, "Original project is missing");
@@ -648,7 +653,13 @@ export const readUpgradeProject = async (api: StackApi, seed: Seed, originalProj
     sessions.push({ id, title: session.title, archived: session.archived, messages: transcriptDigest(messages) });
   });
   const view = await api.get<BoardView>(`${prefix}/board-views/${seed.viewId}`);
-  const { defaultViewId } = await api.get<{ defaultViewId: string }>(await plannerViewsPath(api, seed.id));
+  const views = await plannerViewsPath(api, seed.id);
+  const page = await api.get<{ defaultViewId?: string }>(views + "/query");
+  // Published baselines before API 0.7 only return the default on the unpaged route.
+  const defaultViewId =
+    stage === "baseline" && !("defaultViewId" in page)
+      ? (await api.get<{ defaultViewId: string }>(views)).defaultViewId
+      : page.defaultViewId;
   assert.equal(defaultViewId, seed.viewId, "Planner's default saved view changed");
   const tree = await files(api, seed, originalProjectFiles);
   assert(Object.keys(tree).length >= sizes.files, "Project files are missing");
