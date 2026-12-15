@@ -3,22 +3,30 @@ import type { JsonObject } from "../extension-kernel/types/json";
 import type { NavigationTarget } from "../extension-kernel/types/navigation-target";
 import type { ResourceRef } from "../extension-kernel/types/resources";
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export type NotificationKind = "needs_review" | "ready_to_merge" | "blocked" | "approval_required" | "failed" | "info";
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export type NotificationStatus = "open" | "read" | "snoozed" | "done" | "dismissed" | "expired";
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export type NotificationFinalStatus = "done" | "dismissed";
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export type SetNotificationStatusInput =
   | { status: "read" | NotificationFinalStatus; snoozedUntil?: never }
   | { status: "snoozed"; snoozedUntil: string };
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export type NotificationPriority = "low" | "normal" | "high" | "urgent";
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export type NotificationActorType = "user" | "agent" | "system";
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export type NotificationOrigin = "core" | "extension" | "agent";
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export type NotificationAction =
   | {
       id: string;
@@ -44,6 +52,7 @@ export type NotificationAction =
       primary?: boolean;
     };
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export interface Notification {
   id: string;
   projectId: string;
@@ -70,6 +79,7 @@ export interface Notification {
   expiresAt?: string | null;
 }
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export interface CreateNotificationInput {
   projectId: string;
   title: string;
@@ -85,6 +95,7 @@ export interface CreateNotificationInput {
   metadata?: JsonObject;
 }
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export interface UpdateNotificationInput {
   priority?: NotificationPriority;
   /** @deprecated Use notifications.setStatus with status and snoozedUntil. */
@@ -92,6 +103,7 @@ export interface UpdateNotificationInput {
   metadata?: JsonObject;
 }
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export interface ListNotificationsQuery {
   status?: NotificationStatus | NotificationStatus[];
   priority?: NotificationPriority | NotificationPriority[];
@@ -102,6 +114,7 @@ export interface ListNotificationsQuery {
   limit?: number;
 }
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export interface ListNotificationsResponse {
   items: Notification[];
   nextCursor?: string | null;

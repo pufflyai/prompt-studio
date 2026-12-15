@@ -279,6 +279,12 @@ export const buildApp = async (
       join(storageRoot, "session-imports"),
     ),
     settingsService,
+    localDevice: {
+      deviceId: environmentId,
+      get deviceName() {
+        return hostname();
+      },
+    },
     workspaceCapacityService,
     skillService,
     boardViewsService: boardViewsDBService,

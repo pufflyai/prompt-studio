@@ -99,6 +99,7 @@ export interface ExtensionWorkspaceProvider {
 }
 
 /** Live capacity of the device serving the request. This setting is never synced. */
+/** @deprecated Workspace limits retire in API 0.7. */
 export interface WorkspaceCapacity {
   deviceId: string;
   deviceName: string;
@@ -124,10 +125,14 @@ export interface ExtensionWorkspacesApi {
   /** Returns null when the requested file has no change in this comparison. */
   diffFile(id: string, mode: "current" | "fork_point", path: string): Promise<WorkspaceDiffFile | null>;
   diffSummary(id: string, mode: "current" | "fork_point"): Promise<WorkspaceDiffSummary>;
+  /** Identity of the device executing the command. */
+  getDevice(): Promise<{ deviceId: string; deviceName: string }>;
   /** Counts distinct workspaces running sessions, across all projects on this device. */
   /** Read this device by default, or an online account device over its authenticated project channel. */
+  /** @deprecated Capacity limits retire in API 0.7. Use ctx.workspaces.getDevice() for local identity. */
   getCapacity(input?: { deviceId?: string }): Promise<WorkspaceCapacity>;
   /** Sets this device's limit and starts waiting sessions when capacity opens. */
+  /** @deprecated Workspace limits retire in API 0.7. */
   updateCapacity(input: { limit: number | null }): Promise<WorkspaceCapacity>;
   listProviders(): Promise<ExtensionWorkspaceProvider[]>;
   getDefault(): Promise<ExtensionWorkspace | null>;

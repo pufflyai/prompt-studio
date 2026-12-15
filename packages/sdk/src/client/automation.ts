@@ -8,6 +8,7 @@ import type {
 } from "pstdio-api-contracts";
 import type { RequestFn } from "./request";
 
+/** @deprecated External automation retires in API 0.7. Only installed extensions can enqueue their own commands. */
 export type AutomationClient = {
   issueToken(
     input: IssueAutomationTokenInput,
