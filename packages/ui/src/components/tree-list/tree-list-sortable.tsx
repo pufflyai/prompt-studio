@@ -1,19 +1,21 @@
 import { Box, Stack, type StackProps } from "@chakra-ui/react";
-import { DndContext, type DragMoveEvent, PointerSensor, useDndMonitor, useSensor, useSensors } from "@dnd-kit/core";
-import { Fragment, type MouseEvent as ReactMouseEvent, type RefObject, useContext, useState } from "react";
-import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListSection } from "./tree-list.types";
+import { DndContext, type DragMoveEvent, useDndMonitor } from "@dnd-kit/core";
+import { Component, Fragment, type MouseEvent as ReactMouseEvent, useContext, useState } from "react";
+import { shallow } from "zustand/shallow";
+import type { TreeListProps } from "./tree-list";
+import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode, TreeListSection } from "./tree-list.types";
 import {
   createTreeListDropHandler,
   dragPointerY,
   dropTargetFor,
   treeListCollisionDetection,
 } from "./tree-list-drag-handling";
-import { SharedTreeListDragContext } from "./tree-list-drag-provider";
+import { SharedTreeListDragContext, useTreeListDragSensors } from "./tree-list-drag-provider";
 import { type TreeListDropIndicator, treeListDropIndicator } from "./tree-list-drop-indicator";
-import { buildVirtualRows, type VirtualRow } from "./tree-list-model";
+import { buildVirtualRows, isActiveNode, type VirtualSectionHeaderRow } from "./tree-list-model";
 import { TreeListNodes } from "./tree-list-nodes";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
-import { type TreeListMovePolicy, toSectionDragId, verticalTreeDrag } from "./tree-list-reorder";
+import { toSectionDragId, verticalTreeDrag } from "./tree-list-reorder";
 import { TreeListReveal } from "./tree-list-reveal";
 import { TreeListSectionHeader } from "./tree-list-section-header";
 import { TreeListSelectionContext } from "./tree-list-selection-context";
@@ -25,7 +27,7 @@ type TreeListRowVariant = "compact" | "tree";
 
 interface SortableSectionGroupProps {
   section: TreeListSection;
-  sectionRows: VirtualRow[];
+  headerRow?: VirtualSectionHeaderRow;
   expandedNodeIds: string[];
   activeNodeId?: string | string[] | null;
   rowVariant: TreeListRowVariant;
@@ -38,15 +40,76 @@ interface SortableSectionGroupProps {
   onMoveNode?: (sourceNodeId: string, targetNodeId?: string, position?: "before" | "after" | "inside") => void;
   onSectionContextMenu?: (event: ReactMouseEvent<HTMLElement>, sectionId: string) => void;
   indicator: TreeListDropIndicator | null;
-  dragging: boolean;
+  showEmptyDropZone: boolean;
   focusRowId?: string;
   onRowFocus: (id: string) => void;
 }
 
-const SortableSectionGroup = (props: SortableSectionGroupProps) => {
+// Pinned sections share a keyboard cursor and expansion lists. A change to a
+// sibling should only reach this group if the cursor or selection crossed it.
+const nodeStateChanged = (
+  nodes: TreeListNode[],
+  current: SortableSectionGroupProps,
+  next: SortableSectionGroupProps,
+): boolean =>
+  nodes.some(
+    ({ id, children }) =>
+      (id === current.focusRowId) !== (id === next.focusRowId) ||
+      isActiveNode(id, current.activeNodeId) !== isActiveNode(id, next.activeNodeId) ||
+      current.expandedNodeIds.includes(id) !== next.expandedNodeIds.includes(id) ||
+      (children && nodeStateChanged(children, current, next)),
+  );
+
+class SortableSectionGroup extends Component<SortableSectionGroupProps> {
+  private focus = (id: string) => this.props.onRowFocus(id);
+  private navigate: NonNullable<SortableSectionGroupProps["onNavigate"]> = (event) => this.props.onNavigate?.(event);
+  private toggleSection = (id: string) => this.props.onToggleSection?.(id);
+  private toggleNode = (id: string) => this.props.onToggleNode?.(id);
+  private menu: NonNullable<SortableSectionGroupProps["onSectionContextMenu"]> = (...args) =>
+    this.props.onSectionContextMenu?.(...args);
+  private move: NonNullable<SortableSectionGroupProps["onMoveNode"]> = (...args) => this.props.onMoveNode?.(...args);
+
+  shouldComponentUpdate(next: SortableSectionGroupProps) {
+    const current = this.props;
+    const header = current.headerRow?.key;
+    return (
+      current.section !== next.section ||
+      !shallow(current.headerRow, next.headerRow) ||
+      current.showEmptyDropZone !== next.showEmptyDropZone ||
+      current.indicator !== next.indicator ||
+      current.rowVariant !== next.rowVariant ||
+      current.nodeGap !== next.nodeGap ||
+      current.sectionGap !== next.sectionGap ||
+      current.linkComponent !== next.linkComponent ||
+      Boolean(current.onNavigate) !== Boolean(next.onNavigate) ||
+      Boolean(current.onMoveNode) !== Boolean(next.onMoveNode) ||
+      Boolean(current.onSectionContextMenu) !== Boolean(next.onSectionContextMenu) ||
+      (current.focusRowId === undefined) !== (next.focusRowId === undefined) ||
+      (current.focusRowId === header) !== (next.focusRowId === header) ||
+      nodeStateChanged(current.section.nodes, current, next)
+    );
+  }
+
+  render() {
+    const { onNavigate, onMoveNode, onSectionContextMenu } = this.props;
+    return (
+      <SectionContent
+        {...this.props}
+        onRowFocus={this.focus}
+        onNavigate={onNavigate && this.navigate}
+        onToggleSection={this.toggleSection}
+        onToggleNode={this.toggleNode}
+        onSectionContextMenu={onSectionContextMenu && this.menu}
+        onMoveNode={onMoveNode && this.move}
+      />
+    );
+  }
+}
+
+const SectionContent = (props: SortableSectionGroupProps) => {
   const {
     section,
-    sectionRows,
+    headerRow,
     expandedNodeIds,
     activeNodeId,
     rowVariant,
@@ -59,13 +122,10 @@ const SortableSectionGroup = (props: SortableSectionGroupProps) => {
     onMoveNode,
     onSectionContextMenu,
     indicator,
-    dragging,
+    showEmptyDropZone,
     focusRowId,
     onRowFocus,
   } = props;
-
-  const headerRow = sectionRows.find((row) => row.kind === "section-header");
-  const nodeRows = sectionRows.filter((row) => row.kind === "node");
 
   return (
     <SortableHost
@@ -77,7 +137,7 @@ const SortableSectionGroup = (props: SortableSectionGroupProps) => {
     >
       {(listeners) => (
         <>
-          {headerRow && headerRow.kind === "section-header" ? (
+          {headerRow ? (
             // Drag listeners live on the header so dragging the section moves
             // it, while click-to-collapse still works via the activation
             // distance on the pointer sensor.
@@ -99,10 +159,8 @@ const SortableSectionGroup = (props: SortableSectionGroupProps) => {
             </Box>
           ) : null}
           {/* An empty bare section is invisible until a drag starts; then it offers a row-sized drop zone. */}
-          {dragging && !headerRow && nodeRows.length === 0 ? (
-            <Box h="tree-empty-drop-zone" data-tree-list-empty-drop-zone="" />
-          ) : null}
-          <TreeListReveal open={!headerRow || (headerRow.kind === "section-header" && headerRow.expanded)}>
+          {showEmptyDropZone ? <Box h="tree-empty-drop-zone" data-tree-list-empty-drop-zone="" /> : null}
+          <TreeListReveal open={!headerRow || headerRow.expanded}>
             <TreeListNodes
               sectionId={section.id}
               nodes={section.nodes}
@@ -121,7 +179,7 @@ const SortableSectionGroup = (props: SortableSectionGroupProps) => {
               onRowFocus={onRowFocus}
             />
             {section.nodes.length === 0 ? section.emptyState : null}
-            {section.pagination && (!headerRow || (headerRow.kind === "section-header" && headerRow.expanded)) ? (
+            {section.pagination && (!headerRow || headerRow.expanded) ? (
               <TreeListPageBoundary pagination={section.pagination} />
             ) : null}
           </TreeListReveal>
@@ -132,7 +190,7 @@ const SortableSectionGroup = (props: SortableSectionGroupProps) => {
 };
 
 type SortableSectionsProps = Omit<
-  TreeListSortableProps,
+  TreeListProps,
   "onReorderSections" | "onReorderNodes" | "canMove" | "expandedSectionIds" | "expandedNodeIds"
 > & {
   expandedSectionIds: string[];
@@ -187,7 +245,9 @@ const SortableSections = (props: SortableSectionsProps) => {
         <Fragment key={section.id}>
           <SortableSectionGroup
             section={section}
-            sectionRows={rows.filter((row) => row.sectionId === section.id)}
+            headerRow={rows.find(
+              (row): row is VirtualSectionHeaderRow => row.sectionId === section.id && row.kind === "section-header",
+            )}
             expandedNodeIds={expandedNodeIds}
             rowVariant={rest.rowVariant ?? "tree"}
             nodeGap={rest.nodeGap}
@@ -200,7 +260,11 @@ const SortableSections = (props: SortableSectionsProps) => {
             onMoveNode={rest.onMoveNode}
             onSectionContextMenu={rest.onSectionContextMenu}
             indicator={indicator}
-            dragging={Boolean(drag)}
+            showEmptyDropZone={
+              Boolean(drag) &&
+              !section.label &&
+              !rows.some((row) => row.sectionId === section.id && row.kind === "node")
+            }
             focusRowId={keyboard.focusRowId}
             onRowFocus={keyboard.onRowFocus}
           />
@@ -216,28 +280,7 @@ const SortableSections = (props: SortableSectionsProps) => {
   );
 };
 
-interface TreeListSortableProps {
-  virtualize?: boolean;
-  scrollRef?: RefObject<HTMLDivElement | null>;
-  sections: TreeListSection[];
-  expandedSectionIds?: string[];
-  expandedNodeIds?: string[];
-  activeNodeId?: string | string[] | null;
-  rowVariant?: TreeListRowVariant;
-  sectionGap?: StackProps["gap"];
-  nodeGap?: StackProps["gap"];
-  linkComponent?: TreeListLinkComponent;
-  onNavigate?: (event: TreeListNavigateEvent) => void;
-  onToggleSection?: (sectionId: string) => void;
-  onToggleNode?: (nodeId: string) => void;
-  onMoveNode?: (sourceNodeId: string, targetNodeId?: string, position?: "before" | "after" | "inside") => void;
-  onSectionContextMenu?: (event: ReactMouseEvent<HTMLElement>, sectionId: string) => void;
-  onReorderSections?: (nextSectionIds: string[]) => void;
-  onReorderNodes?: (sectionId: string, nextNodeIds: string[]) => void;
-  canMove?: TreeListMovePolicy;
-}
-
-export const TreeListSortable = (props: TreeListSortableProps) => {
+export const TreeListSortable = (props: TreeListProps) => {
   const {
     sections,
     expandedSectionIds = [],
@@ -257,7 +300,7 @@ export const TreeListSortable = (props: TreeListSortableProps) => {
     canMove,
   } = props;
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const sensors = useTreeListDragSensors();
   const usesSharedDragContext = useContext(SharedTreeListDragContext);
   const collisionDetection = treeListCollisionDetection(sections, canMove);
   const handleDragEnd = createTreeListDropHandler({

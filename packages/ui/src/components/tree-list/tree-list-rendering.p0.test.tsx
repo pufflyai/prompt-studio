@@ -3,9 +3,12 @@ import { ChakraProvider } from "@chakra-ui/react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { psTheme } from "@/theme";
 import { ListRow } from "../list-row/list-row";
+import { TreeListDragProvider } from "./tree-list-drag-provider";
 import { buildVirtualRows } from "./tree-list-model";
 import { TreeListRow } from "./tree-list-row";
+import { TreeListSectionHeader } from "./tree-list-section-header";
 import { TreeListSelectionProvider } from "./tree-list-selection-context";
+import { TreeListSortable } from "./tree-list-sortable";
 import { VirtualTreeList } from "./tree-list-virtual";
 
 test("session navigation updates the old and new selection and keeps other row actions current", async () => {
@@ -149,5 +152,54 @@ test("virtual session rows skip unrelated focus, selection and parent updates", 
     await act(async () => renderer?.unmount());
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
     globalThis.ResizeObserver = observer;
+  }
+});
+
+test("collapsing a pinned group leaves sibling groups intact and their handlers current", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const sections = ["first", "second"].map((id) => ({
+    id,
+    label: id,
+    nodes: [{ id: `${id}-node`, label: id, children: [{ id: `${id}-child`, label: "Child" }] }],
+  }));
+  const events: string[] = [];
+  const render = (revision: number, expandedSectionIds: string[], expandedNodeIds: string[], activeNodeId?: string) => (
+    <ChakraProvider value={psTheme}>
+      <TreeListDragProvider sections={sections}>
+        <TreeListSortable
+          sections={sections}
+          expandedSectionIds={expandedSectionIds}
+          expandedNodeIds={expandedNodeIds}
+          activeNodeId={activeNodeId}
+          onToggleSection={(id) => events.push(`${revision}/${id}`)}
+        />
+      </TreeListDragProvider>
+    </ChakraProvider>
+  );
+  let renderer: ReactTestRenderer | undefined;
+  const headers = () => renderer!.root.findAllByType(TreeListSectionHeader).map((header) => header.props);
+  const rows = () => renderer!.root.findAllByType(ListRow).map((row) => row.props);
+  try {
+    await act(async () => {
+      renderer = create(render(1, ["first", "second"], ["first-node", "second-node"]));
+    });
+    const before = headers();
+    expect(before).toHaveLength(2);
+    await act(async () => renderer!.update(render(2, ["second"], ["second-node"])));
+    expect(headers()[0].expanded).toBe(false);
+    expect(headers()[1] === before[1]).toBe(true);
+    headers()[1].onToggle();
+    expect(events).toEqual(["2/second"]);
+    await act(async () => renderer!.update(render(3, ["second"], ["second-node"], "second-child")));
+    expect(rows().at(-1).isSelected).toBe(true);
+    expect(rows().at(-1).tabIndex).toBe(0);
+    await act(async () => renderer!.update(render(4, ["second"], [])));
+    expect(rows()[2].isExpanded).toBe(false);
+    expect(rows().at(-1).tabIndex).toBe(-1);
+  } finally {
+    await act(async () => renderer?.unmount());
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
   }
 });
