@@ -59,16 +59,17 @@ export const slackFilesPrompt = (
   const header = "\n\nFiles shared with this Slack message:";
   const counted = (count: number) =>
     count ? `\n- ${count} more ${count === 1 ? "file" : "files"}: not attached, ${limitReason}` : "";
-  let note = header + attached.join("");
+  const note = header + attached.join("");
+  // List the most names that fit with the count line for the rest. Listing the
+  // last name removes that line, so a full list can fit where a shorter one does not.
   let listed = 0;
-  // Keep room for the closing count line.
-  const reserve = counted(left.length + extraFiles).length;
-  for (const entry of left) {
-    if (note.length + entry.length + reserve > budget) break;
-    note += entry;
-    listed++;
+  let length = note.length;
+  for (let count = 0; count <= left.length; count++) {
+    length += count ? left[count - 1]!.length : 0;
+    if (length > budget) break;
+    if (length + counted(left.length - count + extraFiles).length <= budget) listed = count;
   }
-  return note + counted(left.length - listed + extraFiles);
+  return note + left.slice(0, listed).join("") + counted(left.length - listed + extraFiles);
 };
 
 const uploadFailure = (error: unknown): SkipReason => {

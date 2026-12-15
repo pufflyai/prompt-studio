@@ -13,6 +13,7 @@ import {
   writeInbound,
 } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
+import { slackFilesPrompt } from "./slack-files";
 import { readSlackMessage, type SlackMessage } from "./slack-ingress";
 import { type Connection, channelIndexes } from "./store";
 import { maxRequestPromptLength } from "./thread-reply";
@@ -387,6 +388,18 @@ test("files past the listed references, unsupported extensionless types and late
   expect(problem).toContain("files:read");
   // The refused request never used its upload.
   expect(f.deleted).toEqual(["attachment-1"]);
+});
+
+test("the last left-out name is listed when it fits without a count line", () => {
+  const files = [{ slackFileId: "F001", name: "a.pdf", fileId: "attachment-1", sizeBytes: 5 }];
+  const extras = { extraFileNames: ["x.txt", "y.txt"] };
+  const all = slackFilesPrompt(files, extras);
+  expect(slackFilesPrompt(files, extras, all.length)).toBe(all);
+  // One character short, the names give way to a count line within the budget.
+  const short = slackFilesPrompt(files, extras, all.length - 1);
+  expect(short.length).toBeLessThanOrEqual(all.length - 1);
+  expect(short).toContain("- 2 more files: not attached, over the limit");
+  expect(short).toContain('- "a.pdf": attached');
 });
 
 test("every file shared past the attachment limit is named while the request has room", async () => {
