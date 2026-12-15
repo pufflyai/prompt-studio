@@ -125,6 +125,35 @@ test("a downloaded copy still sets up defaults when it becomes local before firs
   expect((await deps.workspaceService.getDefault(id))?.provider_params_json.toolSetupPending).toBeUndefined();
 });
 
+test("first folder attachment records pending setup before provisioning", async () => {
+  const { deps } = handle;
+  const { id } = await deps.projectService.create({ name: "Interrupted attachment" });
+  await ensureRecoveredWorkspace(deps, id);
+  const path = join(root, "first");
+  await mkdir(path);
+  const attach = deps.workspaceService.attachInitialProvider;
+  deps.workspaceService.attachInitialProvider = async (...args) => {
+    await attach(...args);
+    throw new Error("Stopped after attachment");
+  };
+  await expectRejection(initializeProjectWorkspace(deps, id, { provider_id: "pstdio.root", params: { path } })).toThrow(
+    "Stopped after attachment",
+  );
+  deps.workspaceService.attachInitialProvider = attach;
+  expect((await deps.workspaceService.getDefault(id))?.provider_params_json).toMatchObject({
+    backgroundTools: true,
+    toolSetupPending: true,
+    restrictedDiscoveryPending: true,
+  });
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([await extension("default-fixture")]);
+  const resumed = await resumeRestoredFolderSetup(deps, id);
+  expect(resumed?.provider_state).toBe("ready");
+  await pendingProjectTools(deps, resumed!.id);
+  expect(await deps.extensionService.listEnabledSourcesForProject(id)).toContainEqual(
+    expect.objectContaining({ installedSource: expect.objectContaining({ extension_id: "example.default-fixture" }) }),
+  );
+});
+
 test("rebinding a recovered project preserves failed tool setup and keeps copied tools disabled", async () => {
   const { deps } = handle;
   const { id, name } = await deps.projectService.create({ name: "Rebind" });
@@ -153,6 +182,9 @@ test("rebinding a recovered project preserves failed tool setup and keeps copied
     toolSetupError: "Unfinished defaults",
     restrictedDiscoveryPending: true,
   });
+  // An explicit reopen after fixing the folder must still treat copied tools as untrusted.
+  await deps.workspaceService.setSetupError(home.id, "Invalid project configuration");
+  await initializeProjectWorkspace(deps, id, initial_workspace);
   expect(
     (await deps.extensionService.listEnabledSourcesForProject(id)).some(
       ({ installedSource }) => installedSource.extension_id === "example.copied",

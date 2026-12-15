@@ -12,6 +12,7 @@ import {
   canonicalFolder,
   createProviderBackedWorkspace,
   isBuiltInProviderId,
+  pendingBackgroundTools,
   rootProviderId,
 } from "../workspaces/workspace-provider-service";
 import type { ProjectsRouteDeps } from "./deps";
@@ -93,7 +94,12 @@ const configureProjectTools = async (
     const setupError = await extensionSetupError(setupExtensions);
     if (setupError) throw new Error(setupError);
   });
-  await setupRepoExtensions(deps, context, rootPath, Boolean(options.restored || options.backgroundTools));
+  await setupRepoExtensions(
+    deps,
+    context,
+    rootPath,
+    Boolean(options.restored || options.backgroundTools || workspace.provider_params_json.restrictedDiscoveryPending),
+  );
   if (
     hasPendingRestoredFolderSetup(workspace) ||
     workspace.provider_params_json.restrictedDiscoveryPending ||
@@ -194,16 +200,14 @@ const initializeLocalProjectWorkspace = async (
   if (options.backgroundTools && pendingProjectTools(deps, workspace.id)) return workspace;
   await deps.workspaceService.setInitializing(workspace.id, true);
   try {
-    if (options.backgroundTools) {
-      const pending =
-        workspace.provider_params_json.toolSetupPending ??
-        (workspace.provider_params_json.backgroundTools ? "retry" : true);
+    if (
+      options.backgroundTools &&
+      !(pendingCloudSetup(workspace) && workspace.provider_params_json.restrictedDiscoveryPending)
+    ) {
       await deps.workspaceService.updateProviderProjection(workspace.id, {
         provider_params_json: {
           ...workspace.provider_params_json,
-          backgroundTools: true,
-          toolSetupPending: pending,
-          restrictedDiscoveryPending: true,
+          ...pendingBackgroundTools(workspace.provider_params_json),
         },
       });
     }
@@ -297,6 +301,7 @@ const initializeWorkspace = async (
             params: restored ? providerParams : initial.params,
             isDefault: true,
             restoredFolderSetup: restored,
+            backgroundTools: options.backgroundTools,
             name: "Project folder",
           }),
         );
