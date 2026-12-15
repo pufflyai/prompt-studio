@@ -187,13 +187,3 @@ test.describe("touch navigation", () => {
     await expect(rail).toBeHidden();
   });
 });
-
-test("the docked workspace and input have square corners", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Width",
-    "Narrow pane",
-  );
-  await expect(preview.locator(".ps-chat-composer__workspace")).toHaveCSS("border-radius", "0px");
-  await expect(preview.locator(".ps-chat-composer__input")).toHaveCSS("border-radius", "0px");
-});

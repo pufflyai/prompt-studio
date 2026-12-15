@@ -1,12 +1,21 @@
 import { Box, chakra, IconButton, Stack, Text } from "@chakra-ui/react";
 import { ListIcon } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  PureComponent,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import type { ChatMessageRow } from "./chat-message-rows";
-import { getOutlineEntries } from "./chat-outline-entries";
+import { getOutlineEntries, hasOutlineEntries } from "./chat-outline-entries";
 
 export const ChatOutlineHost = ({
   enabled,
@@ -32,13 +41,14 @@ const outlineButtonIndex = (target: EventTarget | null) => {
 };
 
 export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) => {
-  const entries = getOutlineEntries(rows);
-  const hasEntries = entries.length > 0;
   const [selectedEntryId, setSelectedEntryId] = useState<string>();
   const [openedBy, setOpenedBy] = useState<"hover" | "activation" | null>(null);
   const open = openedBy !== null;
   const [{ height, compactPitch }, setLayout] = useState({ height: 0, compactPitch: 0 });
   const compact = compactPitch > 0;
+  const closed = compact && !open;
+  const entries = closed ? [] : getOutlineEntries(rows);
+  const hasEntries = closed ? hasOutlineEntries(rows) : entries.length > 0;
   const outlineId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const outline = useRef<HTMLDivElement>(null);
@@ -220,16 +230,16 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
             {virtualItems.map((item) => {
               const entry = entries[item.index];
               return (
-                <Box key={item.key} data-index={item.index} position="absolute" w="full" style={{ top: item.start }}>
-                  <ChatOutlineButton
-                    index={item.index}
-                    prompt={entry.prompt}
-                    reply={entry.reply}
-                    pitch={pitch}
-                    showLabel={compact && open}
-                    active={activeEntry === item.index}
-                  />
-                </Box>
+                <ChatOutlineItem
+                  key={item.key}
+                  start={item.start}
+                  index={item.index}
+                  prompt={entry.prompt}
+                  reply={entry.reply}
+                  pitch={pitch}
+                  showLabel={compact}
+                  active={activeEntry === item.index}
+                />
               );
             })}
           </Box>
@@ -247,6 +257,18 @@ interface ChatOutlineButtonProps {
   pitch: number;
   showLabel: boolean;
   active: boolean;
+}
+
+// A streaming reply changes its own tooltip while earlier turns stay put.
+class ChatOutlineItem extends PureComponent<ChatOutlineButtonProps & { start: number }> {
+  render() {
+    const { start, ...button } = this.props;
+    return (
+      <Box data-index={button.index} position="absolute" w="full" style={{ top: start }}>
+        <ChatOutlineButton {...button} />
+      </Box>
+    );
+  }
 }
 
 const ChatOutlineButton = (props: ChatOutlineButtonProps) => {
