@@ -12,7 +12,7 @@ Sessions no longer wait for a global slot or a workspace limit. Use `ctx.workspa
 
 Use [paged queries](0023-client-conventions.md) for catalogs and `client.sessions.iterate(projectId, filters)` for complete session listings. Pass project scope first on workspace and session creation. Use the shared native-document subscription for live changes. The terminal webview session bridge and obsolete folder-copy helpers have been removed.
 
-Rebuild affected extensions against the matching published SDK. Require `^0.7.0` for the new device method. Extensions compatible with both lines can include both caret ranges.
+Rebuild affected extensions against the matching published SDK. Extensions using the device method on both releases can declare `^0.6.7 || ^0.7.0`.
 
 ## App, SDK, and extension API versions
 
@@ -729,7 +729,11 @@ delegation. This shares the current additive step. Publish the matching host and
 SDK, and separately qualify the harness credential transport, before consumers
 enable authorized sends. See [invocation authority](0030-invocation-authority.md).
 
-## Installed project extension inventory (API 0.7.0)
+## Local device identity (API 0.6.7)
+
+Use `ctx.workspaces.getDevice()` to read the executing runtime’s `deviceId` and `deviceName`. This works offline and does not request workspace counts or scheduling limits. Extensions that require it must declare a compatible range and use a supporting published SDK.
+
+## Installed project extension inventory (API 0.6.7)
 
 `client.extensions.listProject(projectId, { installedOnly: true })` reads the installed instances while the
 network is unavailable. The response has an empty marketplace list and includes local source and policy

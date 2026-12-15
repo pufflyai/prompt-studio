@@ -8,7 +8,7 @@ Use `pst pstdio.notes create`, `pst pstdio.notes rename` and `pst pstdio.notes d
 
 Historical namespaces remain callable during deprecation, including `pst pstdio.pstdio-notes notes create`, `pst pstdio-notes notes create` and `pst pstdio.notes notes create`. Human invocations print their canonical replacement to stderr. JSON and NDJSON output retain their existing machine-readable format. Ambiguous short names fail explicitly.
 
-New discovery, typed refs and command results use canonical owners. Registered historical command and contribution IDs resolve only while their canonical provider is enabled and accessible. Exact machine-token grants retain their operations, digest, expiry and revocation state. The upgrade does not enable extensions or issue new grants.
+New discovery, typed refs and command results use canonical owners. Registered historical command and contribution IDs resolve only while their canonical provider is enabled and accessible. The upgrade does not enable extensions or issue new grants.
 
 ## Existing projects
 

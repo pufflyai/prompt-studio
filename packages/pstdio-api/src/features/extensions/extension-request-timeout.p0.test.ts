@@ -40,7 +40,7 @@ describe("extension request timeout", () => {
   });
 
   test("keeps a saved view read connected while the extension resolves its board fields", () => {
-    const request = new Request(`http://localhost:19840/v1/projects/${projectId}/boards/planner.tickets/views`);
+    const request = new Request(`http://localhost:19840/v1/projects/${projectId}/boards/planner.tickets/views/query`);
     const timeout = mock(() => {});
     disableExtensionPreparationTimeout(request, { timeout });
     expect(timeout).toHaveBeenCalledWith(request, 0);

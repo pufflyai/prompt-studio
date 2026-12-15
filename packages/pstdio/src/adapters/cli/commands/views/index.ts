@@ -62,11 +62,16 @@ export const { command, describe, subcommands, builder, handler } = defineComman
     command: "list",
     describe: "List board views or orphaned views",
     builder: (y) => base(y).option("board", { type: "string" }).option("orphaned", { type: "boolean" }),
-    handler: run((api, p, a) => {
+    handler: run(async (api, p, a) => {
       if (Boolean(a.board) === Boolean(a.orphaned)) throw new Error("Choose --board or --orphaned");
-      return a.orphaned
-        ? collectPages((page) => api.queryOrphaned(p, page))
-        : collectPages((page) => api.query(p, a.board!, page));
+      if (a.orphaned) return collectPages((page) => api.queryOrphaned(p, page));
+      let defaultViewId: string | undefined;
+      const views = await collectPages(async (page) => {
+        const result = await api.query(p, a.board!, page);
+        defaultViewId ??= result.defaultViewId;
+        return result;
+      });
+      return { views, defaultViewId };
     }),
   },
   {

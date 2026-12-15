@@ -50,9 +50,9 @@ test("extension commands enqueue durable runs through the packaged host context"
         headers: { ...runtimeAuthorization(started.descriptor), "content-type": "application/json" },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
-    const projectResponse = await request("/v1/projects/query", folderProjectInput({ name: "automation" }, root));
+    const projectResponse = await request("/v1/projects", folderProjectInput({ name: "automation" }, root));
     expect(projectResponse.status).toBe(201);
-    const project = (await projectResponse.json()).items as { id: string };
+    const project = (await projectResponse.json()) as { id: string };
     const enabled = await request(`/v1/projects/${project.id}/extensions/installed/automation-smoke/enable`, {
       displayName: "Automation",
       extensionId: "test.automation-smoke",

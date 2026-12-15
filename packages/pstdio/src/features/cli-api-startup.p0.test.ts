@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { shouldEnsureApiForCommand as shouldEnsureApi } from "./cli-api-startup";
 
-const groups = new Set(["agents", "auth", "extensions", "projects"]);
+const groups = new Set(["agents", "extensions", "projects"]);
 const shouldEnsureApiForCommand = (argv: { _: unknown[] }) => shouldEnsureApi(argv, groups);
 
 describe("shouldEnsureApiForCommand", () => {

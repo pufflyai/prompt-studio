@@ -4,7 +4,6 @@ import { TEST_TIMEOUT } from "./timeouts";
 
 const commandGroups = [
   "agents",
-  "auth",
   "connections",
   "extensions",
   "projects",

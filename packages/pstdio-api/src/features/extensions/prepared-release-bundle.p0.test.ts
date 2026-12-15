@@ -234,12 +234,12 @@ test("an updated executable keeps running a release install that has no dependen
   expect((await readAcceptedRevision(source))?.id).toBe(replacement.id);
 });
 
-test("an additive API patch keeps an installed release command available without reinstalling dependencies", async () => {
-  const { source, inherited } = await releaseInstall("0.6.0");
+test("a compatible API patch keeps an installed release command available without reinstalling dependencies", async () => {
+  const { source, inherited } = await releaseInstall("0.7.0");
   const manifestPath = join(dirname(inherited.packagePath), "release-bundle.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const host = manifest.host.split(":");
-  host[1] = "0.6.0";
+  host[1] = "0.7.0";
   writeFileSync(manifestPath, JSON.stringify({ ...manifest, host: host.join(":") }));
 
   const loaded = await loadExtensionSource(source, { accepted: true });

@@ -74,9 +74,9 @@ test("packaged app-wide extensions keep device settings across projects and rest
     for (const name of ["First", "Second"]) {
       const projectPath = join(root, name);
       mkdirSync(projectPath);
-      const created = await request("/v1/projects/query", "POST", folderProjectInput({ name }, projectPath));
+      const created = await request("/v1/projects", "POST", folderProjectInput({ name }, projectPath));
       expect(created.status).toBe(201);
-      const project = (await created.json()).items as { id: string };
+      const project = (await created.json()) as { id: string };
       const metadata = (await (await request(`/v1/projects/${project.id}/extensions/ui`)).json()) as {
         extensions: Array<{ id: string; extensionInstanceId: string }>;
         settingsPanels: Array<{ slot: { id: string } }>;

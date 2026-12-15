@@ -28,7 +28,7 @@ test("packaged extensions own retryable data versions across concurrent calls an
     };
     const folder = join(root, "project");
     mkdirSync(folder);
-    const project = (await request("/v1/projects/query", folderProjectInput({ name: "Migrations" }, folder))).items;
+    const project = await request("/v1/projects", folderProjectInput({ name: "Migrations" }, folder));
     const sourcePath = join(root, "migrations");
     mkdirSync(sourcePath);
     writeFileSync(

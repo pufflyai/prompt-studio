@@ -34,10 +34,10 @@ export async function expectIndependentPlannerViews(input: {
           filter: { conjunction: "and", rules: [{ attributeId: "title", condition: "contains", value: "Timeline" }] },
         },
       });
-      const board = await request(path);
+      const board = await request(path + "/query");
       expect(board.defaultViewId).toBe(ticketView.id);
-      expect(board.views.map((view: { id: string }) => view.id)).not.toContain(timelineView.id);
-      expect(board.views.find((view: { id: string }) => view.id === ticketView.id).title).toBe("Ticket board only");
+      expect(board.items.map((view: { id: string }) => view.id)).not.toContain(timelineView.id);
+      expect(board.items.find((view: { id: string }) => view.id === ticketView.id).title).toBe("Ticket board only");
       const saved = await execute("timeline.views.read", {});
       expect(saved).toMatchObject({
         defaultViewId: timelineView.id,
@@ -55,8 +55,8 @@ export async function expectIndependentPlannerViews(input: {
       await execute("timeline.views.delete", { id: timelineView.id });
     }
   } finally {
-    const views = await request(path);
-    if (views.views.some((view: { id: string }) => view.id === ticketView.id))
+    const views = await request(path + "/query");
+    if (views.items.some((view: { id: string }) => view.id === ticketView.id))
       await request(`${baseUrl}/v1/projects/${projectId}/board-views/${ticketView.id}`, "DELETE");
   }
 }

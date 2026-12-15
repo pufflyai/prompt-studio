@@ -220,7 +220,7 @@ try {
   assert.equal(saved.value.statusId, destination.id);
   // Validate flattened group headers and pinned drag/focus entries in the built app.
   const viewPath = `/v1/projects/${project.id}/boards/pstdio.planner.view.tickets/views`;
-  const { views } = await (await api.get(viewPath)).json();
+  const { items: views } = await (await api.get(viewPath + "/query")).json();
   const activeView = views[0];
   const settingsPath = `/v1/projects/${project.id}/board-views/${activeView.id}`;
   assert(

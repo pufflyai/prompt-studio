@@ -198,9 +198,9 @@ export const runAutomationQuit = async () => {
       headers: { authorization: `Bearer ${descriptor.token}`, "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  const projectResponse = await request("/v1/projects/query", folderProjectInput({ name: "Background work" }, home));
+  const projectResponse = await request("/v1/projects", folderProjectInput({ name: "Background work" }, home));
   expect(projectResponse.status).toBe(201);
-  const project = (await projectResponse.json()).items as { id: string };
+  const project = (await projectResponse.json()) as { id: string };
   const installed = await request(`/v1/projects/${project.id}/extensions/installed/background-check/enable`, {
     displayName: "Background check",
     extensionId: "test.background-check",

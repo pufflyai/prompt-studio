@@ -30,12 +30,10 @@ import { useExecuteExtensionCommand, useProjectExtensions } from "../use-project
 import { useDashboardQueryScope } from "../use-query-scope";
 import { useWebviewPageProps } from "../use-webview-page-props";
 import { createDashboardWebviewCommandQueries } from "../webview-command-queries";
+import { createDashboardWebviewNotices } from "../webview-notices";
 import { createDashboardOwnedPreferences } from "../webview-owned-preferences";
 import { authorizedWebviewQuerySeeds } from "../webview-query-seeds";
-import {
-  createDashboardWebviewNotificationsAdapter,
-  createDashboardWebviewSettingsAdapter,
-} from "../webview-service-adapters";
+import { createDashboardWebviewSettingsAdapter } from "../webview-service-adapters";
 import { createDashboardWebviewServiceQueries } from "../webview-service-queries";
 import { getCachedDashboardExtensionMetadata } from "../workbench-extension-contributions";
 import { createFrameCommandAdapters, webviewCommandSlot } from "./extension-webview-command";
@@ -243,11 +241,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
         installedExtensionId,
         serviceQueries.requireCurrent,
       ),
-      notifications: createDashboardWebviewNotificationsAdapter({
-        runtime: owner,
-        assertCurrent: serviceQueries.requireCurrent,
-        projectId,
-        extensionId,
+      notifications: createDashboardWebviewNotices({
         showError,
         showNotice,
       }),

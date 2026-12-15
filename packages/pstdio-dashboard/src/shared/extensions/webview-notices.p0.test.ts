@@ -1,11 +1,10 @@
 import { expect, test } from "bun:test";
-import { createDashboardWebviewNotificationsAdapter } from "./webview-service-adapters";
+import { createDashboardWebviewNotices } from "./webview-notices";
 
 test("webview errors are returned to the originating view", () => {
   const errors: unknown[] = [];
   const notices: unknown[] = [];
-  const adapter = createDashboardWebviewNotificationsAdapter({
-    extensionId: "notes",
+  const adapter = createDashboardWebviewNotices({
     showNotice: (notice) => notices.push(notice),
     showError: (error) => errors.push(error),
   });

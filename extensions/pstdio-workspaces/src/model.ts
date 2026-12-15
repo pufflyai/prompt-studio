@@ -8,7 +8,11 @@ import {
 import { workspacePages } from "./refs";
 
 type DeviceOrder = Pick<AccountDevice, "id" | "name" | "online" | "current" | "lastSeenAt">;
-const gitProviderIds = new Set(["pstdio.worktree", "pstdio.workspaces.workspace-type.git"]);
+const gitProviderIds = new Set([
+  "pstdio.worktree",
+  "pstdio.git-workspaces.workspace-type.git",
+  "pstdio.workspaces.workspace-type.git",
+]);
 export const groupDevices = <D extends DeviceOrder>(devices: D[]) =>
   [...devices].sort((a, b) => {
     if (a.current !== b.current) return a.current ? -1 : 1;

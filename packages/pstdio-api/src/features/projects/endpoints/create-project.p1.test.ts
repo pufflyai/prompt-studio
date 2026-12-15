@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -103,6 +103,35 @@ describe("POST /v1/projects", () => {
       setup_error: null,
       provider_state: "ready",
     });
+  });
+
+  test("a new machine without Git can open a folder project and save its startup log", async () => {
+    const input = folderProjectInput({ name: "Plain folder" });
+    const which = Bun.which.bind(Bun);
+    const lookup = spyOn(Bun, "which").mockImplementation((name, options) =>
+      name === "git" ? null : which(name, options),
+    );
+    try {
+      expect(Bun.which("git")).toBeNull();
+      const headers = { "content-type": "application/json" };
+      const response = await app.request("/v1/projects", { method: "POST", headers, body: JSON.stringify(input) });
+      expect(response.status).toBe(201);
+      const project = await response.json();
+      expect(project).toMatchObject({ startup_script: null, startupScript: null });
+      const workspace = await appHandle.deps.workspaceService.getDefault(project.id);
+      expect(workspace).toMatchObject({ provider_id: "pstdio.root", provider_state: "ready", setup_error: null });
+      const log = await app.request(`/v1/workspaces/${workspace!.id}/startup-log`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ content_base64: Buffer.from("Setup complete").toString("base64") }),
+      });
+      expect(log.status).toBe(200);
+      const { file_id } = await log.json();
+      expect(file_id).toBeTruthy();
+      expect((await appHandle.deps.workspaceService.getDefault(project.id))?.startup_log_file_id).toBe(file_id);
+    } finally {
+      lookup.mockRestore();
+    }
   });
 
   test("returns 400 when request body contains unknown keys", async () => {

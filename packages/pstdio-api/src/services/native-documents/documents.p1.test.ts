@@ -8,6 +8,7 @@ import { saveTextDocument, seedTextDocument } from "pstdio-sync/text";
 import * as Y from "yjs";
 import { createWorkspaceContextFixture } from "../../features/extensions/workspace-context.test-fixture";
 import { createNativeDocumentRoutes } from "../../features/native-documents/routes";
+import { streamNativeDocumentEvents } from "../../features/native-documents/shared-stream";
 import { createTextStreamTestApp } from "../../features/text-editing/stream.test-utils";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createNativeDocumentService } from "./documents";
@@ -1081,23 +1082,29 @@ test("the local document stream keeps delivering edits when the project presence
   }
   const first = await open(service);
   const second = await open(service);
-  const routes = createNativeDocumentRoutes(service);
   const abort = new AbortController();
-  const response = await routes.request(
-    `/projects/${storage.projectAId}/native-documents/${second.documentKey}/stream?roomId=${second.roomId}`,
-    { signal: abort.signal },
+  const updates = new TransformStream<{ state: string }, { state: string }>();
+  const writer = updates.writable.getWriter();
+  const reader = updates.readable.getReader();
+  const observing = streamNativeDocumentEvents(
+    service,
+    { project_id: storage.projectAId, document_key: second.documentKey, room_id: second.roomId },
+    {
+      get aborted() {
+        return abort.signal.aborted;
+      },
+      onAbort: (listener) => abort.signal.addEventListener("abort", listener, { once: true }),
+      sleep: async () => {},
+      write: async (event, data) => {
+        if (event === "document") await writer.write(data as { state: string });
+        if (event === "error") await writer.abort(new Error("Native document observation failed"));
+      },
+    },
   );
-  expect(response.status).toBe(200);
-  const reader = response.body!.getReader();
   const readDocument = async () => {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) throw new Error("Document stream closed before its update");
-      const packet = new TextDecoder().decode(value);
-      if (!packet.includes("event: document")) continue;
-      const data = packet.split("\n").find((line) => line.startsWith("data: "));
-      return JSON.parse(data!.slice(6));
-    }
+    const update = await reader.read();
+    if (update.done) throw new Error("Missing document update");
+    return update.value;
   };
   const author = new Y.Doc();
   const received = new Y.Doc();
@@ -1118,6 +1125,7 @@ test("the local document stream keeps delivering edits when the project presence
     expect(received.getText("content").toString()).toBe("selected folder STREAM");
   } finally {
     abort.abort();
+    await observing;
     await reader.cancel();
     for (const presence of presenceRooms) presence.close();
     author.destroy();

@@ -123,8 +123,6 @@ export interface WebviewNotificationShowParams {
   message?: string;
 }
 
-/** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-
 export interface WebviewPageParamsUpdateParams {
   /** Merge overrides into the active page. Null resets a name to its declared default. */
   params: Readonly<Record<string, PageParamValue | null>>;
@@ -252,9 +250,6 @@ export interface WebviewHostCapabilityParams {
   "navigation.open": WebviewNavigationOpenParams;
   "placement.close": Record<string, never>;
   "notification.show": CommandNotice | WebviewNotificationShowParams;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
   "preferences.get":
     | WebviewPreferencesGetParams
     | { op: "query"; query: WebviewServiceQueryRequest<WebviewPreferenceQuery> };
@@ -299,9 +294,6 @@ export interface WebviewHostCapabilityResults {
   "navigation.open": void;
   "placement.close": void;
   "notification.show": void;
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-  /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
   "preferences.get": WebviewPreferencesSetParams["value"] | WebviewCommandQuerySnapshot | undefined;
   "preferences.set": { name: string; value: WebviewPreferencesSetParams["value"] };
   "extension.settings.all": Record<string, unknown>;

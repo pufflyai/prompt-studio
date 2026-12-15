@@ -27,7 +27,7 @@ test("independent extension resources share durable links and resource Activity 
       expect(response.status, JSON.stringify(result)).toBeLessThan(300);
       return result;
     };
-    const project = (await request("/v1/projects/query", folderProjectInput({ name: "Resource links" }, root))).items;
+    const project = await request("/v1/projects", folderProjectInput({ name: "Resource links" }, root));
     for (const name of ["notes", "art"]) {
       const sourcePath = join(root, name);
       mkdirSync(sourcePath);

@@ -188,6 +188,7 @@ test("installed Git lifecycle uses the public provider for existing IDs and pres
 });
 
 test.each([
+  "pstdio.git-workspaces.workspace-type.git",
   "pstdio.workspaces.workspace-type.git",
 ])("%s remains usable for fresh and historical workspaces", async (providerId) => {
   const created = await post("/v1/workspaces", {

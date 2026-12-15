@@ -31,7 +31,7 @@ Declare remote access with `defineConnection` and list it in `defineExtension({ 
 
 Give each webview only the capabilities it uses, such as `navigation.open` or `artifactsRead(mount)`. A missing declaration fails with the `undeclared_webview_capability` error, which names the capability. Store project data through the storage API or declared artifact mounts, not in arbitrary folders.
 
-Mark a command with `automation: true` only when a scoped machine token should be able to run it.
+Mark a command with `automation: true` only when your extension needs to enqueue it as a durable job.
 
 ## Learn more
 

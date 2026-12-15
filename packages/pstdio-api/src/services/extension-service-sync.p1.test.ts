@@ -154,7 +154,7 @@ test("keeps an explicit upgrade when old discovery is already registering a lega
       sourceHash: "new-content",
       sourceRef: "https://example.test/tools@new#planner",
       version: "2.0.0",
-      manifest: { enginesPstdio: "^0.6.0" },
+      manifest: { enginesPstdio: "^0.7.0" },
     });
   } finally {
     releaseStaleWrite.resolve();
@@ -166,7 +166,7 @@ test("keeps an explicit upgrade when old discovery is already registering a lega
     source_hash: "new-content",
     source_ref: "https://example.test/tools@new#planner",
     version: "2.0.0",
-    manifest_json: { enginesPstdio: "^0.6.0" },
+    manifest_json: { enginesPstdio: "^0.7.0" },
   });
   expect(current?.instance.enabled).toBe(true);
 });
