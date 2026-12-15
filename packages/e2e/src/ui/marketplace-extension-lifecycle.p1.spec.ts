@@ -74,6 +74,56 @@ const createProject = async (request: import("@playwright/test").APIRequestConte
   return (await projectResponse.json()) as { id: string };
 };
 
+const holdMarketplace = async (page: import("@playwright/test").Page, projectId: string) => {
+  const resume = Promise.withResolvers<void>();
+  let requested = false;
+  await page.route(`**/v1/projects/${projectId}/extensions*`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/extensions") && !url.searchParams.has("installedOnly")) {
+      requested = true;
+      await resume.promise;
+    }
+    await route.continue();
+  });
+  return { wait: () => expect.poll(() => requested).toBe(true), release: () => resume.resolve() };
+};
+
+test("opens installed extensions while the marketplace is unreachable", async ({ page, request }) => {
+  const project = await createProject(request);
+  const marketplace = await holdMarketplace(page, project.id);
+  try {
+    await openExtensions(page, project.id);
+    await marketplace.wait();
+    await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
+    await expect(page.getByRole("tab", { name: "Contributions", exact: true })).toBeVisible();
+  } finally {
+    marketplace.release();
+  }
+});
+
+test("refreshes installed extensions when a previously loaded marketplace stops responding", async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  const inventoryUrl = `${apiBase}/v1/projects/${project.id}/extensions`;
+  const inventory = await request.get(`${inventoryUrl}?installedOnly=true`);
+  expect(inventory.ok()).toBe(true);
+  const { extensions } = (await inventory.json()) as { extensions: { id: string; displayName: string }[] };
+  const fixture = extensions.find((extension) => extension.displayName === "Automation fixture")!;
+  await openExtensions(page, project.id);
+  await expect(page.getByTestId("extensions-group-available")).toBeVisible();
+  const marketplace = await holdMarketplace(page, project.id);
+  try {
+    const response = await request.patch(`${inventoryUrl}/${fixture.id}`, { data: { enabled: false } });
+    expect(response.ok()).toBe(true);
+    await marketplace.wait();
+    await expect(page.getByRole("checkbox", { name: "Toggle Automation fixture" })).not.toBeChecked();
+  } finally {
+    marketplace.release();
+  }
+});
+
 // Critical risk: late settings must not replace the panel the user selected.
 test("preserves the Contributions tab selected while extension settings load", async ({ page, request }) => {
   const project = await createProject(request);

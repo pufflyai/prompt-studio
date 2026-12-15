@@ -134,7 +134,7 @@ export const createNativeManagedExtensions = (input: {
   };
   // Account refresh updates this native decision snapshot. Individual data mutations must not
   // issue manager requests; activation and package downloads still verify current project grants.
-  const cachedProjectPolicy = async (projectId: string) => {
+  const cachedProjectPolicy = async (projectId: string, options?: { cacheOnly?: boolean }) => {
     input.signal.throwIfAborted();
     const owner = await binding(projectId);
     if (!owner) return [];
@@ -143,7 +143,10 @@ export const createNativeManagedExtensions = (input: {
       throw new AccountRequestError("Sign in to this project's Cloud service first");
     const cached = await admittedCache(projectId, owner, login);
     input.signal.throwIfAborted();
-    return cached ?? projectPolicy(projectId);
+    if (cached) return cached;
+    if (options?.cacheOnly)
+      throw new AccountRequestError("Connect to Cloud to load this team's extension policy first");
+    return projectPolicy(projectId);
   };
   const manage = async (request: Manage, login: DeviceLogin) => {
     if (!exportPackage) throw new AccountRequestError("Extension packaging is unavailable on this host");

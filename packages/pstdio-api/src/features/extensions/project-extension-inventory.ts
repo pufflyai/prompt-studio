@@ -4,6 +4,7 @@ import { resolveCatalogIcon } from "./catalog-icon";
 import type { ExtensionsRouteDeps } from "./deps";
 import { type ExtensionCatalogEntry, getExtensionCatalog } from "./extension-catalog";
 import { runExtensionPreparation } from "./extension-preparation";
+import { linkedFolderChanged, parseLinkedFolderRef } from "./linked-folder-source";
 import { publicExtensionVisibility, toProjectExtensionInstance } from "./project-extension-instance";
 import { readProjectExtensionRestrictions } from "./project-extension-restrictions";
 import { currentPackMembers } from "./retired-extensions";
@@ -25,10 +26,13 @@ export const listProjectExtensionInventory = async (
   projectId: string,
   signal?: AbortSignal,
   registryOrigins = false,
+  installedOnly = false,
 ) => {
   signal?.throwIfAborted();
   // Every availability decision and marketplace row belongs to the same verified catalog read.
-  const catalog = await (deps.extensionUpgradeService?.getCatalog?.() ?? getExtensionCatalog());
+  const catalog = installedOnly
+    ? undefined
+    : await (deps.extensionUpgradeService?.getCatalog?.() ?? getExtensionCatalog());
   const key = (source: { id: string; source_path: string }) => `${source.id}\0${source.source_path}`;
   const hashes = new Map<string, string | null>();
   let records = await deps.extensionService.listProjectExtensionInstances(projectId);
@@ -60,29 +64,36 @@ export const listProjectExtensionInventory = async (
     deps,
     projectId,
     installedRecords.map(({ installedSource }) => installedSource),
+    installedOnly,
   );
   const pendingActivation = await listPendingUpgradeActivations(deps, projectId);
   const extensions = await Promise.all(
     installedRecords.map(async ({ instance, installedSource }) => {
       const restriction = restrictions.get(installedSource.id);
+      const linked = parseLinkedFolderRef(installedSource.source_ref);
       return {
         ...toProjectExtensionInstance(instance, installedSource, hashes.get(key(installedSource)), {
           canUpgrade:
             !restriction?.sourceRestriction &&
             (pendingActivation({ instance, installedSource }) ||
-              (await deps.extensionUpgradeService?.canUpgrade(installedSource, catalog))),
+              (catalog
+                ? await deps.extensionUpgradeService?.canUpgrade(installedSource, catalog)
+                : Boolean(linked && (await linkedFolderChanged(linked))))),
           hasPublishedAlternative:
             !restriction?.sourceRestriction &&
             instance.enabled &&
+            !!catalog &&
             (await deps.extensionUpgradeService?.hasPublishedAlternative?.(installedSource, catalog)),
         }),
-        ...(catalog.extensions.some(
+        ...(catalog?.extensions.some(
           (entry) => entry.extensionId === installedSource.extension_id && entry.origin.kind === "registry",
         ) && { visibility: "public" as const }),
         ...restriction,
       };
     }),
   );
+  if (!catalog) return { extensions, marketplace: [], upgradeConcurrency: extensionUpgradeConcurrency };
+
   const installedNames = new Set(installedRecords.map(({ installedSource }) => installedSource.install_name));
   const installedIds = new Set(installedRecords.map(({ installedSource }) => installedSource.extension_id));
   const releaseRef = deps.extensionUpgradeService?.registry ? undefined : deps.extensionUpgradeService?.releaseRef;

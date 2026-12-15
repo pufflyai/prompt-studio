@@ -5,6 +5,7 @@ import type { ExtensionUpgradeReviewResolution } from "pstdio-api-contracts";
 import { useEffect, useSyncExternalStore } from "react";
 import { addLocalExtensionFolder } from "./api";
 import { getAutomationPreferences } from "./automation-preferences";
+import { mergeExtensionInventory } from "./extension-inventory";
 import {
   type ExtensionSettingTarget,
   getExtensionSettingOperations,
@@ -26,8 +27,36 @@ const useCatalogQuery = <T>(query: ScopedQuery<T>, active: boolean) => {
 };
 export const useProjectExtensionMetadata = (projectId: string | undefined) =>
   useCatalogQuery(getProjectExtensionQueries(projectId).metadata, Boolean(projectId));
-export const useProjectExtensions = (projectId: string | undefined) =>
-  useCatalogQuery(getProjectExtensionQueries(projectId).extensions, Boolean(projectId));
+export const useProjectExtensions = (projectId: string | undefined) => {
+  const queries = getProjectExtensionQueries(projectId);
+  const completeQuery = queries.extensions;
+  const installedQuery = queries.installed;
+  const complete = useCatalogQuery(completeQuery, Boolean(projectId));
+  const installed = useCatalogQuery(installedQuery, Boolean(projectId));
+  const data = mergeExtensionInventory(installed.data, complete.data);
+  useEffect(() => {
+    if (!complete.data || complete.fetching || completeQuery.getSnapshot().error || installedQuery.isDisposed()) return;
+    const local = installedQuery.getSnapshot().data;
+    // The full read may have populated the policy cache after the installed read checked it.
+    if (
+      !local ||
+      local.extensions.some(
+        ({ choiceRestriction, sourceRestriction }) =>
+          choiceRestriction === "policy-unavailable" || sourceRestriction === "policy-unavailable",
+      )
+    )
+      installedQuery.invalidate();
+  }, [complete.data, complete.fetching, completeQuery, installedQuery]);
+  return {
+    ...installed,
+    data,
+    isLoading: !data && installed.isLoading,
+    error: data === undefined ? installed.error : undefined,
+    marketplaceReady: !projectId || complete.data !== undefined,
+    marketplaceError: complete.error,
+    retryMarketplace: complete.refresh,
+  };
+};
 export const useExtensionContributions = (projectId: string | undefined, instanceId: string | undefined) =>
   useCatalogQuery(getProjectExtensionQueries(projectId).contributions(instanceId), Boolean(projectId && instanceId));
 export const useMarketplaceExtensionContributions = (projectId: string | undefined, installName: string | undefined) =>

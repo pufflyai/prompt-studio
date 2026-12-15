@@ -21,6 +21,14 @@ export const getProjectExtensionQueries = (projectId: string | undefined, input:
   const dependsOn = [viewDataEvents.extensionCatalogChanged.id];
   // Host catalogs aggregate every extension; individual file reads keep their own extension scope.
   const dependency = { extensionId: undefined };
+  const inventory = (installedOnly: boolean) =>
+    queries.query({
+      id: "extensions.list",
+      params: installedOnly ? "installed" : undefined,
+      dependsOn: [...dependsOn, accountEvents.changed.id],
+      dependency,
+      read: (signal) => client.listProject(projectId!, { signal, registryOrigins: true, installedOnly }),
+    });
   return {
     get metadata() {
       return queries.query({
@@ -41,12 +49,10 @@ export const getProjectExtensionQueries = (projectId: string | undefined, input:
       });
     },
     get extensions() {
-      return queries.query({
-        id: "extensions.list",
-        dependsOn: [...dependsOn, accountEvents.changed.id],
-        dependency,
-        read: (signal) => client.listProject(projectId!, { signal, registryOrigins: true }),
-      });
+      return inventory(false);
+    },
+    get installed() {
+      return inventory(true);
     },
     contributions: (instanceId?: string) =>
       queries.query({

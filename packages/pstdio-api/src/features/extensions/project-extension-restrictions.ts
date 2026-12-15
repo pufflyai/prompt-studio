@@ -10,6 +10,7 @@ export const readProjectExtensionRestrictions = async (
   deps: Pick<ExtensionsRouteDeps, "accountService" | "extensionService">,
   projectId: string,
   sources: Array<{ id: string; extension_id: string }>,
+  cacheOnly = false,
 ) => {
   // One cached decision per project, even when several rows share a project or source.
   const policies = new Map<string, Promise<Set<string> | "policy-unavailable">>();
@@ -17,7 +18,7 @@ export const readProjectExtensionRestrictions = async (
     let pending = policies.get(id);
     if (!pending) {
       pending = deps.accountService
-        .readCachedManagedProjectPolicy(id)
+        .readCachedManagedProjectPolicy(id, { cacheOnly })
         .then((rows) => new Set(rows.filter((row) => row.required).map((row) => row.extensionId)))
         .catch((error: unknown) => {
           if (

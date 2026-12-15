@@ -719,4 +719,10 @@ delegation. This shares the current additive step. Publish the matching host and
 SDK, and separately qualify the harness credential transport, before consumers
 enable authorized sends. See [invocation authority](0030-invocation-authority.md).
 
-*Updated at: 2026-12-11*
+## Installed project extension inventory (API 0.6.7)
+
+`client.extensions.listProject(projectId, { installedOnly: true })` reads the installed instances while the
+network is unavailable. The response has an empty marketplace list and includes local source and policy
+status. Use the default list to discover available extensions and published upgrades.
+
+*Updated at: 2026-12-15*
