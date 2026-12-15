@@ -395,8 +395,10 @@ test.each(["storage", "links"])("failed removal preserves the machine when %s is
     removed++;
     if (failure === "links") throw new Error("Cannot remove links");
   };
+  const commit = ctx.storage.records.commit;
   if (failure === "storage")
-    ctx.storage.set = async () => {
+    ctx.storage.records.commit = async () => {
+      ctx.storage.records.commit = commit;
       throw new Error("Cannot save dismissal");
     };
   await expect(deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true })).rejects.toThrow("Cannot");
@@ -405,4 +407,17 @@ test.each(["storage", "links"])("failed removal preserves the machine when %s is
     id: machine.id,
     reason: "Could not remove this workspace.",
   });
+});
+
+test("replaying a removal keeps a previously dismissed machine hidden", async () => {
+  const { ctx, machine } = fixture("canceled", false);
+  let attempts = 0;
+  ctx.resources.removed = async () => {
+    if (++attempts > 1) throw new Error("Already removed");
+  };
+  const remove = () => deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true });
+  await remove();
+  await remove();
+  expect(attempts).toBe(1);
+  expect((await listDeployedMachines.run(ctx, {})).rows).toEqual([]);
 });

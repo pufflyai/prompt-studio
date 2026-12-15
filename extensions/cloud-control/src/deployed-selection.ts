@@ -36,15 +36,30 @@ export const deployedSelectionWorker = defineCommand({
       rowIds.map(async (machineId) => {
         const target = deployedMachineIdentity(ctx, machineId, access);
         try {
+          const key = dismissedDeployedMachineKey(machineId, access);
+          const records = ctx.storage.records;
+          const recordId = records.id(key);
+          const existing = remove ? await records.read(recordId) : undefined;
+          if (existing && !existing.deleted && existing.value) return;
           const machine = await getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal);
           if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
-          if (remove) {
-            const key = dismissedDeployedMachineKey(machineId, access);
-            await ctx.storage.set(key, true);
+          if (existing) {
+            const operationId = crypto.randomUUID();
+            const saved = await records.commit({
+              operationId,
+              edits: [{ recordId, expectedRevision: existing.revision, replace: operationId, deleted: false }],
+            });
+            if (saved.state === "refused" || saved.state === "needs-attention")
+              throw new Error(saved.reason ?? "Cannot save dismissal");
+            const claim = await records.read(recordId);
+            if (claim.value !== operationId) return;
             try {
               await ctx.resources.removed(target);
             } catch (error) {
-              await ctx.storage.delete(key);
+              await records.commitIfCurrent({
+                operationId: crypto.randomUUID(),
+                edits: [{ recordId, expectedRevision: claim.revision, deleted: true }],
+              });
               throw error;
             }
           }
