@@ -8,32 +8,34 @@ Every tool in Prompt Studio is an extension, including the first-party ones such
 
 An extension has a scope. A user extension is installed once for your user and can be turned on in any project. A repo extension lives in one project folder, under `.pstdio/extensions/`, and belongs to that repository.
 
-New projects start with Home, Onboarding, the session browser, the base themes, and Prompt Studio Skills. Onboarding enables the agent harnesses and tool groups you select. Choose **Coding** to enable Terminal and Workspaces. Other optional tools stay off unless you select their group or enable them in Extensions, even if they’re already installed on this device.
+New projects start with Home, Onboarding, Sessions, and Prompt Studio Skills. Onboarding enables the agent harnesses and tool groups you select. Choose **Coding** to enable Terminal and Workspaces. Other optional tools stay off unless you select their group or enable them in Extensions, even if they’re already installed on this device.
 
 ## Manage extensions in Prompt Studio
 
 Open **Extensions** from the footer of the sidebar, press **Alt+Shift+O** (Option+Shift+O on macOS), or choose **Browse extensions** on the project's **Home** page.
 
 - **Installed** lists the extensions installed for this project or your user. Use the switch next to one to turn it on or off for this project. Turning it off removes its tools from this project; it does not uninstall it.
-- **Available** lists catalog extensions you can install. Choose **Install** to install one and turn it on for this project.
+- **Available** lists tools published on PSX. If PSX is offline, you may see cached results. Use **Retry** to refresh. Choose **Install** to install one and turn it on for this project.
 - **Upgrade** appears on a row when a newer compatible release exists. **Upgrade all** upgrades every eligible row.
 - **Reload** appears when the source folder of a local extension changed. It checks the new version and uses it. If the check fails, the previous version keeps running.
-- Drop an extension folder onto the box at the top of the page, or choose **Choose folder**, to install it in the scope its manifest declares. The folder is the one that holds the extension's `package.json`.
-- **Link folder**, offered after **Choose folder**, keeps following a folder someone else edits, such as one shared through OneDrive. Prompt Studio runs its own copy, and the folder's later changes appear as **Upgrade** on the row, which shows **Shared folder**. **Install** adds a copy that does not follow the folder.
+- Drop an extension folder or select **Install extension → Install from folder…** in the drop box to install it in the scope its manifest declares. The folder is the one that holds the extension's `package.json`.
+- **Link folder**, offered after **Install from folder…**, keeps following a folder someone else edits, such as one shared through OneDrive. Prompt Studio runs its own copy, and the folder's later changes appear as **Upgrade** on the row, which shows **Shared folder**. **Install** adds a copy that does not follow the folder.
+- Choose **Install extension → Install from GitHub…** and paste an HTTPS repository URL. Only the URL is required. Leave the revision and folder blank to search the entire default branch. Select **Find extensions**, then choose the package by its ID and path. Review the commit, destination and any copy being replaced. Approve only code you trust. GitHub installs stay at that commit through **Upgrade all**. To change revisions, repeat the install.
 
 Choose an extension to open its page. For an available extension, the Contributions tab shows published preview data when the compatible release includes it. If the preview is unavailable, you can still read the catalog description and install the extension. The **Settings** tab holds its settings and connections, and **Contributions** lists what it adds, such as commands, views, and skills. **Delete extension** removes its files.
 
 From the terminal, run these inside a linked project folder:
 
 ```sh
-pst extensions add planner
+pst extensions add pstdio.planner
+pst extensions add https://github.com/acme/bookmarks
 pst extensions add ~/extensions/my-extension
 pst extensions add ~/OneDrive/Extensions/team-tool --link
 pst extensions update
 pst extensions check
 ```
 
-`add` installs from the catalog or from a folder path and turns the extension on for the project. With `--link`, it follows the folder as **Link folder** does. `update` installs the newest compatible release of managed extensions. `check` validates a local source or the installed extensions. `pst extensions dev <path>` watches a local folder and reloads the extension when it changes.
+`add` installs from PSX, GitHub or a folder and turns the extension on for the project. With `--link`, it follows the folder as **Link folder** does. `update` installs the newest compatible release of managed extensions. `check` validates a local source or the installed extensions. `pst extensions dev <path>` watches a local folder and reloads the extension when it changes.
 
 ## Manage extensions from your tool
 
@@ -54,4 +56,4 @@ Each extension declares the extension API versions it supports in `engines.pstdi
 
 Open an installed extension’s details and click **Export extension**, above **Danger zone**, to download a ZIP containing its shareable files. Agents can use `pst extensions export <folder> --out-dir <folder>` for the same archive format. Export respects the manifest’s `files` list and ignore rules; dependencies, package archives, and the same ZIP from a previous export are excluded.
 
-*Updated at: 2026-12-14*
+*Updated at: 2026-12-15*

@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { gitSourceSchema } from "pstdio-api-contracts";
 import { createRegistryClient, parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { withFileMutationLock } from "pstdio-paths";
 import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { copyExtensionSource } from "./copy-extension-source";
 import { isSameDirectory } from "./extension-install-paths";
-import { prepareReleaseExtensionSource } from "./extension-source-checkout";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import type { InstallExtensionSourceInput } from "./install-extension-source-types";
 import type { resolveInstallSource } from "./resolve-install-source";
@@ -24,29 +24,7 @@ const baselinePath = (home: string, ref: string) => {
   return join(home, "cache", "extension-upgrade-baselines", key);
 };
 
-/** A legacy install can lose its source ref during folder discovery. Only accept an
- * exact fingerprint previously recorded from a release, including package identity,
- * version, file modes and lockfile. Never learn a baseline from the installed copy. */
-export const rememberedReleaseFingerprint = (home: string, path: string) => {
-  try {
-    const directory = join(home, "cache", "extension-upgrade-baselines");
-    if (!lstatSync(path).isDirectory()) return undefined;
-    const fingerprint = fingerprintUpgradeWorkingTree(path);
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (
-        entry.isFile() &&
-        hashPattern.test(entry.name) &&
-        readFileSync(join(directory, entry.name), "utf8") === fingerprint
-      )
-        return fingerprint;
-    }
-  } catch {
-    // An unreadable cache or working tree cannot prove the source is unchanged.
-  }
-  return undefined;
-};
-
-const readBaseline = (home: string, ref: string) => {
+export const readBaseline = (home: string, ref: string) => {
   try {
     const value = readFileSync(baselinePath(home, ref), "utf8");
     return hashPattern.test(value) ? value : undefined;
@@ -76,22 +54,16 @@ export const rememberExtensionUpgradeBaseline = (home: string, ref: string, sour
   }
 };
 
+export const mergedReleaseBase = (ref?: string | null) =>
+  ref?.startsWith("merged:psx:") ? ref.slice("merged:".length) : undefined;
+
 export const recoverExtensionUpgradeBaseline = async (ref: string, tempDir: string, signal?: AbortSignal) => {
-  const registry = parseRegistrySourceRef(ref);
+  const registry = parseRegistrySourceRef(mergedReleaseBase(ref) ?? ref);
   if (registry) {
     const client = createRegistryClient(registry.registry);
     const exact = (await client.versions(registry.id, signal)).find((release) => release.version === registry.version);
     if (exact) return (await client.prepare(exact, join(tempDir, "registry"), signal)).path;
   }
-  const git = parseExtensionSourceRef(ref);
-  if (!git) return undefined;
-  const source = await prepareReleaseExtensionSource(
-    { kind: "git", url: git.url, path: git.path, ref: git.commit },
-    tempDir,
-    git.commit,
-    signal,
-  );
-  return source.ref === ref ? source.path : undefined;
 };
 
 export class ExtensionUpgradeLocalEditsError extends ExtensionUpgradeNeedsReviewError {
@@ -169,6 +141,9 @@ export const stageExtensionSource = async (
   stagePath: string,
   home: string,
 ) => {
-  await copyExtensionSource(source.path, stagePath);
+  // GitHub materialization already applied the explicit tree exclusions. Tracked
+  // files can match .gitignore or development patterns and still be runtime inputs.
+  const tracked = source.kind === "named" && gitSourceSchema.safeParse(parseExtensionSourceRef(source.ref)).success;
+  await copyExtensionSource(source.path, stagePath, { tracked });
   if (source.kind === "named") rememberExtensionUpgradeBaseline(home, source.ref, stagePath);
 };

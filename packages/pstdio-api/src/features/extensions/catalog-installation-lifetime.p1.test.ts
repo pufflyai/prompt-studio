@@ -13,32 +13,14 @@ test("catalog installation provisions the selected tool while its caller retains
   const previous = {
     PSTDIO_HOME: process.env.PSTDIO_HOME,
     PSTDIO_DEFAULT_EXTENSIONS: process.env.PSTDIO_DEFAULT_EXTENSIONS,
-    PSTDIO_EXTENSION_CATALOG: process.env.PSTDIO_EXTENSION_CATALOG,
   };
   process.env.PSTDIO_HOME = join(root, "home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  process.env.PSTDIO_EXTENSION_CATALOG = join(root, "catalog.json");
   const tool = join(root, "home/extensions/tool-alias");
   writeExtension(tool, "tool");
   await writeFile(
     join(tool, "extension.ts"),
     `export default { hooks: [{ id: "provision", ref: { kind: "hook", id: "provision" }, event: { extensionId: "pstdio", kind: "event", id: "workspace.provision" }, async run(ctx) { await ctx.workspaceFiles.writeText("selected-tool.txt", ctx.project.id); } }] };`,
-  );
-  await writeFile(
-    process.env.PSTDIO_EXTENSION_CATALOG,
-    JSON.stringify({
-      version: 1,
-      extensions: [
-        {
-          installName: "tool",
-          extensionId: "pstdio.tool",
-          displayName: "Tool",
-          description: "Tool",
-          default: false,
-          origin: { kind: "git", url: "https://example.com/repo.git", path: "extensions/tool", ref: "main" },
-        },
-      ],
-    }),
   );
   const handle = await createTestApp({ databasePath: ":memory:", storageRoot: join(root, "storage") });
   try {
@@ -53,7 +35,7 @@ test("catalog installation provisions the selected tool while its caller retains
 
     // Keep the selecting command's lease alive until background provisioning finishes.
     await runWithSelectedRuntimeSnapshot(caller, async () => {
-      await enqueueCatalogExtensions(deps.extensionInstallations, ["tool"], project.id);
+      await enqueueCatalogExtensions(deps.extensionInstallations, ["pstdio.tool"], project.id);
       const job = deps.extensionInstallations.list().find((entry) => entry.projectId === project.id)!;
       await deps.extensionInstallations.wait(job.id);
       expect(await readFile(join(folder, "selected-tool.txt"), "utf8")).toBe(project.id);

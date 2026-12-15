@@ -4,27 +4,8 @@ import { RepoScopedExtensionNeedsProjectFolderError } from "../features/extensio
 import { expectRejection } from "../test-utils/expect-rejection";
 import { createExtensionUpgradeService } from "./extension-upgrade-service";
 
-const repoToolsCatalog = {
-  version: 1 as const,
-  extensions: [
-    {
-      installName: "repo-tools",
-      displayName: "Repo Tools",
-      description: "Repository-owned tools.",
-      origin: {
-        kind: "git" as const,
-        url: "https://github.com/pufflyai/prompt-studio",
-        path: ".pstdio/extensions/repo-tools",
-        ref: "{hostRelease}",
-      },
-      publisher: "pufflyai",
-      default: false,
-    },
-  ],
-};
-
 describe("marketplace extension installation", () => {
-  test("installs a repo-scoped marketplace extension from the current source checkout", async () => {
+  test("installs a repo-scoped marketplace extension from PSX", async () => {
     const repoPath = resolve("/repos/project");
     const sourceRoot = resolve("/checkout/prompt-studio");
     const targetPath = join(repoPath, ".pstdio", "extensions", "repo-tools");
@@ -67,7 +48,6 @@ describe("marketplace extension installation", () => {
     const installExtensionSource = mock(async () => installed as never);
     const enableInstalledSourceForProject = mock(async () => result as never);
     const service = createExtensionUpgradeService({
-      catalog: repoToolsCatalog,
       extensionService: {
         enableInstalledSourceForProject,
         getInstalledSource: async () => null as never,
@@ -80,7 +60,7 @@ describe("marketplace extension installation", () => {
         },
       },
       installExtensionSource,
-      release: { source: "workspace", ref: "workspace-ref", root: sourceRoot },
+      release: { source: "registry", ref: "psx:https://example.test" },
       workspaceService: {
         getDefault: async () => ({
           id: "home",
@@ -93,26 +73,24 @@ describe("marketplace extension installation", () => {
       },
     });
 
-    expect(await service.installSource("project-1", { source: { kind: "catalog", name: "repo-tools" } })).toMatchObject(
-      {
-        installName: "repo-tools",
-        targetPath,
-      },
-    );
+    expect(
+      await service.installSource("project-1", { source: { kind: "catalog", name: "pstdio.repo-tools" } }),
+    ).toMatchObject({
+      installName: "repo-tools",
+      targetPath,
+    });
     expect(installExtensionSource).toHaveBeenCalledWith(
       expect.objectContaining({
         force: undefined,
-        installName: "repo-tools",
         repoPath,
-        skipInstall: true,
-        source: join(sourceRoot, ".pstdio", "extensions", "repo-tools"),
+        source: "pstdio.repo-tools",
+        registrySource: { url: "https://example.test", id: "pstdio.repo-tools" },
       }),
     );
   });
 
   test("reports that a repo-scoped extension needs a project with a local folder", async () => {
     const service = createExtensionUpgradeService({
-      catalog: repoToolsCatalog,
       extensionService: {
         enableInstalledSourceForProject: async () => null as never,
         getInstalledSource: async () => null as never,
@@ -125,12 +103,12 @@ describe("marketplace extension installation", () => {
       installExtensionSource: async () => {
         throw new RepoScopedExtensionNeedsProjectFolderError("pstdio.repo-tools");
       },
-      release: { source: "workspace", ref: "workspace-ref", root: resolve("/checkout/prompt-studio") },
+      release: { source: "registry", ref: "psx:https://example.test" },
       workspaceService: { getDefault: async () => ({ root_path: null, execution_kind: "remote" }) },
     });
 
     await expectRejection(
-      service.installSource("project-1", { source: { kind: "catalog", name: "repo-tools" } }),
+      service.installSource("project-1", { source: { kind: "catalog", name: "pstdio.repo-tools" } }),
     ).toBeInstanceOf(RepoScopedExtensionNeedsProjectFolderError);
   });
 });

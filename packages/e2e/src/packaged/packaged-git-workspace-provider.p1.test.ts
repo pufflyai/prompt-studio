@@ -15,6 +15,7 @@ import { join, relative } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
 import { registerPendingTestProcess } from "../scripts/pending-test-processes";
 import { waitForProcessReady } from "../scripts/process-readiness";
+import { reviewExtensionReplacement } from "./packaged-extension-replacement";
 import { preparePackagedExtensionSource } from "./packaged-extension-source";
 import { PACKAGED_BINARY_PATH, runPackagedAsync } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
@@ -82,13 +83,13 @@ test(
           lifetime.finish();
         }
       }
-      console.log(
-        await runPackagedAsync(
-          ["extensions", "add", source, "--force", "--name", "pstdio-workspaces"],
-          projectFolder,
-          env,
-        ),
+      const replacement = await reviewExtensionReplacement(
+        runtime.descriptor,
+        project.id,
+        "pstdio.workspaces",
+        "pstdio-workspaces",
       );
+      console.log(await runPackagedAsync(["extensions", "add", source, ...replacement], projectFolder, env));
       const listing = await request(`/projects/${project.id}/extensions`);
       const provider = listing.extensions.find(
         (extension: { extensionId: string }) => extension.extensionId === "pstdio.workspaces",

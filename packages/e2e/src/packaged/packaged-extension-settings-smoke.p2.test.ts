@@ -40,29 +40,10 @@ test("packaged app-wide extensions keep device settings across projects and rest
           async run(ctx) { return ctx.settings.get("capacity"); } }],
       };`,
     );
-    const catalog = join(root, "catalog.json");
-    writeFileSync(
-      catalog,
-      JSON.stringify({
-        version: 1,
-        extensions: [
-          {
-            installName: "device-settings",
-            displayName: "Device settings",
-            description: "Settings",
-            default: false,
-            alwaysEnabled: true,
-            origin: {
-              kind: "git",
-              url: "https://github.com/pufflyai/prompt-studio",
-              path: "extensions/device-settings",
-              ref: "main",
-            },
-          },
-        ],
-      }),
-    );
-    let started = await startPackagedServe(root, { PSTDIO_EXTENSION_CATALOG: catalog });
+    const env = {
+      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([{ source, installName: "device-settings", skipInstall: true }]),
+    };
+    let started = await startPackagedServe(root, env);
     child = started.child;
     const request = (path: string, method = "GET", body?: unknown) =>
       fetch(`${started.baseUrl}${path}`, {
@@ -94,7 +75,7 @@ test("packaged app-wide extensions keep device settings across projects and rest
     expect(await (await request(settingsPath(projects[1]!))).json()).toMatchObject({ value: 5, scope: "device" });
     await stopProcess(child);
     child = undefined;
-    started = await startPackagedServe(root, { PSTDIO_EXTENSION_CATALOG: catalog });
+    started = await startPackagedServe(root, env);
     child = started.child;
     const result = await request(
       `/v1/projects/${projects[1]!.id}/extensions/commands/test.device-settings.command.capacity/execute`,

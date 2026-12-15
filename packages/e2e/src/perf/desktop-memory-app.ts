@@ -2,18 +2,16 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
+import { workspaceStarters } from "pstdio-extensions/distribution";
 import { preparePackagedExtensionSource } from "../packaged/packaged-extension-source";
 import { type RuntimeDescriptor, runtimeAuthorization } from "../packaged/packaged-serve-helpers";
 
 const repo = join(import.meta.dirname, "../../../..");
 
 export const prepareMemoryExtensions = async (root: string, signal: AbortSignal, includeFixtures = true) => {
-  const catalog = JSON.parse(readFileSync(join(repo, "packages/pstdio-api/files/extension-catalog.json"), "utf8")) as {
-    extensions: { default?: boolean; alwaysEnabled?: boolean; installName: string; origin: { path: string } }[];
-  };
-  const defaults = catalog.extensions.filter((entry) => entry.default || entry.alwaysEnabled);
+  const defaults = workspaceStarters(repo);
   const entries = [
-    ...defaults.map((entry) => ({ name: entry.installName, path: entry.origin.path })),
+    ...defaults.map((entry) => ({ name: entry.name, path: entry.dir })),
     // The deterministic harness supplies the completed conversation. Workspaces, which supplies the file browser,
     // is a default; a second copy under another name stops default setup with conflicting directories.
     ...(includeFixtures ? [{ name: "workbench-fixture", path: "packages/workbench-fixture" }] : []),
@@ -26,7 +24,7 @@ export const prepareMemoryExtensions = async (root: string, signal: AbortSignal,
     });
     sources.push({ installName: entry.name, source });
   }
-  return { defaults: defaults.map((entry) => entry.installName), sources };
+  return { defaults: defaults.map((entry) => entry.name), sources };
 };
 
 export const readMemoryRuntime = (home: string) => {

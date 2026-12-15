@@ -28,9 +28,9 @@ import {
   createWorkspacesDBService,
   type DbClient,
 } from "pstdio-db";
-import { legacyCloudOwners } from "./features/extensions/extension-catalog";
 import type { EventBus } from "./features/sync/event-bus";
 import { publishBoardOwnerRename } from "./features/views/board-owner-renames";
+import { legacyCloudOwners } from "./services/legacy-cloud-owners";
 import type { createProjectWork } from "./services/project-work";
 import { upgradeArtifactFileProjections } from "./services/shared-files/artifact-projection-upgrade";
 import { storageObserver } from "./services/shared-files/storage-observation";

@@ -28,7 +28,9 @@ export const enableInstalledExtensionResponseSchema = z.object({
   projectId: z.string(),
 });
 
+import { gitSourceSchema } from "./github-install";
 export const projectExtensionInstanceSchema = z.object({
+  gitSource: gitSourceSchema.optional(),
   extensionPack: z.array(z.string()).optional(),
   id: z.string(),
   projectId: z.string(),
@@ -95,6 +97,7 @@ export const registryMarketplaceExtensionSchema = marketplaceExtensionSchema.ext
 export const listProjectExtensionsResponseSchema = z.object({
   extensions: z.array(projectExtensionInstanceSchema),
   marketplace: z.array(marketplaceExtensionSchema),
+  marketplaceError: z.string().optional(),
   /** Number of independent upgrades the API host can run concurrently. */
   upgradeConcurrency: z.number().int().min(1).max(4).optional(),
 });

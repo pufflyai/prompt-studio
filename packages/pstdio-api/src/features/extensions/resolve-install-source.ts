@@ -60,17 +60,6 @@ export const resolveInstallSource = async (
   tempDir: string,
 ): Promise<ResolvedInstallSource> => {
   if (input.preparedSource) return { kind: "named" as const, name: input.source, ...input.preparedSource };
-  if (input.originSource) {
-    const { prepareGitExtensionSource, prepareReleaseExtensionSource } = await import("./extension-source-checkout");
-    const prepare = input.originSource.kind === "git" ? prepareGitExtensionSource : prepareReleaseExtensionSource;
-    const prepared = await prepare(
-      input.originSource.origin,
-      tempDir,
-      input.ref ?? input.originSource.origin.ref,
-      input.signal,
-    );
-    return { kind: "named" as const, name: input.source, ...prepared };
-  }
   if (input.registrySource)
     return {
       kind: "named" as const,

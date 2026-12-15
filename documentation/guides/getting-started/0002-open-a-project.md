@@ -67,4 +67,4 @@ The example project has Notes and Planner enabled, so its sidebar includes **Not
 
 Next, [add tools](0003-add-tools.md).
 
-*Updated at: 2026-11-05*
+*Updated at: 2026-12-15*

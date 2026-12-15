@@ -216,8 +216,8 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    `pstdio` may include generated packaging glue for compiled runtime artifacts.
    The CLI consumes runtime and capability contracts directly from
    `pstdio-api-contracts`, rather than deprecated SDK host exports.
-   The host embeds the default extension catalog as data. Extension source is fetched
-   from each entry's pinned Git origin and is not embedded in the host binary.
+   The host embeds verified starter packages and their prepared runtimes.
+   PSX supplies published releases and their metadata (RB 12.A.11).
    Cross-package relative imports are only allowed for the
    generated embed manifest allowlist enforced by the boundary checker.
 
@@ -321,4 +321,4 @@ Desktop declares Terminal as a development dependency for native scenarios that 
 
 The repository-owned `pstdio-scripts/testing` entry groups source-only test policy, fixture selection, and file sharding. API test workers consume its shared allocator as a development dependency; packaged runtime code does not import this test surface.
 
-*Updated at: 2026-11-18*
+*Updated at: 2026-12-15*

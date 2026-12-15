@@ -2,6 +2,10 @@ import type {
   ExtensionBlobRef,
   ExtensionUpgradeReviewRequest,
   ExtensionUpgradeReviewResponse,
+  GitHubInspection,
+  InspectGitHub,
+  InspectInstallTarget,
+  InstallTarget,
   ProjectExtensionInstance,
   WebviewArtifactFile,
   WorkbenchExtensionAutomationRecord,
@@ -14,6 +18,18 @@ const projectPath = (projectId: string) => `/v1/projects/${encodeURIComponent(pr
 const artifactPath = (projectId: string, instanceId: string, mountId: string) =>
   `${projectExtensionPath(projectId, instanceId)}/artifacts/${encodeURIComponent(mountId)}`;
 export const createExtensionManagementClient = (request: RequestFn) => ({
+  inspectGitHub: (projectId: string, body: InspectGitHub, options?: { signal?: AbortSignal }) =>
+    request<GitHubInspection>(`${projectPath(projectId)}/inspect-github`, {
+      method: "POST",
+      body,
+      signal: options?.signal,
+    }),
+  inspectInstallTarget: (projectId: string, body: InspectInstallTarget, options?: { signal?: AbortSignal }) =>
+    request<InstallTarget>(`${projectPath(projectId)}/install-target`, {
+      method: "POST",
+      body,
+      signal: options?.signal,
+    }),
   metadata: (projectId: string, options?: { signal?: AbortSignal }) =>
     request<WorkbenchExtensionMetadata>(`${projectPath(projectId)}/ui`, options),
   contributions: (projectId: string, instanceId: string, options?: { signal?: AbortSignal }) =>

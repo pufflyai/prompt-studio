@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { acceptPreparedRevision, prepareExtensionRevision } from "pstdio-extensions";
+import { registrySourceRef } from "pstdio-extensions/distribution";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { createTestHarnessRegistry } from "../../harnesses/test-harness-registry";
@@ -13,6 +15,7 @@ import { createTestExtensionSource } from "../test-utils/create-test-extension-s
 type AppHandle = Awaited<ReturnType<typeof createTestApp>>;
 
 let handle: AppHandle;
+let registry: ReturnType<typeof Bun.serve>;
 let originalDefaultExtensions: string | undefined;
 let originalPstdioHome: string | undefined;
 let tempRoot: string;
@@ -27,6 +30,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await handle?.close();
+  await registry?.stop(true);
   if (originalDefaultExtensions === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
   else process.env.PSTDIO_DEFAULT_EXTENSIONS = originalDefaultExtensions;
   if (originalPstdioHome === undefined) delete process.env.PSTDIO_HOME;
@@ -44,7 +48,7 @@ const createProject = async () => {
 };
 
 describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
-  test("replaces an older marketplace extension with the version from the host release", async () => {
+  test("replaces an older marketplace extension with a newer compatible PSX version", async () => {
     const sourcePath = createTestExtensionSource({
       root: process.env.PSTDIO_HOME!,
       name: "pstdio-planner",
@@ -53,6 +57,24 @@ describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
       version: "1.0.0",
     });
     const loaded = await loadExtensionSource(sourcePath);
+    const id = loaded.metadata.id;
+    registry = Bun.serve({
+      port: 0,
+      fetch: () =>
+        Response.json({
+          versions: [
+            {
+              id,
+              version: "2.0.0",
+              sha256: "a".repeat(64),
+              enginesPstdio: `^${EXTENSION_API_VERSION}`,
+              withdrawn: false,
+            },
+          ],
+        }),
+    });
+    const url = registry.url.origin;
+    const ref = (version: string) => registrySourceRef({ registry: url, id, version });
     const installExtensionSource = mock(async () => {
       const manifestPath = join(sourcePath, "package.json");
       const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -67,7 +89,7 @@ describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
         source: {
           kind: "named" as const,
           name: "pstdio-planner",
-          ref: `https://github.com/pufflyai/prompt-studio@${"f".repeat(40)}#extensions/pstdio-planner`,
+          ref: ref("2.0.0"),
         },
         sourceHash: hashExtensionSource(sourcePath),
         targetPath: sourcePath,
@@ -81,7 +103,7 @@ describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
       databasePath: ":memory:",
       storageRoot: join(tempRoot, "storage"),
       harnessRegistry: createTestHarnessRegistry([]),
-      release: { source: "git", ref: "f".repeat(40) },
+      release: { source: "registry", ref: `psx:${url}` },
       installExtensionSource: installExtensionSource as never,
     });
     const project = await createProject();
@@ -93,8 +115,8 @@ describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
       name: loaded.metadata.name,
       projectId: project.id,
       sourceHash: hashExtensionSource(sourcePath),
-      sourceKind: "git",
-      sourceRef: `https://github.com/pufflyai/prompt-studio@${"a".repeat(40)}#extensions/pstdio-planner`,
+      sourceKind: "registry",
+      sourceRef: ref("1.0.0"),
       sourcePath,
       version: "1.0.0",
     });
@@ -126,28 +148,16 @@ describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
     });
     expect(installExtensionSource).toHaveBeenCalledWith({
       force: true,
-      expectedIdentity: loaded.metadata.id,
       installedSourcePath: sourcePath,
-      hostReleaseRef: "f".repeat(40),
-      ref: "f".repeat(40),
-      originSource: {
-        kind: "release",
-        origin: {
-          kind: "git",
-          url: "https://github.com/pufflyai/prompt-studio",
-          path: "extensions/pstdio-planner",
-          ref: "{hostRelease}",
-        },
-      },
+      registrySource: expect.objectContaining({ id, url }),
       installName: "pstdio-planner",
-      reuseInstalledDependencies: true,
       upgradeFromVersion: "1.0.0",
       upgradeBase: {
         path: sourcePath,
-        ref: `https://github.com/pufflyai/prompt-studio@${"a".repeat(40)}#extensions/pstdio-planner`,
+        ref: ref("1.0.0"),
       },
       retainBackup: true,
-      source: "pstdio-planner",
+      source: id,
     });
   });
 });

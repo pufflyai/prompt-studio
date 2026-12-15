@@ -7,6 +7,7 @@ import type {
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
 import { QueryClient } from "@tanstack/react-query";
 import { emptyWorkbenchExtensionMetadata } from "@/workbench/public/extensions";
+import { mergeExtensionInventory } from "./extension-inventory";
 import { createProjectExtensionCache } from "./project-extension-cache";
 import { getProjectExtensionQueries } from "./project-extension-queries";
 
@@ -62,6 +63,25 @@ const harness = () => {
 };
 
 describe("project extension cache", () => {
+  test("a local folder with the same name cannot hide another publisher’s PSX listing", async () => {
+    const { catalog, cache } = harness();
+    const available = { ...response(true).marketplace[0], extensionId: "other.example", installed: false };
+    catalog.extensions.accept({ extensions: [], marketplace: [available] });
+    await cache.storeExtension(extension(true));
+    const inventory = catalog.extensions.getSnapshot().data!;
+    expect(inventory.marketplace[0]?.installed).toBe(false);
+    expect(mergeExtensionInventory(response(true), inventory)?.marketplace[0]?.installed).toBe(false);
+    const alternateName = {
+      ...extension(true),
+      extensionId: available.extensionId,
+      id: "other",
+      installName: "renamed",
+    };
+    await cache.storeExtension(alternateName);
+    expect(catalog.extensions.getSnapshot().data?.marketplace[0]?.installed).toBe(true);
+    await cache.removeExtension("other");
+    expect(catalog.extensions.getSnapshot().data?.marketplace[0]?.installed).toBe(false);
+  });
   test("an enablement response retains the source policy until authoritative inventory refresh", async () => {
     const { catalog, cache } = harness();
     const restricted = { ...extension(true), sourceRestriction: "team-managed" as const };

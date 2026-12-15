@@ -1,9 +1,8 @@
 import { basename, dirname, join, resolve } from "node:path";
 import type { createInstalledExtensionSourcesDBService, createPreferencesDBService } from "pstdio-db";
+import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
-import { getExtensionCatalog } from "../features/extensions/extension-catalog";
 import { hashExtensionSourceAsync } from "../features/extensions/extension-runtime";
-import { isManagedCatalogSource } from "../features/extensions/managed-catalog-source";
 import { compatibilityError } from "../features/extensions/project-extension-instance";
 import type { createExtensionUpgradeService } from "../services/extension-upgrade-service";
 
@@ -25,10 +24,16 @@ export async function upgrade049Tools(
   if (!row) return;
   if (!Array.isArray(row.value) || !row.value.every((id) => typeof id === "string"))
     throw new Error("Invalid 0.49 tool upgrade list");
-  const catalog = await getExtensionCatalog();
   const upgrade = async (source: Source) => {
     if (!compatibilityError(source)) return;
-    if (!isManagedCatalogSource(source, catalog, service.registry)) return;
+    const recorded = parseRegistrySourceRef(source.source_ref);
+    if (
+      source.source_kind !== "registry" ||
+      !recorded ||
+      recorded.registry !== service.registry ||
+      recorded.id !== source.extension_id
+    )
+      return;
     if (!service.releaseRef) throw new Error("A release source is required to upgrade historical tools");
     const parent = dirname(resolve(source.source_path));
     const global = join(resolvePstdioHome({ env: process.env }), "extensions");

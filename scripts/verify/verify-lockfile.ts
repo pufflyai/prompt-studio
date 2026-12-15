@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { catalogExtensionDirs } from "../release/sync-extension-lockfiles";
+import { extensionDirs as workspaceExtensionDirs } from "../release/sync-extension-lockfiles";
 
 const ROOT = path.resolve(import.meta.dir, "../..");
 const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] as const;
@@ -70,7 +70,7 @@ const main = () => {
     }
   }
 
-  const extensionDirs = catalogExtensionDirs();
+  const extensionDirs = workspaceExtensionDirs();
   for (const dir of extensionDirs) {
     const manifest = readJson(path.join(ROOT, dir, "package.json"));
     if (!existsSync(path.join(ROOT, dir, "bun.lock"))) {

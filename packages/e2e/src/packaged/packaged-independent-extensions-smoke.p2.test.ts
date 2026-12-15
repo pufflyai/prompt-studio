@@ -7,6 +7,7 @@ import type { PackageAssetDescriptor } from "@pstdio/sdk/extensions";
 import type { InstallExtensionResponse } from "pstdio-api-contracts";
 import { resolvePackageAssetPath } from "pstdio-extensions";
 import { folderProjectInput } from "../helpers/folder-project";
+import { reviewExtensionReplacement } from "./packaged-extension-replacement";
 import { runPackagedAsync } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { writeRegistryNotes } from "./registry-notes.fixture";
@@ -76,11 +77,15 @@ test("a packaged host packs, installs and upgrades an independently published ex
     const project = (await response.json()) as { id: string };
     const env = { PSTDIO_HOME: home, PSTDIO_API_URL: host.baseUrl, PSTDIO_API_TOKEN: host.descriptor.token };
     await runPackagedAsync(["extensions", "add", "pstdio.notes"], repo, env);
-    const reinstalled = await fetch(`${host.baseUrl}/v1/projects/${project.id}/extensions/install`, {
-      method: "POST",
-      headers: { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" },
-      body: JSON.stringify({ source: { kind: "catalog", name: "pstdio.notes" }, force: true }),
-    });
+    const installUrl = `${host.baseUrl}/v1/projects/${project.id}/extensions/install`;
+    const headers = { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" };
+    const request = { source: { kind: "catalog", name: "pstdio.notes" }, force: true };
+    const replace = (body: object) => fetch(installUrl, { method: "POST", headers, body: JSON.stringify(body) });
+    const conflict = await replace(request);
+    expect(conflict.status).toBe(409);
+    const { code, details } = await conflict.json();
+    expect(code).toBe("extension_target_changed");
+    const reinstalled = await replace({ ...request, expectedTarget: details.existing.expectedTarget });
     expect(reinstalled.status).toBe(201);
     const installed = (await reinstalled.json()) as InstallExtensionResponse;
     const templates = installed.source.manifest.templates as Array<{ source: PackageAssetDescriptor }>;
@@ -98,11 +103,8 @@ test("a packaged host packs, installs and upgrades an independently published ex
     expect(await runPackagedAsync(["--version"], root, { PSTDIO_HOME: home })).toBe(before);
     await registry.close();
     registryClosed = true;
-    await runPackagedAsync(
-      ["extensions", "add", join(root, "pstdio.notes-0.45.1.tgz"), "--name", "pstdio-notes", "--force"],
-      repo,
-      env,
-    );
+    const replacement = await reviewExtensionReplacement(host.descriptor, project.id, "pstdio.notes", "pstdio-notes");
+    await runPackagedAsync(["extensions", "add", join(root, "pstdio.notes-0.45.1.tgz"), ...replacement], repo, env);
     expect(await runPackagedAsync(["pstdio.notes", "version", "--project-id", project.id], repo, env)).toContain(
       "0.45.1",
     );

@@ -216,11 +216,14 @@ export const getExtensionApiVersionError = (
   return `Extension "${name}" targets extension API ${declared} but this host provides ${EXTENSION_API_VERSION}. ${apiVersionRepair(targetsOlderApi, options.upgradable === true)}`;
 };
 
-export const readPackageManifestMetadata = (packageDir: string): ReadPackageManifestResult => {
+export const readPackageManifestMetadata = (
+  packageDir: string,
+  tree?: { json: string; hasFile: (path: string) => boolean },
+): ReadPackageManifestResult => {
   const diagnostics: ExtensionDiagnostic[] = [];
   const packagePath = join(packageDir, "package.json");
 
-  if (!existsSync(packagePath)) {
+  if (!tree && !existsSync(packagePath)) {
     diagnostics.push(
       createDiagnostic({
         code: "extension_manifest_not_found",
@@ -233,7 +236,7 @@ export const readPackageManifestMetadata = (packageDir: string): ReadPackageMani
 
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(packagePath, "utf8"));
+    raw = JSON.parse(tree?.json ?? readFileSync(packagePath, "utf8"));
   } catch (error) {
     diagnostics.push(
       createDiagnostic({
@@ -299,7 +302,7 @@ export const readPackageManifestMetadata = (packageDir: string): ReadPackageMani
 
   let icon = optionalString(raw.icon);
   try {
-    readExtensionIcon(packageDir, icon);
+    if (!tree) readExtensionIcon(packageDir, icon);
   } catch (error) {
     diagnostics.push(
       createDiagnostic({
@@ -312,7 +315,7 @@ export const readPackageManifestMetadata = (packageDir: string): ReadPackageMani
     icon = undefined;
   }
 
-  const entryPath = resolveEntry(diagnostics, packagePath, packageDir, main as string);
+  const entryPath = resolveEntry(diagnostics, packagePath, packageDir, main as string, tree?.hasFile);
   if (!entryPath) return { manifest: null, entryPath: null, diagnostics };
 
   const manifest: PackageManifest = {

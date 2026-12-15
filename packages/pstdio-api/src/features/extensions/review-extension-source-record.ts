@@ -9,6 +9,7 @@ export type ReviewRecord = {
   separateProviderId?: string;
   workingFingerprint: string;
   incomingRef: string | null;
+  incomingFingerprint?: string;
   incomingVersion: string;
   expectedIdentity: string;
   based: boolean;

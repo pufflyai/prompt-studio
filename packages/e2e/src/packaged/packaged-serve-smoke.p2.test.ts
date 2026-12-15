@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from "bun:test";
 import { type ChildProcess, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
@@ -162,6 +162,63 @@ test("includes extension development, smoke test, browser setup and update comma
 });
 
 test(
+  "loads contributions from all four built-in extensions without Git or PSX",
+  async () => {
+    const home = mkdtempSync(join(tmpdir(), "pstdio-disconnected-"));
+    let child: ChildProcess | null = null;
+    try {
+      // The backend worker supervisor needs process inspection tools.
+      const system = join(process.env.SystemRoot ?? "C:\\Windows", "System32");
+      const bin =
+        process.platform === "win32" ? `${system};${join(system, "WindowsPowerShell", "v1.0")}` : join(home, "bin");
+      if (process.platform !== "win32") {
+        mkdirSync(bin);
+        symlinkSync(Bun.which("ps")!, join(bin, "ps"));
+      }
+      expect(Bun.which("git", { PATH: bin })).toBeNull();
+      const host = await startPackagedServe(home, {
+        PATH: bin,
+        PSTDIO_DEFAULT_EXTENSIONS: "",
+        PSTDIO_EXTENSION_RELEASE_REF: "psx:http://127.0.0.1:9",
+        HTTPS_PROXY: "http://127.0.0.1:9",
+        NPM_CONFIG_REGISTRY: "http://127.0.0.1:9",
+      });
+      child = host.child;
+      const headers = { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" };
+      const folder = join(home, "project");
+      mkdirSync(folder);
+      const created = await fetch(`${host.baseUrl}/v1/projects`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(folderProjectInput({ name: "Disconnected" }, folder)),
+      });
+      expect(created.status).toBe(201);
+      const { id } = await created.json();
+      const inventory = await fetch(`${host.baseUrl}/v1/projects/${id}/extensions`, {
+        headers: { ...headers, "x-pstdio-catalog-origins": "registry" },
+      });
+      expect(inventory.status).toBe(200);
+      const { extensions, marketplace, marketplaceError } = await inventory.json();
+      expect(marketplace).toEqual([]);
+      expect(marketplaceError).toBeTruthy();
+      for (const extensionId of ["pstdio.home", "pstdio.session-browser", "pstdio.onboarding", "pstdio.skills"])
+        expect(extensions).toContainEqual(expect.objectContaining({ extensionId, enabled: true }));
+      const ui = await fetch(`${host.baseUrl}/v1/projects/${id}/extensions/ui`, { headers });
+      expect(ui.status).toBe(200);
+      const { pages, projectSetups, skills } = await ui.json();
+      expect(pages).toContainEqual(expect.objectContaining({ extensionId: "pstdio.home" }));
+      expect(pages).toContainEqual(expect.objectContaining({ extensionId: "pstdio.session-browser" }));
+      expect(projectSetups).toContainEqual(expect.objectContaining({ extensionId: "pstdio.onboarding" }));
+      expect(skills).toContainEqual(expect.objectContaining({ extensionId: "pstdio.skills", localId: "pstdio" }));
+    } finally {
+      if (child) await stopProcess(child);
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+  PACKAGED_TEST_TIMEOUT,
+);
+
+test(
   "loads default extensions for concurrent projects, native actions and selected Coding tools",
   async () => {
     const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-packaged-serve-"));
@@ -173,37 +230,9 @@ test(
       const navigationProbe = writeNavigationExtension(tempRoot);
       const nativeActions = writeNativeActionsExtension(tempRoot);
       const otherNativeActions = writeNativeActionsExtension(join(tempRoot, "other-source"), "other");
-      const catalogPath = join(tempRoot, "catalog.json");
-      writeFileSync(
-        catalogPath,
-        JSON.stringify({
-          version: 1,
-          extensions: [
-            ...writePackagedChoiceSources(tempRoot),
-            {
-              installName: "metadata-probe",
-              extensionId: "test.metadata-probe",
-              displayName: "Metadata probe",
-              icon: "Blocks",
-              extensionPack: ["test.member"],
-              description: "",
-              origin: { kind: "git", url: "https://example.com/probe.git", path: "extension", ref: "main" },
-              default: false,
-            },
-            {
-              installName: "servicing-only",
-              extensionId: "test.servicing-only",
-              displayName: "Servicing only",
-              description: "",
-              listed: false,
-              origin: { kind: "git", url: "https://example.com/probe.git", path: "extension", ref: "main" },
-              default: false,
-            },
-          ],
-        }),
-      );
+      writePackagedChoiceSources(tempRoot);
       const started = await startPackagedServe(tempRoot, {
-        PSTDIO_EXTENSION_CATALOG: catalogPath,
+        PSTDIO_EXTENSION_RELEASE_REF: "psx:http://127.0.0.1:9",
         PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([
           { source: extensionSource, installName: "dep-ext", skipInstall: true },
           { source: installEnvironmentProbe, installName: "install-env-probe" },
@@ -269,10 +298,7 @@ test(
         extensions: Array<{ enabled: boolean; installName: string; name: string }>;
         marketplace: Array<{ extensionId?: string; icon?: string; extensionPack?: string[] }>;
       };
-      expect(body.marketplace).toContainEqual(
-        expect.objectContaining({ extensionId: "test.metadata-probe", icon: "Blocks", extensionPack: ["test.member"] }),
-      );
-      expect(body.marketplace).not.toContainEqual(expect.objectContaining({ extensionId: "test.servicing-only" }));
+      expect(body.marketplace).toEqual([]);
       const extension = body.extensions.find((entry) => entry.installName === "dep-ext");
 
       expect(extension).toMatchObject({
