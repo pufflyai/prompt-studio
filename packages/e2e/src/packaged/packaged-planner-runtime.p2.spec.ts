@@ -48,15 +48,6 @@ test.beforeAll(() => {
 
 type Host = { baseUrl: string; descriptor: RuntimeDescriptor; home: string };
 
-const saveTimelinePreference = async (host: Host, url: string, value: Record<string, string>) => {
-  const response = await fetch(url, {
-    method: "PUT",
-    headers: { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" },
-    body: JSON.stringify({ value }),
-  });
-  expect(response.status).toBe(200);
-};
-
 const createProject = async (host: Host, name: string) => {
   const folder = join(host.home, name);
   mkdirSync(folder);
@@ -132,13 +123,17 @@ const moduleStatus = async (host: Host, projectId: string, localId: string) => {
   return { status: response.status, body: response.ok ? "" : await response.text() };
 };
 
-const openTimeline = async (page: Page, host: Host, projectId: string) => {
-  await page.goto(`${host.baseUrl}/projects/${projectId}/extensions/pstdio.planner/ticket-timeline`);
-  return page.locator('[data-workbench-region="main"]').frameLocator("iframe");
+// Needs attention is a Planner page whose main view is a webview.
+const openRequests = async (page: Page, host: Host, projectId: string, ticketId: string) => {
+  const resource = `pstdio://extension-resource/ticket/${encodeURIComponent(ticketId)}?extensionId=pstdio.planner&projectId=${encodeURIComponent(projectId)}`;
+  await page.goto(
+    `${host.baseUrl}/projects/${projectId}/extensions/pstdio.planner/ticket-requests?resource=${encodeURIComponent(resource)}`,
+  );
+  return page.locator('[data-workbench-region="main"]').frameLocator('iframe[title="Needs attention"]');
 };
 
-const expectTimelineStyles = async (timeline: FrameLocator) => {
-  const entryStyle = timeline.locator('link[rel="stylesheet"]');
+const expectWebviewStyles = async (webview: FrameLocator) => {
+  const entryStyle = webview.locator('link[rel="stylesheet"]');
   await expect(entryStyle).toHaveCount(1);
   const stylesheetUrl = await entryStyle.evaluate((link) => (link as HTMLLinkElement).href);
   const stylesheet = await fetch(stylesheetUrl);
@@ -149,7 +144,7 @@ const expectTimelineStyles = async (timeline: FrameLocator) => {
   expect(css).not.toContain("KaTeX_Main");
   await expect
     .poll(() =>
-      timeline.locator("body").evaluate(async () => {
+      webview.locator("body").evaluate(async () => {
         const faces = await document.fonts.load('16px "prompt-studio-icons"', "\uE80C");
         return faces.some((face) => face.status === "loaded");
       }),
@@ -157,10 +152,10 @@ const expectTimelineStyles = async (timeline: FrameLocator) => {
     .toBe(true);
 };
 
-const timelineCache = (host: Host) => {
+const requestsCache = (host: Host) => {
   const root = join(host.home, "cache", "extension-webviews");
   const [installedId] = readdirSync(root);
-  return join(root, installedId!, "pstdio.planner.view.timeline", "dist");
+  return join(root, installedId!, "pstdio.planner.view.ticket-requests", "dist");
 };
 
 type TicketRow = { title: string; attributes: Record<string, unknown> };
@@ -177,34 +172,34 @@ const expectConflictsPreserved = async (execute: Execute, trackId: string, track
   expect(conflicts.filter((row) => row.attributes.archived === "archived")).toHaveLength(ARCHIVED_CONFLICTS);
 };
 
-const expectCachedPlannerRecovery = async (page: Page, host: Host, projectId: string) => {
+const expectCachedPlannerRecovery = async (page: Page, host: Host, projectId: string, ticketId: string) => {
   // An asset request republishes a module that disappeared while its signature remained.
-  rmSync(join(timelineCache(host), "module.js"));
-  expect(await moduleStatus(host, projectId, "timeline")).toEqual({ status: 200, body: "" });
+  rmSync(join(requestsCache(host), "module.js"));
+  expect(await moduleStatus(host, projectId, "ticket-requests")).toEqual({ status: 200, body: "" });
   expect(await moduleStatus(host, projectId, "ticket-tags-settings")).toEqual({ status: 200, body: "" });
-  rmSync(join(timelineCache(host), ".."), { recursive: true });
-  expect(await moduleStatus(host, projectId, "timeline")).toEqual({ status: 200, body: "" });
+  rmSync(join(requestsCache(host), ".."), { recursive: true });
+  expect(await moduleStatus(host, projectId, "ticket-requests")).toEqual({ status: 200, body: "" });
 
   // A failed candidate reports its build error while the accepted view remains usable.
   // Reload, not the file watcher, decides when the repaired version is adopted.
-  const entry = join(host.home, "extensions", "pstdio-planner", "src", "timeline", "view", "entry.tsx");
+  const entry = join(host.home, "extensions", "pstdio-planner", "src", "views", "ticket-review-requests.tsx");
   const original = readFileSync(entry, "utf8");
-  const acceptedView = await plannerWebview(host, projectId, "timeline");
+  const acceptedView = await plannerWebview(host, projectId, "ticket-requests");
   const acceptedModule = await (await fetch(`${host.baseUrl}${acceptedView!.moduleUrl}`)).text();
   writeFileSync(entry, `${original}\nexport const broken = ;\n`);
   expect(await reloadPlanner(host, projectId)).toMatchObject({
     status: "error",
     lastError: { code: "extension_webview_build_failed" },
   });
-  const webview = await plannerWebview(host, projectId, "timeline");
+  const webview = await plannerWebview(host, projectId, "ticket-requests");
   const workingModule = await fetch(`${host.baseUrl}${webview!.moduleUrl}`);
   expect(workingModule.status).toBe(200);
   expect(await workingModule.text()).toBe(acceptedModule);
-  const timeline = await openTimeline(page, host, projectId);
-  await expect(timeline.getByText("Seeded ticket 0", { exact: true })).toBeVisible({ timeout: 30_000 });
+  const requests = await openRequests(page, host, projectId, ticketId);
+  await expect(requests.getByText("Nothing needs attention.", { exact: true })).toBeVisible({ timeout: 30_000 });
   writeFileSync(entry, original);
   expect(await reloadPlanner(host, projectId)).toMatchObject({ status: "loaded", lastError: null });
-  await expect(timeline.getByText("Seeded ticket 0", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(requests.getByText("Nothing needs attention.", { exact: true })).toBeVisible({ timeout: 30_000 });
 };
 
 browserTest("serves populated Planner projects and recovers cached webviews", async () => {
@@ -238,14 +233,14 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
     );
     await enablePlanner(host, valid.id);
     phase("install complete; seed start");
-    const [conflictData] = await Promise.all([
+    const [conflictData, validData] = await Promise.all([
       seedTrackProject(conflicting.execute, "multi_select"),
       seedTrackProject(valid.execute, "single_select"),
     ]);
     expect(await moduleStatus(host, valid.id, "ticket-tags-settings")).toEqual({ status: 200, body: "" });
 
-    // A populated project must serve its complete Timeline module.
-    expect(await moduleStatus(host, valid.id, "timeline")).toEqual({ status: 200, body: "" });
+    // A populated project must serve its complete webview module.
+    expect(await moduleStatus(host, valid.id, "ticket-requests")).toEqual({ status: 200, body: "" });
     browser = await chromium.launch(PROVISIONED_CHROMIUM);
     const context = await browser.newContext();
     const page = await context.newPage();
@@ -254,105 +249,14 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
     });
     await signInBrowser(page, started.descriptor);
     await expectImmediateTicketProperty(page, valid.execute, host.baseUrl, valid.id);
-    let timeline = await openTimeline(page, host, valid.id);
-    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
-    await timeline
-      .getByRole("group", { name: "Group by tag" })
-      .getByRole("button", { name: "Track", exact: true })
-      .click();
-    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
-    await expect(timeline.getByText("Product", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
-    await expect(timeline.getByText("Seeded ticket 0", { exact: true })).toBeVisible();
-    await expectTimelineStyles(timeline);
+    const seeded = validData.active[0]!.id;
+    const requests = await openRequests(page, host, valid.id, seeded);
+    await expect(requests.getByText("Nothing needs attention.", { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expectWebviewStyles(requests);
 
-    const focusedView = await valid.execute<{ id: string }>("timeline.views.create", {
-      value: {
-        title: "Timeline focus",
-        filter: {
-          conjunction: "and",
-          rules: [{ attributeId: "title", condition: "contains", value: "Seeded ticket 0" }],
-        },
-      },
-    });
-    const selectionSaved = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname.endsWith("/preferences/timelineViewState") &&
-        response.request().method() === "PUT" &&
-        Boolean(response.request().postData()?.includes(focusedView.id)) &&
-        response.ok(),
-    );
-    const focusedTab = timeline.getByRole("tab", { name: "Timeline focus", exact: true });
-    await focusedTab.click();
-    await expect(focusedTab).toHaveAttribute("aria-selected", "true");
-    const preferenceResponse = await selectionSaved;
-    const preference = (await preferenceResponse.json()) as { value: Record<string, string> };
-    const stateKey = Object.keys(preference.value).find((key) =>
-      key.includes(`pstdio.planner.timeline-views:${valid.id}`),
-    )!;
-    const restored = JSON.parse(preference.value[stateKey]!);
-    restored.state.settings.displayProperties.push("reviewRequests", "default-human-requested");
-    await saveTimelinePreference(host, preferenceResponse.url(), {
-      ...preference.value,
-      [stateKey]: JSON.stringify(restored),
-    });
-    await page.goto(`${host.baseUrl}/projects/${valid.id}/extensions/pstdio.planner/tickets`);
-    await expect(page.getByRole("tab", { name: "Timeline focus", exact: true })).toHaveCount(0);
-    timeline = await openTimeline(page, host, valid.id);
-    await page.reload();
-    await expect(timeline.getByRole("tab", { name: "Timeline focus", exact: true })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expect(timeline.getByRole("button", { name: /Seeded ticket 0$/ })).toBeVisible();
-    await expect(timeline.getByRole("button", { name: /Seeded ticket 1$/ })).toHaveCount(0);
-    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
-    const display = timeline.locator('[aria-label="Display settings"][data-part="content"]');
-    await display.getByRole("button", { name: "ID", exact: true }).click();
-    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
-    await timeline.getByRole("button", { name: "Save view", exact: true }).click();
-    await expect(timeline.getByRole("button", { name: "Save view", exact: true })).toHaveCount(0);
-    const savedFocus = await valid.execute<{
-      views: { id: string; settings: { displayProperties: string[] }; filter: unknown }[];
-    }>("timeline.views.read");
-    expect(savedFocus.views.find(({ id }) => id === focusedView.id)).toMatchObject({
-      settings: { displayProperties: ["status", "needsAttention", "id"] },
-      filter: { rules: [{ attributeId: "title", condition: "contains", value: "Seeded ticket 0" }] },
-    });
-    await page.reload();
-    await expect(timeline.getByRole("tab", { name: "Timeline focus", exact: true })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expect(timeline.getByRole("button", { name: "Save view", exact: true })).toHaveCount(0);
-    restored.state.activeViewId = "retired-view";
-    restored.state.settings.displayProperties = ["status", "reviewRequests"];
-    await saveTimelinePreference(host, preferenceResponse.url(), {
-      ...preference.value,
-      [stateKey]: JSON.stringify(restored),
-    });
-    await page.reload();
-    await expect(timeline.getByRole("tab", { name: "All", exact: true })).toHaveAttribute("aria-selected", "true");
-    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
-    await expect(display.getByRole("button", { name: "Needs attention", exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
-    await expect(timeline.getByRole("button", { name: "Save view", exact: true })).toHaveCount(0);
-    await timeline.getByRole("tab", { name: "All", exact: true }).click();
-    await valid.execute("timeline.views.delete", { id: focusedView.id });
-
-    phase("views checked; conflict start");
-    // Ordinary multi-select tags group Timeline without blocking ticket work.
+    phase("webview checked; conflict start");
+    // Ordinary multi-select tags do not block ticket work.
     expect(await ticketRows(conflicting.execute)).toHaveLength(ACTIVE_CONFLICTS + ARCHIVED_CONFLICTS + 3);
-    timeline = await openTimeline(page, host, conflicting.id);
-    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
-    await timeline
-      .getByRole("group", { name: "Group by tag" })
-      .getByRole("button", { name: "Track", exact: true })
-      .click();
-    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
-    await expect(timeline.getByText("Product", { exact: true }).first()).toBeVisible();
 
     const trackOptions = [conflictData.product.id, conflictData.platform.id];
     await expect(
@@ -390,12 +294,8 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
       ACTIVE_CONFLICTS + ARCHIVED_CONFLICTS,
     );
     expect(resolved.every((row) => row.title.startsWith("Seeded"))).toBe(true);
-    phase("repair complete; reload");
-    await page.reload();
-    await expect(timeline.getByText("Platform", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
-
-    phase("reload complete; asset recovery start");
-    await expectCachedPlannerRecovery(page, host, valid.id);
+    phase("repair complete; asset recovery start");
+    await expectCachedPlannerRecovery(page, host, valid.id, seeded);
     phase("checks complete");
   } catch (error) {
     console.error(`Planner runtime: exit=${child?.exitCode}, signal=${child?.signalCode}`);

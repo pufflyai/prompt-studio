@@ -14,17 +14,17 @@ export const workflowSettingsControls = (input: Awaited<ReturnType<typeof readWo
     {
       id: "completedStatusIds",
       name: "Completed statuses",
-      description: "Tickets in these statuses satisfy dependencies and count as complete in the Timeline.",
+      description: "Tickets in these statuses satisfy dependencies and count as complete in milestones.",
     },
     {
       id: "blockedStatusIds",
       name: "Blocked statuses",
-      description: "Tickets in these statuses can trigger blocked notifications and Timeline flags.",
+      description: "Tickets in these statuses can trigger blocked notifications and need attention.",
     },
     {
       id: "activeStatusIds",
       name: "Active statuses",
-      description: "Tickets in these statuses count as active in the Timeline.",
+      description: "Tickets in these statuses count as work in progress.",
     },
   ] as const;
   const params: ControlParam[] = fields.map((field) => ({

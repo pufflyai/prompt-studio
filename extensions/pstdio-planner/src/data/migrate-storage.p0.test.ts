@@ -4,8 +4,7 @@ import { archiveTicketColumnAction } from "../commands/archive-ticket";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { queryTicketProperties } from "../commands/ticket-properties/query";
 import { readTicketTagsCommand } from "../commands/ticket-tags";
-import { readPlanCommand } from "../timeline/commands/read-plan";
-import { timelineViewSchema } from "../timeline/commands/view-schema";
+import { readMilestonesCommand } from "../milestones/read-milestones";
 import { tagsCollection } from "./collections";
 import { migratePlannerStorage } from "./migrate-storage";
 import { seedTicketIdentity, ticketsCollection } from "./ticket-context.fixture";
@@ -51,9 +50,8 @@ test("a project that already imported its templates gets the remaining cleanups 
 
 test.each([
   "migration",
-  "timeline",
+  "milestones",
   "tags",
-  "schema",
   "properties",
 ])("%s upgrades preserve custom flags, ticket edits, and requests", async (entry) => {
   const storage = createMemoryStorage();
@@ -74,9 +72,8 @@ test.each([
   await requests.put(request.id, request);
   const ctx = makeCommandContext({ storage, params: {} });
 
-  if (entry === "timeline") await readPlanCommand.run(ctx, {});
+  if (entry === "milestones") await readMilestonesCommand.run(ctx, {});
   else if (entry === "tags") await readTicketTagsCommand.run(ctx, {});
-  else if (entry === "schema") await timelineViewSchema(ctx);
   else if (entry === "properties") await queryTicketProperties(ctx, { type: "ticket", id: ticket.id });
   else await migratePlannerStorage(ctx);
 

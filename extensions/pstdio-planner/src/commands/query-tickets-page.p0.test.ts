@@ -3,8 +3,8 @@ import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putTag } from "../data/collections";
 import { nativeTicketViewIndex } from "../data/storage-indexes";
 import { putTicket } from "../data/ticket-context.fixture";
-import { createDeadlineCommand } from "../timeline/commands/deadline-commands";
-import { planPlacements } from "../timeline/commands/placement-store";
+import { createDeadlineCommand } from "../milestones/deadline-commands";
+import { milestonePlacements } from "../milestones/store";
 import { makeCommandContext } from "./command-context.fixture";
 import { queryTickets } from "./query-tickets";
 
@@ -74,7 +74,7 @@ test("Board milestone date controls select active tickets with that date", async
       createdAt: "2026-01-01",
       updatedAt: "2026-01-01",
     });
-    await planPlacements(storage).put(id, { ticketId: id, deadlineId: deadline.id, position: id });
+    await milestonePlacements(storage).put(id, { ticketId: id, deadlineId: deadline.id });
   }
 
   const result = await queryTickets(ctx, {

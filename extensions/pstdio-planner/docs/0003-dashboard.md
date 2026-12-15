@@ -41,9 +41,9 @@ The display menu switches between **Board** and **List**. It also sets the group
 
 Every view, including **All**, can be edited and renamed. Save your filter and display changes with **Save view**. Right-click a view to rename, duplicate, or delete it. At least one view must remain.
 
-Use **Linked resources** in Display settings to show or hide the complete badge list, including workspaces, in Board, List, and Project Timeline. Link, unlink, rename, and owner availability changes refresh the list. The existing workspace display choice now controls this complete list.
+Use **Linked resources** in Display settings to show or hide the complete badge list, including workspaces, in Board and List. Link, unlink, rename, and owner availability changes refresh the list. The existing workspace display choice now controls this complete list.
 
-Existing saved display choices are preserved. Enable **Needs attention** in Display settings if a saved view hides it. In Project Timeline, a card with pending decisions or its attention count opens a modal scoped to that ticket. Closing the modal returns focus to its card control.
+Existing saved display choices are preserved. Enable **Needs attention** in Display settings if a saved view hides it.
 
 The board starts with a **Ticket is Active** filter. Remove it to show both active and archived tickets, or choose **Archived** to show only archived tickets. Use the filter menu to filter by status, parent, or tag.
 

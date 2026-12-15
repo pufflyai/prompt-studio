@@ -12,9 +12,9 @@ import { useWebviewScope } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme, ScrollArea } from "@pstdio/ui";
 import { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { RequestWindowControls } from "../timeline/view/request-window";
-import { RequestsPanel } from "../timeline/view/requests-panel";
 import { PlannerReadError } from "./planner-read-error";
+import { RequestWindowControls } from "./review-requests/request-window";
+import { RequestsPanel } from "./review-requests/requests-panel";
 import {
   type TicketRequestsClient,
   type TicketRequestsCommands,

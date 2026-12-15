@@ -26,12 +26,10 @@ import { reviewRequestCleanupHook } from "./src/hooks/review-request-cleanup";
 import { ticketRenumberedHook } from "./src/hooks/ticket-renumbered";
 import { worktreeCreatedHook } from "./src/hooks/worktree-created";
 import { plannerKeyboardCommands, plannerShortcuts } from "./src/keyboard";
+import { commands as milestoneCommands } from "./src/milestones/commands";
 import { notifyBlocked } from "./src/planner-notifications";
 import { ticketText } from "./src/text-source";
 import { readStatusSettings, saveStatusSettings } from "./src/ticket-status-settings";
-import { commands as timelineCommands } from "./src/timeline/commands";
-import { gateCleanup } from "./src/timeline/commands/gate-cleanup";
-import { timelinePage, timelineView } from "./src/timeline/pages";
 import { createPlannerUi, ticketResourceKind } from "./src/ui-contributions";
 
 const plannerUi = createPlannerUi(import.meta.url);
@@ -144,13 +142,13 @@ export default defineExtension({
   commands: [
     ...plannerCommands,
     ...plannerKeyboardCommands,
-    ...Object.values(timelineCommands),
+    ...Object.values(milestoneCommands),
     readStatusSettings,
     saveStatusSettings,
     savePlannerSettings,
   ],
-  views: [...plannerUi.views, timelineView],
-  pages: [...plannerUi.pages, timelinePage],
+  views: plannerUi.views,
+  pages: plannerUi.pages,
   placements: plannerUi.placements,
   viewMenus: plannerUi.viewMenus,
   resourceKinds: [ticketResourceKind],
@@ -171,7 +169,6 @@ export default defineExtension({
     reviewRequestCleanupHook,
     requestActivityHook,
     recoverRequestActivityHook,
-    gateCleanup,
     defineHook({
       id: "session-awaiting-input",
       event: sessionEvents.awaitingInput,

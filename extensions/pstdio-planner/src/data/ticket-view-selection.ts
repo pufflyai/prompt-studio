@@ -6,8 +6,8 @@ import type {
   StorageRecordQuery,
   ViewFilterGroup,
 } from "@pstdio/sdk/extensions";
-import { type PlanMetadata, readPlanMetadata } from "../timeline/commands/placement-store";
-import { timelineTicketAttributes } from "../timeline/model/ticket-properties";
+import { ticketPlanningAttributes } from "../milestones/attributes";
+import { readMilestones } from "../milestones/store";
 import { sortedBySortOrder } from "../utils/sort";
 import { readTagDefinitions } from "./definition-query";
 import { buildTicketAttributes } from "./mappers";
@@ -17,7 +17,6 @@ import { boardTicketIndex } from "./storage-indexes";
 import { ticketSummaryFields } from "./ticket-query-summary";
 import { ticketViewFields } from "./ticket-view-fields";
 import { activeMilestoneValue, ticketViewState } from "./ticket-view-state";
-import type { StoredTag } from "./types";
 import { readWorkflowStatuses, usableWorkflowStatuses } from "./workflow-statuses";
 
 export type TicketQueryContext = Pick<
@@ -26,15 +25,10 @@ export type TicketQueryContext = Pick<
 >;
 export interface TicketViewSelection {
   where?: StoragePredicate;
-  visible?:
-    | StoragePredicate
-    | ((context: { metadata: PlanMetadata; tags: StoredTag[] }) => Promise<StoragePredicate | undefined>);
   orderBy?: StorageRecordQuery["orderBy"];
   groups?: string[];
   select?: string[];
   owner?: string;
-  attentionPage?: string;
-  pointTicketId?: string;
 }
 const filterFields = (filter?: ViewFilterGroup): string[] =>
   filter ? [...filter.rules.map(({ attributeId }) => attributeId), ...(filter.groups ?? []).flatMap(filterFields)] : [];
@@ -46,34 +40,20 @@ export const prepareTicketViewQuery = async (
   selection: TicketViewSelection = {},
 ) => {
   await ensureTicketStorage(ctx);
-  const { visible, ...viewSelection } = selection;
   const [statuses] = await Promise.all([
     seedDefaultStatuses(ctx.storage),
     ensureDefaultTags(ctx.storage),
-    readPlanMetadata(ctx.storage),
+    readMilestones(ctx.storage),
   ]);
   const workflow = await readWorkflowStatuses(ctx, statuses);
   const before = await ctx.storage.records.query({ index: "ticket-view", fields: [], limit: 0, orderBy: [] });
-  // Seed writes finish above; a fresh read cannot reuse a pre-snapshot seeder result.
-  const point = selection.pointTicketId
-    ? await ctx.storage.records.query({
-        index: "ticket-view",
-        fields: ["deadlineId"],
-        limit: 1,
-        orderBy: [],
-        revision: before.revision,
-        where: { field: "id", op: "eq", value: selection.pointTicketId },
-      })
-    : undefined;
-  const deadlineId = point?.records[0]?.fields.deadlineId;
-  const pointDeadline = typeof deadlineId === "string" ? deadlineId : null;
   const [definitions, state] = await Promise.all([
     readTagDefinitions(ctx.storage),
-    ticketViewState(ctx.storage, usableWorkflowStatuses(workflow), point ? pointDeadline : undefined),
+    ticketViewState(ctx.storage, usableWorkflowStatuses(workflow)),
   ]);
   const tags = sortedBySortOrder(definitions);
   const { computed, metadata } = state;
-  const attributes = [...buildTicketAttributes(statuses, tags), ...timelineTicketAttributes(metadata.deadlines)];
+  const attributes = [...buildTicketAttributes(statuses, tags), ...ticketPlanningAttributes(metadata.deadlines)];
   const groups = [input.settings?.columnGrouping ?? "status", input.settings?.rowGrouping ?? "none"];
   const requested = new Set([
     ...filterFields(input.filter),
@@ -116,8 +96,7 @@ export const prepareTicketViewQuery = async (
     ],
     orderBy: [{ field: "position", direction: "asc" }],
     page: input.page,
-    ...viewSelection,
-    visible: typeof visible === "function" ? await visible({ metadata, tags }) : visible,
+    ...selection,
   });
   Object.assign(computed, scope.computed);
   for (const [name, format] of Object.entries(scope.formats ?? {})) {
@@ -139,8 +118,7 @@ export const prepareTicketViewQuery = async (
     ...scope.page,
     revision: scope.page?.revision ?? before.revision,
   };
-  // Summary flags belong to individual aggregate requests, not every card page.
-  scope.computed = Object.fromEntries(Object.entries(computed).filter(([name]) => !name.startsWith("flag:")));
+  scope.computed = computed;
   return {
     attributes,
     tags,
@@ -148,10 +126,7 @@ export const prepareTicketViewQuery = async (
     workflow: usableWorkflowStatuses(workflow),
     computed,
     metadata,
-    today: state.today,
     fields,
-    predicates: state.predicates,
-    conditions: state.conditions,
     scope,
     revision: before.revision,
   };

@@ -7,10 +7,7 @@
   "navigation.files": "Fichiers",
   "navigation.workspaces": "Espaces de travail",
   "navigation.sessions": "Sessions",
-  "timeline.page.title": "Chronologie du projet",
   "timeline.settings.read.title": "Consulter les jalons",
-  "timeline.view.title": "Chronologie du projet",
-  "timeline.gate.checkLaunch.title": "Vérifier le lancement de la revue",
   "commands.openTickets": "Ouvrir les tâches",
   "archiveState.active": "Actif",
   "archiveState.archived": "Archivé",
@@ -154,7 +151,6 @@
   "timeline.autoBuild.requireMerged": "Exiger la fusion des dépendances",
   "timeline.autoBuild.stuck": "Auto Build est bloqué. Vérifiez les dépendances, les blocages et les demandes de revue.",
   "timeline.autoBuild.supervisor": "Superviseur",
-  "timeline.loading": "Chargement de la chronologie…",
   "attempts.expectedAttemptState.deprecated": "Obsolète depuis la version 0.44. Utilisez les contrôles de propriété et expectedRevision. Supprimé dans la version 0.45.",
   "autoBuild.candidates.deprecated": "Obsolète depuis la version 0.44. Utilisez pst tickets next pour voir les tâches dans le périmètre et les raisons de leur attente. Supprimé dans la version 0.45.",
   "reviewRequests.expectedAttemptState.deprecated": "Obsolète depuis la version 0.44. Utilisez le propriétaire de l’espace de travail et le contrôle de révision. Supprimé dans la version 0.45."

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createWebviewClient } from "@pstdio/sdk/extensions";
-import { type PlanClient, plannerTicketsChanged, publishRequestChange } from "planner/testing";
+import { plannerTicketsChanged, publishRequestChange, type TicketRequestsClient } from "planner/testing";
 import { createRetainedExtensionQueryFixture } from "./retained-extension-query.fixture";
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -16,9 +16,9 @@ const fixture = () => {
     },
   });
   const frame = transport.frame(),
-    client = createWebviewClient(frame.host) as PlanClient;
-  const query = (id = "timeline", resourceId?: string) =>
-    client.commands["timeline.plan.read"].query({ id } as never, {
+    client = createWebviewClient(frame.host) as TicketRequestsClient;
+  const query = (ticket = "project", resourceId?: string) =>
+    client.commands["review-requests.list"].query({ ticket } as never, {
       events: [plannerTicketsChanged],
       ...(resourceId ? { dependency: { resourceId } } : {}),
     });
