@@ -258,7 +258,6 @@ export interface WebviewHostCapabilityParams {
   "extension.settings.get": WebviewExtensionSettingKeyParams;
   "extension.settings.set": WebviewExtensionSettingSetParams;
   "extension.settings.delete": WebviewExtensionSettingKeyParams;
-  /** @deprecated Use the host terminal surface. */
   "files.upload": WebviewFilesUploadParams;
   "files.download": WebviewFilesDownloadParams;
   "files.save": WebviewFilesDownloadParams;
@@ -300,7 +299,6 @@ export interface WebviewHostCapabilityResults {
   "extension.settings.get": unknown;
   "extension.settings.set": { key: string; value: unknown };
   "extension.settings.delete": void;
-  /** @deprecated Use the host terminal surface. */
   "files.upload": ExtensionBlobRef;
   /** The browser accepted the download; completion and cancellation belong to its download UI. */
   "files.download": void;

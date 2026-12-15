@@ -1,16 +1,13 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import {
   DeleteConfirmationModal,
-  NumberInputField,
-  NumberInputRoot,
   SettingsContentSkeleton,
   SimpleCard,
   SimpleCardBody,
-  Switch,
   TagEditor,
   type TagEditorValue,
 } from "@pstdio/ui";
-import { ParamEditor, ParamEditorRow } from "@pstdio/ui/param-editor";
+import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useEffect, useState } from "react";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { WorkbenchIcon } from "../shared/icon";
@@ -38,8 +35,8 @@ const pages = [
 ];
 const PreviewFields = (props: { id: string; loading?: boolean }) => {
   const { id, loading } = props;
-  const [value, setValue] = useState(id === "folder" ? "Prompt Studio" : "4");
-  const [saved, setSaved] = useState(id === "folder" ? "Prompt Studio" : "4");
+  const [value, setValue] = useState(id === "folder" ? "Prompt Studio" : "");
+  const [saved, setSaved] = useState(id === "folder" ? "Prompt Studio" : "");
   const [deleting, setDeleting] = useState(false);
   const [options, setOptions] = useState<TagEditorValue[]>([
     { id: "todo", name: "Todo", color: "gray", sortOrder: 0, icon: "circle", isDefault: true },
@@ -126,53 +123,17 @@ const PreviewGeneralFields = (props: { id: string; value: string; setValue: (val
   const { id, value, setValue } = props;
   if (id === "runtime")
     return (
-      <Stack gap="sm">
-        <ParamEditorRow
-          param={{
-            id: "limited",
-            name: "Limit concurrent sessions",
-            type: "property",
-            value: (
-              <Switch
-                checked={value !== ""}
-                aria-label="Limit concurrent sessions"
-                onCheckedChange={({ checked }) => setValue(checked ? "1" : "")}
-              />
-            ),
-          }}
-        />
-        {value !== "" ? (
-          <ParamEditorRow
-            param={{
-              id: "limit",
-              name: "Maximum concurrent sessions",
-              type: "property",
-              value: (
-                <NumberInputRoot
-                  size="sm"
-                  width="20"
-                  min={1}
-                  value={value}
-                  onValueChange={({ value }) => setValue(value)}
-                >
-                  <NumberInputField aria-label="Maximum concurrent sessions" />
-                </NumberInputRoot>
-              ),
-            }}
-          />
-        ) : null}
-        <ParamEditor
-          params={[
-            {
-              id: "model",
-              name: "Default agent and model",
-              type: "selection",
-              defaultValue: "sol",
-              options: [{ id: "sol", name: "GPT-6.1-Sol" }],
-            },
-          ]}
-        />
-      </Stack>
+      <ParamEditor
+        params={[
+          {
+            id: "model",
+            name: "Default agent and model",
+            type: "selection",
+            defaultValue: "sol",
+            options: [{ id: "sol", name: "GPT-6.1-Sol" }],
+          },
+        ]}
+      />
     );
   return (
     <ParamEditor

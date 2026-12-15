@@ -28,6 +28,14 @@ test("saved view queries page in configured order and preserve the separate defa
     expect(last.nextCursor).toBeNull();
     expect(new Set([...first.items, ...last.items].map((item) => item.id)).size).toBe(initial.items.length + 52);
     expect(first.defaultViewId).toBe(initial.defaultViewId);
+    const scope = { project_id: project.id, board_id: WORKSPACES_COLLECTION_ID, extension_id: null };
+    await deps.boardViewsService.setDefault(scope, last.items[0].id);
+    expect((await (await app.request(path + "/query")).json()).defaultViewId).toBe(last.items[0].id);
+    await deps.boardViewsService.setDefault(scope, "retired-builtin");
+    for (const suffix of ["", "?cursor=" + first.nextCursor]) {
+      const page = await (await app.request(path + "/query" + suffix)).json();
+      expect(page.defaultViewId).toBe(first.items[0].id);
+    }
   } finally {
     await close();
   }

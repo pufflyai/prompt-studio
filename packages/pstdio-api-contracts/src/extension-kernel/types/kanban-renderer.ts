@@ -121,8 +121,6 @@ export interface KanbanRendererColumnAction {
 
 export interface KanbanRendererBoardColumnConfig {
   color?: string;
-  /** @deprecated Remove this option. Cards can always be dragged between columns. */
-  /** @deprecated Remove this option. Cards can always be dragged between columns. */
   canCreate?: boolean;
   actions?: KanbanRendererColumnAction[];
 }
