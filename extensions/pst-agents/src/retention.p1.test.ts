@@ -7,6 +7,7 @@ import {
   identityIndex,
   memoryIndex,
   runIndex,
+  scheduledWakeIndex,
 } from "./indexes";
 import { learningIndex } from "./learning-storage";
 import { readMemory } from "./memory";
@@ -28,6 +29,7 @@ async function fixture() {
     identityIndex,
     memoryIndex,
     runIndex,
+    scheduledWakeIndex,
   ]);
   const ctx = makeCommandContext({
     storage,

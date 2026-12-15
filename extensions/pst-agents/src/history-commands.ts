@@ -1,5 +1,6 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { recallAgent, recallSchema } from "./recall";
+import { isTerminalRequest } from "./run-expiry";
 import { refreshRun } from "./runs";
 
 const runId = params.text({ required: true, label: "Run" });
@@ -12,7 +13,7 @@ const runsRefresh = defineCommand({
   params: { runId },
   run: (ctx, input) => refreshRun(ctx, input.runId),
 });
-const runsStop = defineCommand({
+export const runsStop = defineCommand({
   id: "runs.stop",
   title: l10n("agents.runsStop", "Stop Supervisor run"),
   cli: true,
@@ -21,7 +22,11 @@ const runsStop = defineCommand({
     const run = await refreshRun(ctx, input.runId);
     if (!run.sessionId || !run.requestId)
       throw new Error("Recover the exact request with runs refresh before stopping.");
-    if (!["completed", "failed", "cancelled"].includes(run.requestStatus ?? "")) await ctx.sessions.stop(run.sessionId);
+    if (isTerminalRequest(run)) return run;
+    if (run.triggerKind === "scheduled") {
+      throw new Error("Open the wake's session to stop the active request.");
+    }
+    await ctx.sessions.stop(run.sessionId);
     return refreshRun(ctx, input.runId);
   },
 });

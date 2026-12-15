@@ -5,36 +5,59 @@ import type {
   ResourceRef,
   SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
-import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
-import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
+import {
+  type Agent,
+  agentRef,
+  loadAgent,
+  requireDevice,
+  requireExecutionWorkspace,
+  requireProfileGeneration,
+} from "./profiles";
 import { loadRoutine } from "./routine-store";
-import { isExpired, isTerminalRequest, recordExpired } from "./run-expiry";
+import {
+  hasFinishedScheduledSession,
+  isExpired,
+  isTerminalRequest,
+  RunReceiptUnavailable,
+  recordExpired,
+  recoverMissingRunReceipt,
+  recoverUnavailableRunReceipt,
+  saveRunRefusal,
+} from "./run-expiry";
+import {
+  beginScheduledAdmission,
+  currentAdmissionOwner,
+  requireAdmissionOwner,
+  requireScheduledSnapshot,
+  unconfirmedScheduledAdmission,
+  WakeAdmissionOwnerMismatch,
+} from "./run-owner";
 import {
   type AgentRun,
   checkRepeatedWake,
   createRunIntent,
+  isMatchingRunReceipt,
+  loadTask,
   type RunTrigger,
   runSchema,
   type WakeRequest,
   wakeSchema,
 } from "./run-schema";
 import { bindRunWorkspace } from "./run-workspace";
-import { readMarkdown, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 export const runKind = "persistent-agent-run";
 const admissions = new Map<string, Promise<AgentRun>>();
 const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
 
-export type { AgentRun } from "./run-schema";
+export { type AgentRun, loadTask } from "./run-schema";
 
-export async function hash(input: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+export { hash } from "./storage";
 
 export const wakeRunId = (agentId: string, key: string) => hash(JSON.stringify([agentId, key]));
+export const scheduledWakeRunId = (agentId: string, key: string) => hash(JSON.stringify(["scheduled", agentId, key]));
 
 const flightId = (projectId: string, id: string) => `${projectId}/${id}`;
 
@@ -58,30 +81,30 @@ export async function readRun(storage: ExtensionStorageApi, id: string) {
   return runState(saved.run);
 }
 
-function runRef(ctx: ExtensionContextBase, run: AgentRun): ResourceRef {
+export function runRef(ctx: ExtensionContextBase, run: AgentRun): ResourceRef {
   return { type: runKind, id: run.id, projectId: ctx.projectId, extensionId: ctx.extensionId };
 }
 
 export { isTerminalRequest } from "./run-expiry";
+
 export async function refreshRun(ctx: ExtensionContextBase, id: string) {
+  return (await refreshRunWithEvidence(ctx, id)).run;
+}
+
+async function refreshRunWithEvidence(ctx: ExtensionContextBase, id: string) {
   const saved = await loadRun(ctx.storage, id);
   if (!saved) throw new Error("Run not found.");
   const { agent } = await loadAgent(ctx.storage, saved.run.agentId);
   await requireDevice(ctx, agent);
-  if (!saved.run.admissionKey) return runState(saved.run);
+  if (!saved.run.admissionKey || saved.run.status === "abandoned") return { run: runState(saved.run) };
   let receipt: SessionSubmissionReceipt | null;
   try {
     receipt = await ctx.sessions.submissions.get({ key: saved.run.admissionKey });
   } catch (error) {
-    if (isExpired(error)) return recordExpired(ctx, saved);
-    throw error;
+    return { run: await recoverUnavailableRunReceipt(ctx, saved, error) };
   }
-  if (!receipt) {
-    if (saved.run.sessionId && !isTerminalRequest(saved.run) && (await ctx.sessions.get(saved.run.sessionId)) === null)
-      return recordExpired(ctx, saved);
-    return saved.run;
-  }
-  return saveReceipt(ctx, saved, receipt);
+  if (!receipt) return { run: await recoverMissingRunReceipt(ctx, saved) };
+  return { run: await saveReceipt(ctx, saved, receipt), receipt };
 }
 
 async function saveReceipt(
@@ -90,13 +113,8 @@ async function saveReceipt(
   receipt: SessionSubmissionReceipt,
 ) {
   const run = saved.run;
-  if (
-    receipt.projectId !== run.projectId ||
-    receipt.deviceId !== run.deviceId ||
-    (run.requestId && (receipt.requestId !== run.requestId || receipt.sessionId !== run.sessionId))
-  ) {
-    throw new Error("The host receipt does not match this run.");
-  }
+  if (run.status === "abandoned") return run;
+  if (!isMatchingRunReceipt(run, receipt)) throw new Error("The host receipt does not match this run.");
   const updated: AgentRun = {
     ...run,
     status: "submitted",
@@ -126,12 +144,12 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
   if (!activeRunId) return;
   if (admissions.has(flightId(ctx.projectId, activeRunId))) throw new AgentBusy("This agent is starting a request.");
   const saved = await readRun(ctx.storage, activeRunId);
-  if (isTerminalRequest(saved) || saved.status === "abandoned") return;
-  const active = await refreshRun(ctx, activeRunId);
+  if (isTerminalRequest(saved) || saved.status === "abandoned" || saved.status === "refused") return;
+  const { run: active, receipt } = await refreshForAvailability(ctx, saved);
   if (active.status === "refused") return;
   if (active.admissionKey) {
-    if (!isTerminalRequest(active)) throw new AgentBusy("This agent already has an active request.");
-    return;
+    if (isTerminalRequest(active) || (!receipt && (await hasFinishedScheduledSession(ctx, active)))) return;
+    throw new AgentBusy("This agent already has an active request.");
   }
   if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
   if (active.status === "submitting") throw new AgentBusy("This agent is starting a session.");
@@ -141,21 +159,14 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
   }
 }
 
-const legacyTaskBoundary = "\n\n## Current task\n\n";
-export const loadTask = async (
-  storage: ExtensionStorageApi,
-  saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
-) => {
-  const markdown = await readMarkdown(storage, saved.record.asset);
-  if ((await hash(markdown)) === saved.run.promptHash) return markdown;
-  // Older queued wakes saved one formatted payload. Recover the exact task only when its saved digest agrees.
-  const divider = markdown.indexOf(legacyTaskBoundary);
-  const task = divider < 0 ? "" : markdown.slice(divider + legacyTaskBoundary.length);
-  if (task && (await hash(task)) === saved.run.promptHash) return task;
-  const error = new Error("The original wake task could not be verified.");
-  error.name = "SessionCreateRefused";
-  throw error;
-};
+async function refreshForAvailability(ctx: ExtensionContextBase, saved: AgentRun) {
+  try {
+    return await refreshRunWithEvidence(ctx, saved.id);
+  } catch (error) {
+    if (!(error instanceof RunReceiptUnavailable) || saved.triggerKind !== "scheduled" || !saved.sessionId) throw error;
+    return { run: saved, receipt: undefined };
+  }
+}
 
 function admitSavedRun(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
   const flight = flightId(ctx.projectId, saved.run.id);
@@ -193,7 +204,12 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     const prior = await ctx.sessions.submissions.get({ key: run.admissionKey });
     if (prior) return await saveReceipt(ctx, saved, prior);
     if (run.requestId) return runState(run);
-    const receipt = await withEnabledAgent(ctx, run.agentId, async ({ record }) => {
+    if (run.triggerKind === "scheduled" && run.submissionStarted) {
+      return { ...runState(run), reason: unconfirmedScheduledAdmission };
+    }
+    await requireAdmissionOwner(ctx, run);
+    const receipt = await withEnabledAgent(ctx, run.agentId, async ({ agent, record }) => {
+      if (run.triggerKind === "scheduled") requireScheduledSnapshot(run, agent);
       const submission = {
         key,
         precondition: { recordId: record.recordId, revision: record.revision },
@@ -228,20 +244,20 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
           ],
         },
       };
+      if (run.triggerKind === "scheduled") {
+        await requireAdmissionOwner(ctx, bound.run);
+        bound = await beginScheduledAdmission(ctx, bound);
+        if (bound.run.status !== "uncertain") return null;
+      }
       return ctx.sessions.submissions.submit(input);
     });
     return receipt ? await saveReceipt(ctx, bound, receipt) : runState(bound.run);
   } catch (error) {
+    if (error instanceof WakeAdmissionOwnerMismatch) throw error;
     if (isExpired(error)) return recordExpired(ctx, bound);
     if (error instanceof AgentOff || (error instanceof Error && error.name === "SessionCreateRefused")) {
       try {
-        await saveRecords(ctx.storage, [
-          {
-            recordId: bound.record.recordId,
-            expectedRevision: bound.record.revision,
-            replace: { ...bound.run, status: "refused", reason: error.message.slice(0, 512) },
-          },
-        ]);
+        await saveRunRefusal(ctx, bound, error.message);
       } catch {
         /* Another worker may have saved the same exact receipt. */
       }
@@ -290,7 +306,10 @@ export async function wakeAgent(
   const prompt = request.prompt;
   const { agent, record } = await loadAgent(ctx.storage, request.agentId);
   await requireDevice(ctx, agent);
-  const [id, promptHash] = await Promise.all([wakeRunId(agent.id, request.key), hash(prompt)]);
+  const [id, promptHash] = await Promise.all([
+    trigger.kind === "scheduled" ? scheduledWakeRunId(agent.id, request.key) : wakeRunId(agent.id, request.key),
+    hash(prompt),
+  ]);
   const previous = await ctx.storage.records.read(ctx.storage.records.id(runKey(id)));
   if (previous.deleted) throw new Error("This task key was erased. Start a new task with a new key.");
   if (previous.exists) {
@@ -298,6 +317,7 @@ export async function wakeAgent(
     checkRepeatedWake(existing.run, promptHash, request);
     return admitSavedRun(ctx, existing);
   }
+  if (trigger.kind === "scheduled") requireProfileGeneration(trigger.profileGeneration, agent);
   await requireEnabledAgent(ctx, agent.id);
   await ensureAvailable(ctx, agent.activeRunId);
   const thread = request.threadId ? await replyThread(ctx, agent.id, agent.deviceId, request.threadId) : undefined;
@@ -305,11 +325,19 @@ export async function wakeAgent(
   const asset = await stageMarkdown(ctx.storage, prompt);
   const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash);
   if (request.attachments?.length) receipt.attachments = request.attachments;
+  if (trigger.kind === "scheduled") receipt.admissionOwner = await currentAdmissionOwner(ctx);
   await requireDevice(ctx, agent);
   ctx.signal.throwIfAborted();
   try {
     await saveRecords(ctx.storage, [
-      { recordId: record.recordId, expectedRevision: record.revision, set: { "/activeRunId": id } },
+      {
+        recordId: record.recordId,
+        expectedRevision: record.revision,
+        set:
+          trigger.kind === "scheduled"
+            ? { "": { ...(record.value as Agent), activeRunId: id } }
+            : { "/activeRunId": id },
+      },
       { recordId: previous.recordId, expectedRevision: previous.revision, replace: receipt, asset },
     ]);
   } catch (error) {
@@ -331,9 +359,13 @@ export async function wakeAgent(
   return admitSavedRun(ctx, saved);
 }
 
-export async function retrySavedRun(ctx: CommandContext, runId: string, trigger: "manual" | "routine") {
+export async function retrySavedRun(
+  ctx: CommandContext,
+  runId: string,
+  ...triggers: NonNullable<AgentRun["triggerKind"]>[]
+) {
   const saved = await loadRun(ctx.storage, runId);
-  if (!saved?.run.admissionKey || saved.run.triggerKind !== trigger) {
+  if (!saved?.run.admissionKey || !saved.run.triggerKind || !triggers.includes(saved.run.triggerKind)) {
     throw new Error("This saved run cannot be retried here.");
   }
   return admitSavedRun(ctx, saved);
@@ -341,20 +373,4 @@ export async function retrySavedRun(ctx: CommandContext, runId: string, trigger:
 
 export { reconcileRun } from "./legacy-runs";
 
-export async function openRunSession(ctx: ExtensionContextBase, run: AgentRun) {
-  if (!run.sessionId) throw new Error("This run has no confirmed session.");
-  const session = await ctx.sessions.get(run.sessionId);
-  if (!session) throw new Error("This session is unavailable.");
-  ctx.navigation.open({
-    kind: "page",
-    page: sessionBrowser.pages.session,
-    resource: {
-      type: "session",
-      id: session.id,
-      extensionId: "pstdio",
-      projectId: ctx.projectId,
-      label: session.title,
-      device: session.device,
-    },
-  });
-}
+export { openRunSession } from "./run-workspace";

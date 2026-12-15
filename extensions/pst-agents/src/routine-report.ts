@@ -44,7 +44,7 @@ export async function notifyChannel(
   const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey });
   if (!receipt || receipt.requestId !== run.requestId || receipt.sessionId !== run.sessionId) return;
   if (!receipt.assistantMessageIds.length) return;
-  const answer = await confirmedReply(ctx, receipt);
+  const answer = await confirmedReply(ctx, receipt, true);
   if (canNotify && answer === undefined) return worker ? "retry" : "defer";
   if (!answer) return;
   await retainReply(ctx, run, answer, edits);

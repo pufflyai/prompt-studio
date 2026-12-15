@@ -273,7 +273,7 @@ export const runsReconcile = defineCommand({
   title: l10n("agents.runsReconcile", "Resolve uncertain run"),
   description: l10n(
     "agents.runsReconcileDescription",
-    "Link the uniquely matching session, or abandon a wake saved before submission started.",
+    "Resolve a legacy wake or stop tracking a one-time wake after checking for its session.",
   ),
   cli: true,
   params: {
@@ -308,7 +308,11 @@ export const runsRetry = defineCommand({
   id: "runs.retry",
   title: l10n("agents.runsRetry", "Retry the saved task"),
   params: { runId },
-  run: (ctx, input) => retrySavedRun(ctx, input.runId, "manual"),
+  async run(ctx, input) {
+    const run = await retrySavedRun(ctx, input.runId, "manual", "scheduled");
+    await changed(ctx, run.agentId).catch(() => undefined);
+    return run;
+  },
 });
 
 export const commands = [

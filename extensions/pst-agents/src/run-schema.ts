@@ -1,9 +1,13 @@
+import type { ExtensionStorageApi, SessionSubmissionReceipt, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { type Agent, supervisorName } from "./profiles";
+import { hash, readMarkdown } from "./storage";
 
 export const taskFiles = z
   .array(z.strictObject({ fileId: z.string().min(1).max(128), name: z.string().min(1).max(512) }))
   .max(100);
+
+const replyPreview = z.object({ text: z.string().max(4096), truncated: z.boolean(), createdAt: z.number().optional() });
 
 export const runSchema = z.strictObject({
   id: z.string(),
@@ -19,6 +23,7 @@ export const runSchema = z.strictObject({
   threadId: z.string().optional(),
   contextWorkspaceId: z.string().optional(),
   configRevision: z.string(),
+  profileGeneration: z.string().optional(),
   identityRevision: z.string(),
   memoryRevision: z.string(),
   learningPolicyRevision: z.string().optional(),
@@ -26,6 +31,7 @@ export const runSchema = z.strictObject({
   sessionId: z.string().nullable(),
   submissionStarted: z.boolean().optional(),
   admissionKey: z.string().optional(),
+  admissionOwner: z.string().optional(),
   agentName: z.string().optional(),
   deviceId: z.string().optional(),
   requestId: z.string().optional(),
@@ -33,12 +39,11 @@ export const runSchema = z.strictObject({
     .enum(["accepted", "queued", "running", "awaiting-input", "completed", "failed", "cancelled"])
     .optional(),
   exitCause: z.string().optional(),
-  triggerKind: z.enum(["manual", "routine", "learning"]).optional(),
+  triggerKind: z.enum(["manual", "routine", "scheduled", "learning"]).optional(),
   routineId: z.string().optional(),
   routineRevision: z.string().optional(),
-  routineReply: z
-    .object({ text: z.string().max(4096), truncated: z.boolean(), createdAt: z.number().optional() })
-    .optional(),
+  routineReply: replyPreview.optional(),
+  scheduledReply: replyPreview.optional(),
   reason: z.string().optional(),
 });
 export type AgentRun = z.infer<typeof runSchema>;
@@ -75,11 +80,10 @@ export function checkRepeatedWake(run: AgentRun, promptHash: string, { threadId,
   }
 }
 
-export interface RunTrigger {
-  kind: "manual" | "routine" | "learning";
-  routineId?: string;
-  routineRevision?: string;
-}
+export type RunTrigger =
+  | { kind: "manual" | "learning" }
+  | { kind: "routine"; routineId: string; routineRevision: string }
+  | { kind: "scheduled"; profileGeneration: string };
 
 export function createRunIntent(
   projectId: string,
@@ -112,7 +116,33 @@ export function createRunIntent(
     admissionKey: `agent-run:${id}`,
     deviceId: agent.deviceId,
     triggerKind: trigger.kind,
-    ...(trigger.routineId ? { routineId: trigger.routineId } : {}),
-    ...(trigger.routineRevision ? { routineRevision: trigger.routineRevision } : {}),
+    ...(trigger.kind === "scheduled" ? { profileGeneration: trigger.profileGeneration } : {}),
+    ...(trigger.kind === "routine" ? { routineId: trigger.routineId, routineRevision: trigger.routineRevision } : {}),
   };
+}
+
+const legacyTaskBoundary = "\n\n## Current task\n\n";
+export const loadTask = async (storage: ExtensionStorageApi, saved: { record: StorageRecord; run: AgentRun }) => {
+  const markdown = await readMarkdown(storage, saved.record.asset);
+  if ((await hash(markdown)) === saved.run.promptHash) return markdown;
+  // Older queued wakes saved one formatted payload. Recover the exact task only when its saved digest agrees.
+  const divider = markdown.indexOf(legacyTaskBoundary);
+  const task = divider < 0 ? "" : markdown.slice(divider + legacyTaskBoundary.length);
+  if (task && (await hash(task)) === saved.run.promptHash) return task;
+  const error = new Error("The original wake task could not be verified.");
+  error.name = "SessionCreateRefused";
+  throw error;
+};
+
+export function isMatchingRunReceipt(
+  run: AgentRun,
+  receipt: SessionSubmissionReceipt | null,
+): receipt is SessionSubmissionReceipt {
+  return Boolean(
+    receipt &&
+      receipt.key === run.admissionKey &&
+      receipt.projectId === run.projectId &&
+      receipt.deviceId === run.deviceId &&
+      (!run.requestId || (receipt.requestId === run.requestId && receipt.sessionId === run.sessionId)),
+  );
 }

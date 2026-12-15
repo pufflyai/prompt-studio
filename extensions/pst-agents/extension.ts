@@ -15,6 +15,7 @@ import {
   identityIndex,
   memoryIndex,
   runIndex,
+  scheduledWakeIndex,
 } from "./src/indexes";
 import { learningCompletionHook, learningDispatch, learningSchedule } from "./src/learning-automation";
 import { learningCommands } from "./src/learning-commands";
@@ -24,6 +25,8 @@ import { retentionCommands } from "./src/retention-commands";
 import { routineCommands, routineSchedule } from "./src/routine-commands";
 import { occurrenceIndex, routineIndex } from "./src/routine-indexes";
 import { routinePages, routineResources, routineViewCommands, routineViews } from "./src/routine-views";
+import { scheduledWakeCompletionHook } from "./src/scheduled-wake-replies";
+import { scheduledWakeCommands } from "./src/scheduled-wakes";
 import { agentResource, agentsNavigation, pages, runResource, views } from "./src/views";
 
 export default defineExtension({
@@ -35,6 +38,7 @@ export default defineExtension({
     ...editorCommands,
     ...retentionCommands,
     ...routineCommands,
+    ...scheduledWakeCommands,
     ...historyCommands,
     ...routineViewCommands,
     ...externalTargetCommands,
@@ -42,7 +46,7 @@ export default defineExtension({
     ...learningViewCommands,
     learningDispatch,
   ],
-  hooks: [learningCompletionHook],
+  hooks: [learningCompletionHook, scheduledWakeCompletionHook],
   schedules: [routineSchedule, learningSchedule],
   workspaceTypes: [agentWorkspace],
   storageIndexes: [
@@ -52,6 +56,7 @@ export default defineExtension({
     identityIndex,
     memoryIndex,
     runIndex,
+    scheduledWakeIndex,
     routineIndex,
     occurrenceIndex,
     learningIndex,

@@ -1,4 +1,11 @@
-import type { CommandContext, ResourceRef, StorageRecord } from "@pstdio/sdk/extensions";
+import type {
+  CommandContext,
+  ExtensionContextBase,
+  ExtensionSessionQuery,
+  ResourceRef,
+  StorageRecord,
+} from "@pstdio/sdk/extensions";
+import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { agentWorkspaceProvider } from "./agent-workspace";
 import { supportsSupervisorHarness } from "./profiles";
 import { type AgentRun, runSchema } from "./run-schema";
@@ -59,4 +66,41 @@ export async function bindRunWorkspace(ctx: CommandContext, saved: SavedRun, anc
     await ctx.workspaces.delete(workspace.id).catch(() => undefined);
   }
   return { record, run: current };
+}
+
+export async function readRunWorkspaceSessions(
+  ctx: ExtensionContextBase,
+  workspaceId: string,
+  filters?: Pick<ExtensionSessionQuery, "status">,
+) {
+  try {
+    return await ctx.sessions.query({ ...filters, workspaceId, limit: 2, includeArchived: true });
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      error.message !== `Workspace not found: ${workspaceId}` ||
+      (await ctx.workspaces.get(workspaceId))
+    ) {
+      throw error;
+    }
+    return { items: [], nextCursor: null };
+  }
+}
+
+export async function openRunSession(ctx: ExtensionContextBase, run: AgentRun) {
+  if (!run.sessionId) throw new Error("This run has no confirmed session.");
+  const session = await ctx.sessions.get(run.sessionId);
+  if (!session) throw new Error("This session is unavailable.");
+  ctx.navigation.open({
+    kind: "page",
+    page: sessionBrowser.pages.session,
+    resource: {
+      type: "session",
+      id: session.id,
+      extensionId: "pstdio",
+      projectId: ctx.projectId,
+      label: session.title,
+      device: session.device,
+    },
+  });
 }

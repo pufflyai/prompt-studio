@@ -1,6 +1,13 @@
-import { defineCommand, params, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { type CommandContext, defineCommand, params, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
-import { readActivityAnswers, readSessionActions, readSessions, readTurnReceipt, taskText } from "./activity-details";
+import {
+  readActivityAnswers,
+  readActivityTurn,
+  readSessionActions,
+  readSessions,
+  readTurnReceipt,
+  taskText,
+} from "./activity-details";
 import { showAgentState } from "./agent-state";
 import { listChannels } from "./channel-management";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
@@ -31,8 +38,12 @@ import { stateSetEnabled } from "./state-commands";
 
 const agentId = params.text({ required: true, label: "Supervisor" });
 const cursor = params.text({ label: "Page cursor" });
-const savedAnswer = (run: AgentRun, sessionAvailable: boolean, receipt: SessionSubmissionReceipt | null) =>
-  run.triggerKind === "routine" && sessionAvailable && !receipt ? (run.routineReply ?? null) : null;
+function savedAnswer(run: AgentRun, sessionAvailable: boolean, receipt: SessionSubmissionReceipt | null) {
+  if (!sessionAvailable || receipt) return null;
+  if (run.triggerKind === "routine") return run.routineReply ?? null;
+  if (run.triggerKind === "scheduled") return run.scheduledReply ?? null;
+  return null;
+}
 const canReflectOnReceipt = (receipt: SessionSubmissionReceipt | null) =>
   receipt?.status === "completed" && receipt.exitCause === "completed";
 export const activitySubmit = defineCommand({
@@ -99,8 +110,8 @@ export const activityList = defineCommand({
     const readSession = readSessions(ctx);
     const readAnswer = readActivityAnswers(ctx);
     const sessionActions = new Map<string, ReturnType<typeof readSessionActions>>();
-    const actionsFor = (id: string, routine: boolean) => {
-      if (routine) return [];
+    const actionsFor = (id: string, automated: boolean) => {
+      if (automated) return [];
       const existing = sessionActions.get(id);
       if (existing) return existing;
       const reading = readSessionActions(ctx, id);
@@ -113,33 +124,39 @@ export const activityList = defineCommand({
         const saved = await loadRun(ctx.storage, String(fields.id));
         if (!saved || saved.run.agentId !== agent.id) throw new Error("This Activity item is unavailable.");
         const run = saved.run;
-        const { receipt, status } = await readTurnReceipt(ctx, run, readSession);
-        const sessionId = receipt?.sessionId ?? run.sessionId;
-        const needsResolution = !sessionId && ["uncertain", "refused"].includes(run.status);
-        const session = sessionId ? await readSession(sessionId) : null;
+        const { receipt, status, sessionId, session, needsResolution } = await readActivityTurn(ctx, run, readSession);
         const isLearning = run.triggerKind === "learning";
         const isRoutine = run.triggerKind === "routine";
-        const task = isRoutine ? "" : await taskText(ctx, saved, Boolean(session));
+        const isAutomated = isRoutine || run.triggerKind === "scheduled";
+        const task = isAutomated ? "" : await taskText(ctx, saved, Boolean(session));
         const [answer, actions] =
           sessionId && receipt && !isLearning
-            ? await Promise.all([readAnswer(receipt, isRoutine, run.routineReply), actionsFor(sessionId, isRoutine)])
+            ? await Promise.all([readAnswer(receipt, run), actionsFor(sessionId, isAutomated)])
             : [savedAnswer(run, Boolean(session), receipt), []];
 
         return {
           id: run.id,
           threadId: run.threadId ?? run.id,
           createdAt: run.createdAt,
-          actor: { name: isRoutine ? agent.name : "You" },
+          actor: { name: isAutomated ? agent.name : "You" },
           markdown: task,
           attachments: run.attachments,
           status,
           answer,
           actions: actions.filter((action) => action.requestId === receipt?.requestId),
-          canReply: Boolean(state.enabled && session && !session.archived && run.deviceId === agent.deviceId),
+          canReply: Boolean(
+            state.enabled &&
+              session &&
+              !session.archived &&
+              run.status !== "abandoned" &&
+              run.deviceId === agent.deviceId,
+          ),
           startsSession: Boolean(session && !run.threadId),
           isLearning,
-          isRoutine,
-          canReflect: learning && run.triggerKind !== "learning" && canReflectOnReceipt(receipt),
+          isAutomated,
+          isScheduled: run.triggerKind === "scheduled",
+          canReflect:
+            learning && run.status !== "abandoned" && run.triggerKind !== "learning" && canReflectOnReceipt(receipt),
           canOpen: Boolean(session) || needsResolution,
           needsResolution,
         };
@@ -240,6 +257,21 @@ export const routinesList = defineCommand({
   },
 });
 
+async function refreshActivityRun(ctx: CommandContext, run: AgentRun) {
+  const isScheduled = run.triggerKind === "scheduled";
+  if (isScheduled && run.status === "abandoned") {
+    const { receipt } = await readTurnReceipt(ctx, run);
+    return { run: receipt ? { ...run, sessionId: receipt.sessionId } : run };
+  }
+  if (!run.admissionKey || (isScheduled && run.status === "refused")) return { run };
+  try {
+    return { run: await refreshRun(ctx, run.id) };
+  } catch (error) {
+    if (!isScheduled || (run.status !== "uncertain" && !run.sessionId)) throw error;
+    return { run, receiptUnavailable: true };
+  }
+}
+
 export const activityOpen = defineCommand({
   id: "ui.activity.open",
   title: "Open Activity item",
@@ -248,21 +280,25 @@ export const activityOpen = defineCommand({
     const agent = await ownedAgent(ctx, input.agentId);
     const saved = await loadRun(ctx.storage, input.itemId);
     if (!saved || saved.run.agentId !== agent.id) throw new Error("This Activity item is unavailable.");
-    if (saved.run.admissionKey) {
-      const current = await refreshRun(ctx, saved.run.id);
-      if (current.sessionId) return openRunSession(ctx, current);
-      if (current.status === "refused")
-        throw new Error(current.reason ?? "The task was refused. Repair the reported problem, then send it again.");
-      if (current.triggerKind !== "manual") {
-        throw new Error("Acceptance for this scheduled task is still unconfirmed.");
-      }
+    const isScheduled = saved.run.triggerKind === "scheduled";
+    const { run, receiptUnavailable } = await refreshActivityRun(ctx, saved.run);
+    if (run.sessionId) return openRunSession(ctx, run);
+    if (run.admissionKey && !isScheduled) {
+      if (run.status === "refused")
+        throw new Error(run.reason ?? "The task was refused. Repair the reported problem, then send it again.");
+      if (run.triggerKind !== "manual") throw new Error("Acceptance for this scheduled task is still unconfirmed.");
     }
-    if (saved.run.sessionId) return openRunSession(ctx, saved.run);
-    if (saved.run.status === "uncertain" || saved.run.status === "refused")
+    if (run.status === "uncertain" || run.status === "refused")
       ctx.navigation.open({
         kind: "dialog",
         page: runPage.ref,
-        resource: { id: saved.run.id, type: runKind, projectId: ctx.projectId, extensionId: ctx.extensionId },
+        resource: {
+          id: run.id,
+          type: runKind,
+          projectId: ctx.projectId,
+          extensionId: ctx.extensionId,
+          ...(receiptUnavailable ? { metadata: { receiptUnavailable: true } } : {}),
+        },
       });
   },
 });

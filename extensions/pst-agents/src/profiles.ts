@@ -44,6 +44,7 @@ export const agentSchema = settingsSchema.extend({
   workspaceId: workspaceParam,
   id: z.string(),
   configRevision: z.string(),
+  generation: z.string().optional(),
   identityRevision: z.string(),
   memoryRevision: z.string(),
   learningPolicyRevision: z.string().optional(),
@@ -55,6 +56,16 @@ export const agentSchema = settingsSchema.extend({
 });
 
 export type Agent = z.infer<typeof agentSchema>;
+
+// Profiles saved before one-time wakes only have their original creation timestamp.
+export const profileGeneration = (agent: Agent) => agent.generation ?? agent.createdAt;
+
+export function requireProfileGeneration(expected: string | undefined, agent: Agent) {
+  if (expected === profileGeneration(agent)) return;
+  const error = new Error("This wake belongs to an earlier Supervisor profile.");
+  error.name = "SessionCreateRefused";
+  throw error;
+}
 
 export async function projectAgents(storage: ExtensionStorageApi) {
   const { records } = await storage.records.query({
@@ -109,7 +120,7 @@ async function resolveWorkspace(ctx: ExtensionContextBase, workspaceId?: string)
   return workspace;
 }
 
-export async function requireDevice(ctx: ExtensionContextBase, agent: Agent) {
+export async function requireDevice(ctx: ExtensionContextBase, agent: Pick<Agent, "deviceId">) {
   await requireLocalProject(ctx);
   if ((await ctx.workspaces.getCapacity()).deviceId !== agent.deviceId) {
     throw new Error("Use the device that runs Supervisor.");
@@ -177,6 +188,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
     deviceId,
     createdAt,
     configRevision: crypto.randomUUID(),
+    generation: crypto.randomUUID(),
     identityRevision,
     memoryRevision,
     activeRunId: null,

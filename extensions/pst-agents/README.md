@@ -115,11 +115,27 @@ pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <ref
 
 New Supervisors check the project every two hours, starting at midnight UTC. By default, Supervisor tracks engineering work in your project's ticket manager and assigns available agents through linked sessions where supported. It investigates failed checks with the owner and checks for progress before intervening in supervised work. If no ticket is ready, it looks for one small improvement backed by evidence.
 
-Updates explain what changed for the milestone, what a wait blocks and what comes next. They link to the sessions, tickets, pull requests and checks they name. Supervisor asks about one decision at a time. Activity shows the reply and keeps the automation instructions in the underlying session.
+Updates explain what changed for the milestone, what a wait blocks and what comes next. They link to the sessions, tickets, pull requests and checks they name. Supervisor replies in plain English and covers one topic at a time. A decision reply opens with one bold question and follows with brief reasoning. Supervisor can schedule a separate wake for the next topic. Ask for a comprehensive summary when you need one. Activity keeps automation instructions in the underlying session.
 
 Supervisor decides whether to include a separate message for an approved Channels destination. To enable delivery, [configure Supervisor alerts](../pst-channels/README.md#supervisor-alerts). Without approval the reply stays in Activity.
 
-Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates.
+Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates. You can ask an existing Supervisor to schedule a wake in Activity, or add that guidance to its instructions and routine prompt.
+
+## One-time wakes
+
+Supervisor can schedule a one-time follow-up from a running task. You can also schedule one through the CLI:
+
+```sh
+pst pstdio.agents wakes schedule --at '<ISO timestamp with time zone>' \
+  --key review-follow-up --prompt 'Check whether the review still needs a decision.'
+pst pstdio.agents wakes list
+pst pstdio.agents wakes retry --wake-id <wake-id>
+pst pstdio.agents wakes cancel --wake-id <wake-id>
+```
+
+Queued wakes survive a host restart. Supervisor needs to be on and available at the time of the wake. If scheduling reports that your host lacks support, update Prompt Studio before trying again. Cancel a wake using the `wakeId` shown by scheduling or by `wakes list`, before it starts a Supervisor task. After it starts, open its session to stop the active request.
+
+If scheduling or dispatch is interrupted, look up the wake by its key in `wakes list` and retry using its wake ID. The wake retains its original time, task, and Supervisor profile across attempts. If the task was refused, resolve the reason and schedule a new wake with a new key. If a submission was interrupted and Prompt Studio cannot confirm its receipt, check Sessions for the original task. In Activity, open **Review task** and choose **Stop tracking this wake** when you have verified its outcome. This clears the unresolved wake without starting a second submission.
 
 ## Daily routines
 

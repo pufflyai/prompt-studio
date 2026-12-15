@@ -1,10 +1,14 @@
 import type { ExtensionContextBase, StorageQueryRecord, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { channelApprovalIndex, externalWorkspaceIndex } from "./indexes";
+import { channelApprovalIndex, externalWorkspaceIndex, scheduledWakeIndex } from "./indexes";
 import { learningIndex, policyKey } from "./learning-storage";
 import { type Agent, agentSchema, loadAgent, requireDevice, requireLocalProject } from "./profiles";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
-import { readRun } from "./runs";
+import { isExpired } from "./run-expiry";
+import { isMatchingRunReceipt } from "./run-schema";
+import { readRunWorkspaceSessions } from "./run-workspace";
+import { readRun, runRef } from "./runs";
+import { cancelSavedWakeJobs, wakeOwnerRecord } from "./scheduled-wake-store";
 import { agentKey, identityKey, memoryKey, requireSaved, StaleRevision } from "./storage";
 
 const historyDays = 90;
@@ -165,6 +169,21 @@ async function canRemoveRun(ctx: ExtensionContextBase, record: StorageRecord) {
   const { id } = z.object({ id: z.string() }).parse(record.value);
   const run = await readRun(ctx.storage, id);
   if (run.status === "uncertain" || run.status === "submitting") throw new Error("Resolve the uncertain run first.");
+  if (run.status === "abandoned" && run.triggerKind === "scheduled" && run.submissionStarted) {
+    if (run.admissionKey) {
+      const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey }).catch((error: unknown) => {
+        if (isExpired(error)) return null;
+        throw error;
+      });
+      if (isMatchingRunReceipt(run, receipt)) return (await ctx.sessions.get(receipt.sessionId)) === null;
+    }
+    const linked = await ctx.sessions.query({ anchor: runRef(ctx, run), limit: 1, includeArchived: true });
+    if (linked.items.length || linked.nextCursor) return false;
+    // The session may still exist in the original workspace without its receipt or link.
+    return run.contextWorkspaceId
+      ? (await readRunWorkspaceSessions(ctx, run.contextWorkspaceId)).items.length === 0
+      : false;
+  }
   if (run.status !== "submitted") return true;
   if (!run.sessionId) return false;
   return (await ctx.sessions.get(run.sessionId)) === null;
@@ -236,11 +255,14 @@ export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, ex
   await ensureResolvedRuns(ctx, agent);
   if (!agent.deleting) {
     await requireDevice(ctx, agent);
+    const wakeOwner = await wakeOwnerRecord(ctx.storage, agent);
+    await requireDevice(ctx, agent);
     requireSaved(
       await ctx.storage.records.commitIfCurrent({
         operationId: crypto.randomUUID(),
         edits: [
           { recordId: profile.recordId, expectedRevision: profile.revision, set: { "": { ...agent, deleting: true } } },
+          { recordId: wakeOwner.recordId, expectedRevision: wakeOwner.revision, deleted: true },
         ],
       }),
     );
@@ -276,6 +298,12 @@ export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, ex
     );
     removed += swept.removed;
   }
+  profile = await ctx.storage.records.read(profile.recordId);
+  const wakes = await sweepErasedRecords(ctx, profile, scheduledWakeIndex.name, async (record) => {
+    await cancelSavedWakeJobs(ctx, record);
+    return true;
+  });
+  removed += wakes.removed;
   const retainedRuns = runs.retained + external.retained;
   if (retainedRuns) return { deleted: false, removed, retainedRuns, assetsCollected: false };
   profile = await ctx.storage.records.read(profile.recordId);
