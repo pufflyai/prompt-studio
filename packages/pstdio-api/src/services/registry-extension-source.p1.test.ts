@@ -12,6 +12,7 @@ import {
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
 import { fingerprintUpgradeWorkingTree } from "../features/extensions/extension-upgrade-working-tree";
 import { installExtensionSource, toExtensionEnableInput } from "../features/extensions/install-extension-source";
+import { publicExtensionVisibility } from "../features/extensions/project-extension-instance";
 import { createTestHarnessRegistry } from "../features/harnesses/test-harness-registry";
 import { createTestApp } from "../test-utils/create-test-app";
 import { expectRejection } from "../test-utils/expect-rejection";
@@ -130,13 +131,17 @@ const fixture = async () => {
       release: { source: "registry", ref: `psx:${server.url.origin}` },
       workspaceService: { getDefault: async () => null },
       extensionService: {
-        getProjectExtensionInstance: async () => ({ instance: { id: "test-instance" }, installedSource: old }),
+        getProjectExtensionInstance: async () => ({
+          instance: { id: "test-instance", enabled: true },
+          installedSource: old,
+        }),
         assertInstalledSourceChoice: async () => {},
         registerInstalledSource: async (source: Parameters<ExtensionService["registerInstalledSource"]>[0]) => ({
           ...old,
           version: source.version,
           source_path: source.sourcePath,
           source_ref: source.sourceRef,
+          source_kind: source.sourceKind,
         }),
       } as unknown as ExtensionService,
       installExtensionSource: (input) =>
@@ -343,13 +348,12 @@ test("reviews an overlapping edit against the original release and applies user-
   expect(await reviews.readReview("test-project", "test-instance", review.id)).toBeNull();
   expect(await readFile(path, "utf8")).toBe(merged);
   expect(await readFile(join(installed.targetPath, "local-notes.txt"), "utf8")).toBe("local notes");
-  await expectRejection(
-    f.upgrade({
-      source_kind: "registry",
-      source_ref: applied!.installedSource.source_ref,
-      version: "0.45.2",
-    }),
-  ).toThrow("local changes");
+  expect(applied!.installedSource.source_kind).toBe("local_path");
+  expect(publicExtensionVisibility("pstdio.notes", applied!.installedSource.source_ref)).toBe("unknown");
+  expect(await f.registry.canUpgrade(applied!.installedSource)).toBe(false);
+  await expectRejection(f.upgrade(applied!.installedSource)).toThrow("local changes");
+  const next = await f.upgradeService(applied!.installedSource).reviews.beginReview("test-project", "test-instance");
+  expect(next?.hasOriginal).toBe(true);
   expect(await readFile(path, "utf8")).toBe(merged);
 });
 
@@ -367,6 +371,7 @@ test("explicitly replaces a conflicting managed copy with the incoming release",
     usePublished: true,
   });
   expect(applied?.installedSource.version).toBe("0.45.2");
+  expect(applied?.installedSource.source_kind).toBe("registry");
   expect(await readFile(entry, "utf8")).toContain('title:"Version"');
   expect(await Bun.file(join(installed.targetPath, "local-only.txt")).exists()).toBe(false);
 });

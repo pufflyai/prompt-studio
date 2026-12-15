@@ -33,7 +33,8 @@ const existingSource = async (targetPath: string) => {
 export const extensionInstallFailure = async (error: unknown) => {
   if (error instanceof AlwaysEnabledExtensionError)
     return { body: { error: error.message, code: "extension_managed" }, status: 403 as const };
-  if (error instanceof SourceError) return { body: { error: error.message, code: error.code }, status: error.status };
+  if (error instanceof SourceError)
+    return { body: { error: error.message, code: error.code, details: error.details }, status: error.status };
   if (
     error instanceof ExtensionUpgradeNeedsReviewError ||
     (error instanceof Error && error.name === "ExtensionUpgradeLocalEditsError")
@@ -41,9 +42,13 @@ export const extensionInstallFailure = async (error: unknown) => {
     return { body: { error: error.message, code: "extension_target_changed" }, status: 409 as const };
   if (error instanceof GitUnavailableError)
     return { body: { error: error.message, code: "git_unavailable" }, status: 409 as const };
-  if (error instanceof ExtensionRegistryUnavailableError)
+  if (
+    error instanceof ExtensionRegistryUnavailableError ||
+    (error instanceof Error && error.name === "ExtensionRegistryUnavailableError")
+  )
     return { body: { error: error.message, code: "registry_unavailable" }, status: 503 as const };
-  if (error instanceof ExtensionRegistryError) return { body: { error: error.message }, status: 400 as const };
+  if (error instanceof ExtensionRegistryError || (error instanceof Error && error.name === "ExtensionRegistryError"))
+    return { body: { error: error.message }, status: 400 as const };
   if (error instanceof InvalidExtensionFolderError) return { body: { error: error.message }, status: 400 as const };
   if (error instanceof ProjectNotFoundError) return { body: { error: error.message }, status: 404 as const };
   if (error instanceof ExtensionAlreadyInstalledError)

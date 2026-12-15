@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import type { InstallExtensionRequest, UploadExtensionRequest } from "pstdio-api-contracts";
 import { requireExtensionRegistry } from "../features/extensions/extension-catalog";
+import { createSharedNamedSourceCheckout } from "../features/extensions/extension-source-checkout";
 import { SourceError } from "../features/extensions/github-git";
 import { prepareGitHub } from "../features/extensions/github-source";
 import type { InstallExtensionSourceInput } from "../features/extensions/install-extension-source";
@@ -77,7 +78,11 @@ const installGitHub = async (
 
 export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDeps) => {
   const { deps } = input;
-  const installCatalog = (source: CatalogSource, options: Omit<InstallExtensionSourceInput, "source">) => {
+  const installCatalog = async (
+    source: CatalogSource,
+    options: Omit<InstallExtensionSourceInput, "source">,
+    review?: ReviewTarget,
+  ) => {
     if (source.ref)
       throw new SourceError(
         "A branch requires a GitHub repository URL. Use pst extensions add https://github.com/owner/repo --path folder --branch branch.",
@@ -88,11 +93,27 @@ export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDe
       throw new SourceError("This extension has been retired from PSX.", 404, "extension_retired");
     if (!/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(source.name))
       throw new SourceError("Use a full PSX extension ID such as acme.bookmarks.", 400, "extension_id_required");
-    return input.install({
-      ...options,
-      source: source.name,
-      registrySource: { id: source.name, url: requireExtensionRegistry(deps.release) },
+    const url = requireExtensionRegistry(deps.release);
+    if (!review) return input.install({ ...options, source: source.name, registrySource: { id: source.name, url } });
+    // Scope belongs to the verified package, not the catalogue listing. Review
+    // its actual destination before dependency setup or extension execution.
+    const checkout = await createSharedNamedSourceCheckout([source.name], {
+      hostReleaseRef: `psx:${url}`,
+      signal: options.signal,
     });
+    try {
+      const preparedSource = await checkout.prepareNamedSource(source.name, "", undefined, options.signal);
+      const reviewedTarget = await review(preparedSource.path);
+      return await input.install({
+        ...options,
+        source: source.name,
+        preparedSource,
+        reviewedTarget,
+        force: !!reviewedTarget?.fingerprint,
+      });
+    } finally {
+      checkout.cleanup();
+    }
   };
   return async (
     projectId: string,
@@ -134,6 +155,6 @@ export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDe
       if (!review) throw new SourceError("Review the extension before installing.", 409);
       return installGitHub(install, request.source, options, signal);
     }
-    return installCatalog(request.source, options);
+    return installCatalog(request.source, options, review);
   };
 };

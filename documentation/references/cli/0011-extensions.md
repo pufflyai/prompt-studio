@@ -62,11 +62,11 @@ commit and `--trust-source`. Include the path for a repository with several tool
 pst extensions add https://github.com/acme/tools --path extensions/bookmarks --commit 8f00b7c170268a8fcbef75918f45cdef34d4a579 --trust-source
 ~~~
 
-Review the active copy and destination before installing a folder, package or
+Review the active copy and destination before installing a PSX release, folder, package or
 GitHub revision over another copy. Switching to a different folder keeps the
 old folder and its changes. Replacing files in the destination affects all
 projects that share it. Back up changes you want to keep. Pass `--force`
-and confirm. Automation must also supply `--expected-target` with the value from
+and confirm. For PSX installs or automation, also pass `--expected-target` with the value from
 the conflict. If the destination changed, review again. Project restrictions
 still apply. See [source requirements and operator migration](../extensions/0002-manifest-and-installation.md#github-packages).
 

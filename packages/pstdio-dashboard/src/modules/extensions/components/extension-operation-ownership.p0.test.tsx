@@ -157,12 +157,14 @@ test("installs hand off to the exact instance and same-name upgrades respect hos
     );
     const available: MarketplaceExtension<true> = {
       installName: "one",
+      extensionId: "example.one",
       displayName: "one",
       description: "",
       installed: false,
       origin: { kind: "git", url: "https://example.com/tools", ref: "main", path: "one" },
     };
     await controls.handleInstall(available);
+    expect(requests[0]).toEqual({ source: { kind: "catalog", name: "example.one" }, expectedId: "example.one" });
     expect(owner.getSnapshot().installedIds["marketplace:one"]).toBe(targets[0]!.id);
     expect(owner.getSnapshot().actions).toEqual({});
     const toggle = controls.handleToggle(targets[0]!, false);

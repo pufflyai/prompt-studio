@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { type InspectGitHub, type InstallTarget, inspectGitHubSchema } from "pstdio-api-contracts";
+import { type InspectGitHub, type InstallTarget, inspectGitHubSchema, installTargetSchema } from "pstdio-api-contracts";
 import { expandHomePath } from "pstdio-paths";
 import type { apiClient } from "@/features/api-client";
 import type { localExtensionSourceRequest } from "@/features/extensions/local-source-request";
@@ -18,8 +18,8 @@ export const parseSource = (args: ExtensionsAddArgs) => {
   const refs = (["branch", "tag", "commit"] as const).filter((kind) => args[kind] !== undefined);
   if (args.link && (!local || args.source.endsWith(".tgz")))
     throw new Error("--link needs a folder path, such as ~/OneDrive/extensions/my-extension.");
-  if (args["expected-target"] !== undefined && (!args.force || !args["expected-target"] || !(local || github)))
-    throw new Error("Use --expected-target with --force when replacing a folder or GitHub install.");
+  if (args["expected-target"] !== undefined && (!args.force || !args["expected-target"]))
+    throw new Error("Use --expected-target with --force when replacing an extension or switching copies.");
   if (github) {
     if (refs.length > 1) throw new Error("Choose only one of --branch, --tag or --commit.");
     const kind = refs[0];
@@ -63,6 +63,15 @@ const showTarget = (target: InstallTarget, deps: Review) => {
   const affected = [...affectedProjects];
   if (otherAffectedProjectCount) affected.push(`${otherAffectedProjectCount} more`);
   if (affected.length) deps.log(plain(`Affected projects: ${affected.join(", ")}`));
+};
+
+export const showTargetConflict = (details: unknown, deps: Review) => {
+  const target = installTargetSchema.safeParse(details);
+  if (!target.success) return;
+  showTarget(target.data, deps);
+  const token = target.data.existing?.expectedTarget;
+  if (token && /^[a-f0-9]{64}$/.test(token))
+    deps.log(`Review the change, then repeat with --force --expected-target ${token}`);
 };
 
 const reviewTarget = async (

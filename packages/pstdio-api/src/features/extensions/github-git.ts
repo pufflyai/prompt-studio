@@ -13,6 +13,7 @@ export class SourceError extends Error {
     message: string,
     readonly status: 400 | 403 | 404 | 409 | 413 | 422 | 503 = 422,
     readonly code = "extension_invalid",
+    readonly details?: unknown,
   ) {
     super(message);
   }
@@ -39,6 +40,7 @@ const transport = [
   "fetch.unpackLimit=1",
 ];
 
+const timedOut = () => new SourceError("GitHub timed out. Retry or choose a local clone.", 503, "github_timeout");
 const unavailable = () =>
   new SourceError(
     "Cannot read the GitHub repository. Check the URL, revision and Git access on the installation host, or choose a local clone.",
@@ -74,7 +76,7 @@ const fetchPack = async (cwd: string, cmd: string[], env: NodeJS.ProcessEnv, sig
     stderr: "pipe",
   });
   const limit = Promise.withResolvers<never>();
-  const abort = () => limit.reject(signal.reason);
+  const abort = () => limit.reject(signal.reason?.name === "TimeoutError" ? timedOut() : signal.reason);
   signal.addEventListener("abort", abort, { once: true });
   const timer = setInterval(() => {
     try {
@@ -106,6 +108,7 @@ export const gitBytes = async (
   input?: string,
   maxBuffer = 8 * 1024 * 1024,
 ) => {
+  if (signal.aborted && signal.reason?.name === "TimeoutError") throw timedOut();
   signal.throwIfAborted();
   const git = requireGitExecutable();
   const env = {
@@ -141,7 +144,7 @@ export const gitBytes = async (
       (error, stdout) => {
         if (!error) return resolve(stdout);
         if (error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return reject(tooLarge());
-        reject(unavailable());
+        reject(error.killed || signal.reason?.name === "TimeoutError" ? timedOut() : unavailable());
       },
     );
     // A Git process that exits early closes stdin. Its callback supplies the sanitized error.
@@ -195,6 +198,9 @@ export const withGitHubTree = async <T>(
     if (!/^[a-f0-9]{40}$/.test(commit) || (/^[a-f0-9]{40}$/i.test(selector) && commit !== selector.toLowerCase()))
       throw new SourceError("The reviewed revision is unavailable. Inspect again.", 409, "github_changed");
     return await read(dir, commit, signal);
+  } catch (error) {
+    if (timeout.aborted) throw timedOut();
+    throw error;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

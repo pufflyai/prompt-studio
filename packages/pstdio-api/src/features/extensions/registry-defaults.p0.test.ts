@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { stopExtensionPreparation } from "pstdio-extensions";
 import { type EmbeddedRegistrySeed, packExtensionSource, starterExtensionIds } from "pstdio-extensions/distribution";
+import { createRegistryExtensionSource } from "../../services/registry-extension-source";
 import { installDefaultExtensions, installRepoDefaultExtensions } from "./default-extensions";
 
 test("registry bootstrap retains a distinct initial tool for every publisher", async () => {
@@ -59,10 +60,19 @@ test("registry bootstrap retains a distinct initial tool for every publisher", a
   }
 });
 
-test("cold startup verifies all four embedded starter sources without PSX or Git", async () => {
+test("cold startup verifies all four bundled starters even with a different offline private registry", async () => {
   const root = await mkdtemp(join(tmpdir(), "starter-seed-"));
   const old = process.env.PSTDIO_EXTENSION_SEED_MANIFEST;
-  const seed: EmbeddedRegistrySeed = { registry: "http://127.0.0.1:9", releases: {} };
+  let publicCalls = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => {
+      publicCalls++;
+      return new Response(null, { status: 503 });
+    },
+  });
+  const seed: EmbeddedRegistrySeed = { registry: server.url.origin, releases: {} };
   try {
     for (const id of starterExtensionIds) {
       const dir = join(root, id);
@@ -87,26 +97,37 @@ test("cold startup verifies all four embedded starter sources without PSX or Git
     const manifest = join(root, "seed.json");
     await Bun.write(manifest, JSON.stringify(seed));
     process.env.PSTDIO_EXTENSION_SEED_MANIFEST = manifest;
-    const input = { env: { PSTDIO_HOME: join(root, "home") }, releaseRef: `psx:${seed.registry}` };
+    const input = { env: { PSTDIO_HOME: join(root, "home") }, releaseRef: "psx:http://127.0.0.1:8" };
     const installed = await installDefaultExtensions(input);
     expect(installed.map(({ metadata }) => metadata.id).sort()).toEqual([
       "pstdio.onboarding",
       "pstdio.session-browser",
       "pstdio.skills",
     ]);
-    expect(installed.every((entry) => entry.source.ref?.startsWith("psx:"))).toBe(true);
+    expect(installed.every((entry) => entry.source.ref?.includes(seed.registry))).toBe(true);
     const repo = await installRepoDefaultExtensions({
       ...input,
       repoPath: join(root, "repo"),
       defaultExtensions: starterExtensionIds,
     });
     expect(repo.materialized).toEqual(["home"]);
+    const updates = createRegistryExtensionSource({ release: { source: "registry", ref: input.releaseRef } });
+    const [starter] = installed;
+    expect(
+      await updates.canUpgrade({
+        source_kind: "registry",
+        source_ref: starter!.source.ref!,
+        extension_id: starter!.metadata.id,
+      }),
+    ).toBe(false);
+    expect(publicCalls).toBe(0);
     await Bun.write(seed.releases["pstdio.home"]!.source, "corrupt");
     await expect(
       installRepoDefaultExtensions({ ...input, repoPath: join(root, "peer"), defaultExtensions: starterExtensionIds }),
     ).rejects.toThrow("SHA-256");
   } finally {
     await stopExtensionPreparation();
+    await server.stop(true);
     if (old === undefined) delete process.env.PSTDIO_EXTENSION_SEED_MANIFEST;
     else process.env.PSTDIO_EXTENSION_SEED_MANIFEST = old;
     await rm(root, { recursive: true, force: true });

@@ -1,5 +1,6 @@
 import type { MarketplaceExtension, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { PstdioApiError } from "@pstdio/sdk/client";
+import { installTargetSchema } from "pstdio-api-contracts";
 import { createExtensionUpgradePool, extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
 import { useTranslation } from "react-i18next";
 import { dashboardCommandIds } from "@/shared/app/commands";
@@ -20,9 +21,6 @@ const extensionSource = (id: string, label: string) => ({
   id,
   label,
 });
-
-const alreadyInstalled = (error: unknown) =>
-  error instanceof PstdioApiError && error.code === "extension_already_installed";
 
 export const useExtensionPanelActions = (projectId: string | undefined, capacity?: number) => {
   const { t } = useTranslation("projects");
@@ -87,26 +85,33 @@ export const useExtensionPanelActions = (projectId: string | undefined, capacity
         source: extensionSource(`installed:${extension.id}`, extension.displayName),
       },
     );
-  const handleInstall = async (extension: MarketplaceExtension<true>, force = false) => {
+  const handleInstall = async (extension: MarketplaceExtension<true>, approval?: string) => {
+    const id = extension.extensionId ?? extension.installName;
     const success = await feedback.run(
       marketplaceActionKey(extension.installName),
       {
         running: t("projectSettings.extensionsPanel.feedback.installingButton"),
         failed: t("projectSettings.extensionsPanel.marketplace.installFailed"),
       },
-      async () => {
-        try {
-          return await install.mutateAsync({ installName: extension.extensionId ?? extension.installName, force });
-        } catch (error) {
-          if (alreadyInstalled(error) && !force) {
-            feedback.setReplacement({ name: extension.displayName, retry: () => handleInstall(extension, true) });
-          }
-          throw error;
-        }
+      () => {
+        const expectedTarget = approval;
+        approval = undefined;
+        return install.mutateAsync({ id, expectedTarget });
       },
       {
         installedId: (result) => result.extension.id,
-        handled: (error) => alreadyInstalled(error) && !force,
+        handled: (error) => {
+          if (!(error instanceof PstdioApiError) || error.code !== "extension_target_changed") return false;
+          const target = installTargetSchema.safeParse(error.details).data;
+          const token = target?.existing?.expectedTarget;
+          if (!token || target?.id !== id) return false;
+          feedback.setReplacement({
+            name: extension.displayName,
+            target: { ...target, displayName: extension.displayName },
+            retry: () => handleInstall(extension, token),
+          });
+          return true;
+        },
         draft: { extension: extension.displayName, installName: extension.installName },
         source: extensionSource(marketplaceActionKey(extension.installName), extension.displayName),
       },
@@ -128,7 +133,11 @@ export const useExtensionPanelActions = (projectId: string | undefined, capacity
         draft: { extension: id, installName },
         // The review dialog retains the input and always inspects again before retry.
         handled: (error) => {
-          if (!(error instanceof PstdioApiError) || classifyApiWrite(error) === "unknown") return false;
+          if (
+            !(error instanceof PstdioApiError) ||
+            (error.code !== "github_timeout" && classifyApiWrite(error) === "unknown")
+          )
+            return false;
           rejected = error;
           return true;
         },

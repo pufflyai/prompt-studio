@@ -90,8 +90,12 @@ export const useProjectExtensionSettings = (target: ExtensionSettingTarget) => {
 
 export const useInstallMarketplaceExtension = (projectId: string | undefined) =>
   useExtensionMutation(projectId, "install", {
-    run: ({ installName, force }: { installName: string; force?: boolean }, { api, projectId }) =>
-      api.extensions.install(projectId, { source: { kind: "catalog", name: installName }, force }),
+    run: ({ id, expectedTarget }: { id: string; expectedTarget?: string }, { api, projectId }) =>
+      api.extensions.install(projectId, {
+        source: { kind: "catalog", name: id },
+        expectedId: id,
+        ...(expectedTarget && { force: true, expectedTarget }),
+      }),
     accept: (result, _value, cache) => cache.storeExtension(result.extension),
   });
 export const useDirectInstall = (projectId: string | undefined) =>

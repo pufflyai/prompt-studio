@@ -2,11 +2,11 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { ExtensionCatalog } from "../features/extensions/extension-catalog";
+import { mergedReleaseBase } from "../features/extensions/extension-upgrade-baseline";
 import type { InstallExtensionSourceInput } from "../features/extensions/install-extension-source";
 import { ExtensionUpgradeUnavailableError } from "./extension-upgrade-unavailable-error";
 
-// A local copy can only switch to its published release when the review keeps the
-// folder as a separate provider, which it does for a folder that is its own git checkout.
+// Keep the checkout or a reviewed working copy separate from the published release.
 export const keepsLocalCheckout = (path: string) => existsSync(join(path, ".git"));
 
 export const createPublishedExtensionAlternative = (catalog: () => Promise<ExtensionCatalog>) => {
@@ -15,10 +15,12 @@ export const createPublishedExtensionAlternative = (catalog: () => Promise<Exten
       (entry) => canonicalExtensionId(entry.extensionId) === canonicalExtensionId(id),
     );
   const available = async (
-    source: { source_kind?: string; extension_id: string; source_path: string },
+    source: { source_kind?: string; source_ref?: string | null; extension_id: string; source_path: string },
     snapshot?: ExtensionCatalog,
   ) =>
-    (source.source_kind === "git" || (source.source_kind === "local_path" && keepsLocalCheckout(source.source_path))) &&
+    (source.source_kind === "git" ||
+      (source.source_kind === "local_path" &&
+        (!!mergedReleaseBase(source.source_ref) || keepsLocalCheckout(source.source_path)))) &&
     (await lookup(source.extension_id, snapshot)) !== undefined;
 
   const input = async (id: string): Promise<InstallExtensionSourceInput> => {

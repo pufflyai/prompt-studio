@@ -54,8 +54,11 @@ export const rememberExtensionUpgradeBaseline = (home: string, ref: string, sour
   }
 };
 
+export const mergedReleaseBase = (ref?: string | null) =>
+  ref?.startsWith("merged:psx:") ? ref.slice("merged:".length) : undefined;
+
 export const recoverExtensionUpgradeBaseline = async (ref: string, tempDir: string, signal?: AbortSignal) => {
-  const registry = parseRegistrySourceRef(ref);
+  const registry = parseRegistrySourceRef(mergedReleaseBase(ref) ?? ref);
   if (registry) {
     const client = createRegistryClient(registry.registry);
     const exact = (await client.versions(registry.id, signal)).find((release) => release.version === registry.version);

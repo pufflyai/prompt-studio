@@ -162,6 +162,46 @@ test("includes extension development, smoke test, browser setup and update comma
 });
 
 test(
+  "starts all four built-in extensions with PSX disconnected",
+  async () => {
+    const home = mkdtempSync(join(tmpdir(), "pstdio-disconnected-"));
+    let child: ChildProcess | null = null;
+    try {
+      const host = await startPackagedServe(home, {
+        PSTDIO_DEFAULT_EXTENSIONS: "",
+        PSTDIO_EXTENSION_RELEASE_REF: "psx:http://127.0.0.1:9",
+        HTTPS_PROXY: "http://127.0.0.1:9",
+        NPM_CONFIG_REGISTRY: "http://127.0.0.1:9",
+      });
+      child = host.child;
+      const headers = { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" };
+      const folder = join(home, "project");
+      mkdirSync(folder);
+      const created = await fetch(`${host.baseUrl}/v1/projects`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(folderProjectInput({ name: "Disconnected" }, folder)),
+      });
+      expect(created.status).toBe(201);
+      const { id } = await created.json();
+      const inventory = await fetch(`${host.baseUrl}/v1/projects/${id}/extensions`, {
+        headers: { ...headers, "x-pstdio-catalog-origins": "registry" },
+      });
+      expect(inventory.status).toBe(200);
+      const { extensions, marketplace, marketplaceError } = await inventory.json();
+      expect(marketplace).toEqual([]);
+      expect(marketplaceError).toBeTruthy();
+      for (const extensionId of ["pstdio.home", "pstdio.session-browser", "pstdio.onboarding", "pstdio.skills"])
+        expect(extensions).toContainEqual(expect.objectContaining({ extensionId, enabled: true }));
+    } finally {
+      if (child) await stopProcess(child);
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+  PACKAGED_TEST_TIMEOUT,
+);
+
+test(
   "loads default extensions for concurrent projects, native actions and selected Coding tools",
   async () => {
     const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-packaged-serve-"));

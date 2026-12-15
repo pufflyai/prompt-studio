@@ -133,8 +133,16 @@ export const InstallExtensionDialog = (props: Props) => {
       await install(review);
       setOpen(false);
     } catch (failure) {
-      setError(message(failure));
       setReview(undefined);
+      if (
+        review.source.kind === "github" &&
+        failure instanceof PstdioApiError &&
+        ["github_changed", "github_ref", "github_unavailable"].includes(failure.code ?? "")
+      ) {
+        setSelected(undefined);
+        setResult(undefined);
+        setIssue(inspectionIssue(failure));
+      } else setError(message(failure));
     } finally {
       setInstalling(false);
     }

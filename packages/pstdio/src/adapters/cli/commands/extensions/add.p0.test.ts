@@ -58,22 +58,37 @@ const makeDeps = () => ({
 afterEach(() => {
   process.exitCode = 0;
 });
-describe("extensions add", () => {
+describe("extensions add from PSX", () => {
   test("sends catalog options to the host and prints its installed path", async () => {
     const deps = makeDeps();
     await createHandler(deps)({
       source: "test.tool",
       name: "custom",
       force: true,
+      "expected-target": existing.expectedTarget,
       "skip-install": true,
     } as never);
     expect(deps.install).toHaveBeenCalledWith("project", {
       source: { kind: "catalog", name: "test.tool" },
       installName: "custom",
+      expectedId: candidate.id,
+      expectedTarget: existing.expectedTarget,
       force: true,
       skipInstall: true,
     });
     expect(deps.log.mock.calls[0]?.[0]).toContain("/host/extensions/tool");
+  });
+  test("shows the PSX host’s actual scope and destination for an unapproved switch", async () => {
+    const deps = makeDeps();
+    const details = { ...target, scope: "repo", existing: { ...existing, switchOnly: true } };
+    deps.install.mockRejectedValueOnce(new PstdioApiError("Review switch", 409, "extension_target_changed", details));
+    await createHandler(deps)({ source: candidate.id, force: true } as never);
+    expect(deps.inspectInstallTarget).not.toHaveBeenCalled();
+    expect(deps.install).toHaveBeenCalledWith("project", expect.objectContaining({ expectedId: candidate.id }));
+    const review = deps.log.mock.calls.flat().join(" ");
+    for (const text of ["repo", "Previous copy", "Other", `--force --expected-target ${existing.expectedTarget}`])
+      expect(review).toContain(text);
+    expect(process.exitCode).toBe(1);
   });
   test("explains PSX and branch migration before contacting a host", async () => {
     const deps = makeDeps();
@@ -81,6 +96,8 @@ describe("extensions add", () => {
     await expect(createHandler(deps)({ source: "tool", branch: "main" } as never)).rejects.toThrow("--path");
     expect(deps.ensureApi).not.toHaveBeenCalled();
   });
+});
+describe("extensions add", () => {
   test("rejects malformed or ambiguous GitHub input before sending it", async () => {
     const deps = makeDeps();
     for (const input of [

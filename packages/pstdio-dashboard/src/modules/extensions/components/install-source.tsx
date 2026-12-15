@@ -3,6 +3,7 @@ import { AlertMessage } from "@pstdio/ui";
 import { Blocks, ChevronDown, FolderOpen, Github, Plus } from "lucide-react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
+import { getDesktopFileBridge } from "@/lib/desktop-files-bridge";
 import type { DirectReview } from "@/shared/extensions/direct-install";
 import { ExtensionScopeBadge } from "./extension-labels";
 
@@ -14,6 +15,7 @@ interface MenuProps {
 
 export const InstallMenu = (props: MenuProps) => {
   const { trigger, select, browsing } = props;
+  const browser = !getDesktopFileBridge();
   const { t } = useTranslation("projects", { keyPrefix: "projectSettings.extensionsPanel" });
   return (
     <HStack flexWrap="wrap" gap="sm" p="sm">
@@ -39,8 +41,14 @@ export const InstallMenu = (props: MenuProps) => {
               </Menu.Item>
               <Menu.Item value="folder">
                 <FolderOpen />
-                {t("dropZone.choose")}…
+                {browser ? t("install.host", "Choose folder on host") : t("dropZone.choose")}…
               </Menu.Item>
+              {browser && (
+                <Menu.Item value="device">
+                  <FolderOpen />
+                  {t("install.device", "Choose folder on this device")}…
+                </Menu.Item>
+              )}
               <Menu.Item value="repo">
                 <Github />
                 {t("install.github", "Install from GitHub")}…
@@ -53,7 +61,11 @@ export const InstallMenu = (props: MenuProps) => {
   );
 };
 
-export const SourceSummary = ({ review, refLabel }: { review: DirectReview; refLabel: string }) => {
+interface SourceSummaryProps {
+  review: { target: DirectReview["target"]; source: DirectReview["source"] | { kind: "catalog" } };
+  refLabel?: string;
+}
+export const SourceSummary = ({ review, refLabel }: SourceSummaryProps) => {
   const { t } = useTranslation("projects", { keyPrefix: "projectSettings.extensionsPanel.install" });
   const { target, source } = review;
   const { existing } = target;
@@ -66,7 +78,8 @@ export const SourceSummary = ({ review, refLabel }: { review: DirectReview; refL
     <Stack gap="md" overflowWrap="anywhere">
       <Stack gap="2xs">
         <Text textStyle="label/M/medium">
-          {target.displayName ?? target.id} · v{target.version}
+          {target.displayName ?? target.id}
+          {target.version && ` · v${target.version}`}
         </Text>
         <HStack flexWrap="wrap">
           <Text color="fg.muted">{target.id}</Text>
@@ -83,7 +96,8 @@ export const SourceSummary = ({ review, refLabel }: { review: DirectReview; refL
         <Stack gap="2xs">
           <Text>GitHub · {source.url}</Text>
           <Text>
-            {source.candidate.path === "." ? t("root", "Repository root") : source.candidate.path} · {refLabel}
+            {source.candidate.path === "." ? t("root", "Repository root") : source.candidate.path}
+            {refLabel?.toLowerCase() !== source.commit && ` · ${refLabel}`}
           </Text>
           <Text textStyle="label/XS" fontFamily="mono">
             {source.commit}
@@ -131,9 +145,16 @@ export const SourceSummary = ({ review, refLabel }: { review: DirectReview; refL
           )}
         </AlertMessage>
       )}
-      <AlertMessage status="warning" title={t("warningTitle", "Only install code you trust")}>
-        {t("warning", "This extension and its dependencies can run code on the host. PSX has not verified this copy.")}
-      </AlertMessage>
+      {source.kind === "catalog" ? (
+        <Text>PSX</Text>
+      ) : (
+        <AlertMessage status="warning" title={t("warningTitle", "Only install code you trust")}>
+          {t(
+            "warning",
+            "This extension and its dependencies can run code on the host. PSX has not verified this copy.",
+          )}
+        </AlertMessage>
+      )}
     </Stack>
   );
 };

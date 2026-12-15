@@ -5,7 +5,7 @@ import { findProjectRoot, readConfig } from "@/features/config/config";
 import { ensureApi } from "@/features/ensure-api";
 import { localExtensionSourceRequest } from "@/features/extensions/local-source-request";
 import { isLocalExtensionSource } from "@/features/extensions/upload-source";
-import { type AddReview, folderRequest, githubRequest, parseSource } from "./add-review";
+import { type AddReview, folderRequest, githubRequest, parseSource, showTargetConflict } from "./add-review";
 import { type ExtensionsAddArgs, formatInstallOutput, linkedProjectRequired } from "./shared";
 
 export const command = "add <source>";
@@ -91,7 +91,9 @@ export const createHandler =
         return {
           source: { kind: "catalog", name: argv.source },
           installName: argv.name,
-          force: argv.force,
+          expectedId: argv.source,
+          expectedTarget: argv["expected-target"],
+          force: Boolean(argv["expected-target"]),
           skipInstall: argv["skip-install"],
         } as const;
       };
@@ -102,6 +104,7 @@ export const createHandler =
     } catch (error) {
       if (error instanceof PstdioApiError && error.status === 409) {
         deps.log(error.message);
+        if (error.code === "extension_target_changed") showTargetConflict(error.details, deps);
         process.exitCode = 1;
         return;
       }

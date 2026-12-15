@@ -18,6 +18,7 @@ import { retainPreparedInstall } from "./extension-install-transaction";
 import { checkExtensionsRoot, formatExtensionsCheck, hashExtensionSource } from "./extension-runtime";
 import {
   assertExtensionUpgradeWorkingTree,
+  mergedReleaseBase,
   prepareExtensionUpgradeBaseline,
   protectUpgradeDestination,
   rememberExtensionUpgradeBaseline,
@@ -52,6 +53,7 @@ export { ExtensionAlreadyInstalledError } from "./promote-extension-source";
 import { ExtensionValidationFailedError, RepoScopedExtensionNeedsProjectFolderError } from "./extension-install-errors";
 
 const installedSourceKind = (installed: InstalledExtensionSource) => {
+  if (mergedReleaseBase(installed.source.ref)) return "local_path" as const;
   if (parseRegistrySourceRef(installed.source.ref)) return "registry" as const;
   return installed.source.kind === "named" ? ("git" as const) : ("local_path" as const);
 };

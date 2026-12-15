@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import type { ExtensionRelease } from "../app-config";
 import { requireExtensionRegistry } from "../features/extensions/extension-catalog";
-import { ExtensionUpgradeNeedsReviewError } from "../features/extensions/extension-upgrade-baseline";
+import { ExtensionUpgradeNeedsReviewError, mergedReleaseBase } from "../features/extensions/extension-upgrade-baseline";
 import {
   type InstallExtensionSourceInput,
   installExtensionSource as installExtensionSourceDefault,
@@ -150,6 +150,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     const existing = await deps.extensionService.getProjectExtensionInstance(projectId, instanceId);
     if (!existing) return null;
     await deps.extensionService.assertInstalledSourceChoice(existing.installedSource.id);
+    if (mergedReleaseBase(existing.installedSource.source_ref)) throw new ExtensionUpgradeNeedsReviewError();
     const local = await separateLocalProvider(projectId, existing);
     if (local)
       throw new ExtensionUpgradeNeedsReviewError(

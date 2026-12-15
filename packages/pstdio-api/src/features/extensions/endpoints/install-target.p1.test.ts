@@ -56,7 +56,9 @@ test("switching to another folder requires approval of the provider it disables"
       expectedId: "test.bookmarks",
       ...approval,
     });
-  expect((await install({})).status).toBe(409);
+  const conflict = await install({});
+  expect(conflict.status).toBe(409);
+  expect((await conflict.json()).details.existing.expectedTarget).toBe(target.existing.expectedTarget);
   expect((await install({ force: "true", expectedTarget: target.existing.expectedTarget })).status).toBe(201);
   expect(existsSync(join(project.repoPath, ".pstdio/extensions/bookmarks/extension.ts"))).toBe(true);
 });

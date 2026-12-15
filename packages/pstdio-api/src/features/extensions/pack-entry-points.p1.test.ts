@@ -164,9 +164,7 @@ test.each(["retry", "disabled", "published disable", "unattempted", "other", "ro
           await syncInstalledExtensionsForProject({ extensionService: handle.deps.extensionService, projectId });
         else
           await expectRejection(setupProjectExtensions(handle.deps, projectId, false)).toThrow(
-            rootValidationFails
-              ? "Pack root cannot claim its resources yet"
-              : "Extension registry request failed (503)",
+            rootValidationFails ? "Pack root cannot claim its resources yet" : "PSX is unavailable (503)",
           );
       } finally {
         runtimeCatalog.validateResourcePrefixes = validateResourcePrefixes;

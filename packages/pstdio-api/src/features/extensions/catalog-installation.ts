@@ -1,9 +1,13 @@
 import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
 import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
+import { resolvePstdioHome } from "pstdio-paths";
 import type { ExtensionInstallations } from "../../services/extension-installations";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createExtensionUpgradeService } from "../../services/extension-upgrade-service";
+import { ExtensionUpgradeUnavailableError } from "../../services/extension-upgrade-unavailable-error";
 import { withCatalogSourceInstallation } from "./catalog-source-installation";
+import { runExtensionPreparation } from "./extension-preparation";
+import { readBaseline } from "./extension-upgrade-baseline";
 import { installExtensionPack } from "./install-extension-pack";
 import { toExtensionEnableInput } from "./install-extension-source";
 import { getInstalledUserSources } from "./installed-user-extensions";
@@ -13,6 +17,27 @@ import { isRetiredExtension } from "./retired-extensions";
 const assertCompatibleCatalogSource = (source: Parameters<typeof compatibilityError>[0]) => {
   const incompatible = compatibilityError(source);
   if (incompatible) throw new Error(incompatible.message);
+};
+
+const assertPublishedMember = async (
+  source: { source_kind: string; source_path: string; source_ref: string | null },
+  extensionId: string,
+  registry?: string,
+) => {
+  const ref = source.source_ref;
+  const recorded = parseRegistrySourceRef(ref);
+  const baseline = ref && readBaseline(resolvePstdioHome(), ref);
+  if (
+    source.source_kind === "registry" &&
+    recorded?.id === extensionId &&
+    recorded.registry === registry &&
+    baseline &&
+    baseline === (await runExtensionPreparation<string>("install.fingerprint", { path: source.source_path }))
+  )
+    return;
+  throw new ExtensionUpgradeUnavailableError(
+    `Choose a source for ${extensionId} in Extensions before enabling it in this project.`,
+  );
 };
 
 export const createSingleCatalogInstaller =
@@ -25,7 +50,7 @@ export const createSingleCatalogInstaller =
       "installSource" | "getCatalog" | "registry"
     >;
   }) =>
-  async (installName: string, signal: AbortSignal, projectId: string) => {
+  async (installName: string, signal: AbortSignal, projectId: string, directSelection = false) => {
     const extensionId = installName;
     if (!isExtensionId(extensionId)) throw new Error(`Unknown PSX extension: ${extensionId}`);
     const matchesSource = (source: { extension_id: string }) => source.extension_id === extensionId;
@@ -35,21 +60,22 @@ export const createSingleCatalogInstaller =
     let selected = attached.find(({ instance }) => instance.enabled);
     if (!selected && attached.length > 1)
       throw new Error(`Choose a provider for ${extensionId} in Extensions before continuing.`);
+    // A project selection can use its existing provider. A pack member was
+    // selected indirectly and must never activate a disabled private copy.
+    if (!selected && attached[0] && !directSelection)
+      await assertPublishedMember(attached[0].installedSource, extensionId, input.extensionUpgradeService.registry);
     selected ??= attached[0];
     if (!selected) {
       const installed = await withCatalogSourceInstallation(input.extensionService, extensionId, async () => {
         signal.throwIfAborted();
         const matches = (await getInstalledUserSources(input.installedExtensionSourcesService)).filter(matchesSource);
         if (matches.length) {
-          const [source] = matches;
-          const recorded = parseRegistrySourceRef(source?.source_ref);
-          if (
-            matches.length !== 1 ||
-            source?.source_kind !== "registry" ||
-            recorded?.id !== extensionId ||
-            recorded.registry !== input.extensionUpgradeService.registry
-          )
-            throw new Error(`Choose a source for ${extensionId} in Extensions before enabling it in this project.`);
+          if (matches.length !== 1)
+            throw new ExtensionUpgradeUnavailableError(
+              `Choose a provider for ${extensionId} in Extensions before continuing.`,
+            );
+          const source = matches[0]!;
+          await assertPublishedMember(source, extensionId, input.extensionUpgradeService.registry);
           return source;
         }
         const source = await input.extensionUpgradeService.installSource(projectId, {
@@ -79,7 +105,7 @@ export const createSingleCatalogInstaller =
 export const createCatalogInstaller = (input: Parameters<typeof createSingleCatalogInstaller>[0]) => {
   const install = createSingleCatalogInstaller(input);
   return (name: string, signal: AbortSignal, projectId: string) =>
-    installExtensionPack(name, (member) => install(member, signal, projectId));
+    installExtensionPack(name, (member) => install(member, signal, projectId, member === name));
 };
 
 const isExtensionId = (id: string) => /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(id) && !isRetiredExtension(id);

@@ -1,6 +1,7 @@
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createRegistryClient, parseRegistrySourceRef } from "pstdio-extensions/distribution";
+import { bundledStarter } from "../features/extensions/extension-bootstrap";
 import { requireExtensionRegistry } from "../features/extensions/extension-catalog";
 import { isRetiredExtension } from "../features/extensions/retired-extensions";
 import type { ExtensionUpgradeServiceDeps } from "./extension-upgrade-service";
@@ -26,7 +27,10 @@ export const createRegistryExtensionSource = (
   const upgradeTarget = async (source: RegistryUpgradeSource) => {
     const target = registryFor(source);
     if (!target) return;
-    requireExtensionRegistry(deps.release);
+    // A public build can supply the initial files to a private host. Never
+    // contact the build registry or switch the recorded publisher implicitly.
+    const configured = requireExtensionRegistry(deps.release);
+    if (target.registry !== configured && bundledStarter(target.id)?.url === target.registry) return;
     const release = await createRegistryClient(target.registry).latest(target.id, EXTENSION_API_VERSION);
     if (Bun.semver.order(release.version, target.version) <= 0)
       throw new ExtensionUpgradeUnavailableError("This extension is already up to date.");

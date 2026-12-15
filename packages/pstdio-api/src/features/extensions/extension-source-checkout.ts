@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { isPreparationHost } from "pstdio-extensions";
-import { createRegistryClient, ExtensionRegistryError, embeddedRegistryRelease } from "pstdio-extensions/distribution";
-import { initialRegistryRelease } from "./extension-bootstrap";
+import { createRegistryClient, ExtensionRegistryError } from "pstdio-extensions/distribution";
+import { bundledStarter, initialRegistryRelease } from "./extension-bootstrap";
 import { requireExtensionRegistry } from "./extension-catalog";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { InstallExtensionSourceInput, PreparedNamedInstallSource } from "./install-extension-source-types";
@@ -21,12 +21,11 @@ export const prepareNamedSource = async (
 ) => {
   if (explicitRef || !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(name))
     throw new ExtensionRegistryError("Use a full PSX ID (publisher.name) or install a branch from a GitHub URL.");
-  const ref = hostReleaseRef ?? "";
-  const url = ref.slice(4).replace(/\/$/, "");
-  const seed = initial && ref.startsWith("psx:") && embeddedRegistryRelease(url, name);
-  if (!seed) requireExtensionRegistry({ source: "registry", ref });
+  const seed = initial && bundledStarter(name);
+  if (seed)
+    return resolveRegistrySource({ source: name, signal, skipRuntimeBundle: seed.skipRuntimeBundle }, seed, tempDir);
+  const url = requireExtensionRegistry({ source: "registry", ref: hostReleaseRef ?? "" });
   const release = initial && (await initialRegistryRelease(url, name, signal));
-  if (!release) requireExtensionRegistry({ source: "registry", ref });
   return resolveRegistrySource(
     { source: name, signal },
     {

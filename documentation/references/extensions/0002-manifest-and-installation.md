@@ -194,7 +194,7 @@ Packaged hosts include verified PSX packages for Home, Sessions, Onboarding and 
 - Dropping a folder and `pst extensions add <path>` install source on the API host. The CLI can use files already in the host project folder directly. Both follow the manifest scope: user extensions go to the host's `$PSTDIO_HOME/extensions/<name>`; repo extensions go to its `<project>/.pstdio/extensions/<name>`. Both need a linked project. Dependencies and ignored files are excluded; `.git` is preserved. The host installs dependencies, validates in staging, enables the result, and provisions workspace skills.
 - **Link folder** and `pst extensions add <path> --link` install a folder on the API host's own disk instead of uploading it. A folder without `package.json` is refused. A linked install records the folder and its content hash in the source ref (`link:{"path","hash"}`); when the hash changes, the extension offers Upgrade, which reinstalls from the folder, keeps the previous copy as a backup, and does not merge. Dependencies stay in the host's copy, so the shared folder never receives `node_modules`. A folder that is not available on the device, such as one not yet synced, offers no update.
 - An existing install is refused unless `--force` is set. The dashboard asks before replacing it. Replacement affects every project using that installed source. A failed validation leaves the installed files intact.
-- The shared request is `POST /v1/projects/{projectId}/extensions/install`. JSON uses `{ source: { kind: "catalog", name: "publisher.name" }, installName?, force?, skipInstall? }`. Multipart uses `kind=upload`, `folderName`, one `files` part per relative file path, and optional `installName`, `force`, `skipInstall`, and `development` fields. Boolean form fields use `"true"` or `"false"`. A successful response is HTTP 201 with `{ source, extension }`.
+- The shared request is `POST /v1/projects/{projectId}/extensions/install`. JSON uses `{ source: { kind: "catalog", name: "publisher.name" }, installName?, expectedId?, expectedTarget?, force?, skipInstall? }`. Multipart uses `kind=upload`, `folderName`, one `files` part per relative file path, and optional `installName`, `force`, `skipInstall`, and `development` fields. Boolean form fields use `"true"` or `"false"`. A successful response is HTTP 201 with `{ source, extension }`.
 - `client.extensions.install(projectId, request)` and `client.extensions.install(projectId, { upload: formData })` use that route. A host-owned project source can use `{ source: { kind: "project-folder", path: "relative/folder" } }`. Paths must stay inside the host's local default workspace, including through symlinks. Any absolute folder on the host uses `{ source: { kind: "host-folder", path, link? } }`; `link: true` makes it a linked install. Linked instances report the folder as `linkedFolder`.
 - Webview bundles are reused across restarts while their inputs are unchanged. Startup checks them
   in the background and does not wait. Editing an installed folder still rebuilds that extension's
@@ -260,6 +260,11 @@ is unavailable, inspect again. Installed GitHub copies expose `gitSource` with
 
 The following operations require project installation rights. Their HTTP endpoints
 use POST under `/v1/projects/{projectId}/extensions/`.
+
+For PSX, call `install` with `source: { kind: "catalog", name: id }` and a matching
+top-level `expectedId`. The host reads the scope from the verified package.
+If the API returns HTTP 409 with code `extension_target_changed`, use the
+destination in `error.details` for step 3 below. Retry only after approval.
 
 1. For GitHub, call `client.extensions.inspectGitHub(projectId, { url, path, ref })`
    (`inspect-github`). Both path and ref are optional. A ref has `kind` (`branch`,

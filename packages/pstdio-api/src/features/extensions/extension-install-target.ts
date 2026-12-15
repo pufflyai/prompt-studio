@@ -72,11 +72,12 @@ const describeSource = (path: string, ref?: string | null) => {
   if (registry) return `PSX ${registry.id}@${registry.version}`;
   return parseLinkedFolderRef(ref)?.path ?? path;
 };
-const changed = () =>
+const changed = (details?: InstallTarget) =>
   new SourceError(
     "The installed source or affected projects changed. Review installation again.",
     409,
     "extension_target_changed",
+    details,
   );
 const check = async (deps: LifecycleDeps, projectId: string, request: InspectInstallTarget) => {
   const project = await requireInstallAccess(deps, projectId);
@@ -232,12 +233,14 @@ export const reviewTarget = async (deps: LifecycleDeps, projectId: string, reque
   )
     throw changed();
   const github = git ? { url: git.url, commit: git.commit, path: git.path } : undefined;
-  const installName = request.installName ?? (git ? manifest.id : basename(folder));
+  const installName =
+    request.installName ??
+    (git || ("source" in request && request.source.kind === "catalog") ? manifest.id : basename(folder));
   const input = { id: manifest.id, scope, installName, github };
   const verify = async () => {
     const target = await check(deps, projectId, input);
     const expected = target.view.existing?.expectedTarget;
-    if (request.expectedTarget !== expected || (expected && !request.force)) throw changed();
+    if (request.expectedTarget !== expected || (expected && !request.force)) throw changed(target.view);
     return {
       path: target.path,
       id: manifest.id,

@@ -85,6 +85,15 @@ test("requires a fresh review before retrying a corrected folder upload", async 
     expect(accepted.status(), await accepted.text()).toBe(201);
     await expect(page.getByTestId("extension-entry").filter({ hasText: manifest.displayName })).toBeVisible();
     await expect(retry).toHaveCount(0);
+    await page.getByRole("button", { name: "Install extension", exact: true }).click();
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.getByRole("menuitem", { name: /this device/ }).click(),
+    ]);
+    await chooser.setFiles(folder);
+    await expect(dialog).toContainText("test.folder-install-retry");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    expect(uploads).toBe(2);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -97,7 +106,7 @@ test("keyboard review pins a selected GitHub path and never replaces on cancella
   const id = await openExtensions(page, request);
   const base = `**/v1/projects/${id}/extensions`;
   const url = "https://github.com/acme/tools";
-  const commit = "a".repeat(40);
+  let commit = "a".repeat(40);
   const tool = {
     id: "acme.calendar",
     displayName: "Calendar",
@@ -141,7 +150,10 @@ test("keyboard review pins a selected GitHub path and never replaces on cancella
   );
   await page.route(`${base}/install`, async (route) => {
     writes.push(route.request().postDataJSON());
-    await route.fulfill({ status: 409, json: { error: "Inspect again", code: "extension_target_changed" } });
+    await route.fulfill({
+      status: 409,
+      json: { error: "Inspect again", code: writes.length === 1 ? "extension_target_changed" : "github_changed" },
+    });
   });
   const trigger = page.getByRole("button", { name: "Install extension", exact: true });
   await trigger.press("Enter");
@@ -187,7 +199,15 @@ test("keyboard review pins a selected GitHub path and never replaces on cancella
       source: { kind: "github", url, commit, path: tool.path, expectedId: tool.id, trustSource: true },
     },
   ]);
+  await dialog.getByRole("button", { name: "Retry" }).click();
+  await dialog.getByRole("button", { name: "Trust and replace" }).click();
+  await expect(revision).toHaveValue("stable");
+  commit = "c".repeat(40);
+  await dialog.getByRole("button", { name: "Find extensions" }).click();
+  await dialog.getByRole("button", { name: "Tag", exact: true }).click();
+  await choose.click();
+  await expect(dialog).toContainText(commit);
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
-  expect(writes).toHaveLength(1);
+  expect(writes).toHaveLength(2);
 });

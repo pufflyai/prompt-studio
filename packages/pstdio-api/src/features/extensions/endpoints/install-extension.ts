@@ -8,7 +8,12 @@ import type { AppRouteHandler } from "../../../types";
 import { extensionInstallFailure } from "../extension-install-failure";
 import type { ProjectExtensionLifecycleRouteDeps } from "../project-extension-lifecycle";
 
-const errorSchema = z.object({ error: z.string(), code: z.string().optional(), source: z.unknown().optional() });
+const errorSchema = z.object({
+  error: z.string(),
+  code: z.string().optional(),
+  source: z.unknown().optional(),
+  details: z.unknown().optional(),
+});
 export const installExtensionRoute = createRoute({
   method: "post",
   path: "/projects/{projectId}/extensions/install",
