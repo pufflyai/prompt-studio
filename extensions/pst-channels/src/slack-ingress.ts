@@ -16,7 +16,9 @@ export type SlackMessage = {
   kind: "message" | "app_mention";
   text: string;
   files?: SlackFileRef[];
-  /** Files shared beyond the listed references. They are counted, not attached. */
+  /** Names of files shared beyond the listed references. They are named, not attached. */
+  extraFileNames?: string[];
+  /** Files beyond those that could be named within the frame budget. */
   extraFiles?: number;
 };
 export type IngressDisposition = "persisted" | "ignored" | "retry";
@@ -31,6 +33,7 @@ export const slackFileId = /^F[A-Z0-9]{2,40}$/;
 export const maxSlackFileRefs = 20;
 const maxFileNameLength = 120;
 const maxFileList = 1000;
+export const maxExtraFileNames = 30;
 const maxIngressPayload = 56 * 1024;
 const object = (value: unknown) =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
@@ -77,34 +80,55 @@ export const slackFileName = (value: unknown) => {
   return `${stem.slice(0, maxFileNameLength - [...suffix].length).join("")}${suffix}`;
 };
 
+export type SharedFiles = { files: SlackFileRef[]; extraFileNames: string[]; extraFiles: number };
+
+const payloadBytes = (text: string, { files, extraFileNames }: SharedFiles) =>
+  Buffer.byteLength(JSON.stringify({ text, files, extraFileNames }));
+
+// Keeps the ingress frame within its budget. Names go first, from the end; a
+// nameless file is still listed by its Slack ID and the rest are counted.
+const fitFileNames = (text: string, shared: SharedFiles): SharedFiles => {
+  const extraFileNames = [...shared.extraFileNames];
+  const files = [...shared.files];
+  let { extraFiles } = shared;
+  for (let index = files.length - 1; payloadBytes(text, { files, extraFileNames, extraFiles }) > maxIngressPayload; ) {
+    if (extraFileNames.pop() !== undefined) extraFiles++;
+    else if (index >= 0) files[index] = { id: files[index--]!.id };
+    else break;
+  }
+  return { files, extraFileNames, extraFiles };
+};
+
 /** Reads Slack file references. Returns undefined for a malformed list. */
-export const readSlackFiles = (value: unknown): { files: SlackFileRef[]; extraFiles: number } | undefined => {
-  if (value === undefined) return { files: [], extraFiles: 0 };
+export const readSlackFiles = (value: unknown): SharedFiles | undefined => {
+  if (value === undefined) return { files: [], extraFileNames: [], extraFiles: 0 };
   if (!Array.isArray(value) || value.length > maxFileList) return;
   const files: SlackFileRef[] = [];
-  const extra = new Set<string>();
+  const extraFileNames: string[] = [];
+  const seen = new Set<string>();
+  let extraFiles = 0;
   for (const candidate of value) {
     const file = object(candidate);
     if (!file || typeof file.id !== "string" || !slackFileId.test(file.id)) return;
-    if (files.some(({ id }) => id === file.id)) continue;
-    if (files.length === maxSlackFileRefs) {
-      extra.add(file.id);
-      continue;
-    }
+    if (seen.has(file.id)) continue;
+    seen.add(file.id);
     const name = slackFileName(file.name) ?? slackFileName(file.title);
-    files.push(name ? { id: file.id, name } : { id: file.id });
+    if (files.length < maxSlackFileRefs) files.push(name ? { id: file.id, name } : { id: file.id });
+    else if (extraFileNames.length < maxExtraFileNames) extraFileNames.push(name ?? file.id);
+    else extraFiles++;
   }
-  return { files, extraFiles: extra.size };
+  return { files, extraFileNames, extraFiles };
 };
 
-export const validInboundBody = (text: unknown, files: SlackFileRef[]) =>
+export const validInboundBody = (text: unknown, shared: SharedFiles) =>
   typeof text === "string" &&
-  (!!text.trim() || files.length > 0) &&
+  (!!text.trim() || shared.files.length > 0) &&
   text.length <= maxInboundLength &&
-  Buffer.byteLength(JSON.stringify({ text, files })) <= maxIngressPayload;
+  payloadBytes(text, shared) <= maxIngressPayload;
 
-export const fileFields = ({ files, extraFiles }: { files: SlackFileRef[]; extraFiles: number }) => ({
+export const fileFields = ({ files, extraFileNames, extraFiles }: SharedFiles) => ({
   ...(files.length ? { files } : {}),
+  ...(extraFileNames.length ? { extraFileNames } : {}),
   ...(extraFiles ? { extraFiles } : {}),
 });
 
@@ -118,9 +142,9 @@ export const readSlackMessage = (body: unknown, installation: SlackInstallation)
   if (event.user_team != null && event.user_team !== installation.teamId) return;
   const { event_id: eventId } = payload;
   const { channel: channelId, user: senderId, ts: messageTs, type: kind } = event;
-  const shared = readSlackFiles(event.files);
-  const files = shared?.files;
-  const text = event.text ?? (files?.length ? "" : undefined);
+  const read = readSlackFiles(event.files);
+  const text = event.text ?? (read?.files.length ? "" : undefined);
+  const shared = read && typeof text === "string" ? fitFileNames(text, read) : undefined;
   const threadTs = event.thread_ts ?? messageTs;
   if (
     (kind !== "message" && kind !== "app_mention") ||
@@ -136,8 +160,7 @@ export const readSlackMessage = (body: unknown, installation: SlackInstallation)
     typeof threadTs !== "string" ||
     !slackMessageId.test(threadTs) ||
     !shared ||
-    !files ||
-    !validInboundBody(text, files)
+    !validInboundBody(text, shared)
   )
     return;
   return {

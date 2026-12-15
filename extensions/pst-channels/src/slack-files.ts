@@ -7,8 +7,9 @@ import { save, schemaValue } from "./store";
 export const maxSlackFiles = 10;
 export const maxSlackMessageFileBytes = 50 * 1024 * 1024;
 const maxFileAttempts = 5;
-const maxRetryDelayMs = 60_000;
-const maxCleanupAttempts = 5;
+// Slack can ask for a long pause. Hold the thread for at most this long per attempt.
+const maxFileWaitMs = 120_000;
+const maxCleanupDelayMs = 60 * 60 * 1000;
 
 // Mirrors the host rule: a file extension decides the type. Without one, the host
 // accepts only these MIME types, a narrower set than the extension map's values.
@@ -29,20 +30,25 @@ const skipReasons: Record<SkipReason, string> = {
   too_large: "larger than 25 MB",
   limit: limitReason,
   unavailable: "Slack did not provide the file",
+  rate_limited: "Slack limited file requests",
   failed: "the upload failed",
 };
 
-export const hasSkippedFiles = (event: Pick<Inbound, "attachments" | "extraFiles"> | undefined) =>
-  !!event?.extraFiles || !!event?.attachments?.some((file) => file.skipped);
+export const hasSkippedFiles = (event: Pick<Inbound, "attachments" | "extraFiles" | "extraFileNames"> | undefined) =>
+  !!event?.extraFiles || !!event?.extraFileNames?.length || !!event?.attachments?.some((file) => file.skipped);
 
 /** Names every shared file so the agent knows what it received and what was left out. */
-export const slackFilesPrompt = (files: InboundFile[], extraFiles = 0) => {
+export const slackFilesPrompt = (
+  files: InboundFile[],
+  { extraFileNames = [], extraFiles = 0 }: Pick<Inbound, "extraFileNames" | "extraFiles"> = {},
+) => {
   if (!files.length) return "";
   const lines = files.map(({ name, fileId, skipped }) =>
     fileId
       ? `- ${JSON.stringify(name)}: attached`
       : `- ${JSON.stringify(name)}: not attached, ${skipReasons[skipped ?? "failed"]}`,
   );
+  for (const name of extraFileNames) lines.push(`- ${JSON.stringify(name)}: not attached, ${limitReason}`);
   if (extraFiles)
     lines.push(`- ${extraFiles} more ${extraFiles === 1 ? "file" : "files"}: not attached, ${limitReason}`);
   return `\n\nFiles shared with this Slack message:\n${lines.join("\n")}`;
@@ -115,9 +121,9 @@ const recordWait = async (
   pending: Wait,
 ) => {
   const attempts = (current.fileRetry?.slackFileId === slackFileId ? current.fileRetry.attempts : 0) + 1;
-  if (attempts >= maxFileAttempts)
-    return recordOutcome(ctx, observed, current, { slackFileId, name: pending.name, skipped: "unavailable" });
-  const delay = Math.min(Math.max(pending.waitMs, 1000), maxRetryDelayMs);
+  if (attempts >= maxFileAttempts || pending.waitMs > maxFileWaitMs)
+    return recordOutcome(ctx, observed, current, { slackFileId, name: pending.name, skipped: "rate_limited" });
+  const delay = Math.max(pending.waitMs, 1000);
   await writeInbound(ctx.storage, observed, {
     ...current,
     fileRetry: { slackFileId, attempts, retryAt: Date.now() + delay },
@@ -162,7 +168,7 @@ export const prepareSlackFiles = async (
   return files.every((file) => file !== undefined) ? files : null;
 };
 
-type CleanupQueue = { schema: 1; files: { fileId: string; attempts: number }[] };
+type CleanupQueue = { schema: 1; files: { fileId: string; attempts: number; retryAt?: number }[] };
 const readCleanup = async (storage: ExtensionStorageApi) => {
   const record = await storage.records.read(storage.records.id("slack-file-cleanup"));
   return { record, files: schemaValue<CleanupQueue>(record)?.files ?? [] };
@@ -209,27 +215,40 @@ export const saveWithCleanup = async (
   return outcome !== null && outcome.state !== "refused" && outcome.state !== "needs-attention";
 };
 
+// Deletes an upload nothing recorded. Only a failed deletion needs the durable queue.
 const discardFiles = async (ctx: CommandContext, fileIds: string[]) => {
-  for (let attempt = 0; attempt < 3; attempt++) {
+  const failed: string[] = [];
+  for (const fileId of fileIds)
+    await ctx.sessions.deleteAttachment(fileId).catch((error: unknown) => {
+      if (!settled(error)) failed.push(fileId);
+    });
+  if (!failed.length) return;
+  for (let attempt = 0; attempt < 5; attempt++) {
     const { record, files } = await readCleanup(ctx.storage);
-    if (await save(ctx.storage, record, queued(files, fileIds))) break;
+    if (await save(ctx.storage, record, queued(files, failed))) return;
   }
-  await removeQueuedFiles(ctx);
+  throw new Error("An unrecorded Slack upload could not be queued for removal.");
 };
 
 // Deleted, already gone, or in use by a request: nothing is left to remove.
 const settled = (error: unknown) => error instanceof Error && /already submitted|not found/i.test(error.message);
 
-/** Deletes queued uploads. Transient failures stay queued for a bounded number of passes. */
+/** Deletes queued uploads. A failed deletion stays queued and is retried with backoff until it settles. */
 export const removeQueuedFiles = async (ctx: CommandContext) => {
   for (let attempt = 0; attempt < 3; attempt++) {
     const { record, files } = await readCleanup(ctx.storage);
-    if (!files.length) return;
+    const now = Date.now();
+    if (!files.some((file) => (file.retryAt ?? 0) <= now)) return;
     const remaining: CleanupQueue["files"] = [];
     for (const file of files) {
+      if ((file.retryAt ?? 0) > now) {
+        remaining.push(file);
+        continue;
+      }
       await ctx.sessions.deleteAttachment(file.fileId).catch((error: unknown) => {
-        if (!settled(error) && file.attempts + 1 < maxCleanupAttempts)
-          remaining.push({ ...file, attempts: file.attempts + 1 });
+        if (settled(error)) return;
+        const attempts = file.attempts + 1;
+        remaining.push({ ...file, attempts, retryAt: now + Math.min(5000 * 2 ** attempts, maxCleanupDelayMs) });
       });
     }
     if (await save(ctx.storage, record, { schema: 1, files: remaining })) return;

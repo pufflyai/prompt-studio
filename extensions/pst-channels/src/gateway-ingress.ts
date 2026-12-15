@@ -9,10 +9,12 @@ import {
 import {
   fileFields,
   type IngressDisposition,
+  maxExtraFileNames,
   maxSlackFileRefs,
   readSlackFiles,
   type SlackMessage,
   slackAppId,
+  slackFileName,
   validInboundBody,
 } from "./slack-ingress";
 
@@ -23,8 +25,9 @@ const correlationId = /^[a-f0-9-]{36}$/;
 const asMessage = (value: unknown): SlackMessage | undefined => {
   if (!value || typeof value !== "object") return;
   const message = value as Partial<SlackMessage>;
-  const shared = readSlackFiles(message.files);
-  const { extraFiles = 0 } = message;
+  const listed = readSlackFiles(message.files);
+  const { extraFiles = 0, extraFileNames = [] } = message;
+  const shared = listed && { ...listed, extraFileNames, extraFiles };
   if (
     typeof message.appId !== "string" ||
     !slackAppId.test(message.appId) ||
@@ -45,14 +48,17 @@ const asMessage = (value: unknown): SlackMessage | undefined => {
     !shared ||
     // Names were sanitized by the gateway. A different list means the frame was not produced by it.
     shared.files.length !== (message.files?.length ?? 0) ||
+    !Array.isArray(extraFileNames) ||
+    extraFileNames.length > maxExtraFileNames ||
+    !extraFileNames.every((name) => typeof name === "string" && slackFileName(name) === name) ||
     !Number.isSafeInteger(extraFiles) ||
     extraFiles < 0 ||
-    (extraFiles > 0 && shared.files.length !== maxSlackFileRefs) ||
-    !validInboundBody(message.text, shared.files)
+    (extraFiles + extraFileNames.length > 0 && shared.files.length !== maxSlackFileRefs) ||
+    !validInboundBody(message.text, shared)
   )
     return;
-  const { files: _files, extraFiles: _extra, ...fields } = message as SlackMessage;
-  return { ...fields, ...fileFields({ files: shared.files, extraFiles }) };
+  const { files: _files, extraFiles: _extra, extraFileNames: _names, ...fields } = message as SlackMessage;
+  return { ...fields, ...fileFields(shared) };
 };
 
 export const gatewayIngress = (address: GatewayAddress, write: (frame: Uint8Array) => void) => {

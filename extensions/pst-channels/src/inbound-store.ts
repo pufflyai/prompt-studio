@@ -34,7 +34,7 @@ export type InboundFile = {
   name: string;
   fileId?: string;
   sizeBytes?: number;
-  skipped?: "unsupported" | "too_large" | "limit" | "unavailable" | "failed";
+  skipped?: "unsupported" | "too_large" | "limit" | "unavailable" | "rate_limited" | "failed";
 };
 export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   botUserId?: string;

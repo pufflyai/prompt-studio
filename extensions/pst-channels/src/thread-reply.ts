@@ -22,11 +22,7 @@ export const slackRequest = async (ctx: CommandContext, event: Inbound, files: I
   const payload = await new Response(await ctx.storage.assets.read(stored.record.asset)).arrayBuffer();
   const message = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(payload);
   return {
-    text: threadPrompt(
-      event,
-      message.trim() ? message : "(No message text.)",
-      slackFilesPrompt(files, event.extraFiles),
-    ),
+    text: threadPrompt(event, message.trim() ? message : "(No message text.)", slackFilesPrompt(files, event)),
     attachments: files.flatMap(({ fileId }) => (fileId ? [{ file_id: fileId }] : [])),
   };
 };

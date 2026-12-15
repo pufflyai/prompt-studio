@@ -3,9 +3,18 @@ import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt }
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { conversationProblem } from "./conversation-problems";
 import type { DeliveryTransport, SlackFileResult } from "./delivery";
-import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
+import {
+  acceptInbound,
+  type Binding,
+  inboundId,
+  inboxIndexes,
+  readInbound,
+  writeBinding,
+  writeInbound,
+} from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
-import type { SlackMessage } from "./slack-ingress";
+import { prepareSlackFiles } from "./slack-files";
+import { readSlackMessage, type SlackMessage } from "./slack-ingress";
 import { type Connection, channelIndexes } from "./store";
 
 const MB = 1024 * 1024;
@@ -153,7 +162,7 @@ const setup = async (slackFiles: Record<string, SlackFile>) => {
       tick();
     }
   };
-  return { storage, ctx, submitted, uploads, deleted, reads, hooks, drain, drainUntil };
+  return { storage, ctx, transport, submitted, uploads, deleted, reads, hooks, drain, drainUntil };
 };
 
 test("supported files reach the new thread session once, and left-out files are named with a problem", async () => {
@@ -281,7 +290,7 @@ test("a request skipped before admission removes its uploaded files", async () =
   expect(f.deleted).toEqual(["attachment-1", "attachment-2"]);
 });
 
-test("Slack rate limits delay a file as asked, then name it unavailable so the request proceeds", async () => {
+test("Slack rate limits delay a file as asked, then name it as limited so the request proceeds", async () => {
   const f = await setup({ F001: { name: "a.pdf", size: 5 }, F002: { name: "b.pdf", size: 5 } });
   await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }, { id: "F002" }] });
   const id = inboundId(root);
@@ -305,8 +314,39 @@ test("Slack rate limits delay a file as asked, then name it unavailable so the r
   await f.drainUntil("completed", id);
   expect(f.reads.filter((read) => read === "F002")).toHaveLength(5);
   expect(f.submitted[0]?.attachments).toEqual([{ file_id: "attachment-1" }]);
-  expect(f.submitted[0]?.prompt).toContain('- "F002": not attached, Slack did not provide the file');
+  expect(f.submitted[0]?.prompt).toContain('- "F002": not attached, Slack limited file requests');
   expect((await readInbound(f.storage, id)).value?.fileRetry).toBeUndefined();
+});
+
+test.each([
+  undefined,
+  5,
+])("a long Slack delay is honored in full, and one past two minutes skips the file (download: %s)", async (maxBytes) => {
+  const f = await setup({ F001: { name: "a.pdf", size: 5 }, F002: { name: "b.pdf", size: 5 } });
+  await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }, { id: "F002" }] });
+  let limited = 0;
+  f.hooks.respond = (fileId, requested) => {
+    if (requested !== maxBytes) return;
+    if (fileId === "F001" && limited++ < 1) return { kind: "rateLimited", retryAfterMs: 90_000 };
+    if (fileId === "F002") return { kind: "rateLimited", retryAfterMs: 120_001 };
+  };
+  await f.drain();
+  await f.drain();
+  const calls = f.reads.length;
+  tick(80_000);
+  await f.drain();
+  // Not before Slack's full 90 second delay.
+  expect(f.reads).toHaveLength(calls);
+  tick(11_000);
+  await f.drain();
+  expect(f.reads.length).toBeGreaterThan(calls);
+  await f.drainUntil("completed", inboundId(root));
+  expect(f.submitted[0]?.attachments).toEqual([{ file_id: "attachment-1" }]);
+  // A delay past two minutes is not retried.
+  expect(f.reads.filter((read) => read.startsWith("F002"))).toHaveLength(maxBytes ? 2 : 1);
+  expect(f.submitted[0]?.prompt).toContain(
+    '- "b.pdf": not attached, Slack limited file requests'.replace("b.pdf", maxBytes ? "b.pdf" : "F002"),
+  );
 });
 
 test("a file name cannot make a follow-up look like a mention", async () => {
@@ -349,13 +389,36 @@ test("files past the listed references, unsupported extensionless types and late
   expect(f.deleted).toEqual(["attachment-1"]);
 });
 
-test("the request names files shared beyond the listed references", async () => {
-  const f = await setup({ F001: { name: "notes.txt", size: 5 } });
-  await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }], extraFiles: 3 });
-  await f.drainUntil("completed", inboundId(root));
-  expect(f.submitted[0]?.prompt).toContain(
-    '- "notes.txt": attached\n- 3 more files: not attached, over the limit of 10 files or 50 MB per message',
+test("every file shared past the attachment limit is named in the request", async () => {
+  const names = Array.from({ length: 52 }, (_, index) => `file-${index}.txt`);
+  const event = readSlackMessage(
+    {
+      type: "event_callback",
+      team_id: "T123",
+      api_app_id: "A123",
+      event_id: "Ev123",
+      authorizations: [{ team_id: "T123", user_id: "U999", is_bot: true }],
+      event: {
+        type: "app_mention",
+        channel: "C123",
+        user: "U123",
+        ts: root.messageTs,
+        text: "<@U999> files",
+        files: names.map((name, index) => ({ id: `F${String(index).padStart(3, "0")}`, name })),
+      },
+    },
+    { teamId: "T123", appId: "A123", botUserId: "U999" },
   );
+  if (!event) throw new Error("Expected the Slack event");
+  const f = await setup(
+    Object.fromEntries(names.map((name, index) => [`F${String(index).padStart(3, "0")}`, { name, size: 5 }])),
+  );
+  await acceptInbound(f.storage, event);
+  await f.drainUntil("completed", inboundId(root));
+  const prompt = f.submitted[0]?.prompt ?? "";
+  expect(f.submitted[0]?.attachments).toHaveLength(10);
+  for (const name of names.slice(10, 50)) expect(prompt).toContain(`- "${name}": not attached, over the limit`);
+  expect(prompt).toContain("- 2 more files: not attached, over the limit");
   expect((await readInbound(f.storage, inboundId(root))).value?.diagnostic).toBe("files_unavailable");
 });
 
@@ -388,6 +451,11 @@ test("a failed cleanup stays queued until the host removes the upload or reports
   };
   f.hooks.deleteError = new Error("Host unavailable");
   await f.drainUntil("skipped", inboundId(root));
+  // Far more failures than the old limit, with backoff of up to an hour between attempts.
+  for (let pass = 0; pass < 8; pass++) {
+    await f.drain();
+    tick(60 * 60 * 1000);
+  }
   expect(f.deleted).toEqual([]);
   f.hooks.deleteError = undefined;
   await f.drain();
@@ -406,4 +474,24 @@ test("a failed cleanup stays queued until the host removes the upload or reports
   await g.drain();
   // The host reported the upload in use, so it is never deleted.
   expect(g.deleted).toEqual([]);
+});
+
+test("an unrecorded upload that cannot be deleted or queued fails preparation instead of being forgotten", async () => {
+  const f = await setup({ F001: { name: "a.pdf", size: 5 } });
+  await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }] });
+  await f.drain();
+  const { value: event } = await readInbound(f.storage, inboundId(root));
+  if (!event) throw new Error("Expected the request");
+  f.hooks.deleteError = new Error("Host unavailable");
+  f.hooks.afterUpload = async () => {
+    // Another writer changes the request, and every later queue save is refused.
+    await writeInbound(f.storage, (await readInbound(f.storage, event.id)).record, { ...event, priorSessionId: "x" });
+    f.storage.records.commitIfCurrent = async () => null;
+    f.storage.records.commit = async () => ({ state: "refused" }) as never;
+  };
+  const target = { teamId: "T123", channelId: "C123", threadTs: root.threadTs, generation: 1 };
+  await expect(prepareSlackFiles(f.ctx, event, target, f.transport.slackFile)).rejects.toThrow(
+    "could not be queued for removal",
+  );
+  expect(f.uploads).toHaveLength(1);
 });

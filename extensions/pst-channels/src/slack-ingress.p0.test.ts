@@ -93,8 +93,21 @@ test("file-only uploads and mentions with files carry bounded Slack file referen
   const many = Array.from({ length: 30 }, (_, index) => ({ id: `F${String(index).padStart(3, "0")}` }));
   const counted = readSlackMessage({ ...upload, event: { ...upload.event, files: [...many, many[25]] } }, install);
   expect(counted?.files).toHaveLength(20);
-  // Files past the listed references are counted so the request can name them.
-  expect(counted?.extraFiles).toBe(10);
+  // Files past the listed references keep a name so the request can list them.
+  expect(counted?.extraFileNames).toEqual(many.slice(20).map(({ id }) => id));
+  expect(counted).not.toHaveProperty("extraFiles");
+  // Long names and a full message still fit the gateway frame. Names give way first.
+  const long = Array.from({ length: 60 }, (_, index) => ({
+    id: `F${String(index).padStart(3, "0")}`,
+    name: `${"文".repeat(115)}${index}.pdf`,
+  }));
+  const full = readSlackMessage(
+    { ...upload, event: { ...upload.event, text: "é".repeat(12_000), files: long } },
+    install,
+  );
+  expect(full?.files).toHaveLength(20);
+  expect((full?.extraFileNames?.length ?? 0) + (full?.extraFiles ?? 0)).toBe(40);
+  expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(60 * 1024);
   expect(readSlackMessage(input, install)).not.toHaveProperty("files");
 });
 
