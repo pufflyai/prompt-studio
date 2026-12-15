@@ -127,6 +127,12 @@ test.each([
       ),
     ).toBe(true);
     expect(attempts).toBe(1);
+    // Automatic retries can clear the observed failure while the tool is being prepared.
+    expect(
+      await until(async () =>
+        Boolean((await fixture.activity.status()).error || (await fixture.publication!.status()).needsAttention),
+      ),
+    ).toBe(true);
     expect((await fixture.download()).status).toBe(202);
     expect(await until(() => entered)).toBe(true);
     let connected = false;
