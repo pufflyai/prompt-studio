@@ -11,7 +11,6 @@ import {
   type DirectSource,
   inspectSource,
 } from "@/shared/extensions/direct-install";
-import { chooseDeviceFolder } from "@/shared/extensions/read-dropped-folder";
 import { SourceSummary } from "./install-source";
 
 interface Props {
@@ -128,12 +127,9 @@ export const InstallExtensionDialog = (props: Props) => {
     else setResult(undefined);
   };
   const retry = () => {
-    const inspectAgain = (source: DirectSource) => {
-      setError(undefined);
-      setSelected(source);
-    };
-    if (selected?.kind === "upload") chooseDeviceFolder(inspectAgain);
-    else if (selected) inspectAgain({ ...selected });
+    if (!selected) return;
+    setError(undefined);
+    setSelected({ ...selected });
   };
   const approve = async () => {
     if (!review || installing) return;
@@ -188,8 +184,8 @@ export const InstallExtensionDialog = (props: Props) => {
               <Dialog.Body>
                 {editing && (
                   <Stack gap="md">
-                    <Field.Root invalid={issue?.field === "url"}>
-                      <Field.Label>{t("repo", "Repository URL")}</Field.Label>
+                    <Field.Root required invalid={issue?.field === "url"}>
+                      <Field.Label>{t("repo", "Repository URL (required)")}</Field.Label>
                       <Input
                         value={repo}
                         disabled={searching}
@@ -203,7 +199,7 @@ export const InstallExtensionDialog = (props: Props) => {
                       <Field.ErrorText>{issue?.message}</Field.ErrorText>
                     </Field.Root>
                     <Field.Root invalid={issue?.field === "ref"}>
-                      <Field.Label>{t("ref", "Branch, tag or commit")}</Field.Label>
+                      <Field.Label>{t("ref", "Branch, tag or commit (optional)")}</Field.Label>
                       <Input
                         value={ref}
                         disabled={searching}
@@ -222,7 +218,7 @@ export const InstallExtensionDialog = (props: Props) => {
                       )}
                     </Field.Root>
                     <Field.Root invalid={issue?.field === "path"}>
-                      <Field.Label>{t("path", "Extension folder")}</Field.Label>
+                      <Field.Label>{t("path", "Extension folder (optional)")}</Field.Label>
                       <Input
                         value={path}
                         disabled={searching}

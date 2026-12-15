@@ -87,7 +87,7 @@ export const useExtensionPanelActions = (projectId: string | undefined, capacity
     );
   const handleInstall = async (extension: MarketplaceExtension<true>, approval?: string) => {
     const id = extension.extensionId ?? extension.installName;
-    const success = await feedback.run(
+    await feedback.run(
       marketplaceActionKey(extension.installName),
       {
         running: t("projectSettings.extensionsPanel.feedback.installingButton"),
@@ -116,7 +116,6 @@ export const useExtensionPanelActions = (projectId: string | undefined, capacity
         source: extensionSource(marketplaceActionKey(extension.installName), extension.displayName),
       },
     );
-    if (success && feedback.getSnapshot().filters.browse) feedback.setFilters({ search: "" });
   };
   const handleDirectInstall = async (review: DirectReview) => {
     const { id, installName } = review.target;

@@ -199,7 +199,7 @@ const meta: CanvasMeta<typeof ExtensionsPanelView> = {
   description:
     "Search all tools by name. Author and scope remain row details. Open a tool and use its breadcrumb to return to Extensions.",
   fullscreen: true,
-  args: { onUpgrade: noop, onDropFolder: noop },
+  args: { onUpgrade: noop, onDropFolder: noop, installMenu: { onFolder: noop, onGitHub: noop } },
 };
 export default meta;
 type Story = CanvasFrame<typeof ExtensionsPanelView>;
@@ -436,7 +436,6 @@ export const LinkedSharedFolder: Story = {
     marketplace,
     diagnostics: [],
     automations,
-    onChooseFolder: noop,
   },
 };
 export const LinkingSharedFolder: Story = {
@@ -446,7 +445,6 @@ export const LinkingSharedFolder: Story = {
     marketplace,
     diagnostics: [],
     automations,
-    onChooseFolder: noop,
     actionStates: { $folder: { status: "running", label: "Linking team-tool…" } },
   },
 };

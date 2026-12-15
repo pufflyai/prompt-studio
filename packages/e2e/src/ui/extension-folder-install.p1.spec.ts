@@ -85,19 +85,10 @@ test("requires a fresh review before retrying a corrected folder upload", async 
     expect(accepted.status(), await accepted.text()).toBe(201);
     await expect(page.getByTestId("extension-entry").filter({ hasText: manifest.displayName })).toBeVisible();
     await expect(retry).toHaveCount(0);
-    await page.getByRole("button", { name: "Install extension", exact: true }).click();
-    const [chooser] = await Promise.all([
-      page.waitForEvent("filechooser"),
-      page.getByRole("menuitem", { name: /this device/ }).click(),
-    ]);
-    writeFileSync(packagePath, "{");
-    await chooser.setFiles(folder);
-    await expect(retry).toBeVisible();
-    writeFileSync(packagePath, JSON.stringify({ ...manifest, version: "1.0.2" }));
-    const [reselect] = await Promise.all([page.waitForEvent("filechooser", { timeout: 5000 }), retry.click()]);
-    await reselect.setFiles(folder);
-    await expect(dialog).toContainText("test.folder-install-retry");
-    await expect(dialog).toContainText("1.0.2");
+    await dropZone.getByRole("button", { name: "Install extension", exact: true }).click();
+    await page.getByRole("menuitem", { name: /Install from folder/ }).click();
+    await expect(dialog.getByText("Choose an extension folder")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Link folder" })).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     expect(uploads).toBe(2);
   } finally {
@@ -161,21 +152,23 @@ test("keyboard review pins a selected GitHub path and never replaces on cancella
       json: { error: "Inspect again", code: writes.length === 1 ? "extension_target_changed" : "github_changed" },
     });
   });
-  const trigger = page.getByRole("button", { name: "Install extension", exact: true });
+  const trigger = page
+    .getByTestId("extension-folder-drop-zone")
+    .getByRole("button", { name: "Install extension", exact: true });
   await trigger.press("Enter");
-  await expect(page.getByRole("menuitem", { name: "Browse PSX" })).toBeVisible();
-  await page.keyboard.press("Home");
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("extensions-search")).toBeVisible();
-  await page.getByRole("button", { name: "All extensions" }).click();
-  await trigger.press("Enter");
-  await expect(page.getByRole("menuitem", { name: /Install from GitHub/ })).toBeVisible();
+  await expect(page.getByRole("menuitem")).toHaveText(["Install from folder…", "Install from GitHub…"]);
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("textbox", { name: "Repository URL" })).toBeVisible();
-  await dialog.getByRole("textbox", { name: "Repository URL" }).fill(url);
-  const revision = dialog.getByRole("textbox", { name: "Branch, tag or commit" });
+  const repository = dialog.getByRole("textbox", { name: "Repository URL (required)", exact: true });
+  const revision = dialog.getByRole("textbox", { name: "Branch, tag or commit (optional)", exact: true });
+  const folder = dialog.getByRole("textbox", { name: "Extension folder (optional)", exact: true });
+  await expect(repository).toHaveJSProperty("required", true);
+  await expect(revision).toHaveJSProperty("required", false);
+  await expect(folder).toHaveJSProperty("required", false);
+  await dialog.getByRole("button", { name: "Find extensions" }).click();
+  await expect(repository).toHaveAttribute("aria-invalid", "true");
+  await repository.fill(url);
   await revision.fill("missing");
   await dialog.getByRole("button", { name: "Find extensions" }).press("Enter");
   await expect(revision).toHaveAttribute("aria-invalid", "true");

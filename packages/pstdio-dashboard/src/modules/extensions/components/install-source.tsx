@@ -1,65 +1,8 @@
-import { Button, HStack, Menu, Portal, Stack, Text } from "@chakra-ui/react";
+import { HStack, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
-import { Blocks, ChevronDown, FolderOpen, Github, Plus } from "lucide-react";
-import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { getDesktopFileBridge } from "@/lib/desktop-files-bridge";
 import type { DirectReview } from "@/shared/extensions/direct-install";
 import { ExtensionScopeBadge } from "./extension-labels";
-
-interface MenuProps {
-  trigger: RefObject<HTMLButtonElement | null>;
-  select: (value: string) => void;
-  browsing: boolean;
-}
-
-export const InstallMenu = (props: MenuProps) => {
-  const { trigger, select, browsing } = props;
-  const browser = !getDesktopFileBridge();
-  const { t } = useTranslation("projects", { keyPrefix: "projectSettings.extensionsPanel" });
-  return (
-    <HStack flexWrap="wrap" gap="sm" p="sm">
-      {browsing && (
-        <Button size="xs" variant="outline" onClick={() => select("all")}>
-          {t("all", "All extensions")}
-        </Button>
-      )}
-      <Menu.Root onSelect={({ value }) => select(value)}>
-        <Menu.Trigger asChild>
-          <Button size="xs" ref={trigger}>
-            <Plus />
-            {t("install.title", "Install extension")}
-            <ChevronDown />
-          </Button>
-        </Menu.Trigger>
-        <Portal>
-          <Menu.Positioner>
-            <Menu.Content>
-              <Menu.Item value="psx">
-                <Blocks />
-                {t("install.psx", "Browse PSX")}
-              </Menu.Item>
-              <Menu.Item value="folder">
-                <FolderOpen />
-                {browser ? t("install.host", "Choose folder on host") : t("dropZone.choose")}…
-              </Menu.Item>
-              {browser && (
-                <Menu.Item value="device">
-                  <FolderOpen />
-                  {t("install.device", "Choose folder on this device")}…
-                </Menu.Item>
-              )}
-              <Menu.Item value="repo">
-                <Github />
-                {t("install.github", "Install from GitHub")}…
-              </Menu.Item>
-            </Menu.Content>
-          </Menu.Positioner>
-        </Portal>
-      </Menu.Root>
-    </HStack>
-  );
-};
 
 interface SourceSummaryProps {
   review: { target: DirectReview["target"]; source: DirectReview["source"] | { kind: "catalog" } };

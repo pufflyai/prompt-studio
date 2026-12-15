@@ -20,7 +20,7 @@ import {
   isIndividualExtension,
   matchesExtensionSearch,
 } from "./extension-filters";
-import { ExtensionFolderDropZone } from "./extension-folder-drop-zone";
+import { ExtensionFolderDropZone, type ExtensionFolderDropZoneProps } from "./extension-folder-drop-zone";
 import { unavailableExtensionHarnesses } from "./extension-harness-availability";
 import { ExtensionListRow } from "./extension-list-row";
 import { ExtensionUpgradeProgress } from "./extension-upgrade-progress";
@@ -62,7 +62,7 @@ export interface ExtensionsPanelViewProps {
   onOpenMarketplace?: (extension: MarketplaceExtension<true>) => void;
   onUpgradeAll?: (extensions: ProjectExtensionInstance[]) => void;
   onDropFolder?: (directory: FileSystemDirectoryEntry) => void;
-  onChooseFolder?: () => void;
+  installMenu?: ExtensionFolderDropZoneProps["installMenu"];
 }
 
 const compareDisplayName = (a: { displayName: string }, b: { displayName: string }) =>
@@ -114,7 +114,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
   const [localFilters, setLocalFilters] = useState(defaultExtensionFilters);
   const filters = props.filters ?? localFilters;
   const onFiltersChange = props.onFiltersChange ?? setLocalFilters;
-  const clearSearch = () => onFiltersChange({ ...filters, search: "" });
+  const clearSearch = () => onFiltersChange(defaultExtensionFilters);
   const matches = (extension: ProjectExtensionInstance | MarketplaceExtension<true>) =>
     matchesExtensionSearch(extension, filters.search);
 
@@ -136,9 +136,6 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
     typeof marketplaceError === "string"
       ? marketplaceError
       : t("projectSettings.extensionsPanel.marketplace.loadError", "Couldn't load PSX extensions.");
-  const emptyTitle = filters.browse
-    ? t("projectSettings.extensionsPanel.marketplace.allInstalled")
-    : t("projectSettings.extensionsPanel.empty");
   const folderAction = actionStates.$folder;
 
   return (
@@ -174,7 +171,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
           <ExtensionFolderDropZone
             addingLabel={folderAction?.status === "running" ? folderAction.label : undefined}
             onDropFolder={(folder) => onDropFolder?.(folder)}
-            onChooseFolder={props.onChooseFolder}
+            installMenu={props.installMenu}
             error={folderAction}
             onDismissError={() => onDismissAction?.("$folder", folderAction)}
             onRetryError={() => onRetryAction?.("$folder")}
@@ -183,7 +180,11 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
         {marketplaceReady && visible.length === 0 && visibleMarketplace.length === 0 && (
           <EmptyState
             data-testid="extensions-empty"
-            title={filters.search ? t("projectSettings.extensionsPanel.noMatches") : emptyTitle}
+            title={
+              filters.search
+                ? t("projectSettings.extensionsPanel.noMatches")
+                : t("projectSettings.extensionsPanel.empty")
+            }
           >
             {filters.search && (
               <Button variant="outline" size="xs" onClick={clearSearch}>

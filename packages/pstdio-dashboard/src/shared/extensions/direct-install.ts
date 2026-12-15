@@ -6,7 +6,7 @@ import { readDroppedFolder } from "./read-dropped-folder";
 export type Candidate = GitHubInspection["candidates"][number];
 type HostFolder = { kind: "host-folder"; path: string; link: boolean };
 type GitHub = { kind: "github"; url: string; commit: string; candidate: Candidate };
-export type DirectSource = DirectReview["source"] | { kind: "drop"; directory: FileSystemDirectoryEntry };
+export type DirectSource = HostFolder | GitHub | { kind: "drop"; directory: FileSystemDirectoryEntry };
 export interface DirectReview {
   target: InstallTarget;
   source: HostFolder | GitHub | { kind: "upload"; name: string; files: File[] };
@@ -41,7 +41,7 @@ export const inspectSource = async (projectId: string, source: DirectSource, sig
   }
 
   // Keep the reviewed file references for approval. Retry must collect a fresh set after edits.
-  const folder = source.kind === "drop" ? await readDroppedFolder(source.directory) : source;
+  const folder = await readDroppedFolder(source.directory);
   const file = folder.files.find((entry) => entry.name === "package.json");
   if (!file || file.size > 4 * 1024 * 1024)
     throw new Error("Choose an extension folder with a package.json up to 4 MB.");

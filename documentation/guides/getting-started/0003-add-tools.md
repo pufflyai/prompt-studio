@@ -17,7 +17,7 @@ New projects start with Home, Sessions, Onboarding, and Prompt Studio Skills. On
 ## Install from the dashboard
 
 1. Open **Extensions** in the nav panel footer or press Alt+Shift+O (Option+Shift+O on macOS).
-2. Choose **Install extension → Browse PSX** and find the tool.
+2. Find the tool under **Available**.
 3. Choose **Install**.
 
 The extension is installed and turned on for this project. Its tools appear in the sidebar, in menus, or in the command palette.

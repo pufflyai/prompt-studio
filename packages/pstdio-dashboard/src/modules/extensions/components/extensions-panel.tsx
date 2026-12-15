@@ -278,12 +278,12 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
       {replacementDialog}
       <ExtensionsPanelView
         projectId={projectId}
-        header={installer.header}
+        header={null}
         filters={filters}
         onFiltersChange={setFilters}
         rowRef={registerFocusTarget}
         searchRef={(node) => registerFocusTarget("search", node)}
-        extensions={filters.browse ? [] : extensions}
+        extensions={extensions}
         marketplace={marketplace}
         marketplaceReady={extensionsQuery.marketplaceReady}
         marketplaceError={extensionsQuery.marketplaceError}
@@ -309,6 +309,7 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
         onOpenMarketplace={(extension) => openDetail(`marketplace:${extension.installName}`, extension.displayName)}
         onUpgradeAll={(upgradable) => void actions.handleUpgradeAll(upgradable)}
         onDropFolder={installer.drop}
+        installMenu={installer.menu}
       />
       {installer.dialogs}
     </>

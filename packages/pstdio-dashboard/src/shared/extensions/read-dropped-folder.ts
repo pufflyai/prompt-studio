@@ -36,21 +36,3 @@ export const readDroppedFolder = async (directory: FileSystemDirectoryEntry) => 
   name: directory.name,
   files: await collectFiles(directory, ""),
 });
-
-export const chooseDeviceFolder = (select: (folder: { kind: "upload"; name: string; files: File[] }) => void) => {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.webkitdirectory = true;
-  input.onchange = () => {
-    const entries = Array.from(input.files ?? []);
-    const name = entries[0]?.webkitRelativePath.split("/")[0];
-    if (!name) return;
-    const files = entries.flatMap((file) => {
-      const relative = file.webkitRelativePath.slice(name.length + 1);
-      if (relative.split("/").some((part) => skippedDirectories.has(part))) return [];
-      return [new File([file], relative, { type: file.type })];
-    });
-    select({ kind: "upload", name, files });
-  };
-  input.click();
-};
