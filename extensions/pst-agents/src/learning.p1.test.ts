@@ -165,7 +165,7 @@ async function fixture() {
       workspaces: {
         get: async () => projectWorkspace,
         getDefault: async () => projectWorkspace,
-        getCapacity: async () => ({ deviceId: "device", deviceName: "Fixture", activeCount: 0, limit: null }),
+        getDevice: async () => ({ deviceId: "device", deviceName: "Fixture" }),
       },
       sessions: {
         submissions: submissionsApi,

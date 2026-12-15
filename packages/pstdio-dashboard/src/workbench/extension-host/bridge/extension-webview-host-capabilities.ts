@@ -11,46 +11,11 @@ import { z } from "zod";
 import { createAccountCapability, createAccountReadCapability } from "./account-capability";
 import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adapters";
 import { createPerformanceReadCapability } from "./performance-capability";
-import { createTerminalSessionCapability } from "./terminal-session-capability";
 import { parseWebviewCapabilityParams, WebviewHostCapabilityError } from "./webview-capability-params";
 import { createWebviewCommandStreamHandler, withFrameSignal } from "./webview-command-streams";
 
 const commandResponse = z.object({ outcome: validatedCommandOutcomeSchema }).passthrough();
 const streamHandlers = new WeakMap<HostEventPublisher, ReturnType<typeof createWebviewCommandStreamHandler>>();
-const terminalHandlers = new WeakMap<
-  HostEventPublisher,
-  {
-    terminal: NonNullable<ExtensionWebviewHostAdapters["terminal"]>;
-    ownerId?: string;
-    capability: ReturnType<typeof createTerminalSessionCapability>;
-  }
->();
-export const captureWebviewTerminalOwnerStop = (events: HostEventPublisher) =>
-  terminalHandlers.get(events)?.capability.captureStop();
-
-export const disposeWebviewTerminalOwner = (hostEvents: HostEventPublisher) => {
-  const entry = terminalHandlers.get(hostEvents);
-  terminalHandlers.delete(hostEvents);
-  return entry?.capability.dispose();
-};
-const terminalHandler = (
-  terminal: ExtensionWebviewHostAdapters["terminal"],
-  hostEvents: HostEventPublisher,
-  ownerId?: string,
-) => {
-  let entry = terminalHandlers.get(hostEvents);
-  if (!terminal) {
-    void entry?.capability.dispose()?.catch((error) => console.error("Terminal owner cleanup failed", error));
-    terminalHandlers.delete(hostEvents);
-    return;
-  }
-  if (entry?.terminal !== terminal || entry.ownerId !== ownerId) {
-    void entry?.capability.dispose()?.catch((error) => console.error("Terminal owner cleanup failed", error));
-    entry = { terminal, ownerId, capability: createTerminalSessionCapability({ terminal, hostEvents }) };
-    terminalHandlers.set(hostEvents, entry);
-  }
-  return entry.capability;
-};
 const streamHandler = (events: HostEventPublisher) => {
   let handler = streamHandlers.get(events);
   if (!handler) {
@@ -106,10 +71,7 @@ const editingSession = (adapters: ExtensionWebviewHostAdapters) => {
     });
 };
 
-export const createExtensionWebviewHostCapabilities = (
-  adapters: ExtensionWebviewHostAdapters,
-  terminalOwnerId?: string,
-) => {
+export const createExtensionWebviewHostCapabilities = (adapters: ExtensionWebviewHostAdapters) => {
   const {
     hostEvents,
     navigation,
@@ -121,9 +83,7 @@ export const createExtensionWebviewHostCapabilities = (
     preferences,
     files,
     artifacts,
-    terminal,
   } = adapters;
-  const terminalCapability = hostEvents ? terminalHandler(terminal, hostEvents, terminalOwnerId) : undefined;
   const readHarnesses = adapters.harnesses?.read.bind(adapters.harnesses);
   const account = createAccountCapability(adapters.account);
   return {
@@ -166,18 +126,6 @@ export const createExtensionWebviewHostCapabilities = (
             () => undefined,
           )),
     ),
-    "notification.action": capability(
-      "notification.action",
-      notifications?.create && ((request) => notifications.create!(request)),
-    ),
-    "notification.resolve": capability(
-      "notification.resolve",
-      notifications?.resolve && ((request) => notifications.resolve!({ ...request, status: request.status ?? "done" })),
-    ),
-    "notification.dismiss": capability(
-      "notification.dismiss",
-      notifications?.resolve && ((request) => notifications.resolve!({ ...request, status: "dismissed" })),
-    ),
     "preferences.get": capability(
       "preferences.get",
       preferences &&
@@ -217,10 +165,6 @@ export const createExtensionWebviewHostCapabilities = (
     "extension.settings.delete": capability(
       "extension.settings.delete",
       settings && ((request) => settings.delete(request.key)),
-    ),
-    "terminal.session": capability(
-      "terminal.session",
-      terminalCapability && ((request) => terminalCapability(request)),
     ),
     "files.upload": capability("files.upload", files && ((request) => files.upload(request))),
     "files.download": capability("files.download", files?.download?.bind(files)),

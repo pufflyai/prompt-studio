@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { shouldEnsureApiForCommand as shouldEnsureApi } from "./cli-api-startup";
 
-const groups = new Set(["agents", "auth", "auth tokens", "extensions", "projects"]);
+const groups = new Set(["agents", "auth", "extensions", "projects"]);
 const shouldEnsureApiForCommand = (argv: { _: unknown[] }) => shouldEnsureApi(argv, groups);
 
 describe("shouldEnsureApiForCommand", () => {
@@ -32,14 +32,14 @@ describe("shouldEnsureApiForCommand", () => {
 
   test("prints command group help without starting an API", () => {
     expect(shouldEnsureApiForCommand({ _: ["agents"] })).toBe(false);
-    expect(shouldEnsureApiForCommand({ _: ["auth", "tokens"] })).toBe(false);
+    expect(shouldEnsureApiForCommand({ _: ["projects"] })).toBe(false);
     expect(shouldEnsureApiForCommand({ _: ["extensions"] })).toBe(false);
   });
 
   test("keeps API startup for regular API-backed commands", () => {
     expect(shouldEnsureApiForCommand({ _: ["projects", "list"] })).toBe(true);
     expect(shouldEnsureApiForCommand({ _: ["extensions", "update"] })).toBe(true);
-    expect(shouldEnsureApiForCommand({ _: ["auth", "tokens", "list"] })).toBe(true);
+    expect(shouldEnsureApiForCommand({ _: ["projects", "list"] })).toBe(true);
     expect(shouldEnsureApiForCommand({ _: ["inbox"] })).toBe(true);
   });
 });

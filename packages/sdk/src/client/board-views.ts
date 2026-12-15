@@ -20,19 +20,15 @@ export const createBoardViewsClient = (request: RequestFn) => ({
   get: (projectId: string, id: string) => request<BoardView>(viewPath(projectId, id)),
   queryBoards: (projectId: string, input?: PageQuery) =>
     request<Page<BoardSummary>>(`${projectPath(projectId)}/boards/query${pageQuery(input)}`),
-  /** @deprecated Use queryBoards for bounded pages. */
-  boards: (projectId: string) => request<BoardSummary[]>(`${projectPath(projectId)}/boards`),
-  query: (projectId: string, boardId: string, input?: PageQuery) =>
-    request<Page<BoardView>>(`${boardPath(projectId, boardId)}/query${pageQuery(input)}`),
-  /** @deprecated Use query for bounded pages. Default metadata stays available from list through 0.44. */
-  list: (projectId: string, boardId: string, options?: { signal?: AbortSignal }) =>
-    request<BoardViews>(boardPath(projectId, boardId), options),
+  query: (projectId: string, boardId: string, input?: PageQuery, options?: { signal?: AbortSignal }) =>
+    request<Page<BoardView> & { defaultViewId?: string }>(
+      `${boardPath(projectId, boardId)}/query${pageQuery(input)}`,
+      options,
+    ),
   queryOrphaned: (projectId: string, input?: PageQuery) =>
-    request<Page<BoardView>>(
+    request<Page<BoardView> & { defaultViewId?: string }>(
       `${projectPath(projectId)}/board-views/query?orphaned=true${pageQuery(input).replace("?", "&")}`,
     ),
-  /** @deprecated Use queryOrphaned for bounded pages. */
-  orphaned: (projectId: string) => request<BoardView[]>(`${projectPath(projectId)}/board-views?orphaned=true`),
   create: (projectId: string, boardId: string, input: BoardViewCreate) =>
     request<BoardView>(boardPath(projectId, boardId), { method: "POST", body: input }),
   update: (projectId: string, id: string, input: BoardViewUpdate) =>

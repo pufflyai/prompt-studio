@@ -82,7 +82,7 @@ test("the global workspace action uses declared cloud parameters without a repos
     await dialog.getByRole("textbox", { name: "Environment image" }).fill("documents");
     await dialog.getByRole("button", { name: "Create workspace", exact: true }).click();
     await expect(page).toHaveURL(/extensions\/pstdio.workspaces\/overview/);
-    const workspaces = await (await request.get(`${uiOrigin}/v1/workspaces?project_id=${projectId}`)).json();
+    const workspaces = (await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspaces`)).json()).items;
     expect(workspaces).toContainEqual(
       expect.objectContaining({
         root_path: null,
@@ -136,7 +136,7 @@ harnessTest(
       await dialog.getByRole("menuitem", { name: "feature/base", exact: true }).click();
       await dialog.getByRole("button", { name: "Create workspace", exact: true }).click();
       await expect(page).toHaveURL(/extensions\/pstdio.workspaces\/workspace\?resource=/);
-      const workspaces = await (await request.get(`${uiOrigin}/v1/workspaces?project_id=${projectId}`)).json();
+      const workspaces = (await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspaces`)).json()).items;
       const workspace = workspaces.find((item: { is_default: boolean }) => !item.is_default);
       expect(workspace).toMatchObject({
         provider_id: "pstdio.worktree",

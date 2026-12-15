@@ -31,9 +31,9 @@ export const createResourceLinksService = (
     retirementSignal: authority,
     async list(input) {
       authority.throwIfAborted();
-      const result = await api.listAnchors(projectId, input);
+      const result = await api.queryAnchors(projectId, input);
       authority.throwIfAborted();
-      return result;
+      return { ...result, nextCursor: result.nextCursor ?? undefined };
     },
     search: (query, signal) =>
       searchLinkResources(ctx, projectId, query, signal ? AbortSignal.any([authority, signal]) : authority),

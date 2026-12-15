@@ -13,5 +13,14 @@ type ListOptions = {
 };
 
 export const listSessions = async (baseUrl: string, projectId: string, options?: ListOptions) => {
-  return createClient({ baseUrl }).sessions.list(projectId, options);
+  const { status, archived, anchorType, anchorId, ...filters } = options ?? {};
+  const rows = [];
+  for await (const row of createClient({ baseUrl }).sessions.iterate(projectId, {
+    ...filters,
+    status: status?.split(",") as import("@pstdio/sdk/resources").SessionStatus[] | undefined,
+    includeArchived: archived,
+    anchor: anchorType && anchorId ? { type: anchorType, id: anchorId } : undefined,
+  }))
+    rows.push(row);
+  return rows;
 };

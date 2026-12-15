@@ -4,7 +4,6 @@ import {
   relatedResourcePageSchema,
   relatedResourceQuerySchema,
   removeResourceAnchorsSchema,
-  resourceAnchorPageSchema,
   resourceAnchorQueryPageSchema,
   resourceAnchorQuerySchema,
 } from "pstdio-api-contracts";
@@ -35,21 +34,10 @@ const remove = createRoute({
     ...responses,
   },
 });
-const query = createRoute({
-  deprecated: true,
+const queryPage = createRoute({
   method: "post",
-  path: "/projects/{projectId}/resource-anchors/query",
   tags: ["Resources"],
   request: { params, body: { content: { "application/json": { schema: resourceAnchorQuerySchema } } } },
-  responses: {
-    200: { description: "Resource anchors", content: { "application/json": { schema: resourceAnchorPageSchema } } },
-    ...responses,
-  },
-});
-
-const queryPage = createRoute({
-  ...query,
-  deprecated: false,
   path: "/projects/{projectId}/resource-anchors/query-page",
   responses: {
     200: {
@@ -104,14 +92,6 @@ export const createResourceAnchorRoutes = (deps: ExtensionsRouteDeps) => {
   routes.openapi(queryPage, async (c) => {
     try {
       const result = await createResourceLinksApi(deps, c.req.valid("param")).queryAnchors(c.req.valid("json"));
-      return c.json(result, 200);
-    } catch (err) {
-      return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
-    }
-  });
-  routes.openapi(query, async (c) => {
-    try {
-      const result = await createResourceLinksApi(deps, c.req.valid("param")).listAnchors(c.req.valid("json"));
       return c.json(result, 200);
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);

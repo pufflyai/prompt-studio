@@ -6,7 +6,7 @@ Run `pst --help`, `pst <group> --help`, or `pst <group> <command> --help` to see
 
 ## Help and errors
 
-- A command group without a subcommand, such as `pst agents` or `pst auth tokens`, prints the group's help to standard output and exits with code 0. It does not start or need the runtime.
+- A command group without a subcommand, such as `pst agents`, prints the group's help to standard output and exits with code 0. It does not start or need the runtime.
 - An unknown subcommand, such as `pst agents bogus`, prints `Unknown argument: bogus` and the group's help to standard error, then exits with code 1. An unknown top-level command does the same with the root help.
 - Output is complete for every reader: a terminal, a file (`> out.json`), or a pipe (`| tee out.json`). `pst` waits for the reader before it exits, also when it exits with code 1.
 
@@ -47,11 +47,7 @@ The extension author must declare CLI access and connect the UI action to the co
 | `pst sessions` | Run and inspect agent sessions. |
 | `pst workspaces` | Create, merge, and remove provider-backed workspaces. |
 | `pst extensions` | Install, update, develop, and check extensions. `add` and `dev` accept a folder path such as `.`, `..`, `./tool`, `~/tool`, or an absolute path; any other value is a catalog name. Both need a linked project. From a folder outside one, the error names the absolute command to run from your project folder. See [Scoped checks and versions](../extensions/0002-manifest-and-installation.md#scoped-checks-and-versions) for `check`. `permissions show`, `grant` and `revoke` manage the host environment names an extension may pass to its children; see [Host environment names](../extensions/0002-manifest-and-installation.md#host-environment-names). |
-| `pst notifications` | Create and manage project notifications. |
-| `pst inbox` | List pending project notifications. |
 | `pst views` | Manage shared board views. |
-| `pst auth tokens` | Issue, list, and revoke scoped machine tokens. |
-| `pst automation` | Create and inspect durable automation runs. |
 | `pst connections check` | Run an extension's declared connection health check. |
 
 The context includes the project and mode, the Main page, visible panels, focus, and any supported row or Markdown range selection. Follow the returned references with the owning tool. For example, run `pst pstdio.planner get-ticket --id PS-12` for a selected Planner ticket. The command returns a structured unavailable result for headless requests or a disconnected workbench.
@@ -63,9 +59,7 @@ The context includes the project and mode, the Main page, visible panels, focus,
 - [Agents](0002-agents.md)
 - [Sessions](0006-sessions.md)
 - [Workspaces](0005-workspaces.md)
-- [Notifications](0008-notifications.md)
 - [Board views](0009-board-views.md)
-- [Remote automation](0007-automation.md)
 
 Extension commands are documented with their extensions:
 

@@ -21,7 +21,7 @@ import {
 } from "../extensions/project-runtime-execution";
 import type { WorkspacesRouteDeps } from "./deps";
 import { createWorkspaceProviderDirectory } from "./workspace-provider-directory";
-import { legacyGitProviderId, runtimeProviderId, worktreeProviderId } from "./workspace-provider-identity";
+import { runtimeProviderId } from "./workspace-provider-identity";
 import { createWorkspaceProviderProcess } from "./workspace-provider-process";
 
 export interface WorkspaceProviderHandle {
@@ -67,10 +67,7 @@ export const providerLogger = {
 };
 
 export const findWorkspaceProviderRecord = (runtime: Pick<ExtensionRuntime, "workspaceTypes">, providerId: string) =>
-  runtime.workspaceTypes.find((candidate) => candidate.id === runtimeProviderId(providerId)) ??
-  ([worktreeProviderId, legacyGitProviderId].includes(providerId)
-    ? runtime.workspaceTypes.find((candidate) => candidate.id === legacyGitProviderId)
-    : undefined);
+  runtime.workspaceTypes.find((candidate) => candidate.id === runtimeProviderId(providerId));
 
 export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
   async find(deps, input) {

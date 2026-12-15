@@ -72,7 +72,7 @@ test("Session menus share resource actions and switch through the full history",
   await search.fill("history 00");
   await expect(options).toHaveText(["History 00"]);
   await expect(picker.getByRole("img", { name: "Session status: pending" })).toBeVisible();
-  const sessions = await (await request.get(`/v1/sessions?project_id=${project.id}`)).json();
+  const sessions = (await (await request.get(`/v1/projects/${project.id}/sessions`)).json()).items;
   const history = sessions.find((session: { title: string }) => session.title === "History 00");
   try {
     expect(

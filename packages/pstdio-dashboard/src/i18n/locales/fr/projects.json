@@ -243,24 +243,6 @@
         "source": "Cette source est requise par un projet d’équipe. Son propriétaire gère les mises à jour et la suppression.",
         "unavailable": "Connectez-vous au Cloud pour vérifier les actions disponibles."
       }
-    },
-    "machineTokens": {
-      "title": "Jetons machine",
-      "description": "Émettez des identifiants temporaires pour des commandes d’automatisation précises de ce projet.",
-      "issuedTitle": "Copiez ce jeton maintenant",
-      "issuedDescription": "Le jeton brut n’est affiché qu’une fois et ne pourra pas être récupéré.",
-      "copy": "Copier",
-      "issueTitle": "Émettre un jeton",
-      "name": "Responsable et objectif",
-      "scopes": "Identifiants de commande autorisés",
-      "scopesHint": "Saisissez un identifiant de commande activée pour l’automatisation par ligne.",
-      "expiry": "Expire dans (jours)",
-      "issue": "Émettre le jeton",
-      "issueFailed": "Échec de l’émission du jeton machine",
-      "activeTitle": "Jetons actifs",
-      "empty": "Aucun jeton machine actif.",
-      "expires": "Expire le {{date}}",
-      "revoke": "Révoquer"
     }
   },
   "list": {

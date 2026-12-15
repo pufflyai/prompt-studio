@@ -27,7 +27,6 @@ import { createAutomationApi } from "./automation";
 import { createDiagnosticsApi } from "./diagnostics";
 import { createExtensionFilesApi } from "./extension-files";
 import { createFilesApi } from "./files";
-import { createNotifyApi } from "./notifications";
 import { createExtensionPackageFilesApi } from "./package-files";
 import { restrictResourceLinkMutations } from "./resource-link-mutation";
 import { createResourcesApi } from "./resources";
@@ -230,7 +229,7 @@ export const createCommandEnvironment = (
     views: createViewsApi(deps, input),
     activity: createActivityApi(deps, { projectId: input.projectId, enabledSource }),
     activityForInvocation: (source) => createActivityApi(deps, { projectId: input.projectId, enabledSource, source }),
-    notify: createNotifyApi(deps, { projectId: input.projectId, enabledSource }),
+    notify: { toast: async () => {} },
     automation: createAutomationApi(() => deps.automationService, {
       projectId: input.projectId,
       extensionId: input.extensionId,

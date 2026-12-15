@@ -349,7 +349,6 @@ Without `--json`, success prints the command's returned value as JSON. With `--j
 
 Return IDs and relevant state from mutating commands, and expose read or list commands when callers need to check the result. An agent can then discover an operation, run it, inspect its response, and continue without scraping the dashboard.
 
-`cli: true` is local CLI exposure. `automation: true` is separate: it lets that exact command be granted to a scoped machine token for remote automation. Neither flag grants unrestricted access to every command. See [Remote automation](../cli/0007-automation.md).
 
 ## Named connections
 

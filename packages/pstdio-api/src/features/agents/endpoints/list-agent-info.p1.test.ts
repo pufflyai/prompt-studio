@@ -36,10 +36,10 @@ afterAll(async () => {
 });
 
 test("lists each harness's capabilities and whether it offers models", async () => {
-  const response = await handle.app.request("/v1/agents/info");
+  const response = await handle.app.request("/v1/agents/query");
 
   expect(response.status).toBe(200);
-  const agents = agentInfoSchema.array().parse(await response.json());
+  const agents = agentInfoSchema.array().parse((await response.json()).items);
   expect(agents).toEqual([
     expect.objectContaining({
       id: testHarnessId("local"),

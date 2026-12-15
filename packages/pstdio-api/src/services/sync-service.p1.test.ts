@@ -6,7 +6,6 @@ import {
   createDb,
   createExtensionInstancesDBService,
   createInstalledExtensionSourcesDBService,
-  createNotificationsDBService,
   createProjectsDBService,
   createSessionsDBService,
   createWorkspaceSessionsDBService,
@@ -29,17 +28,9 @@ describe("createSyncService", () => {
       await setup();
       const syncService = createSyncService({ db });
       const project = await createProjectsDBService(db).create({ name: "cascade-test" });
-      const notification = await createNotificationsDBService(db).create({
-        project_id: project.id,
-        source: "core",
-        origin: "system",
-        title: "Needs review",
-        kind: "needs_review",
-      });
 
       const deletes = await syncService.cascadeDeletes("projects", project.id);
 
-      expect(deletes).toContainEqual({ table: "notifications", id: notification.id });
       expect(deletes.at(-1)).toEqual({ table: "projects", id: project.id });
     });
 

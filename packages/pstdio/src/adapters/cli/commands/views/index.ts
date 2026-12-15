@@ -1,4 +1,4 @@
-import { createClient } from "@pstdio/sdk/client";
+import { collectPages, createClient } from "@pstdio/sdk/client";
 import type { Argv } from "yargs";
 import { resolveApiUrl } from "@/features/api-url";
 import { findProjectRoot, readConfig } from "@/features/config/config";
@@ -56,7 +56,7 @@ export const { command, describe, subcommands, builder, handler } = defineComman
     command: "boards",
     describe: "List boards and data tables with their fields and filter conditions",
     builder: base,
-    handler: run((api, p) => api.boards(p)),
+    handler: run((api, p) => collectPages((page) => api.queryBoards(p, page))),
   },
   {
     command: "list",
@@ -64,7 +64,9 @@ export const { command, describe, subcommands, builder, handler } = defineComman
     builder: (y) => base(y).option("board", { type: "string" }).option("orphaned", { type: "boolean" }),
     handler: run((api, p, a) => {
       if (Boolean(a.board) === Boolean(a.orphaned)) throw new Error("Choose --board or --orphaned");
-      return a.orphaned ? api.orphaned(p) : api.list(p, a.board!);
+      return a.orphaned
+        ? collectPages((page) => api.queryOrphaned(p, page))
+        : collectPages((page) => api.query(p, a.board!, page));
     }),
   },
   {

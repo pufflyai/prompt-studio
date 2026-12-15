@@ -1,6 +1,5 @@
 import { workbenchText } from "@/i18n/workbench-text";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
-import { registerFlaggedPanel } from "@/shared/settings/flagged-panel";
 import {
   dashboardNavigationSections,
   registerDashboardNavigationContribution,
@@ -14,14 +13,10 @@ import {
 } from "@/workbench/public/index";
 import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { registerFeatureFlagCommands } from "./feature-flag-commands";
-import {
-  dashboardSettingsDefaultPanel,
-  machineTokensSettingsPanel,
-  registerDashboardSettingsContributions,
-} from "./settings-contributions";
+import { dashboardSettingsDefaultPanel, registerDashboardSettingsContributions } from "./settings-contributions";
 import { SettingsCredentials } from "./settings-credentials";
 
-const createSettingsFooterNode = () => ({
+const createSettingsFooterNode = (ctx: WorkbenchModuleContext) => ({
   id: "dashboard.settings",
   label: workbenchText("settings"),
   icon: standardResourceIcons.settings,
@@ -29,7 +24,11 @@ const createSettingsFooterNode = () => ({
   target: {
     kind: "command" as const,
     commandId: WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
-    args: { panelId: dashboardSettingsDefaultPanel.id },
+    args: {
+      get panelId() {
+        return getDashboardSelectedProjectId(ctx) ? dashboardSettingsDefaultPanel.id : "appearance";
+      },
+    },
   },
 });
 
@@ -39,8 +38,8 @@ const registerSettingsSidenavs = (ctx: WorkbenchModuleContext) => {
     modes: ["project"],
     slot: "footer",
     order: 1,
-    getStructure: () => [{ ...dashboardNavigationSections.footer, nodes: [createSettingsFooterNode()] }],
-    getSections: () => [{ ...dashboardNavigationSections.footer, nodes: [createSettingsFooterNode()] }],
+    getStructure: () => [{ ...dashboardNavigationSections.footer, nodes: [createSettingsFooterNode(ctx)] }],
+    getSections: () => [{ ...dashboardNavigationSections.footer, nodes: [createSettingsFooterNode(ctx)] }],
   });
 };
 
@@ -60,7 +59,7 @@ export const createSettingsModule = () =>
       }).activate(ctx);
 
       registerSettingsSidenavs(ctx);
-      ctx.keybindings.registerKeybinding({ action: createSettingsFooterNode().target, keybinding: "Mod+," });
+      ctx.keybindings.registerKeybinding({ action: createSettingsFooterNode(ctx).target, keybinding: "Mod+," });
 
       ctx.keybindings.registerKeybinding({
         action: { kind: "command", commandId: WORKBENCH_SETTINGS_OPEN_COMMAND_ID, args: { panelId: "appearance" } },
@@ -72,17 +71,12 @@ export const createSettingsModule = () =>
       // in the dashboard's command palette menu.
       ctx.layout.registerMenuItem(workbenchCommandPaletteMenuPath, {
         commandId: WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
-        args: createSettingsFooterNode().target.args,
+        args: createSettingsFooterNode(ctx).target.args,
         order: 40,
       });
 
       const unsubscribeProject = subscribeDashboardSelectedProject(ctx, () => ctx.settings.refresh());
 
-      return [
-        ...toDisposables(surface),
-        { dispose: unsubscribeProject },
-        registerFeatureFlagCommands(ctx),
-        registerFlaggedPanel(ctx, machineTokensSettingsPanel, ["machine_tokens_enabled"]),
-      ];
+      return [...toDisposables(surface), { dispose: unsubscribeProject }, registerFeatureFlagCommands(ctx)];
     },
   }) satisfies WorkbenchModuleContribution;

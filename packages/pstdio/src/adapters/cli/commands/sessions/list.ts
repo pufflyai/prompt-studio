@@ -18,7 +18,7 @@ export const builder = (yargs: Argv) =>
     .option("anchor-type", { type: "string", describe: "Filter by anchor type" })
     .option("anchor-id", { type: "string", describe: "Filter by anchor id" })
     .option("archived", { type: "boolean", describe: "Include archived sessions" })
-    .option("json", { type: "boolean", default: false, describe: "Print complete session records as JSON" });
+    .option("json", { type: "boolean", default: false, describe: "Print session summaries as JSON" });
 
 export type ListArgs = {
   "project-id"?: string;
@@ -92,7 +92,7 @@ export const createHandler =
     const header = "ID           Status           Agent          Started";
     const rows = sessions.map(
       (s) =>
-        `${s.id.slice(0, 12).padEnd(13)}${(s.status ?? "").padEnd(17)}${(s.agent ?? "-").padEnd(15)}${s.created_at}`,
+        `${s.id.slice(0, 12).padEnd(13)}${(s.status ?? "").padEnd(17)}${(s.agent ?? "-").padEnd(15)}${s.createdAt}`,
     );
 
     deps.log([header, ...rows].join("\n"));

@@ -1,16 +1,12 @@
 import * as agentsCommand from "./agents";
-import * as authCommand from "./auth";
-import * as automationCommand from "./automation";
 import * as closeCommand from "./close";
 import cloudDeploymentCommand from "./cloud-deployment";
 import * as connectionsCommand from "./connections";
 import * as devicesCommand from "./devices";
 import * as extensionsCommand from "./extensions";
-import * as inboxCommand from "./inbox";
 import * as loginCommand from "./login";
 import * as logoutCommand from "./logout";
 import * as logsCommand from "./logs";
-import * as notificationsCommand from "./notifications";
 import * as performanceCommand from "./performance";
 import { performanceObserverCommand } from "./performance-observer";
 import * as projectsCommand from "./projects";
@@ -25,18 +21,14 @@ import * as workspaceCommand from "./workspace";
 
 export const topLevelCommandModules = [
   agentsCommand,
-  authCommand,
-  automationCommand,
   closeCommand,
   cloudDeploymentCommand,
   connectionsCommand,
   devicesCommand,
   extensionsCommand,
-  inboxCommand,
   loginCommand,
   logoutCommand,
   logsCommand,
-  notificationsCommand,
   performanceCommand,
   performanceObserverCommand,
   viewsCommand,

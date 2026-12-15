@@ -5,11 +5,8 @@ import { TEST_TIMEOUT } from "./timeouts";
 const commandGroups = [
   "agents",
   "auth",
-  "auth tokens",
-  "automation",
   "connections",
   "extensions",
-  "notifications",
   "projects",
   "resources",
   "sessions",
@@ -48,13 +45,13 @@ describe("cli help and feedback", () => {
   );
 
   test(
-    "prints an error and nested group help for an unknown nested subcommand",
+    "prints an error and group help for an unknown project subcommand",
     () => {
-      const result = runOffline("auth tokens bogus");
+      const result = runOffline("projects bogus");
 
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain("Unknown argument: bogus");
-      expect(result.stderr).toContain("pstdio auth tokens issue");
+      expect(result.stderr).toContain("pstdio projects create");
     },
     TEST_TIMEOUT,
   );

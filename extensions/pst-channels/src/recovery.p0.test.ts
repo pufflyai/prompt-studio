@@ -51,7 +51,7 @@ const setup = async (value?: Connection, previousRun = automationRun("terminal",
     overrides: {
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
-        getCapacity: async () => ({ deviceId: local.deviceId, deviceName: "Local", activeCount: 0, limit: 1 }),
+        getDevice: async () => ({ deviceId: local.deviceId, deviceName: "Local", activeCount: 0, limit: 1 }),
         list: async () => [{ id: local.workspaceId, isDefault: true, rootPath: "/test", executionKind: "local" }],
       },
       automation: {
@@ -157,11 +157,11 @@ test("adding the first destination cannot move a concurrently started connection
   const { ctx, storage } = await setup({ ...baseConnection, desired: false, health: "stopped", runId: null });
   const form = channelSettings.body;
   const values = { ...(await form.query(ctx)).values, teamId: "T234", channelId: "C234" };
-  const getCapacity = ctx.workspaces.getCapacity;
-  ctx.workspaces.getCapacity = async () => {
-    ctx.workspaces.getCapacity = getCapacity;
+  const getDevice = ctx.workspaces.getDevice;
+  ctx.workspaces.getDevice = async () => {
+    ctx.workspaces.getDevice = getDevice;
     await connectionCommands.start.run(ctx, {});
-    return getCapacity();
+    return getDevice();
   };
   await expect(form.onApply(ctx, { renderer, values })).rejects.toThrow("changed");
   expect((await readConnection(storage)).value).toMatchObject({ desired: true, teamId: "T123" });
@@ -304,7 +304,7 @@ test("a running gateway belongs to the supervisor invocation and reports offline
 test("a worker on another device cannot change the assigned connection", async () => {
   const { ctx, storage } = await setup({ ...baseConnection, health: "queued" });
   ctx.source = "automation";
-  ctx.workspaces.getCapacity = async () => ({ deviceId: "other", deviceName: "Other", activeCount: 0, limit: 1 });
+  ctx.workspaces.getDevice = async () => ({ deviceId: "other", deviceName: "Other", activeCount: 0, limit: 1 });
   ctx.process.spawn = () => {
     throw new Error("Cannot start the gateway on another device");
   };

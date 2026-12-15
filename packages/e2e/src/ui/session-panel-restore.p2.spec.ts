@@ -6,8 +6,8 @@ import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import { leaveSidenavLevel } from "./helpers/sidenav-navigation";
 
 const deleteAllProjects = async (request: APIRequestContext) => {
-  const response = await request.get(`${apiBase}/v1/projects`);
-  const projects = (await response.json()) as { id: string }[];
+  const response = await request.get(`${apiBase}/v1/projects/query`);
+  const projects = (await response.json()).items as { id: string }[];
   for (const project of projects) await request.delete(`${apiBase}/v1/projects/${project.id}`);
 };
 

@@ -20,7 +20,7 @@ import {
   rejectPersistedSessionCancellation,
   rejectStoreSessionCancellation,
 } from "./session-request-cancellation";
-import { hasCreateCapacity, withSchedulingLock } from "./session-scheduler-internals";
+import { withSchedulingLock } from "./session-scheduler-internals";
 import type { ActiveSession } from "./session-store";
 import { toHarnessWorkspaceContext } from "./session-workspace-context";
 import { trackHarnessSession } from "./track-harness-session";
@@ -169,9 +169,6 @@ const admitPreparedOperation = async <P extends PreparedHarnessOperation>(
   }
   if (["in_progress", "awaiting_input", "queued"].includes(session.status))
     throw new HarnessOperationError("Finish or stop the current work before running this command.", 409);
-  const workspace = await deps.workspaceSessionService.getWorkspaceBySessionId(id);
-  if (prepared.execution === "exclusive" && !(await hasCreateCapacity(deps, workspace?.id)))
-    throw new HarnessOperationError("All execution slots are in use. Try again when one is free.", 409);
   const resumed = await deps.sessionService.resume(id, {
     expectedStatus: session.status as "completed" | "failed" | "cancelled" | "disconnected",
     emitResumedHook: false,

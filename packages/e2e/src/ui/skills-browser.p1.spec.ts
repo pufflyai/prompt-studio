@@ -23,9 +23,9 @@ test("opens an installed skill browser with native menus and preserves files acr
     data: { source: { kind: "project-folder", path: "skill-browser" } },
   });
   expect(installed.ok(), await installed.text()).toBe(true);
-  const listed = await request.get(`/v1/projects/${project.id}/skills`);
+  const listed = await request.get(`/v1/projects/${project.id}/skills/query`);
   expect(listed.ok()).toBe(true);
-  const skills = (await listed.json()) as { name: string; title: string }[];
+  const skills = (await listed.json()).items as { name: string; title: string }[];
   const first = skills[0]!;
   const skill = skills.find((item) => item.name === "create-pstdio-extension")!;
   expect(skill).toBeTruthy();

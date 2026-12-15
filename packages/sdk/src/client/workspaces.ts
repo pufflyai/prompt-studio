@@ -1,8 +1,4 @@
 import type {
-  ActivityPage,
-  CreateWorkspaceInput,
-  ListWorkspaceActivityInput,
-  ListWorkspaceActivityResponse,
   ListWorkspaceFilesInput,
   MergeWorkspaceInput,
   MergeWorkspaceResponse,
@@ -10,8 +6,6 @@ import type {
   PageQuery,
   RemoveWorktreeResponse,
   RenameWorkspaceInput,
-  UpdateWorkspaceCapacityInput,
-  WorkspaceCapacity,
   WorkspaceFileContent,
   WorkspaceFileEntry,
   WorkspaceFilesResponse,
@@ -35,34 +29,23 @@ export type WorkspaceClient = ReturnType<typeof createWorkspaceDiffClient> & {
   watchFiles(workspaceId: string, input: WorkspaceDiffWatchInput): Promise<void>;
   /** Resolve a protected existing local entry for platform integrations. */
   resolveEntry(workspaceId: string, path: string): Promise<WorkspaceResolvedEntry>;
-  getCapacity(): Promise<WorkspaceCapacity>;
-  updateCapacity(input: UpdateWorkspaceCapacityInput): Promise<WorkspaceCapacity>;
   queryProviders(
     projectId: string,
     input?: PageQuery,
     options?: { signal?: AbortSignal },
   ): Promise<Page<WorkspaceProviderDescriptor>>;
-  /** @deprecated Use queryProviders for bounded pages. */
-  listProviders(projectId: string, options?: { signal?: AbortSignal }): Promise<WorkspaceProviderDescriptor[]>;
-  query(projectId: string, input?: WorkspaceQuery): Promise<Page<WorkspaceListItem & ExtensionWorkspace>>;
-  /** @deprecated Use query to read one bounded page. */
-  list(projectId: string, options?: { signal?: AbortSignal }): Promise<(WorkspaceListItem & ExtensionWorkspace)[]>;
+  query(
+    projectId: string,
+    input?: WorkspaceQuery,
+    options?: { signal?: AbortSignal },
+  ): Promise<Page<WorkspaceListItem & ExtensionWorkspace>>;
   getByShorthand(projectId: string, shorthand: string): Promise<Workspace & ExtensionWorkspace>;
   create(
     projectId: string,
-    input: Omit<ExtensionWorkspaceCreateInput, "projectId">,
-  ): Promise<Workspace & ExtensionWorkspace>;
-  /** @deprecated Pass projectId first and use camelCase input. */
-  create(
-    input: CreateWorkspaceInput | (ExtensionWorkspaceCreateInput & { projectId: string }),
+    input: Omit<ExtensionWorkspaceCreateInput, "projectId"> & { deviceId?: string },
   ): Promise<Workspace & ExtensionWorkspace>;
   rename(workspaceId: string, input: RenameWorkspaceInput): Promise<Workspace & ExtensionWorkspace>;
   merge(workspaceId: string, input?: MergeWorkspaceInput): Promise<MergeWorkspaceResponse>;
-  /** @deprecated No maintained client caller. Use `GET /v1/workspaces/{id}/activity` for this operation; the convenience method is removed in 0.45. */
-  listActivity(
-    workspaceId: string,
-    input?: ListWorkspaceActivityInput,
-  ): Promise<ListWorkspaceActivityResponse & ActivityPage>;
   listFiles(
     workspaceId: string,
     input?: ListWorkspaceFilesInput,
@@ -89,12 +72,8 @@ export const createWorkspaceClient = (
   ...createWorkspaceDiffClient(request),
   resolveEntry: (workspaceId, path) =>
     request(`/v1/workspaces/${encodeURIComponent(workspaceId)}/entry?${new URLSearchParams({ path })}`),
-  getCapacity: () => request("/v1/workspaces/capacity"),
-  updateCapacity: (input) => request("/v1/workspaces/capacity", { method: "PATCH", body: input }),
   queryProviders: (projectId, input, options) =>
     request(`/v1/projects/${encodeURIComponent(projectId)}/workspace-providers/query${pageQuery(input)}`, options),
-  listProviders: (projectId, options) =>
-    request(`/v1/projects/${encodeURIComponent(projectId)}/workspace-providers`, options),
   listFiles: (workspaceId, input = {}, options) => {
     const params = new URLSearchParams();
     if (input.path !== undefined) params.append("path", input.path);
@@ -141,36 +120,16 @@ export const createWorkspaceClient = (
       method: "DELETE",
     });
   },
-  listActivity: (workspaceId, input = {}) => {
-    const params = new URLSearchParams();
-    if (input.eventType) params.append("eventType", input.eventType);
-    else if (input.event_type) params.append("event_type", input.event_type);
-    if (input.from) params.append("from", input.from);
-    if (input.to) params.append("to", input.to);
-    if (input.cursor) params.append("cursor", input.cursor);
-    if (input.limit !== undefined) params.append("limit", String(input.limit));
-    const query = params.toString();
-    return request(`/v1/workspaces/${workspaceId}/activity${query ? `?${query}` : ""}`);
-  },
-  query: (projectId, input) => {
+  query: (projectId, input, options) => {
     const query = new URLSearchParams(pageQuery(input).replace(/^\?/, ""));
     if (input?.anchors !== undefined) query.set("anchors", JSON.stringify(input.anchors));
-    return request(`/v1/projects/${encodeURIComponent(projectId)}/workspaces?${query}`);
+    return request(`/v1/projects/${encodeURIComponent(projectId)}/workspaces${query.size ? "?" + query : ""}`, options);
   },
-  list: (projectId, options) =>
-    request(`/v1/workspaces?projectId=${encodeURIComponent(projectId)}`, { signal: options?.signal }),
   getByShorthand: (projectId, shorthand) =>
     request(
       `/v1/workspaces/by-shorthand?projectId=${encodeURIComponent(projectId)}&shorthand=${encodeURIComponent(shorthand)}`,
     ),
-  create: (
-    projectOrInput: string | CreateWorkspaceInput | (ExtensionWorkspaceCreateInput & { projectId: string }),
-    input?: Omit<ExtensionWorkspaceCreateInput, "projectId">,
-  ) =>
-    request("/v1/workspaces", {
-      method: "POST",
-      body: typeof projectOrInput === "string" ? { ...input, projectId: projectOrInput } : projectOrInput,
-    }),
+  create: (projectId, input) => request("/v1/workspaces", { method: "POST", body: { ...input, projectId } }),
   rename: (workspaceId, input) => request(`/v1/workspaces/${workspaceId}`, { method: "PATCH", body: input }),
   removeWorktree: (workspaceId) => request(`/v1/workspaces/${workspaceId}/remove-worktree`, { method: "POST" }),
   delete: (workspaceId, options) =>

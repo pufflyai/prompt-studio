@@ -34,9 +34,9 @@ test("proxies signed webview assets with their sandbox origin and without the AP
   expect(asset.status).toBe(200);
   expect(await asset.json()).toEqual({ origin: "null", authorization: null });
 
-  const api = await fetch(`${origin}/v1/projects`, { headers: { origin } });
+  const api = await fetch(`${origin}/v1/projects/query`, { headers: { origin } });
   expect(api.status).toBe(200);
-  expect(await api.json()).toEqual({ origin: null, authorization: "Bearer api-token" });
+  expect((await api.json()).items).toEqual({ origin: null, authorization: "Bearer api-token" });
 
   for (const path of ["/v1/projects", "/v1/extensions/webviews-other", "/healthz"]) {
     const response = await fetch(`${origin}${path}`, { headers: { origin: "null" } });

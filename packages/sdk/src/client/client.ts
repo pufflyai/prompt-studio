@@ -1,13 +1,11 @@
 import { type AccountClient, createAccountClient } from "./account";
 import { type AgentClient, createAgentClient } from "./agents";
 import { type AssetsClient, createAssetsClient } from "./assets";
-import { type AutomationClient, createAutomationClient } from "./automation";
 import { type BoardViewsClient, createBoardViewsClient } from "./board-views";
 import { createExtensionClient, type ExtensionClient } from "./extensions";
 import { createFilesystemClient, type FilesystemClient } from "./filesystem";
 import { createLinkIconsClient, type LinkIconsClient } from "./link-icons";
 import { createNativeDocumentsClient, type NativeDocumentsClient } from "./native-documents";
-import { createNotificationsClient, type NotificationsClient } from "./notifications";
 import { createProjectClient, type ProjectClient } from "./projects";
 import type { ClientOptions } from "./request";
 import { createRequest } from "./request";
@@ -36,8 +34,6 @@ export type PstdioClient = {
   sessions: SessionClient;
   skills: SkillClient;
   agents: AgentClient;
-  automation: AutomationClient;
-  notifications: NotificationsClient;
   nativeDocuments: NativeDocumentsClient;
   textEditing: TextEditingTransportClient;
   extensions: ExtensionClient;
@@ -63,8 +59,6 @@ export const createClient = (options: ClientOptions = {}): PstdioClient => {
     sessions: createSessionClient(request, streams),
     skills: createSkillClient(request),
     agents: createAgentClient(request, options),
-    automation: createAutomationClient(request),
-    notifications: createNotificationsClient(request),
     nativeDocuments: createNativeDocumentsClient(request, streams),
     textEditing: createTextTransportClient(request, streams),
     extensions: createExtensionClient(request, streams),

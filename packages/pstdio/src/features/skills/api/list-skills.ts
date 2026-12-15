@@ -1,6 +1,8 @@
+import { collectPages } from "@pstdio/sdk/client";
 import { apiClient } from "@/features/api-client";
 
-export const listSkills = async (projectId: string) => apiClient().skills.list(projectId);
+export const listSkills = async (projectId: string) =>
+  collectPages((page) => apiClient().skills.query(projectId, page));
 
 export const getSkill = async (projectId: string, name: string) => apiClient().skills.get(projectId, name);
 

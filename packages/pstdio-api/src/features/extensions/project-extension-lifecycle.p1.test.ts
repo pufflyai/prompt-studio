@@ -93,35 +93,6 @@ const createDeps = (input: { skills?: unknown[] } = {}) => {
   };
 };
 
-test.each([
-  "pstdio.worktree",
-  "pstdio.git-workspaces.workspace-type.git",
-])("removes an inactive successor while the legacy provider owns %s", async (providerId) => {
-  const { deps } = createDeps();
-  deps.extensionService.getProjectExtensionInstance.mockResolvedValue({
-    instance: extensionInstance(false),
-    installedSource: { ...installedSource, extension_id: "pstdio.workspaces" },
-  });
-  deps.workspaceService.listForProviderReconciliation.mockResolvedValue([
-    { id: "workspace-1", provider_id: providerId },
-  ]);
-  deps.extensionRuntimeCatalog.get.mockResolvedValue({
-    runtime: {
-      schedules: [],
-      workspaceTypes: [
-        { id: "pstdio.git-workspaces.workspace-type.git", extensionId: "pstdio.git-workspaces" },
-      ] as ExtensionRuntime["workspaceTypes"],
-    },
-  });
-  expect(
-    await createProjectExtensionLifecycle(deps as never).uninstall({
-      projectId: "project-1",
-      instanceId: "instance-1",
-      deleteUserData: false,
-    }),
-  ).toBe("removed");
-});
-
 describe("project extension lifecycle", () => {
   test("removes a tool with no workspace contributions while an unrelated runtime load is stalled", async () => {
     const { deps } = createDeps();
@@ -261,25 +232,6 @@ describe("project extension lifecycle", () => {
       lifecycle.uninstall({ projectId: "project-1", instanceId: "instance-1", deleteUserData: true }),
     ).toThrow("provider-backed workspace");
     expect(deps.extensionConnectionService.removeExtension).not.toHaveBeenCalled();
-    expect(deps.extensionService.uninstallProjectExtension).not.toHaveBeenCalled();
-  });
-
-  test.each([
-    "pstdio.worktree",
-    "pstdio.git-workspaces.workspace-type.git",
-  ])("keeps a disabled legacy Git provider installed while %s workspaces depend on it", async (providerId) => {
-    const { deps } = createDeps();
-    deps.extensionService.getProjectExtensionInstance.mockResolvedValue({
-      instance: extensionInstance(false),
-      installedSource: { ...installedSource, extension_id: "pstdio.git-workspaces" },
-    });
-    deps.workspaceService.listForProviderReconciliation.mockResolvedValue([
-      { id: "workspace-1", provider_id: providerId },
-    ]);
-    const lifecycle = createProjectExtensionLifecycle(deps as never);
-    await expectRejection(
-      lifecycle.uninstall({ projectId: "project-1", instanceId: "instance-1", deleteUserData: true }),
-    ).toThrow("provider-backed workspace");
     expect(deps.extensionService.uninstallProjectExtension).not.toHaveBeenCalled();
   });
 

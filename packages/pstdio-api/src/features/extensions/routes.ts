@@ -3,10 +3,6 @@ import type { AppBindings } from "../../types";
 import type { RouteDeps } from "../deps";
 import type { ExtensionsRouteDeps, ExtensionWebviewMetadataDeps, ExtensionWebviewRouteDeps } from "./deps";
 import { createDeviceAutomationRoutes } from "./device-automation-routes";
-import {
-  createExtensionNotificationHandler,
-  createExtensionNotificationRoute,
-} from "./endpoints/create-extension-notification";
 import { dispatchExtensionEventHandler, dispatchExtensionEventRoute } from "./endpoints/dispatch-extension-event";
 import { enableInstalledExtensionHandler, enableInstalledExtensionRoute } from "./endpoints/enable-installed-extension";
 import { executeExtensionCommandHandler, executeExtensionCommandRoute } from "./endpoints/execute-extension-command";
@@ -140,7 +136,6 @@ const registerExtensionWorkbenchRoutes = (
   routes.openapi(listExtensionCommandsRoute, listExtensionCommandsHandler(deps));
   routes.openapi(getProjectExtensionUiRoute, getProjectExtensionUiHandler(deps));
   routes.openapi(executeExtensionCommandRoute, executeExtensionCommandHandler(deps));
-  routes.openapi(createExtensionNotificationRoute, createExtensionNotificationHandler(deps));
   routes.openapi(dispatchExtensionEventRoute, dispatchExtensionEventHandler(deps));
 };
 

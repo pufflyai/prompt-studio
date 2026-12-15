@@ -1,9 +1,8 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import type { z } from "zod";
-import { finishRun, isNewPost, type Run } from "./schemas";
+import { finishRun, type Run } from "./schemas";
 import { readSettings } from "./settings";
-import { changed, qualifiedPageRef, runRef, runsOf, threadsOf } from "./store";
-import { plural } from "./text";
+import { changed, runsOf } from "./store";
 
 const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
 const pending = new Map<string, Promise<unknown>>();
@@ -28,27 +27,10 @@ export const requireRunning = async (ctx: ExtensionContextBase, id: string) => {
   if (run.status !== "running") throw new Error("Run has ended.");
   return run;
 };
-const notify = (ctx: ExtensionContextBase, run: Run, title: string) =>
-  ctx.notify.action({
-    title,
-    body: run.summary ?? run.failureReason,
-    kind: run.status === "failed" ? "failed" : "info",
-    dedupeKey: `social-radar:${run.id}`,
-    actions: [
-      {
-        id: "open-digest",
-        label: "Open digest",
-        kind: "navigate",
-        primary: true,
-        target: { kind: "page", page: qualifiedPageRef("run"), resource: runRef(run) },
-      },
-    ],
-  });
 const failRun = async (ctx: ExtensionContextBase, run: Run, reason: string) => {
   const failed = { ...run, status: "failed" as const, failureReason: reason, finishedAt: new Date().toISOString() };
   await runsOf(ctx).update(run.id, failed);
   await changed(ctx, run.id);
-  await notify(ctx, failed, "Social radar run failed");
 };
 export const startRun = (ctx: ExtensionContextBase) =>
   serializeRun(ctx, async () => {
@@ -91,10 +73,6 @@ export const completeRun = (ctx: ExtensionContextBase, input: unknown) =>
       if (count > channel.budget) throw new Error(`Search budget exceeded for ${site}.`);
     }
     const done: Run = { ...run, ...data, status: "done", finishedAt: new Date().toISOString() };
-    const found = (await threadsOf(ctx).list()).filter((item) => item.runId === run.id && !isNewPost(item));
-    const mentions = found.filter((item) => !isNewPost(item) && item.mention).length;
-    // Notify before marking the run done, so a failed notification can be retried by finishing again.
-    await notify(ctx, done, `Social radar: ${plural(mentions, "mention")}, ${plural(found.length, "thread")}`);
     await runsOf(ctx).update(run.id, done);
     await changed(ctx, run.id);
     return { runId: run.id };

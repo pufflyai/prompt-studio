@@ -10,7 +10,6 @@ export const dashboardCommandIds = {
   deleteSession: "dashboard.deleteSession",
   openCommandPalette: "dashboard.openCommandPalette",
   openExtensions: "dashboard.openExtensions",
-  openNotifications: "dashboard.openNotifications",
   openCurrentWorkspace: "dashboard.openCurrentWorkspace",
   openDiscord: "dashboard.openDiscord",
   openDocs: "dashboard.openDocs",

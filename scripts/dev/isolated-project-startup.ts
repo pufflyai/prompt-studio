@@ -11,12 +11,12 @@ type ProjectAnswer = { projects?: Project[]; status?: number };
 /** One request for the demo project; a container that is still booting answers nothing. */
 const askForProject = async (apiPort: number, token: string | undefined): Promise<ProjectAnswer> => {
   try {
-    const response = await fetch(`http://127.0.0.1:${apiPort}/v1/projects`, {
+    const response = await fetch(`http://127.0.0.1:${apiPort}/v1/projects/query`, {
       headers: token ? { authorization: `Bearer ${token}` } : undefined,
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) return { status: response.status };
-    return { status: response.status, projects: (await response.json()) as Project[] };
+    return { status: response.status, projects: (await response.json()).items as Project[] };
   } catch {
     return {};
   }

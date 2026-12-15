@@ -304,11 +304,12 @@ const createWorktree = async (api: StackApi, project: string) => {
   return workspace.id;
 };
 
-const workspaces = (api: StackApi, project: string) => api.get<Workspace[]>(`/workspaces?project_id=${project}`);
+const workspaces = (api: StackApi, project: string) =>
+  api.get<{ items: Workspace[] }>(`/projects/${project}/workspaces`).then((page) => page.items);
 
 const plannerViewsPath = async (api: StackApi, project: string) => {
   const prefix = `/projects/${project}/boards`;
-  const boards = await api.get<{ id: string }[]>(prefix);
+  const { items: boards } = await api.get<{ items: { id: string }[] }>(prefix + "/query");
   const board = boards.find(({ id }) => /^pstdio\.(pstdio-)?planner\.view\.tickets$/.test(id));
   assert(board, "Planner ticket board is unavailable");
   return `${prefix}/${board.id}/views`;
@@ -321,7 +322,9 @@ const readyWorktrees = async (api: StackApi, project: string, ids: string[]) => 
     const saved = rows.filter(({ id }) => ids.includes(id));
     assert.equal(saved.length, ids.length, "The project did not retain every Git worktree");
     // Runtime readiness can precede reconciliation of the stored workspace projections.
-    const providers = await api.get<{ id: string }[]>(`/projects/${project}/workspace-providers`);
+    const { items: providers } = await api.get<{ items: { id: string }[] }>(
+      `/projects/${project}/workspace-providers/query`,
+    );
     const providerAvailable = providers.some(({ id }) => id === "pstdio.worktree");
     if (providerAvailable && saved.every(({ provider_state }) => provider_state === "ready")) return rows;
     assert(
@@ -529,8 +532,8 @@ const files = async (api: StackApi, seed: Seed, originalProjectFiles?: Record<st
   const { folder } = seed;
   // The harness writes the enabled catalog skills into the project. A release can change their
   // bundled contents. Compare every other byte, including customized copies inside this directory.
-  const skills = await api.get<{ name: string; files: { path: string; content: string }[] }[]>(
-    `/projects/${seed.id}/skills`,
+  const { items: skills } = await api.get<{ items: { name: string; files: { path: string; content: string }[] }[] }>(
+    `/projects/${seed.id}/skills/query`,
   );
   const mirrors = skills.flatMap((skill) =>
     skill.files.map((file) => ({ path: join(".agents/skills", skill.name, file.path), digest: sha256(file.content) })),

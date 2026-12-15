@@ -1,6 +1,5 @@
 import type { ListProjectExtensionsResponse } from "../../extensions/install";
 import type { TerminalSessionHandle, TerminalSessionRequest } from "../../extensions.terminal";
-import type { CreateNotificationInput, Notification, NotificationStatus } from "../../notifications/types";
 import type { Skill } from "../../skills";
 import type { ExtensionAccountApi } from "./account";
 import type { ExtensionAutomationApi } from "./automation";
@@ -147,18 +146,6 @@ export interface ExtensionActivityApi extends ResourceActivityApi {
 
 export interface ExtensionNotifyApi {
   toast(notice: CommandNotice): Promise<void>;
-  action(input: Omit<CreateNotificationInput, "projectId">): Promise<Notification>;
-  setStatus(id: string, status: "done" | "dismissed"): Promise<Notification | null>;
-  setStatusByKey(key: string, status: "done" | "dismissed"): Promise<Notification[]>;
-  /** @deprecated Use setStatus or setStatusByKey. */
-  resolve(input: {
-    id?: string;
-    dedupeKey?: string;
-    /** @deprecated Use setStatus or setStatusByKey. Expiry belongs to the host. */
-    status?: Extract<NotificationStatus, "done" | "dismissed" | "expired">;
-  }): Promise<Notification[]>;
-  /** @deprecated Use setStatus or setStatusByKey with "dismissed". */
-  dismiss(input: { id?: string; dedupeKey?: string }): Promise<Notification[]>;
 }
 
 export interface ProcessRunResult {

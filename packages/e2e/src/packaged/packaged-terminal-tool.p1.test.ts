@@ -86,7 +86,7 @@ test(
           body: expect.objectContaining({ kind: "terminal" }),
         }),
       );
-      const workspace = (await request(`/workspaces?project_id=${project.id}`)).find(
+      const workspace = (await request(`/projects/${project.id}/workspaces`)).items.find(
         (entry: { is_default: boolean }) => entry.is_default,
       );
       const url = new URL("/v1/terminal", runtime.baseUrl);

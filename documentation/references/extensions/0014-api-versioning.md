@@ -4,6 +4,16 @@ The extension API has its own semver version. This page explains version ranges,
 
 The decision is recorded in [ADR 0047](../../adrs/0047-semantic-versioning-for-the-extension-api.md).
 
+## Upgrade to API 0.7
+
+API 0.7 removes the project inbox, machine credentials and externally submitted automation runs. Before upgrading, record any outstanding requests in the relevant resource’s Activity. Existing inbox records and machine credentials are deleted during the database upgrade. Installed extensions can still enqueue their own commands with `ctx.automation.enqueue`.
+
+Sessions no longer wait for a global slot or a workspace limit. Use `ctx.workspaces.getDevice()` for local device identity. Startup scripts and their logs remain available for project setup. Teams and Managed Extensions retain their independent flags.
+
+Use [paged queries](0023-client-conventions.md) for catalogs and `client.sessions.iterate(projectId, filters)` for complete session listings. Pass project scope first on workspace and session creation. Use the shared native-document subscription for live changes. The terminal webview session bridge and obsolete folder-copy helpers have been removed.
+
+Rebuild affected extensions against the matching published SDK. Require `^0.7.0` for the new device method. Extensions compatible with both lines can include both caret ranges.
+
 ## App, SDK, and extension API versions
 
 Three version numbers matter when you build or install an extension. They answer different questions.
@@ -719,7 +729,7 @@ delegation. This shares the current additive step. Publish the matching host and
 SDK, and separately qualify the harness credential transport, before consumers
 enable authorized sends. See [invocation authority](0030-invocation-authority.md).
 
-## Installed project extension inventory (API 0.6.7)
+## Installed project extension inventory (API 0.7.0)
 
 `client.extensions.listProject(projectId, { installedOnly: true })` reads the installed instances while the
 network is unavailable. The response has an empty marketplace list and includes local source and policy

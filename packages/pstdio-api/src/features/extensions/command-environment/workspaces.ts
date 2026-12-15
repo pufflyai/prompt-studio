@@ -7,7 +7,6 @@ import type {
 import { legacyResourceOwner } from "pstdio-db";
 import { type CommandRunnerEnvironment, createReadBoundary, type InvocationScope } from "pstdio-extensions";
 import { queryReadableWorkspaces, readableWorkspaces } from "../../../services/personal-history/queries";
-import { readDeviceWorkspaceCapacity } from "../../workspaces/device-capacity";
 import { toExtensionWorkspace } from "../../workspaces/extension-workspace";
 import { removeWorkspaceWorktree } from "../../workspaces/remove-workspace-worktree";
 import { deleteWorkspace } from "../../workspaces/workspace-deletion";
@@ -117,11 +116,7 @@ export const createWorkspacesApi = (
 
   return {
     ...createWorkspacePresentationApi(deps, input),
-    getCapacity: (options) => read(() => readDeviceWorkspaceCapacity(deps, input, options)),
-    updateCapacity: async (value) => {
-      input.signal?.throwIfAborted();
-      return deps.workspaceCapacityService.update(value);
-    },
+    getDevice: () => read(async () => ({ ...deps.localDevice })),
     listProviders: () => read(() => listWorkspaceProviders(deps, input.projectId)),
     getDefault: async () =>
       read(async () => projectOptionalWorkspace(await read(() => deps.workspaceService.getDefault(input.projectId)))),

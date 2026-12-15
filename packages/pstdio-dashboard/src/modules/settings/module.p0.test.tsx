@@ -11,40 +11,19 @@ import { createSettingsModule } from "./module";
 describe("createSettingsModule", () => {
   afterEach(() => getWriter("settings")!.remove("global"));
 
-  test("shows the Machine tokens panel only while its flag is on", () => {
-    const workbench = createWorkbench();
-    const registration = workbench.registerModule(createSettingsModule());
-    const machineTokens = () => workbench.settings.listPanels().find((panel) => panel.id === "machine-tokens");
-    const settings = {
-      max_concurrent_sessions: null,
-      notifications_enabled: false,
-      teams_enabled: false,
-      managed_extensions_enabled: false,
-    };
-
-    expect(machineTokens()).toBeUndefined();
-    receiveSettings({ ...settings, machine_tokens_enabled: true });
-    expect(machineTokens()).toMatchObject({ kind: "view", section: "project", scope: "project" });
-    receiveSettings({ ...settings, machine_tokens_enabled: false });
-    expect(machineTokens()).toBeUndefined();
-    registration.dispose();
-  });
-
   test("widget commands expose only flags and reject unrelated settings", async () => {
     const workbench = createWorkbench();
     workbench.registerModule(createSettingsModule());
     const flags = {
-      notifications_enabled: true,
-      machine_tokens_enabled: false,
       teams_enabled: true,
       managed_extensions_enabled: false,
     };
-    receiveSettings({ ...flags, max_concurrent_sessions: 3 });
+    receiveSettings(flags);
     try {
       expect(await workbench.commands.executeCommand("workbench.featureFlags.read")).toEqual(flags);
       for (const patch of [
         {},
-        { max_concurrent_sessions: 1 },
+
         { teams_enabled: "false" },
         { teams_enabled: true, extra: true },
       ]) {
@@ -63,7 +42,7 @@ describe("createSettingsModule", () => {
     expect(workbench.commands.getCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID)).toBeDefined();
   });
 
-  test("shared settings shortcuts cover appearance and runtime", () => {
+  test("shared settings shortcuts open appearance without a project", () => {
     const workbench = createWorkbench();
     const registration = workbench.registerModule(createSettingsModule());
     const destinations = workbench.keyboard
@@ -80,7 +59,7 @@ describe("createSettingsModule", () => {
     expect(destinations).toEqual(
       expect.arrayContaining([
         ["S I", { panelId: "appearance" }],
-        ["MOD+,", { panelId: "runtime" }],
+        ["MOD+,", { panelId: "appearance" }],
       ]),
     );
     registration.dispose();
@@ -126,7 +105,7 @@ describe("createSettingsModule", () => {
       scope: "global",
       section: "workbench",
     });
-    expect(runtime).toMatchObject({ kind: "view", scope: "global" });
+    expect(runtime).toMatchObject({ kind: "view", scope: "project" });
     expect(templates).toMatchObject({
       kind: "collection",
       scope: "project",
@@ -216,12 +195,10 @@ describe("createSettingsModule", () => {
 
 test("feature flag updates persist one switch and recover from a rejected write", async () => {
   const flags = {
-    notifications_enabled: false,
-    machine_tokens_enabled: false,
     teams_enabled: false,
     managed_extensions_enabled: false,
   };
-  let saved = { ...flags, max_concurrent_sessions: 3 };
+  let saved = flags;
   const writes: unknown[] = [];
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -248,7 +225,7 @@ test("feature flag updates persist one switch and recover from a rejected write"
   try {
     workbench.registerModule(createSettingsModule());
     const read = () => workbench.commands.executeCommand("workbench.featureFlags.read");
-    const patch = { machine_tokens_enabled: true };
+    const patch = { teams_enabled: true };
     const write = () => workbench.commands.executeCommand("workbench.featureFlags.update", patch);
     expect(await read()).toEqual(flags);
     const first = write();
@@ -260,10 +237,9 @@ test("feature flag updates persist one switch and recover from a rejected write"
     await expect(first).rejects.toThrow("Save failed");
     expect(await preview()).toEqual(flags);
     expect(await read()).toEqual(flags);
-    expect(workbench.settings.getPanel("machine-tokens")).toBeUndefined();
     expect(await write()).toEqual({ ...flags, ...patch });
     expect(writes).toEqual([patch, patch]);
-    expect(workbench.settings.getPanel("machine-tokens")).toBeDefined();
+    expect(await read()).toEqual({ ...flags, ...patch });
   } finally {
     await workbench.dispose();
     getWriter("settings")?.remove("global");

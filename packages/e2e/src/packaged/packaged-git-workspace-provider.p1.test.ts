@@ -101,7 +101,7 @@ test(
       const dependency = realpathSync(join(installed, "node_modules/@pstdio/sdk"));
       expect(relative(join(installed, "node_modules"), dependency).startsWith("..")).toBe(false);
       renameSync(source, `${source}.unavailable`);
-      expect(await request(`/projects/${project.id}/workspace-providers`)).toMatchObject([
+      expect((await request(`/projects/${project.id}/workspace-providers/query`)).items).toMatchObject([
         { id: "pstdio.worktree", params: { base: { defaultValue: "main" } } },
       ]);
       const workspace = await request("/workspaces", {
@@ -115,7 +115,7 @@ test(
       child = undefined;
       runtime = await startPackagedServe(root, { PSTDIO_DEFAULT_EXTENSIONS: "[]" });
       child = runtime.child;
-      const reopened = (await request(`/workspaces?project_id=${project.id}`)).find(
+      const reopened = (await request(`/projects/${project.id}/workspaces`)).items.find(
         (entry: { id: string }) => entry.id === workspace.id,
       );
       expect(reopened).toMatchObject({

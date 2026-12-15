@@ -17,16 +17,12 @@ const requests = {
   "page.params.update": { params: {} },
   "placement.close": {},
   "notification.show": { level: "info", title: "Saved" },
-  "notification.action": { title: "Review", kind: "info" },
-  "notification.resolve": { id: "notification" },
-  "notification.dismiss": { id: "notification" },
   "preferences.get": { name: "density" },
   "preferences.set": { name: "density", value: "compact" },
   "extension.settings.all": {},
   "extension.settings.get": { key: "density" },
   "extension.settings.set": { key: "density", value: "compact" },
   "extension.settings.delete": { key: "density" },
-  "terminal.session": { operation: "kill", sessionId: "terminal" },
   "files.upload": { name: "note.txt", data: new Uint8Array([1]) },
   "files.download": { name: "page.html", data: new Uint8Array([1]) },
   "files.save": { name: "page.svg", data: new Uint8Array([1]) },
@@ -242,24 +238,6 @@ test("the shared command owner preserves failures thrown by any host adapter", a
   await expect(capabilities["commands.execute"]({ commandId: "save" })).resolves.toEqual({ outcome });
 });
 
-test("notification resolution preserves empty dedupe keys for both operations", async () => {
-  const received: unknown[] = [];
-  const capabilities = createExtensionWebviewHostCapabilities({
-    notifications: {
-      resolve: (request) => {
-        received.push(request);
-        return { resolved: 0, notifications: [] };
-      },
-    },
-  });
-  await capabilities["notification.resolve"]({ dedupeKey: "" });
-  await capabilities["notification.dismiss"]({ id: "ignored", dedupeKey: "" });
-  expect(received).toEqual([
-    { dedupeKey: "", status: "done" },
-    { id: "ignored", dedupeKey: "", status: "dismissed" },
-  ]);
-});
-
 test("disconnect aborts native workbench commands with their resource context", async () => {
   const { createWorkbench } = await import("../../model");
   const { createWorkbenchWebviewHostAdapters } = await import("./webview-host-capabilities");
@@ -291,68 +269,6 @@ test("disconnect aborts native workbench commands with their resource context", 
   events.unbind();
   expect(captured?.signal?.aborted).toBe(true);
   expect(await pending).toMatchObject({ outcome: { ok: true, value: "stopped" } });
-});
-
-test("notification optional fields are checked before invoking any host service", async () => {
-  let calls = 0;
-  const capabilities = createExtensionWebviewHostCapabilities({
-    notifications: {
-      create: async () => {
-        calls++;
-        throw new Error("Unexpected service call");
-      },
-    },
-  });
-  for (const input of [
-    { priority: "invalid" },
-    { body: {} },
-    { related: "invalid" },
-    { actions: [{ kind: "command", id: "go", label: "Go", command: 1 }] },
-  ]) {
-    await expect(
-      Promise.resolve().then(() => capabilities["notification.action"]({ title: "Review", kind: "info", ...input })),
-    ).rejects.toMatchObject({ code: "invalid_params", data: { capability: "notification.action" } });
-  }
-  expect(calls).toBe(0);
-});
-
-test("notification validation keeps all supported legacy fields", async () => {
-  let received: unknown;
-  const capabilities = createExtensionWebviewHostCapabilities({
-    notifications: {
-      create: (notice) => {
-        received = notice;
-        return {
-          ...notice,
-          id: "n1",
-          projectId: "project",
-          status: "open",
-          priority: notice.priority ?? "normal",
-          source: "dashboard",
-          origin: "extension",
-          related: notice.related ?? [],
-          actions: notice.actions ?? [],
-          createdAt: "now",
-          updatedAt: "now",
-        };
-      },
-    },
-  });
-  const input = {
-    title: "Review",
-    kind: "info",
-    body: "Details",
-    priority: "high",
-    target: { type: "note", id: "1" },
-    related: [{ type: "note", id: "2" }],
-    actions: [{ kind: "url", id: "open", label: "Open", href: "https://example.com", primary: true }],
-    dedupeKey: "",
-    expiresAt: "later",
-    snoozedUntil: "later",
-    metadata: { revision: 2 },
-  };
-  await capabilities["notification.action"](input);
-  expect(received).toEqual(input);
 });
 
 test("canonical and deprecated toast inputs use one command notice shape", async () => {

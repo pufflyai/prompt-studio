@@ -24,7 +24,6 @@ export type StartExistingInput = {
   cwd?: string;
   agentId?: string;
   model?: string;
-  respectCapacity?: boolean;
   questionResponse?: QuestionResponse;
   attachments?: HarnessAttachment[];
   attachmentRefs?: SessionAttachmentRef[];
@@ -55,14 +54,6 @@ export const withSchedulingLock = async <T>(operation: () => Promise<T>) => {
   } finally {
     resolve();
   }
-};
-
-export const hasCreateCapacity = async (deps: SessionsRouteDeps, workspaceId?: string) => {
-  const settings = await deps.settingsService.get();
-  const limit = settings.max_concurrent_sessions;
-
-  if (limit != null && (await deps.sessionService.countActive()) >= limit) return false;
-  return deps.workspaceCapacityService.hasCapacity(workspaceId);
 };
 
 export const updateExistingDispatchSelection = async (

@@ -65,7 +65,7 @@ export const serviceSurfaces: Members = {
       "record",
     ),
   ),
-  notify: object(calls("toast", "action", "setStatus", "setStatusByKey", "resolve", "dismiss")),
+  notify: object(calls("toast")),
   automation: object(calls("enqueue", "get", "list", "cancel")),
   process: object({
     ...calls("run", "runOrThrow", "spawnDetached"),
@@ -132,8 +132,7 @@ export const serviceSurfaces: Members = {
       "diffFiles",
       "diffFile",
       "diffSummary",
-      "getCapacity",
-      "updateCapacity",
+      "getDevice",
       "listProviders",
       "getDefault",
       "query",

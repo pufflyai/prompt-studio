@@ -152,12 +152,6 @@ export { type QualifiedRef, qualifyRef } from "./qualify-ref";
 export { artifactChanged, commandEvent, commandRef, eventRef } from "./refs";
 export { resourceKey } from "./resource-key";
 export { applySessionMessagePatch, type SessionMessagePatch } from "./session-message-patch";
-export {
-  createTerminalSessionBridge,
-  type TerminalSessionAdapter,
-  type TerminalSessionBridge,
-  type TerminalSessionExit,
-} from "./terminal-session-bridge";
 export type { WebviewAccountClient } from "./webview-account-client";
 export { type ArtifactMountKey, artifactMountId, artifactsRead } from "./webview-capabilities";
 export {
@@ -212,17 +206,6 @@ export { matchesQueryDependency, type QueryChangeEnvelope, type QueryDependency 
 export type {
   AssetReference,
   AssetTransfer,
-  CreateNotificationInput,
-  ListNotificationsQuery,
-  ListNotificationsResponse,
-  Notification,
-  NotificationAction,
-  NotificationActorType,
-  NotificationKind,
-  NotificationOrigin,
-  NotificationPriority,
-  NotificationStatus,
-  UpdateNotificationInput,
 } from "./resource-compat";
 export type { ScopedQueryClient } from "./scoped-query";
 export {

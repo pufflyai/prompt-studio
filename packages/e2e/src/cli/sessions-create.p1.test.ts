@@ -51,8 +51,8 @@ describe("pstdio sessions create --workspace-id", () => {
 
       const workspaceOutput = run("workspaces create --provider pstdio.worktree", repo, FLOW_TIMEOUT);
       expect(workspaceOutput).toContain("Created workspace");
-      const workspacesRes = await fetch(`${api.url}/v1/workspaces?project_id=${encodeURIComponent(projectId)}`);
-      const workspaces = (await workspacesRes.json()) as Array<{ id: string; workspace_shorthand: string }>;
+      const workspacesRes = await fetch(`${api.url}/v1/projects/${encodeURIComponent(projectId)}/workspaces`);
+      const workspaces = (await workspacesRes.json()).items as Array<{ id: string; workspace_shorthand: string }>;
       const workspace = workspaces.find((candidate) => candidate.workspace_shorthand === "WS-1");
       expect(workspace).toBeTruthy();
 
@@ -67,8 +67,8 @@ describe("pstdio sessions create --workspace-id", () => {
       expect(sessionResult.stdout).toContain(`Workspace: ${workspace!.workspace_shorthand}`);
 
       // Verify the session appears in the project
-      const sessionsRes = await fetch(`${api.url}/v1/sessions?project_id=${encodeURIComponent(projectId)}`);
-      const sessions = (await sessionsRes.json()) as Array<{ id: string; title: string }>;
+      const sessionsRes = await fetch(`${api.url}/v1/projects/${encodeURIComponent(projectId)}/sessions`);
+      const sessions = (await sessionsRes.json()).items as Array<{ id: string; title: string }>;
       expect(sessions.some((s) => s.title === "test prompt")).toBe(true);
     },
     FLOW_TIMEOUT,

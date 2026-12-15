@@ -50,7 +50,6 @@ export const deployedSelectionWorker = defineCommand({
     );
     if (failures.length) {
       const message = `${failures.length} of ${rowIds.length} selected machines failed.\n${failures.join("\n")}`;
-      await ctx.notify.action({ title: "Could not update every machine", body: message, kind: "failed" });
       throw new Error(message);
     }
     return { rowIds, removed: Boolean(remove) };

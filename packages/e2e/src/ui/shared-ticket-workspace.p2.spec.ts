@@ -18,9 +18,11 @@ test("ticket work opens a shared non-Git folder and loads files without Git requ
     const created = await request.post(`${uiOrigin}/v1/projects`, { data: folderProjectInput({}, path) });
     expect(created.ok()).toBe(true);
     projectId = (await created.json()).id;
-    const workspaceUrl = `${uiOrigin}/v1/workspaces?project_id=${projectId}`;
-    const [workspace] = await (await request.get(workspaceUrl)).json();
-    const providers = await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspace-providers`)).json();
+    const workspaceUrl = `${uiOrigin}/v1/projects/${projectId}/workspaces`;
+    const [workspace] = (await (await request.get(workspaceUrl)).json()).items;
+    const providers = (
+      await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspace-providers/query`)).json()
+    ).items;
     expect(providers.some((provider: { id: string }) => provider.id === "pstdio.worktree")).toBe(false);
     const file = await request.post(`${uiOrigin}/v1/workspaces/${workspace.id}/file?path=notes.md`, {
       data: { content: "# Shared notes\n\nThese files belong to the selected folder.\n" },
@@ -40,7 +42,7 @@ test("ticket work opens a shared non-Git folder and loads files without Git requ
     await expect(
       page.getByRole("region", { name: "Main", exact: true }).getByRole("option").filter({ hasText: workspace.name }),
     ).toBeVisible();
-    const providerRoute = `**/v1/projects/${projectId}/workspace-providers`;
+    const providerRoute = `**/v1/projects/${projectId}/workspace-providers/query`;
     await page.route(providerRoute, (route) => route.fulfill({ status: 503, body: "Provider catalog unavailable" }));
     await page.reload();
     await expect(workspaceNavigation).toBeVisible();
@@ -104,7 +106,7 @@ test("ticket work opens a shared non-Git folder and loads files without Git requ
     await expect(filesTabs).toHaveCount(1);
     await expect(page.locator(".monaco-editor .view-lines")).toContainText("Shared notes");
     expect(gitRequests).toEqual([]);
-    expect(await (await request.get(workspaceUrl)).json()).toEqual([
+    expect((await (await request.get(workspaceUrl)).json()).items).toEqual([
       expect.objectContaining({
         id: workspace.id,
         root_path: path,
@@ -113,7 +115,7 @@ test("ticket work opens a shared non-Git folder and loads files without Git requ
       }),
     ]);
     await executePlannerCommand(request, uiOrigin, projectId!, "archive-ticket", { ticket: ticket.id });
-    expect(await (await request.get(workspaceUrl)).json()).toEqual([
+    expect((await (await request.get(workspaceUrl)).json()).items).toEqual([
       expect.objectContaining({ id: workspace.id, archived: false }),
     ]);
   } finally {

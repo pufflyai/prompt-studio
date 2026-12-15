@@ -163,10 +163,10 @@ describe("POST /v1/projects", () => {
       });
 
       try {
-        const listRes = await verification.app.request("/v1/projects");
+        const listRes = await verification.app.request("/v1/projects/query");
         expect(listRes.status).toBe(200);
 
-        const projects = (await listRes.json()) as { name: string }[];
+        const projects = (await listRes.json()).items as { name: string }[];
         expect(projects.some((project) => project.name === projectName)).toBe(true);
       } finally {
         await verification.close();

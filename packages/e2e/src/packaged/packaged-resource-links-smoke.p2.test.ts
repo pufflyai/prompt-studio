@@ -27,7 +27,7 @@ test("independent extension resources share durable links and resource Activity 
       expect(response.status, JSON.stringify(result)).toBeLessThan(300);
       return result;
     };
-    const project = await request("/v1/projects", folderProjectInput({ name: "Resource links" }, root));
+    const project = (await request("/v1/projects/query", folderProjectInput({ name: "Resource links" }, root))).items;
     for (const name of ["notes", "art"]) {
       const sourcePath = join(root, name);
       mkdirSync(sourcePath);
@@ -79,7 +79,9 @@ test("independent extension resources share durable links and resource Activity 
       request(`/v1/projects/${project.id}/extensions/commands/test.${owner}.command.${command}/execute`, {
         source: "api",
       });
-    const [workspace] = await fetch(`${runtime.baseUrl}/v1/workspaces?project_id=${project.id}`, {
+    const {
+      items: [workspace],
+    } = await fetch(`${runtime.baseUrl}/v1/projects/${project.id}/workspaces`, {
       headers: runtimeAuthorization(runtime.descriptor),
     }).then((response) => response.json());
     const linkHost = (id: string, legacy = false) =>

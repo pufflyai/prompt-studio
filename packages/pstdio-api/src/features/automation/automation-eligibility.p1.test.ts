@@ -35,7 +35,6 @@ const queueRuns = async (databasePath: string, projectId: string) => {
       const { run } = await db.createRun({
         projectId,
         principalId: principal.id,
-        tokenId: null,
         commandId,
         idempotencyKey: commandId,
         inputHash: commandId,

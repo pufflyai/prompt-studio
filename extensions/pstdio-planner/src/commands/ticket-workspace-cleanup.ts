@@ -5,7 +5,7 @@ import { inBatches, ticketSelectionPage } from "../data/ticket-selection";
 
 export type TicketCleanupContext = Pick<
   ExtensionContextBase,
-  "storage" | "settings" | "workspaces" | "notify" | "resources"
+  "storage" | "settings" | "workspaces" | "activity" | "logger" | "resources"
 > & { extensionId?: string; projectId?: string };
 
 const workspaceHasActiveTickets = async (ctx: TicketCleanupContext, workspaceId: string) => {
@@ -60,18 +60,25 @@ export const deleteUnusedLinkedWorkspaces = async (ctx: TicketCleanupContext, ti
     }
     if (failureCount) throw new AggregateError(failures, `${failureCount} workspace deletions failed`);
   } catch (error) {
-    // The ticket change has already persisted. Notify even when the column action returned.
     const errors = error instanceof AggregateError ? error.errors : [error];
-    try {
-      await ctx.notify.action({
-        title: "Workspace cleanup failed",
-        body: `Linked workspace cleanup failed after changing the ticket: ${error instanceof AggregateError ? `${error.message}. ` : ""}${errors.map((item) => (item instanceof Error ? item.message : String(item))).join("; ")}`,
-        kind: "failed",
-        priority: "normal",
-      });
-    } catch {
-      // A notification failure must not undo the ticket change.
-    }
+    const body =
+      "Workspace cleanup failed. " +
+      errors.map((item) => (item instanceof Error ? item.message : String(item))).join("; ");
+    ctx.logger.warn(body);
+    const { projectId, extensionId } = ctx;
+    if (!projectId || !extensionId) return;
+    await inBatches(tickets, async ({ id }) => {
+      await ctx.activity
+        .publish(
+          { projectId, extensionId, type: "ticket", id },
+          {
+            kind: "comment",
+            key: crypto.randomUUID(),
+            body: "Workspace cleanup failed. Check the workspace list and retry any remaining deletions.",
+          },
+        )
+        .catch(() => ctx.logger.warn("Could not record workspace cleanup failure.", { id }));
+    });
   }
 };
 

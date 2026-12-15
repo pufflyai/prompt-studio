@@ -157,7 +157,6 @@ test("a signed-in user lists, opens a preview and queues shutdown with no contro
     if (path.endsWith("/cancel")) return { status: 200, body: { ...f.machine, state: "canceled" } };
     return { status: 200, body: f.machine };
   };
-  f.ctx.notify.action = async () => ({ id: "notification-id" }) as never;
   f.ctx.automation.enqueue = async (input) => {
     expect(input.input?.params).toEqual({ machineId: f.machine.id, expectedCloudSignIn: session.generation });
     return { id: "run-id" } as Awaited<ReturnType<typeof f.ctx.automation.enqueue>>;

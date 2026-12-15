@@ -150,7 +150,9 @@ const seedTickets = async (
 const seedWorkspaces = async (api: StackApi, repoRoot: string, project: Project, total: number) => {
   type Workspace = { id: string; is_default: boolean; provider_state: string };
   const list = async () =>
-    (await api.get<Workspace[]>(`/workspaces?project_id=${project.id}`)).filter((row) => !row.is_default);
+    (await api.get<{ items: Workspace[] }>(`/projects/${project.id}/workspaces`)).items.filter(
+      (row) => !row.is_default,
+    );
   // Failed and provisioning workspaces count too, so a rerun does not keep adding checkouts.
   const missing = Math.max(0, total - (await list()).length);
   if (missing > 0) await enableWorktrees(api, repoRoot, project);
@@ -258,7 +260,9 @@ export const seedLargeProject = async (connectionPath: string) => {
       const projectSessions = sessions.get(project.id) ?? [];
       // Only sessions that imported can be linked; a failed one would fail the whole ticket batch.
       const live = new Set(
-        (await api.get<{ id: string }[]>(`/sessions?project_id=${project.id}`)).map((session) => session.id),
+        (await api.get<{ items: { id: string }[] }>(`/projects/${project.id}/sessions`)).items.map(
+          (session) => session.id,
+        ),
       );
       const linksFor = linkPlan(size.tickets, workspaces[index]!, projectSessions, live);
       const tickets = await seedTickets(api, project, `L${index + 1}`, size.tickets, linksFor);

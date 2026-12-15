@@ -27,13 +27,12 @@ export type ExtensionsRouteDeps = Pick<
   | "extensionSettingsDBService"
   | "preferencesDBService"
   | "extensionSettingsService"
-  | "notificationService"
   | "sessionQueueEntriesService"
   | "sessionQueueLifecycle"
   | "settingsService"
   | "storagePositions"
   | "skillService"
-  | "workspaceCapacityService"
+  | "localDevice"
   | "workspaceSessionService"
 > & {
   automationService: RouteDeps["automationService"];

@@ -113,7 +113,6 @@ test.each(
       if (options.projectSetupNeedsWorker) return workerDisposed.promise;
       return done();
     },
-    notificationWakeTimer: setInterval(() => {}, 60_000),
     stopDeadRowCleanup: done,
     unsubscribeExtensionEvents: () => {},
     extensionRuntime: {

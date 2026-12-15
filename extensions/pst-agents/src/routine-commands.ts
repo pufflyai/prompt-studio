@@ -173,7 +173,7 @@ export const tick = defineCommand({
   title: l10n("routines.tick", "Check due routines"),
   async run(ctx) {
     await requireLocalProject(ctx);
-    const { deviceId } = await ctx.workspaces.getCapacity();
+    const { deviceId } = await ctx.workspaces.getDevice();
     const now = new Date().toISOString();
     // A worker can change nextDueAt, the index sort key. Finish paging the
     // current minute before starting workers so they cannot move the cursor.

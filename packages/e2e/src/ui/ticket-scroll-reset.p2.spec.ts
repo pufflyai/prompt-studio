@@ -5,10 +5,10 @@ import { uiOrigin as apiBase } from "../ui-server";
 import { openTicketPageInMain } from "./helpers/open-ticket-in-main";
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
-  const res = await request.get(`${apiBase}/v1/projects`);
+  const res = await request.get(`${apiBase}/v1/projects/query`);
   expect(res.ok()).toBe(true);
 
-  const projects = (await res.json()) as { id: string }[];
+  const projects = (await res.json()).items as { id: string }[];
   for (const project of projects) {
     await request.delete(`${apiBase}/v1/projects/${project.id}`);
   }

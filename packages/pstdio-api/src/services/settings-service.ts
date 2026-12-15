@@ -6,7 +6,6 @@ import type { EventBus } from "../features/sync/event-bus";
 export type SettingsServiceDeps = {
   eventBus: EventBus;
   settingsDb: ReturnType<typeof createSettingsDBService>;
-  onCapacityAvailable?: () => Promise<void>;
 };
 
 export const createSettingsService = (deps: SettingsServiceDeps) => {
@@ -18,7 +17,6 @@ export const createSettingsService = (deps: SettingsServiceDeps) => {
   const update = async (input: UpdateSettingsInput) => {
     const settings = await deps.settingsDb.update(input);
     deps.eventBus.emit("settings", "set", settings);
-    if ("max_concurrent_sessions" in input) await deps.onCapacityAvailable?.();
     return settingsSchema.parse(settings);
   };
 

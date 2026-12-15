@@ -109,10 +109,10 @@ test("bulk archives 28 tickets before host workspace cleanup completes", async (
 
 test("bulk cleanup attempts every workspace and reports all deletion failures", async () => {
   const { storage, workspaces, columnId } = await seedColumn(4);
-  const notificationPosted = deferred();
+  const commentPosted = deferred();
   const attempted: string[] = [];
   const deleted: string[] = [];
-  const notifications: unknown[] = [];
+  const comments: unknown[] = [];
   const failedIds = new Set([workspaces[0].id, workspaces[2].id]);
   const ctx = makeCommandContext({
     storage,
@@ -126,10 +126,10 @@ test("bulk cleanup attempts every workspace and reports all deletion failures", 
           deleted.push(id);
         },
       },
-      notify: {
-        action: async (notification: unknown) => {
-          notifications.push(notification);
-          notificationPosted.resolve();
+      activity: {
+        publish: async (_ref: unknown, comment: unknown) => {
+          comments.push(comment);
+          commentPosted.resolve();
         },
       } as never,
     },
@@ -137,16 +137,12 @@ test("bulk cleanup attempts every workspace and reports all deletion failures", 
 
   await prepareArchiveContext(ctx);
   await archiveTicketColumnAction(ctx, { columnId, actionId: "archive_all" });
-  await notificationPosted.promise;
+  await commentPosted.promise;
 
   expect(attempted.sort()).toEqual(workspaces.map((workspace) => workspace.id).sort());
   expect(deleted.sort()).toEqual([workspaces[1].id, workspaces[3].id].sort());
   expect((await ticketsCollection(storage).list()).every((ticket) => ticket.archived)).toBe(true);
-  expect(notifications).toEqual([
-    expect.objectContaining({
-      kind: "failed",
-      body: expect.stringContaining(`Cannot delete ${workspaces[0].id}`),
-    }),
-  ]);
-  expect((notifications[0] as { body: string }).body).toContain(`Cannot delete ${workspaces[2].id}`);
+  expect(comments).toContainEqual(
+    expect.objectContaining({ kind: "comment", body: expect.stringContaining("Workspace cleanup failed") }),
+  );
 });

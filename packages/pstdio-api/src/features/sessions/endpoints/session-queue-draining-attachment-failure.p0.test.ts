@@ -18,17 +18,15 @@ describe("session queue draining with a corrupted attachment entry", () => {
     const isolated = await createIsolatedApp({ deferExit: true });
     try {
       const project = await createProject(isolated.app, "Corrupted Attachment Drain Project");
-
-      // Cap concurrency so the sessions below queue behind a capacity holder.
       await isolated.app.request("/v1/settings", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ max_concurrent_sessions: 1 }),
+        body: JSON.stringify({}),
       });
 
       const holder = await isolated.deps.sessionService.create({
         project_id: project.id,
-        title: "Capacity holder",
+        title: "Finishing session",
         agent: FAKE_ID,
         cwd: "/tmp",
       });
@@ -59,7 +57,7 @@ describe("session queue draining with a corrupted attachment entry", () => {
         { emitStartedHook: false },
       );
 
-      // Freeing capacity drains the queue starting from the corrupted entry.
+      // A completion triggers recovery of pending entries.
       await isolated.deps.sessionService.transitionStatus(holder.id, "completed");
 
       await waitForSessionStatus(isolated, corrupted.id, "failed");

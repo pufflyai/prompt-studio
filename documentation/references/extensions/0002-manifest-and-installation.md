@@ -390,7 +390,7 @@ pst extensions permissions revoke acme.agent
 The same owner-authenticated API backs both:
 `GET`, `PUT` and `DELETE /v1/projects/{projectId}/extension-process-environment/{extensionId}`.
 `PUT` takes the names and the `sourceIdentity` the caller read, and is refused with `409` when the
-source has changed since then. Scoped machine tokens cannot call these routes.
+source has changed since then.
 
 A grant covers one project. Values saved in Settings stay available across verified updates of
 the same extension from the host's configured registry, in the same folder, when the requested

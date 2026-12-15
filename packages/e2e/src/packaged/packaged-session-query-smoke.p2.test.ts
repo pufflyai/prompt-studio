@@ -126,10 +126,10 @@ test("packaged session APIs expose usage, execution exits, and guarded follow-up
     expect(restarted.outcome.value).toEqual(page);
     const active = await request(commandPath, { source: "api", params: { orderBy: "lastActivity", anchor } });
     expect(active.outcome.value).toEqual(page);
-    const rows = await request(
-      `/sessions?project_id=${project.id}&created_from=${encodeURIComponent(session.created_at)}`,
-    );
-    expect(rows).toMatchObject([{ id: session.id, usage_json: usage }]);
+    const rows = (
+      await request(`/projects/${project.id}/sessions?createdFrom=${encodeURIComponent(session.created_at)}`)
+    ).items;
+    expect(rows).toMatchObject([{ id: session.id, usage: page.items[0].usage }]);
     const execute = async (id: string, params: unknown) =>
       (
         await request(`/projects/${project.id}/extensions/commands/test.session-query.command.${id}/execute`, {

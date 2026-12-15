@@ -236,13 +236,11 @@ try {
   writeFileSync(join(evidence, "update.txt"), await run(updater, ["--update", feedUrl]));
   const updated = await verifyInstalled(candidate.version, "updated");
   active = await launchInstalled(candidate.version);
-  const projects = (await active.page.evaluate(async () =>
-    (
-      await fetch("/v1/projects", {
-        headers: { authorization: `Bearer ${localStorage.getItem("pstdio.browserSession")}` },
-      })
-    ).json(),
-  )) as Array<{
+  const projects = (await active.page.evaluate(async () => {
+    const headers = { authorization: `Bearer ${localStorage.getItem("pstdio.browserSession")}` };
+    const response = await fetch("/v1/projects/query", { headers });
+    return (await response.json()).items;
+  })) as Array<{
     id: string;
     name: string;
   }>;

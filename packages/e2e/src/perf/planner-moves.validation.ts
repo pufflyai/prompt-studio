@@ -12,7 +12,7 @@ const api = await request.newContext({
   baseURL: `http://127.0.0.1:${connection.apiPort}`,
   extraHTTPHeaders: { authorization: `Bearer ${connection.apiToken}` },
 });
-const project = (await (await api.get("/v1/projects")).json()).find(
+const project = (await (await api.get("/v1/projects/query")).json()).items.find(
   (item: { name: string }) => item.name === "project",
 );
 assert(project);

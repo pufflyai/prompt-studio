@@ -43,9 +43,7 @@ export interface KanbanRendererBoardColumn {
   /** Cards in the column before search narrowed it. Set only while a search is active. */
   totalCount?: number;
   /** @deprecated Remove this option. Cards can always be dragged between columns. */
-  canDragIn?: boolean;
   /** @deprecated Remove this option. Cards can always be dragged between columns. */
-  canDragOut?: boolean;
   canCreate: boolean;
   actions: KanbanRendererBoardColumnAction[];
 }

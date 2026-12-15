@@ -71,7 +71,9 @@ export const createBoardViewReader = (deps: BoardViewsDeps, emitView: (row: View
     await initializeResolved(board);
     const page = await db.query(board.scope, input);
     const rows = await cleanResolvedRows(board, page.rows);
-    return { items: rows.map((row) => savedView(board, row)), nextCursor: page.nextCursor };
+    const defaultViewId =
+      (await db.getDefault(board.scope))?.default_view_id ?? (input.cursor ? undefined : rows[0]?.id);
+    return { items: rows.map((row) => savedView(board, row)), nextCursor: page.nextCursor, defaultViewId };
   };
 
   return { savedView, summary, listResolved, queryResolved };

@@ -15,8 +15,6 @@ import type { WebviewPreferencesGetParams, WebviewPreferencesSetParams } from ".
 export type { WebviewPreferencesGetParams, WebviewPreferencesSetParams } from "./webview-preferences";
 
 import type { AgentInfo, AgentModel, HarnessParamsInfo } from "../../agents";
-import type { TerminalSessionOperation, TerminalSessionResult } from "../../extensions.terminal";
-import type { CreateNotificationInput, Notification, NotificationStatus } from "../../notifications/types";
 import type {
   PerformanceControlRequest,
   PerformanceReadRequest,
@@ -55,16 +53,12 @@ export const WEBVIEW_DECLARABLE_CAPABILITIES = [
   "page.params.update",
   "placement.close",
   "notification.show",
-  "notification.action",
-  "notification.resolve",
-  "notification.dismiss",
   "preferences.get",
   "preferences.set",
   "extension.settings.all",
   "extension.settings.get",
   "extension.settings.set",
   "extension.settings.delete",
-  "terminal.session",
   "files.upload",
   "files.download",
   "files.save",
@@ -130,15 +124,6 @@ export interface WebviewNotificationShowParams {
 }
 
 /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-export type WebviewNotificationActionParams = Omit<CreateNotificationInput, "projectId">;
-/** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-export interface WebviewNotificationResolveParams {
-  id?: string;
-  dedupeKey?: string;
-  status?: Extract<NotificationStatus, "done" | "dismissed" | "expired">;
-}
-/** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-export type WebviewNotificationDismissParams = Pick<WebviewNotificationResolveParams, "id" | "dedupeKey">;
 
 export interface WebviewPageParamsUpdateParams {
   /** Merge overrides into the active page. Null resets a name to its declared default. */
@@ -268,11 +253,8 @@ export interface WebviewHostCapabilityParams {
   "placement.close": Record<string, never>;
   "notification.show": CommandNotice | WebviewNotificationShowParams;
   /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-  "notification.action": WebviewNotificationActionParams;
   /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-  "notification.resolve": WebviewNotificationResolveParams;
   /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-  "notification.dismiss": WebviewNotificationDismissParams;
   "preferences.get":
     | WebviewPreferencesGetParams
     | { op: "query"; query: WebviewServiceQueryRequest<WebviewPreferenceQuery> };
@@ -282,7 +264,6 @@ export interface WebviewHostCapabilityParams {
   "extension.settings.set": WebviewExtensionSettingSetParams;
   "extension.settings.delete": WebviewExtensionSettingKeyParams;
   /** @deprecated Use the host terminal surface. */
-  "terminal.session": TerminalSessionOperation;
   "files.upload": WebviewFilesUploadParams;
   "files.download": WebviewFilesDownloadParams;
   "files.save": WebviewFilesDownloadParams;
@@ -319,11 +300,8 @@ export interface WebviewHostCapabilityResults {
   "placement.close": void;
   "notification.show": void;
   /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-  "notification.action": Notification;
   /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-  "notification.resolve": Notification | { resolved: number; notifications: Notification[] };
   /** @deprecated Invoke a command using ctx.notify.setStatus or setStatusByKey. */
-  "notification.dismiss": Notification | { resolved: number; notifications: Notification[] };
   "preferences.get": WebviewPreferencesSetParams["value"] | WebviewCommandQuerySnapshot | undefined;
   "preferences.set": { name: string; value: WebviewPreferencesSetParams["value"] };
   "extension.settings.all": Record<string, unknown>;
@@ -331,7 +309,6 @@ export interface WebviewHostCapabilityResults {
   "extension.settings.set": { key: string; value: unknown };
   "extension.settings.delete": void;
   /** @deprecated Use the host terminal surface. */
-  "terminal.session": TerminalSessionResult;
   "files.upload": ExtensionBlobRef;
   /** The browser accepted the download; completion and cancellation belong to its download UI. */
   "files.download": void;
@@ -394,10 +371,4 @@ export type WebviewHostCapabilityResult<
             : Params extends { op: "readText" | "imageUrl" }
               ? string
               : WebviewHostCapabilityResults[Capability]
-          : Capability extends "terminal.session"
-            ? Params extends { operation: "open" }
-              ? Extract<TerminalSessionResult, { operation: "open" }>
-              : Params extends { operation: "write" | "resize" | "kill" | "subscribe" }
-                ? Exclude<TerminalSessionResult, { operation: "open" }>
-                : TerminalSessionResult
-            : WebviewHostCapabilityResults[Capability];
+          : WebviewHostCapabilityResults[Capability];

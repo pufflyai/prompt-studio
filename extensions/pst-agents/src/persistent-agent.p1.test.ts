@@ -39,7 +39,7 @@ async function fixture() {
           workspaces.push({ id, params: input.params });
           return { ...workspace, id };
         },
-        getCapacity: async () => ({ deviceId: "device-1", deviceName: "Local", activeCount: 0, limit: null }),
+        getDevice: async () => ({ deviceId: "device-1", deviceName: "Local" }),
       },
       sessions: {
         submissions: {

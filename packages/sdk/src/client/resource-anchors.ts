@@ -13,8 +13,6 @@ export interface ResourceAnchorsClient {
   addAnchors(projectId: string, resource: ResourceRef, anchors: ResourceAnchor[]): Promise<void>;
   removeAnchors(projectId: string, resource: ResourceRef, refs: ResourceRef[]): Promise<void>;
   queryAnchors(projectId: string, input: ResourceAnchorQuery): Promise<Page<ResourceAnchorPage["items"][number]>>;
-  /** @deprecated Use queryAnchors for the required nullable cursor contract. */
-  listAnchors(projectId: string, input: ResourceAnchorQuery): Promise<ResourceAnchorPage>;
 }
 
 export const createResourceAnchorsClient = (request: RequestFn): ResourceAnchorsClient => ({
@@ -39,6 +37,4 @@ export const createResourceAnchorsClient = (request: RequestFn): ResourceAnchors
     );
     return { ...page, nextCursor: page.nextCursor ?? null };
   },
-  listAnchors: (projectId, input) =>
-    request(`/v1/projects/${encodeURIComponent(projectId)}/resource-anchors/query`, { method: "POST", body: input }),
 });

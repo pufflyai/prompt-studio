@@ -16,13 +16,13 @@ Each setting has a scope that decides where its value is stored:
 
 Open **Settings** from the footer of the sidebar, or press **Mod+,** (Cmd+, on macOS, Ctrl+, elsewhere). Settings has these groups:
 
-- **Workbench** holds app settings such as **Runtime**, with the project's default harness and model and **Max concurrent sessions**, and **Appearance**, where you choose the theme.
+- **Workbench** holds app settings such as **Runtime**, with the project's default harness and model, and **Appearance**, where you choose the theme.
 - **Project** holds settings for the current project, such as **Project folder** and **Templates**.
 - **Cloud** holds account and sync settings. **Teams** appears when the Cloud extension and the Teams flag are both enabled.
 
 ## Feature flags
 
-With **Prompt Studio Dev** enabled, select **Flags** in the status bar. Turn on **Notifications**, **Machine tokens**, **Teams**, or **Managed Extensions**. Enable both **Teams** and **Managed Extensions** to see the policy tab under **Settings → Cloud → Teams**. Hiding the tab leaves existing team requirements in force. Each flag starts off and applies to all projects on this installation. You can also read and update the flags with `GET /v1/settings` and `PATCH /v1/settings` using `notifications_enabled`, `machine_tokens_enabled`, `teams_enabled`, and `managed_extensions_enabled`.
+With **Prompt Studio Dev** enabled, select **Flags** in the status bar. Turn on **Teams** or **Managed Extensions**. Enable both **Teams** and **Managed Extensions** to see the policy tab under **Settings → Cloud → Teams**. Hiding the tab leaves existing team requirements in force. Each flag starts off and applies to all projects on this installation. You can also read and update the flags with `GET /v1/settings` and `PATCH /v1/settings` using `teams_enabled` and `managed_extensions_enabled`.
 
 ## Extension settings
 

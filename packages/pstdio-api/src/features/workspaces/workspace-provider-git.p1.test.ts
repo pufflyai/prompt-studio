@@ -112,7 +112,7 @@ afterAll(async () => {
 
 test("installed Git lifecycle uses the public provider for existing IDs and preserves checkout identity across restart", async () => {
   const providers = async () =>
-    await (await handle.app.request(`/v1/projects/${projectId}/workspace-providers`)).json();
+    (await (await handle.app.request(`/v1/projects/${projectId}/workspace-providers/query`)).json()).items;
   expect(await providers()).toEqual([]);
   const extensionPath = fileURLToPath(new URL("../../../../../extensions/pstdio-workspaces/", import.meta.url));
   const manifest = JSON.parse(await readFile(join(extensionPath, "package.json"), "utf8"));
@@ -188,7 +188,6 @@ test("installed Git lifecycle uses the public provider for existing IDs and pres
 });
 
 test.each([
-  "pstdio.git-workspaces.workspace-type.git",
   "pstdio.workspaces.workspace-type.git",
 ])("%s remains usable for fresh and historical workspaces", async (providerId) => {
   const created = await post("/v1/workspaces", {

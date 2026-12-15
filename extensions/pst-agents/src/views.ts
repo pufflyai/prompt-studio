@@ -66,7 +66,7 @@ const agentTable = defineView({
     emptyDescription: l10n("agents.emptyDescription", "Set up Supervisor on the device that will run it."),
     async query(ctx, { page, filter, sorts }) {
       await requireLocalProject(ctx);
-      const { deviceId } = await ctx.workspaces.getCapacity();
+      const { deviceId } = await ctx.workspaces.getDevice();
       const supervisor = await projectSupervisor(ctx.storage);
       const result = await readCollectionViewPage(ctx.storage, {
         index: agentIndex.name,
@@ -148,7 +148,7 @@ const supervisorTree = defineView({
       const supervisor = await projectSupervisor(ctx.storage);
       if (supervisor?.deleting) return [];
       const resource =
-        supervisor && supervisor.deviceId === (await ctx.workspaces.getCapacity()).deviceId
+        supervisor && supervisor.deviceId === (await ctx.workspaces.getDevice()).deviceId
           ? agentRef(ctx, { id: supervisor.id, name: "Supervisor" })
           : undefined;
       const children = resource

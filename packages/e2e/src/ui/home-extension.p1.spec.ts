@@ -299,8 +299,8 @@ const presentationProject = async (page: Page, request: APIRequestContext) => {
   expect(created.ok()).toBe(true);
   const project = (await created.json()) as { id: string };
   const cleanup = await installPresentationTool(request, project.id);
-  const workspacesUrl = `/v1/workspaces?project_id=${project.id}`;
-  const before = (await (await request.get(workspacesUrl)).json()) as { id: string; isDefault: boolean }[];
+  const workspacesUrl = `/v1/projects/${project.id}/workspaces`;
+  const before = (await (await request.get(workspacesUrl)).json()).items as { id: string; isDefault: boolean }[];
   const sessionResponse = await request.post("/v1/sessions", {
     data: {
       project_id: project.id,
@@ -359,7 +359,7 @@ const presentationProject = async (page: Page, request: APIRequestContext) => {
       await registered;
     },
     assertRetained: async () => {
-      expect(await (await request.get(workspacesUrl)).json()).toEqual(before);
+      expect((await (await request.get(workspacesUrl)).json()).items).toEqual(before);
       expect((await (await request.get(`/v1/sessions/${session.id}`)).json()).status).toBe("in_progress");
     },
     dispose: async () => {

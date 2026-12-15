@@ -18,7 +18,6 @@ export type {
   ExtensionWebviewSettingsAdapter,
 } from "../extension-host/bridge/extension-webview-host-adapters";
 export { createExtensionWebviewHostCapabilities } from "../extension-host/bridge/extension-webview-host-capabilities";
-export { createTerminalSessionCapability } from "../extension-host/bridge/terminal-session-capability";
 export { useBridgeWebviewFrame } from "../extension-host/bridge/use-bridge-webview-frame";
 export { useStatusBarContext } from "../extension-host/bridge/use-status-bar-context";
 export {

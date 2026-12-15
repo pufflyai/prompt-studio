@@ -1,9 +1,7 @@
 import type {
-  CreateNotificationInput,
   ExtensionBlobRef,
   ExtensionUpgradeReviewRequest,
   ExtensionUpgradeReviewResponse,
-  Notification,
   ProjectExtensionInstance,
   WebviewArtifactFile,
   WorkbenchExtensionAutomationRecord,
@@ -16,11 +14,6 @@ const projectPath = (projectId: string) => `/v1/projects/${encodeURIComponent(pr
 const artifactPath = (projectId: string, instanceId: string, mountId: string) =>
   `${projectExtensionPath(projectId, instanceId)}/artifacts/${encodeURIComponent(mountId)}`;
 export const createExtensionManagementClient = (request: RequestFn) => ({
-  createNotification: (projectId: string, extensionId: string, body: Omit<CreateNotificationInput, "projectId">) =>
-    request<Notification>(`${projectPath(projectId)}/${encodeURIComponent(extensionId)}/notifications`, {
-      method: "POST",
-      body,
-    }),
   metadata: (projectId: string, options?: { signal?: AbortSignal }) =>
     request<WorkbenchExtensionMetadata>(`${projectPath(projectId)}/ui`, options),
   contributions: (projectId: string, instanceId: string, options?: { signal?: AbortSignal }) =>

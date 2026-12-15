@@ -243,24 +243,6 @@
         "source": "Un proyecto del equipo requiere este origen. Su propietario gestiona las actualizaciones y la eliminación.",
         "unavailable": "Conéctate a Cloud para verificar los controles de extensiones."
       }
-    },
-    "machineTokens": {
-      "title": "Tokens de máquina",
-      "description": "Emite credenciales con caducidad para comandos de automatización exactos de este proyecto.",
-      "issuedTitle": "Copia este token ahora",
-      "issuedDescription": "El token completo solo se muestra una vez y no se puede recuperar.",
-      "copy": "Copiar",
-      "issueTitle": "Emitir token",
-      "name": "Responsable y propósito",
-      "scopes": "IDs de comandos permitidos",
-      "scopesHint": "Introduce un ID de comando habilitado para automatización por línea.",
-      "expiry": "Caduca en días",
-      "issue": "Emitir token",
-      "issueFailed": "No se pudo emitir el token de máquina",
-      "activeTitle": "Tokens activos",
-      "empty": "No hay tokens de máquina activos.",
-      "expires": "Caduca el {{date}}",
-      "revoke": "Revocar"
     }
   },
   "list": {

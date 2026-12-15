@@ -9,9 +9,8 @@ import { apiLogger } from "../../lib/logger";
 import { ExtensionUpgradeUnavailableError } from "../../services/extension-upgrade-unavailable-error";
 import type { RouteDeps } from "../deps";
 import { provisionProjectWorkspaces } from "../workspaces/provision-coordinator";
-import { legacyGitProviderId, runtimeProviderId, worktreeProviderId } from "../workspaces/workspace-provider-identity";
+import { runtimeProviderId } from "../workspaces/workspace-provider-identity";
 import { reconcileProviderWorkspaces } from "../workspaces/workspace-provider-reconciliation";
-import { findWorkspaceProviderRecord } from "../workspaces/workspace-provider-runtime";
 import { adoptWorkspacesTool } from "./adopt-workspaces-tool";
 import { createSingleCatalogInstaller } from "./catalog-installation";
 import type { ExtensionsRouteDeps } from "./deps";
@@ -45,25 +44,7 @@ export class ExtensionProviderInUseError extends Error {}
 const extensionProviderWorkspaces = async (deps: LifecycleDeps, projectId: string, extensionId: string) => {
   const prefix = `${extensionId}.workspace-type.`;
   const workspaces = await deps.workspaceService.listForProviderReconciliation(projectId);
-  const legacyProvider =
-    ["pstdio.git-workspaces", "pstdio.workspaces"].includes(extensionId) &&
-    workspaces.some((workspace) => [worktreeProviderId, legacyGitProviderId].includes(workspace.provider_id));
-  // The legacy provider and its successor share public IDs. Resolve that handoff
-  // only when those workspaces exist; ordinary removal needs no project runtime.
-  const runtime = legacyProvider ? (await deps.extensionRuntimeCatalog.get(projectId)).runtime : undefined;
-  return workspaces.filter((workspace) => {
-    const provider = runtime && findWorkspaceProviderRecord(runtime, workspace.provider_id);
-    if (provider) return provider.extensionId === extensionId;
-    // Provider IDs identify their owner without loading every tool in the project.
-    // A suspended runtime read must not prevent removing an unrelated tool.
-    // A disabled predecessor still owns its checkouts until an active successor takes over.
-    if (
-      extensionId === "pstdio.git-workspaces" &&
-      [worktreeProviderId, legacyGitProviderId].includes(workspace.provider_id)
-    )
-      return true;
-    return runtimeProviderId(workspace.provider_id).startsWith(prefix);
-  });
+  return workspaces.filter((workspace) => runtimeProviderId(workspace.provider_id).startsWith(prefix));
 };
 
 const refreshProviderWorkspaces = async (deps: LifecycleDeps, projectId: string, extensionId: string) => {

@@ -2,13 +2,11 @@ import { test as causalTest } from "../helpers/causal-evidence-test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { expect, mergeTests, test as sessionTest } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { test as notificationTest } from "./helpers/notification-settings";
 import { installShortcutReferenceExtension } from "./helpers/shortcut-reference-extension";
 import { showSidenavEntry } from "./helpers/sidenav-navigation";
 import { changeThemeThroughCommandPalette } from "./helpers/theme-picker";
 
-const test = mergeTests(notificationTest, sessionTest, causalTest);
-test.use({ notificationsEnabled: true });
+const test = mergeTests(sessionTest, causalTest);
 
 test("the fullscreen shortcut toggles from editing and completes shortcut mode", async ({ page, request }) => {
   const response = await request.post(`${apiBase}/v1/projects`, {
@@ -197,7 +195,7 @@ test("lists every registered keyboard shortcut", async ({ page, request }, testI
     "workbench.action.navigateBack",
     "workbench.action.navigateForward",
     "workbench.toggleSideBar",
-    "dashboard.openNotifications",
+
     "dashboard.openShortcuts",
   ]) {
     await search.fill(commandId);

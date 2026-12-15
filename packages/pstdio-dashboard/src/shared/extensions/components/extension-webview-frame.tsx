@@ -67,17 +67,6 @@ interface ExtensionWebviewFrameProps {
   workbench?: WorkbenchCore;
 }
 
-const webviewOwnerKey = (props: ExtensionWebviewFrameProps, installedExtensionId?: string) =>
-  JSON.stringify([
-    props.projectId,
-    props.extensionId,
-    props.extensionInstanceId,
-    installedExtensionId,
-    props.webviewId,
-    props.webview?.runtimeUrl,
-    props.webview?.moduleUrl,
-  ]);
-
 const currentLocale = () => i18n.resolvedLanguage ?? i18n.language ?? "en";
 const useWebviewLocale = () => {
   const [locale, setLocale] = useState(currentLocale);
@@ -158,8 +147,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const owner = getRuntimeCollections();
   const queryScope = useDashboardQueryScope();
   const visibility = useWebviewVisibility(props.visible);
-  const { extensionId, extensionInstanceId, installName, projectId, resource, terminal, title, webview, webviewId } =
-    props;
+  const { extensionId, extensionInstanceId, installName, projectId, resource, title, webview, webviewId } = props;
   const { themePreference, themePreferences } = useThemePreference();
   const projectExtensions = useProjectExtensions(projectId);
   const { showError, showNotice, feedback, clearError, requireReload, surfaceRef } = useWebviewFeedback(
@@ -230,7 +218,6 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
       accountQueries: serviceQueries.account,
       performanceQueries: serviceQueries.performance,
       hostEvents,
-      terminal,
       ...createFrameCommandAdapters({
         workbench: props.workbench,
         projectId,
@@ -282,7 +269,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
       installName,
     }),
   });
-  const capabilities = createExtensionWebviewHostCapabilities(adapters, webviewOwnerKey(props, installedExtensionId));
+  const capabilities = createExtensionWebviewHostCapabilities(adapters);
 
   if (!webview.runtimeUrl || !webview.moduleUrl) {
     if (!webview.assetUrl) {
