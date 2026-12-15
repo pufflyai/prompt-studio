@@ -4,6 +4,10 @@ import type { TreeListNode, TreeListSection } from "./tree-list.types";
 import { createTreeListDropHandler, treeListCollisionDetection } from "./tree-list-drag-handling";
 import { findNodeLocation, type TreeListMovePolicy, verticalTreeDrag } from "./tree-list-reorder";
 
+// A new options object would refresh every drag handle via dnd-kit's activators.
+const pointerOptions = { activationConstraint: { distance: 4 } };
+export const useTreeListDragSensors = () => useSensors(useSensor(PointerSensor, pointerOptions));
+
 export const SharedTreeListDragContext = createContext(false);
 
 interface TreeListDragProviderProps {
@@ -18,7 +22,7 @@ interface TreeListDragProviderProps {
 
 export const TreeListDragProvider = (props: TreeListDragProviderProps) => {
   const { sections, canMove, onReorderSections, onReorderNodes, children } = props;
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const sensors = useTreeListDragSensors();
   const collisionDetection = treeListCollisionDetection(sections, canMove);
   const point = useRef<{ x: number; y: number } | null>(null);
   const handleDragEnd = createTreeListDropHandler({ sections, canMove, onReorderSections, onReorderNodes });

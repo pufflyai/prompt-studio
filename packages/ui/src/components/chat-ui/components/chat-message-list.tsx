@@ -1,14 +1,15 @@
 import { Box } from "@chakra-ui/react";
-import { defaultRangeExtractor, measureElement } from "@tanstack/react-virtual";
+import { measureElement } from "@tanstack/react-virtual";
 import { useContext, useEffect, useLayoutEffect, useState } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import { useVirtualizer } from "@/utils/use-virtualizer";
+import type { ChatImageHistory } from "../links/chat-image-sources";
 import { shouldJumpToStart } from "./chat-home-key";
 import { useMessageAnimationKeys } from "./chat-message-animation";
 import { ChatMessageRowLayout } from "./chat-message-row-layout";
 import {
   type ChatMessageRow,
-  getChatStickyRowIndex,
+  getChatTurnPromptIndex,
   hasChatRowGap,
   isChatMessageContinuation,
 } from "./chat-message-rows";
@@ -19,11 +20,10 @@ import { useTailReady } from "./use-chat-tail-ready";
 import { ToolActivityContext } from "./working-activity";
 
 interface ChatMessageListProps {
+  imageHistory: ChatImageHistory;
   outlineHost?: HTMLElement | null;
   rows: ChatMessageRow[];
   hideActiveQuestionForms: boolean;
-  expandedStickyMessageKeys: Set<string>;
-  onToggleStickyMessage: (rowKey: string) => void;
   onReady?: () => void;
   onVisibleMessageIdsChange?: (ids: string[]) => void;
   onForkMessage?: (messageId: string) => void | Promise<void>;
@@ -36,15 +36,7 @@ const VIRTUAL_LIST_GAP = 8;
 const retainTailOffset = () => false;
 
 export const ChatMessageList = (props: ChatMessageListProps) => {
-  const {
-    rows,
-    hideActiveQuestionForms,
-    expandedStickyMessageKeys,
-    onToggleStickyMessage,
-    onReady,
-    onForkMessage,
-    forkDisabledReason,
-  } = props;
+  const { rows, hideActiveQuestionForms, onReady, onForkMessage, forkDisabledReason } = props;
   const { scrollRef, state, stopScroll, isAtBottom } = useStickToBottomContext();
   const rowKeys = rows.map((row) => row.key);
   const animatedKeys = useMessageAnimationKeys(rowKeys);
@@ -52,7 +44,7 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
   const [toolExpansion] = useState(() => new Map<string, Set<string>>());
   const initialHeight = scrollRef.current?.clientHeight || 1;
   const gapCount = rows.reduce((count, _row, index) => count + Number(hasChatRowGap(rows, index)), 0);
-  const { virtualizer, virtualItems, totalSize, measurements } = useVirtualizer<HTMLDivElement, HTMLDivElement>({
+  const { virtualizer, virtualItems, totalSize } = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: rows.length,
     getScrollElement: () => scrollRef.current as HTMLDivElement | null,
     estimateSize: (index) => ESTIMATED_MESSAGE_HEIGHT + (hasChatRowGap(rows, index) ? VIRTUAL_LIST_GAP : 0),
@@ -67,12 +59,6 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
     initialRect: { width: 0, height: initialHeight },
     initialOffset: () =>
       Math.max(rows.length * ESTIMATED_MESSAGE_HEIGHT + gapCount * VIRTUAL_LIST_GAP - initialHeight, 0),
-    rangeExtractor: (range) => {
-      const indexes = defaultRangeExtractor(range);
-      const stickyIndex = getChatStickyRowIndex(rows, range.startIndex);
-      if (stickyIndex !== null && !indexes.includes(stickyIndex)) indexes.unshift(stickyIndex);
-      return indexes;
-    },
   });
 
   useLayoutEffect(() => {
@@ -141,12 +127,12 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
   const currentRow = viewingTail ? rows.length - 1 : (range?.startIndex ?? 0);
 
   return (
-    <Box px="xs" ref={list}>
+    <Box ref={list} data-chat-transcript="">
       {props.outlineHost && (
         <ChatOutline
           host={props.outlineHost}
           rows={rows}
-          active={getChatStickyRowIndex(rows, currentRow)}
+          active={getChatTurnPromptIndex(rows, currentRow)}
           onJump={(index) => {
             stopScroll();
             virtualizer.scrollToIndex(index, { align: "start" });
@@ -157,16 +143,10 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
         <Box position="relative" width="100%" style={{ height: totalSize }}>
           {virtualItems.map((virtualItem) => {
             const row = rows[virtualItem.index];
-            let height: number | undefined;
-            if (row.type === "user") {
-              const end =
-                (measurements[row.endIndex]?.end ?? totalSize) -
-                (hasChatRowGap(rows, row.endIndex) ? VIRTUAL_LIST_GAP : 0);
-              height = Math.max(virtualItem.size, end - virtualItem.start);
-            }
             return (
               <ChatMessageRowLayout
                 key={virtualItem.key}
+                imageHistory={props.imageHistory}
                 rowType={row.type}
                 occurrences={row.messageIds.length}
                 rowId={row.key}
@@ -175,13 +155,10 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
                 message={row.message}
                 index={virtualItem.index}
                 start={virtualItem.start}
-                height={height}
                 hasGap={hasChatRowGap(rows, virtualItem.index)}
                 measureElement={virtualizer.measureElement}
-                expanded={row.type === "user" && expandedStickyMessageKeys.has(row.key)}
                 animatedKeys={animatedKeys.has(row.key) ? animatedKeys : undefined}
                 toolActivity={activity?.rowKey === row.key ? activity : undefined}
-                onToggleStickyMessage={onToggleStickyMessage}
                 streaming={row.type === "response" && row.streaming}
                 hideQuestionForms={row.type === "response" && (!row.isActiveTurn || hideActiveQuestionForms)}
                 showAssistantActions={row.type === "response" && row.showAssistantActions}
