@@ -74,6 +74,7 @@ export interface PromptStudioDesktopApi {
   revealInFinder: (path: string) => Promise<void>;
   /** Opens the system folder dialog. Resolves to the chosen absolute path, or `null` when the person cancels. */
   chooseFolder: (input?: DesktopChooseFolderInput) => Promise<string | null>;
+  exportDiagnostics: () => Promise<void>;
   copyDiagnostics: () => Promise<void>;
   checkForUpdates: () => Promise<void>;
   restartToInstallUpdate: () => Promise<void>;
@@ -123,6 +124,7 @@ export const DESKTOP_CHANNELS = {
   openLogs: "pstdio:desktop:open-logs",
   revealInFinder: "pstdio:desktop:reveal-in-finder",
   chooseFolder: "pstdio:desktop:choose-folder",
+  exportDiagnostics: "pstdio:desktop:export-diagnostics",
   copyDiagnostics: "pstdio:desktop:copy-diagnostics",
   checkForUpdates: "pstdio:desktop:check-for-updates",
   restartToInstallUpdate: "pstdio:desktop:restart-to-install-update",

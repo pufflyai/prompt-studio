@@ -43,6 +43,7 @@ export interface SerializedBackendError {
   message: string;
   code?: string;
   retryable?: true;
+  causes?: { message: string; stack?: string; code?: string }[];
   stack?: string;
   /** Primitive flags and fields used by callers, such as questionRejected or status. */
   data?: Record<string, ErrorDataValue>;
@@ -151,8 +152,32 @@ export const serializeBackendError = (error: unknown): SerializedBackendError =>
   }
 };
 
+// Only return causes from the worker. Host service internals stay on the host.
+export const serializeWorkerFailure = (value: unknown) => {
+  const serialized = serializeBackendError(value);
+  const seen = new Set<unknown>([value]);
+  let error = value;
+  try {
+    while (error instanceof Error && error.cause !== undefined && !seen.has(error.cause) && seen.size < 32) {
+      error = error.cause;
+      seen.add(error);
+      const { message, stack, code } = serializeBackendError(error);
+      serialized.causes ??= [];
+      serialized.causes.push({ message, stack, code });
+    }
+  } catch {
+    /* A throwing cause getter must not strand the caller. */
+  }
+  return serialized;
+};
+
 export const deserializeBackendError = (serialized: SerializedBackendError) => {
   const error = new Error(serialized.message) as Error & { code?: string; retryable?: true };
+  if (serialized.causes?.length)
+    error.cause = serialized.causes.reduceRight<unknown>(
+      (inner, { message, stack, code }) => ({ message, stack, code, cause: inner }),
+      undefined,
+    );
   error.name = serialized.name;
   if (serialized.stack) error.stack = serialized.stack;
   if (serialized.code) error.code = serialized.code;
@@ -188,6 +213,16 @@ const isError = (value: unknown) =>
   optionalString(value.code) &&
   (value.retryable === undefined || value.retryable === true) &&
   optionalString(value.stack) &&
+  (value.causes === undefined ||
+    (Array.isArray(value.causes) &&
+      value.causes.length < 32 &&
+      value.causes.every(
+        (cause) =>
+          isRecord(cause) &&
+          typeof cause.message === "string" &&
+          optionalString(cause.stack) &&
+          optionalString(cause.code),
+      ))) &&
   (value.data === undefined || (isRecord(value.data) && Object.values(value.data).every(isErrorDataValue)));
 
 const isSettled = (message: Record<string, unknown>) =>

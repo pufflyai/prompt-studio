@@ -1,6 +1,9 @@
-import type { ExperimentalUsageLimitsOutput } from "@opencode/client";
+import type { CredentialListOutput, ExperimentalUsageLimitsOutput, UsageLimitsGo } from "@opencode/client";
 import { type CommandContext, defineCommand, l10n } from "@pstdio/sdk/extensions";
 import { resolveOpencodeCommand } from "./cli";
+
+type QuotaContext = Pick<CommandContext, "process" | "signal">;
+type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
 export const normalizeOpencodeQuotas = (native: { data: unknown }) => {
   const data = native.data as ExperimentalUsageLimitsOutput["data"];
@@ -17,13 +20,14 @@ export const normalizeOpencodeQuotas = (native: { data: unknown }) => {
     });
   };
   if (data?.go) {
-    for (const [id, label] of [
-      ["rolling", "Go rolling window"],
-      ["weekly", "Go weekly"],
-      ["monthly", "Go monthly"],
+    // Go meters a rolling 5-hour window, a weekly window, and a month anchored to the subscription date.
+    for (const [id, label, windowMinutes] of [
+      ["rolling", "Go 5-hour window", 300],
+      ["weekly", "Go weekly", 10080],
+      ["monthly", "Go monthly", undefined],
     ] as const) {
       const meter = data.go[id];
-      if (meter) add(id, label, meter.percent, meter.resetsAt, id === "weekly" ? 10080 : undefined);
+      if (meter) add(id, label, meter.percent, meter.resetsAt, windowMinutes);
     }
   }
   for (const budget of data?.budgets ?? []) {
@@ -43,15 +47,76 @@ export const normalizeOpencodeQuotas = (native: { data: unknown }) => {
   };
 };
 
-export const readOpencodeQuotas = async (ctx: Pick<CommandContext, "process" | "signal">) => {
+const nativeApi = async (ctx: QuotaContext, path: string) => {
+  const result = await ctx.process.run({
+    command: [resolveOpencodeCommand(), "api", "GET", path, "--standalone"],
+    timeoutMs: 5_000,
+  });
+  if (result.exitCode !== 0) throw new Error("OpenCode request failed.");
+  return JSON.parse(result.stdout) as unknown;
+};
+
+/** OpenCode Go and Zen keys both authenticate against the console that meters Go. */
+const GO_INTEGRATIONS = ["opencode-go", "opencode"];
+const GO_USAGE_URL = "https://opencode.ai/zen/go/v1/usage";
+
+const goMeter = (value: unknown) => {
+  const meter = value as { status?: unknown; percent?: unknown; resetsAt?: unknown } | undefined;
+  if (!meter || typeof meter.percent !== "number") return undefined;
+  return {
+    percent: meter.percent,
+    limited: meter.status === "rate-limited",
+    resetsAt: typeof meter.resetsAt === "string" ? Date.parse(meter.resetsAt) : Number.NaN,
+  };
+};
+
+/**
+ * OpenCode reports Go usage only for an OpenCode Console sign-in. A Go subscription connected with an
+ * API key gets nothing from the native endpoint, so ask the Go usage endpoint with that key directly.
+ * The key stays in this function: it is never returned, logged, or included in an error.
+ */
+export const readGoUsageWithKey = async (ctx: QuotaContext, fetcher: Fetcher = fetch) => {
+  const credentials = ((await nativeApi(ctx, "/api/credential")) as { data?: CredentialListOutput }).data ?? [];
+  const candidates = GO_INTEGRATIONS.flatMap((integration) =>
+    credentials.filter((entry) => entry.integrationID === integration && entry.active),
+  );
+  let rejected = false;
+  for (const { value } of candidates) {
+    if (value.type !== "key" && value.type !== "oauth") continue;
+    const secret = value.type === "key" ? value.key : value.access;
+    ctx.signal?.throwIfAborted();
+    const signal = ctx.signal ? AbortSignal.any([ctx.signal, AbortSignal.timeout(5_000)]) : AbortSignal.timeout(5_000);
+    const response = await fetcher(GO_USAGE_URL, { headers: { authorization: `Bearer ${secret}` }, signal });
+    if (response.status === 401 || response.status === 403) {
+      rejected = true;
+      continue;
+    }
+    if (!response.ok) throw new Error("OpenCode Go usage request failed.");
+    const usage = ((await response.json()) as { usage?: Record<string, unknown> }).usage;
+    const rolling = goMeter(usage?.rolling);
+    const weekly = goMeter(usage?.weekly);
+    const monthly = goMeter(usage?.monthly);
+    if (rolling && weekly && monthly) return { go: { rolling, weekly, monthly } satisfies UsageLimitsGo };
+  }
+  return rejected ? { rejected } : {};
+};
+
+export const readOpencodeQuotas = async (ctx: QuotaContext, fetcher: Fetcher = fetch) => {
   try {
     ctx.signal?.throwIfAborted();
-    const result = await ctx.process.run({
-      command: [resolveOpencodeCommand(), "api", "GET", "/api/experimental/usage/limits", "--standalone"],
-      timeoutMs: 5_000,
+    const native = (await nativeApi(ctx, "/api/experimental/usage/limits")) as { data: unknown };
+    const data = native.data as ExperimentalUsageLimitsOutput["data"];
+    if (data?.go) return normalizeOpencodeQuotas(native);
+    const fallback = await readGoUsageWithKey(ctx, fetcher).catch((error) => {
+      ctx.signal?.throwIfAborted();
+      if (data) return {};
+      throw error;
     });
-    if (result.exitCode !== 0) throw new Error("OpenCode quota request failed.");
-    return normalizeOpencodeQuotas(JSON.parse(result.stdout));
+    const report = normalizeOpencodeQuotas({ data: { ...data, ...("go" in fallback ? { go: fallback.go } : {}) } });
+    if (report.status === "unavailable" && "rejected" in fallback) {
+      return { ...report, message: "OpenCode Go rejected the saved key. Replace the API key in OpenCode." };
+    }
+    return report;
   } catch {
     ctx.signal?.throwIfAborted();
     return {

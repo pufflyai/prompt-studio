@@ -47,6 +47,7 @@ export interface ExtensionFrameProps {
   onRestart?: () => void;
   onReady?: () => void;
   /** Reports a load or runtime failure. The frame draws no error UI; the caller shows the failure once. */
+  onClientError?: GuestApi["clientError"];
   onError?: (error: { message: string; stack?: string }) => void;
   onDiagnostics?: (diagnostics: WebviewCapabilityDiagnostic[]) => void;
   title?: string;
@@ -97,10 +98,6 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     keyboardShortcuts = NO_KEYBOARD_SHORTCUTS,
     onShortcut,
     hostEvents,
-    onRestart,
-    onReady,
-    onError,
-    onDiagnostics,
     title,
     sizing,
     visible = true,
@@ -125,7 +122,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   const keyboardRef = useRef({ shortcuts: keyboardShortcuts, onShortcut });
   const hostEventsRef = useRef(hostEvents);
   const declaredCapabilitiesRef = useRef(view.webview.capabilities);
-  const lifecycleRef = useRef({ onRestart, onReady, onError, onDiagnostics });
+  const lifecycleRef = useRef(props);
   // Bumped when the browser reloads the iframe (e.g. a DOM reparent while the Side
   // Panel floats). The bump remounts a fresh iframe so a single clean connection
   // owns the new browsing context.
@@ -141,7 +138,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   keyboardRef.current = { shortcuts: keyboardShortcuts, onShortcut };
   hostEventsRef.current = hostEvents;
   declaredCapabilitiesRef.current = view.webview.capabilities;
-  lifecycleRef.current = { onRestart, onReady, onError, onDiagnostics };
+  lifecycleRef.current = props;
 
   // Keep one connection per browsing context across StrictMode and unstable parent props.
   // biome-ignore lint/correctness/useExhaustiveDependencies: frameEpoch remounts the iframe this effect reads through iframeRef.
@@ -224,15 +221,20 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
         document.dispatchEvent(new KeyboardEvent("keydown", { ...event, bubbles: true, cancelable: true }));
       },
       ready: guestReady,
-      runtimeError: (payload: { message: string; stack?: string }) => {
+      clientError: (payload) => {
+        if (isCurrent()) lifecycleRef.current.onClientError?.(payload);
+      },
+      runtimeError: (payload) => {
+        mountFailed = true;
         if (isCurrent()) lifecycleRef.current.onError?.(payload);
       },
       call: (request: HostCapabilityRequest) =>
         callFrameCapability(iframe, iframeRef.current, connectedWindow, () => createCapabilityGate().call(request)),
     } satisfies GuestApi;
 
+    let mountFailed = false;
     const reportError = (error: unknown) => {
-      if (isCurrent()) lifecycleRef.current.onError?.(normalizeRuntimeError(error));
+      if (!mountFailed && isCurrent()) lifecycleRef.current.onError?.(normalizeRuntimeError(error));
     };
     const connect = ({ runtimeUrl, moduleUrl, styles, html }: FrameAssets) => {
       if (!isCurrent()) return;

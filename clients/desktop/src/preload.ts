@@ -103,6 +103,7 @@ const desktopApi: PromptStudioDesktopApi = Object.freeze({
   revealInFinder: (path: string) => ipcRenderer.invoke(DESKTOP_CHANNELS.revealInFinder, path),
   chooseFolder: (input?: Parameters<PromptStudioDesktopApi["chooseFolder"]>[0]) =>
     ipcRenderer.invoke(DESKTOP_CHANNELS.chooseFolder, input),
+  exportDiagnostics: () => ipcRenderer.invoke(DESKTOP_CHANNELS.exportDiagnostics),
   copyDiagnostics: () => ipcRenderer.invoke(DESKTOP_CHANNELS.copyDiagnostics),
   checkForUpdates: () => ipcRenderer.invoke(DESKTOP_CHANNELS.checkForUpdates),
   restartToInstallUpdate: () => ipcRenderer.invoke(DESKTOP_CHANNELS.restartToInstallUpdate),
