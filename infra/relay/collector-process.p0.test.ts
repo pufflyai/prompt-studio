@@ -4,8 +4,9 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// The parent can send SIGTERM as soon as it reads the URL. Register the handler first.
 const server =
-  'const server=Bun.serve({hostname:"127.0.0.1",port:0,fetch:()=>new Response("relay-ready")});console.log(server.url.href);process.once("SIGTERM",()=>{server.stop(true);process.exit(0)})';
+  'const server=Bun.serve({hostname:"127.0.0.1",port:0,fetch:()=>new Response("relay-ready")});process.once("SIGTERM",()=>{server.stop(true);process.exit(0)});console.log(server.url.href)';
 const exercise = async (
   enabled: boolean,
   collector: string,
@@ -143,8 +144,8 @@ test("collector cleanup remains bounded while the relay waits to shut down", asy
       if (new URL(request.url).pathname === "/finish") setTimeout(() => { server.stop(true); process.exit(0); }, 0);
       return new Response("relay-ready");
     }});
-    console.log(server.url.href);
     process.on("SIGTERM", () => {});
+    console.log(server.url.href);
     setTimeout(() => { server.stop(true); process.exit(0); }, 5000);
   `;
   await exercise(
