@@ -33,7 +33,7 @@ export const slackFileId = /^F[A-Z0-9]{2,40}$/;
 export const maxSlackFileRefs = 20;
 const maxFileNameLength = 120;
 const maxFileList = 1000;
-export const maxExtraFileNames = 30;
+export const maxExtraFileNames = 80;
 const maxIngressPayload = 56 * 1024;
 const object = (value: unknown) =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;

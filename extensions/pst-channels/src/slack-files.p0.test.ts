@@ -13,9 +13,9 @@ import {
   writeInbound,
 } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
-import { prepareSlackFiles } from "./slack-files";
 import { readSlackMessage, type SlackMessage } from "./slack-ingress";
 import { type Connection, channelIndexes } from "./store";
+import { maxRequestPromptLength } from "./thread-reply";
 
 const MB = 1024 * 1024;
 let clock = Date.now();
@@ -230,12 +230,12 @@ test("supported files reach the new thread session once, and left-out files are 
     [
       "Files shared with this Slack message:",
       '- "report.pdf": attached',
+      '- "data.csv": attached',
+      '- "README": attached',
       '- "clip.mov": not attached, unsupported file type',
       '- "huge.csv": not attached, larger than 25 MB',
       '- "event-F004": not attached, Slack did not provide the file',
-      '- "data.csv": attached',
       '- "third.md": not attached, over the limit of 10 files or 50 MB per message',
-      '- "README": attached',
       '- "extra-0.txt": not attached, Slack did not provide the file',
       '- "extra-1.txt": not attached, Slack did not provide the file',
       '- "extra-2.txt": not attached, Slack did not provide the file',
@@ -417,12 +417,12 @@ test("every file shared past the attachment limit is named in the request", asyn
   await f.drainUntil("completed", inboundId(root));
   const prompt = f.submitted[0]?.prompt ?? "";
   expect(f.submitted[0]?.attachments).toHaveLength(10);
-  for (const name of names.slice(10, 50)) expect(prompt).toContain(`- "${name}": not attached, over the limit`);
-  expect(prompt).toContain("- 2 more files: not attached, over the limit");
+  for (const name of names.slice(10)) expect(prompt).toContain(`- "${name}": not attached, over the limit`);
+  expect(prompt).not.toContain("more files");
   expect((await readInbound(f.storage, inboundId(root))).value?.diagnostic).toBe("files_unavailable");
 });
 
-test("an upload whose outcome was not saved is removed, and one that was saved is reused", async () => {
+test("a failed or lost save after upload reuses the same upload", async () => {
   const f = await setup({ F001: { name: "a.pdf", size: 5 } });
   await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }] });
   const commit = f.storage.records.commitIfCurrent.bind(f.storage.records);
@@ -437,9 +437,9 @@ test("an upload whose outcome was not saved is removed, and one that was saved i
     };
   };
   await f.drainUntil("completed", inboundId(root));
-  expect(f.uploads).toHaveLength(2);
-  expect(f.deleted).toEqual(["attachment-1"]);
-  expect(f.submitted[0]?.attachments).toEqual([{ file_id: "attachment-2" }]);
+  expect(f.uploads).toHaveLength(1);
+  expect(f.deleted).toEqual([]);
+  expect(f.submitted[0]?.attachments).toEqual([{ file_id: "attachment-1" }]);
 });
 
 test("a failed cleanup stays queued until the host removes the upload or reports it in use", async () => {
@@ -476,22 +476,70 @@ test("a failed cleanup stays queued until the host removes the upload or reports
   expect(g.deleted).toEqual([]);
 });
 
-test("an unrecorded upload that cannot be deleted or queued fails preparation instead of being forgotten", async () => {
+test("an upload whose outcome could not be saved is reused on the next pass, not uploaded again", async () => {
   const f = await setup({ F001: { name: "a.pdf", size: 5 } });
   await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }] });
   await f.drain();
   const { value: event } = await readInbound(f.storage, inboundId(root));
   if (!event) throw new Error("Expected the request");
+  const commitIfCurrent = f.storage.records.commitIfCurrent.bind(f.storage.records);
+  const commit = f.storage.records.commit.bind(f.storage.records);
   f.hooks.deleteError = new Error("Host unavailable");
   f.hooks.afterUpload = async () => {
-    // Another writer changes the request, and every later queue save is refused.
+    // Another writer changes the request, then storage refuses every save in this pass.
     await writeInbound(f.storage, (await readInbound(f.storage, event.id)).record, { ...event, priorSessionId: "x" });
     f.storage.records.commitIfCurrent = async () => null;
     f.storage.records.commit = async () => ({ state: "refused" }) as never;
   };
-  const target = { teamId: "T123", channelId: "C123", threadTs: root.threadTs, generation: 1 };
-  await expect(prepareSlackFiles(f.ctx, event, target, f.transport.slackFile)).rejects.toThrow(
-    "could not be queued for removal",
-  );
+  await f.drain();
+  f.storage.records.commitIfCurrent = commitIfCurrent;
+  f.storage.records.commit = commit;
+  f.hooks.afterUpload = async () => {};
+  f.hooks.deleteError = undefined;
+  await f.drainUntil("completed", inboundId(root));
   expect(f.uploads).toHaveLength(1);
+  expect(f.deleted).toEqual([]);
+  expect(f.submitted[0]?.attachments).toEqual([{ file_id: "attachment-1" }]);
+});
+
+test("an unsaved upload is removed once its request ends, after deletion and queueing recover", async () => {
+  const f = await setup({ F001: { name: "a.pdf", size: 5 } });
+  await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }] });
+  await f.drain();
+  const commitIfCurrent = f.storage.records.commitIfCurrent.bind(f.storage.records);
+  const commit = f.storage.records.commit.bind(f.storage.records);
+  f.hooks.deleteError = new Error("Host unavailable");
+  f.hooks.afterUpload = async () => {
+    await writeBinding(f.storage, { ...binding, enabled: false });
+    f.storage.records.commitIfCurrent = async () => null;
+  };
+  await f.drain();
+  f.storage.records.commitIfCurrent = commitIfCurrent;
+  // The request ends, but the cleanup queue cannot be saved yet.
+  f.storage.records.commit = async () => ({ state: "refused" }) as never;
+  await f.drain();
+  expect((await readInbound(f.storage, inboundId(root))).value?.status).toBe("skipped");
+  f.storage.records.commit = commit;
+  await f.drain();
+  tick();
+  f.hooks.deleteError = undefined;
+  await f.drain();
+  expect(f.deleted).toEqual(["attachment-1"]);
+  expect(f.uploads).toHaveLength(1);
+});
+
+test("a full message with many long file names stays within the Supervisor prompt limit", async () => {
+  const names = Array.from({ length: 50 }, (_, index) => `${"n".repeat(112)}-${String(index).padStart(2, "0")}.mov`);
+  const files = Object.fromEntries(
+    names.map((name, index) => [`F${String(index).padStart(3, "0")}`, { name, size: 5 }]),
+  );
+  const f = await setup(files);
+  const refs = names.slice(0, 20).map((name, index) => ({ id: `F${String(index).padStart(3, "0")}`, name }));
+  await acceptInbound(f.storage, { ...root, text: "x".repeat(12_000), files: refs, extraFileNames: names.slice(20) });
+  await f.drainUntil("completed", inboundId(root));
+  const prompt = f.submitted[0]?.prompt ?? "";
+  const request = prompt.slice(prompt.indexOf("\n\n") + 2);
+  expect(request.length).toBeLessThanOrEqual(maxRequestPromptLength);
+  expect(request.length).toBeGreaterThan(maxRequestPromptLength - 300);
+  expect(prompt).toMatch(/- \d+ more files: not attached, over the limit/);
 });

@@ -37,21 +37,38 @@ const skipReasons: Record<SkipReason, string> = {
 export const hasSkippedFiles = (event: Pick<Inbound, "attachments" | "extraFiles" | "extraFileNames"> | undefined) =>
   !!event?.extraFiles || !!event?.extraFileNames?.length || !!event?.attachments?.some((file) => file.skipped);
 
-/** Names every shared file so the agent knows what it received and what was left out. */
+/**
+ * Names every shared file so the agent knows what it received and what was left out.
+ * Attached files are always listed. Left-out files are listed while they fit the
+ * budget, and any rest are counted.
+ */
 export const slackFilesPrompt = (
   files: InboundFile[],
   { extraFileNames = [], extraFiles = 0 }: Pick<Inbound, "extraFileNames" | "extraFiles"> = {},
+  budget = Number.POSITIVE_INFINITY,
 ) => {
   if (!files.length) return "";
-  const lines = files.map(({ name, fileId, skipped }) =>
-    fileId
-      ? `- ${JSON.stringify(name)}: attached`
-      : `- ${JSON.stringify(name)}: not attached, ${skipReasons[skipped ?? "failed"]}`,
-  );
-  for (const name of extraFileNames) lines.push(`- ${JSON.stringify(name)}: not attached, ${limitReason}`);
-  if (extraFiles)
-    lines.push(`- ${extraFiles} more ${extraFiles === 1 ? "file" : "files"}: not attached, ${limitReason}`);
-  return `\n\nFiles shared with this Slack message:\n${lines.join("\n")}`;
+  const line = (name: string, outcome: string) => `\n- ${JSON.stringify(name)}: ${outcome}`;
+  const attached = files.filter((file) => file.fileId).map(({ name }) => line(name, "attached"));
+  const left = [
+    ...files.flatMap(({ name, fileId, skipped }) =>
+      fileId ? [] : [line(name, `not attached, ${skipReasons[skipped ?? "failed"]}`)],
+    ),
+    ...extraFileNames.map((name) => line(name, `not attached, ${limitReason}`)),
+  ];
+  const header = "\n\nFiles shared with this Slack message:";
+  const counted = (count: number) =>
+    count ? `\n- ${count} more ${count === 1 ? "file" : "files"}: not attached, ${limitReason}` : "";
+  let note = header + attached.join("");
+  let listed = 0;
+  // Keep room for the closing count line.
+  const reserve = counted(left.length + extraFiles).length;
+  for (const entry of left) {
+    if (note.length + entry.length + reserve > budget) break;
+    note += entry;
+    listed++;
+  }
+  return note + counted(left.length - listed + extraFiles);
 };
 
 const uploadFailure = (error: unknown): SkipReason => {
@@ -99,16 +116,22 @@ const prepareFile = async (
   }
 };
 
+// Uploads whose outcome is not saved yet. The next pass records the same upload
+// instead of uploading again, or removes it once its request has ended. They last
+// as long as this gateway worker.
+const unrecorded = new Map<string, { eventId: string; file: InboundFile }>();
+const unrecordedKey = (eventId: string, slackFileId: string) => `${eventId}:${slackFileId}`;
+const isRecorded = (event: Inbound | undefined, file: InboundFile) =>
+  !!event?.attachments?.some(({ slackFileId, fileId }) => slackFileId === file.slackFileId && fileId === file.fileId);
+
 // Saves one file outcome. A thrown write may still have committed, so the record decides.
 const recordOutcome = async (ctx: CommandContext, observed: StorageRecord, current: Inbound, next: InboundFile) => {
   const { fileRetry: _retry, ...request } = current;
   const attachments = [...(current.attachments ?? []), next];
-  const saved = await writeInbound(ctx.storage, observed, { ...request, attachments }).catch(async () => {
-    const { value } = await readInbound(ctx.storage, current.id);
-    return !!value?.attachments?.some((file) => file.slackFileId === next.slackFileId && file.fileId === next.fileId);
-  });
-  // Another writer changed the request, so nothing can reuse this upload.
-  if (!saved && next.fileId) await discardFiles(ctx, [next.fileId]);
+  const saved = await writeInbound(ctx.storage, observed, { ...request, attachments }).catch(async () =>
+    isRecorded((await readInbound(ctx.storage, current.id)).value, next),
+  );
+  if (saved) unrecorded.delete(unrecordedKey(current.id, next.slackFileId));
   return saved;
 };
 
@@ -155,7 +178,9 @@ export const prepareSlackFiles = async (
     if (prepared.some((file) => file.slackFileId === ref.id)) continue;
     if (current.fileRetry?.slackFileId === ref.id && current.fileRetry.retryAt > Date.now()) return null;
     const used = prepared.reduce((total, file) => total + (file.fileId ? (file.sizeBytes ?? 0) : 0), 0);
-    const next = await prepareFile(ctx, ref, index, used, read);
+    const key = unrecordedKey(event.id, ref.id);
+    const next = unrecorded.get(key)?.file ?? (await prepareFile(ctx, ref, index, used, read));
+    if (!("waitMs" in next) && next.fileId) unrecorded.set(key, { eventId: event.id, file: next });
     const saved =
       "waitMs" in next
         ? await recordWait(ctx, record, current, ref.id, next)
@@ -215,19 +240,25 @@ export const saveWithCleanup = async (
   return outcome !== null && outcome.state !== "refused" && outcome.state !== "needs-attention";
 };
 
-// Deletes an upload nothing recorded. Only a failed deletion needs the durable queue.
-const discardFiles = async (ctx: CommandContext, fileIds: string[]) => {
-  const failed: string[] = [];
-  for (const fileId of fileIds)
-    await ctx.sessions.deleteAttachment(fileId).catch((error: unknown) => {
-      if (!settled(error)) failed.push(fileId);
-    });
-  if (!failed.length) return;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const { record, files } = await readCleanup(ctx.storage);
-    if (await save(ctx.storage, record, queued(files, failed))) return;
+// Removes uploads whose request ended before their outcome was saved. One that
+// can be neither deleted nor queued stays in memory for the next pass.
+const settleUnrecorded = async (ctx: CommandContext) => {
+  for (const [key, { eventId, file }] of unrecorded) {
+    const { value } = await readInbound(ctx.storage, eventId);
+    if (value?.status === "submitting" && !isRecorded(value, file)) continue;
+    if (!isRecorded(value, file) && file.fileId) {
+      const fileId = file.fileId;
+      const deleted = await ctx.sessions.deleteAttachment(fileId).then(
+        () => true,
+        (error: unknown) => settled(error),
+      );
+      if (!deleted) {
+        const { record, files } = await readCleanup(ctx.storage);
+        if (!(await save(ctx.storage, record, queued(files, [fileId])))) continue;
+      }
+    }
+    unrecorded.delete(key);
   }
-  throw new Error("An unrecorded Slack upload could not be queued for removal.");
 };
 
 // Deleted, already gone, or in use by a request: nothing is left to remove.
@@ -235,6 +266,7 @@ const settled = (error: unknown) => error instanceof Error && /already submitted
 
 /** Deletes queued uploads. A failed deletion stays queued and is retried with backoff until it settles. */
 export const removeQueuedFiles = async (ctx: CommandContext) => {
+  if (unrecorded.size) await settleUnrecorded(ctx);
   for (let attempt = 0; attempt < 3; attempt++) {
     const { record, files } = await readCleanup(ctx.storage);
     const now = Date.now();

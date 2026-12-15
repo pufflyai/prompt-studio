@@ -49,4 +49,19 @@ test("Slack Supervisor starts and continues forward the uploaded session attachm
     ).rejects.toThrow();
   }
   expect(f.inputs).toHaveLength(3);
+
+  // Channels caps a request with its file list at this length.
+  const limit = "p".repeat(20_000);
+  await startExternal.run(context(gateway), {
+    ...request,
+    threadId: "1710000000.000009",
+    eventId: "edge1",
+    prompt: limit,
+    attachments,
+  });
+  await continueExternal.run(context(gateway), { ...request, eventId: "edge2", prompt: limit, attachments });
+  expect(f.inputs.slice(-2).map((input) => input.prompt.length)).toEqual([20_000, 20_000]);
+  await expect(
+    continueExternal.run(context(gateway), { ...request, eventId: "edge3", prompt: `${limit}p`, attachments }),
+  ).rejects.toThrow();
 });

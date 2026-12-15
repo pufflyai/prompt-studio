@@ -5,6 +5,8 @@ import { finalSlackText } from "./reply-segments";
 import { slackFilesPrompt } from "./slack-files";
 
 const quietReply = "NO_SLACK_REPLY";
+/** The longest prompt Supervisor's external-start and external-continue accept. */
+export const maxRequestPromptLength = 20_000;
 // The file note is appended after the mention check so a file name cannot address the agent.
 export const threadPrompt = (event: Inbound, text: string, fileNote = "") => {
   if (event.messageTs === event.threadTs || event.channelId.startsWith("D")) return `${text}${fileNote}`;
@@ -20,9 +22,11 @@ export const slackRequest = async (ctx: CommandContext, event: Inbound, files: I
   const stored = await readInbound(ctx.storage, event.id);
   if (!stored.record.asset) throw new Error("The Slack message payload is unavailable.");
   const payload = await new Response(await ctx.storage.assets.read(stored.record.asset)).arrayBuffer();
-  const message = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(payload);
+  const decoded = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(payload);
+  const message = decoded.trim() ? decoded : "(No message text.)";
+  const budget = maxRequestPromptLength - threadPrompt(event, message).length;
   return {
-    text: threadPrompt(event, message.trim() ? message : "(No message text.)", slackFilesPrompt(files, event)),
+    text: threadPrompt(event, message, slackFilesPrompt(files, event, budget)),
     attachments: files.flatMap(({ fileId }) => (fileId ? [{ file_id: fileId }] : [])),
   };
 };
