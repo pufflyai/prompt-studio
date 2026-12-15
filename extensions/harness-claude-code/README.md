@@ -8,7 +8,7 @@ Prompt Studio calls this kind of extension a harness: it starts an agent program
 
 Prompt Studio installs a private Claude Code CLI with this extension. It uses an existing CLI on the runtime's PATH first, then its private copy. You do not need a global Node.js installation or a separate terminal to set up the private CLI.
 
-1. Enable **Claude Code** in **Settings → Project → Extensions**.
+1. Enable **Claude Code** in **Extensions**.
 2. Open a chat and choose **Sign in** in the session background, or run `/login`.
 3. Choose your provider and sign-in method in the session background. Complete browser sign-in or enter the requested key or code.
 4. The session updates when the native CLI confirms sign-in. Choose a model and start chatting.
@@ -17,12 +17,12 @@ Cancelling sign-in stops its native worker. The CLI stores its own credentials; 
 
 Prompt Studio supports Claude Code 2.1.251 and newer. An older CLI on PATH shows as unavailable with its version and the minimum required version. Update that CLI, or remove it from PATH to use the private installation. Private CLI versions update with the extension.
 
-If you removed the extension, install it again from **Settings → Project → Extensions** or run `pst extensions add harness-claude-code`.
+If you removed the extension, install it again from **Extensions** or run `pst extensions add harness-claude-code`.
 
 ## Choose Claude Code
 
 - In a new session, open the model menu in the message box, switch the harness to **Claude Code**, and pick a model. Prompt Studio remembers your choice for the next session in the project. A session keeps its agent once it has started.
-- To make it the project default, open **Settings → Workbench → Runtime** and choose it under **Default model**.
+- To make it the project default, open **Settings → Workbench → Runtime** and choose it under **Default agent and model**.
 - Planner actions that start agent work, such as **Run attempt**, let you choose the agent in their form.
 - From a terminal, pass its ID to `pst sessions create`:
 
@@ -65,4 +65,10 @@ Run `pst harness-claude-code quotas` to inspect the native account quota snapsho
 
 In this extension's settings, enable **Restart after quota reset** to resume conversations stopped by quota errors. The setting is off by default and applies only to this device. Sessions resumes the unchanged failed conversation 15 seconds after the latest exhausted quota window that applies to its selected model resets. It checks the preference and native quota again before continuing. Manual stops, archived conversations, changed runs and unrelated failures stay stopped. The host must be running to resume the conversation. Queued restarts survive host restart. Unknown reset times cannot schedule a restart.
 
-*Updated at: 2026-11-17*
+## Find commands and skills
+
+Type `/` in a Claude Code chat to see the commands and skills available in the selected workspace, even before your first message. For example, type `/usage` to find Claude's usage command. Selecting a skill inserts its name so you can add arguments before sending.
+
+Prompt Studio asks Claude Code for this list without submitting a prompt or saving a conversation. It reuses the result for 30 seconds per folder. If discovery fails, you can still use `/plan`, `/compact`, `/goal` and enter other commands by hand.
+
+*Updated at: 2026-12-15*

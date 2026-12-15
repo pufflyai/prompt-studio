@@ -7,7 +7,25 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { resumeClaudeCodeSession, type SpawnDeps, startClaudeCodeSession } from "./spawn";
 
-export const claudeCommandState = (input: HarnessCommandDiscoveryContext): HarnessCommandState => ({
+const parseClaudeCommands = (entries: unknown) => {
+  const commands: HarnessCommandState["commands"] = [];
+  if (!Array.isArray(entries)) return commands;
+  const seen = new Set(["plan", "goal", "compact"]);
+  for (const entry of entries) {
+    if (typeof entry?.name !== "string") continue;
+    const name = entry.name.trim().replace(/^\//, "");
+    if (!name || name.startsWith("__") || /[\s/]/.test(name) || seen.has(name)) continue;
+    seen.add(name);
+    commands.push({
+      name: `/${name}`,
+      description: typeof entry.description === "string" ? entry.description : "",
+      ...(typeof entry.argumentHint === "string" && entry.argumentHint ? { argumentHelp: entry.argumentHint } : {}),
+    });
+  }
+  return commands;
+};
+
+export const claudeCommandState = (input: HarnessCommandDiscoveryContext, entries?: unknown): HarnessCommandState => ({
   slashCommands: true,
   commands: [
     {
@@ -26,6 +44,7 @@ export const claudeCommandState = (input: HarnessCommandDiscoveryContext): Harne
         ? { disabledReason: "Leave planning before submitting a goal. This combination is not verified." }
         : {}),
     },
+    ...parseClaudeCommands(entries),
   ],
   modes:
     input.params?.permission_mode === "plan"
