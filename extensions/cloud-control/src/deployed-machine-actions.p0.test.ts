@@ -409,6 +409,21 @@ test.each(["storage", "links"])("failed removal preserves the machine when %s is
   });
 });
 
+test("a removal interrupted before link cleanup stays visible and can resume", async () => {
+  const { ctx, machine } = fixture("canceled", false);
+  const key = dismissedDeployedMachineKey(machine.id, await workspaceAccess(ctx));
+  await ctx.storage.set(key, randomUUID());
+  expect((await listDeployedMachines.run(ctx, {})).rows[0]?.id).toBe(machine.id);
+  let removed = 0;
+  ctx.resources.removed = async () => {
+    removed++;
+  };
+  await deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true });
+  expect(removed).toBe(1);
+  expect(await ctx.storage.get(key)).toBe(true);
+  expect((await listDeployedMachines.run(ctx, {})).rows).toEqual([]);
+});
+
 test("replaying a removal keeps a previously dismissed machine hidden", async () => {
   const { ctx, machine } = fixture("canceled", false);
   let attempts = 0;

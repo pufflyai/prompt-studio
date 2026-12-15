@@ -26,6 +26,7 @@ async function dismissMachine(
 ) {
   const records = ctx.storage.records;
   const operationId = crypto.randomUUID();
+  // The operation ID marks a retryable claim. Only true means link cleanup finished.
   const saved = await records.commit({
     operationId,
     edits: [{ recordId, expectedRevision: existing.revision, replace: operationId, deleted: false }],
@@ -36,6 +37,13 @@ async function dismissMachine(
   if (claim.value !== operationId) return false;
   try {
     await ctx.resources.removed(target);
+    const completed = await records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId, expectedRevision: claim.revision, replace: true }],
+    });
+    if (!completed) return false;
+    if (completed.state === "refused" || completed.state === "needs-attention")
+      throw new Error(completed.reason ?? "Cannot complete dismissal");
   } catch (error) {
     await records.commitIfCurrent({
       operationId: crypto.randomUUID(),
@@ -68,7 +76,7 @@ export const deployedSelectionWorker = defineCommand({
           const records = ctx.storage.records;
           const recordId = records.id(key);
           const existing = remove ? await records.read(recordId) : undefined;
-          if (existing && !existing.deleted && existing.value) return;
+          if (existing && !existing.deleted && existing.value === true) return;
           const machine = await getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal);
           if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
           if (existing && !(await dismissMachine(ctx, target, recordId, existing))) return;

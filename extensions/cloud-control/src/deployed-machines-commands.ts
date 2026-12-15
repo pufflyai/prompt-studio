@@ -27,7 +27,7 @@ export const listDeployedMachines = defineCommand({
     const access = await workspaceAccess(ctx);
     const machines = await listDeployed<ControllerMachine>(access, "/v1/workspaces");
     const dismissed = await Promise.all(
-      machines.map(async ({ id }) => Boolean(await ctx.storage.get(dismissedDeployedMachineKey(id, access)))),
+      machines.map(async ({ id }) => (await ctx.storage.get(dismissedDeployedMachineKey(id, access))) === true),
     );
     const rows: DeployedMachineRow[] = [];
     for (const [index, machine] of machines.entries()) {
