@@ -143,11 +143,10 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
       data-outline-open={open ? "" : undefined}
       style={{ "--chat-outline-height": `${entries.length * pitch}px` } as CSSProperties}
       onPointerLeave={(event) => {
-        if (
-          event.pointerType === "mouse" &&
-          (openedBy === "hover" || !event.currentTarget.querySelector(":focus-visible"))
-        )
-          setOpenedBy(null);
+        // Escape can leave the trigger focused on the next hover. A focused entry,
+        // however, owns keyboard navigation even if the pointer first opened the list.
+        const focus = openedBy === "hover" ? "[data-outline-entry]:focus-visible" : ":focus-visible";
+        if (event.pointerType === "mouse" && !event.currentTarget.querySelector(focus)) setOpenedBy(null);
       }}
       onBlur={(event) => {
         // Scrollbar drags can clear the focused entry. Outside pointer presses are handled separately.

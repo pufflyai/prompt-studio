@@ -164,17 +164,19 @@ test("a delayed submission failure puts the sent draft back into the mounted edi
     return <input value={value} readOnly />;
   };
   let input!: ReturnType<typeof useChatInputText>;
-  const Composer = () => {
-    input = useChatInputText(original);
+  const Composer = ({ value }: { value: string }) => {
+    input = useChatInputText(value);
     return <Editor key={input.editorKey} initial={input.editorState} />;
   };
   let tree!: ReactTestRenderer;
   try {
     await act(() => {
-      tree = create(<Composer />);
+      tree = create(<Composer value={original} />);
     });
     const replace = input.remountEditor;
     await act(() => replace(empty));
+    // The host can render the cleared live draft while the submission is pending.
+    await act(() => tree.update(<Composer value={empty} />));
     expect(tree.root.findByType("input").props.value).toBe(empty);
     await act(() => replace(original, message));
     expect(tree.root.findByType("input").props.value).toBe(original);

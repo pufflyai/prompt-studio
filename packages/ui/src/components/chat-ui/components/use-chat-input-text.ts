@@ -31,9 +31,10 @@ export const useChatInputText = (defaultState: string, replaceDraft = false) => 
     editorKey: 0,
     draft: createDraft(defaultState),
   }));
-  const remountEditor = (state: string, text?: string) => {
+  const remountEditor = (state: string, text?: string, adopted?: string) => {
     setSeed((current) => ({
-      adopted: defaultState,
+      // A pending submission can finish after the host has adopted the cleared draft.
+      adopted: adopted ?? current.adopted,
       editorState: state,
       editorKey: current.editorKey + 1,
       draft: createDraft(state, text),
@@ -45,7 +46,7 @@ export const useChatInputText = (defaultState: string, replaceDraft = false) => 
       defaultState !== current &&
       getTextFromSerializedEditorState(defaultState) !== getTextFromSerializedEditorState(current)
     ) {
-      remountEditor(defaultState);
+      remountEditor(defaultState, undefined, defaultState);
     } else if (seed.adopted !== defaultState) {
       setSeed({ ...seed, adopted: defaultState });
     }

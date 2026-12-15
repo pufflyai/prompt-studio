@@ -91,7 +91,13 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   await preview.getByRole("button", { name: "Resize conversation" }).hover();
   await expect(rail).toBeHidden();
 
-  await outlineButton.focus();
+  await outlineButton.hover();
+  await last.click();
+  await last.press("ArrowUp");
+  await preview.getByRole("button", { name: "Resize conversation" }).hover();
+  await expect(penultimate).toBeFocused();
+  await penultimate.press("Escape");
+  await expect(outlineButton).toBeFocused();
   await outlineButton.press("Enter");
   await expect(outlineButton).toHaveAttribute("aria-expanded", "true");
   await expect(rail).toBeVisible();

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WorkbenchPanelInstance } from "../../model";
 import { getWorkbenchRenderers, type ResourceRef, type TreeNode, type WorkbenchCore } from "../../model";
 import { treeStateKey } from "../../model/registries/renderers/tree-state-scope";
@@ -93,6 +93,13 @@ export const useTreeData = (
       )
       .catch((error) => reportUserActionError(workbench, "Load folder", error));
   };
+  // A route refresh replaces the page owner even if the visible tree stays the same.
+  // Keep the command stable for row adaptation and dispatch to the latest committed owner.
+  const currentLoader = useRef(loadChildren);
+  useLayoutEffect(() => {
+    currentLoader.current = loadChildren;
+  });
+  const [loadNode] = useState(() => (node: TreeNode) => currentLoader.current(node.id));
   const treeState = useWorkbenchStore(
     getWorkbenchRenderers(workbench).treeStore,
     (state) => state.statesByTreeId[treeStateKey(treeViewId, stateScope)],
@@ -139,7 +146,7 @@ export const useTreeData = (
     footer: pages.footer,
     groupScope,
     childrenByNodeId: NO_CHILDREN,
-    loadChildren: (node: TreeNode) => loadChildren(node.id),
+    loadChildren: loadNode,
     error: read.error ?? null,
     loading: read.loading,
     retry: read.retry,
