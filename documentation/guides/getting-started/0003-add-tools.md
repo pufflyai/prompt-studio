@@ -39,7 +39,7 @@ cd ~/my-tools
 pst extensions add pstdio-planner
 ```
 
-The command installs the release that matches your Prompt Studio version and turns the extension on for the project. Prompt Studio uses the `git` command to download first-party extensions from GitHub. Your project folder does not need to be a Git repository.
+The command installs the release that matches your Prompt Studio version and turns the extension on for the project. Installing from the registry needs a network connection. Only Git sources require the `git` command. Your project folder does not need to be a Git repository.
 
 To install an extension from a folder on your computer, pass a path that starts with `./`, `../`, or `~/`, or an absolute path. The extension folder can be outside the project folder; run the command from the project folder:
 

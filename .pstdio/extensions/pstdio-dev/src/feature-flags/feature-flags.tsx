@@ -10,7 +10,10 @@ import {
 } from "@pstdio/ui";
 import { Flag } from "lucide-react";
 
-export type Flags = NonNullable<typeof workbenchCommands.readFeatureFlags.result>;
+export type Flags = Pick<
+  NonNullable<typeof workbenchCommands.readFeatureFlags.result>,
+  "teams_enabled" | "managed_extensions_enabled"
+>;
 
 interface FlagControl {
   pending?: boolean;

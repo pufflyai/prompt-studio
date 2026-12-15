@@ -12,7 +12,7 @@ test("published extension packs retain validated publisher-qualified members", (
     name: "writing",
     version: "1.0.0",
     main: "extension.ts",
-    engines: { pstdio: "^0.7.0" },
+    engines: { pstdio: "^0.6.0" },
     extensionPack: ["pstdio.notes", "bob.reports"],
   };
   expect(packageMetadata(raw).extensionPack).toEqual(raw.extensionPack);
@@ -30,7 +30,7 @@ test("identical extension contents retain the released digest across publishing 
         name: "notes",
         version: "1.0.0",
         main: "extension.ts",
-        engines: { pstdio: "^0.7.0" },
+        engines: { pstdio: "^0.6.0" },
       }),
     ),
   });

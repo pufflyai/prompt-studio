@@ -333,12 +333,13 @@ test("packaged CLI exposes Cloud project copy and deletion commands", () => {
   }
 });
 
-test("packaged CLI includes automation and machine authentication", () => {
+test("packaged CLI omits retired commands and checks desktop performance without starting a runtime", () => {
   const result = spawnSync(PACKAGED_BINARY_PATH, ["--help"], { encoding: "utf8" });
 
   expect(result.status).toBe(0);
-  expect(result.stdout).toContain("pstdio automation [command]");
-  expect(result.stdout).toContain("pstdio auth [command]");
+  expect(result.stdout).not.toContain("pstdio automation [command]");
+  expect(result.stdout).not.toContain("pstdio auth [command]");
+  expect(result.stdout).not.toContain("pstdio notifications [command]");
 
   // Reads only this device's desktop app, so an empty home starts no runtime.
   const home = mkdtempSync(join(tmpdir(), "packaged-performance-"));

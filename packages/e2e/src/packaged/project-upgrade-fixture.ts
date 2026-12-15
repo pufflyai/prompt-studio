@@ -574,7 +574,7 @@ const files = async (api: StackApi, seed: Seed, originalProjectFiles?: Record<st
 
 export const readUpgradeProject = async (api: StackApi, seed: Seed, originalProjectFiles?: Record<string, string>) => {
   const prefix = `/projects/${seed.id}`;
-  const projects = await api.get<{ id: string; name: string }[]>("/projects");
+  const { items: projects } = await api.get<{ items: { id: string; name: string }[] }>("/projects/query");
   assert.equal(projects.find(({ id }) => id === seed.id)?.name, seed.name, "Original project is missing");
   const commands = await planner(api, seed.id);
   const rows = await readUpgradeTickets((params) => commands.execute("read-tickets", params));
@@ -628,7 +628,7 @@ export const readUpgradeProject = async (api: StackApi, seed: Seed, originalProj
   );
   const worktreeFile = await readFile(join(worktreeRoot, "large-project/area-00/module-00/notes-00000.md"));
   const links = await api.post<{ items: { target: { id: string; type: string; role?: string } }[] }>(
-    `${prefix}/resource-anchors/query`,
+    `${prefix}/resource-anchors/query-page`,
     { resource: { type: "ticket", id: seed.firstTicket }, direction: "outgoing" },
   );
   assert(

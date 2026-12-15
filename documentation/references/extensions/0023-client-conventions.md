@@ -66,3 +66,5 @@ not renamed recursively. The same rule applies to command parameters, provider p
 settings, saved-view filters and other user data.
 
 See [the API 0.7 upgrade notes](0014-api-versioning.md#upgrade-to-api-07) for retired operations.
+
+*Updated at: 2026-12-15*

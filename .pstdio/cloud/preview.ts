@@ -1,6 +1,11 @@
 // The workspace controller checks the preview grant and same-origin policy before
 // forwarding to loopback. Keep this disposable standalone app inside that workspace.
+
 import { apiWebSocket, createApp, resolveAppConfig } from "../../packages/pstdio-api/src/app";
+import {
+  hostCheckoutPath,
+  packagedExtensionCatalog,
+} from "../../packages/pstdio-api/src/features/extensions/extension-catalog";
 
 const views = new URL(process.env.WORKSPACE_PREVIEW_ORIGIN!);
 const port = Number(process.env.PORT);
@@ -12,6 +17,12 @@ if (!assets.has("index.html")) throw new Error("Build the dashboard before start
 const dashboard = (await Bun.file(`${dist}/index.html`).text()).replace(
   "<head>",
   '<head><meta name="pstdio-preview-assets">',
+);
+// Source previews use this checkout's starter tools, including unreleased host API changes.
+process.env.PSTDIO_DEFAULT_EXTENSIONS ??= JSON.stringify(
+  packagedExtensionCatalog.extensions
+    .filter((entry) => entry.default || entry.alwaysEnabled)
+    .map((entry) => ({ source: hostCheckoutPath(entry), installName: entry.installName, skipInstall: true })),
 );
 const { app, close } = await createApp({
   config: resolveAppConfig({ env: { ...process.env, PSTDIO_TERMINAL_ORIGINS: local } }),

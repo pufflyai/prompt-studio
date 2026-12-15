@@ -44,13 +44,12 @@ On Windows, close and reopen your terminal after you install the app, so it sees
 
 ## Default extensions did not install
 
-The first time you open a folder, Prompt Studio downloads the default extensions from GitHub with Git. They connect the agents. If this fails, no agent appears in the agent list.
+The app includes Home, Onboarding, Sessions, and Prompt Studio Skills. These starter tools work offline without Git.
 
-- Check that Git is installed: run `git --version` in a terminal. Prompt Studio needs the `git` command for this download, even when your project folder is not a Git repository.
-- Check that your computer can reach `github.com`.
+- For additional tools, check your connection to the extension registry. If you explicitly chose a Git source, check that Git is installed and the repository is accessible.
 - Open **Settings → Project folder** and choose **Retry setup**, or open the same folder again.
 
-`pst logs` shows why the download failed. **Settings → Project folder** shows the same error.
+`pst logs` shows why setup failed. **Settings → Project folder** shows the same error.
 
 ## An agent shows as not installed
 

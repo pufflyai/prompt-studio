@@ -74,8 +74,8 @@ services:
         git -c user.email=dev@local -c user.name=pstdio commit --allow-empty -m "init"
 
         read_project_id() {
-          curl -fsS "$${auth_header[@]}" "$$api_url/v1/projects" | bun --eval '
-            const projects = await new Response(Bun.stdin.stream()).json();
+          curl -fsS "$${auth_header[@]}" "$$api_url/v1/projects/query" | bun --eval '
+            const {items:projects} = await new Response(Bun.stdin.stream()).json();
             const project = projects.find((entry) => entry.name === "project");
             if (project) console.log(project.id);
           '

@@ -1017,7 +1017,7 @@ Views can refresh on `viewDataEvents.sessionsChanged` (`view.sessions.changed`).
 
 ### Workspace presentation and device capacity
 
-`ctx.workspaces.getCapacity()` reads this device's live count and limit. Pass `{ deviceId }` to read another online account device through the existing authenticated project-device channel. Offline or unavailable devices reject the read; do not present their last synced history as a live count. `updateCapacity({ limit })` always updates the current device only.
+Use `ctx.workspaces.getDevice()` to read the current runtime’s device ID and name, including when signed out.
 
 Native file views can declare `saveMode: "manual"` to retain drafts until an explicit save. Declare `document: { metadataKey: "path" }` when a resource contains several documents; this keeps editor identity stable when unrelated metadata changes. Match the page's document declaration. Workspace text sources accept `{ kind: "workspace", workspaceId, path }` for a selected local workspace; omitting `workspaceId` keeps the default project-folder behavior. Source validation enforces the current project, local execution, readiness and file capabilities. Resolve and project such a source through `ctx.workspaces.readFile(workspaceId, path)` and `writeFile(workspaceId, path, { content })`; these APIs observe the source bytes and reject stale writes. `ctx.workspaceFiles` continues to address the invocation workspace.
 

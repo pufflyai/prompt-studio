@@ -43,7 +43,7 @@ execFileSync("bun", ["run", "dev:playwright", "--", "--desktop"], {
 const connection = JSON.parse(readFileSync(connectionPath, "utf8"));
 const apiUrl = `http://127.0.0.1:${connection.apiPort}`;
 const api = linkedResourcesApi(apiUrl, connection.apiToken);
-const projects = await api.request<{ id: string; name: string }[]>("/projects");
+const { items: projects } = await api.request<{ items: { id: string; name: string }[] }>("/projects/query");
 const project = projects.find((project) => project.name === "project");
 assert(project, "Start a fresh dev:playwright stack first");
 const cliProject = join(root, "cli-project");
