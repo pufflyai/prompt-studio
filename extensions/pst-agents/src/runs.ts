@@ -247,6 +247,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
       if (run.triggerKind === "scheduled") {
         await requireAdmissionOwner(ctx, bound.run);
         bound = await beginScheduledAdmission(ctx, bound);
+        if (bound.run.status !== "uncertain") return null;
       }
       return ctx.sessions.submissions.submit(input);
     });

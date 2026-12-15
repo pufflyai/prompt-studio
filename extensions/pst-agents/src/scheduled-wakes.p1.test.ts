@@ -720,6 +720,39 @@ test("an unconfirmed submission can be dismissed after the host never received i
   expect(f.inputs).toHaveLength(1);
 });
 
+test("a dismissal committed during submission claim prevents the host call", async () => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  const storage = f.ctx.storage;
+  const commit = storage.records.commitIfCurrent;
+  storage.records.commitIfCurrent = async (group) => {
+    const result = await commit(group);
+    const claim = group.edits.find(({ set }) => set?.["/submissionStarted"] === true);
+    if (claim) {
+      // Another process can dismiss the wake while this worker holds its local admission lock.
+      const { record: profile } = await loadAgent(storage, f.agent.id);
+      const run = await storage.records.read(claim.recordId);
+      await commit({
+        operationId: crypto.randomUUID(),
+        edits: [
+          { recordId: profile.recordId, expectedRevision: profile.revision, set: { "/activeRunId": null } },
+          { recordId: run.recordId, expectedRevision: run.revision, set: { "/status": "abandoned" } },
+        ],
+      });
+    }
+    return result;
+  };
+  let submissions = 0;
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    submissions++;
+    return submit(input);
+  };
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("no confirmed request");
+  expect(submissions).toBe(0);
+  expect(await readRun(storage, wakeId)).toMatchObject({ status: "abandoned" });
+});
+
 test("a scheduled run that never reached submission can be dismissed after a sign-in change", async () => {
   const f = await fixture();
   f.ctx.workspaces.create = async () => {
@@ -872,6 +905,32 @@ test("Activity shows the reply when an exact receipt returns after dismissal", a
   expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
     { id: wakeId, status: "abandoned", needsResolution: false },
   ]);
+});
+
+test("deletion keeps the frozen snapshots of a dismissed wake whose session moved", async () => {
+  const f = await fixture();
+  const { get, submit } = f.ctx.sessions.submissions;
+  f.ctx.sessions.submissions.get = async () => null;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    await submit(input);
+    throw new Error("Submission response lost");
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
+  const run = await readRun(f.ctx.storage, wakeId);
+  await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" });
+  f.ctx.sessions.submissions.get = get;
+  f.ctx.sessions.query = async () => ({ items: [], nextCursor: null });
+  f.ctx.sessions.get = async (id) =>
+    id === "s1" ? ({ id, workspaceId: "another-workspace", status: "completed" } as never) : null;
+  expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({
+    deleted: false,
+    retainedRuns: 1,
+  });
+  expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({
+    identityRevision: run.identityRevision,
+    memoryRevision: run.memoryRevision,
+  });
 });
 
 test("several terminal sessions cannot prevent dismissal of an unconfirmed wake", async () => {

@@ -26,6 +26,7 @@ export async function saveRunRefusal(
   { record, run }: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
   reason: string,
 ) {
+  if (run.status === "abandoned") return;
   const edits = [
     {
       recordId: record.recordId,
@@ -53,7 +54,7 @@ export async function recordExpired(
   ctx: ExtensionContextBase,
   saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
 ) {
-  if (isTerminalRequest(saved.run)) return saved.run;
+  if (saved.run.status === "abandoned" || isTerminalRequest(saved.run)) return saved.run;
   const updated: AgentRun = {
     ...saved.run,
     status: "refused",
