@@ -18,10 +18,22 @@ interface ViewToolbarActionsProps {
   renderParamField?: CommandParamFieldRenderer;
 }
 
+// Deferred menu callbacks resolve by ID. Never dispatch an ambiguous declaration.
+export const uniqueToolbarActions = (actions?: ViewToolbarAction[]) => {
+  if (!actions) return;
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const action of actions) {
+    if (seen.has(action.id)) duplicates.add(action.id);
+    seen.add(action.id);
+  }
+  return duplicates.size ? actions.filter((action) => !duplicates.has(action.id)) : actions;
+};
 const settingsActions = (actions: ViewToolbarAction[] | undefined, settings: ViewToolbarActionsProps["settings"]) =>
   settings ? actions?.filter((action) => action.presentation === "secondary").map((action) => action.id) : undefined;
 export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
-  const { workbench, actions, context, renderParamField } = props;
+  const { workbench, context, renderParamField } = props;
+  const actions = uniqueToolbarActions(props.actions);
   const guard = settingsLeaveGuard(workbench);
   const savingOrDirty = useSyncExternalStore(guard.subscribe, () => {
     const draft = guard.getActions();

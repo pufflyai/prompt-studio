@@ -273,7 +273,9 @@ test("settings save and reset credential-only edits outside extension values", a
           id: "slack",
           title: "Slack",
           collapsible: grouped,
-          params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
+          params: [
+            { id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "", readOnly: !grouped },
+          ],
         },
       ],
       values: { channel: grouped ? "first" : "updated" },
@@ -335,6 +337,7 @@ test("settings save and reset credential-only edits outside extension values", a
   expect(fields()).toBe(beforeRefresh);
   grouped = false;
   await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(tree!.root.findByType(ParamEditor).props.groups[0].params[0].readOnly).toBe(true);
   expect(fields()).toBe(beforeRefresh);
   expect(actions().dirty).toBe(true);
   await act(async () => {

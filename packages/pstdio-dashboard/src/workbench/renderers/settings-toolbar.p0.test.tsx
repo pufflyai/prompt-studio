@@ -32,6 +32,8 @@ test("settings run clipboard actions on selection, clear retry errors and lock o
           actions={[
             { id: "refresh", label: "Refresh", presentation: "secondary", run },
             { id: "copy", label: "Copy", presentation: "secondary", copyResultToClipboard: true, run },
+            { id: "ambiguous", label: "A", presentation: "secondary", run },
+            { id: "ambiguous", label: "B", presentation: "secondary", run },
           ]}
           settings={{ menuLabel: "Actions", disabled }}
         />
@@ -43,6 +45,7 @@ test("settings run clipboard actions on selection, clear retry errors and lock o
       tree = create(view());
     });
     const action = (index = 0) => tree!.root.findByType(ResourceActionMenu).props.actions[index];
+    expect(action(2)).toBeUndefined();
     expect(action().onSelect).toBeUndefined();
     expect(action(1).onClick).toBeUndefined();
 
