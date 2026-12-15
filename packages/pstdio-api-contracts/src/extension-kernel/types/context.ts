@@ -153,14 +153,14 @@ export interface ExtensionNotifyApi {
   setStatus(id: string, status: "done" | "dismissed"): Promise<Notification | null>;
   /** @deprecated The inbox retires in API 0.7. Publish durable feedback using ctx.activity.publish. */
   setStatusByKey(key: string, status: "done" | "dismissed"): Promise<Notification[]>;
-  /** @deprecated Use setStatus or setStatusByKey. */
+  /** @deprecated Publish a follow-up through ctx.activity.publish. The inbox retires in API 0.7. */
   resolve(input: {
     id?: string;
     dedupeKey?: string;
-    /** @deprecated Use setStatus or setStatusByKey. Expiry belongs to the host. */
+    /** @deprecated Publish a follow-up through ctx.activity.publish. The inbox retires in API 0.7. */
     status?: Extract<NotificationStatus, "done" | "dismissed" | "expired">;
   }): Promise<Notification[]>;
-  /** @deprecated Use setStatus or setStatusByKey with "dismissed". */
+  /** @deprecated Publish a follow-up through ctx.activity.publish. The inbox retires in API 0.7. */
   dismiss(input: { id?: string; dedupeKey?: string }): Promise<Notification[]>;
 }
 
