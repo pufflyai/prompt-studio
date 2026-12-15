@@ -7,7 +7,9 @@ import {
   slackUserId,
 } from "./gateway-protocol";
 import {
+  fileFields,
   type IngressDisposition,
+  maxSlackFileRefs,
   readSlackFiles,
   type SlackMessage,
   slackAppId,
@@ -21,7 +23,8 @@ const correlationId = /^[a-f0-9-]{36}$/;
 const asMessage = (value: unknown): SlackMessage | undefined => {
   if (!value || typeof value !== "object") return;
   const message = value as Partial<SlackMessage>;
-  const files = readSlackFiles(message.files);
+  const shared = readSlackFiles(message.files);
+  const { extraFiles = 0 } = message;
   if (
     typeof message.appId !== "string" ||
     !slackAppId.test(message.appId) ||
@@ -39,14 +42,17 @@ const asMessage = (value: unknown): SlackMessage | undefined => {
     typeof message.threadTs !== "string" ||
     !slackMessageId.test(message.threadTs) ||
     (message.kind !== "message" && message.kind !== "app_mention") ||
-    !files ||
+    !shared ||
     // Names were sanitized by the gateway. A different list means the frame was not produced by it.
-    files.length !== (message.files?.length ?? 0) ||
-    !validInboundBody(message.text, files)
+    shared.files.length !== (message.files?.length ?? 0) ||
+    !Number.isSafeInteger(extraFiles) ||
+    extraFiles < 0 ||
+    (extraFiles > 0 && shared.files.length !== maxSlackFileRefs) ||
+    !validInboundBody(message.text, shared.files)
   )
     return;
-  const { files: _files, ...fields } = message as SlackMessage;
-  return { ...fields, ...(files.length ? { files } : {}) };
+  const { files: _files, extraFiles: _extra, ...fields } = message as SlackMessage;
+  return { ...fields, ...fileFields({ files: shared.files, extraFiles }) };
 };
 
 export const gatewayIngress = (address: GatewayAddress, write: (frame: Uint8Array) => void) => {

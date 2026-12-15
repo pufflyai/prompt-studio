@@ -140,9 +140,9 @@ export const gatewayRequests = (
           pending = undefined;
           clearTimeout(timeout);
           if (result.kind !== "file" || !file) return resolve(result);
-          // A download must deliver exactly the bytes Slack reported. Metadata reads carry none.
+          // A download must deliver exactly the bytes Slack reported, within the requested limit. Metadata reads carry none.
           const expected = download ? result.size : 0;
-          if (file.received !== expected) return resolve(unavailable);
+          if (file.received !== expected || file.received > file.maxBytes) return resolve(unavailable);
           resolve(download ? { ...result, data: Buffer.concat(file.chunks, file.received) } : result);
         },
       };
@@ -160,6 +160,7 @@ export const gatewayRequests = (
         request.file.received += chunk.length;
         // Keep counting past the limit so the receipt fails without retaining the excess.
         if (request.file.received <= request.file.maxBytes) request.file.chunks.push(chunk);
+        else request.file.chunks = [];
       }
       if (value.kind === "checkWrite") {
         const authorize = request.authorize;

@@ -171,3 +171,21 @@ test("gateway ingress frames carry Slack file references and reject altered list
   ).toBeUndefined();
   ingress.close();
 });
+
+test("a download larger than the requested limit is refused even when the receipt agrees", async () => {
+  let correlationId = "";
+  const read = gatewayStream();
+  const client = gatewayRequests(address, async (frame) => {
+    for (const value of read(frame)) correlationId = String((value as { correlationId: string }).correlationId);
+  });
+  const pending = client.slackFile?.({ target, fileId: "F123", maxBytes: 2 });
+  await Promise.resolve();
+  const frame = { version: 1 as const, ...address, correlationId };
+  client.receive({ ...frame, kind: "fileChunk", data: Buffer.from("abc").toString("base64") });
+  client.receive({
+    ...frame,
+    kind: "receipt",
+    result: { kind: "file", name: "a.txt", mimeType: "text/plain", size: 3 },
+  });
+  expect(await pending).toEqual({ kind: "unavailable" });
+});

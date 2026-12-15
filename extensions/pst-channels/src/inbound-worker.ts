@@ -16,7 +16,7 @@ import {
 } from "./inbound-store";
 import { maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
-import { prepareSlackFiles } from "./slack-files";
+import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
 import { type Connection, deliveryJournal, readDeliveryText, save, stageDelivery } from "./store";
 import { readFinal, slackRequest } from "./thread-reply";
 
@@ -326,6 +326,7 @@ export const drainInbound = async (
   localGateway: () => Promise<boolean>,
 ) => {
   if (!running.inboundAppId || !ctx.sessions.submissions) return;
+  await removeQueuedFiles(ctx).catch(() => undefined);
   const items = await pendingInbound(ctx.storage, 100);
   const handled = new Set<string>();
   for (const { fields } of items.records) {

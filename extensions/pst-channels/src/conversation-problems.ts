@@ -67,9 +67,19 @@ const messages = {
 };
 const frenchMessages: Readonly<Record<string, string>> = french;
 
-export const conversationProblem = (diagnostic: unknown, locale?: string) => {
-  if (typeof diagnostic !== "string" || !Object.hasOwn(messages, diagnostic)) return null;
-  const message = messages[diagnostic as keyof typeof messages];
+const problemText = (code: string, locale?: string) => {
+  if (!Object.hasOwn(messages, code)) return;
+  const message = messages[code as keyof typeof messages];
   const translation = locale?.toLowerCase().split("-")[0] === "fr" ? frenchMessages[message.$l10n] : undefined;
-  return translation ?? message.default ?? null;
+  return translation ?? message.default;
+};
+
+/** A request can carry several space-separated problem codes, such as a failure and skipped files. */
+export const conversationProblem = (diagnostic: unknown, locale?: string) => {
+  if (typeof diagnostic !== "string") return null;
+  const text = diagnostic
+    .split(" ")
+    .map((code) => problemText(code, locale))
+    .filter(Boolean);
+  return text.length ? text.join(" ") : null;
 };

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, setSystemTime, test } from "bun:test";
 import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { conversationProblem } from "./conversation-problems";
@@ -9,6 +9,16 @@ import type { SlackMessage } from "./slack-ingress";
 import { type Connection, channelIndexes } from "./store";
 
 const MB = 1024 * 1024;
+let clock = Date.now();
+// Each drain pass runs a minute later so saved retry delays elapse without waiting.
+const tick = (ms = 61_000) => {
+  clock += ms;
+  setSystemTime(new Date(clock));
+};
+afterEach(() => {
+  setSystemTime();
+  clock = Date.now();
+});
 const binding: Binding = {
   schema: 1,
   generation: 1,
@@ -58,6 +68,8 @@ const setup = async (slackFiles: Record<string, SlackFile>) => {
     busy: 0,
     beforeAdmission: async () => {},
     afterUpload: async () => {},
+    respond: (_fileId: string, _maxBytes?: number): SlackFileResult | undefined => undefined,
+    deleteError: undefined as Error | undefined,
   };
   const defaults = makeCommandContext({ storage, params: {} });
   const ctx: CommandContext = makeCommandContext({
@@ -87,6 +99,7 @@ const setup = async (slackFiles: Record<string, SlackFile>) => {
           messages: [{ id: "reply", role: "assistant", parts: [{ type: "text", text: "Done" }] }],
         }),
         async deleteAttachment(fileId) {
+          if (hooks.deleteError) throw hooks.deleteError;
           deleted.push(fileId);
         },
         submissions: {
@@ -124,6 +137,8 @@ const setup = async (slackFiles: Record<string, SlackFile>) => {
         return { kind: "retry" };
       }
       reads.push(maxBytes === undefined ? fileId : `${fileId}:download`);
+      const response = hooks.respond(fileId, maxBytes);
+      if (response) return response;
       const file = slackFiles[fileId];
       if (!file || file === "unavailable") return { kind: "unavailable" };
       const metadata = { kind: "file" as const, mimeType: null, ...file };
@@ -132,12 +147,13 @@ const setup = async (slackFiles: Record<string, SlackFile>) => {
   };
   const drain = () => drainInbound(ctx, running, transport, async () => true);
   const drainUntil = async (status: string, id: string) => {
-    for (let attempt = 0; attempt < 8; attempt++) {
+    for (let attempt = 0; attempt < 12; attempt++) {
       if ((await readInbound(storage, id)).value?.status === status) return;
       await drain();
+      tick();
     }
   };
-  return { storage, submitted, uploads, deleted, reads, hooks, drain, drainUntil };
+  return { storage, ctx, submitted, uploads, deleted, reads, hooks, drain, drainUntil };
 };
 
 test("supported files reach the new thread session once, and left-out files are named with a problem", async () => {
@@ -263,4 +279,131 @@ test("a request skipped before admission removes its uploaded files", async () =
   expect(saved?.diagnostic).toBe("binding_changed");
   expect(f.submitted).toHaveLength(0);
   expect(f.deleted).toEqual(["attachment-1", "attachment-2"]);
+});
+
+test("Slack rate limits delay a file as asked, then name it unavailable so the request proceeds", async () => {
+  const f = await setup({ F001: { name: "a.pdf", size: 5 }, F002: { name: "b.pdf", size: 5 } });
+  await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }, { id: "F002" }] });
+  const id = inboundId(root);
+  let limited = 0;
+  f.hooks.respond = (fileId, maxBytes) => {
+    if (fileId === "F001" && maxBytes !== undefined && limited++ < 1)
+      return { kind: "rateLimited", retryAfterMs: 30_000 };
+    if (fileId === "F002") return { kind: "rateLimited", retryAfterMs: 30_000 };
+  };
+  await f.drain();
+  await f.drain();
+  expect(f.reads).toEqual(["F001", "F001:download"]);
+  // No Slack call before the requested delay elapses.
+  await f.drain();
+  tick(10_000);
+  await f.drain();
+  expect(f.reads).toEqual(["F001", "F001:download"]);
+  tick(25_000);
+  await f.drain();
+  expect(f.reads.slice(2)).toEqual(["F001", "F001:download", "F002"]);
+  await f.drainUntil("completed", id);
+  expect(f.reads.filter((read) => read === "F002")).toHaveLength(5);
+  expect(f.submitted[0]?.attachments).toEqual([{ file_id: "attachment-1" }]);
+  expect(f.submitted[0]?.prompt).toContain('- "F002": not attached, Slack did not provide the file');
+  expect((await readInbound(f.storage, id)).value?.fileRetry).toBeUndefined();
+});
+
+test("a file name cannot make a follow-up look like a mention", async () => {
+  const f = await setup({ F001: { name: "<@U999> please reply.txt", size: 5 } });
+  await acceptInbound(f.storage, { ...root, text: "<@U999> start" });
+  await f.drainUntil("completed", inboundId(root));
+  const reply = {
+    ...root,
+    kind: "message" as const,
+    eventId: "Ev124",
+    messageTs: "1710000001.000001",
+    text: "thanks",
+    files: [{ id: "F001" }],
+  };
+  await acceptInbound(f.storage, reply);
+  await f.drainUntil("completed", inboundId(reply));
+  expect(f.submitted[1]?.prompt).toContain("This is a follow-up in a Slack thread");
+  expect(f.submitted[1]?.prompt).not.toContain("You were directly mentioned");
+});
+
+test("files past the listed references, unsupported extensionless types and later failures stay visible", async () => {
+  const f = await setup({
+    F001: { name: "notes.txt", size: 5 },
+    F002: { name: "payload", mimeType: "application/json", size: 5 },
+  });
+  await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }, { id: "F002" }], extraFiles: 3 });
+  const id = inboundId(root);
+  f.hooks.beforeAdmission = async () => {
+    throw Object.assign(new Error("Refused"), { name: "SessionCreateRefused" });
+  };
+  await f.drainUntil("failed", id);
+  // The extensionless JSON file is refused from metadata, before any download.
+  expect(f.reads).toEqual(["F001", "F001:download", "F002"]);
+  const saved = (await readInbound(f.storage, id)).value;
+  expect(saved?.diagnostic).toBe("admission_refused files_unavailable");
+  const problem = conversationProblem(saved?.diagnostic);
+  expect(problem).toContain("harness");
+  expect(problem).toContain("files:read");
+  // The refused request never used its upload.
+  expect(f.deleted).toEqual(["attachment-1"]);
+});
+
+test("the request names files shared beyond the listed references", async () => {
+  const f = await setup({ F001: { name: "notes.txt", size: 5 } });
+  await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }], extraFiles: 3 });
+  await f.drainUntil("completed", inboundId(root));
+  expect(f.submitted[0]?.prompt).toContain(
+    '- "notes.txt": attached\n- 3 more files: not attached, over the limit of 10 files or 50 MB per message',
+  );
+  expect((await readInbound(f.storage, inboundId(root))).value?.diagnostic).toBe("files_unavailable");
+});
+
+test("an upload whose outcome was not saved is removed, and one that was saved is reused", async () => {
+  const f = await setup({ F001: { name: "a.pdf", size: 5 } });
+  await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }] });
+  const commit = f.storage.records.commitIfCurrent.bind(f.storage.records);
+  let failures = 0;
+  f.hooks.afterUpload = async () => {
+    // The first save fails before writing. The second commits, then loses its response.
+    f.storage.records.commitIfCurrent = async (group) => {
+      f.storage.records.commitIfCurrent = commit;
+      if (failures++ === 0) throw new Error("Storage unavailable");
+      await commit(group);
+      throw new Error("Response lost");
+    };
+  };
+  await f.drainUntil("completed", inboundId(root));
+  expect(f.uploads).toHaveLength(2);
+  expect(f.deleted).toEqual(["attachment-1"]);
+  expect(f.submitted[0]?.attachments).toEqual([{ file_id: "attachment-2" }]);
+});
+
+test("a failed cleanup stays queued until the host removes the upload or reports it in use", async () => {
+  const f = await setup({ F001: { name: "a.pdf", size: 5 }, F002: { name: "b.pdf", size: 5 } });
+  await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }, { id: "F002" }] });
+  let uploads = 0;
+  f.hooks.afterUpload = async () => {
+    if (++uploads === 2) await writeBinding(f.storage, { ...binding, enabled: false });
+  };
+  f.hooks.deleteError = new Error("Host unavailable");
+  await f.drainUntil("skipped", inboundId(root));
+  expect(f.deleted).toEqual([]);
+  f.hooks.deleteError = undefined;
+  await f.drain();
+  expect(f.deleted).toEqual(["attachment-1", "attachment-2"]);
+  await f.drain();
+  expect(f.deleted).toHaveLength(2);
+
+  const g = await setup({ F001: { name: "a.pdf", size: 5 } });
+  await acceptInbound(g.storage, { ...root, text: "hello", files: [{ id: "F001" }] });
+  g.hooks.afterUpload = async () => {
+    await writeBinding(g.storage, { ...binding, enabled: false });
+  };
+  g.hooks.deleteError = new Error("Session attachment is already submitted.");
+  await g.drainUntil("skipped", inboundId(root));
+  g.hooks.deleteError = undefined;
+  await g.drain();
+  // The host reported the upload in use, so it is never deleted.
+  expect(g.deleted).toEqual([]);
 });

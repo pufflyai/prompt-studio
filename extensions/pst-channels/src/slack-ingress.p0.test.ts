@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { acknowledgeSlackEvent, readSlackMessage, type SlackInstallation } from "./slack-ingress";
+import { acknowledgeSlackEvent, readSlackMessage, type SlackInstallation, slackFileName } from "./slack-ingress";
 
 import { openSlackIngress } from "./slack-socket";
 
@@ -91,8 +91,24 @@ test("file-only uploads and mentions with files carry bounded Slack file referen
     files: [{ id: "F789", name: "a.csv" }],
   });
   const many = Array.from({ length: 30 }, (_, index) => ({ id: `F${String(index).padStart(3, "0")}` }));
-  expect(readSlackMessage({ ...upload, event: { ...upload.event, files: many } }, install)?.files).toHaveLength(20);
+  const counted = readSlackMessage({ ...upload, event: { ...upload.event, files: [...many, many[25]] } }, install);
+  expect(counted?.files).toHaveLength(20);
+  // Files past the listed references are counted so the request can name them.
+  expect(counted?.extraFiles).toBe(10);
   expect(readSlackMessage(input, install)).not.toHaveProperty("files");
+});
+
+test("shortened file names keep their real extension", () => {
+  const stem = "a".repeat(116);
+  expect(slackFileName(`${stem}.pdf.jpeg`)).toEndWith(".jpeg");
+  expect(slackFileName(`${stem}.pdf.jpeg`)).toHaveLength(120);
+  expect(slackFileName(`${stem}.pdf.jpeg`)?.endsWith(".pdf")).toBe(false);
+  expect(slackFileName(`${"b".repeat(200)}.csv`)).toBe(`${"b".repeat(115)}….csv`);
+  // An overlong extension keeps only its tail, which cannot match a supported type.
+  const overlong = slackFileName(`report.${"x".repeat(150)}pdf`);
+  expect([...(overlong ?? "")].length).toBeLessThanOrEqual(120);
+  expect(overlong?.slice(overlong.lastIndexOf(".") + 1)).not.toBe("pdf");
+  expect(slackFileName(slackFileName(`${stem}.pdf.jpeg`))).toBe(slackFileName(`${stem}.pdf.jpeg`));
 });
 
 test("edited, deleted, bot and malformed file events cannot dispatch", () => {

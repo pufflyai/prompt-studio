@@ -66,11 +66,12 @@ The first accepted message creates a dedicated native session. Replies wait for 
 
 ### Share files
 
-Members can share files with the agent in an accepted thread, in a message on its own or together with text or a mention. Give the bot the `files:read` scope. The gateway reads each file from Slack with the bot token and uploads it as a session attachment on the same request. The token and Slack's private file links never leave the gateway.
+Members can share files with the agent in an accepted thread, in a message on its own or together with text or a mention. Give the bot the `files:read` scope. For an existing app, add the scope, then reinstall the app to the workspace so Slack grants it. If Slack issues a new bot token, stop the connection in **Settings → Channels** by turning **Enabled** off and saving, enter the new token, then turn **Enabled** on and save. The gateway reads each file from Slack with the bot token and uploads it as a session attachment on the same request. The token and Slack's private file links never leave the gateway.
 
 - Channels attaches Slack-hosted uploads and text snippets in the session attachment formats: PDF, CSV, XLSX, text, Markdown, PNG, SVG and code files.
 - A file can be up to 25 MB. A message can attach up to 10 files and 50 MB in total.
 - Files stored outside Slack, such as Google Drive links, canvases, lists and deleted files, are not downloaded. Downloads follow no redirects.
+- When Slack limits requests, Channels waits as long as Slack asks and tries each file up to five times before naming it unavailable.
 - The request names every file the agent did not receive and the reason, and Conversations shows a problem for that request.
 - Retries reuse files that were already uploaded. Uploads that never reach a request are removed when it is skipped or fails.
 

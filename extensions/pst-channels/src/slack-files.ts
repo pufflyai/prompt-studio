@@ -1,51 +1,65 @@
-import { sessionAttachmentMimeTypesByExtension } from "@pstdio/sdk/api";
-import type { CommandContext } from "@pstdio/sdk/extensions";
+import { sessionAttachmentMimeTypesByExtension as attachmentTypes } from "@pstdio/sdk/api";
+import type { CommandContext, ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions";
 import { type DeliveryTransport, maxSlackFileBytes, type SlackFileResult, type SlackTarget } from "./delivery";
 import { type Inbound, type InboundFile, readInbound, writeInbound } from "./inbound-store";
+import { save, schemaValue } from "./store";
 
 export const maxSlackFiles = 10;
 export const maxSlackMessageFileBytes = 50 * 1024 * 1024;
+const maxFileAttempts = 5;
+const maxRetryDelayMs = 60_000;
+const maxCleanupAttempts = 5;
 
-const attachableExtensions = new Set<string>(Object.keys(sessionAttachmentMimeTypesByExtension));
-const attachableTypes = new Set<string>(Object.values(sessionAttachmentMimeTypesByExtension));
-
-// Mirrors the host rule: a file extension decides the type, and the MIME type is used only without one.
+// Mirrors the host rule: a file extension decides the type. Without one, the host
+// accepts only these MIME types, a narrower set than the extension map's values.
+const attachableExtensions = new Set<string>(Object.keys(attachmentTypes));
+const attachableTypes = new Set<string>(
+  (["pdf", "xlsx", "png", "svg", "csv", "md", "txt"] as const).map((extension) => attachmentTypes[extension]),
+);
 const attachable = (name: string, mimeType: string | null) => {
   const dot = name.lastIndexOf(".");
   if (dot > 0 && dot < name.length - 1) return attachableExtensions.has(name.slice(dot + 1).toLowerCase());
   return !!mimeType && attachableTypes.has(mimeType);
 };
 
-const skipReasons: Record<NonNullable<InboundFile["skipped"]>, string> = {
+type SkipReason = NonNullable<InboundFile["skipped"]>;
+const limitReason = "over the limit of 10 files or 50 MB per message";
+const skipReasons: Record<SkipReason, string> = {
   unsupported: "unsupported file type",
   too_large: "larger than 25 MB",
-  limit: "over the limit of 10 files or 50 MB per message",
+  limit: limitReason,
   unavailable: "Slack did not provide the file",
   failed: "the upload failed",
 };
 
-export const hasSkippedFiles = (event: Pick<Inbound, "attachments"> | undefined) =>
-  !!event?.attachments?.some((file) => file.skipped);
+export const hasSkippedFiles = (event: Pick<Inbound, "attachments" | "extraFiles"> | undefined) =>
+  !!event?.extraFiles || !!event?.attachments?.some((file) => file.skipped);
 
 /** Names every shared file so the agent knows what it received and what was left out. */
-export const slackFilesPrompt = (files: InboundFile[]) => {
+export const slackFilesPrompt = (files: InboundFile[], extraFiles = 0) => {
   if (!files.length) return "";
   const lines = files.map(({ name, fileId, skipped }) =>
     fileId
       ? `- ${JSON.stringify(name)}: attached`
       : `- ${JSON.stringify(name)}: not attached, ${skipReasons[skipped ?? "failed"]}`,
   );
+  if (extraFiles)
+    lines.push(`- ${extraFiles} more ${extraFiles === 1 ? "file" : "files"}: not attached, ${limitReason}`);
   return `\n\nFiles shared with this Slack message:\n${lines.join("\n")}`;
 };
 
-const uploadFailure = (error: unknown): NonNullable<InboundFile["skipped"]> => {
+const uploadFailure = (error: unknown): SkipReason => {
   const message = error instanceof Error ? error.message : "";
   if (/not supported/i.test(message)) return "unsupported";
   if (/maximum size/i.test(message)) return "too_large";
   return "failed";
 };
 
-const transient = (result: SlackFileResult) => result.kind === "retry" || result.kind === "rateLimited";
+type Wait = { waitMs: number; name: string };
+const wait = (result: SlackFileResult, name: string): Wait | undefined => {
+  if (result.kind === "rateLimited") return { waitMs: result.retryAfterMs, name };
+  if (result.kind === "retry") return { waitMs: 1000, name };
+};
 
 const prepareFile = async (
   ctx: CommandContext,
@@ -53,21 +67,19 @@ const prepareFile = async (
   index: number,
   usedBytes: number,
   read: (fileId: string, maxBytes?: number) => Promise<SlackFileResult>,
-): Promise<InboundFile | null> => {
-  const skip = (name: string, skipped: NonNullable<InboundFile["skipped"]>): InboundFile => ({
-    slackFileId: ref.id,
-    name,
-    skipped,
-  });
+): Promise<InboundFile | Wait> => {
+  const skip = (name: string, skipped: SkipReason): InboundFile => ({ slackFileId: ref.id, name, skipped });
   if (index >= maxSlackFiles) return skip(ref.name ?? ref.id, "limit");
   const info = await read(ref.id);
-  if (transient(info)) return null;
+  const pending = wait(info, ref.name ?? ref.id);
+  if (pending) return pending;
   if (info.kind !== "file") return skip(ref.name ?? ref.id, "unavailable");
   if (!attachable(info.name, info.mimeType)) return skip(info.name, "unsupported");
   if (info.size > maxSlackFileBytes) return skip(info.name, "too_large");
   if (usedBytes + info.size > maxSlackMessageFileBytes) return skip(info.name, "limit");
   const download = await read(ref.id, info.size);
-  if (transient(download)) return null;
+  const downloading = wait(download, info.name);
+  if (downloading) return downloading;
   if (download.kind !== "file" || !download.data) return skip(info.name, "unavailable");
   try {
     const uploaded = await ctx.sessions.uploadAttachment({
@@ -81,10 +93,42 @@ const prepareFile = async (
   }
 };
 
+// Saves one file outcome. A thrown write may still have committed, so the record decides.
+const recordOutcome = async (ctx: CommandContext, observed: StorageRecord, current: Inbound, next: InboundFile) => {
+  const { fileRetry: _retry, ...request } = current;
+  const attachments = [...(current.attachments ?? []), next];
+  const saved = await writeInbound(ctx.storage, observed, { ...request, attachments }).catch(async () => {
+    const { value } = await readInbound(ctx.storage, current.id);
+    return !!value?.attachments?.some((file) => file.slackFileId === next.slackFileId && file.fileId === next.fileId);
+  });
+  // Another writer changed the request, so nothing can reuse this upload.
+  if (!saved && next.fileId) await discardFiles(ctx, [next.fileId]);
+  return saved;
+};
+
+// Waits as long as Slack asks, then gives up on the file so the rest of the request can proceed.
+const recordWait = async (
+  ctx: CommandContext,
+  observed: StorageRecord,
+  current: Inbound,
+  slackFileId: string,
+  pending: Wait,
+) => {
+  const attempts = (current.fileRetry?.slackFileId === slackFileId ? current.fileRetry.attempts : 0) + 1;
+  if (attempts >= maxFileAttempts)
+    return recordOutcome(ctx, observed, current, { slackFileId, name: pending.name, skipped: "unavailable" });
+  const delay = Math.min(Math.max(pending.waitMs, 1000), maxRetryDelayMs);
+  await writeInbound(ctx.storage, observed, {
+    ...current,
+    fileRetry: { slackFileId, attempts, retryAt: Date.now() + delay },
+  });
+  return false;
+};
+
 /**
  * Turns the message's Slack files into session attachments before admission.
  * Each outcome is saved as it completes, so a retry reuses uploads instead of repeating them.
- * Returns null when the gateway is busy or Slack asked to slow down.
+ * Returns null while the gateway is busy or Slack asked to slow down.
  */
 export const prepareSlackFiles = async (
   ctx: CommandContext,
@@ -99,22 +143,18 @@ export const prepareSlackFiles = async (
       ? slackFile({ target, fileId, ...(maxBytes === undefined ? {} : { maxBytes }) })
       : Promise.resolve({ kind: "unavailable" });
   for (const [index, ref] of refs.entries()) {
-    const current = await readInbound(ctx.storage, event.id);
-    if (current.value?.status !== "submitting") return null;
-    const prepared = current.value.attachments ?? [];
+    const { record, value: current } = await readInbound(ctx.storage, event.id);
+    if (current?.status !== "submitting") return null;
+    const prepared = current.attachments ?? [];
     if (prepared.some((file) => file.slackFileId === ref.id)) continue;
+    if (current.fileRetry?.slackFileId === ref.id && current.fileRetry.retryAt > Date.now()) return null;
     const used = prepared.reduce((total, file) => total + (file.fileId ? (file.sizeBytes ?? 0) : 0), 0);
     const next = await prepareFile(ctx, ref, index, used, read);
-    if (!next) return null;
-    const saved = await writeInbound(ctx.storage, current.record, {
-      ...current.value,
-      attachments: [...prepared, next],
-    });
-    if (!saved) {
-      // Another writer changed the request. This upload was never recorded, so nothing else can reuse it.
-      if (next.fileId) await ctx.sessions.deleteAttachment(next.fileId).catch(() => undefined);
-      return null;
-    }
+    const saved =
+      "waitMs" in next
+        ? await recordWait(ctx, record, current, ref.id, next)
+        : await recordOutcome(ctx, record, current, next);
+    if (!saved) return null;
   }
   const { value } = await readInbound(ctx.storage, event.id);
   const prepared = value?.attachments ?? [];
@@ -122,10 +162,76 @@ export const prepareSlackFiles = async (
   return files.every((file) => file !== undefined) ? files : null;
 };
 
-/** Removes uploads that never reached a request. The host refuses to delete submitted attachments. */
-export const removeUnsubmittedFiles = async (ctx: CommandContext, event: Inbound) => {
-  if (event.requestId) return;
-  for (const file of event.attachments ?? []) {
-    if (file.fileId) await ctx.sessions.deleteAttachment(file.fileId).catch(() => undefined);
+type CleanupQueue = { schema: 1; files: { fileId: string; attempts: number }[] };
+const readCleanup = async (storage: ExtensionStorageApi) => {
+  const record = await storage.records.read(storage.records.id("slack-file-cleanup"));
+  return { record, files: schemaValue<CleanupQueue>(record)?.files ?? [] };
+};
+const queued = (files: CleanupQueue["files"], fileIds: string[]): CleanupQueue => ({
+  schema: 1,
+  files: [
+    ...files,
+    ...fileIds.filter((id) => !files.some((file) => file.fileId === id)).map((fileId) => ({ fileId, attempts: 0 })),
+  ],
+});
+
+/** Uploads that never reached a request. The host refuses to delete submitted attachments. */
+export const unsubmittedFiles = (event: Inbound) =>
+  event.requestId ? [] : (event.attachments ?? []).flatMap(({ fileId }) => (fileId ? [fileId] : []));
+
+/**
+ * Saves the request and queues its unsubmitted uploads for removal in one commit,
+ * so a failed deletion is retried instead of leaking the upload.
+ */
+export const saveWithCleanup = async (
+  storage: ExtensionStorageApi,
+  observed: StorageRecord,
+  next: Inbound,
+  fileIds: string[],
+) => {
+  if (!fileIds.length) return writeInbound(storage, observed, next);
+  let cleanup = await readCleanup(storage);
+  if (!cleanup.record.exists) {
+    await save(storage, cleanup.record, { schema: 1, files: [] });
+    cleanup = await readCleanup(storage);
+  }
+  const outcome = await storage.records.commitIfCurrent({
+    operationId: storage.ids.create(),
+    edits: [
+      { recordId: observed.recordId, expectedRevision: observed.revision, replace: next },
+      {
+        recordId: cleanup.record.recordId,
+        expectedRevision: cleanup.record.revision,
+        replace: queued(cleanup.files, fileIds),
+      },
+    ],
+  });
+  return outcome !== null && outcome.state !== "refused" && outcome.state !== "needs-attention";
+};
+
+const discardFiles = async (ctx: CommandContext, fileIds: string[]) => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { record, files } = await readCleanup(ctx.storage);
+    if (await save(ctx.storage, record, queued(files, fileIds))) break;
+  }
+  await removeQueuedFiles(ctx);
+};
+
+// Deleted, already gone, or in use by a request: nothing is left to remove.
+const settled = (error: unknown) => error instanceof Error && /already submitted|not found/i.test(error.message);
+
+/** Deletes queued uploads. Transient failures stay queued for a bounded number of passes. */
+export const removeQueuedFiles = async (ctx: CommandContext) => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { record, files } = await readCleanup(ctx.storage);
+    if (!files.length) return;
+    const remaining: CleanupQueue["files"] = [];
+    for (const file of files) {
+      await ctx.sessions.deleteAttachment(file.fileId).catch((error: unknown) => {
+        if (!settled(error) && file.attempts + 1 < maxCleanupAttempts)
+          remaining.push({ ...file, attempts: file.attempts + 1 });
+      });
+    }
+    if (await save(ctx.storage, record, { schema: 1, files: remaining })) return;
   }
 };

@@ -50,6 +50,8 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   requestId?: string;
   priorSessionId?: string;
   attachments?: InboundFile[];
+  /** Slack asked to slow down while this file was read. */
+  fileRetry?: { slackFileId: string; attempts: number; retryAt: number };
 };
 export type ThreadConversation = {
   schema: 1;
