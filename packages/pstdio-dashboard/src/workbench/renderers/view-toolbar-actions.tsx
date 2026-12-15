@@ -32,7 +32,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
     onRequestParams: setRequest,
     onCommandError: (error) => setError(error instanceof Error ? error.message : String(error)),
   });
-  // The menu defers selection until the closing animation finishes. Recheck
+  // The menu defers ordinary actions until the closing animation finishes. Recheck
   // the current actions in case a refresh locked the form or removed the item.
   const available = useRef<typeof items>([]);
   useLayoutEffect(() => {
@@ -56,7 +56,9 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
     .map((item) => ({
       key: item.id,
       label: item.label,
-      onClick: () => invoke(item.id),
+      // Clipboard writes need the selecting gesture, before the menu closes.
+      onSelect: item.runOnSelect ? () => invoke(item.id) : undefined,
+      onClick: item.runOnSelect ? undefined : () => invoke(item.id),
       isDisabled: props.settings?.disabled || item.disabled,
       icon: item.icon as ReactNode,
     }));

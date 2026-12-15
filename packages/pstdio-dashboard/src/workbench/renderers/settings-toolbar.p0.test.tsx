@@ -5,7 +5,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench } from "../model";
 import { ViewToolbarActions } from "./view-toolbar-actions";
 
-test("settings show errors inline, clear them on menu retries, and lock open menus when edits start", async () => {
+test("settings run clipboard actions on selection, clear retry errors and lock open menus during edits", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
   environment.IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,7 +28,10 @@ test("settings show errors inline, clear them on menu retries, and lock open men
       <EnvironmentProvider value={root}>
         <ViewToolbarActions
           workbench={workbench}
-          actions={[{ id: "refresh", label: "Refresh", presentation: "secondary", run }]}
+          actions={[
+            { id: "refresh", label: "Refresh", presentation: "secondary", run },
+            { id: "copy", label: "Copy", presentation: "secondary", copyResultToClipboard: true, run },
+          ]}
           settings={{ menuLabel: "Actions", disabled }}
         />
       </EnvironmentProvider>
@@ -38,7 +41,10 @@ test("settings show errors inline, clear them on menu retries, and lock open men
     await act(async () => {
       tree = create(view());
     });
-    const action = () => tree!.root.findByType(ResourceActionMenu).props.actions[0];
+    const action = (index = 0) => tree!.root.findByType(ResourceActionMenu).props.actions[index];
+    expect(action().onSelect).toBeUndefined();
+    expect(action(1).onClick).toBeUndefined();
+
     await act(async () => {
       action().onClick();
     });
@@ -48,15 +54,21 @@ test("settings show errors inline, clear them on menu retries, and lock open men
       action().onClick();
     });
     expect(tree!.root.findAllByType(AlertMessage)).toHaveLength(0);
+    await act(async () => {
+      action(1).onSelect();
+      expect(calls).toBe(3);
+    });
     const queued = action().onClick;
+    const copy = action(1).onSelect;
     await act(async () => {
       tree!.update(view(true));
     });
     expect(action().isDisabled).toBe(true);
     await act(async () => {
       queued();
+      copy();
     });
-    expect(calls).toBe(2);
+    expect(calls).toBe(3);
   } finally {
     await act(async () => tree?.unmount());
     await workbench.dispose();
