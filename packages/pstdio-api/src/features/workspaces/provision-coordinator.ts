@@ -81,7 +81,7 @@ export const runWorkspaceProvisioning = async <W extends ProvisionWorkspace>(
       hooks.fireReadyAsync(deps, projectId, workspaceEvents.ready, payload);
       return (result ?? current) as W;
     } catch (error) {
-      if (input.background) throw error;
+      // Hook failures were handled above. A failed folder identity check blocks file access even during background setup.
       const message = error instanceof Error ? error.message : String(error);
       return ((await deps.workspaceService.setSetupError(workspace.id, message)) ?? current) as W;
     }

@@ -6,6 +6,7 @@ import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createPublishedToolActivation } from "../../../services/relay/published-tool-activation";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
+import { resolveLocalWorkspaceTarget } from "../../extensions/command-environment/workspace-target";
 import { installDefaultExtensions, syncInstalledExtensionsForProject } from "../../extensions/default-extensions";
 import { withProjectExtensionChoices } from "../../extensions/project-extension-choices";
 import { openPublishedCatalog, publishedOwner } from "../../extensions/publication/catalog";
@@ -230,6 +231,31 @@ test("a skill toggle can finish provisioning while recovered repo discovery wait
       ({ installedSource }) => installedSource.extension_id === "example.discovered",
     )?.instance.enabled,
   ).toBe(false);
+});
+
+test("a recovered folder is blocked when its folder identity changes during tool setup", async () => {
+  const { deps } = handle;
+  const { id } = await deps.projectService.create({ name: "Changed folder" });
+  const path = join(root, "changed");
+  await mkdir(path);
+  const home = await initializeProjectWorkspace(
+    deps,
+    id,
+    { provider_id: "pstdio.root", params: { path } },
+    async () => {
+      await writeFile(
+        join(path, ".pstdio/config.json"),
+        JSON.stringify({ project_id: crypto.randomUUID(), workspace_id: crypto.randomUUID() }),
+      );
+      return [];
+    },
+    { backgroundTools: true },
+  );
+  await pendingProjectTools(deps, home.id);
+  await expectRejection(resolveLocalWorkspaceTarget(deps, { projectId: id }, "file")).toThrow(
+    "no ready local file target",
+  );
+  expect((await deps.workspaceService.getDefault(id))?.setup_error).toBeTruthy();
 });
 
 test("interrupted Cloud defaults resume without blocking workspace maintenance", async () => {
