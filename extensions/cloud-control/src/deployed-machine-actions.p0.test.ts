@@ -387,3 +387,37 @@ test.each(["stop", "selection"])("a failed %s worker shows a safe reason on its 
     operation === "stop" ? "canceled_by_owner" : "canceled_by_owner Could not remove this workspace.",
   );
 });
+
+test.each(["storage", "links"])("failed removal preserves the machine when %s is unavailable", async (failure) => {
+  const { ctx, machine } = fixture("canceled", false);
+  let removed = 0;
+  ctx.resources.removed = async () => {
+    removed++;
+    if (failure === "links") throw new Error("Cannot remove links");
+  };
+  const commit = ctx.storage.records.commit;
+  if (failure === "storage")
+    ctx.storage.records.commit = async () => {
+      ctx.storage.records.commit = commit;
+      throw new Error("Cannot save dismissal");
+    };
+  await expect(deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true })).rejects.toThrow("Cannot");
+  expect(removed).toBe(failure === "storage" ? 0 : 1);
+  expect((await listDeployedMachines.run(ctx, {})).rows[0]).toMatchObject({
+    id: machine.id,
+    reason: "Could not remove this workspace.",
+  });
+});
+
+test("replaying a removal keeps a previously dismissed machine hidden", async () => {
+  const { ctx, machine } = fixture("canceled", false);
+  let attempts = 0;
+  ctx.resources.removed = async () => {
+    if (++attempts > 1) throw new Error("Already removed");
+  };
+  const remove = () => deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true });
+  await remove();
+  await remove();
+  expect(attempts).toBe(1);
+  expect((await listDeployedMachines.run(ctx, {})).rows).toEqual([]);
+});
