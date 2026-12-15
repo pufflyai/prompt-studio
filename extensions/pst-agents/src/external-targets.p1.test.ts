@@ -141,6 +141,35 @@ test("editing Instructions, memory and configuration keeps an approved channel w
   expect(await listedChannels(f)).toEqual([{ enabled: true, stale: false, revision }]);
 });
 
+test("an edit between folder setup and admission retries the new thread with current Instructions and memory", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "Edited during admission" };
+  const params = captureWorkspaceParams(f);
+  const removed: string[] = [];
+  f.ctx.workspaces.delete = async (id) => {
+    removed.push(id);
+    return { deleted: true } as never;
+  };
+  const submit = f.ctx.sessions.submissions.submit;
+  let edited: Awaited<ReturnType<typeof updateIdentity>> | undefined;
+  f.ctx.sessions.submissions.submit = async (request) => {
+    edited ??= await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Edited instructions");
+    return submit(request);
+  };
+  expect(await startExternal.run(f.context(gateway), input)).toMatchObject({ status: "queued", target: null });
+  expect(f.inputs).toHaveLength(0);
+
+  const retried = await startExternal.run(f.context(gateway), input);
+  expect(retried).toMatchObject({ status: "submitted", target: { sessionId: "s1" } });
+  expect(params).toEqual([
+    { agentId: f.agent.id, identityRevision: f.agent.identityRevision, memoryRevision: f.agent.memoryRevision },
+    { agentId: f.agent.id, identityRevision: edited?.revision, memoryRevision: f.agent.memoryRevision },
+  ]);
+  expect(f.inputs[0]?.target).toMatchObject({ kind: "new", workspaceId: f.workspaces[1] });
+  expect(removed).toEqual([f.workspaces[0]!]);
+});
+
 test("an approval saved with pinned Supervisor revisions keeps working after an upgrade", async () => {
   const f = await fixture();
   const { revision } = await f.approve();

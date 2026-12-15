@@ -1,9 +1,16 @@
 import type { CommandContext, ExtensionWorkspace, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { agentWorkspaceProvider } from "./agent-workspace";
+import { hash } from "./runs";
 import { StaleRevision, saveRecords } from "./storage";
 
-const bindingSchema = z.object({ workspaceId: z.string(), retired: z.boolean().optional() });
+const bindingSchema = z.object({
+  workspaceId: z.string(),
+  retired: z.boolean().optional(),
+  identityRevision: z.string().optional(),
+  memoryRevision: z.string().optional(),
+});
+type Snapshot = { agentId: string; identityRevision: string; memoryRevision: string };
 
 const workspaceUnavailable = () =>
   Object.assign(new Error("The Slack thread workspace is unavailable."), { code: "target_unavailable" });
@@ -51,12 +58,10 @@ export async function retireExternalWorkspace(
   return cleanUnadmittedFolder(ctx, key, workspace.id);
 }
 
-async function provision(
-  ctx: CommandContext,
-  key: string,
-  snapshot: { agentId: string; identityRevision: string; memoryRevision: string },
-) {
-  const anchor = { type: "persistent-agent-run", id: key, extensionId: ctx.extensionId, projectId: ctx.projectId };
+async function provision(ctx: CommandContext, key: string, snapshot: Snapshot) {
+  // Each Instructions and memory snapshot gets its own folder, so a retry never finds an outdated one.
+  const id = await hash(JSON.stringify([key, snapshot.identityRevision, snapshot.memoryRevision]));
+  const anchor = { type: "persistent-agent-run", id, extensionId: ctx.extensionId, projectId: ctx.projectId };
   const lookup = async () =>
     (await ctx.workspaces.query({ anchors: [anchor], limit: 10 })).items.find(
       (workspace) => workspace.providerId === agentWorkspaceProvider,
@@ -78,15 +83,26 @@ async function provision(
   }
 }
 
-export async function externalWorkspace(ctx: CommandContext, key: string, snapshot: Parameters<typeof provision>[2]) {
+// Reuses a bound folder for the same snapshot, or names an unadmitted folder made before an edit.
+async function boundFolder(ctx: CommandContext, key: string, binding: StorageRecord, snapshot: Snapshot) {
+  if (!binding.exists || binding.deleted) return {};
+  const bound = selection(binding);
+  const { identityRevision, memoryRevision } = bindingSchema.parse(binding.value);
+  if (identityRevision !== snapshot.identityRevision || memoryRevision !== snapshot.memoryRevision) {
+    // Instructions or memory changed before admission. An admitted request keeps its folder.
+    return (await ctx.sessions.submissions.get({ key })) ? { bound } : { outdated: bound.id };
+  }
+  const saved = await ctx.workspaces.get(bound.id);
+  if (saved && ready(saved)) return { bound };
+  if (saved && pending(saved)) throw new Error("The Slack thread workspace is still being prepared.");
+  return {};
+}
+
+export async function externalWorkspace(ctx: CommandContext, key: string, snapshot: Snapshot) {
   const recordId = ctx.storage.records.id(`external-workspace:${key}`);
   const binding = await ctx.storage.records.read(recordId);
-  if (binding.exists && !binding.deleted) {
-    const bound = selection(binding);
-    const saved = await ctx.workspaces.get(bound.id);
-    if (saved && ready(saved)) return bound;
-    if (saved && pending(saved)) throw new Error("The Slack thread workspace is still being prepared.");
-  }
+  const { bound, outdated } = await boundFolder(ctx, key, binding, snapshot);
+  if (bound) return bound;
 
   const { workspace, created } = await provision(ctx, key, snapshot);
   if (pending(workspace)) throw new Error("The Slack thread workspace is still being prepared.");
@@ -105,5 +121,7 @@ export async function externalWorkspace(ctx: CommandContext, key: string, snapsh
   const current = await ctx.storage.records.read(recordId);
   const chosen = bindingSchema.parse(current.value);
   if (created && chosen.workspaceId !== workspace.id) await ctx.workspaces.delete(workspace.id).catch(() => undefined);
+  // Replacing the binding fences admissions guarded by the outdated folder before it is removed.
+  if (outdated && chosen.workspaceId !== outdated) await cleanUnadmittedFolder(ctx, key, outdated);
   return selection(current);
 }
