@@ -726,3 +726,9 @@ network is unavailable. The response has an empty marketplace list and includes 
 status. Use the default list to discover available extensions and published upgrades.
 
 *Updated at: 2026-12-15*
+
+## Commands in controls views (API 0.6.7)
+
+A native `controls` view can declare `toolbarActions` with the same command references and input schemas as a data table. Settings places actions and host-managed credentials inside the section when the form consists of one collapsible group. Secondary actions appear in the overflow menu. Save or reset pending edits before opening a command. The command receives its declared arguments and uses the normal authorization flow. Credential drafts stay in the host.
+
+Extensions using this field require `engines.pstdio` of `^0.6.7` or later. Older hosts reject the declaration.

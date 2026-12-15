@@ -263,9 +263,17 @@ test("settings save and reset credential-only edits outside extension values", a
   registry.registerControlsRenderer({
     id: "settings",
     title: "Settings",
+    toolbarActions: [{ id: "inbound", label: "Socket Mode", run: () => undefined }],
     queryScope: { projectId: "project", extensionId: "example" },
     executeQuery: () => ({
-      params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
+      groups: [
+        {
+          id: "slack",
+          title: "Slack",
+          collapsible: true,
+          params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
+        },
+      ],
       values: { channel: "first" },
       readOnly,
       credentialFields: labels,
@@ -303,6 +311,20 @@ test("settings save and reset credential-only edits outside extension values", a
       });
     });
   const original = fields();
+  const group = tree!.root.findByType("section");
+  expect(group.findAllByType(CredentialFields)).toHaveLength(1);
+  const toggleButton = () =>
+    group.findAllByType("button").find((button) => button.props["aria-expanded"] !== undefined)!;
+  const setupButton = () => group.findAllByType("button").find((button) => button.children.includes("Socket Mode"));
+  expect(setupButton()).toBeDefined();
+  const toggle = () => act(async () => toggleButton().props.onClick());
+  await enter();
+  expect(setupButton()?.props.disabled).toBe(true);
+  await toggle();
+  expect(toggleButton().props["aria-expanded"]).toBe(false);
+  expect(actions().dirty).toBe(true);
+  await toggle();
+  expect(fields()).toBe(original);
   expect(original.props).toMatchObject({ projectId: "project", extensionId: "example" });
   await enter();
   expect(actions().dirty).toBe(true);

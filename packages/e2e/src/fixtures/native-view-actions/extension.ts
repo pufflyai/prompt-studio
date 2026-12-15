@@ -1,4 +1,13 @@
-import { defineCommand, defineExtension, definePage, defineView, params, workbenchModes } from "@pstdio/sdk/extensions";
+import {
+  defineCommand,
+  defineExtension,
+  definePage,
+  defineSettingsPanel,
+  defineView,
+  params,
+  workbenchModes,
+  workbenchSlots,
+} from "@pstdio/sdk/extensions";
 
 const regions = defineCommand({
   id: "regions",
@@ -97,4 +106,43 @@ const pages = [table, board].map((view) =>
     slots: [],
   }),
 );
-export default defineExtension({ commands: [regions, locales, run, copy], views: [table, board], pages });
+const settingsActions = [
+  ...toolbarActions,
+  {
+    id: "advanced",
+    label: "Advanced experiment",
+    command: run.ref,
+    input,
+    presentation: "secondary" as const,
+    submitLabel: "Apply advanced settings",
+  },
+];
+const settings = defineView({
+  id: "experiments",
+  title: "Experiment settings",
+  body: {
+    kind: "controls",
+    toolbarActions: settingsActions,
+    query: () => ({
+      credentialFields: { EXPERIMENT_ACCESS_TOKEN: "Experiment token" },
+      groups: [
+        {
+          id: "provider",
+          title: "Experiment provider",
+          collapsible: true,
+          defaultCollapsed: true,
+          params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "demo" }],
+        },
+      ],
+    }),
+    onApply: async () => undefined,
+  },
+});
+export default defineExtension({
+  commands: [regions, locales, run, copy],
+  views: [table, board, settings],
+  pages,
+  settingsPanels: [
+    defineSettingsPanel({ id: "experiments", view: settings.ref, slot: workbenchSlots.projectSettings }),
+  ],
+});

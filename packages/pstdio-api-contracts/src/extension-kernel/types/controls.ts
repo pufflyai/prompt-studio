@@ -2,6 +2,7 @@ import type { RendererCallback } from "./context";
 import type { ControlGroup, ControlParam, ControlValue, ControlValueMap } from "./control-declarations";
 import type { RendererContributionBase } from "./renderer-base";
 import type { RendererContext, ResourceRef } from "./resources";
+import type { ViewToolbarAction } from "./view-toolbar-action";
 
 export type ControlsResourceRef = ResourceRef;
 
@@ -46,6 +47,8 @@ export interface ControlsResetInput {
 
 /** A native controls view. Its query supplies serializable fields and their current values. */
 export interface ControlsRendererContribution extends RendererContributionBase {
+  /** Explicit command buttons. These never receive credential drafts. */
+  toolbarActions?: ViewToolbarAction[];
   query: RendererCallback<ControlsQueryParams, ControlsQueryResult>;
   onValueChange?: RendererCallback<ControlsUpdateValueInput, unknown>;
   onApply?: RendererCallback<ControlsApplyInput, unknown>;

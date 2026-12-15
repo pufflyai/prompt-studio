@@ -6,6 +6,7 @@ import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param
 import { ParamEditorRow } from "./param-editor-row";
 
 interface ParamEditorSectionProps {
+  footer?: ReactNode;
   title?: string;
   description?: string;
   params: Param[];
@@ -160,6 +161,7 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
             isFirst={isFirst}
             variant={variant}
           />
+          {props.footer}
         </Collapsible.Content>
       </Collapsible.Root>
     </Stack>
