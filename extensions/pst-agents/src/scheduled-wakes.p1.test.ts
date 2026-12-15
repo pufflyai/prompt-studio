@@ -907,7 +907,7 @@ test("Activity shows the reply when an exact receipt returns after dismissal", a
   ]);
 });
 
-test("deletion keeps the frozen snapshots of a dismissed wake whose session moved", async () => {
+test.each([true, false])("deletion keeps a moved wake session's snapshots (receipt available: %s)", async (visible) => {
   const f = await fixture();
   const { get, submit } = f.ctx.sessions.submissions;
   f.ctx.sessions.submissions.get = async () => null;
@@ -919,10 +919,13 @@ test("deletion keeps the frozen snapshots of a dismissed wake whose session move
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
   const run = await readRun(f.ctx.storage, wakeId);
   await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" });
-  f.ctx.sessions.submissions.get = get;
-  f.ctx.sessions.query = async () => ({ items: [], nextCursor: null });
-  f.ctx.sessions.get = async (id) =>
-    id === "s1" ? ({ id, workspaceId: "another-workspace", status: "completed" } as never) : null;
+  if (visible) f.ctx.sessions.submissions.get = get;
+  const session = { id: "s1", workspaceId: "another-workspace", status: "completed" } as never;
+  f.ctx.sessions.query = async (input) => ({
+    items: !visible && input?.anchor?.type === runKind && input.anchor.id === run.id ? [session] : [],
+    nextCursor: null,
+  });
+  f.ctx.sessions.get = async (id) => (id === "s1" ? session : null);
   expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({
     deleted: false,
     retainedRuns: 1,
@@ -931,6 +934,45 @@ test("deletion keeps the frozen snapshots of a dismissed wake whose session move
     identityRevision: run.identityRevision,
     memoryRevision: run.memoryRevision,
   });
+});
+
+test("a one-time wake shows the final question without substituting progress from history", async () => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  const run = await dispatch(f.ctx, wakeId);
+  if (!("admissionKey" in run)) throw new Error("Expected a submitted wake.");
+  const receipt = f.receipts.get(run.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["reply"];
+  const progress = "I checked the release workflow.";
+  const question = "**Should I prepare a release with the Activity fix?**";
+  f.ctx.sessions.history.read = async ({ sessionId }) => ({
+    items: [{ sessionId, messageId: "reply", role: "assistant", excerpt: progress, truncated: true }],
+    coverage: "complete",
+    unavailable: [],
+    nextCursor: null,
+    scannedBytes: 5000,
+  });
+  f.ctx.sessions.getConversation = async () => {
+    throw new Error("Conversation unavailable");
+  };
+  const read = async () => (await activityList.run(f.ctx, { agentId: f.agent.id })).items[0];
+  expect(await read()).toMatchObject({ answer: null, canOpen: true });
+  f.ctx.sessions.getConversation = async () => ({
+    session: (await f.ctx.sessions.get(receipt.sessionId))!,
+    messages: [
+      {
+        id: "reply",
+        role: "assistant",
+        parts: [
+          { type: "text", text: progress },
+          { type: "tool", tool: "sample" },
+          { type: "text", text: question },
+        ],
+      },
+    ],
+  });
+  expect(await read()).toMatchObject({ answer: { text: question, truncated: false } });
 });
 
 test("several terminal sessions cannot prevent dismissal of an unconfirmed wake", async () => {

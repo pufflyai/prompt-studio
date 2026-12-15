@@ -80,7 +80,7 @@ export async function readRun(storage: ExtensionStorageApi, id: string) {
   return runState(saved.run);
 }
 
-function runRef(ctx: ExtensionContextBase, run: AgentRun): ResourceRef {
+export function runRef(ctx: ExtensionContextBase, run: AgentRun): ResourceRef {
   return { type: runKind, id: run.id, projectId: ctx.projectId, extensionId: ctx.extensionId };
 }
 

@@ -7,7 +7,7 @@ import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { isExpired } from "./run-expiry";
 import { isMatchingRunReceipt } from "./run-schema";
 import { readRunWorkspaceSessions } from "./run-workspace";
-import { readRun } from "./runs";
+import { readRun, runRef } from "./runs";
 import { cancelSavedWakeJobs, wakeOwnerRecord } from "./scheduled-wake-store";
 import { agentKey, identityKey, memoryKey, requireSaved, StaleRevision } from "./storage";
 
@@ -177,6 +177,8 @@ async function canRemoveRun(ctx: ExtensionContextBase, record: StorageRecord) {
       });
       if (isMatchingRunReceipt(run, receipt)) return (await ctx.sessions.get(receipt.sessionId)) === null;
     }
+    const linked = await ctx.sessions.query({ anchor: runRef(ctx, run), limit: 1, includeArchived: true });
+    if (linked.items.length || linked.nextCursor) return false;
     // The session may still exist in the original workspace without its receipt or link.
     return run.contextWorkspaceId
       ? (await readRunWorkspaceSessions(ctx, run.contextWorkspaceId)).items.length === 0

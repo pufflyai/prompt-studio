@@ -111,9 +111,10 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
   // History flattens text across tool calls. Only the structured conversation
   // distinguishes a reply from progress followed by a tool and no reply.
   const conversations = new Map<string, Promise<Conversation>>();
-  return async (receipt: SessionSubmissionReceipt, routine = false, preview?: AgentRun["routineReply"]) => {
+  return async (receipt: SessionSubmissionReceipt, run: AgentRun) => {
     if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
-    if (routine && preview) return preview;
+    const routine = run.triggerKind === "routine";
+    if (routine && run.routineReply) return run.routineReply;
 
     const { sessionId } = receipt;
     const pending =
@@ -123,6 +124,7 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     const answer = conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
     if (routine) return answer ? visibleRoutineReply(answer) : null;
     if (answer !== undefined) return answer;
+    if (run.triggerKind === "scheduled") return null;
     return readAnswer(ctx, receipt);
   };
 }

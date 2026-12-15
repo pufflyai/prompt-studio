@@ -127,7 +127,7 @@ export const activityList = defineCommand({
         const task = isAutomated ? "" : await taskText(ctx, saved, Boolean(session));
         const [answer, actions] =
           sessionId && receipt && !isLearning
-            ? await Promise.all([readAnswer(receipt, isRoutine, run.routineReply), actionsFor(sessionId, isAutomated)])
+            ? await Promise.all([readAnswer(receipt, run), actionsFor(sessionId, isAutomated)])
             : [savedAnswer(run, Boolean(session), receipt), []];
 
         return {
