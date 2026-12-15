@@ -154,6 +154,25 @@ const recordWait = async (
   return false;
 };
 
+// Prepares and saves the outcome for one file. False leaves the request for a later pass.
+const prepareNext = async (
+  ctx: CommandContext,
+  record: StorageRecord,
+  current: Inbound,
+  ref: NonNullable<Inbound["files"]>[number],
+  index: number,
+  read: (fileId: string, maxBytes?: number) => Promise<SlackFileResult>,
+) => {
+  if (current.fileRetry?.slackFileId === ref.id && current.fileRetry.retryAt > Date.now()) return false;
+  const prepared = current.attachments ?? [];
+  const used = prepared.reduce((total, file) => total + (file.fileId ? (file.sizeBytes ?? 0) : 0), 0);
+  const key = unrecordedKey(current.id, ref.id);
+  const next = unrecorded.get(key)?.file ?? (await prepareFile(ctx, ref, index, used, read));
+  if ("waitMs" in next) return recordWait(ctx, record, current, ref.id, next);
+  if (next.fileId) unrecorded.set(key, { eventId: current.id, file: next });
+  return recordOutcome(ctx, record, current, next);
+};
+
 /**
  * Turns the message's Slack files into session attachments before admission.
  * Each outcome is saved as it completes, so a retry reuses uploads instead of repeating them.
@@ -174,18 +193,8 @@ export const prepareSlackFiles = async (
   for (const [index, ref] of refs.entries()) {
     const { record, value: current } = await readInbound(ctx.storage, event.id);
     if (current?.status !== "submitting") return null;
-    const prepared = current.attachments ?? [];
-    if (prepared.some((file) => file.slackFileId === ref.id)) continue;
-    if (current.fileRetry?.slackFileId === ref.id && current.fileRetry.retryAt > Date.now()) return null;
-    const used = prepared.reduce((total, file) => total + (file.fileId ? (file.sizeBytes ?? 0) : 0), 0);
-    const key = unrecordedKey(event.id, ref.id);
-    const next = unrecorded.get(key)?.file ?? (await prepareFile(ctx, ref, index, used, read));
-    if (!("waitMs" in next) && next.fileId) unrecorded.set(key, { eventId: event.id, file: next });
-    const saved =
-      "waitMs" in next
-        ? await recordWait(ctx, record, current, ref.id, next)
-        : await recordOutcome(ctx, record, current, next);
-    if (!saved) return null;
+    if (current.attachments?.some((file) => file.slackFileId === ref.id)) continue;
+    if (!(await prepareNext(ctx, record, current, ref, index, read))) return null;
   }
   const { value } = await readInbound(ctx.storage, event.id);
   const prepared = value?.attachments ?? [];
