@@ -49,7 +49,7 @@ Read and reply to each result in **Activity**. Choose **Cancel this run** to ski
 
 Install Channels and connect your Slack workspace in **Settings → Channels**. Then approve the destination in **Supervisor → Instructions → Channels**, because everyone who can read the thread sees Supervisor’s replies.
 
-Copy the **Supervisor ID**, run **Open Slack tools** from the command palette, and add a binding in **Bindings** with that ID, the channel, and the Slack members allowed to talk to Supervisor. Renew access and update the binding whenever the approved instructions or memory change.
+Copy the **Supervisor ID**, run **Open Slack tools** from the command palette, and add a binding in **Bindings** with that ID, the channel, and the Slack members allowed to talk to Supervisor.
 
 To send alerts, approve the project check in **Open Slack tools → Authorization → Configure Supervisor alerts**, and approve it again after you edit, pause or resume the routine.
 
