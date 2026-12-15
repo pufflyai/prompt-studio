@@ -1,9 +1,20 @@
 import { Box, Button, HStack, Text } from "@chakra-ui/react";
 import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
+import { QuotaIcon } from "./components/quota-icon";
 import { formatPercent, headlineLimits, providerSeverity, remainingColor } from "./format";
 import type { ProviderQuotas } from "./shared";
 import { useT } from "./translations";
+
+/** The harness icon names the provider; the short name stands in when the host listed no icon. */
+const ProviderMark = ({ provider }: { provider: ProviderQuotas }) =>
+  provider.icon ? (
+    <Box as="span" display="inline-flex" flexShrink={0}>
+      <QuotaIcon name={provider.icon} size={12} />
+    </Box>
+  ) : (
+    <Text textStyle="mono/XS">{provider.short}</Text>
+  );
 
 const ProviderReadout = (props: { provider: ProviderQuotas }) => {
   const { provider } = props;
@@ -12,16 +23,19 @@ const ProviderReadout = (props: { provider: ProviderQuotas }) => {
   const observedAt = Date.parse(provider.checkedAt);
   if (provider.status !== "available" || provider.limits.length === 0) {
     return (
-      <Text textStyle="mono/XS" color="fg.subtle" whiteSpace="nowrap">
-        {`${provider.short} –`}
-      </Text>
+      <HStack gap="2xs" whiteSpace="nowrap">
+        <ProviderMark provider={provider} />
+        <Text textStyle="mono/XS" color="fg.subtle">
+          –
+        </Text>
+      </HStack>
     );
   }
   if (!session && !weekly && provider.limits[0]) {
     const limit = provider.limits[0];
     return (
       <HStack gap="2xs" whiteSpace="nowrap">
-        <Text textStyle="mono/XS">{provider.short}</Text>
+        <ProviderMark provider={provider} />
         <Text textStyle="mono/XS" color={remainingColor(limit, observedAt)}>
           {formatPercent(limit)}
         </Text>
@@ -30,7 +44,7 @@ const ProviderReadout = (props: { provider: ProviderQuotas }) => {
   }
   return (
     <HStack gap="2xs" whiteSpace="nowrap">
-      <Text textStyle="mono/XS">{provider.short}</Text>
+      <ProviderMark provider={provider} />
       {session && (
         <Text textStyle="mono/XS" color={remainingColor(session, observedAt)}>
           {t("meter.session", "5h {{percent}}", { percent: formatPercent(session) })}

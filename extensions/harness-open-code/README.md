@@ -53,7 +53,7 @@ The **Thinking** option picks the model's thinking level: None, Minimal, Low, Me
 
 ## Account quotas
 
-Run `pst harness-open-code quotas` to inspect native OpenCode Go quota windows and account budgets through `api GET /api/experimental/usage/limits --standalone`. Budget IDs use a `budget.` prefix so a budget named `weekly`, `rolling`, or `monthly` keeps its own chart and history. The command starts no agent turn. Provider accounts without limits in that endpoint return `unavailable`; it does not estimate subscription quotas from local token usage.
+Run `pst harness-open-code quotas` to inspect native OpenCode Go quota windows and account budgets through `api GET /api/experimental/usage/limits --standalone`. Budget IDs use a `budget.` prefix so a budget named `weekly`, `rolling`, or `monthly` keeps its own chart and history. The command starts no agent turn. That endpoint reports Go usage only for an OpenCode Console sign-in. When it has none, the command reads the active OpenCode Go (or OpenCode Zen) credential through `api GET /api/credential --standalone` and asks `https://opencode.ai/zen/go/v1/usage` with it; the key is never returned or logged. Provider accounts without limits return `unavailable`; it does not estimate subscription quotas from local token usage.
 
 
 ## Restart after quota reset
