@@ -84,7 +84,13 @@ const commandSchema = z.discriminatedUnion("type", [
     mode: z.enum(["current", "fork_point"]).optional(),
   }),
 ]);
-export type DeviceCommand = z.infer<typeof commandSchema>;
+/** The workspace.capacity command is deprecated and will be removed in API 0.7. */
+export type DeviceCommand =
+  | Exclude<z.infer<typeof commandSchema>, { type: "workspace.capacity" }>
+  | {
+      /** @deprecated Device workspace limits retire in API 0.7. */
+      type: "workspace.capacity";
+    };
 export const deviceCommandSchema: z.ZodType<DeviceCommand> = commandSchema;
 export const deviceCommandResultSchema = z.strictObject({
   status: z.number().int().min(200).max(599),

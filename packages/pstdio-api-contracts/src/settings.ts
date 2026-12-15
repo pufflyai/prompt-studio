@@ -19,6 +19,15 @@ export const updateSettingsInputSchema = settingsSchema
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: "Expected at least one setting" });
 
-export type FeatureFlags = z.infer<typeof featureFlagsSchema>;
-export type Settings = z.infer<typeof settingsSchema>;
-export type UpdateSettingsInput = z.infer<typeof updateSettingsInputSchema>;
+type FlagValues = z.infer<typeof featureFlagsSchema>;
+export type FeatureFlags = Omit<FlagValues, "notifications_enabled" | "machine_tokens_enabled"> & {
+  /** @deprecated The inbox retires in API 0.7. */
+  notifications_enabled: FlagValues["notifications_enabled"];
+  /** @deprecated Machine credentials retire in API 0.7. */
+  machine_tokens_enabled: FlagValues["machine_tokens_enabled"];
+};
+export type Settings = FeatureFlags & {
+  /** @deprecated Independent sessions start without a global limit in API 0.7. */
+  max_concurrent_sessions: z.infer<typeof settingsSchema>["max_concurrent_sessions"];
+};
+export type UpdateSettingsInput = Partial<Settings>;

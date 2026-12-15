@@ -12,6 +12,7 @@ export type NotificationStatus = "open" | "read" | "snoozed" | "done" | "dismiss
 /** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export type NotificationFinalStatus = "done" | "dismissed";
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export type SetNotificationStatusInput =
   | { status: "read" | NotificationFinalStatus; snoozedUntil?: never }
   | { status: "snoozed"; snoozedUntil: string };
@@ -78,6 +79,7 @@ export interface Notification {
   expiresAt?: string | null;
 }
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export interface CreateNotificationInput {
   projectId: string;
   title: string;
@@ -93,6 +95,7 @@ export interface CreateNotificationInput {
   metadata?: JsonObject;
 }
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export interface UpdateNotificationInput {
   priority?: NotificationPriority;
   /** @deprecated Use notifications.setStatus with status and snoozedUntil. */
@@ -100,6 +103,7 @@ export interface UpdateNotificationInput {
   metadata?: JsonObject;
 }
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export interface ListNotificationsQuery {
   status?: NotificationStatus | NotificationStatus[];
   priority?: NotificationPriority | NotificationPriority[];
@@ -110,6 +114,7 @@ export interface ListNotificationsQuery {
   limit?: number;
 }
 
+/** @deprecated The inbox retires in API 0.7. Use resource Activity for durable feedback. */
 export interface ListNotificationsResponse {
   items: Notification[];
   nextCursor?: string | null;
