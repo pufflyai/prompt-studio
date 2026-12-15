@@ -424,6 +424,16 @@ test("a removal interrupted before link cleanup stays visible and can resume", a
   expect((await listDeployedMachines.run(ctx, {})).rows).toEqual([]);
 });
 
+test("a superseded worker reports incomplete removal while a claim is pending", async () => {
+  const { ctx, machine } = fixture("canceled", false);
+  const key = dismissedDeployedMachineKey(machine.id, await workspaceAccess(ctx));
+  ctx.resources.removed = async () => {
+    await ctx.storage.set(key, randomUUID());
+  };
+  await expect(deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true })).rejects.toThrow("superseded");
+  expect((await listDeployedMachines.run(ctx, {})).rows[0]?.id).toBe(machine.id);
+});
+
 test("replaying a removal keeps a previously dismissed machine hidden", async () => {
   const { ctx, machine } = fixture("canceled", false);
   let attempts = 0;
