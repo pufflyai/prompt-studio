@@ -65,10 +65,10 @@ Run `pst harness-claude-code quotas` to inspect the native account quota snapsho
 
 In this extension's settings, enable **Restart after quota reset** to resume conversations stopped by quota errors. The setting is off by default and applies only to this device. Sessions resumes the unchanged failed conversation 15 seconds after the latest exhausted quota window that applies to its selected model resets. It checks the preference and native quota again before continuing. Manual stops, archived conversations, changed runs and unrelated failures stay stopped. The host must be running to resume the conversation. Queued restarts survive host restart. Unknown reset times cannot schedule a restart.
 
-*Updated at: 2026-11-17*
-
 ## Find commands and skills
 
 Type `/` in a Claude Code chat to see the commands and skills available in the selected workspace, even before your first message. For example, type `/usage` to find Claude's usage command. Selecting a skill inserts its name so you can add arguments before sending.
 
 Prompt Studio asks Claude Code for this list without submitting a prompt or saving a conversation. It reuses the result for 30 seconds per folder. If discovery fails, you can still use `/plan`, `/compact`, `/goal` and enter other commands by hand.
+
+*Updated at: 2026-12-15*
