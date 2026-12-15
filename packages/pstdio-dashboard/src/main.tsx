@@ -2,12 +2,13 @@ import "./react-scan-bootstrap";
 import "@pstdio/ui/style.css";
 
 import { PstdioApiError } from "@pstdio/sdk/client";
-import { HostStorageProvider } from "@pstdio/ui";
+import { ErrorBoundary, HostStorageProvider } from "@pstdio/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { restoreDashboardLocalePreference } from "@/i18n/config";
 import { getApiClient } from "@/lib/api";
 import { storeBrowserSession, takeBrowserLoginCode, waitForBrowserLoginLink } from "@/lib/browser-session";
+import { observeClientErrors, reportClientError } from "@/lib/client-errors";
 import { connectDesktopCommands } from "@/lib/desktop-commands";
 import { resolveDesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
 import { createDesktopProjectTabs } from "@/lib/desktop-project-tabs-bridge";
@@ -33,6 +34,7 @@ import { createDashboardPageLocationBrowser, readPageUrlProjectId } from "@/shar
 import { createDashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { BrowserSignInRequired } from "@/shared/components/browser-sign-in-required";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
+import { WebviewErrorContext } from "@/workbench/public/extensions";
 import { WorkbenchThemeProvider } from "@/workbench/public/react";
 import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import { DesktopProjectWorkbenches } from "./desktop-project-workbenches";
@@ -74,6 +76,7 @@ const showDashboardFailure = (error: unknown, componentStack?: string | null) =>
 };
 
 const renderDashboard = async () => {
+  observeClientErrors();
   const root = createRoot(document.getElementById("root")!, {
     onUncaughtError: (error, info) => showDashboardFailure(error, info.componentStack),
   });
@@ -195,7 +198,13 @@ const renderDashboard = async () => {
   root.render(
     <StrictMode>
       <HostStorageProvider storage={storage}>
-        <SyncProvider>{renderWindow()}</SyncProvider>
+        <WorkbenchThemeProvider>
+          <ErrorBoundary onError={(error, info) => showDashboardFailure(error, info.componentStack)}>
+            <WebviewErrorContext.Provider value={reportClientError}>
+              <SyncProvider>{renderWindow()}</SyncProvider>
+            </WebviewErrorContext.Provider>
+          </ErrorBoundary>
+        </WorkbenchThemeProvider>
       </HostStorageProvider>
     </StrictMode>,
   );

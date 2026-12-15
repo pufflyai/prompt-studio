@@ -1,0 +1,114 @@
+import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { strToU8, zipSync } from "fflate";
+import { bundledSchemaVersion } from "pstdio-api/app";
+import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { readLogTail, redactSensitiveText, resolveDefaultLogPath } from "pstdio-logging";
+import { resolvePstdioHome } from "pstdio-paths";
+import { CLI_VERSION } from "./cli-version";
+
+// Only export operational fields. Even a redacted error message can contain a prompt, SQL or a file.
+const identifier = (value: unknown) =>
+  typeof value === "string" && /^[\w.@+-]{1,160}$/.test(value) ? value : undefined;
+const errorSummary = (value: unknown, depth = 0): unknown => {
+  if (!value || typeof value !== "object" || depth >= 32) return;
+  const error = value as Record<string, unknown>;
+  const frames =
+    typeof error.stack === "string"
+      ? error.stack.split("\n").flatMap((line) => {
+          const frame = /^\s*at .*?([\w.-]+\.[cm]?[jt]sx?:\d+:\d+)\)?$/.exec(line);
+          return frame ? [frame[1]] : [];
+        })
+      : [];
+  return {
+    name: identifier(error.name),
+    code: identifier(error.code),
+    frames,
+    cause: errorSummary(error.cause, depth + 1),
+  };
+};
+const redact = (_key: string, value: unknown) =>
+  typeof value === "string" ? redactSensitiveText(value, [process.env.PSTDIO_API_TOKEN ?? ""]) : value;
+const logSummary = (line: string) => {
+  try {
+    const entry = JSON.parse(line);
+    if (!entry || !identifier(entry.event)) return [];
+    return [
+      JSON.stringify(
+        {
+          time:
+            typeof entry.time === "string" && Number.isFinite(Date.parse(entry.time))
+              ? new Date(entry.time).toISOString()
+              : undefined,
+          level: typeof entry.level === "number" ? entry.level : undefined,
+          event: entry.event,
+          service: identifier(entry.service),
+          component: identifier(entry.component),
+          extensionId: identifier(entry.extensionId),
+          commandId: identifier(entry.commandId),
+          viewId: identifier(entry.viewId),
+          status: typeof entry.status === "number" ? entry.status : undefined,
+          err: errorSummary(entry.err),
+        },
+        redact,
+      ),
+    ];
+  } catch {
+    return [];
+  }
+};
+const installed = (home: string) => {
+  const root = join(home, "extensions");
+  if (!existsSync(root)) return [];
+  return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) return [];
+    try {
+      const manifest = join(root, entry.name, "package.json");
+      const stat = lstatSync(manifest);
+      if (!stat.isFile() || stat.size > 1024 * 1024) return [];
+      const { name, publisher, version } = JSON.parse(readFileSync(manifest, "utf8"));
+      if (!identifier(name) || !identifier(publisher)) return [];
+      return [
+        {
+          id: `${publisher}.${name}`,
+          version: identifier(version),
+          source: entry.isSymbolicLink() ? "linked" : "installed",
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
+};
+
+export const exportDiagnostics = (out: string, home = resolvePstdioHome(), path = resolveDefaultLogPath()) => {
+  const metadata = {
+    appVersion: CLI_VERSION,
+    apiVersion: EXTENSION_API_VERSION,
+    platform: process.platform,
+    arch: process.arch,
+    databaseSchemaVersion: bundledSchemaVersion(),
+    extensions: installed(home),
+  };
+  const logs = readLogTail(path, 1000).split("\n").flatMap(logSummary).join("\n");
+  const desktop = join(home, "desktop-runtime.log");
+  // Unstructured early startup output can contain arbitrary user content. Retain only failure codes and source locations.
+  const startup = existsSync(desktop)
+    ? readLogTail(desktop, 100)
+        .split("\n")
+        .flatMap(
+          (line) =>
+            redactSensitiveText(line, [process.env.PSTDIO_API_TOKEN ?? ""], 8192).match(
+              /\b(?:EACCES|EADDRINUSE|ECONNREFUSED|ENOENT|ENOSPC|EPERM|ETIMEDOUT|Error|TypeError|RangeError|SyntaxError)\b|[\w.-]+\.[cm]?[jt]sx?:\d+:\d+/g,
+            ) ?? [],
+        )
+        .join("\n")
+    : "";
+  const archive = zipSync({
+    "diagnostics.json": strToU8(JSON.stringify(metadata, redact, 2)),
+    "logs.jsonl": strToU8(logs),
+    "desktop-runtime.log": strToU8(startup),
+  });
+  writeFileSync(out, archive, { flag: "wx", mode: 0o600 });
+  return out;
+};

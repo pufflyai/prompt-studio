@@ -4,6 +4,7 @@ export { createDb } from "./db/connection.pglite";
 export { createDbInWorker, waitForDatabaseWorkersIdle } from "./db/database-worker/open";
 export { startDeadRowCleanup } from "./db/dead-row-cleanup";
 export { resolveDbPath } from "./db/paths";
+export { bundledSchemaVersion } from "./db/schema-version";
 export * from "./db/schemas.pg";
 export { createActivityEventsDBService } from "./services/activity-events/activity-events";
 export { createAssetTransfersDBService } from "./services/asset-transfers/asset-transfers";

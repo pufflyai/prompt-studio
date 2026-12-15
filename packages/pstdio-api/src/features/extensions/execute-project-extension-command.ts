@@ -17,6 +17,7 @@ import {
 } from "pstdio-extensions";
 import { declaredCreateCommandIds } from "pstdio-extensions/workbench";
 import { z } from "zod";
+import { apiLogger } from "../../lib/logger";
 import { withStorageObservation } from "../../services/shared-files/storage-observation";
 import { submittedWorkbenchOrigin } from "../sessions/workbench-context";
 import { createCommandEnvironment } from "./command-environment";
@@ -161,6 +162,19 @@ const commandAuthority = (
   return { authority };
 };
 
+const logCommandFailure = (outcome: CommandOutcome, commandId: string, extensionId: string) => {
+  if (!outcome.ok && outcome.status === "error")
+    apiLogger.error(
+      {
+        event: "extension.command.failed",
+        commandId,
+        extensionId,
+        err: outcome.error ?? { message: outcome.reason, cause: outcome.cause },
+      },
+      "Extension command failed",
+    );
+};
+
 const executeCommand = async (
   deps: ExtensionsRouteDeps,
   input: {
@@ -267,6 +281,7 @@ const executeCommand = async (
     reloadRequired,
     snapshot,
   );
+  logCommandFailure(outcome, commandId, handler.extensionId);
   if (observed.versions && outcome.ok)
     outcome = {
       ...outcome,

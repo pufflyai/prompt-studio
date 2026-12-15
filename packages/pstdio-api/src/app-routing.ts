@@ -1,6 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, Next } from "hono";
-import { redactSensitiveText } from "pstdio-logging";
+import { errorDetails, redactSensitiveText } from "pstdio-logging";
+import { registerClientErrors } from "./client-errors";
 import { createAccountRoutes } from "./features/account/routes";
 import { createResourceActivityRoutes } from "./features/activity/resource-activity-routes";
 import { createAgentRoutes } from "./features/agents/routes";
@@ -222,13 +223,10 @@ const registerApiErrorHandler = (app: OpenAPIHono<AppBindings>, security: Runtim
     const secrets = security ? [security.token] : [];
     const message = redactSensitiveText(err.message || "Internal server error", secrets);
     const entry = {
-      level: "error" as const,
-      timestamp: new Date().toISOString(),
       method: c.req.method,
       path: c.req.path,
       status: 500,
-      message,
-      stack: err.stack ? redactSensitiveText(err.stack, secrets) : undefined,
+      err: errorDetails(err, secrets),
     };
 
     apiLogger.error({ event: "api.request.error", ...entry }, "API request failed");
@@ -245,6 +243,7 @@ export const registerApi = (
   app.route("/v1", createExtensionWebviewAssetRoutes(deps));
   if (deps.runtime) app.route("/runtime", createBrowserSessionRoutes(deps.runtime));
   registerApiMiddleware(app, deps, input.security);
+  registerClientErrors(app, input.security?.token);
   registerApiRoutes(app, deps, input.terminalOrigins);
   registerApiErrorHandler(app, input.security);
   swagger(app);

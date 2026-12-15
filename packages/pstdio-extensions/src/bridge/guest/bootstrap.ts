@@ -223,6 +223,23 @@ const start = async () => {
     },
   } satisfies HostApi);
 
+  const report = (error: unknown) => {
+    const detail = (value: unknown) => {
+      const { message, stack } = normalizeRuntimeError(value);
+      return { message: message.slice(0, 8192), stack: stack?.slice(0, 8192) };
+    };
+    const causes = [];
+    let current = error;
+    const seen = new Set([current]);
+    while (current instanceof Error && current.cause !== undefined && !seen.has(current.cause) && causes.length < 16) {
+      current = current.cause;
+      seen.add(current);
+      causes.push(detail(current));
+    }
+    void Promise.resolve(connection.remote.clientError({ ...detail(error), causes })).catch(() => {});
+  };
+  window.addEventListener("error", (event) => report(event.error ?? event.message));
+  window.addEventListener("unhandledrejection", (event) => report(event.reason));
   connection.remote.ready({});
 
   window.addEventListener("beforeunload", () => {

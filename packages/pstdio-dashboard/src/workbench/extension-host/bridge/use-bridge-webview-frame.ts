@@ -1,9 +1,10 @@
 import { useUiScope } from "@pstdio/ui";
 import { createWebviewDiagnostics, type ExtensionFrameProps } from "pstdio-extensions/bridge/host";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { WorkbenchCore } from "../../model";
 import { useWebviewKeyboardShortcuts } from "../../shell/keybindings/use-webview-keyboard-shortcuts";
 import { useWebviewObservation } from "../../shell/resource-changes/webview-observation";
+import { WebviewErrorContext } from "./client-error-context";
 
 type FrameLifecycleInput = Pick<ExtensionFrameProps, "capabilities" | "onKeyboardEvent" | "view" | "visible"> & {
   workbench?: WorkbenchCore;
@@ -13,6 +14,7 @@ type FrameLifecycleInput = Pick<ExtensionFrameProps, "capabilities" | "onKeyboar
 
 export const useBridgeWebviewFrame = (input: FrameLifecycleInput) => {
   const { workbench, resource, visible, observeAfterReady, view } = input;
+  const reportClientError = useContext(WebviewErrorContext);
   const surface = useUiScope();
   const keyboard = useWebviewKeyboardShortcuts(workbench);
   const [ready, setReady] = useState(false);
@@ -40,7 +42,11 @@ export const useBridgeWebviewFrame = (input: FrameLifecycleInput) => {
       if (observeAfterReady) setReady(true);
     },
     onDiagnostics: diagnostics.onDiagnostics,
+    onClientError(error) {
+      void reportClientError(error, view);
+    },
     onError(nextError) {
+      void reportClientError(nextError, view);
       diagnostics.onError(nextError);
       setError(nextError.message);
     },
@@ -53,6 +59,7 @@ export const useBridgeWebviewFrame = (input: FrameLifecycleInput) => {
     | "onKeyboardEvent"
     | "onReady"
     | "onDiagnostics"
+    | "onClientError"
     | "onError"
   >;
 

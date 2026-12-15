@@ -97,6 +97,7 @@ export type GuestApi = {
   dispatchPointerEvent: (event: WebviewPointerEvent) => void;
   dispatchKeyboardEvent: (event: import("pstdio-api-contracts").WebviewKeyboardEventParams) => Promise<void>;
   ready: (payload: ReadyPayload) => void;
+  clientError: (payload: RuntimeErrorPayload & { causes: RuntimeErrorPayload[] }) => void;
   runtimeError: (payload: RuntimeErrorPayload) => void;
   call: (request: HostCapabilityRequest) => Promise<HostCapabilityReply>;
 };

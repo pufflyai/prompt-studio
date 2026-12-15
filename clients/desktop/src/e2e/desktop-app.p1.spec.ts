@@ -44,6 +44,7 @@ const desktopPublicMethods = [
   "confirmProjectWindow",
   "confirmQuit",
   "copyDiagnostics",
+  "exportDiagnostics",
   "getAppInfo",
   "getPerformanceMonitoring",
   "getPerformanceRecordings",
@@ -370,6 +371,7 @@ test("keeps startup failures in an actionable recovery window", async () => {
     await expect(window.getByRole("alert")).toBeVisible();
     expect(await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible())).toBe(true);
     await expect(window.getByRole("button", { name: "Open logs" })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Export diagnostics" })).toBeVisible();
     await expect(window.getByRole("button", { name: "Copy logs", exact: true })).toHaveCount(0);
     await expect(window.getByRole("button", { name: "Quit" })).toBeVisible();
     expect(

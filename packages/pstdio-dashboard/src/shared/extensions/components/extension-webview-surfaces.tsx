@@ -1,9 +1,11 @@
 import { Box, Center, Stack, Text } from "@chakra-ui/react";
 import type { LocalizableString } from "@pstdio/sdk/api";
+import { ErrorBoundary } from "@pstdio/ui";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import { ExtensionFrame, type ExtensionFrameProps, extensionIframeAllow } from "pstdio-extensions/bridge/host";
 import { type Ref, useEffect, useState } from "react";
 import { buildApiUrl } from "@/lib/api";
+import { reportClientError } from "@/lib/client-errors";
 import { useBridgeWebviewFrame } from "@/workbench/public/extensions";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { subscribeWebviewExtensionEvents } from "../extension-webview-events";
@@ -115,17 +117,19 @@ export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
     >
       {error ? <WebviewLoadError detail={error} /> : null}
       {!error && !ready ? <WebviewLoading kind={props.loading} background={background} /> : null}
-      <ExtensionFrame
-        visible={props.visible}
-        {...frame}
-        sizing={props.sizing}
-        view={view}
-        props={extensionProps}
-        theme={theme}
-        hostEvents={hostEvents}
-        title={view.label}
-        onRestart={restart}
-      />
+      <ErrorBoundary key={view.id} onError={(err) => void reportClientError(err, view)}>
+        <ExtensionFrame
+          visible={props.visible}
+          {...frame}
+          sizing={props.sizing}
+          view={view}
+          props={extensionProps}
+          theme={theme}
+          hostEvents={hostEvents}
+          title={view.label}
+          onRestart={restart}
+        />
+      </ErrorBoundary>
     </Box>
   );
 };
