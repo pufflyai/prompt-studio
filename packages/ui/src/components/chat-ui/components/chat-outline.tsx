@@ -122,15 +122,21 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
     if (!element || !open || !compact) return;
     const document = element.ownerDocument;
     const dismissOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") setOpenedBy(null);
+      if (event.key !== "Escape" || event.isComposing) return;
+      setOpenedBy(null);
+      if (!element.contains(event.target as Node | null)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      trigger.current?.focus({ preventScroll: true });
     };
     const dismissOnOutsidePointer = (event: PointerEvent) => {
       if (!element.contains(event.target as Node | null)) setOpenedBy(null);
     };
-    document.addEventListener("keydown", dismissOnEscape);
+    // An open entry tooltip consumes Escape during document capture, before React sees it.
+    document.addEventListener("keydown", dismissOnEscape, true);
     document.addEventListener("pointerdown", dismissOnOutsidePointer);
     return () => {
-      document.removeEventListener("keydown", dismissOnEscape);
+      document.removeEventListener("keydown", dismissOnEscape, true);
       document.removeEventListener("pointerdown", dismissOnOutsidePointer);
     };
   }, [open, compact]);
@@ -151,13 +157,6 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
       onBlur={(event) => {
         // Scrollbar drags can clear the focused entry. Outside pointer presses are handled separately.
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpenedBy(null);
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !open || !compact) return;
-        event.preventDefault();
-        event.stopPropagation();
-        setOpenedBy(null);
-        trigger.current?.focus({ preventScroll: true });
       }}
     >
       <IconButton
