@@ -24,7 +24,7 @@ The extension is installed and turned on for this project. Its tools appear in t
 
 ![Extensions page filtered to Artifacts, showing an Available row with an Install button.](../../images/install-extension.png)
 
-Use the search field to find a tool by name. **Available** lists extensions you can install; **Installed** lists those installed for the project or your user. This example shows Artifacts before installation. The list changes as you add extensions.
+Use the search field to find a tool by name. **Available** lists extensions you can install; **Installed** lists those installed for the project or your user. The screenshot shows Pages under its former name, Artifacts. The list changes as you add extensions.
 
 ## Install from the terminal
 
