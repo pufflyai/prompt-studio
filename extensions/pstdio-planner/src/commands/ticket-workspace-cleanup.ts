@@ -8,7 +8,12 @@ export type TicketCleanupContext = Pick<
   "storage" | "settings" | "workspaces" | "activity" | "logger" | "resources"
 > & { extensionId?: string; projectId?: string };
 
-const workspaceHasActiveTickets = async (ctx: TicketCleanupContext, workspaceId: string) => {
+const workspaceHasActiveTickets = async (
+  ctx: TicketCleanupContext,
+  workspaceId: string,
+  linked: Set<string>,
+  selected: Set<string>,
+) => {
   const ids: string[] = [];
   const active = async () =>
     (
@@ -28,6 +33,7 @@ const workspaceHasActiveTickets = async (ctx: TicketCleanupContext, workspaceId:
       (ctx.projectId && ref.projectId && ref.projectId !== ctx.projectId)
     )
       return true;
+    if (selected.has(ref.id)) linked.add(ref.id);
     ids.push(ref.id);
     if (ids.length === 100) {
       if (await active()) return true;
@@ -37,7 +43,36 @@ const workspaceHasActiveTickets = async (ctx: TicketCleanupContext, workspaceId:
   return ids.length > 0 && (await active());
 };
 
-export const deleteUnusedLinkedWorkspaces = async (ctx: TicketCleanupContext, tickets: { id: string }[]) => {
+export const reportCleanupFailure = async (
+  ctx: Pick<TicketCleanupContext, "activity" | "logger" | "projectId" | "extensionId">,
+  ids: string[],
+  type: "ticket" | "workspace" = "ticket",
+) => {
+  const { projectId, extensionId } = ctx;
+  if (!projectId || !extensionId) return;
+  await inBatches(ids, async (id) => {
+    try {
+      await ctx.activity.publish(
+        { projectId, extensionId: type === "workspace" ? "pstdio" : extensionId, type, id },
+        {
+          kind: "comment",
+          key: crypto.randomUUID(),
+          body: "Workspace cleanup failed. Check the workspace list and retry any remaining deletions.",
+        },
+      );
+    } catch {
+      ctx.logger.warn("Could not record workspace cleanup failure.", { id });
+    }
+  });
+};
+
+export const deleteUnusedLinkedWorkspaces = async (
+  ctx: TicketCleanupContext,
+  tickets: { id: string }[],
+  deleted = false,
+) => {
+  const selected = new Set(tickets.map(({ id }) => id));
+  const affected = new Set<string>();
   try {
     if ((await ctx.settings.get("tickets.deleteLinkedWorkspaces")) === false) return;
     const failures: unknown[] = [];
@@ -51,8 +86,11 @@ export const deleteUnusedLinkedWorkspaces = async (ctx: TicketCleanupContext, ti
           workspace.provider_capabilities_json?.delete === false
         )
           return;
-        if (!(await workspaceHasActiveTickets(ctx, workspace.id)))
+        const linked = new Set<string>();
+        if (!(await workspaceHasActiveTickets(ctx, workspace.id, linked, selected)))
           await ctx.workspaces.delete(workspace.id).catch((error) => {
+            if (deleted) affected.add(workspace.id);
+            else for (const id of linked) affected.add(id);
             failureCount++;
             if (failures.length < 20) failures.push(error);
           });
@@ -65,20 +103,8 @@ export const deleteUnusedLinkedWorkspaces = async (ctx: TicketCleanupContext, ti
       "Workspace cleanup failed. " +
       errors.map((item) => (item instanceof Error ? item.message : String(item))).join("; ");
     ctx.logger.warn(body);
-    const { projectId, extensionId } = ctx;
-    if (!projectId || !extensionId) return;
-    await inBatches(tickets, async ({ id }) => {
-      await ctx.activity
-        .publish(
-          { projectId, extensionId, type: "ticket", id },
-          {
-            kind: "comment",
-            key: crypto.randomUUID(),
-            body: "Workspace cleanup failed. Check the workspace list and retry any remaining deletions.",
-          },
-        )
-        .catch(() => ctx.logger.warn("Could not record workspace cleanup failure.", { id }));
-    });
+    if (!deleted && !(error instanceof AggregateError)) for (const id of selected) affected.add(id);
+    await reportCleanupFailure(ctx, [...affected], deleted ? "workspace" : "ticket");
   }
 };
 
