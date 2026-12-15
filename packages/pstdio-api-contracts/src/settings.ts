@@ -30,4 +30,4 @@ export type Settings = FeatureFlags & {
   /** @deprecated Independent sessions start without a global limit in API 0.7. */
   max_concurrent_sessions: z.infer<typeof settingsSchema>["max_concurrent_sessions"];
 };
-export type UpdateSettingsInput = Partial<Settings>;
+export type UpdateSettingsInput = { [K in keyof Settings]?: Settings[K] | undefined };
