@@ -79,9 +79,7 @@ export const runGateway = async (
       const ingress = inboundAppId && readGatewayIngress(frame, address);
       if (ingress && ingress.message.appId === inboundAppId) {
         const disposition = (await activeGateway())
-          ? await acceptInbound(ctx.storage, ingress.message, (event) => worker && reactions.accept(event)).catch(
-              () => "retry" as const,
-            )
+          ? await acceptInbound(ctx.storage, ingress.message).catch(() => "retry" as const)
           : "retry";
         const reply = {
           version: 1 as const,
@@ -101,12 +99,10 @@ export const runGateway = async (
     const saved = await reportHealth(health);
     if (!saved) requestStop();
     else if (status === "verified" && !worker && supportsTaskAuthority(ctx)) {
-      worker = outboundWorker(
-        { ...ctx, acknowledgement: reactions.acknowledgement, clearReaction: reactions.remove },
-        running,
-        transport,
-        controller.signal,
-      ).then(requestStop, requestStop);
+      worker = outboundWorker({ ...ctx, clearReaction: reactions.remove }, running, transport, controller.signal).then(
+        requestStop,
+        requestStop,
+      );
     }
   };
   if (ctx.signal.aborted) requestStop();

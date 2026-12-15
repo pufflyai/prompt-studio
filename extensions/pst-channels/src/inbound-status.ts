@@ -1,12 +1,25 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import type { Acknowledgement } from "./delivery";
-import { type Inbound, readInbound } from "./inbound-store";
+import { type Inbound, readInbound, writeInbound } from "./inbound-store";
 import { hasSkippedFiles, removeQueuedFiles, saveWithCleanup, unsubmittedFiles } from "./slack-files";
 import { channelsChanged } from "./store";
 
 export type InboundContext = CommandContext & {
-  acknowledgement?: (event: Inbound, allow: () => Promise<boolean>) => Acknowledgement | undefined;
   clearReaction?: (event: Inbound) => void;
+};
+
+// The durable inbox owns eligibility across restarts. Claim it once after
+// Slack confirms the audience, even when file preparation needs another pass.
+export const admissionAcknowledgement = (ctx: CommandContext, event: Inbound, allow: () => Promise<boolean>) => {
+  if (!event.acknowledgementPending) return;
+  return {
+    messageTs: event.messageTs,
+    async authorize() {
+      const { record, value } = await readInbound(ctx.storage, event.id);
+      if (value?.status !== "submitting" || !value.acknowledgementPending) return false;
+      const { acknowledgementPending: _, ...claimed } = value;
+      return (await writeInbound(ctx.storage, record, claimed)) && allow();
+    },
+  };
 };
 
 export const setInboundStatus = async (
@@ -19,6 +32,7 @@ export const setInboundStatus = async (
   const current = await readInbound(ctx.storage, event.id);
   if (current.value?.status !== event.status) return false;
   const {
+    acknowledgementPending: _staleAcknowledgement,
     diagnostic: _previousDiagnostic,
     waitingForDeliveryId: _previousDelivery,
     attachments: _staleAttachments,
@@ -33,6 +47,9 @@ export const setInboundStatus = async (
     .join(" ");
   const next: Inbound = {
     ...request,
+    ...(status === "submitting" && current.value.acknowledgementPending
+      ? { acknowledgementPending: true as const }
+      : {}),
     ...(attachments ? { attachments } : {}),
     ...(fileRetry ? { fileRetry } : {}),
     status,

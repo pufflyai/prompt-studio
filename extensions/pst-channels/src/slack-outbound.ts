@@ -328,7 +328,7 @@ export const removeEyes = async (
   warn?: () => void,
 ) => {
   let report = warn;
-  let checkedAbsence = false;
+  const absenceDelays = [1000, 2000, 4000, 8000, 16000, 32000, 60000];
   let backoff = 1000;
   while (true) {
     try {
@@ -337,12 +337,11 @@ export const removeEyes = async (
       return true;
     } catch (error) {
       const reason = platformError(error);
-      if (reason === "message_not_found" || (reason === "no_reaction" && checkedAbsence)) return true;
+      if (reason === "message_not_found" || (reason === "no_reaction" && !absenceDelays.length)) return true;
       if (reason === "no_reaction") {
-        // A lost add response can precede Slack applying the write, even
-        // across a gateway restart. Keep the marker for one delayed check.
-        checkedAbsence = true;
-        await wait(1000);
+        // An ambiguous add can land after several negative responses. Retain
+        // ownership during a bounded reconciliation window across shutdowns.
+        await wait(absenceDelays.shift()!);
         continue;
       }
       const failure = postFailure(error);

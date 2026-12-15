@@ -43,6 +43,7 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   generation: number;
   conversationId: string;
   status: InboundStatus;
+  acknowledgementPending?: true;
   createdAt: number;
   diagnostic?: string;
   waitingForDeliveryId?: string;
@@ -256,7 +257,6 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
 export const acceptInbound = async (
   storage: ExtensionStorageApi,
   message: SlackMessage,
-  onAccepted?: (event: Inbound) => void,
 ): Promise<IngressDisposition> => {
   const id = inboundId(message);
   const existing = await readInbound(storage, id);
@@ -288,6 +288,7 @@ export const acceptInbound = async (
     generation: binding.generation,
     conversationId: conversationId(message, binding.generation),
     status: "queued",
+    acknowledgementPending: true,
     createdAt: Math.max(Date.now(), (previous?.lastAcceptedAt ?? 0) + 1),
   };
   // Commit the inbox event and its order together so concurrent arrivals cannot
@@ -312,10 +313,7 @@ export const acceptInbound = async (
       { recordId: existing.record.recordId, expectedRevision: existing.record.revision, replace: next, asset },
     ],
   });
-  if (outcome.state !== "refused" && outcome.state !== "needs-attention") {
-    onAccepted?.(next);
-    return "persisted";
-  }
+  if (outcome.state !== "refused" && outcome.state !== "needs-attention") return "persisted";
   if ((await readInbound(storage, id)).value) return "persisted";
   if (rootId) await rememberDeferredRoot(storage, rootId);
   return "retry";

@@ -14,28 +14,14 @@ export type Reaction = (
 ) => Promise<void>;
 
 export const gatewayReactions = (address: GatewayAddress, write: (frame: Uint8Array) => Promise<unknown>) => {
-  const pending = new Set<string>();
   const clear = async ({ teamId, botUserId, channelId, messageTs }: Target) => {
     if (teamId !== address.teamId || !botUserId) return;
     await write(
       encodeGatewayFrame({ version: 1, ...address, kind: "eyes", action: "remove", botUserId, channelId, messageTs }),
     );
   };
-  // Arm once per new durable inbox entry. Queued follow-ups wait for their
-  // own admission check. Redeliveries and recovered submissions never arm it.
   return {
-    accept(event: Inbound) {
-      pending.add(event.id);
-    },
-    acknowledgement(event: Inbound, allow: () => Promise<boolean>) {
-      if (!pending.has(event.id)) return;
-      return {
-        messageTs: event.messageTs,
-        authorize: async () => (await allow()) && pending.delete(event.id),
-      };
-    },
     remove(event: Inbound) {
-      pending.delete(event.id);
       void clear(event).catch(() => console.warn("Could not request Slack reaction cleanup."));
     },
   };

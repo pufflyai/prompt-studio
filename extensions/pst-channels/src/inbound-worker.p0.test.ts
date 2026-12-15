@@ -562,7 +562,11 @@ test.each(["reply", "skip", "fail"])("only new authorized messages arm acknowled
     if (outcome === "fail") throw refused("Unavailable");
   });
   const calls: string[] = [];
-  const accept = (message: SlackMessage) => acceptInbound(storage, message, () => calls.push("armed"));
+  const accept = (message: SlackMessage) => acceptInbound(storage, message);
+  transport.audience = async (_, ack) => {
+    if (ack && (await ack.authorize())) calls.push("add");
+    return true;
+  };
   const worker = { ...ctx, clearReaction: (event: { messageTs: string }) => calls.push(`remove ${event.messageTs}`) };
   const drain = () => drainInbound(worker, running, transport, async () => true);
   expect(await accept({ ...root, senderId: "U456" })).toBe("ignored");
@@ -570,18 +574,17 @@ test.each(["reply", "skip", "fail"])("only new authorized messages arm acknowled
   expect(calls).toEqual([]);
   expect(await accept(root)).toBe("persisted");
   expect(await accept({ ...root, eventId: "Ev999" })).toBe("persisted");
-  await Bun.sleep(0);
-  expect(calls).toEqual(["armed"]);
+  expect((await readInbound(storage, inboundId(root))).value?.acknowledgementPending).toBe(true);
   if (outcome === "skip") await writeBinding(storage, { ...binding, enabled: false });
   await drain();
   await drain();
   if (outcome === "reply") {
-    expect(calls).toEqual(["armed"]);
+    expect(calls).toEqual(["add"]);
     finish(0);
     await drain();
     await drain();
   }
-  expect(calls).toEqual(["armed", `remove ${root.messageTs}`]);
+  expect(calls).toEqual([...(outcome === "skip" ? [] : ["add"]), `remove ${root.messageTs}`]);
   expect(posts).toHaveLength(outcome === "reply" ? 1 : 0);
 });
 
@@ -595,14 +598,18 @@ test("eyes stay until Slack accepts the first stream chunk and clear before stop
     calls.push(action.kind);
     return { kind: "delivered", messageId: "1710000010.123456" };
   };
-  await acceptInbound(storage, root, () => calls.push("armed"));
+  transport.audience = async (_, ack) => {
+    if (ack && (await ack.authorize())) calls.push("add");
+    return true;
+  };
+  await acceptInbound(storage, root);
   const drain = () => drainInbound(worker, running, transport, async () => true);
   await drain();
   await drain();
   finish(0);
   await drain();
   await drain();
-  expect(calls.slice(0, 4)).toEqual(["armed", "start", "remove", "stop"]);
+  expect(calls.slice(0, 4)).toEqual(["add", "start", "remove", "stop"]);
 });
 
 test("multipart clears eyes after the first post while the second waits for retry", async () => {
@@ -618,14 +625,18 @@ test("multipart clears eyes after the first post while the second waits for retr
     if (calls.length === 4) return { kind: "rateLimited", retryAfterMs: 2000 };
     return { kind: "delivered", messageId: "1710000010.123456" };
   };
-  await acceptInbound(storage, root, () => calls.push("armed"));
+  transport.audience = async (_, ack) => {
+    if (ack && (await ack.authorize())) calls.push("add");
+    return true;
+  };
+  await acceptInbound(storage, root);
   const drain = () => drainInbound(worker, running, transport, async () => true);
   await drain();
   await drain();
   finish(0);
   await drain();
   await drain();
-  expect(calls).toEqual(["armed", "post", "remove", "post"]);
+  expect(calls).toEqual(["add", "post", "remove", "post"]);
   const recovered: string[] = [];
   await recoverReaction(
     storage,
@@ -645,7 +656,7 @@ test("multipart clears eyes after the first post while the second waits for retr
   try {
     setSystemTime(Date.now() + 3000);
     await drain();
-    expect(calls.slice(0, 5)).toEqual(["armed", "post", "remove", "post", "post"]);
+    expect(calls.slice(0, 5)).toEqual(["add", "post", "remove", "post", "post"]);
     expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
   } finally {
     setSystemTime();
@@ -728,14 +739,9 @@ test.each([
         if (scenario !== "restart") receive([...gatewayStream()(frame)][0]);
       });
       const drain = () =>
-        drainInbound(
-          { ...ctx, acknowledgement: reactions.acknowledgement, clearReaction: reactions.remove },
-          running,
-          requests,
-          async () => true,
-        );
-      expect(await acceptInbound(storage, root, reactions.accept)).toBe("persisted");
-      expect(await acceptInbound(storage, root, reactions.accept)).toBe("persisted");
+        drainInbound({ ...ctx, clearReaction: reactions.remove }, running, requests, async () => true);
+      expect(await acceptInbound(storage, root)).toBe("persisted");
+      expect(await acceptInbound(storage, root)).toBe("persisted");
       await drain();
       const processing = drain();
       await lookup.promise;
@@ -797,22 +803,26 @@ test.each([
   }
 });
 
-test("queued follow-ups wait for their own admission check", async () => {
+test("queued follow-ups survive a gateway restart and get eyes once at admission", async () => {
   const { storage, ctx, transport, finish } = await setup();
   const added: string[] = [];
-  const reactions = gatewayReactions(running, async () => {});
+  let reactions = gatewayReactions(running, async () => {});
   transport.audience = async (_, ack) => {
-    if (ack && (await ack.authorize())) added.push(ack.messageTs);
+    if (ack && (await ack.authorize())) {
+      added.push(ack.messageTs);
+      expect(await ack.authorize()).toBe(false);
+    }
     return true;
   };
-  const drain = () =>
-    drainInbound({ ...ctx, acknowledgement: reactions.acknowledgement }, running, transport, async () => true);
-  await acceptInbound(storage, root, reactions.accept);
+  const drain = () => drainInbound({ ...ctx, clearReaction: reactions.remove }, running, transport, async () => true);
+  await acceptInbound(storage, root);
   await drain();
   await drain();
-  expect(await acceptInbound(storage, reply, reactions.accept)).toBe("persisted");
+  expect(await acceptInbound(storage, reply)).toBe("persisted");
   await drain();
   expect(added).toEqual([root.messageTs]);
+  reactions = gatewayReactions(running, async () => {});
+  expect(await acceptInbound(storage, reply)).toBe("persisted");
   finish(0);
   for (let i = 0; i < 5; i++) await drain();
   expect(added).toEqual([root.messageTs, reply.messageTs]);

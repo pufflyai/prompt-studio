@@ -536,10 +536,9 @@ test("a lost add response survives restart, transient removal failure and a late
         return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: false } });
       calls.push(method);
       if (calls.length <= 2) return new Response("Lost response", { status: 502 });
-      if (calls.length === 3) {
-        setTimeout(() => {
-          visible = true;
-        }, 50);
+      if (calls.length === 3 || calls.length === 4) {
+        // Slack commits the original write just after the second absence.
+        if (calls.length === 4) visible = true;
         return Response.json({ ok: false, error: "no_reaction" });
       }
       if (!visible) return Response.json({ ok: false, error: "no_reaction" });
@@ -570,6 +569,7 @@ test("a lost add response survives restart, transient removal failure and a late
     }
     expect(calls).toEqual([
       "/api/reactions.add",
+      "/api/reactions.remove",
       "/api/reactions.remove",
       "/api/reactions.remove",
       "/api/reactions.remove",

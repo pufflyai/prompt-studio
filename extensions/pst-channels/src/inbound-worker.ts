@@ -1,7 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
-import { type InboundContext, setInboundStatus } from "./inbound-status";
+import { admissionAcknowledgement, type InboundContext, setInboundStatus } from "./inbound-status";
 import {
   allowsInbound,
   type Inbound,
@@ -279,7 +279,9 @@ const advanceInbound = async (
     generation: running.generation,
   };
   const receipt = await getAdmission(ctx, event, matched, allow, async () => {
-    const audience = transport.audience ? await transport.audience(target, ctx.acknowledgement?.(event, allow)) : true;
+    const audience = transport.audience
+      ? await transport.audience(target, admissionAcknowledgement(ctx, event, allow))
+      : true;
     if (audience === false) await setInboundStatus(ctx, event, "skipped", "audience_unavailable");
     if (audience !== true) return null;
     return prepareSlackFiles(ctx, event, target, transport.slackFile?.bind(transport));
