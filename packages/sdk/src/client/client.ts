@@ -38,7 +38,7 @@ export type PstdioClient = {
   agents: AgentClient;
   /** @deprecated Machine credentials and external automation retire in API 0.7. */
   automation: AutomationClient;
-  /** @deprecated The project inbox retires in API 0.7. */
+  /** @deprecated The project inbox retires in API 0.7. Use client.activity.publish for durable feedback. */
   notifications: NotificationsClient;
   nativeDocuments: NativeDocumentsClient;
   textEditing: TextEditingTransportClient;

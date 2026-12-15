@@ -723,6 +723,10 @@ enable authorized sends. See [invocation authority](0030-invocation-authority.md
 
 API 0.6.7 is the migration window for the inbox, machine credentials and capacity controls. Before moving to API 0.7, move outstanding inbox work to resource Activity, use `ctx.activity.publish` for durable feedback and use extension-owned jobs for internal automation. Retire integrations using machine credentials. The host will remove those credentials and inbox records during upgrade. Remove references to workspace limits and the terminal session webview bridge.
 
+HTTP clients can publish durable feedback through `client.activity.publish`. Read the local device ID through `(await client.runtime.environment()).environmentId`. That response omits the hostname. Only extension commands can read the local name through `ctx.workspaces.getDevice()`.
+
+Stop reading and writing `notifications_enabled`, `machine_tokens_enabled` and `max_concurrent_sessions` through `client.settings`. The `workspace.capacity` device command also retires in API 0.7. Independent sessions and workspaces will start without global limits.
+
 ## Local device identity (API 0.6.7)
 
 Use `ctx.workspaces.getDevice()` to read the executing runtime’s `deviceId` and `deviceName`. This works offline and does not request workspace counts or scheduling limits. Extensions that require it must declare `^0.6.7` and use a supporting published SDK.

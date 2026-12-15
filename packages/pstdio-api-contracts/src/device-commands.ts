@@ -60,6 +60,7 @@ const commandSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("session.approve"), id, input: approvalInputSchema.strict() }),
   z.strictObject({ type: z.literal("session.interrupt"), id }),
+  /** @deprecated Device workspace limits retire in API 0.7. */
   z.strictObject({ type: z.literal("workspace.capacity") }),
   z.strictObject({
     type: z.literal("workspace.create"),
