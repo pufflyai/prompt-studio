@@ -15,6 +15,7 @@ type TargetLookup = Installation & {
   bindingGeneration: number;
   eventId: string;
   prompt?: string;
+  attachments?: { file_id: string }[];
 };
 type PolicyResult = TargetSelection & { contractVersion: 1 };
 type TargetResult = {
@@ -140,6 +141,7 @@ export const resolveAgentRequest = async (
   binding: Binding,
   operation: keyof typeof commands,
   prompt?: string,
+  attachments: { file_id: string }[] = [],
 ) => {
   const selection = binding.agentTarget;
   if (!selection) throw notAvailable();
@@ -153,6 +155,8 @@ export const resolveAgentRequest = async (
       bindingGeneration: event.generation,
       eventId: event.id,
       ...(prompt ? { prompt } : {}),
+      // Only send the field when needed so messages without files still reach an older Agents extension.
+      ...(prompt && attachments.length ? { attachments } : {}),
     },
   });
   if (!outcome.ok) return unresolvedAdmission(outcome);

@@ -47,6 +47,15 @@ export type SlackStreamAction =
   | { kind: "append"; messageId: string; text: string }
   | { kind: "stop"; messageId: string };
 
+/** Session attachment limit enforced by the host. */
+export const maxSlackFileBytes = 25 * 1024 * 1024;
+/** Metadata comes from Slack's files.info. `data` is present only after a requested download. */
+export type SlackFileResult =
+  | { kind: "file"; name: string; mimeType: string | null; size: number; data?: Uint8Array }
+  | { kind: "unavailable" }
+  | { kind: "rateLimited"; retryAfterMs: number }
+  | { kind: "retry" };
+
 export interface DeliveryTransport {
   audience?(target: SlackTarget): Promise<DeliveryAuthorization>;
   post(input: {
@@ -59,6 +68,8 @@ export interface DeliveryTransport {
     action: SlackStreamAction;
     authorize?: () => Promise<DeliveryAuthorization>;
   }): Promise<PostResult>;
+  /** Reads a Slack-hosted file. With maxBytes, also downloads it; the private URL and token stay in the gateway. */
+  slackFile?(input: { target: SlackTarget; fileId: string; maxBytes?: number }): Promise<SlackFileResult>;
 }
 
 export const slackMessageId = /^\d{10,}\.\d{6}$/;
