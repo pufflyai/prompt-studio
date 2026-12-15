@@ -33,17 +33,13 @@ Alerts need their own approval. Each approved check sends at most one Slack mess
 
 ## How it works
 
-Supervisor keeps instructions and project memory across new sessions. Install it in a local project you own, choose **Set up Supervisor**, and select Codex or OpenCode.
+Ask Supervisor from Activity, Slack or `pst`, or let its routines run on a schedule.
 
-Use **Instructions** to say how Supervisor should work, such as “During project checks, compare the ticket page with the seat limits in memory.” Use **Memories** to save facts such as “Juniper Hall seats 180” and “Hold 12 seats for guests.”
+![Activity, Slack threads, the pst CLI and scheduled routines start Supervisor sessions with approved instructions and project memory. Answers return to Activity and the Slack thread, and an approved check can send one Slack alert](../../../../../documentation/images/prompt-studio-0-52-supervisor-light.svg)
 
-Learning is off by default: turn on **Review completed tasks** in **Learning settings**, then approve or reject each suggested change in **Review proposals**.
+![Activity, Slack threads, the pst CLI and scheduled routines start Supervisor sessions with approved instructions and project memory. Answers return to Activity and the Slack thread, and an approved check can send one Slack alert](../../../../../documentation/images/prompt-studio-0-52-supervisor-dark.svg)
 
-New Supervisors start with **Check project status**, which looks for work it can move forward every two hours. Choose **Add routine** in **Routines** to add a daily task, such as checking the ticket page at 9 am.
-
-**Activity** is where you talk to Supervisor in Prompt Studio. Reply under any result to continue that conversation, or send a message from the bottom composer to start a new one.
-
-Activity also lists the next three scheduled runs. Choose **Cancel this run** to skip one, **Open in Sessions** to read a full session, or the switch below the composer to turn Supervisor off.
+Learning is off by default. When you turn it on, Supervisor proposes memory changes and you approve each one.
 
 ## Connect Slack
 
