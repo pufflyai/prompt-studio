@@ -325,7 +325,7 @@
     },
     "extensions/harness-open-code": {
       "name": "harness-open-code",
-      "version": "0.48.3",
+      "version": "0.48.4",
       "dependencies": {
         "@opencode/cli": "2.5.1",
         "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
@@ -387,7 +387,7 @@
     },
     "extensions/pstdio-agent-quotas": {
       "name": "agent-quotas",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "^11.0.0",
