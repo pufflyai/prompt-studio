@@ -9,6 +9,6 @@ Before uploading, inspect every selected file and its contents, plus the Git his
 
 Run `pst pstdio.cloud-control preview run --path /absolute/repository --ref <commit> --timeout-minutes 60`. Omit `--ref` for working changes. Save the returned run ID, workspace ID and template.
 
-Use `pst pstdio.cloud-control preview open --workspace-id <workspaceId>` once the app is listening. Retry if still starting. Verify the app in a browser. For Prompt Studio, check Home and open an extension view. Share the private link and expiry only with the intended viewer. Signed-in browser access lasts at most 60 seconds. Reopen the running workspace for a fresh link.
+Use `pst pstdio.cloud-control preview open --workspace-id <workspaceId>` once the app is listening. Retry if still starting. Verify the app in a browser. For Prompt Studio, check Home and open an extension view. Share the private link and expiry only with the intended viewer. Open the link within 60 seconds. Signed-in browser access then lasts until the workspace stops or reaches its deadline. Reopen the running workspace for a fresh link.
 
 Report the tested revision, workspace ID and verified behavior. Leave a requested demo running until its bounded lifetime ends. To stop your own preview early, run `pst pstdio.cloud-control runs cancel --run-id <runId>`.

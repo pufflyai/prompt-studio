@@ -200,9 +200,11 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     if (target.kind === "create" && !(await admissionReady(signal)))
       return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
 
-    return controller.withCredential(identity.accountId, async (request, credentialExpires) => {
-      const checkedRequest = async (path: string, init?: RequestInit) =>
+    const signedIn =
+      (request: (path: string, init?: RequestInit) => Promise<Response>) => async (path: string, init?: RequestInit) =>
         (await stillAuthorized()) ? request(path, init) : reply(401, { error: "Cloud sign-in required" });
+    return controller.withCredential(identity.accountId, async (request) => {
+      const checkedRequest = signedIn(request);
       if (target.kind === "preview") {
         return forwardResponse(
           await openWorkspacePreview({
@@ -211,7 +213,8 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
             previewReady: options.jobs?.previewReady,
             identity,
             request: checkedRequest,
-            credentialExpires,
+            previewRequest: async (expires) =>
+              signedIn(await controller.previewCredential(identity.accountId, expires)),
             signal,
           }),
         );
