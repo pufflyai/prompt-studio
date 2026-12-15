@@ -122,7 +122,7 @@ async function resolveWorkspace(ctx: ExtensionContextBase, workspaceId?: string)
 
 export async function requireDevice(ctx: ExtensionContextBase, agent: Pick<Agent, "deviceId">) {
   await requireLocalProject(ctx);
-  if ((await ctx.workspaces.getCapacity()).deviceId !== agent.deviceId) {
+  if ((await ctx.workspaces.getDevice()).deviceId !== agent.deviceId) {
     throw new Error("Use the device that runs Supervisor.");
   }
 }
@@ -154,7 +154,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   await requireLocalProject(ctx);
   const existing = await projectAgents(ctx.storage);
   if (existing.length) {
-    const { deviceId } = await ctx.workspaces.getCapacity();
+    const { deviceId } = await ctx.workspaces.getDevice();
     if (existing.length === 1 && existing[0]!.deviceId !== deviceId)
       throw new Error("This project already has Supervisor. Use the device that runs Supervisor.");
     throw new Error(existingAgentMessage);
@@ -168,7 +168,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   const markdown = identityText(input.identity.trim() ? input.identity : supervisorInstructions);
   const [workspace, { deviceId }] = await Promise.all([
     resolveWorkspace(ctx, settings.workspaceId),
-    ctx.workspaces.getCapacity(),
+    ctx.workspaces.getDevice(),
   ]);
   if (workspace.device && workspace.device.id !== deviceId) throw new Error("Open the project folder on this device.");
   const identityRevision = crypto.randomUUID();

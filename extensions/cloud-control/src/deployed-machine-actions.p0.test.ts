@@ -13,7 +13,7 @@ import {
 import { canOpenDeployedPreview, projectDeployedMachineResource } from "./deployed-machine-resource";
 import { listDeployedMachines } from "./deployed-machines-commands";
 import { openDeployedPreview } from "./deployed-preview";
-import { dismissedDeployedMachineKey } from "./deployed-selection";
+import { deployedSelectionWorker, dismissedDeployedMachineKey } from "./deployed-selection";
 import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import type { ControllerMachine } from "./machines";
 
@@ -157,7 +157,6 @@ test("a signed-in user lists, opens a preview and queues shutdown with no contro
     if (path.endsWith("/cancel")) return { status: 200, body: { ...f.machine, state: "canceled" } };
     return { status: 200, body: f.machine };
   };
-  f.ctx.notify.action = async () => ({ id: "notification-id" }) as never;
   f.ctx.automation.enqueue = async (input) => {
     expect(input.input?.params).toEqual({ machineId: f.machine.id, expectedCloudSignIn: session.generation });
     return { id: "run-id" } as Awaited<ReturnType<typeof f.ctx.automation.enqueue>>;
@@ -364,4 +363,86 @@ test.each([
     const { rows } = await listDeployedMachines.run(ctx, {});
     expect(rows[0]).toMatchObject({ id: machine.id, template: "docs-project", state });
   }
+});
+
+test.each(["stop", "selection"])("a failed %s worker shows a safe reason on its machine row", async (operation) => {
+  const { ctx, machine } = fixture("ready", false);
+  const request = ctx.connections.request;
+  ctx.connections.request = async () => {
+    throw new Error("private diagnostic");
+  };
+  const failed =
+    operation === "stop"
+      ? stopDeployedWorkspaceWorker.run(ctx, { machineId: machine.id })
+      : deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true });
+  await expect(failed).rejects.toThrow("private diagnostic");
+  ctx.connections.request = request;
+  const { rows } = await listDeployedMachines.run(ctx, {});
+  expect(rows[0]?.reason).toContain("Could not");
+  expect(rows[0]?.reason).not.toContain("private diagnostic");
+  machine.state = "canceled";
+  machine.reason_code = "canceled_by_owner";
+  const updated = await listDeployedMachines.run(ctx, {});
+  expect(updated.rows[0]?.reason).toBe(
+    operation === "stop" ? "canceled_by_owner" : "canceled_by_owner Could not remove this workspace.",
+  );
+});
+
+test.each(["storage", "links"])("failed removal preserves the machine when %s is unavailable", async (failure) => {
+  const { ctx, machine } = fixture("canceled", false);
+  let removed = 0;
+  ctx.resources.removed = async () => {
+    removed++;
+    if (failure === "links") throw new Error("Cannot remove links");
+  };
+  const commit = ctx.storage.records.commit;
+  if (failure === "storage")
+    ctx.storage.records.commit = async () => {
+      ctx.storage.records.commit = commit;
+      throw new Error("Cannot save dismissal");
+    };
+  await expect(deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true })).rejects.toThrow("Cannot");
+  expect(removed).toBe(failure === "storage" ? 0 : 1);
+  expect((await listDeployedMachines.run(ctx, {})).rows[0]).toMatchObject({
+    id: machine.id,
+    reason: "Could not remove this workspace.",
+  });
+});
+
+test("a removal interrupted before link cleanup stays visible and can resume", async () => {
+  const { ctx, machine } = fixture("canceled", false);
+  const key = dismissedDeployedMachineKey(machine.id, await workspaceAccess(ctx));
+  await ctx.storage.set(key, randomUUID());
+  expect((await listDeployedMachines.run(ctx, {})).rows[0]?.id).toBe(machine.id);
+  let removed = 0;
+  ctx.resources.removed = async () => {
+    removed++;
+  };
+  await deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true });
+  expect(removed).toBe(1);
+  expect(await ctx.storage.get(key)).toBe(true);
+  expect((await listDeployedMachines.run(ctx, {})).rows).toEqual([]);
+});
+
+test("a superseded worker reports incomplete removal while a claim is pending", async () => {
+  const { ctx, machine } = fixture("canceled", false);
+  const key = dismissedDeployedMachineKey(machine.id, await workspaceAccess(ctx));
+  ctx.resources.removed = async () => {
+    await ctx.storage.set(key, randomUUID());
+  };
+  await expect(deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true })).rejects.toThrow("superseded");
+  expect((await listDeployedMachines.run(ctx, {})).rows[0]?.id).toBe(machine.id);
+});
+
+test("replaying a removal keeps a previously dismissed machine hidden", async () => {
+  const { ctx, machine } = fixture("canceled", false);
+  let attempts = 0;
+  ctx.resources.removed = async () => {
+    if (++attempts > 1) throw new Error("Already removed");
+  };
+  const remove = () => deployedSelectionWorker.run(ctx, { rowIds: [machine.id], remove: true });
+  await remove();
+  await remove();
+  expect(attempts).toBe(1);
+  expect((await listDeployedMachines.run(ctx, {})).rows).toEqual([]);
 });

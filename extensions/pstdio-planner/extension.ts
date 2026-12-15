@@ -1,13 +1,11 @@
 import {
   defineCommandPaletteResource,
   defineExtension,
-  defineHook,
   defineKeybinding,
   defineSkill,
   defineTemplateType,
   l10n,
   packageAsset,
-  sessionEvents,
 } from "@pstdio/sdk/extensions";
 import { plannerTemplates } from "./extension-assets";
 import { plannerCommands } from "./src/commands";
@@ -17,16 +15,13 @@ import { templateCommands } from "./src/commands/template-commands";
 import { defaultMaxInProgress, maxInProgressSetting } from "./src/data/automation-policy";
 import { migrateAttemptsHook, reconcileSyncedAttemptsHook } from "./src/data/migrate-attempts";
 import { recoverRequestActivityHook, requestActivityHook } from "./src/data/request-activity";
-import { findTicket } from "./src/data/resolve";
 import { plannerStorageIndexes } from "./src/data/storage-indexes";
 import { ticketsPageTarget } from "./src/data/ticket-page-target";
-import { ticketRefFromLifecyclePayload } from "./src/data/workspace-ticket-link";
 import { dependencyBlockerHooks } from "./src/hooks/dependency-blockers";
 import { reviewRequestCleanupHook } from "./src/hooks/review-request-cleanup";
 import { ticketRenumberedHook } from "./src/hooks/ticket-renumbered";
 import { worktreeCreatedHook } from "./src/hooks/worktree-created";
 import { plannerKeyboardCommands, plannerShortcuts } from "./src/keyboard";
-import { notifyBlocked } from "./src/planner-notifications";
 import { ticketText } from "./src/text-source";
 import { readStatusSettings, saveStatusSettings } from "./src/ticket-status-settings";
 import { commands as timelineCommands } from "./src/timeline/commands";
@@ -172,15 +167,6 @@ export default defineExtension({
     requestActivityHook,
     recoverRequestActivityHook,
     gateCleanup,
-    defineHook({
-      id: "session-awaiting-input",
-      event: sessionEvents.awaitingInput,
-      async run(ctx, payload) {
-        const ticketRef = ticketRefFromLifecyclePayload(payload);
-        const ticket = ticketRef ? await findTicket(ctx, ticketRef) : null;
-        if (ticket) await notifyBlocked(ctx, ticket, payload.sessionId);
-      },
-    }),
   ],
 
   commandPaletteResources: [

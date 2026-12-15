@@ -10,7 +10,7 @@ Prompt Studio tells you about work in three places, depending on what happened:
 - **The status bar.** App-wide information and errors appear there.
 - **The inbox.** Notifications are pending work that a person or an agent still needs to resolve, such as a review, an approval, or a blocked agent.
 
-Each notification belongs to one project. It has a title, a priority, the resource it is about, and actions such as **Reply to agent** or **Approve**. The tool that sent it marks it done when the work is resolved. For example, Planner sends **Needs input** when an agent on a ticket waits for your answer, and **Review proposal** when a proposal ticket is ready for review.
+Each notification belongs to one project. It has a title, a priority, the resource it is about, and actions such as **Reply to agent** or **Approve**. The tool that sent it marks it done when the work is resolved.
 
 ## Use notifications in Prompt Studio
 
@@ -41,6 +41,6 @@ Use notifications only for actionable work. Record history with `ctx.activity.re
 
 - [Notifications for extensions](../../references/extensions/0011-notifications.md) explains surfaces, dedupe keys, actions, and statuses.
 - [CLI notifications](../../references/cli/0008-notifications.md) lists every `pst notifications` command and option.
-- [Planner in the dashboard](../../../extensions/pstdio-planner/docs/0003-dashboard.md#notifications) shows the notifications Planner sends.
+- [Planner in the dashboard](../../../extensions/pstdio-planner/docs/0003-dashboard.md#ticket-activity) explains where to follow ticket reviews and requests for input.
 
 *Updated at: 2026-11-22*

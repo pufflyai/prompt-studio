@@ -20,7 +20,11 @@ import {
   workspaceTargetAccess,
 } from "./deployed-controller";
 import { readTestOutput, readWorkspaceLogs } from "./deployed-machine-output";
-import { deployedMachineIdentity, projectDeployedMachineResource } from "./deployed-machine-resource";
+import {
+  deployedMachineIdentity,
+  projectDeployedMachineResource,
+  recordMachineAction,
+} from "./deployed-machine-resource";
 import {
   deployedInstanceTarget,
   deployedMachineId,
@@ -84,19 +88,10 @@ export const stopDeployedWorkspaceWorker = defineCommand({
         machine = change.workspace;
         if (change.changed) await ctx.events.emit(changed, {});
       }
+      await recordMachineAction(ctx, target.id, null);
       return { machineId, state: machine.state };
     } catch (error) {
-      if (!ctx.signal.aborted) {
-        await ctx.notify
-          .action({
-            title: "Could not stop workspace",
-            body: error instanceof Error ? error.message : String(error),
-            kind: "failed",
-            ...(target && { target }),
-            dedupeKey: `deployed-stop-failed:${target?.id ?? machineId}`,
-          })
-          .catch(() => {});
-      }
+      if (target && !ctx.signal.aborted) await recordMachineAction(ctx, target.id, "stop");
       throw error;
     }
   },

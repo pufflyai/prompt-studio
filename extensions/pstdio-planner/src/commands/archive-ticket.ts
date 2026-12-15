@@ -10,13 +10,17 @@ import { findStoredTicket } from "../data/resolve";
 import { ticketWithCurrentTitle, withTicketIdentity } from "../data/ticket-identity";
 import { isLegacyTicketAddress } from "../data/ticket-record-address";
 import { changeTicketRecord } from "../data/ticket-records";
-import { ticketSelectionPage } from "../data/ticket-selection";
+import { inBatches, ticketSelectionPage } from "../data/ticket-selection";
 import { withTicketTagIds } from "../data/ticket-tags";
 import { queueTicketWrite, queueTicketWrites } from "../data/ticket-write-queue";
 import { emitPlannerTicketsChanged, plannerTicketsChanged } from "../events";
 import { ticketMenuSlots } from "../resource-kinds";
 import { ticketRefFromCommandContext } from "./ticket-command-ref";
-import { cleanupTicketWorkspacesCommand, deleteUnusedLinkedWorkspaces } from "./ticket-workspace-cleanup";
+import {
+  cleanupTicketWorkspacesCommand,
+  deleteUnusedLinkedWorkspaces,
+  reportCleanupFailure,
+} from "./ticket-workspace-cleanup";
 
 const ARCHIVE_ALL_COLUMN_ACTION = "archive_all";
 
@@ -103,11 +107,21 @@ const archiveSelectedTickets = (
 
 type ArchiveContext = Pick<
   ExtensionContextBase,
-  "events" | "notify" | "storage" | "workspaces" | "settings" | "resources" | "automation"
+  | "events"
+  | "activity"
+  | "logger"
+  | "projectId"
+  | "extensionId"
+  | "storage"
+  | "workspaces"
+  | "settings"
+  | "resources"
+  | "automation"
 >;
 
 const enqueueArchivedCleanup = async (ctx: ArchiveContext, archived: string[], discoverLinks = false) => {
   try {
+    if ((await ctx.settings.get("tickets.deleteLinkedWorkspaces")) === false) return;
     const linked = discoverLinks
       ? await linkedWorkspacePage(
           ctx,
@@ -123,14 +137,12 @@ const enqueueArchivedCleanup = async (ctx: ArchiveContext, archived: string[], d
         key: `archive-cleanup:${ctx.storage.ids.create()}`,
       });
   } catch (error) {
-    await ctx.notify
-      .action({
-        title: "Workspace cleanup failed",
-        body: `Could not queue linked workspace cleanup: ${String(error)}`,
-        kind: "failed",
-        priority: "normal",
-      })
-      .catch(() => {});
+    ctx.logger.warn("Could not enqueue workspace cleanup.", { error: String(error) });
+    await inBatches(archived, async (id) => {
+      const linked = await linkedWorkspacePage(ctx, [{ id }], undefined, 1).catch(() => undefined);
+      if (!linked || linked.items.length)
+        await reportCleanupFailure(ctx, [id], "Could not queue the workspace cleanup check after archival.");
+    });
   }
 };
 

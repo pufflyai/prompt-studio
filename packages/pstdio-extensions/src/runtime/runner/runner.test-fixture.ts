@@ -134,6 +134,7 @@ export const stubEnvironment = (
       },
       addAnchors: async () => {},
       removeAnchors: async () => {},
+      getDevice: async () => ({ deviceId: "test-device", deviceName: "Test device" }),
       getCapacity: async () => ({ deviceId: "test-device", deviceName: "Test device", activeCount: 0, limit: null }),
       updateCapacity: async ({ limit }) => ({
         deviceId: "test-device",

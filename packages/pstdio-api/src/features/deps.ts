@@ -76,6 +76,7 @@ export interface RouteDeps {
   sessionQueueEntriesService: ReturnType<typeof createSessionQueueEntriesDBService>;
   sessionQueueLifecycle: ReturnType<typeof createSessionQueueLifecycle>;
   settingsService: ReturnType<typeof createSettingsService>;
+  localDevice: { deviceId: string; deviceName: string };
   workspaceCapacityService: ReturnType<typeof createWorkspaceCapacityService>;
   workspaceService: ReturnType<typeof createWorkspaceService>;
   workspaceMergeReceipts: ReturnType<typeof createWorkspaceMergeReceipts>;

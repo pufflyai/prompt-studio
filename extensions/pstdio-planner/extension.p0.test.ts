@@ -122,36 +122,6 @@ describe("pstdio planner workspace contributions", () => {
     }
   });
 });
-describe("pstdio planner notification hooks", () => {
-  test("creates blocked notifications from session anchors when workspace anchors are empty", async () => {
-    const storage = createMemoryStorage();
-    const ticket = await seedBacklogTicket(storage);
-    const notifications: unknown[] = [];
-    await hook("session-awaiting-input")?.run(
-      {
-        ...ticketContext(storage),
-        notify: {
-          action: async (input: unknown) => {
-            notifications.push(input);
-            return {};
-          },
-        },
-      } as never,
-      {
-        projectId: "project-1",
-        sessionId: "session-1",
-        workspace: { anchors_json: [] },
-        anchors: [{ type: "ticket", id: ticket.id, label: ticket.shorthand }],
-      } as never,
-    );
-    expect(notifications).toEqual([
-      expect.objectContaining({
-        dedupeKey: `pstdio-planner:ticket:${ticket.id}:blocked`,
-        kind: "blocked",
-      }),
-    ]);
-  });
-});
 
 test("ticket change hooks read only the changed ticket, so saves stay fast in large projects", async () => {
   const { ctx, ticket, storage } = await fixture();

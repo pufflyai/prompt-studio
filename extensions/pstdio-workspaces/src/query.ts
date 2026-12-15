@@ -20,7 +20,7 @@ export const listSessions = async (ctx: ExtensionContextBase, workspaceId?: stri
   return items;
 };
 const readDevices = async (ctx: ExtensionContextBase) => {
-  const local = await ctx.workspaces.getCapacity();
+  const local = await ctx.workspaces.getDevice();
   const roster = await ctx.account.devices().catch(() => undefined);
   const devices: Device[] = [...(roster ?? [])];
   if (!devices.some((device) => device.id === local.deviceId))

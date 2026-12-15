@@ -80,19 +80,6 @@ pst extensions update [name] [--project-id <id>]
 
 Run these inside a linked project. `add` installs an extension by catalog name or local folder. A local folder is `.`, `..`, an absolute path, or a path starting with `./`, `../`, or `~/`; any other value is a catalog name. Release 0.43.1 and older read a bare `.` as a catalog name, so pass an absolute path to work on every release. `check <source>` checks a local folder against the API version of the `pst` you ran; `check` without a source asks the host to check what it installed, with the host's API version. `--json` output always reports the `pst` versions; read the host's app version in **Help** in the dashboard. Use `--branch` only when developing against a branch. `dev` watches a local source, validates it, installs dependencies when needed, and refreshes the enabled project instance. `update` asks the host to upgrade eligible project instances to the release paired with that host. It leaves local sources and enablement state alone.
 
-## Notifications
-
-```sh
-pst inbox [--project-id <id>] [--status <status>] [--priority <priority>] [--limit <count>]
-pst notifications list [--project-id <id>] [--status <status>] [--priority <priority>] [--limit <count>]
-pst notifications show <id> [--project-id <id>]
-pst notifications send --project-id <id> --kind <kind> --title <title> [--body <body>] [--priority <priority>] [--target <type:id>] [--dedupe-key <key>]
-pst notifications read <id> [--project-id <id>]
-pst notifications done <id> [--project-id <id>]
-pst notifications dismiss <id> [--project-id <id>]
-pst notifications snooze <id> --until <time> [--project-id <id>]
-```
-
 ## Planner tickets
 
 These aliases are available when the `planner` extension is enabled.

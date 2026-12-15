@@ -74,10 +74,8 @@ test("workspace cleanup continues after an early failure and protects foreign ow
     deleted.push(id);
     if (id === "workspace-000") throw Error("First deletion failed");
   };
-  const notify = ctx.notify.action;
-  ctx.notify.action = async (input) => {
-    notices.push(String(input.body));
-    return notify(input);
+  ctx.logger.warn = (message) => {
+    notices.push(message);
   };
   await deleteUnusedLinkedWorkspaces(ctx, [ticket]);
   expect(deleted).toHaveLength(205);

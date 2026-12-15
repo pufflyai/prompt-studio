@@ -186,10 +186,10 @@ test("only the assigned device can list or cancel a Supervisor wake", async () =
     deviceId: "other-device",
   });
   const own = await scheduleFixtureWake(f.ctx, { ...f.task, agentId: f.agent.id });
-  const getCapacity = f.ctx.workspaces.getCapacity;
-  f.ctx.workspaces.getCapacity = async () => ({ ...(await getCapacity()), deviceId: "other-device" });
+  const getDevice = f.ctx.workspaces.getDevice;
+  f.ctx.workspaces.getDevice = async () => ({ ...(await getDevice()), deviceId: "other-device" });
   const remote = await scheduleFixtureWake(f.ctx, { ...f.task, agentId: other.id });
-  f.ctx.workspaces.getCapacity = getCapacity;
+  f.ctx.workspaces.getDevice = getDevice;
   expect((await listScheduledWakes.run(f.ctx, {})).items.map(({ wakeId }) => wakeId)).toEqual([own.wakeId]);
   await expect(cancelScheduledWake.run(f.ctx, { wakeId: remote.wakeId })).rejects.toThrow(
     "Use the device that runs Supervisor.",
