@@ -14,6 +14,17 @@ const projectMember = (frame: FrameLocator, name: string) =>
 
 const cloudSurface = (page: Page) => page.getByRole("dialog", { name: "Cloud settings", exact: true });
 
+test("Cloud names the team destination of a local project with Teams turned off", async ({ page, request }) => {
+  const fixture = await teamSettingsFixture(page, request, { ownerUnassigned: true });
+  const navigation = page.getByRole("region", { name: "Settings navigation" });
+  expect((await request.patch("/v1/settings", { data: { teams_enabled: false } })).ok()).toBe(true);
+  await expect(navigation.getByRole("option", { name: "Teams", exact: true })).toHaveCount(0);
+  await navigation.getByRole("option", { name: "Cloud settings", exact: true }).click();
+  const cloud = cloudSurface(page);
+  await expect(cloud.getByRole("button", { name: "Sync with Cloud", exact: true })).toBeEnabled();
+  await expect(cloud.getByText(`Team settings journey (${fixture.team.name})`, { exact: true })).toBeVisible();
+});
+
 test("turning off Teams closes the open administration view and keeps Cloud available", async ({ page, request }) => {
   const fixture = await teamSettingsFixture(page, request);
   await fixture.open("Teams");
@@ -159,7 +170,10 @@ managedTest(
       .getByRole("region", { name: "Settings navigation" })
       .getByRole("option", { name: "Cloud settings", exact: true })
       .click();
-    await expect(cloudSurface(page).getByRole("button", { name: "Make local", exact: true })).toBeEnabled();
+    await cloudSurface(page).getByRole("button", { name: "Make local", exact: true }).click();
+    const confirmation = page.getByRole("dialog", { name: `Make Team settings journey (${fixture.team.name}) local?` });
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByText("Close", { exact: true }).click();
     expect(fixture.writes[0]).toEqual({
       op: "setProjectAccess",
       accountId: fixture.team.accountId,

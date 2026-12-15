@@ -30,6 +30,9 @@ export const CloudProjectControls = ({ account, projectId }: { account: AccountS
   });
 
   if (!name || (!canManage && !syncing)) return null;
+  const projectLabel = team
+    ? t("cloud.teamProjectName", { defaultValue: "{{name}} ({{team}})", name, team: team.name })
+    : name;
   return (
     <>
       <SimpleCard>
@@ -37,7 +40,7 @@ export const CloudProjectControls = ({ account, projectId }: { account: AccountS
           <Stack gap="sm">
             <HStack justify="space-between" flexWrap="wrap">
               <Stack gap="2xs" minW="0">
-                <Text textStyle="label/M/medium">{name}</Text>
+                <Text textStyle="label/M/medium">{projectLabel}</Text>
                 <Text textStyle="label/S/regular" color="fg.muted">
                   {syncing
                     ? t("cloud.projectSynced", { defaultValue: "Cloud project" })
@@ -69,7 +72,7 @@ export const CloudProjectControls = ({ account, projectId }: { account: AccountS
           onDelete={async () => {
             await membership.mutateAsync(true);
           }}
-          headline={t("cloud.confirmMakeLocal", { defaultValue: "Make {{name}} local?", name })}
+          headline={t("cloud.confirmMakeLocal", { defaultValue: "Make {{name}} local?", name: projectLabel })}
           notificationText={t("cloud.makeLocalEffect", {
             defaultValue: "Sync stops on all devices. Each device keeps its copy.",
           })}
