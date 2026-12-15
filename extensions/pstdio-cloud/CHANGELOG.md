@@ -1,5 +1,18 @@
 # pstdio-cloud
 
+## 0.6.0
+
+_2026-12-14_
+
+### Minor Changes
+
+- 69085f3: Choose a custom Cloud deployment in Cloud settings. Switching deployments signs out the active Cloud account on this device and lets you sign in on the selected deployment.
+
+### Patch Changes
+
+- e22f2a5: Hide team account selection, team project creation and project sharing in Cloud settings while Teams is off. Personal Cloud access and project sync stay available. The Managed Extensions tab requires a separate opt-in and existing policies stay in force.
+- 63c0735: Keep navigation groups collapsed when revisiting a subnavigation, preload themed status widget details, and size the quota widget to the readings it has.
+
 ## 0.5.0
 
 _2026-12-13_

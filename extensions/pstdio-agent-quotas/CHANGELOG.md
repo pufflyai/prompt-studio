@@ -1,5 +1,13 @@
 # agent-quotas
 
+## 0.3.2
+
+_2026-12-14_
+
+### Patch Changes
+
+- 63c0735: Keep navigation groups collapsed when revisiting a subnavigation, preload themed status widget details, and size the quota widget to the readings it has.
+
 ## 0.3.1
 
 _2026-12-08_

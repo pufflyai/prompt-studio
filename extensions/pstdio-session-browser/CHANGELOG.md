@@ -1,5 +1,13 @@
 # pstdio-session-browser
 
+## 0.6.4
+
+_2026-12-14_
+
+### Patch Changes
+
+- a68d085: Hide the response indicator when Claude has finished replying and background tasks are still running.
+
 ## 0.6.3
 
 _2026-12-13_

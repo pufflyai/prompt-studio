@@ -1,5 +1,14 @@
 # pstdio-onboarding
 
+## 0.4.2
+
+_2026-12-14_
+
+### Patch Changes
+
+- eeb06d9: Remove Agent Reports from the catalog, onboarding and extension packs while keeping saved evidence intact.
+- 41a2c5f: Show only individual extensions on the Extensions page and preview the tools in each selected onboarding pack. Skill Browser and Artifacts are now optional installs outside the Coding pack.
+
 ## 0.4.1
 
 _2026-12-13_

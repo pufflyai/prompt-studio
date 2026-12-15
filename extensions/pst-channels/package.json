@@ -1,6 +1,6 @@
 {
   "name": "channels",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "displayName": "Channels",
   "description": "Set up trusted Slack destinations and inspect delivery status.",
   "publisher": "pstdio",

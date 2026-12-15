@@ -1,5 +1,14 @@
 # pstdio-performance
 
+## 0.2.4
+
+_2026-12-14_
+
+### Patch Changes
+
+- Warn when an extension refresh takes two seconds or more, even when the backend replies quickly.
+- 63c0735: Keep navigation groups collapsed when revisiting a subnavigation, preload themed status widget details, and size the quota widget to the readings it has.
+
 ## 0.2.3
 
 _2026-12-13_
