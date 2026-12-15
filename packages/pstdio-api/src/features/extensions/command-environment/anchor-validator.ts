@@ -2,7 +2,7 @@ import type { JsonObject, ResourceAnchorValidationInput, ResourceRef } from "pst
 import { createCommandRunner } from "pstdio-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 import { resolveCommandWorkspaceDir } from "../execute-project-extension-command";
-import { createExtensionLogger } from "../extension-logger";
+import { createExtensionLogger, logCommandFailure } from "../extension-logger";
 import {
   authorizeRuntimeInvocation,
   runtimeInvocationGuard,
@@ -25,6 +25,7 @@ export const runAnchorValidator = async (
       const runner = createCommandRunner(snapshot.runtime, {
         guardInvocation: runtimeInvocationGuard(snapshot),
         authorizeInvocation: authorizeRuntimeInvocation(snapshot),
+        onCommandFailure: logCommandFailure,
         createLogger: createExtensionLogger,
         buildEnvironment: (input) =>
           createCommandEnvironment(deps, snapshot.enabledSources, {

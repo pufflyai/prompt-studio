@@ -23,6 +23,7 @@ import { createResourceAnchorRoutes } from "./features/resource-anchors/routes";
 import { createEnvironmentRoutes } from "./features/runtime/environment-routes";
 import { createBrowserSessionRoutes, createRuntimeRoutes } from "./features/runtime/routes";
 import {
+  isRuntimeBearerAuthorized,
   isRuntimeBrowserAuthorized,
   isRuntimeOriginAllowed,
   isRuntimeRequestAuthorized,
@@ -142,6 +143,7 @@ const registerApiMiddleware = (
   security: RuntimeSecurity | undefined,
 ) => {
   app.use("*", async (c, next) => {
+    if (c.req.path === "/v1/client-errors") return next();
     const start = performance.now();
     try {
       await next();
@@ -244,6 +246,15 @@ export const registerApi = (
   if (deps.runtime) app.route("/runtime", createBrowserSessionRoutes(deps.runtime));
   registerApiMiddleware(app, deps, input.security);
   registerClientErrors(app, input.security?.token);
+  const security = input.security;
+  if (security)
+    app.get("/runtime/diagnostics/extensions", async (c) => {
+      if (!isRuntimeBearerAuthorized(c.req.raw, security)) return c.json({ error: "Unauthorized" }, 401);
+      const sources = await deps.installedExtensionSourcesService.list();
+      return c.json(
+        sources.map(({ extension_id, version, source_kind }) => ({ id: extension_id, version, source: source_kind })),
+      );
+    });
   registerApiRoutes(app, deps, input.terminalOrigins);
   registerApiErrorHandler(app, input.security);
   swagger(app);

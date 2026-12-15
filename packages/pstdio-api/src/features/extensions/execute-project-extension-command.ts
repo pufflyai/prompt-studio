@@ -17,13 +17,12 @@ import {
 } from "pstdio-extensions";
 import { declaredCreateCommandIds } from "pstdio-extensions/workbench";
 import { z } from "zod";
-import { apiLogger } from "../../lib/logger";
 import { withStorageObservation } from "../../services/shared-files/storage-observation";
 import { submittedWorkbenchOrigin } from "../sessions/workbench-context";
 import { createCommandEnvironment } from "./command-environment";
 import type { ExtensionsRouteDeps } from "./deps";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
-import { createExtensionLogger } from "./extension-logger";
+import { createExtensionLogger, logCommandFailure } from "./extension-logger";
 import {
   type ProjectExtensionRuntimeSnapshot,
   resolveEnabledSourceForRecord,
@@ -162,19 +161,6 @@ const commandAuthority = (
   return { authority };
 };
 
-const logCommandFailure = (outcome: CommandOutcome, commandId: string, extensionId: string) => {
-  if (!outcome.ok && outcome.status === "error")
-    apiLogger.error(
-      {
-        event: "extension.command.failed",
-        commandId,
-        extensionId,
-        err: outcome.error ?? { message: outcome.reason, cause: outcome.cause },
-      },
-      "Extension command failed",
-    );
-};
-
 const executeCommand = async (
   deps: ExtensionsRouteDeps,
   input: {
@@ -219,6 +205,7 @@ const executeCommand = async (
     authorizeInvocation: authorizeRuntimeInvocation(snapshot),
     onExtensionReloadRequired: (extensionId, reason) => reloadRequired.set(canonicalExtensionId(extensionId), reason),
     createLogger: createExtensionLogger,
+    onCommandFailure: logCommandFailure,
     onDidDispatchEvent: (id, refresh) => {
       eventIds.add(id);
       const event = { ...queryChangeEnvelopeSchema.parse({ ...refresh, projectId }), id };
@@ -281,7 +268,6 @@ const executeCommand = async (
     reloadRequired,
     snapshot,
   );
-  logCommandFailure(outcome, commandId, handler.extensionId);
   if (observed.versions && outcome.ok)
     outcome = {
       ...outcome,

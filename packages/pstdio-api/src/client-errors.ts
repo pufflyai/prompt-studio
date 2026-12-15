@@ -1,17 +1,19 @@
 import { createHash } from "node:crypto";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
-import { errorDetails, redactSensitiveText } from "pstdio-logging";
+import { clipClientErrorText } from "pstdio-extensions/bridge/contract";
+import { redactSensitiveText } from "pstdio-logging";
 import { z } from "zod";
 import { bearerTokenFrom } from "./features/automation/automation-policy";
 import { apiLogger } from "./lib/logger";
 import type { AppBindings } from "./types";
 
-const text = z.string().transform((value) => Buffer.from(value).subarray(0, 8192).toString("utf8"));
+const text = z.string().transform(clipClientErrorText);
 const detail = z.object({ message: text, stack: text.optional() }).strict();
 const report = detail
   .extend({
     source: z.enum(["dashboard", "webview"]),
+    connectionId: z.string().uuid().optional(),
     extensionId: text.optional(),
     viewId: text.optional(),
     causes: z.array(detail).max(16).default([]),
@@ -42,6 +44,10 @@ export const clientErrorLimiter = (
   };
   return (client: string, key: string) => {
     let bucket = clients.get(client);
+    if (!bucket && clients.size >= 128) {
+      client = "overflow";
+      bucket = clients.get(client);
+    }
     if (!bucket) {
       bucket = { seen: new Map(), dropped: 0 };
       clients.set(client, bucket);
@@ -67,14 +73,17 @@ export const registerClientErrors = (app: OpenAPIHono<AppBindings>, runtimeToken
     const parsed = report.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid client error report" }, 400);
     const token = bearerTokenFrom(c.req.raw) ?? "";
-    const client = runtimeToken ? digest(token) : "loopback";
+    const client = digest(JSON.stringify([runtimeToken ? token : "loopback", parsed.data.connectionId]));
     const secrets = [runtimeToken ?? "", token];
-    const safe = (s: string) => redactSensitiveText(s, secrets, 8192);
+    const safe = (s: string) => clipClientErrorText(redactSensitiveText(s, secrets, 8192));
     const { source, message, stack, causes, appVersion, url, extensionId, viewId } = parsed.data;
     const frame = stack?.split("\n").find((line) => /^\s*at |@/.test(line)) ?? stack?.split("\n")[0];
     const key = digest(JSON.stringify([source, extensionId, message, frame]));
     if (!accept(client, key)) return c.body(null, 204);
-    const cause = causes.reduceRight<unknown>((inner, entry) => ({ ...entry, cause: inner }), undefined);
+    const cause = causes.reduceRight<unknown>(
+      (inner, entry) => ({ message: safe(entry.message), stack: entry.stack && safe(entry.stack), cause: inner }),
+      undefined,
+    );
     apiLogger.error(
       {
         event: "client.error",
@@ -83,7 +92,7 @@ export const registerClientErrors = (app: OpenAPIHono<AppBindings>, runtimeToken
         viewId: viewId && safe(viewId),
         appVersion: safe(appVersion),
         url: safe(url.split(/[?#]/)[0]!),
-        err: errorDetails({ message, stack, cause }, secrets),
+        err: { message: safe(message), stack: stack && safe(stack), cause },
       },
       "Client error",
     );

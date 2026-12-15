@@ -1,9 +1,12 @@
+import { clipClientErrorText } from "pstdio-extensions/bridge/contract";
 import { buildApiUrl, readRuntimeConfig } from "./api";
 import { readBrowserSession } from "./browser-session";
 
+const connectionId = globalThis.crypto?.randomUUID?.();
+
 type View = { extensionId: string; id: string };
 export const clientErrorBody = (error: unknown, token: string, view?: View) => {
-  const safe = (text: string) => (token ? text.replaceAll(token, "[Redacted]") : text).slice(0, 8192);
+  const safe = (text: string) => clipClientErrorText(token ? text.replaceAll(token, "[Redacted]") : text);
   const describe = (value: unknown) => {
     const record = value as { message?: unknown; stack?: unknown } | null;
     return {
@@ -12,7 +15,7 @@ export const clientErrorBody = (error: unknown, token: string, view?: View) => {
     };
   };
   const causes = [];
-  if (view) {
+  if (view && !(error instanceof Error)) {
     const reported = (error as { causes?: unknown })?.causes;
     if (Array.isArray(reported)) causes.push(...reported.slice(0, 16).map(describe));
   } else {
@@ -26,12 +29,13 @@ export const clientErrorBody = (error: unknown, token: string, view?: View) => {
   }
   return {
     ...describe(error),
+    connectionId,
     causes,
     source: view ? "webview" : "dashboard",
-    extensionId: view?.extensionId,
-    viewId: view?.id,
+    extensionId: view && safe(view.extensionId),
+    viewId: view && safe(view.id),
     url: safe(globalThis.location?.pathname ?? "/"),
-    appVersion: readRuntimeConfig()?.version ?? "dev",
+    appVersion: safe(readRuntimeConfig()?.version ?? "dev"),
   };
 };
 export const reportClientError = async (error: unknown, view?: View) => {

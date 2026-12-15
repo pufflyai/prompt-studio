@@ -65,6 +65,7 @@ export const useBridgeWebviewFrame = (input: FrameLifecycleInput) => {
 
   return {
     ready,
+    reportError: (err: Error) => reportClientError(err, view),
     error,
     frame,
     restart() {

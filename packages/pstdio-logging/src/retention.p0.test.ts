@@ -13,9 +13,11 @@ test("upgrading a large log keeps complete recent records under the five-file li
     const log = createLogger({ service: "test", logPath, sync: true });
     log.error({
       event: "after",
-      err: new Error("outer", { cause: Object.assign(new Error("token=private"), { code: "23505" }) }),
+      err: new Error("token=ps647-SENSITIVE-MARKER", {
+        cause: Object.assign(new Error("token=ps647-SENSITIVE-MARKER"), { code: "23505" }),
+      }),
     });
-    const files = readdirSync(dir);
+    const files = readdirSync(dir).filter((name) => name.endsWith(".jsonl"));
     expect(files.sort()).toEqual(["logs.1.jsonl", "logs.2.jsonl", "logs.3.jsonl", "logs.4.jsonl", "logs.jsonl"]);
     for (const name of files) {
       const path = join(dir, name);
@@ -23,7 +25,7 @@ test("upgrading a large log keeps complete recent records under the five-file li
       expect(JSON.parse(readFileSync(path, "utf8").split("\n")[0]!)).toBeDefined();
     }
     const tail = readLogTail(logPath, 2);
-    expect(tail).not.toContain("private");
+    expect(tail).not.toContain("ps647-SENSITIVE-MARKER");
     const [before, after] = tail.split("\n").map((line) => JSON.parse(line));
     expect(before.message).toBe("before");
     expect(after.err.cause.code).toBe("23505");

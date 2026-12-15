@@ -224,15 +224,17 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
       clientError: (payload) => {
         if (isCurrent()) lifecycleRef.current.onClientError?.(payload);
       },
-      runtimeError: (payload: { message: string; stack?: string }) => {
+      runtimeError: (payload) => {
+        mountFailed = true;
         if (isCurrent()) lifecycleRef.current.onError?.(payload);
       },
       call: (request: HostCapabilityRequest) =>
         callFrameCapability(iframe, iframeRef.current, connectedWindow, () => createCapabilityGate().call(request)),
     } satisfies GuestApi;
 
+    let mountFailed = false;
     const reportError = (error: unknown) => {
-      if (isCurrent()) lifecycleRef.current.onError?.(normalizeRuntimeError(error));
+      if (!mountFailed && isCurrent()) lifecycleRef.current.onError?.(normalizeRuntimeError(error));
     };
     const connect = ({ runtimeUrl, moduleUrl, styles, html }: FrameAssets) => {
       if (!isCurrent()) return;

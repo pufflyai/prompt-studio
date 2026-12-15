@@ -4,8 +4,9 @@ import { strToU8, zipSync } from "fflate";
 import { bundledSchemaVersion } from "pstdio-api/app";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { readLogTail, redactSensitiveText, resolveDefaultLogPath } from "pstdio-logging";
-import { resolvePstdioHome } from "pstdio-paths";
+import { resolvePstdioHome, resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
 import { CLI_VERSION } from "./cli-version";
+import { discoverRuntime } from "./runtime/runtime-descriptor";
 
 // Only export operational fields. Even a redacted error message can contain a prompt, SQL or a file.
 const identifier = (value: unknown) =>
@@ -81,14 +82,45 @@ const installed = (home: string) => {
   });
 };
 
-export const exportDiagnostics = (out: string, home = resolvePstdioHome(), path = resolveDefaultLogPath()) => {
+type Inventory = { id: string; version?: string; source: string }[];
+export const readRuntimeInventory = async (): Promise<Inventory | undefined> => {
+  try {
+    const signal = AbortSignal.timeout(2000);
+    const runtime = await discoverRuntime(resolvePstdioRuntimeDescriptorPath(), { signal });
+    if (runtime.state !== "healthy") return;
+    const { origin, token } = runtime.descriptor;
+    const response = await fetch(`${origin}/runtime/diagnostics/extensions`, {
+      headers: { authorization: `Bearer ${token}` },
+      signal,
+      redirect: "error",
+    });
+    if (!response.ok) return;
+    const items = await response.json();
+    if (!Array.isArray(items)) return;
+    return items.flatMap(({ id, version, source }) =>
+      identifier(id) && ["git", "registry", "local_path"].includes(source)
+        ? [{ id, version: identifier(version), source }]
+        : [],
+    );
+  } catch {
+    return;
+  }
+};
+
+export const exportDiagnostics = (
+  out: string,
+  home = resolvePstdioHome(),
+  path = resolveDefaultLogPath(),
+  inventory?: Inventory,
+) => {
   const metadata = {
     appVersion: CLI_VERSION,
     apiVersion: EXTENSION_API_VERSION,
     platform: process.platform,
     arch: process.arch,
     databaseSchemaVersion: bundledSchemaVersion(),
-    extensions: installed(home),
+    inventory: inventory ? "runtime" : "offline-home-only",
+    extensions: inventory ?? installed(home),
   };
   const logs = readLogTail(path, 1000).split("\n").flatMap(logSummary).join("\n");
   const desktop = join(home, "desktop-runtime.log");

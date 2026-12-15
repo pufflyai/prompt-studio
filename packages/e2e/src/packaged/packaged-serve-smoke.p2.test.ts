@@ -261,6 +261,13 @@ test(
         peer.id,
         tempRoot,
       );
+      const inventory = await fetch(`${started.baseUrl}/runtime/diagnostics/extensions`, {
+        headers: runtimeAuthorization(started.descriptor),
+      });
+      expect(inventory.status).toBe(200);
+      const records = await inventory.json();
+      expect(records).toContainEqual(expect.objectContaining({ source: "local_path" }));
+      expect(JSON.stringify(records)).not.toContain(projectFolder);
       const peerExtensions = await fetch(`${started.baseUrl}/v1/projects/${peer.id}/extensions`, {
         headers: runtimeAuthorization(started.descriptor),
       });

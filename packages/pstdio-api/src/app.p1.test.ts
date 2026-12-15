@@ -76,12 +76,14 @@ describe("unsecured extension assets", () => {
 test("client reports are redacted and bounded per session", async () => {
   const output = spyOn(process.stdout, "write").mockReturnValue(true);
   try {
-    const post = (message: string) =>
+    const first = crypto.randomUUID();
+    const post = (message: string, connectionId = first) =>
       handle.app.request("/v1/client-errors", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           source: "dashboard",
+          connectionId,
           message,
           stack: "at render",
           url: "/home",
@@ -92,10 +94,11 @@ test("client reports are redacted and bounded per session", async () => {
     expect((await post("render failure")).status).toBe(204);
     await post("render failure");
     for (let i = 0; i < 31; i++) await post(`other ${i}`);
+    await post("render failure", crypto.randomUUID());
     const entries = output.mock.calls
       .map(([line]) => JSON.parse(String(line)))
       .filter((e) => e.event === "client.error");
-    expect(entries).toHaveLength(30);
+    expect(entries).toHaveLength(31);
     expect(entries[0].err.cause.message).toBe("token=[Redacted]");
   } finally {
     output.mockRestore();

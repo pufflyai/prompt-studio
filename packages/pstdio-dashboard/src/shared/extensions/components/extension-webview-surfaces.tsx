@@ -116,8 +116,8 @@ export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
       flexDirection="column"
     >
       {error ? <WebviewLoadError detail={error} /> : null}
-      {!error && !ready ? <WebviewLoading kind={props.loading} background={background} /> : null}
       <ErrorBoundary key={view.id} onError={(err) => void reportClientError(err, view)}>
+        {!error && !ready ? <WebviewLoading kind={props.loading} background={background} /> : null}
         <ExtensionFrame
           visible={props.visible}
           {...frame}

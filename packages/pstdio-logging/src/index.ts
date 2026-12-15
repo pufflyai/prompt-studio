@@ -205,7 +205,11 @@ export const createLogger = (input: CreateLoggerInput): Logger => {
         censor: REDACTED,
         paths: DEFAULT_REDACT_PATHS,
       },
-      serializers: { err: (err) => errorDetails(err, [process.env.PSTDIO_API_TOKEN ?? ""]) },
+      serializers: {
+        msg: (value) =>
+          typeof value === "string" ? redactSensitiveText(value, [process.env.PSTDIO_API_TOKEN ?? ""]) : value,
+        err: (err) => errorDetails(err, [process.env.PSTDIO_API_TOKEN ?? ""]),
+      },
       timestamp: pino.stdTimeFunctions.isoTime,
     },
     pino.multistream(streams, { dedupe: true }),

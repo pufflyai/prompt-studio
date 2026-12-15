@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { extname } from "node:path";
+import { withFileMutationLock } from "pstdio-paths";
 
 const limit = 10_000_000;
 export const logFiles = (path: string) => {
@@ -96,7 +97,7 @@ export const rotatingDestination = (path: string, sync: boolean) => ({
   write(line: string) {
     const emit = () => {
       try {
-        append(path, line);
+        withFileMutationLock(path, () => append(path, line));
       } catch {
         // Disk-full or permission errors must not turn a recoverable failure into a crash.
         process.stderr.write("Unable to append to the runtime log.\n");

@@ -113,6 +113,6 @@ The runtime keeps up to five files of 10 MB each. `pst logs` reads backwards acr
 pst diagnostics export [--out <path>]
 ```
 
-Choose a new file or omit `--out` to save a timestamped ZIP in the current folder. The export works offline. It includes a summary of the last 1,000 log entries, startup error codes and source locations from `desktop-runtime.log`, platform, app and extension API versions, bundled database schema version and installed extensions with their versions and sources. It omits free text, absolute paths and project content. Review the archive before sharing it.
+Choose a new file or omit `--out` to save a timestamped ZIP in the current folder. The export works offline. It includes a summary of the last 1,000 log entries, startup error codes and source locations from `desktop-runtime.log`, platform, app and extension API versions, bundled database schema version and installed extensions with their versions and sources. A running local runtime supplies the source kinds for all registered installs. Offline, the export lists only extensions found in the home folder and marks linked directories. It omits free text, absolute paths and project content. Review the archive before sharing it.
 
 *Updated at: 2026-12-15*

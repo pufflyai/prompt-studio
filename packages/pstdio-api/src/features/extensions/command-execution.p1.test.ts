@@ -87,6 +87,15 @@ const writeCommandExtension = (root: string) => {
           },
         },
         {
+          id:"nested",
+          ref:{kind:"command",id:"nested"},
+          title:"Nested",
+          async run(ctx){
+           await ctx.commands.execute({kind:"command",id:"boom"},{params:{}});
+           return {handled:true};
+          },
+        },
+        {
           id: "loop",
           ref: { kind: "command", id: "loop" },
           title: "Loop",
@@ -277,6 +286,13 @@ describe("extension command execution routes", () => {
 
     using info = spyOn(apiLogger, "info");
     using errors = spyOn(apiLogger, "error");
+    const nested = await app.request(
+      `/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.nested/execute`,
+      { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+    );
+    expect((await nested.json()).outcome.ok).toBe(true);
+    expect(errors.mock.calls.some(([entry]) => entry.commandId === "pstdio.lab.command.boom")).toBe(true);
+    errors.mockClear();
     const failed = await app.request(`/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.boom/execute`, {
       method: "POST",
       headers: { "content-type": "application/json" },

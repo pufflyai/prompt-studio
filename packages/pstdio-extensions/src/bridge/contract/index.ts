@@ -98,7 +98,7 @@ export type GuestApi = {
   dispatchKeyboardEvent: (event: import("pstdio-api-contracts").WebviewKeyboardEventParams) => Promise<void>;
   ready: (payload: ReadyPayload) => void;
   clientError: (payload: RuntimeErrorPayload & { causes: RuntimeErrorPayload[] }) => void;
-  runtimeError: (payload: RuntimeErrorPayload) => void;
+  runtimeError: (payload: RuntimeErrorPayload & { causes?: RuntimeErrorPayload[] }) => void;
   call: (request: HostCapabilityRequest) => Promise<HostCapabilityReply>;
 };
 
@@ -134,3 +134,10 @@ export {
   WEBVIEW_HOST_CAPABILITIES,
   WEBVIEW_HOST_CAPABILITY_VERSION,
 } from "./capabilities";
+
+// encodeInto consumes whole code points and returns a UTF-16 index for slicing.
+export const clipClientErrorText = (value: string) => {
+  if (value.length <= 2730) return value;
+  const { read } = new TextEncoder().encodeInto(value, new Uint8Array(8192));
+  return value.slice(0, read);
+};

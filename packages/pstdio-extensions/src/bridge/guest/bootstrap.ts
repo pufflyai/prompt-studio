@@ -2,7 +2,7 @@ import { installWebviewKeyboardRelay } from "@pstdio/sdk/extensions/keyboard";
 import type { WebviewHostProps, WebviewKeyboardShortcut } from "pstdio-api-contracts/extension-kernel";
 import { guest } from "rimless";
 import type { HostApi, HostEventMessage, InitMessage, PropsUpdateMessage, ThemeUpdateMessage } from "../contract";
-import { sizesToContentHeight } from "../contract";
+import { clipClientErrorText, sizesToContentHeight } from "../contract";
 import { createWebviewHostProps } from "../contract/host-props";
 import { normalizeRuntimeError } from "../normalize-error";
 import { createThemeApplier } from "./apply-theme";
@@ -207,8 +207,8 @@ const start = async () => {
           }
         }
       } catch (error) {
-        const payload = normalizeRuntimeError(error);
-        connection.remote.runtimeError(payload);
+        const payload = describeFailure(error);
+        await connection.remote.runtimeError(payload);
         throw error instanceof Error ? error : new Error(payload.message);
       }
     },
@@ -223,10 +223,10 @@ const start = async () => {
     },
   } satisfies HostApi);
 
-  const report = (error: unknown) => {
+  const describeFailure = (error: unknown) => {
     const detail = (value: unknown) => {
       const { message, stack } = normalizeRuntimeError(value);
-      return { message: message.slice(0, 8192), stack: stack?.slice(0, 8192) };
+      return { message: clipClientErrorText(message), stack: stack && clipClientErrorText(stack) };
     };
     const causes = [];
     let current = error;
@@ -236,7 +236,10 @@ const start = async () => {
       seen.add(current);
       causes.push(detail(current));
     }
-    void Promise.resolve(connection.remote.clientError({ ...detail(error), causes })).catch(() => {});
+    return { ...detail(error), causes };
+  };
+  const report = (error: unknown) => {
+    void Promise.resolve(connection.remote.clientError(describeFailure(error))).catch(() => {});
   };
   window.addEventListener("error", (event) => report(event.error ?? event.message));
   window.addEventListener("unhandledrejection", (event) => report(event.reason));
