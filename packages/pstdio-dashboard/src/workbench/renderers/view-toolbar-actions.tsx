@@ -32,14 +32,22 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
     onRequestParams: setRequest,
     onCommandError: (error) => setError(error instanceof Error ? error.message : String(error)),
   });
+  const invoke = (item: (typeof items)[number]) => {
+    if (props.settings?.disabled || item.disabled) return;
+    setError(undefined);
+    item.onAction?.();
+  };
+  const alert = error ? (
+    <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
+  ) : null;
   const secondary = new Set(settingsActions(actions, props.settings));
   const menu = items
     .filter((item) => secondary.has(item.id))
     .map((item) => ({
       key: item.id,
       label: item.label,
-      onClick: item.onAction,
-      isDisabled: item.disabled,
+      onClick: () => invoke(item),
+      isDisabled: props.settings?.disabled || item.disabled,
       icon: item.icon as ReactNode,
     }));
   return (
@@ -56,10 +64,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
                 actions?.find((action) => action.id === item.id)?.presentation === "primary" ? "primary" : "outline"
               }
               disabled={props.settings?.disabled || item.disabled}
-              onClick={() => {
-                setError(undefined);
-                item.onAction?.();
-              }}
+              onClick={() => invoke(item)}
             >
               {item.icon as ReactNode}
               {item.label}
@@ -77,12 +82,9 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
             </IconButton>
           </ResourceActionMenu>
         )}
-        {error ? (
-          <ActionErrorSlot edge="below">
-            <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
-          </ActionErrorSlot>
-        ) : null}
+        {alert && !props.settings ? <ActionErrorSlot edge="below">{alert}</ActionErrorSlot> : null}
       </HStack>
+      {props.settings ? alert : null}
       <TreeParamsDialog
         workbench={workbench}
         request={request}
