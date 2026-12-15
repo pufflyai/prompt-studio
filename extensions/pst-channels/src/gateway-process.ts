@@ -6,7 +6,6 @@ import { gatewayReactions, reactionWarning, recoverReaction } from "./gateway-re
 import { gatewayRequests } from "./gateway-transport";
 import { acceptInbound } from "./inbound-store";
 import { outboundWorker, ownsGateway } from "./outbound";
-import { authorizeReaction } from "./reaction-permission";
 import { slackAppTokenVariable } from "./slack-ingress";
 import { type Connection, type Health, readConnection } from "./store";
 
@@ -63,12 +62,6 @@ export const runGateway = async (
   ctx.signal.addEventListener("abort", requestStop, { once: true });
   const timeout = setTimeout(requestStop, inboundAppId ? 25_000 : 15_000);
   const handleReaction = (frame: unknown) => {
-    if (inboundAppId && frame && typeof frame === "object" && "kind" in frame && frame.kind === "authorizeReaction") {
-      void authorizeReaction(ctx.storage, address, frame, activeGateway)
-        .then((permission) => permission && child.write(permission))
-        .catch(() => ctx.logger.warn("Slack reaction authorization failed."));
-      return true;
-    }
     if (inboundAppId && frame && typeof frame === "object" && "kind" in frame && frame.kind === "checkReaction") {
       void recoverReaction(ctx.storage, address, inboundAppId, frame, reactions.remove).catch(() =>
         ctx.logger.warn("Slack reaction recovery failed."),
@@ -86,11 +79,9 @@ export const runGateway = async (
       const ingress = inboundAppId && readGatewayIngress(frame, address);
       if (ingress && ingress.message.appId === inboundAppId) {
         const disposition = (await activeGateway())
-          ? await acceptInbound(
-              ctx.storage,
-              ingress.message,
-              (event) => worker && reactions.accept(ctx.storage, event, activeGateway),
-            ).catch(() => "retry" as const)
+          ? await acceptInbound(ctx.storage, ingress.message, (event) => worker && reactions.accept(event)).catch(
+              () => "retry" as const,
+            )
           : "retry";
         const reply = {
           version: 1 as const,
@@ -111,7 +102,7 @@ export const runGateway = async (
     if (!saved) requestStop();
     else if (status === "verified" && !worker && supportsTaskAuthority(ctx)) {
       worker = outboundWorker(
-        { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+        { ...ctx, acknowledgement: reactions.acknowledgement, clearReaction: reactions.remove },
         running,
         transport,
         controller.signal,

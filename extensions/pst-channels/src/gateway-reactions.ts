@@ -1,7 +1,7 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { slackMessageId } from "./delivery";
 import { encodeGatewayFrame, type GatewayAddress, matchesGateway, slackChannelId } from "./gateway-protocol";
-import { allowsInbound, type Inbound, inboundId, readBinding, readInbound } from "./inbound-store";
+import { type Inbound, inboundId, readInbound } from "./inbound-store";
 import { replySegmentId } from "./reply-segments";
 import { readDelivery } from "./store";
 
@@ -10,41 +10,33 @@ export type Reaction = (
   action: "add" | "remove",
   channel: string,
   timestamp: string,
-  signal?: AbortSignal,
-  authorize?: () => Promise<boolean>,
   warn?: () => void,
 ) => Promise<void>;
 
 export const gatewayReactions = (address: GatewayAddress, write: (frame: Uint8Array) => Promise<unknown>) => {
-  const send = async (action: "add" | "remove", { id, teamId, botUserId, channelId, messageTs }: Target) => {
+  const pending = new Set<string>();
+  const clear = async ({ teamId, botUserId, channelId, messageTs }: Target) => {
     if (teamId !== address.teamId || !botUserId) return;
     await write(
-      encodeGatewayFrame({ version: 1, ...address, kind: "eyes", id, action, botUserId, channelId, messageTs }),
+      encodeGatewayFrame({ version: 1, ...address, kind: "eyes", action: "remove", botUserId, channelId, messageTs }),
     );
   };
-  const pending = new Set<string>();
-  const request = (action: "add" | "remove", message: Target) => {
-    void send(action, message).catch(() => console.warn("Could not request Slack reaction."));
-  };
-  // Only a new inbox commit arms an acknowledgement. The admission guard
-  // can finish it first if the independent binding read is slow.
-  const add = (event: Inbound) => {
-    if (pending.delete(event.id)) request("add", event);
-  };
+  // Arm once per new durable inbox entry. Queued follow-ups wait for their
+  // own admission check. Redeliveries and recovered submissions never arm it.
   return {
-    accept(storage: ExtensionStorageApi, event: Inbound, active: () => Promise<boolean>) {
+    accept(event: Inbound) {
       pending.add(event.id);
-      void Promise.all([readBinding(storage, event.channelId), active()])
-        .then(([{ value }, current]) => {
-          if (current && value?.generation === event.generation && allowsInbound(value, event)) add(event);
-        })
-        .catch(() => console.warn("Could not verify Slack acknowledgement."))
-        .finally(() => pending.delete(event.id));
     },
-    add,
+    acknowledgement(event: Inbound, allow: () => Promise<boolean>) {
+      if (!pending.has(event.id)) return;
+      return {
+        messageTs: event.messageTs,
+        authorize: async () => (await allow()) && pending.delete(event.id),
+      };
+    },
     remove(event: Inbound) {
       pending.delete(event.id);
-      request("remove", event);
+      void clear(event).catch(() => console.warn("Could not request Slack reaction cleanup."));
     },
   };
 };
@@ -59,11 +51,10 @@ export const receiveReactions = (
   botUserId: string,
   react: Reaction,
   write: (frame: Uint8Array) => void,
-  check?: (id: string) => Promise<boolean>,
 ) => {
   // A fast reply can finish while Slack is still adding eyes. Serialize only
   // reactions for the same message, never ingress or reply delivery.
-  const pending = new Map<string, { task: Promise<void>; controller: AbortController }>();
+  const pending = new Map<string, Promise<void>>();
   return (frame: unknown) => {
     if (!matchesGateway(frame, address) || frame.kind !== "eyes") return false;
     const { action, channelId, messageTs } = frame;
@@ -76,26 +67,19 @@ export const receiveReactions = (
       !slackMessageId.test(messageTs)
     )
       return true;
-    const authorize = check
-      ? () => (typeof frame.id === "string" ? check(frame.id) : Promise.resolve(false))
-      : undefined;
     const key = `${channelId}:${messageTs}`;
     const previous = pending.get(key);
-    if (action === "remove") previous?.controller.abort();
-    const controller = new AbortController();
     let warned = false;
     const warn = () => {
       if (warned) return;
       warned = true;
       write(encodeGatewayFrame({ version: 1, ...address, kind: "reactionFailed", action }));
     };
-    const task = (previous?.task ?? Promise.resolve())
-      .then(() => react(action, channelId, messageTs, controller.signal, authorize, warn))
-      .catch(warn)
-      .finally(() => {
-        if (pending.get(key)?.task === task) pending.delete(key);
-      });
-    pending.set(key, { task, controller });
+    const run = async () => react(action, channelId, messageTs, warn);
+    const task = (previous ? previous.then(run) : run()).catch(warn).finally(() => {
+      if (pending.get(key) === task) pending.delete(key);
+    });
+    pending.set(key, task);
     return true;
   };
 };

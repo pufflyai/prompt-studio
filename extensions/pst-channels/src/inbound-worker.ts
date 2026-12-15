@@ -94,7 +94,6 @@ const getAdmission = async (
   const existing = (await readThread(ctx.storage, event.conversationId)).value;
   const { text, attachments } = await slackRequest(ctx, event, files);
   if (!(await allow())) return null;
-  ctx.addReaction?.(event);
   if (binding.agentTarget)
     return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments);
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
@@ -280,7 +279,7 @@ const advanceInbound = async (
     generation: running.generation,
   };
   const receipt = await getAdmission(ctx, event, matched, allow, async () => {
-    const audience = transport.audience ? await transport.audience(target) : true;
+    const audience = transport.audience ? await transport.audience(target, ctx.acknowledgement?.(event, allow)) : true;
     if (audience === false) await setInboundStatus(ctx, event, "skipped", "audience_unavailable");
     if (audience !== true) return null;
     return prepareSlackFiles(ctx, event, target, transport.slackFile?.bind(transport));

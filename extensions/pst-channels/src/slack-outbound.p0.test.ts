@@ -344,7 +344,6 @@ test.each([
       expect(await transport.audience!(audienceTarget)).toBe(false);
       audience = { is_ext_shared: false, is_pending_ext_shared: true };
       expect(await transport.audience!(audienceTarget)).toBe(false);
-      await transport.react("add", "C123", "1710000001.000002");
       expect(calls).toEqual([]);
       audience.is_pending_ext_shared = false;
       const receive = receiveReactions(address, transport.botUserId, transport.react, (frame) => {
@@ -418,7 +417,7 @@ test.each([
   }
 });
 
-test("a burst of reactions shares a live check per conversation and respects admission backoff", async () => {
+test("reaction writes use none of the audience budget needed for admission and replies", async () => {
   const calls: string[] = [];
   let lookups = 0;
   const server = Bun.serve({
@@ -452,7 +451,9 @@ test("a burst of reactions shares a live check per conversation and respects adm
       );
       expect(await transport.audience!(message)).toBe(true);
       expect(calls.filter((method) => method === "/api/reactions.add")).toHaveLength(3);
-      expect(await transport.audience!(message)).toBe("pending");
+      expect(await transport.audience!(message)).toBe(true);
+      expect(await transport.audience!(message)).toBe(true);
+      expect(lookups).toBe(3);
       expect(await transport.audience!(message)).toBe("pending");
       await transport.react("add", "C456", message.messageTs);
       expect(lookups).toBe(4);
@@ -498,18 +499,6 @@ test.each([
   try {
     const first = await open();
     try {
-      const blocked = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<boolean>();
-      const waiting = first.react("add", "C123", "1710000001.000004", undefined, () => {
-        blocked.resolve();
-        return release.promise;
-      });
-      await blocked.promise;
-      const recovery: string[] = [];
-      await first.recoverReactions((_, ts) => recovery.push(ts));
-      release.resolve(false);
-      await waiting;
-      expect(recovery).toEqual([]);
       await first.react("add", "C123", "1710000001.000002");
       await first.react("add", "C123", "1710000001.000003");
     } finally {
@@ -517,7 +506,6 @@ test.each([
     }
     const second = await open();
     try {
-      await second.react("add", "C123", "1710000001.000002");
       await second.react("remove", "C123", "1710000001.000003");
       await second.react("remove", "C123", "1710000001.000002");
       await second.react("remove", "C123", "1710000001.000002");
@@ -654,6 +642,24 @@ test("cleanup retries an unreadable marker without removing unowned reactions", 
     );
     expect(retries).toBe(1);
     expect(warnings).toBe(1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("failed marker storage still permits cleanup in the current gateway", async () => {
+  const root = mkdtempSync(join(tmpdir(), "channels-volatile-"));
+  try {
+    const markers = reactionMarkers(join(root, "missing"), "T123", "U123");
+    let warned = false;
+    const target = ["C123", "1710000001.000002"] as const;
+    await markers.remember(...target, () => {
+      warned = true;
+    });
+    expect(warned).toBe(true);
+    expect(await markers.owns(...target)).toBe(true);
+    await markers.forget(...target);
+    expect(await markers.owns(...target)).toBe(false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

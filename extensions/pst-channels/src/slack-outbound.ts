@@ -179,8 +179,8 @@ export const openSlackOutbound = async ({
 
   const shutdown = new AbortController();
   const markers = reactionMarkers(stateRoot, teamId, auth.user_id);
-  const allowsThreadReply = async (id: string, api = client) => {
-    const { channel } = await api.conversations.info({ channel: id });
+  const allowsThreadReply = async (id: string) => {
+    const { channel } = await client.conversations.info({ channel: id });
     return (
       channel?.id === id &&
       channel.is_ext_shared === false &&
@@ -190,35 +190,12 @@ export const openSlackOutbound = async ({
       !channel.pending_connected_team_ids?.length
     );
   };
-  // Share in-flight checks with reactions, but never make a required lookup
-  // wait on optional work or inherit its failures.
-  const active = new Map<string, Promise<boolean>>();
   let nextLookupAt = 0;
-  let nextReactionAt = 0;
-  const lookup = (channel: string, api: WebClient) => {
-    const current = active.get(channel);
-    if (api === reactionClient && current) return current;
-    const task = allowsThreadReply(channel, api).finally(() => {
-      if (active.get(channel) === task) active.delete(channel);
-    });
-    active.set(channel, task);
-    return task;
-  };
-  const reactionAllowed = async (channel: string, signal?: AbortSignal) => {
-    if (signal?.aborted || Date.now() < Math.max(nextLookupAt, nextReactionAt)) return false;
-    try {
-      return (await lookup(channel, reactionClient)) && !signal?.aborted;
-    } catch (error) {
-      const failure = postFailure(error);
-      if (failure.kind === "rateLimited") nextReactionAt = Math.max(nextReactionAt, Date.now() + failure.retryAfterMs);
-      throw error;
-    }
-  };
   const checkThread = async (channel: string): Promise<PostResult | undefined> => {
     const remaining = nextLookupAt - Date.now();
     if (remaining > 0) return { kind: "rateLimited", retryAfterMs: remaining };
     try {
-      if (!(await lookup(channel, client))) return { kind: "rejected" };
+      if (!(await allowsThreadReply(channel))) return { kind: "rejected" };
     } catch (error) {
       const failure = postFailure(error);
       if (failure.kind === "rateLimited") nextLookupAt = Math.max(nextLookupAt, Date.now() + failure.retryAfterMs);
@@ -243,17 +220,11 @@ export const openSlackOutbound = async ({
       return chat.shutdown();
     },
     recoverReactions: markers.recover,
-    async react(action, channel, timestamp, signal, authorize, warn) {
+    async react(action, channel, timestamp, warn) {
       const args = { channel, timestamp, name: "eyes" };
       if (action === "add") {
-        // Slack may apply the write and lose the response. Persist intent first.
-        if (!(await reactionAllowed(channel, signal))) return;
-        if (authorize && !(await authorize())) return;
-        const cancelled = () => signal?.aborted || shutdown.signal.aborted;
-        if (cancelled()) return;
-        if (!(await markers.remember(channel, timestamp))) return;
-        if (cancelled()) return markers.forget(channel, timestamp);
-        return addEyes(reactionClient, args, markers);
+        if (shutdown.signal.aborted) return;
+        return addEyes(reactionClient, args, markers, warn);
       }
       const removed = await removeEyes(
         reactionClient,
@@ -326,14 +297,25 @@ export const openSlackOutbound = async ({
 
 type EyesArgs = { channel: string; timestamp: string; name: string };
 
-const addEyes = async (client: WebClient, args: EyesArgs, markers: ReturnType<typeof reactionMarkers>) => {
-  try {
-    await client.reactions.add(args);
-  } catch (error) {
-    if (platformError(error) === "already_reacted") return markers.forget(args.channel, args.timestamp);
-    if (postFailure(error).kind !== "uncertain") await markers.forget(args.channel, args.timestamp);
-    throw error;
-  }
+const addEyes = async (
+  client: WebClient,
+  args: EyesArgs,
+  markers: ReturnType<typeof reactionMarkers>,
+  warn?: () => void,
+) => {
+  // The new inbox commit is the one-shot guard. Start both operations
+  // immediately. Cleanup is serialized behind them, including on a lost response.
+  const [marker, write] = await Promise.allSettled([
+    markers.remember(args.channel, args.timestamp, warn),
+    client.reactions.add(args),
+  ]);
+  if (marker.status === "rejected") throw marker.reason;
+  if (write.status === "fulfilled") return;
+  const error = write.reason;
+  const exists = platformError(error) === "already_reacted";
+  if (marker.value && (exists || postFailure(error).kind !== "uncertain"))
+    await markers.forget(args.channel, args.timestamp);
+  if (!exists) throw error;
 };
 
 // A terminal message has no later worker pass. Removal is idempotent,

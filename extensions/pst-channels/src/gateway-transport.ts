@@ -26,7 +26,7 @@ type GatewayFileChunk = GatewayAddress & { version: 1; kind: "fileChunk"; correl
 type GatewayOperation =
   | { kind: "post"; text: string }
   | { kind: "stream"; action: SlackStreamAction }
-  | { kind: "audience" }
+  | { kind: "audience"; messageTs?: string }
   | { kind: "file"; fileId: string; maxBytes?: number };
 const correlationPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const receiptTimeoutMs = 12_000;
@@ -188,8 +188,8 @@ export const gatewayRequests = (
           });
       }
     },
-    async audience(target) {
-      const { kind } = await send(target, { kind: "audience" });
+    async audience(target, ack) {
+      const { kind } = await send(target, { kind: "audience", messageTs: ack?.messageTs }, ack?.authorize);
       if (kind === "audienceConfirmed") return true;
       return kind === "rejected" ? false : "pending";
     },
@@ -306,6 +306,7 @@ export const serveGatewayPost = async (
   value: unknown,
   checkWrite?: (correlationId: string) => Promise<DeliveryAuthorization>,
   emit: (chunk: GatewayFileChunk) => void = () => {},
+  acknowledge?: (frame: unknown) => void,
 ): Promise<GatewayReceipt> => {
   if (
     !matchesGateway(value, address) ||
@@ -330,9 +331,20 @@ export const serveGatewayPost = async (
   if (value.kind === "post" && validText(value.text))
     request = transport.post({ target, text: value.text, ...authorization });
   else if (value.kind === "audience" && target.threadTs) {
-    request = Promise.resolve(transport.audience?.(target)).then((allowed) => {
-      if (allowed === true) return { kind: "audienceConfirmed" };
-      return allowed === false ? { kind: "rejected" } : uncertain;
+    request = Promise.resolve(transport.audience?.(target)).then(async (allowed): Promise<GatewayResult> => {
+      if (allowed !== true) return allowed === false ? { kind: "rejected" } : uncertain;
+      const { messageTs } = value;
+      // Use this admission's live Slack audience. Recheck the binding after
+      // the lookup, dispatch before the receipt, never await Slack's write.
+      if (
+        acknowledge &&
+        typeof messageTs === "string" &&
+        slackMessageId.test(messageTs) &&
+        (await authorization.authorize?.()) === true
+      ) {
+        acknowledge({ version: 1, ...target, kind: "eyes", action: "add", messageTs });
+      }
+      return { kind: "audienceConfirmed" };
     });
   } else if (value.kind === "stream" && target.threadTs) {
     const action = readAction(value.action);

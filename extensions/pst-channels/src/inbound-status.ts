@@ -1,10 +1,11 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
+import type { Acknowledgement } from "./delivery";
 import { type Inbound, readInbound } from "./inbound-store";
 import { hasSkippedFiles, removeQueuedFiles, saveWithCleanup, unsubmittedFiles } from "./slack-files";
 import { channelsChanged } from "./store";
 
 export type InboundContext = CommandContext & {
-  addReaction?: (event: Inbound) => void;
+  acknowledgement?: (event: Inbound, allow: () => Promise<boolean>) => Acknowledgement | undefined;
   clearReaction?: (event: Inbound) => void;
 };
 
