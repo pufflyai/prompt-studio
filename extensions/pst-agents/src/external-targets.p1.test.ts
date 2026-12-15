@@ -2,7 +2,9 @@ import { expect, test } from "bun:test";
 import type { InvocationSubject, NavigationTarget } from "@pstdio/sdk/extensions";
 import extension from "../extension";
 import { setAgentEnabled, showAgentState } from "./agent-state";
+import { listChannels } from "./channel-management";
 import { externalApprovalView, openExternalApproval } from "./external-approval-ui";
+import { policyAddress } from "./external-policy";
 import {
   approveExternal,
   continueExternal,
@@ -11,8 +13,11 @@ import {
   retireExternalBinding,
   startExternal,
 } from "./external-targets";
-import { updateIdentity } from "./profiles";
+import { channelApprovalIndex } from "./indexes";
+import { applyMemory } from "./memory";
+import { configureAgent, loadAgent, updateIdentity } from "./profiles";
 import { routineFixture } from "./routine.test-fixture";
+import { saveRecords } from "./storage";
 
 const owner = { kind: "human", principalId: "local-owner" } as const;
 const gateway = {
@@ -63,7 +68,7 @@ test("approved external targets isolate Slack threads, recover admission, and re
   expect(f.workspaces).toHaveLength(2);
 });
 
-test("rejects unverified and incompatible callers and invalidates a changed audience or approved snapshot", async () => {
+test("rejects unverified and incompatible callers and a changed audience", async () => {
   const f = await fixture();
   await expect(externalPolicy.run(f.context(owner), f.installation)).rejects.toMatchObject({
     code: "target_unavailable",
@@ -79,9 +84,91 @@ test("rejects unverified and incompatible callers and invalidates a changed audi
   await expect(startExternal.run(f.context(gateway), { ...input, channelId: "C456" })).rejects.toMatchObject({
     code: "target_unavailable",
   });
-  await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Updated identity");
-  await expect(startExternal.run(f.context(gateway), input)).rejects.toMatchObject({ code: "target_unavailable" });
   expect(f.inputs).toHaveLength(0);
+});
+
+const editSupervisor = async (f: Awaited<ReturnType<typeof fixture>>) => {
+  const identity = await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Updated identity");
+  const memory = await applyMemory(f.ctx.storage, f.agent.id, f.agent.memoryRevision, [
+    { kind: "add", entryId: "fact", content: "Prefers short replies", provenance: [{ kind: "user-authored" }] },
+  ]);
+  await configureAgent(f.ctx, {
+    agentId: f.agent.id,
+    expectedRevision: f.agent.configRevision,
+    name: f.agent.name,
+    harness: { ...f.agent.harness, model: "different-model" },
+  });
+  return { identityRevision: identity.revision, memoryRevision: memory.revision };
+};
+
+const listedChannels = async (f: Awaited<ReturnType<typeof fixture>>) => {
+  await f.ctx.storage.records.defineIndexes([channelApprovalIndex]);
+  const { items } = await listChannels.run(f.ctx, { agentId: f.agent.id });
+  return items.map(({ enabled, stale, revision }) => ({ enabled, stale, revision }));
+};
+
+const captureWorkspaceParams = (f: Awaited<ReturnType<typeof fixture>>) => {
+  const params: unknown[] = [];
+  const create = f.ctx.workspaces.create;
+  f.ctx.workspaces.create = async (input) => {
+    params.push(input.params);
+    return create(input);
+  };
+  return params;
+};
+
+test("editing Instructions, memory and configuration keeps an approved channel working", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "Before the edit" };
+  const first = await startExternal.run(f.context(gateway), input);
+  const params = captureWorkspaceParams(f);
+  const current = await editSupervisor(f);
+  const bindingJob = f.context({ ...gateway, commandRef: "pstdio.channels.command.prepare-binding-approval" });
+
+  expect(await externalPolicy.run(bindingJob, f.installation)).toMatchObject({ revision });
+  expect((await readExternal.run(f.context(gateway), input)).target?.sessionId).toBe(first.target?.sessionId);
+  expect(await continueExternal.run(f.context(gateway), { ...input, eventId: "event2" })).toMatchObject({
+    status: "submitted",
+    target: { sessionId: first.target?.sessionId },
+  });
+  const next = { ...input, threadId: "1710000000.000002", eventId: "event3", prompt: "After the edit" };
+  const fresh = await startExternal.run(f.context(gateway), next);
+  expect(fresh).toMatchObject({ status: "submitted", target: { sessionId: "s3" } });
+  expect((await readExternal.run(f.context(gateway), next)).target?.sessionId).toBe("s3");
+  expect(f.inputs.map(({ target }) => target.kind)).toEqual(["new", "existing", "new"]);
+  expect(params).toEqual([{ agentId: f.agent.id, ...current }]);
+  expect(await listedChannels(f)).toEqual([{ enabled: true, stale: false, revision }]);
+});
+
+test("an approval saved with pinned Supervisor revisions keeps working after an upgrade", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const address = await policyAddress(f.context(owner), f.installation);
+  const saved = await f.ctx.storage.records.read(address);
+  // Approvals from earlier versions stored the revisions they were granted against.
+  await saveRecords(f.ctx.storage, [
+    {
+      recordId: address,
+      expectedRevision: saved.revision,
+      replace: {
+        ...(saved.value as object),
+        configRevision: "old-config",
+        identityRevision: "old-identity",
+        memoryRevision: "old-memory",
+      },
+    },
+  ]);
+  const params = captureWorkspaceParams(f);
+  const bindingJob = f.context({ ...gateway, commandRef: "pstdio.channels.command.prepare-binding-approval" });
+  expect(await externalPolicy.run(bindingJob, f.installation)).toMatchObject({ revision });
+  const input = { ...f.start(), revision, prompt: "After the upgrade" };
+  expect(await startExternal.run(f.context(gateway), input)).toMatchObject({ status: "submitted" });
+  const { agent } = await loadAgent(f.ctx.storage, f.agent.id);
+  expect(params).toEqual([
+    { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision: agent.memoryRevision },
+  ]);
+  expect(await listedChannels(f)).toEqual([{ enabled: true, stale: false, revision }]);
 });
 
 test("the verified Channels binding job can inspect and retire approval but cannot grant access or submit tasks", async () => {

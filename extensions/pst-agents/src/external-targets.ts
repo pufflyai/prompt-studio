@@ -62,9 +62,6 @@ const savePolicy = (
     },
   ]);
 
-export const channelContext = (agent: { configRevision: string; identityRevision: string; memoryRevision: string }) =>
-  [agent.configRevision, agent.identityRevision, agent.memoryRevision].join(":");
-
 export const approveExternal = defineCommand({
   id: "external-approve",
   requiresOwnerConfirmation: true,
@@ -72,10 +69,9 @@ export const approveExternal = defineCommand({
   params: {
     ...externalApprovalParams,
     expectedRevision: params.text(),
-    expectedContext: params.text(),
     agentId: params.text({ required: true, resolvedFrom: "resource", label: l10n("external.agent", "Supervisor ID") }),
   },
-  async run(ctx, { enabled, expectedRevision, expectedContext, ...fields }) {
+  async run(ctx, { enabled, expectedRevision, ...fields }) {
     const owner = requireCaller(ctx, "owner");
     const input = installationSchema.parse(fields);
     const { agent, record: savedAgent } = await loadAgent(ctx.storage, input.agentId);
@@ -86,13 +82,8 @@ export const approveExternal = defineCommand({
     const previous = current.exists && !current.deleted ? policySchema.parse(current.value) : undefined;
     if (expectedRevision !== undefined && expectedRevision !== (previous?.revision ?? "new"))
       throw new Error("Channel access changed. Review it again.");
-    if (enabled && expectedContext && expectedContext !== channelContext(agent))
-      throw new Error("The saved instructions, memory or configuration changed. Review them again.");
     const policy = {
       ...input,
-      configRevision: agent.configRevision,
-      identityRevision: agent.identityRevision,
-      memoryRevision: agent.memoryRevision,
       deviceId: agent.deviceId,
       revision: crypto.randomUUID(),
       enabled: enabled === true,
@@ -166,7 +157,7 @@ const submit = async (
   const prompt = input.prompt;
   if (!prompt.trim() || prompt.includes("\0") || /[\uD800-\uDFFF]/u.test(prompt)) throw unavailable();
   return withEnabledAgent(ctx, input.agentId, async ({ record }) => {
-    const { agent, policy } = await currentTarget(ctx, input, input.revision);
+    const { agent } = await currentTarget(ctx, input, input.revision);
     const precondition = { recordId: record.recordId, revision: record.revision };
     const admit = (
       target: SessionSubmissionInput["target"],
@@ -199,10 +190,11 @@ const submit = async (
     if (scope.thread) throw unavailable();
     if (!supportsSupervisorHarness(agent.harness.harnessId)) throw unavailable();
     await requireExecutionWorkspace(ctx, agent);
+    // A new thread starts from the Supervisor's current instructions and memory.
     const workspace = await externalWorkspace(ctx, scope.key, {
       agentId: agent.id,
-      identityRevision: policy.identityRevision,
-      memoryRevision: policy.memoryRevision,
+      identityRevision: agent.identityRevision,
+      memoryRevision: agent.memoryRevision,
     });
     try {
       await currentTarget(ctx, input, input.revision);
