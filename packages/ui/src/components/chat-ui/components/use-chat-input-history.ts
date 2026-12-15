@@ -4,14 +4,14 @@ import { movePromptHistory } from "./chat-input-history";
 
 interface ChatInputHistoryOptions {
   recentUserMessages: string[];
-  text: string;
+  readText: () => string;
   blocked: boolean;
   resetKey: string;
-  onChange: (text: string) => void;
+  onChange?: (text: string) => void;
 }
 
 export const useChatInputHistory = (options: ChatInputHistoryOptions) => {
-  const { recentUserMessages, text, blocked, resetKey, onChange } = options;
+  const { recentUserMessages, readText, blocked, resetKey, onChange } = options;
   const editorRef = useRef<PromptEditorRef>(null);
   const historyIndex = useRef<number | null>(null);
   const prompts = recentUserMessages;
@@ -29,11 +29,11 @@ export const useChatInputHistory = (options: ChatInputHistoryOptions) => {
   };
   const change = (value: string) => {
     if (historyIndex.current !== null && value !== prompts[historyIndex.current]) reset();
-    onChange(value);
+    onChange?.(value);
   };
   const recall = (direction: "previous" | "next") => {
     if (blocked) return false;
-    const movement = movePromptHistory(historyIndex.current, direction, text, prompts.length);
+    const movement = movePromptHistory(historyIndex.current, direction, readText(), prompts.length);
     if (!movement) return false;
     historyIndex.current = movement.index;
     const value = movement.index === null ? "" : prompts[movement.index];

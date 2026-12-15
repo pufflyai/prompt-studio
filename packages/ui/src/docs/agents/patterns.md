@@ -6,7 +6,7 @@ Use `Design system/Foundations/Component gallery / Composites` as the quickest v
 
 ## Chat
 
-Use `ChatPanel` for full conversation surfaces. It owns the message list, empty/loading states, sticky user-message behavior, workspace hub slot, approval prompt slot, attachment rendering, and input area. Use lower-level chat components only when a host already owns the conversation shell.
+Use `ChatPanel` for full conversation surfaces. It owns the message list, empty/loading states, the conversation outline, workspace hub slot, approval prompt slot, attachment rendering, and input area. Use lower-level chat components only when a host already owns the conversation shell.
 
 Show follow-ups submitted during active work in `queuedFollowUps` immediately. Set `sending: true` until the server accepts the request. Sending rows show their prompt and attachments, and disable editing, removal, and drag actions. Saved rows remain usable while another row is sending. Replace the sending row with the saved request after acceptance; keep failed-send recovery in the conversation.
 

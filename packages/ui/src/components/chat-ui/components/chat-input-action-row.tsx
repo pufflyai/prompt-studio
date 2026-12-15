@@ -1,6 +1,6 @@
 import { Button, Flex, IconButton, Stack, type SystemStyleObject } from "@chakra-ui/react";
 import { Ellipsis } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
@@ -14,7 +14,8 @@ interface ChatInputActionRowProps {
   actions?: ReactNode;
   controlsCss?: SystemStyleObject;
   submitActions?: ReactNode;
-  buttonAction: ChatInputAction;
+  subscribe: (listener: () => void) => () => void;
+  readAction: () => ChatInputAction;
   submitLabel?: string;
   submitTitle?: string;
   messageTitle: string;
@@ -79,7 +80,8 @@ const CollapsedControls = ({ children }: { children: ReactNode }) => (
 
 /** Attachments, model controls and sending share one row under the message. */
 export const ChatInputActionRow = (props: ChatInputActionRowProps) => {
-  const { buttonAction, submitLabel, submitTitle, messageTitle, runAction } = props;
+  const { subscribe, readAction, submitLabel, submitTitle, messageTitle, runAction } = props;
+  const buttonAction = useSyncExternalStore(subscribe, readAction, readAction);
   const { slotRef, contentRef, collapsed } = useCollapsedControls(Boolean(props.actions));
   const interrupt = buttonAction === "interrupt";
   const submitButton =

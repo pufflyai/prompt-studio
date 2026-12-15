@@ -91,6 +91,41 @@ const useSidenavContextActions = (
   );
 };
 
+// Keep adaptation independent of the current selection so compiled trees reuse their row data.
+const createTreeListRegions = (
+  input: Parameters<typeof createToggleTreeNode>[0],
+  resource: ResourceRef | undefined,
+  isSidenav: boolean,
+  actionInput: ReturnType<typeof useTreeActionInput>,
+  shortcutHints: boolean,
+  onOpenResourceError: WorkbenchTreeViewProps["onOpenResourceError"],
+) => {
+  const { workbench, body, header, footer, childrenByNodeId, expandedNodeIds } = input;
+  const toggleNode = createToggleTreeNode(input);
+  const adapterContext = {
+    workbench,
+    resource,
+    isSidenav,
+    shortcutHints,
+    onCommandError: onOpenResourceError,
+    onRequestParams: (request: TreeActionParamsRequest) => {
+      const parent = request.inlineInput?.placement === "child" ? request.inlineInput.nodeId : undefined;
+      if (parent && !expandedNodeIds.includes(parent)) toggleNode(parent);
+      actionInput.setRequest(request);
+    },
+  };
+  const adaptSections = (sections: TreeViewSection[]) =>
+    actionInput.sections(sections.map((section) => toTreeListSection(section, childrenByNodeId, adapterContext)));
+  return {
+    toggleNode,
+    regions: {
+      headerSections: adaptSections(header),
+      sections: adaptSections(body),
+      footerSections: adaptSections(footer),
+    },
+  };
+};
+
 export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const { workbench, treeViewId, activeNodeId, resource, viewId } = props;
   const { renderParamField, onOpenResourceError, onSidenavContextActionsChange } = props;
@@ -115,34 +150,27 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
       stateScope,
       props.visible === false ? undefined : treeRenderer?.title,
     );
-  const toggleNode = createToggleTreeNode({
-    workbench,
-    treeViewId,
-    stateScope,
-    body,
-    header,
-    footer,
-    childrenByNodeId,
-    expandedNodeIds: treeState.expandedNodeIds,
-    loadChildren,
-  });
-
   const actionInput = useTreeActionInput(`${treeViewId}:${projectId}:${resource?.id}`);
   const shortcutHints = useWorkbenchStore(workbench.keyboard.store, (state) => state.active || state.preview);
-  const adapterContext = {
-    workbench,
+  const { toggleNode, regions } = createTreeListRegions(
+    {
+      workbench,
+      treeViewId,
+      stateScope,
+      body,
+      header,
+      footer,
+      childrenByNodeId,
+      expandedNodeIds: treeState.expandedNodeIds,
+      loadChildren,
+    },
     resource,
     isSidenav,
+    actionInput,
     shortcutHints,
-    onCommandError: onOpenResourceError,
-    onRequestParams: (request: TreeActionParamsRequest) => {
-      const parent = request.inlineInput?.placement === "child" ? request.inlineInput.nodeId : undefined;
-      if (parent && !treeState.expandedNodeIds.includes(parent)) toggleNode(parent);
-      actionInput.setRequest(request);
-    },
-  };
-  const adaptSections = (sections: TreeViewSection[]) =>
-    actionInput.sections(sections.map((section) => toTreeListSection(section, childrenByNodeId, adapterContext)));
+    onOpenResourceError,
+  );
+
   const {
     visibleHeaderSections,
     visibleSections,
@@ -156,11 +184,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     onMoveSection,
   } = useTreeViewCustomization(
     `${treeViewId}:${projectId ?? "global"}`,
-    {
-      headerSections: adaptSections(header),
-      sections: adaptSections(body),
-      footerSections: adaptSections(footer),
-    },
+    regions,
     treeVisibilityIcons,
     treeCustomizationOptions([...header, ...body, ...footer], isSidenav, groupScope, () => setVisibilityOpen(true)),
   );

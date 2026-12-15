@@ -56,6 +56,76 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   await expect(last).toHaveAttribute("aria-current", "location");
   await preview.getByRole("button", { name: "Resize conversation" }).click();
   await expect(rail).toBeHidden();
+  const outlineButton = preview.getByRole("button", { name: "Show conversation outline" });
+  const reply = preview.locator('[data-chat-message-id="a-239"]').getByText("Build 240 passed.", { exact: true });
+  const offset = () =>
+    outlineButton.evaluate(
+      (element) =>
+        element.getBoundingClientRect().left - element.closest("[data-has-outline]")!.getBoundingClientRect().left,
+    );
+  await expect.poll(offset).toBeLessThan(0);
+  const outlineEdge = await outlineButton.evaluate((element) => element.getBoundingClientRect().right);
+  await expect
+    .poll(() =>
+      reply.evaluate((element) => {
+        const text = element.ownerDocument.createRange();
+        text.selectNodeContents(element);
+        return text.getBoundingClientRect().left;
+      }),
+    )
+    .toBeGreaterThanOrEqual(outlineEdge);
+  await outlineButton.hover();
+  await expect(rail).toBeVisible();
+  await expect.poll(offset).toBeGreaterThanOrEqual(0);
+  await outlineButton.click();
+  await expect(rail).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(rail).toBeHidden();
+  await preview.getByRole("button", { name: "Resize conversation" }).hover();
+  await outlineButton.hover();
+  const lastTitle = last.getByText("Check build 240", { exact: true });
+  await expect(lastTitle).toBeInViewport();
+  const titleBounds = (await lastTitle.boundingBox())!;
+  await page.mouse.move(titleBounds.x + 2, titleBounds.y + titleBounds.height / 2, { steps: 12 });
+  await expect(rail).toBeVisible();
+  await preview.getByRole("button", { name: "Resize conversation" }).hover();
+  await expect(rail).toBeHidden();
+
+  await outlineButton.focus();
+  await outlineButton.press("Enter");
+  await expect(outlineButton).toHaveAttribute("aria-expanded", "true");
+  await expect(rail).toBeVisible();
+  await outlineButton.press("Tab");
+  await expect(last).toBeFocused();
+  await last.press("Home");
+  await expect(first).toBeFocused();
+  await first.press("Enter");
+  await expect(preview.locator('[data-chat-message-id="q-0"]')).toBeInViewport();
+  await first.press("Escape");
+  await expect(outlineButton).toBeFocused();
+  await expect(rail).toBeHidden();
+
+  await outlineButton.press("Enter");
+  await outlineButton.press("Tab");
+  await expect(first).toBeFocused();
+  await rail.hover();
+  const thumb = rail.locator('[data-part="thumb"]');
+  await thumb.hover();
+  const thumbBounds = (await thumb.boundingBox())!;
+  const viewport = rail.locator('[data-part="viewport"]');
+  const beforeScroll = await viewport.evaluate((element) => element.scrollTop);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(thumbBounds.x + thumbBounds.width / 2, thumbBounds.y + 42, { steps: 6 });
+    await expect(rail).toBeVisible();
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(beforeScroll);
+  } finally {
+    await page.mouse.up();
+  }
+
+  await preview.getByRole("button", { name: "Resize conversation" }).click();
+  await expect(rail).toBeVisible();
+  await expect(outlineButton).toBeHidden();
 });
 
 test("select each original turn and report its message IDs when repeated prompts share a row", async ({ page }) => {
@@ -83,4 +153,39 @@ test("select each original turn and report its message IDs when repeated prompts
   for (const id of ["poll-0", "poll-1", "error-0", "error-1"]) {
     await expect(visible).toContainText(id);
   }
+});
+
+test.describe("touch navigation", () => {
+  test.use({ hasTouch: true });
+
+  test("opens and selects a turn in the narrow outline", async ({ page }) => {
+    const preview = await openCanvasPreview(
+      page,
+      "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Width",
+      "Conversation outline",
+    );
+    await preview.getByRole("button", { name: "Resize conversation" }).tap();
+    await preview.getByRole("button", { name: "Show repeated prompts" }).tap();
+    const outlineButton = preview.getByRole("button", { name: "Show conversation outline" });
+    const rail = preview.getByRole("navigation", { name: "Conversation outline" });
+    await expect(rail).toBeHidden();
+    await outlineButton.tap();
+    await expect(rail).toBeVisible();
+    const retry = rail.getByRole("button", { name: "Check for available work.", exact: true }).last();
+    await expect(retry.getByText("Check for available work.", { exact: true })).toBeVisible();
+    await retry.tap();
+    await expect(retry).toHaveAttribute("aria-current", "location");
+    await outlineButton.tap();
+    await expect(rail).toBeHidden();
+  });
+});
+
+test("the docked workspace and input have square corners", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Width",
+    "Narrow pane",
+  );
+  await expect(preview.locator(".ps-chat-composer__workspace")).toHaveCSS("border-radius", "0px");
+  await expect(preview.locator(".ps-chat-composer__input")).toHaveCSS("border-radius", "0px");
 });

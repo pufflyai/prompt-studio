@@ -1,0 +1,66 @@
+import { expect, test } from "bun:test";
+import { ChakraProvider } from "@chakra-ui/react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { psTheme } from "@/theme";
+import { ListRow } from "../list-row/list-row";
+import { TreeListRow } from "./tree-list-row";
+import { TreeListSelectionProvider } from "./tree-list-selection-context";
+
+test("session navigation updates the old and new selection and keeps other row actions current", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const nodes = ["first", "second", "third"].map((id) => ({
+    id,
+    label: id,
+    isNavigable: true,
+    canDrag: true,
+    canDrop: true,
+  }));
+  const events: string[] = [];
+  const render = (activeNodeId: string) => {
+    const onMoveNode = () => {
+      events.push(activeNodeId);
+    };
+    return (
+      <ChakraProvider value={psTheme}>
+        <TreeListSelectionProvider tree={{ sections: [{ id: "sessions", nodes }], activeNodeId, onMoveNode }}>
+          {nodes.map((node) => (
+            <TreeListRow
+              key={node.id}
+              row={{ kind: "node", level: 0, key: node.id, node, sectionId: "sessions" }}
+              expandedNodeIds={[]}
+              activeNodeId={activeNodeId}
+              focusRowId={activeNodeId}
+              rowVariant="tree"
+              nodeGap="0"
+              onRowFocus={() => {}}
+              onMoveNode={onMoveNode}
+              onNavigate={({ nodeId }) => events.push(`${activeNodeId}/${nodeId}`)}
+            />
+          ))}
+        </TreeListSelectionProvider>
+      </ChakraProvider>
+    );
+  };
+  let renderer: ReactTestRenderer | undefined;
+  const rows = () => renderer!.root.findAllByType(ListRow).map((row) => row.props);
+  try {
+    await act(async () => {
+      renderer = create(render("first"));
+    });
+    const before = rows();
+    expect(before.map((row) => row.isSelected)).toEqual([true, false, false]);
+    await act(async () => renderer!.update(render("second")));
+    const after = rows();
+    expect(after.map((row) => row.isSelected)).toEqual([false, true, false]);
+    expect(after.map((row) => row.tabIndex)).toEqual([-1, 0, -1]);
+    expect(after[2] === before[2]).toBe(true);
+    after[2].onActivate();
+    after[2].onKeyDown({ altKey: true, key: "ArrowUp", preventDefault() {}, stopPropagation() {} });
+    expect(events).toEqual(["second/third", "second"]);
+  } finally {
+    await act(async () => renderer?.unmount());
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
