@@ -1,7 +1,6 @@
 ---
 "pstdio": patch
 "harness-codex": patch
-"harness-open-code": patch
 "artifacts": patch
 ---
 
