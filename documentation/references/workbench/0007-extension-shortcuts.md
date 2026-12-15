@@ -29,7 +29,7 @@ The host derives setup actions from public metadata:
 - C S lists new session drafts with the exact harness provider. Select its numbered choice directly; no arrow navigation is required. Creating a draft does not start an agent.
 - G E opens Extensions; Mod+, opens agent defaults; G S offers Skills and Sessions through the numbered destination chooser; S I opens appearance and icon settings.
 - Alt+Shift+T is the single color-theme action, regardless of the number of theme providers.
-- Alt+Shift+R reopens the most recently closed tab in the current project.
+- Alt+Shift+R reopens the most recently closed tab in the current project. Alt+Shift+P lets you choose a panel and its position.
 
 A direct extension chord must not type text. A printable key or Space, alone or with only Shift, types text; this includes physical-key chords such as `Shift+[Slash]` and sequences whose first step types text, such as `G H`. Extension checks report such chords as `invalid_keybinding` and drop them; bind single keys in a shortcut-mode layer instead. Keys such as F2, Escape or Shift+Enter remain valid direct chords. Named keys accept any case and common aliases, such as `esc` or `Up`.
 
@@ -41,7 +41,7 @@ With a session in Secondary and a ticket in Main, A shows both applicable action
 
 Target rows freeze their identities while the chooser is open. If a chosen presentation disappears, execution stops instead of redirecting to a different ticket. Cancel and Back do not apply a partial change.
 
-Ctrl+Tab and Ctrl+Shift+Tab circulate through globally numbered tabs. Plain 1–9 selects a tab from any keyboard-mode prefix. The default Alt+Shift+1–9 chords select tabs and keep keyboard mode active, including from a managed webview; personal assignments can change these chords. Placeholder cards show their panel's tab number. V T selects from larger tab counts. Enter or Escape exits into the selected presentation. Completed creation, navigation, and other actions exit keyboard mode automatically. Alt+Shift+Up returns from nested navigation to the project.
+Ctrl+Tab and Ctrl+Shift+Tab circulate through globally numbered tabs. Plain 1–9 selects a tab from any keyboard-mode prefix. The default Alt+Shift+1–9 chords select tabs and keep keyboard mode active, including from a managed webview; personal assignments can change these chords. Placeholder cards show their panel's tab number. Alt+Shift+0 opens the picker for larger tab counts. Enter or Escape exits into the selected presentation. Completed creation, navigation, and other actions exit keyboard mode automatically. Alt+Shift+Up returns from nested navigation to the project.
 
 ## Embedded editors and previews
 

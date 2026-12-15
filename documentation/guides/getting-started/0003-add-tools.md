@@ -12,13 +12,11 @@ Prompt Studio publishes these tools as extensions. They use the public extension
 | [Notes](../../../extensions/pstdio-notes/README.md) | Markdown notes saved in the project folder | `pstdio-notes` |
 | [Artifacts](../../../extensions/pstdio-artifacts/README.md) | Interactive HTML pages with saved revisions | `pstdio-artifacts` |
 
-New projects start with Home, Onboarding, base themes, and Prompt Studio Skills. Onboarding offers agent harnesses and optional tools. Choosing Coding also installs Workspaces. Cloud and performance monitoring can be installed later through Extensions.
+New projects start with Home, Sessions, Onboarding, and Prompt Studio Skills. Onboarding offers agent harnesses and optional tools. Choosing Coding also installs Workspaces. Cloud and performance monitoring can be installed later through Extensions.
 
 ## Install from the dashboard
 
-In 0.43.x, open **Settings → Extensions**. The footer entry and direct shortcut below apply to builds with the dedicated Extensions page.
-
-1. Choose **Browse extensions** on the project's Start page. You can also choose **Extensions** in the nav panel footer or press Alt+Shift+O (Option+Shift+O on macOS).
+1. Choose **Extensions** in the nav panel footer or press Alt+Shift+O (Option+Shift+O on macOS).
 2. Find the extension under **Available**.
 3. Choose **Install**.
 
@@ -30,7 +28,7 @@ Use the search field to find a tool by name. **Available** lists extensions you 
 
 ## Install from the terminal
 
-`pst extensions add` needs a linked project: a folder you opened as a project, which has a `.pstdio/config.json` file. Run the command in that folder or one of its subfolders. If you have no project yet, run `pst projects create` in the folder first. See [Open a project](0002-open-a-project.md). Outside a linked project, the command stops before it installs anything. In 0.43.x the error is "Run `pst extensions add` inside a linked project." From the release after 0.43.x, it starts with `No linked project found from <folder>`, followed by the command to run instead.
+`pst extensions add` needs a linked project: a folder you opened as a project, which has a `.pstdio/config.json` file. Run the command in that folder or one of its subfolders. If you have no project yet, run `pst projects create` in the folder first. See [Open a project](0002-open-a-project.md). Outside a linked project, the command stops before it installs anything.
 
 Run it with the install name:
 
@@ -39,7 +37,7 @@ cd ~/my-tools
 pst extensions add pstdio-planner
 ```
 
-The command installs the release that matches your Prompt Studio version and turns the extension on for the project. Prompt Studio uses the `git` command to download first-party extensions from GitHub. Your project folder does not need to be a Git repository.
+The command installs the release that matches your Prompt Studio version and turns the extension on for the project. Your project folder does not need to be a Git repository.
 
 To install an extension from a folder on your computer, pass a path that starts with `./`, `../`, or `~/`, or an absolute path. The extension folder can be outside the project folder; run the command from the project folder:
 
@@ -48,7 +46,7 @@ cd ~/my-tools
 pst extensions add ~/extensions/my-extension
 ```
 
-A source counts as a folder path when it is `.`, `..`, or starts with `./`, `../`, `~/`, or `/` (or a drive letter on Windows). Anything else is an install name from the catalog. From the release after 0.43.x, `pst extensions add .` installs the folder you are in, as long as that folder is inside a linked project. Outside one, the command prints the absolute-path command to run from your project folder. In 0.43.x, a bare `.` is read as an install name and fails with "Project not found: .", so pass the folder's absolute path instead.
+A source counts as a folder path when it is `.`, `..`, or starts with `./`, `../`, `~/`, or `/` (or a drive letter on Windows). Anything else is an install name from the catalog. Use `pst extensions add .` to install the current folder inside a linked project.
 
 The CLI sends the folder to the Prompt Studio runtime it is connected to. The runtime installs the extension in the scope its manifest declares and turns it on for the project. In the dashboard, dropping the same folder uses the same installation path. When files already exist, the dashboard asks before replacing them; the CLI requires `--force`.
 
