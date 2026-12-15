@@ -136,8 +136,8 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
   let installSingleCatalog: ReturnType<typeof createSingleCatalogInstaller>;
   const extensionInstallations = createExtensionInstallations({
     path: join(input.storageRoot, "extension-installations.json"),
-    installCatalog: async (name, signal, projectId) => {
-      await installCatalog(name, signal, projectId);
+    installCatalog: async (...args) => {
+      await installCatalog(...args);
     },
   });
   let refreshInstalledExtensionProcesses: (

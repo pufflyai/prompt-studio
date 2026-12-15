@@ -108,6 +108,31 @@ test("GitHub installs the reviewed revision after the branch moves and preserves
       422,
     );
     expect(failure.error).toContain("invalidContribution");
+    const pkg = join(fixture.repo, path, "package.json");
+    await Bun.write(
+      pkg,
+      JSON.stringify({ ...(await Bun.file(pkg).json()), dependencies: { missing: "file:./missing" } }),
+    );
+    const broken = fixture.commit("export default {};");
+    const replacement = await post(`${base}/install-target`, {
+      id,
+      scope: "user",
+      installName: id,
+      github: { ...github, commit: broken },
+    });
+    const invalid = await post(
+      `${base}/install`,
+      {
+        source: { ...source, commit: broken },
+        force: true,
+        expectedTarget: replacement.existing.expectedTarget,
+      },
+      422,
+    );
+    expect(invalid).toMatchObject({
+      code: "extension_invalid",
+      error: expect.stringContaining("Dependency install failed"),
+    });
     await run();
     await handle.close();
     handle = undefined;

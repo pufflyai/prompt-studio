@@ -82,10 +82,14 @@ test("discovers root and nested packages without imports and extracts only the a
         encoding: "utf8",
       }).trim();
     const blob = git("rev-parse", "HEAD:entry.ts");
+    const linked = tree(`${git("ls-tree", "HEAD")}\n120000 blob ${blob}\tlink\n`);
+    for (const folder of [undefined, "."])
+      expect((await inspectTree(repo, linked, folder, signal))[0]?.incompatibleReason).toContain("link");
     const large = tree(Array.from({ length: 50001 }, (_, i) => `100644 blob ${blob}\tfile${i}\n`).join(""));
     const rootTree = tree(`${git("ls-tree", "HEAD")}\n040000 tree ${large}\tgenerated\n`);
     await expect(inspectTree(repo, rootTree, undefined, signal)).rejects.toMatchObject({ status: 413 });
-    expect((await inspectTree(repo, rootTree, ".", signal))[0]?.id).toBe("acme.root");
+    await expect(inspectTree(repo, rootTree, ".", signal)).rejects.toMatchObject({ status: 413 });
+    expect((await inspectTree(repo, rootTree, "tools/notes", signal))[0]?.id).toBe("acme.notes");
     git("rm", "-r", "tools");
     git("commit", "-m", "move branch");
     const dest = join(root, "output");

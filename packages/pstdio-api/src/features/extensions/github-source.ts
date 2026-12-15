@@ -15,16 +15,9 @@ interface Entry {
   oid: string;
 }
 const ignored = new Set(["node_modules", ".git", ".cache", ".turbo", ".next", ".nx"]);
-const list = async (repo: string, commit: string, path: string | undefined, signal: AbortSignal, exact?: string) => {
+const list = async (repo: string, commit: string, path: string | undefined, signal: AbortSignal) => {
   const prefix = path && path !== "." ? `${path}/` : "";
-  const target = exact ?? prefix;
-  const raw = await gitBytes(repo, signal, [
-    "ls-tree",
-    exact ? "-z" : "-rz",
-    commit,
-    "--",
-    ...(target ? [target] : []),
-  ]);
+  const raw = await gitBytes(repo, signal, ["ls-tree", "-rz", commit, "--", ...(prefix ? [prefix] : [])]);
   const entries: Entry[] = [];
   let tree: string;
   try {
@@ -44,6 +37,12 @@ const list = async (repo: string, commit: string, path: string | undefined, sign
   return entries;
 };
 const regular = (e: Entry) => e.mode === "100644" || e.mode === "100755";
+
+const unsupportedTree =
+  "The package contains a link, submodule or unsupported file path. Choose a self-contained folder.";
+const supported = (e: Entry) =>
+  regular(e) &&
+  !e.path.split("/").some((part) => !part || /[. ]$/.test(part) || /[\\:]/.test(part) || /^\.git$/i.test(part));
 
 const blobs = async (repo: string, entries: Entry[], signal: AbortSignal, limit: number) => {
   if (!entries.length) return [];
@@ -87,8 +86,9 @@ const dependencyIssue = (json: string) => {
   }
 };
 export const inspectTree = async (repo: string, commit: string, path: string | undefined, signal: AbortSignal) => {
-  const file = path ? posix.join(path, "package.json") : undefined;
-  const entries = (await list(repo, commit, path, signal, file)).filter(regular);
+  const all = await list(repo, commit, path, signal);
+  const unsupported = all.filter((e) => !supported(e));
+  const entries = all.filter(regular);
   const names = new Set(entries.map((e) => e.path));
   const manifests = entries.filter(
     (e) => posix.basename(e.path) === "package.json" && (!path || posix.dirname(e.path) === path),
@@ -99,13 +99,9 @@ export const inspectTree = async (repo: string, commit: string, path: string | u
   for (const [index, entry] of manifests.entries()) {
     const folder = posix.dirname(entry.path);
     if (!inspectGitHubSchema.shape.path.safeParse(folder).success) continue;
-    let main = "";
     const { manifest, diagnostics } = readPackageManifestMetadata(folder, {
       json: contents[index].toString(),
-      hasFile: (relative) => {
-        main = posix.join(folder, relative);
-        return path ? main.length <= 4096 && !main.includes("\0") : names.has(main);
-      },
+      hasFile: (relative) => names.has(posix.join(folder, relative)),
     });
     if (!manifest) {
       if (path)
@@ -114,8 +110,7 @@ export const inspectTree = async (repo: string, commit: string, path: string | u
         );
       continue;
     }
-    if (path && !(await list(repo, commit, path, signal, main)).some((entry) => entry.path === main && regular(entry)))
-      throw new SourceError("The extension entry is missing or is not a regular file.");
+    const unsafe = unsupported.some((e) => folder === "." || e.path.startsWith(`${folder}/`));
     const { id, displayName, name, version, enginesPstdio, extensionPack } = manifest;
     candidates.push({
       path: folder,
@@ -125,8 +120,9 @@ export const inspectTree = async (repo: string, commit: string, path: string | u
       enginesPstdio,
       extensionPack,
       scope: manifest.pstdio?.scope ?? "user",
-      incompatibleReason:
-        getExtensionApiVersionError(name, enginesPstdio) ?? dependencyIssue(contents[index].toString()),
+      incompatibleReason: unsafe
+        ? unsupportedTree
+        : (getExtensionApiVersionError(name, enginesPstdio) ?? dependencyIssue(contents[index].toString())),
     });
   }
   if (path && !candidates.length) throw new SourceError("No extension package.json in that folder. Check the path.");
@@ -150,14 +146,7 @@ export const materializeTree = async (
   const entries = await list(repo, commit, path, signal);
   const files = entries.map((e) => {
     const name = path === "." ? e.path : e.path.slice(path.length + 1);
-    if (
-      !regular(e) ||
-      !name ||
-      name.split("/").some((part) => !part || /[. ]$/.test(part) || /[\\:]/.test(part) || /^\.git$/i.test(part))
-    )
-      throw new SourceError(
-        "The package contains a link, submodule or unsupported file path. Choose a self-contained folder.",
-      );
+    if (!supported(e)) throw new SourceError(unsupportedTree);
     return join(dest, name);
   });
   const contents = await blobs(repo, entries, signal, 64 * 1024 * 1024);

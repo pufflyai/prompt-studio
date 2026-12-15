@@ -267,7 +267,7 @@ export const prepareReviewedInstall = async (
   if (!deps.extensionUpgradeService)
     throw new ExtensionUpgradeUnavailableError("Extension installation is unavailable.");
   const reviewed =
-    ("source" in input && input.source.kind === "github") ||
+    ("source" in input && (input.source.kind === "github" || input.source.kind === "catalog")) ||
     input.expectedTarget ||
     input.expectedId ||
     input.expectedSource;

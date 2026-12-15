@@ -4,6 +4,8 @@ import { basename, isAbsolute, join, resolve } from "node:path";
 import { extensionIdentityRenames, matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
 import { readPackageManifestMetadata } from "pstdio-extensions";
 import { starterExtensionIds, workspaceStarters } from "pstdio-extensions/distribution";
+import { isPackagedRuntime } from "pstdio-paths";
+import { DEFAULT_REGISTRY_REF } from "../../app-config";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import type { DefaultExtensionEntry, DefaultExtensionsConfig } from "./default-extensions-config";
 import {
@@ -51,14 +53,18 @@ export const sourceModeDefaultEntry = async (
   entry: DefaultExtensionEntry,
   force: boolean,
   releaseRef?: string,
+  env: Record<string, string | undefined> = process.env,
 ): Promise<DefaultExtensionEntry> => {
   if (typeof entry !== "string") return entry;
   const starter = starterExtensionIds.includes(entry);
   const installName = starter ? entry.split(".")[1]! : entry;
   const remote = starter ? { source: entry, installName } : entry;
-  if (releaseRef?.startsWith("psx:")) return remote;
-  // Development configs may still use the starter's historical checkout name.
-  // Limit that compatibility to the local workspace, never PSX lookups.
+  const useWorkspace =
+    releaseRef === DEFAULT_REGISTRY_REF &&
+    env.PSTDIO_DISABLE_EMBED_MANIFEST === "1" &&
+    !env.PSTDIO_EXTENSION_RELEASE_REF;
+  if (isPackagedRuntime() || (releaseRef?.startsWith("psx:") && !useWorkspace)) return remote;
+  // Historical checkout names are valid only in the local workspace.
   const id = starterIdentity(entry);
   const root = resolve(import.meta.dirname, "../../../../../");
   if (!id || !existsSync(join(root, "extensions"))) return remote;

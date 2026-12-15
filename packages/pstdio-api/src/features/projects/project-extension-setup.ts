@@ -1,7 +1,7 @@
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { ExtensionSetupWarning } from "pstdio-api-contracts";
 import { matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
-import { isPackagedRuntime, resolvePstdioHome } from "pstdio-paths";
+import { resolvePstdioHome } from "pstdio-paths";
 import { apiLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { adoptWorkspacesTool } from "../extensions/adopt-workspaces-tool";
@@ -63,16 +63,15 @@ type InstalledSource = Awaited<
   ReturnType<ProjectsRouteDeps["extensionService"]["listProjectExtensionInstances"]>
 >[number]["installedSource"];
 
-const matchesWorkspaceStarter = async (source: InstalledSource) => {
+const matchesWorkspaceStarter = async (source: InstalledSource, registry?: string) => {
   if (
-    isPackagedRuntime() ||
     process.env.PSTDIO_DISABLE_EMBED_MANIFEST !== "1" ||
     source.source_kind !== "local_path" ||
     source.source_ref ||
     !source.source_hash
   )
     return false;
-  const path = sourceFor(await sourceModeDefaultEntry(source.extension_id, false));
+  const path = sourceFor(await sourceModeDefaultEntry(source.extension_id, false, registry && `psx:${registry}`));
   return (
     isAbsolute(path) &&
     source.source_hash === (await hashExtensionSourceAsync(path)) &&
@@ -94,7 +93,7 @@ const canAdoptDefault = async (
   const starter = starterIdentity(selected.source);
   if (!starter) return true;
   if (source.extension_id !== starter) return false;
-  if (!registry && (await matchesWorkspaceStarter(source))) return true;
+  if (await matchesWorkspaceStarter(source, registry)) return true;
   return matchesInstalledRelease(source, starter, registry, true);
 };
 

@@ -44,8 +44,7 @@ export const createSingleCatalogInstaller =
     let selected = attached.find(({ instance }) => instance.enabled);
     if (!selected && attached.length > 1)
       throw new Error(`Choose a provider for ${extensionId} in Extensions before continuing.`);
-    // A project selection can use its existing provider. A pack member was
-    // selected indirectly and must never activate a disabled private copy.
+    // Indirect selections from Onboarding and packs must not activate disabled private copies.
     if (!selected && attached[0] && !directSelection)
       await assertPublishedMember(attached[0].installedSource, extensionId, input.extensionUpgradeService.registry);
     selected ??= attached[0];
@@ -88,8 +87,8 @@ export const createSingleCatalogInstaller =
 
 export const createCatalogInstaller = (input: Parameters<typeof createSingleCatalogInstaller>[0]) => {
   const install = createSingleCatalogInstaller(input);
-  return (name: string, signal: AbortSignal, projectId: string) =>
-    installExtensionPack(name, (member) => install(member, signal, projectId, member === name));
+  return (name: string, signal: AbortSignal, projectId: string, directSelection = false) =>
+    installExtensionPack(name, (member) => install(member, signal, projectId, directSelection && member === name));
 };
 
 const isExtensionId = (id: string) => /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(id) && !isRetiredExtension(id);
@@ -112,6 +111,7 @@ export const enqueueCatalogExtensions = async (
       return name;
     }),
   );
-  for (const id of ids) jobs.enqueue({ installName: id, displayName: id, extensionId: id, projectId });
+  const direct = callerId !== "pstdio.onboarding";
+  for (const id of ids) jobs.enqueue({ installName: id, displayName: id, extensionId: id, projectId, direct });
   await jobs.flush();
 };

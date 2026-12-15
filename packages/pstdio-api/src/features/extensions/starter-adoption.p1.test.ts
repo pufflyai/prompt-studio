@@ -62,7 +62,7 @@ test("new projects preserve a historical Git starter without adopting it or over
     );
   }));
 
-test("a missing Workspaces folder does not suppress recovery for legacy Git worktrees", () =>
+test.each(["missing", "private"])("a %s Workspaces copy does not suppress recovery for legacy Git worktrees", (kind) =>
   withPacks(async ({ handle, root, createProject, publish }) => {
     const { deps } = handle;
     const projectId = await createProject(false);
@@ -74,13 +74,15 @@ test("a missing Workspaces folder does not suppress recovery for legacy Git work
       provider_state: "provider_missing",
     });
     const sourcePath = join(root, "home/extensions/workspaces");
+    const privatePath = join(root, "home/extensions/private-copy");
+    if (kind === "private") writeExtension(privatePath, "workspaces", "user");
     await deps.extensionService.registerInstalledSource({
-      installName: "workspaces",
+      installName: kind === "private" ? "private-copy" : "workspaces",
       name: "workspaces",
       extensionId: "pstdio.workspaces",
       displayName: "Workspaces",
-      sourceKind: "registry",
-      sourcePath,
+      sourceKind: kind === "private" ? "git" : "registry",
+      sourcePath: kind === "private" ? privatePath : sourcePath,
       manifest: {},
       version: "0.1.0",
     });
@@ -91,6 +93,7 @@ test("a missing Workspaces folder does not suppress recovery for legacy Git work
     const background: Promise<void>[] = [];
     await runStartupTasks(deps, undefined, { onBackgroundTask: (task) => background.push(task) });
     await Promise.all(background);
+    if (kind === "private") expect(await Bun.file(join(privatePath, "package.json")).exists()).toBe(true);
     expect(await Bun.file(join(sourcePath, "package.json")).json()).toMatchObject({
       name: "workspaces",
       version: "1.0.0",

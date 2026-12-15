@@ -102,7 +102,9 @@ const findWorkspaceRecoveryEntry = async (
 ) => {
   const workspaceSource = await deps.extensionService.getInstalledSource("pstdio.workspaces");
   if (
-    workspaceSource &&
+    // Alias lookup can return another project’s private copy. Only the default
+    // installation can satisfy shared recovery or reserve its destination.
+    workspaceSource?.install_name === "workspaces" &&
     workspaceSource.extension_id === "pstdio.workspaces" &&
     existsSync(join(workspaceSource.source_path, "package.json")) &&
     (workspaceSource.source_kind !== "registry" ||

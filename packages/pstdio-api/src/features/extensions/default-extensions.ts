@@ -194,7 +194,7 @@ const prepareDefaultExtensions = (deps: InstallDefaultExtensionsDeps, mode: Defa
           ? config.defaultExtensions
           : await Promise.all(
               config.defaultExtensions.map((entry) =>
-                sourceModeDefaultEntry(entry, deps.forceSourceDefaults ?? true, deps.releaseRef),
+                sourceModeDefaultEntry(entry, deps.forceSourceDefaults ?? true, deps.releaseRef, env),
               ),
             );
         const extensionsRoot = join(resolvePstdioHome({ env }), "extensions");
