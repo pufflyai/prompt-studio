@@ -487,7 +487,13 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   await expect(runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).rejects.toThrow(
     "A session was accepted",
   );
+  const refreshes: string[] = [];
+  f.ctx.events.emit = async () => {
+    refreshes.push((await readRun(f.ctx.storage, wakeId)).status);
+    return { delivered: 1 };
+  };
   expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "succeeded", requestId: "r1" });
+  expect(refreshes).toEqual(["submitted"]);
   expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ status: "submitted", requestId: "r1" });
   expect(f.inputs).toHaveLength(1);
 });
@@ -1158,6 +1164,24 @@ test("Activity preserves a wake's completed status after its session is deleted"
     { id: wakeId, status: "completed", needsResolution: false, canReply: false },
   ]);
 });
+
+for (const missing of [true, false]) {
+  test(`Activity retains the confirmed terminal wake status when its receipt is ${missing ? "missing" : "unavailable"}`, async () => {
+    const f = await fixture();
+    const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+    await dispatch(f.ctx, wakeId);
+    const run = await readRun(f.ctx.storage, wakeId);
+    f.receipts.get(run.admissionKey!)!.status = "completed";
+    await refreshRun(f.ctx, wakeId);
+    f.ctx.sessions.submissions.get = async () => {
+      if (!missing) throw new Error("Receipt lookup unavailable");
+      return null;
+    };
+    expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
+      { id: wakeId, status: "completed", needsResolution: false },
+    ]);
+  });
+}
 
 test("Activity shows a scheduled reply and its accepted request survives loss of the host job", async () => {
   const f = await fixture();

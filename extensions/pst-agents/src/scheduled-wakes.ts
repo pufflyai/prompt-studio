@@ -110,7 +110,15 @@ async function enqueueWake(ctx: CommandContext, wakeId: string, at: string, atte
 async function refreshWakeRun(ctx: CommandContext, run: AgentRun | undefined) {
   if (!run?.admissionKey || run.status === "refused" || run.status === "abandoned" || isTerminalRequest(run))
     return run;
-  return refreshRun(ctx, run.id);
+  const updated = await refreshRun(ctx, run.id);
+  if (
+    updated.status !== run.status ||
+    updated.requestId !== run.requestId ||
+    updated.requestStatus !== run.requestStatus
+  ) {
+    await changed(ctx, run.agentId).catch(() => undefined);
+  }
+  return updated;
 }
 
 async function savedWakeOutcome(ctx: CommandContext, wakeId: string) {
