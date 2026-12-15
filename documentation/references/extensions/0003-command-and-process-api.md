@@ -193,8 +193,7 @@ await ctx.diagnostics.capture({
 
 A child started with `ctx.process` gets a small set of runtime variables, such as `PATH` and
 `HOME`, plus the `env` you pass. It never gets the rest of the host environment. To pass a value
-the user keeps in the environment that starts Prompt Studio, such as a provider key, request it by
-name:
+such as a provider key, request it by name.
 
 1. List the name in `package.json` under `pstdio.processEnvironment`. See
    [Manifest and installation](0002-manifest-and-installation.md#host-environment-names).
@@ -205,18 +204,23 @@ name:
    ```
 
 `run`, `runOrThrow`, `spawnDetached` and `spawn` accept `envFromHost`. Before starting the child, the host
-checks each name against the declaration and against the user's grant for this project and this
-exact extension source. The call then fails, and no child starts, when:
+checks each name against the declaration and against the user's [grant for this project and source](0002-manifest-and-installation.md#host-environment-names). The call then fails, and no child starts, when:
 
 - a name is not in `pstdio.processEnvironment` (`process_environment_not_requested`);
-- the user has not allowed the name for this project, or the extension source changed since they
-  did (`process_environment_not_granted`);
-- the host environment does not have the variable (`process_environment_unavailable`);
+- the user has not allowed the name for this project, or the update needs fresh permission (`process_environment_not_granted`);
+- the host cannot supply the variable (`process_environment_unavailable`);
 - `env` also sets the name. `env` cannot replace a value requested with `envFromHost`.
+
+A value saved in a project Settings credential field takes precedence over the launch
+environment. The host stores it in the operating system credential manager, scoped to this
+project and extension. Verified updates from the same registry in the same folder keep saved
+values when the requested names are unchanged. If that entry is missing or locked, the child cannot start. Unlock the
+credential manager or enter the value again in Settings. Revoking environment access in
+Extensions removes the saved entry.
 
 Processes the host starts for a harness or a workspace provider in a project, such as an
 availability check or a model list, get the names the user allowed for that extension and source in
-that project without asking. A name the host environment does not have is left out. Outside a
+that project without asking. A name with neither a saved entry nor a launch value is omitted. Outside a
 project, for example at startup, they get none.
 
 The value goes into the child's environment, and no `ctx` API returns it. The backend's own
@@ -1057,7 +1061,7 @@ For a continuation, set `target` to `{ kind: "existing", sessionId, expectedRun?
 
 For admission that depends on extension storage, pass `precondition: { recordId, revision }` or `preconditions: [{ recordId, revision }, ...]` (1–32 entries). When both are present every guard applies. Guards only address records owned by the invoking extension and project. The host checks all revisions under the storage owner lock inside the queue-admission transaction; a missing, deleted or changed record refuses new work. Guards are excluded from the request fingerprint, so an accepted receipt remains recoverable after those records change.
 
-To bind approved instructions to a new session, pass the frozen Markdown in `target.instructions`. The host checks both the owning project and the execution workspace before it stores any approved Markdown. It materializes an `AGENTS.md` for the exact local session in host-managed storage outside those trees. The harness must declare `SessionInstructionFile` and load that file through native discovery with the original working directory and permissions. The host sends `prompt` verbatim as the user task and reuses the saved instruction revision across continuations and recovery. A harness without this capability refuses admission before a session is created.
+For harnesses that discover `AGENTS.md` in the working directory, write the approved file in an extension-owned workspace and submit its `workspaceId`. Keep the task itself in `prompt`. The host accepts the prerelease `target.instructions` field only to recover an exact prior request. Upgrade retires host-generated files and fails unfinished work that depended on them. Check the receipt and session history before starting a replacement task with a new key.
 
 The host scopes keys to its authenticated owner, invoking extension and project. A supplied identity cannot change that scope. Input object keys are canonicalized before hashing. Changing the fingerprinted payload under an admitted key throws `idempotency_conflict`. Save and reuse the key and the same payload. Storage guards can change on a retry. Receipt reads recheck project/session access and cancellation. The session, queued request, receipt identity and initial workspace association are durable before execution starts. Caller cancellation after admission does not retract the saved work.
 
@@ -1109,12 +1113,12 @@ forgery, query changes or host restart cause `stale_history_cursor`; restart the
 bounded query. Every page rechecks session access and snapshot identity before
 returning text. Closing or cancelling an invocation stops its reads.
 
-## Optional restricted review capability
+## Deprecated restricted review declaration
 
-The SDK declares the optional `ctx.sessions.restricted` contract for extensions
-that offer owner-approved memory reviews. A host without a qualified provider
-omits this capability. Keep review unavailable in that case. Never fall back to
-an ordinary session for a restricted request. This declaration alone does not
-enable a provider or authorize access to any session.
+The SDK retains the deprecated `ctx.sessions.restricted` types for compatibility.
+Prompt Studio hosts do not implement this draft API. Use
+`ctx.sessions.submissions` to submit and recover an ordinary review session, and
+`ctx.sessions.history` to read bounded, request-correlated text. These sessions
+use the chosen harness's usual tool and workspace permissions.
 
 *Updated at: 2026-12-13*

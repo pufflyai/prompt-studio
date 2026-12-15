@@ -18,7 +18,8 @@ Open **Extensions** from the footer of the sidebar, press **Alt+Shift+O** (Optio
 - **Available** lists catalog extensions you can install. Choose **Install** to install one and turn it on for this project.
 - **Upgrade** appears on a row when a newer compatible release exists. **Upgrade all** upgrades every eligible row.
 - **Reload** appears when the source folder of a local extension changed. It checks the new version and uses it. If the check fails, the previous version keeps running.
-- Drop an extension folder onto the page to install it in the scope its manifest declares.
+- Drop an extension folder onto the box at the top of the page, or choose **Choose folder**, to install it in the scope its manifest declares. The folder is the one that holds the extension's `package.json`.
+- **Link folder**, offered after **Choose folder**, keeps following a folder someone else edits, such as one shared through OneDrive. Prompt Studio runs its own copy, and the folder's later changes appear as **Upgrade** on the row, which shows **Shared folder**. **Install** adds a copy that does not follow the folder.
 
 Choose an extension to open its page. For an available extension, the Contributions tab shows published preview data when the compatible release includes it. If the preview is unavailable, you can still read the catalog description and install the extension. The **Settings** tab holds its settings and connections, and **Contributions** lists what it adds, such as commands, views, and skills. **Delete extension** removes its files.
 
@@ -27,11 +28,12 @@ From the terminal, run these inside a linked project folder:
 ```sh
 pst extensions add planner
 pst extensions add ~/extensions/my-extension
+pst extensions add ~/OneDrive/Extensions/team-tool --link
 pst extensions update
 pst extensions check
 ```
 
-`add` installs from the catalog or from a folder path and turns the extension on for the project. `update` installs the newest compatible release of managed extensions. `check` validates a local source or the installed extensions. `pst extensions dev <path>` watches a local folder and reloads the extension when it changes.
+`add` installs from the catalog or from a folder path and turns the extension on for the project. With `--link`, it follows the folder as **Link folder** does. `update` installs the newest compatible release of managed extensions. `check` validates a local source or the installed extensions. `pst extensions dev <path>` watches a local folder and reloads the extension when it changes.
 
 ## Manage extensions from your tool
 
@@ -52,4 +54,4 @@ Each extension declares the extension API versions it supports in `engines.pstdi
 
 Open an installed extension’s details and click **Export extension**, above **Danger zone**, to download a ZIP containing its shareable files. Agents can use `pst extensions export <folder> --out-dir <folder>` for the same archive format. Export respects the manifest’s `files` list and ignore rules; dependencies, package archives, and the same ZIP from a previous export are excluded.
 
-*Updated at: 2026-12-11*
+*Updated at: 2026-12-14*

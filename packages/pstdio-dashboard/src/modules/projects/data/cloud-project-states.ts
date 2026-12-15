@@ -12,6 +12,7 @@ export interface ProjectCloudState {
   cloud: boolean;
   /** Its sync state on this device, once read. */
   sync?: ProjectSyncStatus;
+  error?: string;
   presence?: CloudProjectCatalogEntry["presence"];
   deleting?: boolean;
 }
@@ -35,11 +36,13 @@ export const useCloudProjectStates = (projectIds: string[], catalog?: CloudProje
     const index = cloudIds.indexOf(projectId);
     const presence = entries.get(projectId);
     const deleting = deletions.has(projectId);
+    const error = statuses[index]?.error;
     return {
       signedIn,
       membershipKnown: catalog?.membershipKnown ?? account.data?.cloudProjectsLoaded,
       cloud: Boolean(presence || deleting || index !== -1),
       sync: statuses[index]?.data,
+      error: error instanceof Error ? error.message : undefined,
       presence,
       deleting,
     } satisfies ProjectCloudState;

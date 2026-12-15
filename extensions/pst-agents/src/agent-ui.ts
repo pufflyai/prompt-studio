@@ -1,11 +1,6 @@
-import {
-  defineCommand,
-  type ExtensionContextBase,
-  params,
-  type SessionSubmissionReceipt,
-} from "@pstdio/sdk/extensions";
+import { defineCommand, params, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
-import { readAnswer, readSessionActions, readSessions, readTurnReceipt, taskText } from "./activity-details";
+import { readActivityAnswers, readSessionActions, readSessions, readTurnReceipt, taskText } from "./activity-details";
 import { showAgentState } from "./agent-state";
 import { listChannels } from "./channel-management";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
@@ -20,7 +15,6 @@ import {
   learningPolicyCommand,
   learningRejectCommand,
   learningShowCommand,
-  learningTargetsCommand,
   reflectCommand,
 } from "./learning-commands";
 import { openPolicy } from "./learning-settings";
@@ -30,13 +24,15 @@ import { readMemory } from "./memory";
 import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
-import { loadOccurrence, loadRoutine, readRoutinePrompt } from "./routine-store";
-import { taskFiles } from "./run-schema";
+import { loadRoutine, readRoutinePrompt } from "./routine-store";
+import { type AgentRun, taskFiles } from "./run-schema";
 import { loadRun, openRunSession, refreshRun, runKind, wakeAgent } from "./runs";
 import { stateSetEnabled } from "./state-commands";
 
 const agentId = params.text({ required: true, label: "Supervisor" });
 const cursor = params.text({ label: "Page cursor" });
+const savedAnswer = (run: AgentRun, sessionAvailable: boolean, receipt: SessionSubmissionReceipt | null) =>
+  run.triggerKind === "routine" && sessionAvailable && !receipt ? (run.routineReply ?? null) : null;
 const canReflectOnReceipt = (receipt: SessionSubmissionReceipt | null) =>
   receipt?.status === "completed" && receipt.exitCause === "completed";
 export const activitySubmit = defineCommand({
@@ -101,8 +97,10 @@ export const activityList = defineCommand({
           : matchAgent,
     });
     const readSession = readSessions(ctx);
+    const readAnswer = readActivityAnswers(ctx);
     const sessionActions = new Map<string, ReturnType<typeof readSessionActions>>();
-    const actionsFor = (id: string) => {
+    const actionsFor = (id: string, routine: boolean) => {
+      if (routine) return [];
       const existing = sessionActions.get(id);
       if (existing) return existing;
       const reading = readSessionActions(ctx, id);
@@ -120,17 +118,18 @@ export const activityList = defineCommand({
         const needsResolution = !sessionId && ["uncertain", "refused"].includes(run.status);
         const session = sessionId ? await readSession(sessionId) : null;
         const isLearning = run.triggerKind === "learning";
-        const task = await taskText(ctx, saved, Boolean(session));
+        const isRoutine = run.triggerKind === "routine";
+        const task = isRoutine ? "" : await taskText(ctx, saved, Boolean(session));
         const [answer, actions] =
           sessionId && receipt && !isLearning
-            ? await Promise.all([readAnswer(ctx, receipt), actionsFor(sessionId)])
-            : [null, []];
-        const routine = run.routineId ? await loadRoutine(ctx, run.routineId).catch(() => null) : null;
+            ? await Promise.all([readAnswer(receipt, isRoutine, run.routineReply), actionsFor(sessionId, isRoutine)])
+            : [savedAnswer(run, Boolean(session), receipt), []];
+
         return {
           id: run.id,
           threadId: run.threadId ?? run.id,
           createdAt: run.createdAt,
-          actor: { name: routine?.routine.name ?? (run.triggerKind === "routine" ? "Routine" : "You") },
+          actor: { name: isRoutine ? agent.name : "You" },
           markdown: task,
           attachments: run.attachments,
           status,
@@ -139,7 +138,7 @@ export const activityList = defineCommand({
           canReply: Boolean(state.enabled && session && !session.archived && run.deviceId === agent.deviceId),
           startsSession: Boolean(session && !run.threadId),
           isLearning,
-          isRoutine: run.triggerKind === "routine",
+          isRoutine,
           canReflect: learning && run.triggerKind !== "learning" && canReflectOnReceipt(receipt),
           canOpen: Boolean(session) || needsResolution,
           needsResolution,
@@ -205,18 +204,6 @@ export const settingsRead = defineCommand({
   },
 });
 
-async function routineInProgress(ctx: ExtensionContextBase, occurrenceId: string | null) {
-  if (!occurrenceId) return false;
-  const saved = await loadOccurrence(ctx, occurrenceId);
-  if (!saved) return false;
-  const { status, runId } = saved.occurrence;
-  if (status !== "submitted") return status === "checking" || status === "ready";
-  const task = runId && (await loadRun(ctx.storage, runId));
-  if (!task) return false;
-  const { status: state } = await readTurnReceipt(ctx, task.run);
-  return !["completed", "failed", "cancelled", "stopped", "refused", "abandoned"].includes(state);
-}
-
 export const routinesList = defineCommand({
   id: "ui.routines.list",
   title: "Read routine prompts",
@@ -242,7 +229,8 @@ export const routinesList = defineCommand({
           time: routine.time,
           timezone: routine.timezone,
           enabled: routine.enabled,
-          active: await routineInProgress(ctx, routine.activeOccurrenceId),
+          // The worker still owns a completed request until it settles delivery.
+          active: Boolean(routine.activeOccurrenceId),
           revision: routine.revision,
           promptPreview: prompt.slice(0, 200),
         };
@@ -315,7 +303,6 @@ export const uiCommandMap = {
   "ui.proposals.list": proposalsList,
   "learning.configure": configureLearningCommand,
   "learning.policy": learningPolicyCommand,
-  "learning.targets": learningTargetsCommand,
   "learning.open": openLearning,
   "learning.open-settings": openPolicy,
   "learning.show": learningShowCommand,

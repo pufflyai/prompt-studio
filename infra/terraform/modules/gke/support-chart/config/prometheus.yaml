@@ -14,6 +14,11 @@ scrape_configs:
       - source_labels: [__name__]
         regex: 'up|process_resident_memory_bytes|prometheus_tsdb_storage_blocks_bytes|loki_discarded_samples_total|prometheus_rule_evaluation_failures_total|prometheus_remote_storage_samples_failed_total'
         action: keep
+  {{- if .Values.monitoring.workers }}
+  - job_name: relay-workers
+    static_configs:
+      - targets: ["pstdio-cloud-monitor-workers:9465", "pstdio-cloud-monitor-workers:9466"]
+  {{- end }}
   - job_name: public-relay
     metrics_path: /probe
     params:
@@ -26,3 +31,35 @@ scrape_configs:
     relabel_configs:
       - target_label: __param_target
         replacement: "{{ required "monitoring.relayHealthUrl is required" .Values.monitoring.relayHealthUrl }}"
+  - job_name: kubernetes-node-readiness
+    static_configs:
+      - targets: ["pstdio-cloud-node-metrics:8080"]
+        labels:
+          environment: {{ .Values.monitoring.environment }}
+    metric_relabel_configs:
+      - source_labels: [__name__, condition, status]
+        regex: 'kube_node_status_condition;Ready;true|kube_node_labels;;'
+        action: keep
+      # Price only the node pools provisioned for this Cloud release.
+      - source_labels: [__name__, label_cloud_google_com_gke_nodepool]
+        regex: {{ printf "kube_node_labels;(%s|%s)" (.Values.systemPool.name | regexQuoteMeta) (.Values.workspacePoolName | regexQuoteMeta) | quote }}
+        target_label: __name__
+        replacement: pstdio_gke_node_labels
+      - source_labels: [__name__]
+        regex: kube_node_labels
+        action: drop
+  - job_name: account-manager-counts
+    static_configs:
+      - targets: ["pstdio-cloud-manager-metrics:9464"]
+        labels:
+          environment: {{ .Values.monitoring.environment }}
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'pstdio_manager_user_accounts'
+        action: keep
+  - job_name: psx-catalog-count
+    metrics_path: /api/catalog/metrics
+    static_configs:
+      - targets: ["{{ .Values.applicationRelease }}-psx:8080"]
+        labels:
+          environment: {{ .Values.monitoring.environment }}

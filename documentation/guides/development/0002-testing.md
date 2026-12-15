@@ -80,7 +80,7 @@ bun run test:review --base origin/main
 bun run test:review --base origin/main --test packages/e2e/src/ui/startup.p1.spec.ts
 ```
 
-Agents primarily execute this gate in a configured cloud workspace using the [cloud test skill](../../../extensions/cloud-workspaces/skills/run-cloud-tests/SKILL.md). The equipped runtime includes a dedicated Docker daemon and self-contained Git history with comparison refs. Commit the candidate, fetch its intended base on the host, then pass `--ref <commit>` to `pst pocketcoder.pocketcoder run` with the review command in `--command`. Add `--desktop-in-ci` when native desktop checks need GitHub Actions, and retain passing evidence for that candidate. Use local execution only for a concrete cloud availability or workload limitation, following [cloud execution guidance](../../guidance/0005-testing.md#cloud-execution).
+Agents primarily execute this gate in a configured cloud workspace using the [cloud test skill](../../../extensions/cloud-control/skills/run-cloud-tests/SKILL.md). The equipped runtime includes a dedicated Docker daemon and self-contained Git history with comparison refs. Commit the candidate, fetch its intended base on the host, then pass `--ref <commit>` to `pst pstdio.cloud-control run` with the review command in `--command`. Add `--desktop-in-ci` when native desktop checks need GitHub Actions, and retain passing evidence for that candidate. Use local execution only for a concrete cloud availability or workload limitation, following [cloud execution guidance](../../guidance/0005-testing.md#cloud-execution).
 
 Fetch the base first, following [PR completion](../../guidance/0004-ci.md#1-finishing-a-pull-request). The command rejects dirty source, unknown options, and unknown extra tests. It selects from the merge base through HEAD, including changes in earlier commits and deletions. The list operation does not install or build.
 
@@ -265,7 +265,7 @@ bun run build -- --scope pstdio-dashboard --include-dependencies
 bun run --cwd scripts build:host
 export PLAYWRIGHT_BROWSERS_PATH="$(mktemp -d)" PSTDIO_HOME="$(mktemp -d)" E2E_PACKAGED_BINARY_PATH="$PWD/dist/pstdio"
 dist/pstdio extensions install-browser
-cd packages/e2e && bun test src/packaged/packaged-page-params-smoke.p2.test.ts src/packaged/extension-browser-install.p1.test.ts
+cd packages/e2e && bun test src/packaged/extension-browser-install.p1.test.ts
 ```
 
 Copy `dist/pstdio` to a private path and point `E2E_PACKAGED_BINARY_PATH` at the copy when another task may rebuild the binary at the same time.

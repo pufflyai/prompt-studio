@@ -80,6 +80,27 @@
   },
   {
     "runner": "playwright",
+    "file": "packages/e2e/src/packaged/packaged-empty-panels.p2.spec.ts",
+    "name": "adding a tool keeps the other empty panel open",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-919",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49212419667/job/151401043656",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49204134873/job/151374895154",
+      "https://github.com/pufflyai/prompt-studio/pull/2988"
+    ],
+    "removalCriteria": "Repair the initial Bottom whole-panel drag observation in PS-919, then restore stable execution with first-attempt Darwin arm64 Chromium evidence. The unchanged spec, insertion/addition helpers, browser fixtures, menu fixture and covered workbench code passed both linked dry runs on Linux x64; immutable Darwin review of 1b72e30201a9a87f8dbd12afbc3b5cdc7ddf5a7e failed at the original 5000 ms panel-top visibility assertion after the Side drag completed. Preserve every panel addition, gesture, drop, cancellation, reload, navigation, retained-content assertion and original allowance. Run the complete case once in the native UI quarantine lane and require its report. Other assertions, differently failing cases, setup, cleanup, missing or incomplete execution and retries remain blocking.",
+    "failureMessageIncludes": [
+      "toBeVisible",
+      "locator('[data-workbench-edge-hit=\"panel-top\"]')",
+      "Expected: visible",
+      "Timeout: 5000ms",
+      "Error: element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright",
     "file": "packages/e2e/src/packaged/packaged-notes-page.p2.spec.ts",
     "name": "Notes creates dedicated pages and reclaims Side views into the current tabbed page",
     "platforms": ["linux"],
@@ -106,20 +127,6 @@
     ],
     "removalCriteria": "Repair the tree group gesture fixture so late layout updates cannot move the hit-tested hover before native pointerdown; retain actual pointer target validation, group persistence/rename/removal and panel-drag assertions. Restore the unchanged case to the stable lane after first-attempt native proof. Until then execute once in quarantine and reject missing, skipped, retried, incomplete or differently failing coverage.",
     "failureMessageIncludes": ["the gesture starts on the group header (target: null)"]
-  },
-  {
-    "runner": "bun",
-    "file": "packages/pstdio-api/src/services/account/project-local-removal.p1.test.ts",
-    "name": "provider failure leaves removal resumable and keeps the managed folder until retry succeeds",
-    "platforms": ["win32"],
-    "arch": "x64",
-    "owner": "PS-1270",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/44664852770",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/44714747741",
-      "https://github.com/pufflyai/prompt-studio/pull/2187"
-    ],
-    "removalCriteria": "Find why the retried remove-local returns 503 (LocalRemovalPending) only on Windows, likely a folder or lease still held open during cleanup, and fix it. Then restore this unchanged case to the stable lane with first-attempt native Windows evidence. Keep every assertion."
   },
   {
     "runner": "playwright-ui",
@@ -609,34 +616,6 @@
   {
     "runner": "bun",
     "file": "packages/pstdio-db/src/db/record-row-upgrade.p1.test.ts",
-    "name": "record consolidation keeps confirmed and query facets across normal and reopening",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1270",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
-    ],
-    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3715.84 ms; cloud review ef464f8b of the same product code failed after 5055.69 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
-    "failureMessageIncludes": ["test timed out"]
-  },
-  {
-    "runner": "bun",
-    "file": "packages/pstdio-db/src/db/record-row-upgrade.p1.test.ts",
-    "name": "record consolidation keeps confirmed and query facets across schema and reopening",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1270",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
-    ],
-    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 2747.68 ms; cloud review ef464f8b of the same product code failed after 5020.79 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
-    "failureMessageIncludes": ["test timed out"]
-  },
-  {
-    "runner": "bun",
-    "file": "packages/pstdio-db/src/db/record-row-upgrade.p1.test.ts",
     "name": "record consolidation keeps confirmed and query facets across restore and reopening",
     "platforms": ["linux"],
     "arch": "x64",
@@ -691,40 +670,9 @@
     "failureMessageIncludes": ["test timed out"]
   },
   {
-    "runner": "packaged-harness-upgrade",
-    "file": "packages/e2e/src/packaged/packaged-harness-smoke.ts",
-    "name": "Codex and Claude Code are available on the first launch after upgrade",
-    "platforms": ["darwin"],
-    "arch": "x64",
-    "owner": "PS-1371",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46613152711/job/142523904666",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142379211111",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46617565186"
-    ],
-    "removalCriteria": "Diagnose why the unchanged first availability probe for Claude Code exceeded its 3000 ms deadline on hosted Intel macOS after passing candidate 84de163ca912756a95ff4f8bec6532671f7029a5 against pstdio@0.49.0; the failing run used the newly published pstdio@0.50.0 baseline. The smoke, harness packages and CLI versions, detection and extension host code are unchanged in candidate ba720d4c4230a7e0da929abdcc1950af48fe9276. Restore the original assertion after a cause repair and first-attempt native Intel macOS proof, preserving the probe deadline, upgrade profile, model discovery, first reply and same-session follow-up. Every other availability signature, missing observation, setup failure, skipped case, retry or incomplete execution remains blocking. The original immutable candidate and pstdio@0.50.0 baseline also passed all four native targets in diagnostic 46617565186.",
-    "failureMessageIncludes": [
-      "pstdio.harness-claude-code.harness.claude-code: The availability check failed or took longer than 3 seconds. Run pst logs for details."
-    ]
-  },
-  {
     "runner": "bun",
     "file": "packages/pstdio-extensions/src/runtime/prepared-host-compatibility.p0.test.ts",
     "name": "a restarted host reuses prepared bundles but a replaced executable rejects their acceptance",
-    "platforms": ["darwin"],
-    "arch": "arm64",
-    "owner": "PS-1438",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142387250450",
-      "https://github.com/pufflyai/prompt-studio/pull/2693#issuecomment-7309277148"
-    ],
-    "removalCriteria": "Diagnose the unchanged five-second contract variance on Darwin arm64. Both cases passed dry-run candidate 84de163ca912756a95ff4f8bec6532671f7029a5 (3054.62 ms prepared host, 2316.62 ms in-flight versions), then exceeded 5000 ms in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401 without changes to these tests or covered runtime/bundler code. Restore stable execution after a cause repair and first-attempt native Darwin arm64 evidence, preserving every assertion, the original 5000 ms case allowance and main-thread scenario. The quarantine-only Worker supervisor keeps the original scenario in an ordinary Bun main-thread subprocess and drains it before teardown, with a separate finite 120000 ms functional cleanup allowance under 0004.3.4. Remove this isolation when restoring the case. Late assertions, child failures, missing or incomplete execution, retries, setup failures and unknown or cleanup errors remain blocking; quarantine never waives Extension preparation is stopping or an unexpected exit 143.",
-    "failureMessageIncludes": ["test timed out"]
-  },
-  {
-    "runner": "bun",
-    "file": "packages/pstdio-extensions/src/runtime/runtime-cache.p0.test.ts",
-    "name": "loading a newer version never removes a version that is still loading",
     "platforms": ["darwin"],
     "arch": "arm64",
     "owner": "PS-1438",

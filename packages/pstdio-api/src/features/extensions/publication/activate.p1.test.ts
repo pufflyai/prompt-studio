@@ -3,8 +3,10 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createPublishedToolActivation } from "../../../services/relay/published-tool-activation";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
+import { syncRepoExtensionsForProject } from "../repo-extensions";
 import { createTestExtensionSource } from "../test-utils/create-test-extension-source";
 import { activatePublishedSet } from "./activate";
 import { openPublishedCatalog, publishedOwner } from "./catalog";
@@ -201,6 +203,59 @@ test("a shared disable reaches a private override without executing an incompati
   expect((await installed(project.id)).installedSource.source_path).toBe(previous.installedSource.source_path);
 });
 
+test("catch-up reapplies an unchanged shared disable to a local override", async () => {
+  const project = await app.deps.projectService.create({ name: "Disabled override" });
+  const source = createTestExtensionSource({
+    root,
+    installName: "local-copy",
+    name: "unrelated",
+    displayName: "Local copy",
+  });
+  const { asset, publication } = await stage(project.id, source);
+  const catalog = await openPublishedCatalog(app.deps, project.id);
+  await catalog.select({ ...publication, enabled: false }, asset);
+  const activation = createPublishedToolActivation({
+    deps: app.deps,
+    projectId: project.id,
+    signal: new AbortController().signal,
+    requiredOwners: () => {},
+  });
+  activation.select("disabled");
+  await activation.done();
+  expect(activation.status()).toBeUndefined();
+  const local = await installed(project.id);
+  expect(local.instance.enabled).toBe(false);
+  const draft = join(local.installedSource.source_path, "draft.txt");
+  await writeFile(draft, "preserve");
+  await app.deps.extensionService.setProjectExtensionEnabled(local.instance.id, true);
+  expect((await installed(project.id)).instance.enabled).toBe(true);
+  activation.retry();
+  await activation.done();
+  expect(activation.status()).toBeUndefined();
+  expect((await installed(project.id)).instance.enabled).toBe(false);
+  expect(await readFile(draft, "utf8")).toBe("preserve");
+  const service = app.deps.extensionService;
+  const apply = service.activatePublishedExtensions;
+  let changed = false;
+  service.activatePublishedExtensions = async (plans) => {
+    const result = await apply(plans);
+    if (!changed) {
+      changed = true;
+      await service.setProjectExtensionEnabled(local.instance.id, true);
+      activation.retry();
+    }
+    return result;
+  };
+  try {
+    activation.select("disabled");
+    await activation.done();
+    expect(changed).toBe(true);
+    expect((await installed(project.id)).instance.enabled).toBe(false);
+  } finally {
+    service.activatePublishedExtensions = apply;
+  }
+});
+
 test("catch-up restores an evicted published cache and retains extension data", async () => {
   const project = await app.deps.projectService.create({ name: "Evicted cache" });
   const source = createTestExtensionSource({
@@ -209,8 +264,19 @@ test("catch-up restores an evicted published cache and retains extension data", 
     name: "unrelated",
     displayName: "Unrelated",
   });
-  const first = await stage(project.id, source);
-  await activatePublication(app.deps, project.id, first.publication, first.asset);
+  await stage(project.id, source);
+  const activation = createPublishedToolActivation({
+    deps: app.deps,
+    projectId: project.id,
+    signal: new AbortController().signal,
+    requiredOwners: () => {},
+  });
+  const catchUp = async () => {
+    activation.select("same publication");
+    await activation.done();
+    expect(activation.status()).toBeUndefined();
+  };
+  await catchUp();
   const previous = await installed(project.id);
   await app.deps.extensionStorageService.setKv({
     extension_instance_id: previous.instance.id,
@@ -220,7 +286,7 @@ test("catch-up restores an evicted published cache and retains extension data", 
     value_json: { keep: true },
   });
   await rm(previous.installedSource.source_path, { recursive: true, force: true });
-  await activatePublication(app.deps, project.id, first.publication, first.asset);
+  await catchUp();
   const repaired = await installed(project.id);
   expect(repaired.instance.id).not.toBe(previous.instance.id);
   expect(
@@ -299,4 +365,36 @@ test("a complete set rejects conflicting resource prefixes before switching any 
   const { activatePublishedSet } = await import("./activate");
   await expectRejection(activatePublishedSet(app.deps, project.id, entries)).toThrow("prefix");
   expect(await app.deps.extensionService.listProjectExtensionInstances(project.id)).toHaveLength(0);
+});
+
+test("delayed publication never turns a discovered disabled folder into a private override", async () => {
+  const { deps } = app;
+  const { id } = await deps.projectService.create({ name: "Delayed activation" });
+  const repoPath = join(root, "restored");
+  const source = createTestExtensionSource({
+    root,
+    installName: "published",
+    name: "unrelated",
+    displayName: "Published",
+  });
+  const copied = createTestExtensionSource({
+    root: join(repoPath, ".pstdio"),
+    installName: "copied",
+    name: "unrelated",
+    displayName: "Restored",
+  });
+  const { publication, asset } = await stage(id, source);
+  await syncRepoExtensionsForProject({
+    extensionService: deps.extensionService,
+    installedExtensionSourcesService: deps.installedExtensionSourcesService,
+    projectId: id,
+    repoPath,
+    enable: () => false,
+  });
+  expect((await installed(id)).instance.enabled).toBe(false);
+  expect(await activatePublication(deps, id, publication, asset)).toBe("active");
+  const active = await installed(id);
+  expect(active.instance.enabled).toBe(true);
+  expect(active.installedSource.loaded_revision).toBe(asset.sha256);
+  expect(existsSync(copied)).toBe(true);
 });

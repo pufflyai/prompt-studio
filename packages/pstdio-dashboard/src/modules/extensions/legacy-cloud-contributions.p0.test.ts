@@ -1,7 +1,12 @@
 import { expect, test } from "bun:test";
+import { getWriter } from "@/lib/sync/collections";
+import { selectDashboardProject } from "@/shared/app/project-context";
 import type { ResolvedWorkbenchExtensionMetadata } from "@/shared/extensions/extension-localization";
+import { receiveSettings } from "@/shared/settings/synced-settings";
+import { createWorkbench } from "@/workbench/public/index";
 import { replaceLegacyCloudContributions } from "./legacy-cloud-contributions";
-import { metadata } from "./module-test-fixtures";
+import { createExtensionsModule } from "./module";
+import { emptyAppearance, flushMicrotasks, metadata } from "./module-test-fixtures";
 
 test("the optional Cloud extension's Teams joins the core Cloud settings group", () => {
   const owner = "pstdio.cloud";
@@ -69,4 +74,78 @@ test("hosts without built-in Cloud keep the extension's complete Cloud controls"
     })),
   } satisfies ResolvedWorkbenchExtensionMetadata;
   expect(replaceLegacyCloudContributions(input, false)).toBe(input);
+});
+
+test("Teams follows confirmed settings while the Cloud extension stays loaded", async () => {
+  const workbench = createWorkbench();
+  const extensionId = "pstdio.cloud";
+  const id = "pstdio.cloud.settings-panel.team";
+  const managedId = "pstdio.cloud.settings-panel.managed-extensions";
+  const settings = {
+    notifications_enabled: false,
+    machine_tokens_enabled: false,
+    managed_extensions_enabled: false,
+    max_concurrent_sessions: null,
+  };
+  selectDashboardProject(workbench, { id: "flags", name: "Flags" });
+  const registration = workbench.registerModule(
+    createExtensionsModule({
+      loadAppearance: async () => emptyAppearance,
+      loadMetadata: async () => ({
+        ...metadata,
+        commands: [],
+        pages: [],
+        navigationItems: [],
+        extensions: [{ id: extensionId, name: "cloud", displayName: "Cloud", sourcePath: "" }],
+        views: [
+          {
+            ...metadata.views[0]!,
+            extensionId,
+            id: "pstdio.cloud.view.team-settings",
+            localId: "team-settings",
+            title: "Teams",
+          },
+          {
+            ...metadata.views[0]!,
+            extensionId,
+            id: "pstdio.cloud.view.managed-settings",
+            localId: "managed-settings",
+            title: "Managed extensions",
+          },
+        ],
+        settingsPanels: [
+          {
+            id,
+            extensionId,
+            slot: { id: "global.settingsPanels" },
+            view: { extensionId, kind: "view", id: "team-settings" },
+          },
+          {
+            id: managedId,
+            extensionId,
+            slot: { id: "global.settingsPanels" },
+            view: { extensionId, kind: "view", id: "managed-settings" },
+          },
+        ],
+      }),
+    }),
+  );
+  try {
+    await flushMicrotasks();
+    expect(workbench.settings.getPanel(id)).toBeUndefined();
+    receiveSettings({ ...settings, teams_enabled: true });
+    expect(workbench.settings.getPanel(id)?.title).toBe("Teams");
+    expect(workbench.settings.getPanel(managedId)).toBeUndefined();
+    receiveSettings({ ...settings, teams_enabled: true, managed_extensions_enabled: true });
+    expect(workbench.settings.getPanel(managedId)?.title).toBe("Managed extensions");
+    receiveSettings({ ...settings, teams_enabled: false, managed_extensions_enabled: true });
+    expect(workbench.settings.getPanel(managedId)).toBeUndefined();
+    expect(workbench.settings.getPanel(id)).toBeUndefined();
+    registration.dispose();
+    receiveSettings({ ...settings, teams_enabled: true });
+    expect(workbench.settings.getPanel(id)).toBeUndefined();
+  } finally {
+    getWriter("settings")!.remove("global");
+    await workbench.dispose();
+  }
 });

@@ -83,7 +83,11 @@ export {
   WORKBENCH_SETTINGS_PANEL_WIDGET_ID,
   WORKBENCH_SETTINGS_WIDGET_ID,
 } from "../shell/settings/settings-module";
-export { SettingsHeaderContent, useSettingsChanges } from "../shell/settings/settings-page-context";
+export {
+  type SettingsCredentialFieldsProps,
+  SettingsHeaderContent,
+  useSettingsChanges,
+} from "../shell/settings/settings-page-context";
 export { WorkbenchIcon } from "../shell/shared/icon";
 export { useWorkbenchStore } from "../shell/shared/use-workbench-store";
 export { WorkbenchAttachedSidePanel, WorkbenchFloatingSidePanel } from "../shell/side-panel/side-panel";

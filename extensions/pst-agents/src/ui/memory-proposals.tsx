@@ -1,5 +1,5 @@
-import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { LogoLoader, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import { Box, Button, HStack, IconButton, Spinner, Stack, Text } from "@chakra-ui/react";
+import { resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { useState } from "react";
 import { MemoryList } from "./memory-card";
 import { ErrorMessage, LoadingIndicator, type ScreenProps, type Translate, usePages, useRead } from "./shared";
@@ -68,7 +68,7 @@ export function ProposalReview({
             </Text>
           )}
           <HStack justify="end">
-            {busy && <LogoLoader boxSize="4" />}
+            {busy && <Spinner size="sm" />}
             <Button size="xs" variant="ghost" disabled={busy || editing} onClick={() => onDecide("reject")}>
               {t("proposals.reject", "Reject")}
             </Button>
@@ -110,11 +110,6 @@ function ReviewDetails({ client, id, memoryRevision, editing, refresh, t }: Prop
   };
   return (
     <Stack gap="sm">
-      {proposal.reviewHarness && (
-        <Text color="fg.muted" textStyle="label/S/regular">
-          {proposal.reviewHarness.label} · {proposal.reviewHarness.harness.model}
-        </Text>
-      )}
       <ProposalReview
         t={t}
         proposal={proposal}

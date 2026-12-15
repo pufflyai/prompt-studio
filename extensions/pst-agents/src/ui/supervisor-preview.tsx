@@ -126,7 +126,7 @@ export function PreviewMemories({ t }: { t: Translate }) {
 }
 
 interface PreviewRoutine {
-  cadence?: "hourly" | "daily";
+  cadence?: "hourly" | "every-two-hours" | "daily";
   id: string;
   name: string;
   prompt: string;
@@ -152,7 +152,12 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
       ...projectStatusCheck,
       id: "status",
       enabled: true,
-      dueAt: nextOccurrence(projectStatusCheck.time, projectStatusCheck.timezone, new Date(), "hourly"),
+      dueAt: nextOccurrence(
+        projectStatusCheck.time,
+        projectStatusCheck.timezone,
+        new Date(),
+        projectStatusCheck.cadence,
+      ),
     },
     routine("review", "Review open pull requests", "Summarize changes that need a review.", "13:30"),
     routine("blockers", "Check blocked tickets", "Find tickets waiting on another team.", "16:00"),

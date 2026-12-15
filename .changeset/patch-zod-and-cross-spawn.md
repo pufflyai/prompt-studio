@@ -1,5 +1,0 @@
----
-"pstdio": patch
----
-
-Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.

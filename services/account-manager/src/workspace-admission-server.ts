@@ -7,8 +7,10 @@ const connectionString = process.env.WORKSPACE_ADMISSION_DATABASE_URL;
 const tokenFile = process.env.WORKSPACE_ADMISSION_TOKEN_FILE;
 if (!source || !connectionString || !tokenFile)
   throw new Error("Workspace admission requires a config file, a token file and a PostgreSQL connection");
+const policy = JSON.parse(readFileSync(source, "utf8"));
 const config = workspacePolicyConfig.parse({
-  ...JSON.parse(readFileSync(source, "utf8")),
+  ...policy,
+  templates: { ...policy.templates, ...JSON.parse(process.env.WORKSPACE_JOB_RESERVATIONS ?? "{}") },
   token: readFileSync(tokenFile, "utf8").trim(),
 });
 const pool = new Pool({ connectionString, max: 4, connectionTimeoutMillis: 2500, statement_timeout: 3500 });

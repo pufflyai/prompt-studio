@@ -282,3 +282,27 @@ test("an installed extension action stays fenced after returning to its original
     queries.dispose();
   }
 });
+
+test("a failure the caller presents itself records no row error or system error", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const operations = getWorkbenchOperations(queries);
+  const actions = createExtensionActions({ projectId: "project", operations });
+  const installed = new PstdioApiError("Already installed", 409, "extension_already_installed");
+  const handled = (error: unknown) => error instanceof PstdioApiError && error.code === "extension_already_installed";
+  const fail = () =>
+    actions.run(
+      "$folder",
+      labels,
+      async () => {
+        throw installed;
+      },
+      { draft: { folder: "pad" }, handled },
+    );
+
+  expect(await fail()).toBe(false);
+  expect(actions.getSnapshot().actions.$folder).toBeUndefined();
+  expect(operations.getSnapshot().recovery).toHaveLength(0);
+  // The next attempt is not blocked by the handled one.
+  expect(await actions.run("$folder", labels, async () => "done", { handled })).toBe(true);
+  queries.dispose();
+});

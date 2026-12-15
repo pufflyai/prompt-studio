@@ -13,6 +13,7 @@ import {
   installExtensionSource as installExtensionSourceDefault,
   toExtensionEnableInput,
 } from "../features/extensions/install-extension-source";
+import { linkedFolderChanged, parseLinkedFolderRef } from "../features/extensions/linked-folder-source";
 import { compatibilityError } from "../features/extensions/project-extension-instance";
 import { loadRegistryCatalog } from "../features/extensions/registry-catalog";
 import { expectedSourceCommit } from "../features/extensions/release-source-commit";
@@ -29,11 +30,14 @@ import { parseExtensionSourceRef, resolveExtensionReleaseCommit } from "./extens
 import {
   catalogUpgradeInput,
   installedCatalogEntry,
+  isRetiredHostSource,
+  parseUpgradeSource,
   recordedOriginInput,
   releaseRefFor,
   type UpgradeDestination,
   upgradeRef,
 } from "./extension-upgrade-input";
+import { linkedFolderUpgradeInput } from "./extension-upgrade-linked-folder";
 import { findLocalProvider, localUpgradeFingerprint, type UpgradeInstance } from "./extension-upgrade-local-provider";
 import { createExtensionUpgradeReviewService } from "./extension-upgrade-review-service";
 import { ExtensionUpgradeUnavailableError } from "./extension-upgrade-unavailable-error";
@@ -109,27 +113,6 @@ const recordedGitCatalogEntry = (
         )
       : entry;
   return parsed && matchesCatalogOrigin(historical, parsed) ? historical : undefined;
-};
-
-// A null successor marks a retired source whose projects do not migrate to a catalog entry.
-const retiredHostFolders = new Map([
-  ["extensions/git-workspaces", "pstdio.workspaces"],
-  ["extensions/remote-workspaces", null],
-  ["extensions/remote-testing", null],
-]);
-const repositoryKey = (url: string) =>
-  url
-    .trim()
-    .replace(/\/+$/, "")
-    .replace(/\.git$/, "")
-    .toLowerCase();
-
-const isRetiredHostSource = (catalog: ExtensionCatalog, parsed: ReturnType<typeof parseExtensionSourceRef>) => {
-  if (!parsed) return false;
-  const successor = retiredHostFolders.get(parsed.path);
-  if (successor === null) return repositoryKey(parsed.url) === "https://github.com/pufflyai/prompt-studio";
-  const entry = successor && selectExtensionCatalogEntry(catalog, successor);
-  return Boolean(entry && repositoryKey(entry.origin.url) === repositoryKey(parsed.url));
 };
 
 const upgradableOrigin = (
@@ -229,7 +212,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     selected: ExtensionCatalog,
     entry?: ExtensionCatalogEntry,
   ) => {
-    const parsed = parseExtensionSourceRef(source.source_ref);
+    const parsed = parseUpgradeSource(source);
     const configuredRef = entry?.origin.ref ?? "{hostRelease}";
     if (deps.release?.source === "registry" && (configuredRef === "{hostRelease}" || entry?.origin.kind === "registry"))
       return canMoveToRegistry(entry, parsed, source.version);
@@ -241,6 +224,8 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     return canUpgradeGitSource(source, parsed, origin, releaseRef, entry && expectedSourceCommit(entry.origin));
   };
   const canUpgrade = async (source: UpgradeSource, snapshot?: ExtensionCatalog) => {
+    const linked = parseLinkedFolderRef(source.source_ref);
+    if (linked) return linkedFolderChanged(linked);
     if (registry.isCustom(source)) return registry.canUpgrade(source);
     const selected = snapshot ?? (await catalog());
     const entry = installedCatalogEntry(selected, source);
@@ -260,7 +245,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
 
   type InstalledSource = NonNullable<Awaited<ReturnType<ExtensionService["getInstalledSource"]>>>;
   type ExistingInstance = NonNullable<Awaited<ReturnType<ExtensionService["getProjectExtensionInstance"]>>>;
-  const resolveUpgradeInput = async (
+  const resolveRecordedUpgradeInput = async (
     projectId: string | undefined,
     existing: Pick<ExistingInstance, "installedSource">,
     repoPath?: string,
@@ -271,7 +256,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     const entry = selected && installedCatalogEntry(selected, installedSource);
     if (entry === null)
       throw new ExtensionUpgradeUnavailableError("Multiple catalog entries match the installed Git origin.");
-    const parsed = parseExtensionSourceRef(installedSource.source_ref);
+    const parsed = parseUpgradeSource(installedSource);
     const pinned = signedRegistryEntry(installedSource, selected, entry);
     const registrySource = pinned
       ? undefined
@@ -306,6 +291,11 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
       });
     throw new ExtensionUpgradeUnavailableError(`No upgrade origin for extension: ${installedSource.install_name}`);
   };
+
+  const resolveUpgradeInput: typeof resolveRecordedUpgradeInput = async (projectId, existing, repoPath) =>
+    (await linkedFolderUpgradeInput(existing.installedSource, deps.extensionService, () =>
+      extensionUpgradeDestination(deps, projectId, existing.installedSource, repoPath),
+    )) ?? resolveRecordedUpgradeInput(projectId, existing, repoPath);
 
   const registerInstalledUpgrade = async (source: InstalledSource, installed: Awaited<ReturnType<typeof install>>) => {
     await installUpgradedPackMembers(

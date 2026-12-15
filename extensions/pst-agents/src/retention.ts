@@ -1,7 +1,7 @@
 import type { ExtensionContextBase, StorageQueryRecord, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { channelApprovalIndex, externalWorkspaceIndex } from "./indexes";
-import { learningIndex, policyKey, reviewKey, reviewSchema } from "./learning-storage";
+import { learningIndex, policyKey } from "./learning-storage";
 import { type Agent, agentSchema, loadAgent, requireDevice, requireLocalProject } from "./profiles";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { readRun } from "./runs";
@@ -190,18 +190,6 @@ async function revisionIsUnpinned(ctx: ExtensionContextBase, history: History, a
   return true;
 }
 
-async function cancelReviews(ctx: ExtensionContextBase, index: string, batch: StorageRecord[]) {
-  if (index !== learningIndex.name) return;
-  for (const row of batch) {
-    const review = reviewSchema.parse(row.value);
-    if (!review.cancellationPending && !["admitting", "queued", "running", "cancelling"].includes(review.state))
-      continue;
-    if (!ctx.sessions.restricted)
-      throw new Error("Resume deletion when the review executor can cancel active reviews.");
-    await ctx.sessions.restricted.cancel({ key: reviewKey(review.id) });
-  }
-}
-
 // The canonical id is reused after deletion. Remove its scheduled work and
 // permissions before releasing it, including prompts retained by past occurrences.
 async function eraseSettings(ctx: ExtensionContextBase, profile: StorageRecord, agent: Agent) {
@@ -221,7 +209,6 @@ async function eraseSettings(ctx: ExtensionContextBase, profile: StorageRecord, 
         for (const row of page.records) await erase(occurrenceIndex.name, z.string().parse(row.fields.id));
       }
       await requireDevice(ctx, agent);
-      await cancelReviews(ctx, index, batch);
       await guardedDelete(ctx, profile, batch);
       removed += batch.length;
       profile = await records.read(profile.recordId);

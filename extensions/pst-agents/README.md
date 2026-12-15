@@ -92,17 +92,13 @@ pst extensions check ./extensions/pst-agents
 
 ## Review learned memory
 
-Learning starts off. Open **Supervisor → Memories**, then choose **Learning settings** beside **Review proposals**. Explicitly select a qualified **Review executor**, check its displayed destination and exact model, and opt in. Completed task excerpts and current project memory go only to that saved choice. The ordinary task harness is unchanged. An unset, changed or unavailable choice cannot start new inference or silently choose another provider. Existing enabled policies without a saved choice also fail closed.
+Learning starts off. Open **Supervisor → Memories**, choose **Learning settings** beside **Review proposals**, and enable **Review completed tasks**. Reviews open a new session using Supervisor’s configured model and ordinary workspace permissions. The session receives excerpts from one completed request and the current project memory. If you change Supervisor’s configuration, enable learning again to authorize the new settings.
 
-A successfully completed foreground request can reserve one restricted review. The daily limit is 1–10 reviews per agent per UTC day (10 by default). Reviews use an additional model session and may incur model costs. Each review has a 10 minute limit, at most 128 KiB of selected request context and 16 KiB of candidate output.
+A successfully completed task can reserve one review. The daily limit is 1–10 reviews per Supervisor per UTC day (10 by default). Reviews may incur model costs. Supervisor checks for an answer for up to 10 minutes. A reply received after that deadline cannot become a proposal. It uses bounded saved history and accepts only a complete text answer from the exact review request.
 
-The host must provide qualified version 1 `sessions.restricted` execution and explicit qualified-target discovery. Without them, reviews show an unavailable reason and no model session starts. Ordinary session permissions and prompt instructions do not satisfy this boundary. Host and native harness qualification is tracked separately in PS-1508; their SDK/host release remains a prerequisite. Follow the selected provider's setup instructions. Supervisor saves only its opaque qualified identity, safe label, exact model and settings; credentials are not part of this policy.
+Open a pending proposal to read its source message excerpts, reason and complete before/after memory. Choose **Approve** or **Reject** in the expanded row. Choose **All reviews** to see earlier decisions without leaving Memories. Approval publishes only the exact proposed MEMORY.md revision. A stale memory or learning policy leaves published memory unchanged; reject the stale proposal and request a new reflection.
 
-Each review freezes that owner-approved executor with its source and memory revisions. The host rechecks the native destination policy immediately before launch. A provider configuration change requires a new owner selection for future work. Already accepted review receipts remain recoverable without redirecting work to the new configuration.
-
-Open a pending proposal to read its source message excerpts, reason and complete before/after memory. Choose **Approve** or **Reject** in the expanded row. Choose **All reviews** to see earlier decisions without leaving Memories. Approval publishes only the exact proposed MEMORY.md revision. A stale memory or learning policy leaves published memory unchanged; reject the stale proposal and request a new reflection. Learning cannot change instructions, harness settings, privileges or routines, and never publishes skills.
-
-Disabling learning fences new admission, cancels queued reviews and requests native cancellation of active reviews. Late output cannot become a pending proposal or update memory under the old policy. An unavailable cancellation remains visible to the dispatcher until acknowledged. Pending proposals expire after 30 days; terminal review files and records are removed after 90 days. Cleanup only selects profiles assigned to the current device. Unapproved memory snapshots cannot be read, restored or listed as approved history and are removed after 30 days. Approved memory and its minimal source provenance follow the normal memory retention policy.
+Disabling learning prevents new submissions and discards results from unfinished reviews. An ordinary review session the host already accepted may continue, including one waiting in the queue. Use Sessions to manage that session. Pending proposals expire after 30 days; terminal review files and records are removed after 90 days. Cleanup only selects profiles assigned to the current device. Unapproved memory snapshots cannot be read, restored or listed as approved history and are removed after 30 days. Approved memory and its minimal source provenance follow the normal memory retention policy.
 
 Only the project owner may configure learning or approve or reject memory proposals. Use the verified native owner dashboard for these actions. Ordinary CLI requests cannot perform these writes on the current host. The host must provide verified project-scoped invocation authority (PS-1497); a command source label or a known revision does not grant owner consent.
 
@@ -110,17 +106,18 @@ Read and reflection commands are also available to agents:
 
 ```sh
 pst pstdio.agents learning policy --agent-id <agent>
-pst pstdio.agents learning targets --agent-id <agent> --limit 50
 pst pstdio.agents learning list --agent-id <agent>
 pst pstdio.agents learning show --proposal-id <proposal>
 pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <reflection-key>
 ```
 
-`learning targets` returns bounded provider pages; continue with `--cursor` when present. `--harness-id` reads one exact qualified choice. The configure command resolves the current target on the server and rejects a stale or forged identity. Disable learning without changing its saved executor even when that executor is offline.
+## Project checks every two hours
 
-## Hourly project check
+New Supervisors check the project every two hours, starting at midnight UTC. By default, Supervisor tracks engineering work in your project's ticket manager and assigns available agents through linked sessions where supported. It investigates failed checks with the owner and checks for progress before intervening in supervised work. If no ticket is ready, it looks for one small improvement backed by evidence.
 
-New Supervisors start with **Check project status** enabled. At the top of each UTC hour, Supervisor checks the workplan, investigates blockers, resumes unfinished work where safe, reconciles ticket statuses and follows PRs through validation. The default instructions ask it to escalate critical blockers after trying safe fixes. You can edit the instructions and routine prompt separately.
+Updates explain what changed for the milestone, what a wait blocks and what comes next. They link to the sessions, tickets, pull requests and checks they name. Supervisor asks about one decision at a time. Activity shows the reply and keeps the automation instructions in the underlying session.
+
+Supervisor decides whether to include a separate message for an approved Channels destination. To enable delivery, [configure Supervisor alerts](../pst-channels/README.md#supervisor-alerts). Without approval the reply stays in Activity.
 
 Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates.
 
@@ -161,6 +158,6 @@ Candidate source checks do not qualify an older installed host. Publish the
 supporting host/SDK and pin a supporting public SDK dependency before releasing
 this extension. USER.md and cross-device/shared private knowledge remain gated.
 
-Turning Supervisor Off prevents new learning admission. Already accepted restricted reviews remain recoverable and may finish for explicit approval; Off does not cancel them. Fresh inference carries the observed Agent record revision into the host’s atomic admission precondition.
+Turning Supervisor Off prevents new learning admission. Already accepted learning reviews remain recoverable and may finish for explicit approval; Off does not cancel them. New reviews check the observed Supervisor and review-record revisions together at admission.
 Automatic learning covers tasks started under the current enabled learning policy and ignores sources older than 90 days. Choose **Reflect** on a completed task in Activity to request a review of that task, including one started before opt-in or under a previous review executor. CLI reflection uses an explicit request key.
 The minute dispatcher catches up foreground receipts even when completion arrives before receipt persistence. Source, cancellation and pending-review work each use durable keyset positions and at most 50 records per page, so failed newest work cannot starve older work. Budget reservation and queued admission compare the current Agent and policy together. Approval also enforces the 30-day proposal expiry before publication, including after offline periods.

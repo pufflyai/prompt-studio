@@ -16,6 +16,7 @@ export const occurrenceSchema = z.object({
   status: z.enum(["checking", "ready", "submitted", "coalesced", "skipped", "failed", "completed", "cancelled"]),
   reason: z.string().optional(),
   runId: z.string().optional(),
+  notificationAttempts: z.number().optional(),
   checkpointCandidate: z.string().optional(),
 });
 export type Occurrence = z.infer<typeof occurrenceSchema>;

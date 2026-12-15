@@ -36,6 +36,21 @@ for publisher-neutral PSX discovery and full-ID `ctx.extensions.install` selecti
 These need the supporting host and published SDK; older calls retain their declared
 Git-origin catalog response. The same pending API step supports the `extensionPack` manifest field and exposes pack membership in PSX discovery. Pack authors must require `^0.6.6`; older published hosts do not install pack members.
 
+In API 0.6.6 a staged Settings form using `onApply` without `onValueChange`
+can return `credentialFields` when the host passes
+`supportsCredentialFields: true`. Map names declared in `pstdio.processEnvironment`
+to input labels. In Settings the host calls `onApply` with `validateOnly: true`
+before saving any credentials. Validate without writing during this pass. The
+ordinary apply follows a successful credential save. Neither call receives the
+credentials. Use a host and SDK with this support and require `^0.6.6`.
+
+API 0.6.6 also adds the dashboard commands `workbenchCommands.readFeatureFlags` and
+`workbenchCommands.updateFeatureFlags`, plus `viewDataEvents.featureFlagsChanged`.
+Older hosts lack these commands. See [Contributions](0004-contribution-api.md).
+
+API 0.6.6 adds optional `turnIdle` to [native chat snapshots](0028-native-chat.md#snapshot-and-stream-handoff).
+The watch command receives `renderer.supportsTurnIdle` on hosts that accept this field.
+
 API 0.6.6 also lets a token-based HTTP connection declare a fixed endpoint with
 `baseUrl` and a custom credential header prefix with `auth.valuePrefix`. Use a
 published SDK containing these declarations and a host that supports API 0.6.6.
@@ -185,7 +200,7 @@ and saved views keep their behavior. See [inline charts and row height](0004-con
 
 Command, settings panel, settings section and appearance records on `main` include optional `localId` metadata so clients can resolve historical references from structured identity without parsing runtime IDs. Registered UI theme options can supply historical choices through optional `aliases`; pickers still expose one canonical option. These additions share API 0.5.0.
 
-The CLI `globalAliases` declaration is removed in API 0.5.0. Root shortcuts such as `pst tickets write` and `pst reports write` are replaced by `pst pstdio.planner write-ticket` and `pst pstdio.reports reports write`. Deprecated namespace migration paths are separate and remain available.
+The CLI `globalAliases` declaration is removed in API 0.5.0. Use `pst pstdio.planner write-ticket` in place of the old `pst tickets write` shortcut. Deprecated namespace migration paths are separate and remain available.
 
 The shorter first-party extension identities also share API 0.5.0. Canonical discovery and output use names such as `pstdio.notes`; historical invocations remain deprecated aliases. Ship the migration-capable host before renamed packages. See [identity upgrades](../../guides/extensions/0011-identity-upgrades.md).
 

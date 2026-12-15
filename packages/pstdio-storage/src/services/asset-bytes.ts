@@ -6,19 +6,6 @@ import { type AssetBytesOwner, assetBytePaths, projectAssetByteRoot } from "../s
 
 const hasCode = (error: unknown, code: string) => (error as NodeJS.ErrnoException).code === code;
 
-const syncRemovedByteDirectory = async (path: string) => {
-  if (process.platform === "win32") return;
-  const directory = await open(dirname(path), "r").catch((error: unknown) => {
-    if (!hasCode(error, "ENOENT")) throw error;
-  });
-  if (!directory) return;
-  try {
-    await directory.sync();
-  } finally {
-    await directory.close();
-  }
-};
-
 const locateBytes = async (file: string, previousFile?: string) => {
   try {
     return { file, stats: await stat(file) };
@@ -45,30 +32,14 @@ const hasOwnedDirectory = async (root: string, directory: string) => {
   return true;
 };
 
-type ReadPins = (hashes: string[]) => Promise<Set<string>>;
-
-const purgeVersions = async (directory: string, retain: ReadPins) => {
-  const stats = await lstat(directory).catch((error: unknown) => {
-    if (!hasCode(error, "ENOENT")) throw error;
-  });
-  if (!stats) return;
-  if (!stats.isDirectory()) throw new Error("Asset cleanup requires ordinary host-owned directories.");
-  const remove = async (batch: Map<string, string>) => {
-    const pinned = await retain([...batch.keys()]);
-    for (const [hash, name] of batch) if (!pinned.has(hash)) await rm(join(directory, name), { force: true });
-  };
-  const batch = new Map<string, string>();
+const purgeVersions = async (directory: string) => {
+  if (!(await hasOwnedDirectory(dirname(directory), directory))) return;
   for await (const entry of await opendir(directory)) {
     if (!entry.isFile()) continue;
     const hash = Buffer.from(entry.name, "base64url").toString("utf8");
-    if (!/^[a-f0-9]{64}$/.test(hash) || Buffer.from(hash).toString("base64url") !== entry.name) continue;
-    batch.set(hash, entry.name);
-    if (batch.size === 100) {
-      await remove(batch);
-      batch.clear();
-    }
+    if (/^[a-f0-9]{64}$/.test(hash) && Buffer.from(hash).toString("base64url") === entry.name)
+      await rm(join(directory, entry.name), { force: true });
   }
-  if (batch.size) await remove(batch);
 };
 
 export class AssetIntegrityError extends Error {
@@ -258,20 +229,15 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     return { removed, expire: !exists };
   };
 
-  const purgeOwner = async (owner: AssetBytesOwner, retain: ReadPins) => {
+  const purgeOwner = async (owner: AssetBytesOwner) => {
     for (const paths of [assetBytePaths(root, owner), historicalPaths(owner)]) {
       if (!paths || !(await hasOwnedDirectory(root, dirname(paths.versions)))) continue;
-      await purgeVersions(paths.versions, retain);
+      await purgeVersions(paths.versions);
       await rm(paths.transfers, { recursive: true, force: true });
     }
   };
 
   return {
-    writeLocations: (owner: AssetBytesOwner, id: string, sha256: string) => {
-      const current = assetBytePaths(root, owner);
-      const legacy = historicalPaths(owner);
-      return [current.transfer(id), current.version(sha256), ...(legacy ? [legacy.transfer(id)] : [])];
-    },
     append,
     progress,
     publish,
@@ -281,17 +247,6 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     purgeOwner,
     removeUnreachableVersion,
     removeStaleTransfer,
-    removeInstructionArtifacts: async (owner: AssetBytesOwner, operationId: string, digest?: string) => {
-      if (digest !== undefined && !/^[a-f0-9]{64}$/.test(digest)) throw new Error("Invalid asset hash");
-      const current = assetBytePaths(root, owner);
-      const paths = [current.transfer(operationId), historicalPaths(owner)?.transfer(operationId)];
-      if (digest !== undefined) paths.push(current.version(digest));
-      for (const path of paths) {
-        if (!path || !(await hasOwnedDirectory(root, dirname(path)))) continue;
-        await rm(path, { force: true });
-        await syncRemovedByteDirectory(path);
-      }
-    },
     removeProject: (id: string) => rm(projectAssetByteRoot(root, id), { recursive: true, force: true }),
   };
 };

@@ -3,6 +3,7 @@ import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
 import { nextOccurrence, type Routine, type RoutineSettings, routineSettings } from "./routine-config";
 import { executeOccurrence } from "./routine-execution";
+import { notifyChannel } from "./routine-report";
 import { loadOccurrence, loadRoutine, type Occurrence, occurrenceKey, updateOccurrence } from "./routine-store";
 import { hash, isTerminalRequest, refreshRun } from "./runs";
 import { stageRoutine } from "./stage-routine";
@@ -26,11 +27,30 @@ export async function createRoutine(ctx: ExtensionContextBase, input: RoutineSet
 }
 
 // Editing a prompt or toggling a routine must preserve any runs the user already cancelled.
-function nextScheduledTime(routine: Routine, { time, timezone }: Pick<Routine, "time" | "timezone">) {
+function nextScheduledTime(
+  routine: Routine,
+  { time, timezone, cadence }: Pick<Routine, "time" | "timezone" | "cadence">,
+) {
   const now = new Date();
-  if (routine.time === time && routine.timezone === timezone && routine.nextDueAt > now.toISOString())
+  if (
+    (routine.cadence ?? "daily") === (cadence ?? "daily") &&
+    routine.time === time &&
+    routine.timezone === timezone &&
+    routine.nextDueAt > now.toISOString()
+  )
     return routine.nextDueAt;
-  return nextOccurrence(time, timezone, now, routine.cadence);
+  // Switching interval length must never bring the next check forward over cancelled runs.
+  if (
+    (routine.cadence === "hourly" && cadence === "every-two-hours") ||
+    (routine.cadence === "every-two-hours" && cadence === "hourly")
+  )
+    return nextOccurrence(
+      time,
+      timezone,
+      new Date(Math.max(now.getTime(), Date.parse(routine.nextDueAt) - 1)),
+      cadence,
+    );
+  return nextOccurrence(time, timezone, now, cadence);
 }
 
 export async function configureRoutine(
@@ -45,13 +65,13 @@ export async function configureRoutine(
     throw new Error("Wait for the current routine and pending continuation before changing its configuration.");
   const settings = routineSettings.parse({
     ...input,
-    cadence: routine.cadence ?? "daily",
+    cadence: input.cadence ?? routine.cadence ?? "daily",
     name: input.name ?? routine.name,
     overlap: input.overlap ?? routine.overlap,
   });
-  if (routine.cadence === "hourly" && (settings.time !== routine.time || settings.timezone !== routine.timezone))
+  if (settings.cadence !== "daily" && (settings.time !== routine.time || settings.timezone !== routine.timezone))
     throw new Error(
-      "An hourly routine has no daily time or time zone. Keep its saved schedule when editing the prompt.",
+      "An interval routine has no daily time or time zone. Keep its saved schedule when editing the prompt.",
     );
   if (settings.agentId !== routine.agentId) throw new Error("A routine cannot change agent.");
   const { prompt, ...metadata } = settings;
@@ -194,26 +214,58 @@ export async function dispatchOccurrence(
   return executeOccurrence(ctx, id);
 }
 
-async function settleOccurrence(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadOccurrence>>>) {
+async function settleOccurrence(
+  ctx: CommandContext,
+  saved: NonNullable<Awaited<ReturnType<typeof loadOccurrence>>>,
+  worker: boolean,
+) {
   if (!saved.occurrence.runId) throw new Error("The submitted occurrence has no request receipt.");
   const run = await refreshRun(ctx, saved.occurrence.runId);
   if (!isTerminalRequest(run)) return;
   const success = run.requestStatus === "completed" && run.exitCause === "completed";
   const current = await loadRoutine(ctx, saved.occurrence.routineId);
   const edits: StorageGroup["edits"] = [];
+  let status: Occurrence["status"] = "failed";
+  if (success) status = "completed";
+  else if (run.requestStatus === "cancelled") status = "cancelled";
+  let reason: string = run.exitCause ?? "unknown_terminal";
+  if (success) {
+    const canNotify =
+      current.routine.enabled && current.agent.enabled && current.routine.revision === saved.occurrence.revision;
+    const notification = await notifyChannel(ctx, saved.occurrence, run, worker, edits, canNotify).catch(() => {
+      if (canNotify) return worker ? "retry" : "defer";
+    });
+    // Active occurrences are picked up by the next minute's scheduled worker.
+    if (notification === "defer") return;
+    if (notification === "retry") {
+      const attempts = saved.occurrence.notificationAttempts ?? 0;
+      if (attempts < 3) {
+        await updateOccurrence(ctx, saved, { notificationAttempts: attempts + 1 }, edits);
+        return;
+      }
+      reason = "channel_unavailable";
+    } else if (notification) reason = notification;
+  }
   if (success && saved.occurrence.checkpointCandidate !== undefined)
     edits.push({
       recordId: current.record.recordId,
       expectedRevision: current.record.revision,
       set: { "/successfulCheckpoint": saved.occurrence.checkpointCandidate },
     });
-  let status: Occurrence["status"] = "failed";
-  if (success) status = "completed";
-  else if (run.requestStatus === "cancelled") status = "cancelled";
-  await updateOccurrence(ctx, saved, { status, reason: run.exitCause ?? "unknown_terminal" }, edits);
+  await updateOccurrence(ctx, saved, { status, reason }, edits);
 }
 
-export async function reconcileRoutine(ctx: CommandContext, id: string) {
+const dispatchWorkers = new Set([
+  "pstdio.agents.command.routines.dispatch",
+  "pstdio.agents.command.routines.dispatch-batch",
+]);
+
+export async function reconcileRoutine(ctx: CommandContext, id: string, dispatch = false) {
+  const subject = ctx.invocation.authority?.subject;
+  // A legacy scheduler can settle a run but cannot authorize a channel send.
+  const worker =
+    dispatch &&
+    (subject ? subject.kind === "automation" && dispatchWorkers.has(subject.commandRef) : ctx.source === "automation");
   let current = await loadRoutine(ctx, id);
   if (!current.routine.activeOccurrenceId) return current.routine;
   let saved = await loadOccurrence(ctx, current.routine.activeOccurrenceId);
@@ -223,7 +275,7 @@ export async function reconcileRoutine(ctx: CommandContext, id: string) {
     saved = (await loadOccurrence(ctx, saved.occurrence.id))!;
   }
   if (saved.occurrence.status === "submitted") {
-    await settleOccurrence(ctx, saved);
+    await settleOccurrence(ctx, saved, worker);
     saved = (await loadOccurrence(ctx, saved.occurrence.id))!;
   }
   if (["checking", "ready", "submitted"].includes(saved.occurrence.status)) return current.routine;
@@ -250,5 +302,6 @@ export async function reconcileRoutine(ctx: CommandContext, id: string) {
     });
   await saveRecords(ctx.storage, edits);
   if (start) await executeOccurrence(ctx, pending.occurrence.id);
+  await changed(ctx, updated.agentId).catch(() => undefined);
   return updated;
 }

@@ -2,15 +2,11 @@ import type { LiveConnection, RelayAccess } from "pstdio-sync/relay";
 import { createDocumentRelayConnection } from "pstdio-sync/relay";
 import { canonicalJson } from "pstdio-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
-import { activatePublishedSet } from "../../features/extensions/publication/activate";
-import { openPublishedCatalog, publishedEntries, publishedOwner } from "../../features/extensions/publication/catalog";
-import { apiLogger } from "../../lib/logger";
+import { openPublishedCatalog, publishedOwner } from "../../features/extensions/publication/catalog";
 import { createExtensionDocumentSync } from "./documents";
+import { createPublishedToolActivation } from "./published-tool-activation";
 import { createRelayFailureLog } from "./relay-failure-log";
 import type { RelayWorkbench } from "./runtime";
-
-const firstRetryDelay = 30_000;
-const maxRetryDelay = 60 * 60_000;
 
 /** The extension set syncs before any extension is installed on a new device. */
 export const startPublishedExtensions = (input: {
@@ -20,6 +16,7 @@ export const startPublishedExtensions = (input: {
   signal: AbortSignal;
   access: () => Promise<RelayAccess>;
   statusChanged?: () => void;
+  inventoryChanged?: () => void;
 }) => {
   const { config, deps } = input;
   const owner = publishedOwner(config.workbenchId);
@@ -45,14 +42,20 @@ export const startPublishedExtensions = (input: {
     subscribe: (space, id) => connection.subscribe(space, id),
     statusChanged: input.statusChanged,
   });
-  // A set that failed to activate is tried again after a growing delay, or at once when it changes.
-  // Retrying on every reconnect would repeat package checks, installs and webview builds each time.
-  let failed: { key: string; delay: number; waiting: boolean } | undefined;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  const admitRetry = () => {
-    if (failed) failed.waiting = false;
-    clearTimeout(retry);
-  };
+  let publishedIds: string[] = [];
+  let requiredIds: string[] = [];
+  let inventoryKnown = false;
+  const activation = createPublishedToolActivation({
+    deps,
+    projectId: config.workbenchId,
+    signal,
+    changed: input.statusChanged,
+    requiredOwners(next) {
+      if (canonicalJson(next) === canonicalJson(requiredIds)) return;
+      requiredIds = next;
+      input.inventoryChanged?.();
+    },
+  });
   const logFailure = createRelayFailureLog();
   const connection = createDocumentRelayConnection({
     live: input.live,
@@ -65,35 +68,14 @@ export const startPublishedExtensions = (input: {
     synchronize: async (attemptSignal) => {
       await documents.synchronize(attemptSignal);
       const catalog = await openPublishedCatalog(deps, config.workbenchId, attemptSignal);
-      const selected = await catalog.list();
-      const key = canonicalJson(selected.map(({ recordId, value, asset }) => ({ recordId, value, asset })));
-      if (failed?.key === key && failed.waiting) return;
-      admitRetry();
-      try {
-        const entries = publishedEntries(selected);
-        await activatePublishedSet(deps, config.workbenchId, entries, attemptSignal, false, async () => {
-          const current = (await catalog.list()).map((record) => ({ publication: record.value, asset: record.asset }));
-          if (canonicalJson(current) !== canonicalJson(entries))
-            throw new Error("Extension set changed during activation; retry");
-        });
-        failed = undefined;
-      } catch (error) {
-        if (attemptSignal.aborted) throw error;
-        const delay = failed?.key === key ? Math.min(failed.delay * 2, maxRetryDelay) : firstRetryDelay;
-        const current = { key, delay, waiting: true };
-        failed = current;
-        clearTimeout(retry);
-        retry = setTimeout(() => {
-          current.waiting = false;
-          connection.wake();
-        }, delay);
-        apiLogger.warn(
-          { event: "relay.publication.activation_failed", workbenchId: config.workbenchId, err: error },
-          "The synced extension set could not be activated; the current set stays active",
-        );
-      } finally {
-        input.statusChanged?.();
+      const { ownerIds, revisions } = await catalog.transportInventory();
+      if (canonicalJson(publishedIds) !== canonicalJson(ownerIds)) {
+        publishedIds = ownerIds;
+        input.inventoryChanged?.();
       }
+      inventoryKnown = true;
+      activation.select(canonicalJson(revisions));
+      input.statusChanged?.();
     },
     onStatusChange: input.statusChanged,
     onError: (error) =>
@@ -104,33 +86,29 @@ export const startPublishedExtensions = (input: {
   });
   return {
     owner,
+    ownerIds: () => [...new Set([...publishedIds, ...requiredIds])],
+    toolSetup: activation.status,
     restart() {
-      admitRetry();
+      activation.retry();
       return connection.restart();
     },
     retry() {
-      admitRetry();
+      activation.retry();
       return connection.retry();
     },
-    prepareRetry() {
-      const activation = failed;
-      const retry = connection.prepareRetry({ beforeRetry: admitRetry });
-      return () => {
-        // A document-only reconnect cannot heal a failed activation held in backoff.
-        if (activation && failed === activation && activation.waiting) {
-          return connection.resume(admitRetry);
-        }
-        return retry();
-      };
-    },
+    prepareRetry: connection.prepareRetry,
     wake: connection.wake,
-    done: connection.done.finally(() => {
-      clearTimeout(retry);
-      return documents.close();
+    done: connection.done.finally(async () => {
+      await Promise.all([activation.done(), documents.close()]);
     }),
     status: async () => {
-      const status = await documents.status();
-      return { ...status, ...connection.status(), needsAttention: status.needsAttention || failed !== undefined };
+      const current = await documents.status();
+      return {
+        ...current,
+        firstDownloaded: inventoryKnown && current.firstDownloaded,
+        downloaded: inventoryKnown && current.downloaded,
+        ...connection.status(),
+      };
     },
     close: () => controller.abort(),
   };

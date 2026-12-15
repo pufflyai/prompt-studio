@@ -1,18 +1,20 @@
-import type { ExtensionContextBase, RestrictedSessionsApi, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import type { ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { readAnswer } from "./activity-details";
 import { withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
 import { publishCandidate } from "./learning-candidate";
-import { reviewPrompt, sourceContext } from "./learning-source";
+import { ReviewSourceUnavailable, requireSourceReceipt, reviewPrompt, sourceContext } from "./learning-source";
 import {
   cancelLearning,
+  checkReviewReceipt,
   type LearningReview,
   policyRecord,
   readLearning,
+  reviewExpired,
   reviewKey,
   saveLearningAdmission,
   updateReview,
 } from "./learning-storage";
-import { qualifiedReviewApi, sameReviewHarness } from "./learning-targets";
 import { requireExecutionWorkspace } from "./profiles";
 import { type AgentRunV1, agentCommands } from "./public";
 import { requireSaved, StaleRevision, stageMarkdown } from "./storage";
@@ -75,12 +77,9 @@ export async function admitLearning(
     return (await readLearning(ctx, id)).review;
   }
   if (!observed.agent.enabled) return null;
-  const api = await qualifiedReviewApi(ctx, observed.policy.reviewHarness);
   const day = new Date().toISOString().slice(0, 10);
   const used = observed.policy.day === day ? observed.policy.used : 0;
-  let reason: string | undefined;
-  if (!api) reason = "Choose an available qualified review executor in Learning settings.";
-  else if (used >= observed.policy.maxReviewsPerDay) reason = "The daily review budget is exhausted.";
+  const reason = used >= observed.policy.maxReviewsPerDay ? "The daily review budget is exhausted." : undefined;
   const review: LearningReview = {
     id,
     agentId: run.agentId,
@@ -95,7 +94,6 @@ export async function admitLearning(
     identityRevision: run.identityRevision,
     sourceMemoryRevision: run.memoryRevision,
     memoryRevision: observed.agent.memoryRevision,
-    ...(observed.policy.reviewHarness ? { reviewHarness: observed.policy.reviewHarness } : {}),
     mode: request.mode,
     key: request.key,
     state: reason ? "skipped" : "admitting",
@@ -166,21 +164,10 @@ async function currentPolicy(ctx: ExtensionContextBase, review: LearningReview) 
   const current = await policyRecord(ctx, review.agentId);
   return current.policy.enabled &&
     current.policy.revision === review.policyRevision &&
-    sameReviewHarness(current.policy.reviewHarness, review.reviewHarness) &&
     current.agent.configRevision === review.configRevision &&
     current.agent.identityRevision === review.identityRevision
     ? current
     : null;
-}
-function checkReceipt(ctx: ExtensionContextBase, review: LearningReview, receipt: SessionSubmissionReceipt) {
-  if (
-    receipt.projectId !== ctx.projectId ||
-    receipt.deviceId !== review.deviceId ||
-    receipt.key !== reviewKey(review.id) ||
-    (review.reviewSessionId && review.reviewSessionId !== receipt.sessionId) ||
-    (review.reviewRequestId && review.reviewRequestId !== receipt.requestId)
-  )
-    throw new Error("The review receipt belongs to a different project, device or request.");
 }
 export async function processLearning(ctx: ExtensionContextBase, id: string) {
   let saved = await readLearning(ctx, id);
@@ -189,41 +176,31 @@ export async function processLearning(ctx: ExtensionContextBase, id: string) {
     saved = await readLearning(ctx, id);
   }
   if (!["queued", "running"].includes(saved.review.state)) return saved.review;
-  if (Date.now() - Date.parse(saved.review.createdAt) >= 600000) return cancelLearning(ctx, id);
+  if (reviewExpired(saved.review)) return cancelLearning(ctx, id);
   const observed = await currentPolicy(ctx, saved.review);
   if (!observed) return cancelLearning(ctx, id);
-  const api = ctx.sessions.restricted;
-  if (!api) return updateReview(ctx, saved, { state: "failed", reason: "Restricted review execution is unavailable." });
   try {
-    const accepted = await api.get({ key: reviewKey(id) });
+    const accepted = await ctx.sessions.submissions.get({ key: reviewKey(id) });
     if (!accepted && !(await sourceHasConsent(ctx, saved.review))) return cancelLearning(ctx, id);
-    if (!accepted && !(await qualifiedReviewApi(ctx, saved.review.reviewHarness)))
-      return updateReview(ctx, saved, {
-        state: "failed",
-        reason: "The selected review executor changed or is unavailable.",
-      });
     if (!accepted) await requireExecutionWorkspace(ctx, observed.agent);
     if (!accepted && saved.review.state === "queued") {
-      if (!(await prepareReviewSource(ctx, api, saved))) return cancelLearning(ctx, id);
+      if (!(await prepareReviewSource(ctx, saved))) return cancelLearning(ctx, id);
       saved = await readLearning(ctx, id);
     }
+    if (!accepted && (saved.review.state !== "running" || saved.review.reviewRequestId)) return saved.review;
     const prompt = accepted ? "" : await reviewPrompt(ctx, saved);
-    if (!(await currentPolicy(ctx, saved.review))) return cancelLearning(ctx, id);
+    if (!(await currentPolicy(ctx, saved.review)) || reviewExpired(saved.review)) return cancelLearning(ctx, id);
     // Accepted exact requests remain recoverable while the Agent is Off.
-    const receipt = accepted ?? (await submitReview(ctx, api, saved.review, prompt));
-    return await settleAdmittedReview(ctx, api, saved.review, receipt);
+    const receipt = accepted ?? (await submitReview(ctx, saved, prompt));
+    return await settleAdmittedReview(ctx, saved.review, receipt);
   } catch (error) {
     return processFailure(ctx, id, error);
   }
 }
 
-async function prepareReviewSource(
-  ctx: ExtensionContextBase,
-  api: RestrictedSessionsApi,
-  saved: Awaited<ReturnType<typeof readLearning>>,
-) {
+async function prepareReviewSource(ctx: ExtensionContextBase, saved: Awaited<ReturnType<typeof readLearning>>) {
   if (!(await currentPolicy(ctx, saved.review))) return false;
-  const source = await sourceContext(ctx, api, saved.review);
+  const source = await sourceContext(ctx, saved.review);
   const observed = await currentPolicy(ctx, saved.review);
   if (!observed) return false;
   const asset = await stageMarkdown(ctx.storage, JSON.stringify(source));
@@ -250,47 +227,43 @@ async function prepareReviewSource(
 
 async function settleAdmittedReview(
   ctx: ExtensionContextBase,
-  api: RestrictedSessionsApi,
   review: LearningReview,
   receipt: SessionSubmissionReceipt,
 ) {
-  checkReceipt(ctx, review, receipt);
+  checkReviewReceipt(ctx, review, receipt);
   if (!(await currentPolicy(ctx, review))) return cancelLearning(ctx, review.id);
   let saved = await readLearning(ctx, review.id);
-  if (saved.review.state !== "running") {
-    await api.cancel({ key: reviewKey(review.id) });
-    return saved.review;
-  }
+  if (saved.review.state !== "running") return saved.review;
   if (!saved.review.reviewRequestId) {
     await updateReview(ctx, saved, { reviewSessionId: receipt.sessionId, reviewRequestId: receipt.requestId });
     saved = await readLearning(ctx, review.id);
   }
-  return settleReview(ctx, api, saved);
+  return settleReview(ctx, saved);
 }
 
 async function submitReview(
   ctx: ExtensionContextBase,
-  api: RestrictedSessionsApi,
-  review: LearningReview,
+  saved: Awaited<ReturnType<typeof readLearning>>,
   prompt: string,
 ) {
+  const { review, record: reviewRecord } = saved;
   return withEnabledAgent(ctx, review.agentId, async ({ agent, record }) => {
     if (agent.configRevision !== review.configRevision || agent.identityRevision !== review.identityRevision)
       throw new StaleRevision();
-    const selected = review.reviewHarness;
-    if (!selected || !(await qualifiedReviewApi(ctx, selected)))
-      throw new Error("The selected review executor changed or is unavailable.");
-    if (!(await currentPolicy(ctx, review))) throw new StaleRevision();
-    return api.submit({
-      contractVersion: 1,
+    // A login change can move submission keys to another namespace. Check the original receipt before retrying.
+    await requireSourceReceipt(ctx, review);
+    if (!(await currentPolicy(ctx, review)) || reviewExpired(review)) throw new StaleRevision();
+    return ctx.sessions.submissions.submit({
       key: reviewKey(review.id),
-      title: "Review proposed agent memory",
-      harness: selected.harness,
-      qualifiedTargetId: selected.id,
-      workspaceId: agent.workspaceId,
+      target: {
+        kind: "new",
+        title: "Supervisor learning review",
+        workspaceId: agent.workspaceId,
+        harness: agent.harness,
+      },
       prompt,
       precondition: { recordId: record.recordId, revision: record.revision },
-      limits: { timeoutMs: 10 * 60 * 1000, maxOutputBytes: 16 * 1024 },
+      preconditions: [{ recordId: reviewRecord.recordId, revision: reviewRecord.revision }],
     });
   });
 }
@@ -298,35 +271,34 @@ async function submitReview(
 async function processFailure(ctx: ExtensionContextBase, id: string, error: unknown) {
   const saved = await readLearning(ctx, id);
   if (!["running", "queued"].includes(saved.review.state)) return saved.review;
-  if (!(await currentPolicy(ctx, saved.review))) return cancelLearning(ctx, id);
+  if (!(await currentPolicy(ctx, saved.review)) || reviewExpired(saved.review)) return cancelLearning(ctx, id);
   if (error instanceof StaleRevision) return saved.review;
+  if (error instanceof ReviewSourceUnavailable)
+    return updateReview(ctx, saved, { state: "failed", reason: error.message });
   return updateReview(ctx, saved, {
     reason: "Review progress is unavailable. The same request will be checked again within its time limit.",
   });
 }
 
-async function settleReview(
-  ctx: ExtensionContextBase,
-  api: RestrictedSessionsApi,
-  saved: Awaited<ReturnType<typeof readLearning>>,
-) {
-  const terminal = await api.get({ key: reviewKey(saved.review.id) });
+async function settleReview(ctx: ExtensionContextBase, saved: Awaited<ReturnType<typeof readLearning>>) {
+  const terminal = await ctx.sessions.submissions.get({ key: reviewKey(saved.review.id) });
   if (!terminal) return saved.review;
-  checkReceipt(ctx, saved.review, terminal);
+  checkReviewReceipt(ctx, saved.review, terminal);
   if (["failed", "cancelled"].includes(terminal.status))
     return updateReview(ctx, saved, {
       state: "failed",
-      reason: "The restricted review did not complete successfully.",
+      reason: "The learning review did not complete successfully.",
     });
   if (terminal.status !== "completed" || terminal.exitCause !== "completed") return saved.review;
-  const output = await api.output({ key: reviewKey(saved.review.id) });
-  if (!output) return saved.review;
-  checkReceipt(ctx, saved.review, output.receipt);
-  if (output.receipt.status !== "completed" || output.receipt.exitCause !== "completed")
-    throw new Error("Review output is not from a successful terminal request.");
-  if (!(await currentPolicy(ctx, saved.review))) return cancelLearning(ctx, saved.review.id);
+  const output = await readAnswer(ctx, terminal);
+  if (!output && terminal.assistantMessageIds.length) return saved.review;
+  if (!(await currentPolicy(ctx, saved.review)) || reviewExpired(saved.review))
+    return cancelLearning(ctx, saved.review.id);
   try {
-    return await publishCandidate(ctx, saved.review.id, output.text);
+    if (!output || output.truncated) throw new Error("The review answer is missing or incomplete.");
+    const text = output.text.trim();
+    const fencedJson = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(text);
+    return await publishCandidate(ctx, saved.review.id, fencedJson?.[1] ?? text);
   } catch (error) {
     if (error instanceof StaleRevision) return (await readLearning(ctx, saved.review.id)).review;
     const current = await readLearning(ctx, saved.review.id);
@@ -334,7 +306,7 @@ async function settleReview(
     return updateReview(ctx, saved, {
       state: "failed",
       reason:
-        "The restricted review did not produce a valid memory proposal. Inspect its source and request a new reflection.",
+        "The learning review did not produce a valid memory proposal. Inspect its source and request a new reflection.",
     });
   }
 }

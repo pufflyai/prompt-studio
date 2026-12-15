@@ -31,6 +31,7 @@ test("a device adopts the synced name and fills in the remote the project info l
     await reconcileProjectInfo(app.deps, id, checked);
     expect(await app.deps.projectInfoService.read(id)).toEqual({
       name: "Notes",
+      dataOwnerInventoryComplete: true,
       gitRemote: "git@example.test:acme/notes.git",
     });
 

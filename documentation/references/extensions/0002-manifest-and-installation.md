@@ -129,7 +129,7 @@ has no preview.
 
 Installs and updates are explicit. Source that appears in the extensions root is never adopted on its own.
 
-Team owners can require a frozen package through **Settings → Managed extensions**. The host installs
+With [Teams and Managed Extensions enabled](../../guides/features/0017-settings.md#feature-flags), team owners can require a frozen package through **Settings → Cloud → Teams → Managed Extensions**. The host installs
 that verified revision automatically in projects the signed-in member can access. Extension inventory
 reports `choiceRestriction` for the project's enablement choice and `sourceRestriction` for updating,
 reloading or uninstalling a source shared with a required team instance. `team-managed` explains the
@@ -207,9 +207,10 @@ Explicit Git refs and other repository sources use the system Git executable. Wh
   Catalog extensions that can take a newer release also offer Upgrade. A local extension is fixed in
   its source folder, and **Reload** then adopts the fixed source.
 - Dropping a folder and `pst extensions add <path>` upload source to the API host. Both follow the manifest scope: user extensions go to the host's `$PSTDIO_HOME/extensions/<name>`; repo extensions go to its `<project>/.pstdio/extensions/<name>`. Both need a linked project. Dependencies and ignored files are excluded; `.git` is preserved. The host installs dependencies, validates in staging, enables the result, and provisions workspace skills.
+- **Choose folder** and `pst extensions add <path> --link` install a folder on the API host's own disk instead of uploading it. A folder without `package.json` is refused. A linked install records the folder and its content hash in the source ref (`link:{"path","hash"}`); when the hash changes, the extension offers Upgrade, which reinstalls from the folder, keeps the previous copy as a backup, and does not merge. Dependencies stay in the host's copy, so the shared folder never receives `node_modules`. A folder that is not available on the device, such as one not yet synced, offers no update.
 - An existing install is refused unless `--force` is set. The dashboard asks before replacing it. Replacement affects every project using that installed source. A failed validation leaves the installed files intact.
 - The shared request is `POST /v1/projects/{projectId}/extensions/install`. JSON uses `{ source: { kind: "catalog", name, ref? }, installName?, force?, skipInstall? }`. Multipart uses `kind=upload`, `folderName`, one `files` part per relative file path, and optional `installName`, `force`, `skipInstall`, and `development` fields. Boolean form fields use `"true"` or `"false"`. A successful response is HTTP 201 with `{ source, extension }`.
-- `client.extensions.install(projectId, request)` and `client.extensions.install(projectId, { upload: formData })` use that route. A host-owned project source can use `{ source: { kind: "project-folder", path: "relative/folder" } }`. Paths must stay inside the host's local default workspace, including through symlinks.
+- `client.extensions.install(projectId, request)` and `client.extensions.install(projectId, { upload: formData })` use that route. A host-owned project source can use `{ source: { kind: "project-folder", path: "relative/folder" } }`. Paths must stay inside the host's local default workspace, including through symlinks. Any absolute folder on the host uses `{ source: { kind: "host-folder", path, link? } }`; `link: true` makes it a linked install. Linked instances report the folder as `linkedFolder`.
 - Webview bundles are reused across restarts while their inputs are unchanged. Startup checks them
   in the background and does not wait. Editing an installed folder still rebuilds that extension's
   webview assets, so an open webview updates while you work. Only its contributions wait for the
@@ -391,10 +392,14 @@ The same owner-authenticated API backs both:
 `PUT` takes the names and the `sourceIdentity` the caller read, and is refused with `409` when the
 source has changed since then. Scoped machine tokens cannot call these routes.
 
-A grant covers one project and one exact extension source. Installing or reloading changed source
-content retires it, and the details show that access must be allowed again. Grants live in the
-host's storage folder as names and source identities. They are not project files, extension
-settings or synced data. The extension requests a granted name per child with `envFromHost`; see
+A grant covers one project. Values saved in Settings stay available across verified updates of
+the same extension from the host's configured registry, in the same folder, when the requested
+names stay the same. If that list changes, review the names in **Environment access** and
+allow the ones you want. Selected saved values from the same verified origin are reused.
+
+Locally changed code, a different origin, and names inherited from the launch environment
+need fresh permission after a source change. Grants saved before origin tracking remain tied
+to the exact source. The host stores grant metadata locally, outside synced project files. The extension requests a granted name per child with `envFromHost`; see
 [Host environment values](0003-command-and-process-api.md#host-environment-values).
 
 A grant controls which values reach a child. It does not limit file access: the extension and its
@@ -639,4 +644,4 @@ Agents and clients use the same API: `GET` and `POST
 `kind: "rollback"` with `extensionId`, package `revision` and `expectedRevision`;
 or `kind: "enabled"` with `extensionId`, `enabled` and `expectedRevision`.
 
-*Updated at: 2026-11-28*
+*Updated at: 2026-12-14*

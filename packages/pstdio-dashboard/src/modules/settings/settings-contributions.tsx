@@ -1,5 +1,6 @@
 import i18n from "@/i18n";
 import { workbenchText } from "@/i18n/workbench-text";
+import { cloudSettingsSectionId } from "@/shared/app/cloud-settings-section";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { dashboardEditableTemplatesContextKey } from "@/shared/extensions/workbench-extension-contributions";
@@ -10,7 +11,7 @@ import {
 } from "@/workbench/public/index";
 import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { AppearanceSettingsPanel } from "./components/appearance-settings-panel";
-import { BetaFeaturesPanel } from "./components/beta-features-panel";
+import { CloudSettingsPanel } from "./components/cloud-settings-panel";
 import { KeyboardShortcutsSettingsPanel } from "./components/keyboard-shortcuts-settings-panel";
 import { MachineTokensPanel } from "./components/machine-tokens-panel";
 import { ProjectDangerZone } from "./components/project-danger-zone";
@@ -50,12 +51,11 @@ const settingsItem = <TItem,>(input: WorkbenchPanelRenderInput, panelId: string)
     : undefined;
 };
 
-// A beta feature: the settings module registers it only while its Beta features switch is on.
 export const machineTokensSettingsPanel = {
   kind: "view" as const,
   id: "machine-tokens",
   get title() {
-    return i18n.t("betaFeatures.machineTokens", { ns: "settings" });
+    return i18n.t("machineTokens", { ns: "settings" });
   },
   section: "project",
   scope: "project" as const,
@@ -77,39 +77,32 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
     scope: "global",
   });
   ctx.settings.registerSection({
-    id: "experimental",
-    get title() {
-      return workbenchText("experimental");
-    },
-    order: 30,
-    scope: "global",
-  });
-  ctx.views.registerView({
-    id: "dashboard.settings.beta-features",
-    get title() {
-      return i18n.t("betaFeatures.title", { ns: "settings" });
-    },
-    body: { kind: "react", render: () => <BetaFeaturesPanel /> },
-  });
-  ctx.settings.registerPanel({
-    id: "beta-features",
-    get title() {
-      return i18n.t("betaFeatures.title", { ns: "settings" });
-    },
-    section: "experimental",
-    kind: "view",
-    scope: "global",
-    order: 20,
-    icon: "FlaskConical",
-    viewId: "dashboard.settings.beta-features",
-  });
-  ctx.settings.registerSection({
     id: "project",
     get title() {
       return workbenchText("project");
     },
     order: 20,
     scope: "project",
+  });
+
+  ctx.settings.registerSection({ id: cloudSettingsSectionId, title: "Cloud", order: 30, scope: "global" });
+  ctx.views.registerView({
+    id: "dashboard.settings.cloud",
+    title: "Cloud settings",
+    body: {
+      kind: "react",
+      render: ({ workbench }) => <CloudSettingsPanel projectId={getDashboardSelectedProjectId(workbench)} />,
+    },
+  });
+  ctx.settings.registerPanel({
+    id: "cloud",
+    title: "Cloud settings",
+    section: cloudSettingsSectionId,
+    kind: "view",
+    scope: "global",
+    order: 30,
+    icon: "Cloud",
+    viewId: "dashboard.settings.cloud",
   });
 
   ctx.views.registerView({
@@ -174,7 +167,7 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
   ctx.views.registerView({
     id: settingsViewIds.machineTokens,
     get title() {
-      return i18n.t("betaFeatures.machineTokens", { ns: "settings" });
+      return i18n.t("machineTokens", { ns: "settings" });
     },
     body: { kind: "react", render: () => <MachineTokensPanel projectId={getDashboardSelectedProjectId(ctx)} /> },
   });

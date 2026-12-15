@@ -12,8 +12,14 @@ const response = {
   content: { "application/json": { schema: environmentBindingSchema.extend({ workspace: workspaceResponseSchema }) } },
 };
 const error = { content: { "application/json": { schema: z.object({ error: z.string() }) } } };
+type Home = Awaited<ReturnType<ProjectsRouteDeps["workspaceService"]["getDefault"]>>;
+// Rebinding a recovered folder must not restart ordinary discovery over copied tools
+// or clear the outstanding setup error. Retry setup owns that work.
+const existingRecovery = (home: Home) =>
+  home?.root_path && home.provider_params_json.backgroundTools === true ? home : undefined;
+
 type Workspace = Pick<
-  NonNullable<Awaited<ReturnType<ProjectsRouteDeps["workspaceService"]["getDefault"]>>>,
+  NonNullable<Home>,
   "project_id" | "is_default" | "root_path" | "execution_kind" | "provider_ref_json" | "provider_operation_id"
 >;
 const hasBinding = (workspace: Workspace | null) =>
@@ -76,7 +82,7 @@ export const bindEnvironmentHandler =
           });
         // Workspace provisioning owns paths and config. Shared workbench identity never
         // carries a default folder or another environment's workspace ID.
-        const workspace = await initializeProjectWorkspace(deps, id, initial.initial);
+        const workspace = existingRecovery(home) ?? (await initializeProjectWorkspace(deps, id, initial.initial));
         return c.json(
           { ...identity, workbenchId: id, workspace: { ...workspace, ...toExtensionWorkspace(workspace) } },
           hasBinding(home) ? 200 : 201,

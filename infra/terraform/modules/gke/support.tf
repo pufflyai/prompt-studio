@@ -8,6 +8,10 @@ variable "support" {
       image            = string
       environment      = string
       relay_health_url = string
+      workers = optional(object({
+        observer_secret = string
+        probe_secret    = string
+      }))
     })
     edge = optional(object({
       host               = string
@@ -49,6 +53,7 @@ resource "helm_release" "support" {
       name  = var.system_pool.name
       label = var.system_pool.label
     }
+    workspacePoolName = var.workspace_pool.name
     database = {
       proxyServiceAccount = google_service_account.sql_proxy.email
       connectionName      = try(var.sql_restore.switch_proxy, false) ? var.sql_restore.connection_name : google_sql_database_instance.cloud.connection_name
@@ -57,6 +62,10 @@ resource "helm_release" "support" {
       image          = var.support.monitoring.image
       environment    = var.support.monitoring.environment
       relayHealthUrl = var.support.monitoring.relay_health_url
+      workers = var.support.monitoring.workers == null ? null : {
+        observerSecret = var.support.monitoring.workers.observer_secret
+        probeSecret    = var.support.monitoring.workers.probe_secret
+      }
     }
     edge = {
       enabled          = var.support.edge != null

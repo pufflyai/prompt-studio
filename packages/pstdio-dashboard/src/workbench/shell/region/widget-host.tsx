@@ -165,8 +165,8 @@ export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
               placementOpen: props.placementOpen,
               placementSelected: props.placementSelected,
             }}
-            // File views start an async read; their heavy editors load separately.
-            defer={view?.body.kind !== "file" && ["main", "side", "bottom"].includes(panel.region)}
+            // Status details are prepared while closed. File views start their async reads immediately.
+            defer={!props.statusBar && view?.body.kind !== "file" && ["main", "side", "bottom"].includes(panel.region)}
           />
         </WorkbenchRenderedWidgetFrame>
       ) : (

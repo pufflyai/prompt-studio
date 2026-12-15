@@ -124,6 +124,7 @@ test("independent publishers use the same release, discovery and withdrawal cont
   const second = await (await request(`/api/catalog?limit=1&cursor=${first.nextCursor}`)).json();
   expect(second.items).toMatchObject([{ id: "pstdio.notes" }]);
   expect(second.nextCursor).toBeNull();
+  expect(await (await request("/api/catalog/metrics")).text()).toContain("pstdio_psx_available_extensions 2\n");
   expect((await request("/api/catalog?limit=10000")).status).toBe(400);
   expect(
     (
@@ -141,6 +142,7 @@ test("publishes immutable prereleases for exact nightly installation without sta
   expect((await request("/api/alice/notes/1.0.0-nightly.20261209/file")).status).toBe(200);
   const catalog = await (await request("/api/catalog")).json();
   expect(catalog.items.some((item: { id: string }) => item.id === "alice.notes")).toBe(false);
+  expect(await (await request("/api/catalog/metrics")).text()).toContain("pstdio_psx_available_extensions 1\n");
 });
 
 test.each([

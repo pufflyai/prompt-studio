@@ -217,5 +217,221 @@ test("shell allowlists preserve user entries and include host attribution", asyn
     "USER_VALUE",
     "PSTDIO_SESSION_ID",
     "PSTDIO_PROJECT_ID",
+    "PSTDIO_INVOCATION_TOKEN",
   ]);
+});
+
+test("request credentials stay in their thread and rotate on resume", async () => {
+  const { runtime, calls, spawns } = setup();
+  const first = await runtime.run({
+    ...input("credential-a", "project"),
+    env: {
+      PSTDIO_SESSION_ID: "credential-a",
+      PSTDIO_PROJECT_ID: "project",
+      PSTDIO_INVOCATION_TOKEN: "first-token",
+    },
+  });
+  await first.stop();
+  await runtime.run({
+    ...input("credential-a", "project"),
+    agentSessionId: first.agentSessionId!,
+    env: {
+      PSTDIO_SESSION_ID: "credential-a",
+      PSTDIO_PROJECT_ID: "project",
+      PSTDIO_INVOCATION_TOKEN: "next-token",
+    },
+  });
+  await runtime.run(input("credential-b", "project"));
+  expect(spawns[0]?.env?.PSTDIO_INVOCATION_TOKEN).toBeUndefined();
+  const threads = calls.filter((c) => c.method === "thread/start" || c.method === "thread/resume");
+  expect(
+    threads.map(
+      (call) =>
+        (call.params.config as Record<string, Record<string, string>>)["shell_environment_policy.set"]
+          .PSTDIO_INVOCATION_TOKEN,
+    ),
+  ).toEqual(["first-token", "next-token", ""]);
+});
+
+test("credential rotation waits for native unload before cold resuming", async () => {
+  const p = setup();
+  const firstInput = {
+    ...input("credential-owner", "project"),
+    env: {
+      PSTDIO_SESSION_ID: "credential-owner",
+      PSTDIO_PROJECT_ID: "project",
+      PSTDIO_INVOCATION_TOKEN: "synthetic-a",
+    },
+  };
+  const first = await p.runtime.run(firstInput);
+  await first.stop();
+  const held = p.holdNext("thread/unsubscribe");
+  const replacing = p.runtime.run({
+    ...firstInput,
+    agentSessionId: first.agentSessionId!,
+    env: { ...firstInput.env, PSTDIO_INVOCATION_TOKEN: "synthetic-b" },
+  });
+  await held.requested;
+  held.reply({ status: "unsubscribed" });
+  await Bun.sleep(0);
+  expect(p.calls.filter((call) => call.method === "thread/resume")).toHaveLength(0);
+  expect(p.calls.filter((call) => call.method === "turn/start")).toHaveLength(1);
+  p.children[0].emit({ method: "thread/closed", params: { threadId: first.agentSessionId } });
+  const next = await replacing;
+  expect(next.agentSessionId).toBe(first.agentSessionId);
+  expect(p.children).toHaveLength(1);
+  expect(p.calls.filter((call) => call.method === "thread/resume")).toHaveLength(1);
+  await next.stop();
+});
+
+test("unconfirmed detachment cannot admit a replacement credential", async () => {
+  const p = setup();
+  const a = {
+    ...input("unconfirmed-owner", "project"),
+    env: {
+      PSTDIO_SESSION_ID: "unconfirmed-owner",
+      PSTDIO_PROJECT_ID: "project",
+      PSTDIO_INVOCATION_TOKEN: "synthetic-a",
+    },
+  };
+  const first = await p.runtime.run(a);
+  await first.stop();
+  const held = p.holdNext("thread/unsubscribe");
+  const replacing = p.runtime
+    .run({ ...a, agentSessionId: first.agentSessionId!, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "synthetic-b" } })
+    .catch((error) => error);
+  await held.requested;
+  held.reply({ status: "notSubscribed" });
+  expect(await replacing).toBeInstanceOf(Error);
+  const retry = p.holdNext("thread/unsubscribe");
+  const same = p.runtime.run({ ...a, agentSessionId: first.agentSessionId! }).catch((error) => error);
+  const outcome = await Promise.race([retry.requested.then(() => "unload"), same.then(() => "dispatched")]);
+  expect(outcome).toBe("unload");
+  retry.reply({ status: "notSubscribed" });
+  expect(await same).toBeInstanceOf(Error);
+  expect(p.calls.filter((call) => call.method === "thread/resume")).toHaveLength(0);
+  expect(p.calls.filter((call) => call.method === "turn/start")).toHaveLength(1);
+});
+
+test("credential rotation preserves autonomous work and rejects a changing goal snapshot", async () => {
+  const p = setup();
+  const a = {
+    ...input("goal-owner", "project"),
+    env: { PSTDIO_SESSION_ID: "goal-owner", PSTDIO_PROJECT_ID: "project", PSTDIO_INVOCATION_TOKEN: "synthetic-a" },
+  };
+  const worker = p.runtime.worker(a);
+  const id = await worker.load(a);
+  const held = p.holdNext("thread/goal/get");
+  const loading = worker
+    .load({ ...a, agentSessionId: id, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "synthetic-b" } }, true)
+    .catch((error) => error);
+  await held.requested;
+  p.children[0].emit({ method: "thread/goal/updated", params: { threadId: id, goal: { status: "active" } } });
+  held.reply({ goal: null });
+  expect(await loading).toBeInstanceOf(Error);
+  expect(
+    p.calls.some((call) => ["thread/unsubscribe", "thread/goal/set", "turn/interrupt"].includes(call.method)),
+  ).toBe(false);
+});
+
+test("an exclusive goal clears the preceding request's shell identity", async () => {
+  const p = setup();
+  const a = input("goal", "project");
+  const first = await p.runtime.run({ ...a, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "synthetic" } });
+  await first.stop();
+  await p.runtime.run(
+    { ...a, agentSessionId: first.agentSessionId! },
+    { method: "thread/goal/set", params: { status: "active", objective: "work" }, goal: true },
+  );
+  const resume = p.calls.find((call) => call.method === "thread/resume");
+  expect(resume?.params.config).toMatchObject({ "shell_environment_policy.set": { PSTDIO_INVOCATION_TOKEN: "" } });
+});
+
+test("cancelled goal inspection cannot unload a thread", async () => {
+  const p = setup();
+  const a = input("cancel", "project");
+  const worker = p.runtime.worker(a);
+  const id = await worker.load(a);
+  const held = p.holdNext("thread/goal/get");
+  const controller = new AbortController();
+  const result = worker
+    .load(
+      { ...a, agentSessionId: id, signal: controller.signal, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "synthetic" } },
+      true,
+    )
+    .catch((error) => error);
+  await held.requested;
+  controller.abort();
+  held.reply({ goal: null });
+  expect(await result).toBeInstanceOf(Error);
+  expect(p.calls.some((call) => call.method === "thread/unsubscribe")).toBe(false);
+});
+
+test("a session cannot be released for reuse without confirming unload on a shared server", async () => {
+  const p = setup();
+  const first = await p.runtime.run(input("a", "project"));
+  await first.stop();
+  await p.runtime.run(input("b", "project"));
+  const held = p.holdNext("thread/unsubscribe");
+  const result = p.runtime.releaseSession("project", "a").catch((error) => error);
+  await held.requested;
+  held.reply({ status: "notSubscribed" });
+  expect(await result).toBeInstanceOf(Error);
+});
+
+test("a copied thread waits for unload before becoming available for resume", async () => {
+  const p = setup();
+  const a = input("source", "project");
+  const first = await p.runtime.run(a);
+  const held = p.holdNext("thread/unsubscribe");
+  const copied = p.runtime.fork({ ...a, agentSessionId: first.agentSessionId! });
+  await held.requested;
+  held.reply({ status: "unsubscribed" });
+  expect(await Promise.race([copied, Bun.sleep(0).then(() => "pending")])).toBe("pending");
+  p.children[0].emit({ method: "thread/closed", params: { threadId: "forked-thread" } });
+  expect(await copied).toBe("forked-thread");
+});
+
+test("control reload after cancelled rotation does not restore the first request's identity", async () => {
+  const p = setup();
+  const a = input("reload", "project");
+  const initial = { ...a, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "synthetic" } };
+  const worker = p.runtime.worker(initial);
+  const threadId = await worker.load(initial);
+  let changes = 0;
+  const stop = p.runtime.observeCommands({ ...a, agentSessionId: threadId }, () => changes++);
+  const held = p.holdNext("thread/unsubscribe");
+  const controller = new AbortController();
+  const rotation = worker
+    .load({ ...a, agentSessionId: threadId, signal: controller.signal }, true)
+    .catch((error) => error);
+  await held.requested;
+  controller.abort();
+  held.reply({ status: "unsubscribed" });
+  p.children[0].emit({ method: "thread/closed", params: { threadId } });
+  expect(await rotation).toBeInstanceOf(Error);
+  expect(changes).toBeGreaterThan(0);
+  stop();
+  await worker.request("thread/goal/clear", { threadId });
+  expect(p.calls.find((call) => call.method === "thread/resume")?.params.config).toMatchObject({
+    "shell_environment_policy.set": { PSTDIO_INVOCATION_TOKEN: "" },
+  });
+});
+
+test("a cancelled first start retries with a new thread when no rollout was saved", async () => {
+  const p = setup();
+  const a = input("retry", "project");
+  const controller = new AbortController();
+  const held = p.holdNext("thread/start");
+  const attempt = p.runtime
+    .run({ ...a, signal: controller.signal, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "first" } })
+    .catch((error) => error);
+  await held.requested;
+  controller.abort();
+  held.reply();
+  expect(await attempt).toBeInstanceOf(Error);
+  const retry = await p.runtime.run({ ...a, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "second" } });
+  expect(p.calls.filter((call) => call.method === "thread/start")).toHaveLength(2);
+  expect(p.calls.some((call) => call.method === "thread/resume")).toBe(false);
+  await retry.stop();
 });

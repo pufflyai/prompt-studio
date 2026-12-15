@@ -3,8 +3,10 @@ import { join, resolve } from "node:path";
 import { registrySourceRef, releaseBundleHost, unpackExtension } from "pstdio-extensions/distribution";
 import { expandHomePath } from "pstdio-paths";
 import { isLocalExtensionSource } from "./extension-install-paths";
+import { hashExtensionSourceAsync } from "./extension-preparation";
 import { prepareNamedSource } from "./extension-source-checkout";
 import type { InstallExtensionSourceInput, PreparedNamedInstallSource } from "./install-extension-source-types";
+import { linkedFolderRef } from "./linked-folder-source";
 import { readWarmedExtensionRelease } from "./prepared-release-bundle";
 
 const expandInstallSource = (path: string, homedir: () => string) =>
@@ -17,6 +19,7 @@ export const resolveRegistrySource = async (
   input: InstallExtensionSourceInput,
   source: NonNullable<InstallExtensionSourceInput["registrySource"]>,
   tempDir: string,
+  purpose: "install" | "prefetch" = "install",
 ) => {
   const { createRegistryClient } = await import("pstdio-extensions/distribution");
   const { EXTENSION_API_VERSION } = await import("pstdio-api-contracts/extension-kernel");
@@ -25,7 +28,8 @@ export const resolveRegistrySource = async (
   const descriptor =
     !input.skipRuntimeBundle &&
     release.bundles?.find((bundle) => bundle.host === releaseBundleHost() && bundle.sourceSha256 === release.sha256);
-  const warmed = descriptor && (await readWarmedExtensionRelease(descriptor, release));
+  const warmed = descriptor && (await readWarmedExtensionRelease(descriptor, release, input.signal, purpose));
+  input.signal?.throwIfAborted();
   if (warmed) {
     const ref = registrySourceRef({
       registry: source.url.replace(/\/$/, ""),
@@ -81,6 +85,12 @@ export const resolveInstallSource = async (
       await unpackExtension(await Bun.file(path).bytes(), target);
       return { kind: "local" as const, path: target, ref: path };
     }
+    if (input.linkFolder)
+      return {
+        kind: "local" as const,
+        path,
+        ref: linkedFolderRef({ path, hash: await hashExtensionSourceAsync(path) }),
+      };
     return { kind: "local" as const, path, ref: undefined };
   }
 

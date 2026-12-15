@@ -163,7 +163,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   const identityRevision = crypto.randomUUID();
   const memoryRevision = crypto.randomUUID();
   const createdAt = new Date().toISOString();
-  const [identity, memory, hourly] = await Promise.all([
+  const [identity, memory, projectCheck] = await Promise.all([
     stageMarkdown(ctx.storage, markdown),
     stageMarkdown(ctx.storage, ""),
     stageRoutine(ctx.storage, deviceId, { ...projectStatusCheck, agentId: id }),
@@ -185,7 +185,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   const { records } = ctx.storage;
   try {
     await saveRecords(ctx.storage, [
-      hourly,
+      projectCheck,
       { recordId: records.id(agentKey(id)), expectedRevision: baseline.revision, replace: agent, deleted: false },
       {
         recordId: records.id(identityKey(identityRevision)),

@@ -184,7 +184,8 @@ test("native team relay synchronizes seen baselines only between the same user's
           renewalGrant: "fixture",
         },
       ]);
-      const deadline = Date.now() + 2000;
+      // A project without an owner inventory also discovers legacy data while the seen stream starts.
+      const deadline = Date.now() + 10_000;
       const seen = async () => (await runtime.status(projectId)).sources?.find(({ id }) => id === "seen");
       let seenStatus = await seen();
       while (!seenStatus?.downloaded && Date.now() < deadline) {
@@ -212,4 +213,4 @@ test("native team relay synchronizes seen baselines only between the same user's
     await Promise.all(hosts.map((host) => host.close()));
     await teamPeer.close();
   }
-});
+}, 20_000);

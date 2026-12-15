@@ -1,4 +1,7 @@
+import { homedir } from "node:os";
+import { resolve } from "node:path";
 import { PstdioApiError } from "@pstdio/sdk/client";
+import { expandHomePath } from "pstdio-paths";
 import type { Arguments, Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 import { findProjectRoot, readConfig } from "@/features/config/config";
@@ -34,6 +37,11 @@ export const builder = (yargs: Argv) =>
     .option("branch", {
       type: "string",
       describe: "Install from a branch instead of this release (for extension development)",
+    })
+    .option("link", {
+      type: "boolean",
+      default: false,
+      describe: "Keep following the folder, for example one synced by OneDrive, and offer its changes as updates",
     });
 
 type Deps = {
@@ -74,14 +82,27 @@ export const createHandler =
       const source = isLocalExtensionSource(argv.source) ? argv.source : undefined;
       throw linkedProjectRequired({ command: "add", cwd: deps.cwd(), source });
     }
+    if (argv.link && !isLocalExtensionSource(argv.source))
+      throw new Error("--link needs a folder path, such as ~/OneDrive/extensions/my-extension.");
     await deps.ensureApi(process.env.PSTDIO_API_URL);
     const options = { installName: argv.name, force: argv.force, skipInstall: argv["skip-install"] };
+    const linked = argv.link
+      ? ({
+          ...options,
+          source: {
+            kind: "host-folder",
+            path: resolve(deps.cwd(), expandHomePath(argv.source, homedir())),
+            link: true,
+          },
+        } as const)
+      : undefined;
     try {
       const result = await deps.install(
         project.projectId,
-        isLocalExtensionSource(argv.source)
-          ? await deps.upload(argv.source, options, project.projectId)
-          : { ...options, source: { kind: "catalog", name: argv.source, ref: argv.branch } },
+        linked ??
+          (isLocalExtensionSource(argv.source)
+            ? await deps.upload(argv.source, options, project.projectId)
+            : { ...options, source: { kind: "catalog", name: argv.source, ref: argv.branch } }),
       );
       deps.log(formatInstallOutput(result.source, project.projectId));
     } catch (error) {

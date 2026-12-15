@@ -10,6 +10,9 @@ interface FolderPickerProps {
   selectionDisabled?: boolean;
   initialPath?: string;
   error?: string;
+  title?: string;
+  selectLabel?: string;
+  alternateSelect?: { label: string; tooltip?: string; onSelect: (path: string) => void };
 }
 export const FolderPicker = (props: FolderPickerProps) => {
   const [navigation, setNavigation] = useState({ path: props.initialPath ?? "~" });
@@ -71,6 +74,15 @@ export const FolderPicker = (props: FolderPickerProps) => {
       isOpening={props.isOpening}
       selectionDisabled={props.selectionDisabled}
       error={error || props.error}
+      title={props.title}
+      selectLabel={props.selectLabel}
+      alternateSelect={
+        props.alternateSelect && {
+          label: props.alternateSelect.label,
+          tooltip: props.alternateSelect.tooltip,
+          onSelect: () => props.alternateSelect?.onSelect(currentPath),
+        }
+      }
       onClose={props.onClose}
       onSelect={() => {
         void props.onSelect(currentPath);

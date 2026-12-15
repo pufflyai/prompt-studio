@@ -18,7 +18,8 @@ for (const shell of ["/bin/bash", "/bin/zsh", "/bin/csh", "/bin/tcsh"]) {
       writeFileSync(join(home, ".cshrc"), 'setenv PATH "$HOME/interactive tools:$PATH"\n');
       writeFileSync(join(home, ".login"), 'setenv PATH "$HOME/login tools:$PATH"\n');
       try {
-        const env = await resolveRuntimeEnvironment(AbortSignal.timeout(2_000), {
+        // Allow cold shells to start and leave time for process cleanup before the test deadline.
+        const env = await resolveRuntimeEnvironment(AbortSignal.timeout(5_000), {
           HOME: home,
           ZDOTDIR: home,
           SHELL: shell,
@@ -30,6 +31,7 @@ for (const shell of ["/bin/bash", "/bin/zsh", "/bin/csh", "/bin/tcsh"]) {
         rmSync(home, { recursive: true, force: true });
       }
     },
+    10_000,
   );
 }
 

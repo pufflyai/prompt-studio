@@ -7,6 +7,7 @@ import { PerformanceTranslations } from "../translations";
 interface PerformanceRootProps {
   context: ExtensionViewRenderContext;
   children: React.ReactNode;
+  preload?: boolean;
 }
 
 export const PerformanceRoot = (props: PerformanceRootProps) => {
@@ -15,7 +16,7 @@ export const PerformanceRoot = (props: PerformanceRootProps) => {
   return (
     <ChakraProvider value={psTheme}>
       <PerformanceTranslations value={{ locale: context.locale, t: context.t }}>
-        <Activity mode={visible ? "visible" : "hidden"}>{children}</Activity>
+        {props.preload ? children : <Activity mode={visible ? "visible" : "hidden"}>{children}</Activity>}
       </PerformanceTranslations>
     </ChakraProvider>
   );

@@ -11,7 +11,13 @@ export default { title: "Extensions/Supervisor", fullscreen: true };
 
 const t = (_: string, fallback?: string) => fallback?.replace("{{name}}", "Supervisor") ?? "";
 
-export function Activity() {
+export const Activity = {
+  args: { loading: false },
+  controls: { loading: { type: "boolean", label: "Loading activity" } },
+  render: ActivityPreview,
+};
+
+function ActivityPreview({ loading }: { loading: boolean }) {
   const [files, setFiles] = useState<Record<string, File[]>>({});
   const [sentId, setSentId] = useState<string>();
   const [enabled, setEnabled] = useState(true);
@@ -65,9 +71,12 @@ export function Activity() {
     },
   ]);
 
+  const visible = loading ? [] : items;
   return (
     <ActivityView
       t={t}
+      loading={loading}
+      busy={loading}
       enabled={enabled}
       name="Supervisor"
       queryThread={session}
@@ -82,14 +91,14 @@ export function Activity() {
       sentId={sentId}
       files={files}
       onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
-      upcoming={routines.actions}
+      upcoming={loading ? [] : routines.actions}
       onCancelUpcoming={(action) => routines.cancel(action.id)}
       items={
         session
-          ? items
+          ? visible
               .filter((item) => item.threadId === session)
               .map((item) => ({ ...item, startsSession: false, canOpen: false }))
-          : items
+          : visible
       }
       onDraft={(value, key = "") => setDrafts((current) => ({ ...current, [key]: value }))}
       onSubmit={(prompt, threadId) => {

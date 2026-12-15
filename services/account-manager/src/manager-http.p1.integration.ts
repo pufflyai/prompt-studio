@@ -3,6 +3,7 @@ import { createLocalJWKSet, jwtVerify } from "jose";
 import { connectDevice, createAuthorityFixture, deviceProfile, provisionAccount } from "./authority.fixture";
 import * as implementation from "./index";
 import { createAuthenticationFixture } from "./manager-authentication.fixture";
+import { accounts, teams } from "./schema";
 
 const fixture = createAuthorityFixture(implementation);
 beforeAll(() => fixture.initialize());
@@ -203,5 +204,32 @@ test("renewal under a path signs access for the full manager and relay addresses
     expect(await verify(access.token)).toMatchObject({ accountId, environmentId: grant.deviceId });
   } finally {
     await authentication.close();
+  }
+});
+
+test("the private account total counts personal accounts and excludes teams", async () => {
+  const { authentication, request } = setup();
+  const manager = fixture.owner();
+  try {
+    const before = await authentication.auth.countPersonalAccounts();
+    await provisionAccount(manager);
+    const db = authentication.connection.db;
+    const teamId = crypto.randomUUID();
+    await db.transaction(async (tx) => {
+      await tx.insert(accounts).values([
+        { id: teamId, state: "active", ownerIssuer: null, ownerSubject: null },
+        {
+          id: crypto.randomUUID(),
+          state: "disabled",
+          ownerIssuer: "https://accounts.google.com",
+          ownerSubject: crypto.randomUUID(),
+        },
+      ]);
+      await tx.insert(teams).values({ accountId: teamId, name: "Metrics fixture" });
+    });
+    expect(await authentication.auth.countPersonalAccounts()).toBe(before + 2);
+    expect((await request("/metrics")).status).toBe(404);
+  } finally {
+    await Promise.all([manager.close(), authentication.close()]);
   }
 });

@@ -21,10 +21,7 @@ condition. PS-735's platform delivery and PS-877's hosted Relay are Done; keep
 PS-789 unfinished until its actual acceptance criteria are met. Do not start
 competing work or change dependencies to bypass unfinished acceptance.
 
-For each run, save the following under the `filesPath` returned by
-`pst pstdio.reports reports write --kind change_request --name <ticket-purpose-session> --template change-request`:
-Use a unique ticket/purpose/session name in parallel work. Preserve existing names and IDs;
-verify that a returned checkout belongs to you before editing it.
+Publish each run’s evidence to the ticket’s Activity feed. Include the following details and attach the logs.
 
 - Workspace, branch, exact HEAD, dirty status, current `origin/main`, prerequisite
   branch heads and PR URLs. Record which prerequisite commits are present.
@@ -59,7 +56,7 @@ against controlled account/relay peers proves packaged client behavior only.
 | Object, nested-key and identified-list edits           | New phase 1 scenario                                            | Real packaged storage clients merge independent field/item edits, not only simulated two-device storage                                                                                                          |
 | Atomic multi-record delivery                           | New phase 1 scenario; `packaged-document-sync-smoke.p1.test.ts`                                                               | Receiver observations show only complete before/after sets; final equality alone cannot prove absence of intermediate partial states                                                                             |
 | Missed replacements and repair                         | New phase 1 scenario; relay fixture controls; `packages/pstdio-sync/src/relay/document-sync.p0.test.ts`                       | One device misses several actual replacements with covered history trimmed; its offline edits survive. A validly encrypted incomplete state is repaired from retained client edits                               |
-| Number uniqueness and old aliases                      | New phase 1 scenario; `packaged-grouped-storage-smoke.p2.test.ts`                                                             | Offline same-kind allocations collide, converge to unique current numbers, and old shared aliases resolve every affected resource; verify Planner and Reports adoption separately                                |
+| Number uniqueness and old aliases                      | New phase 1 scenario; `packaged-grouped-storage-smoke.p2.test.ts`                                                             | Offline same-kind allocations collide, converge to unique current numbers, and old shared aliases resolve every affected resource; verify Planner adoption separately                                |
 | Deterministic migrations and order                     | New phase 1 scenario; `packaged-cloud-extension-set-smoke.p2.test.ts` | Offline migration outputs use the same IDs without duplicates; concurrent card moves produce the same order with every card once; core-only checks do not prove Planner adoption                                 |
 | Local then re-enabled                                  | New phase 1 scenario; coverage gap after removing the unowned flaky picker case ([ADR 0101](../../adrs/0101-temporary-flaky-test-quarantine.md#removed-unowned-release-cases)) | Account-wide Local status, independent retained copies, two-device edits while local and identical merged content after re-enable                                                                                |
 | Reset and new-device recovery                          | New phase 1 scenario; `packaged-cloud-notes-onboarding.p2.test.ts`; picker recovery coverage gap recorded in [ADR 0101](../../adrs/0101-temporary-flaky-test-quarantine.md#removed-unowned-release-cases) | Reset a disposable home and database; perform supervised Google login; discover every cloud project and recover content from stored data, without copying the source database                                    |

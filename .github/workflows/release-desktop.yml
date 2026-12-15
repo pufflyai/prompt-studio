@@ -125,11 +125,67 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "26.7.0"
+      - name: Set up Windows cold installation storage
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/setup-windows-temp
+        with:
+          dev-drive: "true"
       - uses: actions/download-artifact@v4
         with:
           name: validation-app-${{ matrix.target }}
           run-id: ${{ inputs.artifact_run_id }}
           github-token: ${{ github.token }}
+      - name: Read the original app build identity
+        if: matrix.fresh || runner.os == 'Windows'
+        id: app-build
+        shell: bash
+        run: |
+          source_sha=$(bun -e '
+            const { versionSha } = await Bun.file("production-build-identity.json").json();
+            if (!/^[0-9a-f]{40}$/.test(versionSha)) throw new Error("Invalid app build commit");
+            console.log(versionSha);')
+          echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
+      - name: Check out the original app's harness lockfiles
+        if: matrix.fresh || runner.os == 'Windows'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.app-build.outputs.sha }}
+          path: __test-tmp__/app-build
+          sparse-checkout: |
+            /extensions/harness-codex/package.json
+            /extensions/harness-codex/bun.lock
+            /extensions/harness-claude-code/package.json
+            /extensions/harness-claude-code/bun.lock
+            /extensions/harness-open-code/package.json
+            /extensions/harness-open-code/bun.lock
+          sparse-checkout-cone-mode: false
+      - name: Prepare locked harness package downloads
+        if: matrix.fresh || runner.os == 'Windows'
+        id: harness-cache
+        uses: ./.github/actions/cache-harness-packages
+        with:
+          source-path: __test-tmp__/app-build
+          upgrade-only: ${{ !matrix.fresh }}
+      - name: Check out the Intel Mac baseline harness lockfiles
+        if: matrix.target == 'darwin-x64'
+        uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ inputs.baseline }}
+          path: __test-tmp__/harness-baseline
+          persist-credentials: false
+          sparse-checkout: |
+            /extensions/harness-codex/package.json
+            /extensions/harness-codex/bun.lock
+            /extensions/harness-claude-code/package.json
+            /extensions/harness-claude-code/bun.lock
+          sparse-checkout-cone-mode: false
+      - name: Prepare Intel Mac baseline harness package downloads
+        if: matrix.target == 'darwin-x64'
+        id: baseline-harness-cache
+        uses: ./.github/actions/cache-harness-packages
+        with:
+          source-path: __test-tmp__/harness-baseline
+          upgrade-only: true
       - name: Run the owning harness smoke on the original native app
         shell: bash
         env:
@@ -137,6 +193,7 @@ jobs:
           BASELINE: ${{ inputs.baseline }}
           TARGET: ${{ matrix.target }}
           FRESH: ${{ matrix.fresh }}
+          E2E_BUN_CACHE_DIR: ${{ steps.baseline-harness-cache.outputs.path || steps.harness-cache.outputs.path }}
         run: |
           set -euo pipefail
           tar -xzf "validation-app-$TARGET.tar.gz" -C clients/desktop
@@ -155,6 +212,7 @@ jobs:
           chmod +x "$candidate" "$baseline_dir/$asset"
           set -- "$candidate" "$baseline_dir/$asset"
           if [[ "$FRESH" != true ]]; then set -- "$@" --upgrade-only; fi
+          export E2E_BUN_CACHE_DIR="${E2E_BUN_CACHE_DIR:-$(bun pm cache)}"
           unset GH_TOKEN
           bun run --cwd packages/e2e test:packaged:harnesses "$@"
       - name: Preserve the required quarantine report
@@ -196,6 +254,7 @@ jobs:
           ref: ${{ github.workflow_sha }}
           path: __test-tmp__/native-installer
           sparse-checkout: |
+            /.github/actions/cache-harness-packages/
             /scripts/ci/install-native-dependencies.ts
             /scripts/ci/native-dependency-environment.ts
             /packages/e2e/package.json
@@ -409,19 +468,33 @@ jobs:
           PLAN_DISPLAY: ${{ matrix.platform == 'linux' }}
 
       - name: Prepare locked harness package downloads
-        if: env.PSTDIO_PREBUILD_UPGRADE_TOOLS == '1'
-        shell: bash
-        run: |
-          set -euo pipefail
-          staging=$(mktemp -d "$RUNNER_TEMP/pstdio-harness-packages.XXXXXX")
-          trap 'rm -rf -- "$staging"' EXIT
-          for harness in harness-codex harness-claude-code harness-open-code; do
-            source="extensions/$harness"
-            if [[ ! -f "$source/bun.lock" ]]; then continue; fi
-            mkdir "$staging/$harness"
-            cp "$source/package.json" "$source/bun.lock" "$staging/$harness/"
-            (cd "$staging/$harness" && bun install --frozen-lockfile --ignore-scripts --production)
-          done
+        if: env.PSTDIO_PREBUILD_UPGRADE_TOOLS == '1' || runner.os == 'Windows'
+        id: harness-cache
+        uses: ./__test-tmp__/native-installer/.github/actions/cache-harness-packages
+        with:
+          upgrade-only: ${{ runner.os == 'Windows' }}
+
+      - name: Check out the Intel Mac baseline harness lockfiles
+        if: matrix.target == 'darwin-x64'
+        uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ inputs.harness_smoke_baseline }}
+          path: __test-tmp__/harness-baseline
+          persist-credentials: false
+          sparse-checkout: |
+            /extensions/harness-codex/package.json
+            /extensions/harness-codex/bun.lock
+            /extensions/harness-claude-code/package.json
+            /extensions/harness-claude-code/bun.lock
+          sparse-checkout-cone-mode: false
+
+      - name: Prepare Intel Mac baseline harness package downloads
+        if: matrix.target == 'darwin-x64'
+        id: baseline-harness-cache
+        uses: ./__test-tmp__/native-installer/.github/actions/cache-harness-packages
+        with:
+          source-path: __test-tmp__/harness-baseline
+          upgrade-only: true
 
       - name: Verify native harnesses on the first launch of an upgraded profile
         shell: bash
@@ -430,6 +503,7 @@ jobs:
           BASELINE: ${{ inputs.harness_smoke_baseline }}
           TARGET: ${{ matrix.target }}
           FRESH_HARNESS_SMOKE: ${{ inputs.harness_smoke && env.PSTDIO_PREBUILD_UPGRADE_TOOLS == '1' }}
+          E2E_BUN_CACHE_DIR: ${{ steps.baseline-harness-cache.outputs.path || steps.harness-cache.outputs.path }}
         run: |
           set -euo pipefail
           test -n "$BASELINE"
@@ -457,7 +531,7 @@ jobs:
           set -- "$candidate" "$baseline_dir/$asset"
           if [[ "$FRESH_HARNESS_SMOKE" != true ]]; then set -- "$@" --upgrade-only; fi
           # Borrow the job's downloaded packages. Each profile still installs its own pinned CLIs on demand.
-          export E2E_BUN_CACHE_DIR="$(bun pm cache)"
+          export E2E_BUN_CACHE_DIR="${E2E_BUN_CACHE_DIR:-$(bun pm cache)}"
           unset GH_TOKEN
           bun run --cwd __test-tmp__/native-installer/packages/e2e test:packaged:harnesses "$@"
 

@@ -1,3 +1,4 @@
+import type { CDPSession } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { expect, test } from "../scripts/webview-test";
 import { uiOrigin } from "../ui-server";
@@ -27,20 +28,24 @@ const forgedHostScript = `
   parent.postMessage({ forgedHostMessagesSent: true }, "*");
 `;
 
+const hostMessageListeners = async (cdp: CDPSession) => {
+  const { result } = await cdp.send("Runtime.evaluate", { expression: "window" });
+  const objectId = result.objectId as string;
+  try {
+    const { listeners } = await cdp.send("DOMDebugger.getEventListeners", { objectId });
+    return listeners.filter((listener) => listener.type === "message").length;
+  } finally {
+    await cdp.send("Runtime.releaseObject", { objectId });
+  }
+};
+
 test("host messages to a webview leave no listeners on the host window", async ({ page, request }) => {
   await deleteAllProjects(request);
   await page.goto("/");
   const picker = page.getByRole("dialog", { name: "Projects", exact: true }).last();
   await expect(picker).toBeVisible();
   const cdp = await page.context().newCDPSession(page);
-  const hostMessageListeners = async () => {
-    const { result } = await cdp.send("Runtime.evaluate", { expression: "window" });
-    const objectId = result.objectId as string;
-    const { listeners } = await cdp.send("DOMDebugger.getEventListeners", { objectId });
-    await cdp.send("Runtime.releaseObject", { objectId });
-    return listeners.filter((listener) => listener.type === "message").length;
-  };
-  const withoutWebviews = await hostMessageListeners();
+  const withoutWebviews = await hostMessageListeners(cdp);
   const response = await request.post(`${uiOrigin}/v1/projects`, {
     data: folderProjectInput({ name: "Webview bridge listeners" }),
   });
@@ -57,7 +62,7 @@ test("host messages to a webview leave no listeners on the host window", async (
 
     await increment.click();
     await expect(lab.getByText("1", { exact: true })).toBeVisible();
-    const baseline = await hostMessageListeners();
+    const baseline = await hostMessageListeners(cdp);
 
     // Each command sends the webview a props update and command events over the bridge.
     for (let counter = 2; counter <= 6; counter += 1) {
@@ -65,10 +70,40 @@ test("host messages to a webview leave no listeners on the host window", async (
       await expect(lab.getByText(String(counter), { exact: true })).toBeVisible();
     }
 
-    await expect.poll(hostMessageListeners).toBeLessThanOrEqual(baseline);
+    await expect.poll(() => hostMessageListeners(cdp)).toBeLessThanOrEqual(baseline);
     expect((await request.delete(`${uiOrigin}/v1/projects/${project.id}`)).ok()).toBe(true);
     await expect(page.locator("iframe")).toHaveCount(0);
-    await expect.poll(hostMessageListeners).toBeLessThanOrEqual(withoutWebviews);
+    await expect.poll(() => hostMessageListeners(cdp)).toBeLessThanOrEqual(withoutWebviews);
+  } finally {
+    await cdp.detach().catch(() => {});
+    await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
+  }
+});
+
+test("deleting a project releases the bridge while a webview is still loading", async ({ page, request }) => {
+  await deleteAllProjects(request);
+  await page.goto("/");
+  await expect(page.getByRole("dialog", { name: "Projects", exact: true }).last()).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  const withoutWebviews = await hostMessageListeners(cdp);
+  const response = await request.post(`${uiOrigin}/v1/projects`, {
+    data: folderProjectInput({ name: "Loading webview bridge" }),
+  });
+  expect(response.ok()).toBe(true);
+  const project = (await response.json()) as { id: string };
+  try {
+    const runtimeUrl = /\/test\.webview-host\.view\.page\/runtime(?:\?|$)/;
+    // A runtime document that never starts leaves its host connection waiting for a handshake.
+    await page.route(runtimeUrl, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
+    await Promise.all([
+      page.waitForResponse(runtimeUrl),
+      page.goto(`/projects/${project.id}/extensions/test.webview-host/host`),
+    ]);
+    await expect(page.locator('iframe[title="Host page"]')).toHaveCount(1);
+
+    expect((await request.delete(`${uiOrigin}/v1/projects/${project.id}`)).ok()).toBe(true);
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await expect.poll(() => hostMessageListeners(cdp)).toBeLessThanOrEqual(withoutWebviews);
   } finally {
     await cdp.detach().catch(() => {});
     await request.delete(`${uiOrigin}/v1/projects/${project.id}`);

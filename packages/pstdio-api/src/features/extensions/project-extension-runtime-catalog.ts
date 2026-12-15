@@ -76,6 +76,28 @@ const logLoadFailure = (context: LoadContext, error: unknown) => {
   );
 };
 
+const logInvalidation = (input: RuntimeInvalidationInput, affected: number) => {
+  apiLogger.info(
+    {
+      affected_projects: affected,
+      event: "extensions.runtime_catalog.invalidated",
+      project_id: input.projectId,
+      reason: input.reason,
+      source_path: input.sourcePath,
+    },
+    "Invalidated project extension runtime snapshots",
+  );
+};
+
+const catalogWaitMs = (states: Map<string, ProjectState>) => {
+  const now = performance.now();
+  let oldest = now;
+  for (const state of states.values()) {
+    oldest = Math.min(oldest, state.loadStartedAt ?? now, state.executions.deferredSince() ?? now);
+  }
+  return Math.floor(now - oldest);
+};
+
 export const createProjectExtensionRuntimeCatalog = (deps: {
   extensionService: ReturnType<typeof createExtensionService>;
   projectService: ReturnType<typeof createProjectService>;
@@ -83,6 +105,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   loadSources?: typeof loadExtensionSources;
   extensionStorageService?: ExtensionStorageIndexService;
   observer?: ProjectExtensionRuntimeCatalogObserver;
+  onDeferredReady?: (projectId: string) => void;
 }) => {
   const sources = createExtensionSourceCache({ loadSources: deps.loadSources });
 
@@ -90,7 +113,11 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   const invalidationListeners = new Set<(input: RuntimeInvalidationInput) => void>();
   let generation = 0;
 
-  const stateFor = (projectId: string) => projectRuntimeState(states, projectId);
+  const stateFor = (projectId: string) =>
+    projectRuntimeState(states, projectId, () => {
+      invalidate({ projectId, reason: "runtime_refresh" });
+      deps.onDeferredReady?.(projectId);
+    });
 
   const discardStaleLoad = (context: LoadContext) => {
     deps.observer?.onDiscard?.({ projectId: context.projectId, code: "extension_runtime_generation_stale" });
@@ -128,6 +155,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     )
       state.executionRevision += 1;
     const executionRevision = state.executionRevision;
+    state.executions.clearDeferral();
     state.current = snapshot;
     state.staleView = null;
     state.loadedRevision = context.startRevision;
@@ -213,8 +241,12 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   };
 
   const startLoad = (projectId: string, state: ProjectState) => {
+    state.loadStartedAt = performance.now();
     const loading = runLoad(projectId, state).finally(() => {
-      if (state.loading === loading) state.loading = null;
+      if (state.loading === loading) {
+        state.loading = null;
+        state.loadStartedAt = undefined;
+      }
     });
     state.loading = loading;
     return loading;
@@ -276,21 +308,13 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       }
     }
 
-    apiLogger.info(
-      {
-        affected_projects: affected,
-        event: "extensions.runtime_catalog.invalidated",
-        project_id: input.projectId,
-        reason: input.reason,
-        source_path: input.sourcePath,
-      },
-      "Invalidated project extension runtime snapshots",
-    );
+    logInvalidation(input, affected);
     for (const listener of invalidationListeners) listener(input);
   };
 
   return {
     get: ensureReady,
+    catalogWaitMs: () => catalogWaitMs(states),
     ensureReady,
     readPublishedSnapshot: (projectId: string) => readReadyRuntimeSnapshot(states.get(projectId)),
     getSourcesRuntime: sources.loadRuntime,

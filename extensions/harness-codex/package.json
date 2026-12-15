@@ -1,6 +1,6 @@
 {
   "name": "harness-codex",
-  "version": "0.48.6",
+  "version": "0.48.7",
   "displayName": "Codex",
   "description": "Contributes the Codex agent harness.",
   "publisher": "pstdio",
@@ -22,8 +22,8 @@
     "format": "biome check --write ."
   },
   "dependencies": {
-    "@openai/codex": "0.176.0",
-    "@pstdio/sdk": "0.47.0-nightly.20261112030231"
+    "@openai/codex": "0.177.4",
+    "@pstdio/sdk": "0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

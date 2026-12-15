@@ -1,5 +1,13 @@
 # harness-codex
 
+## 0.48.7
+
+_2026-12-14_
+
+### Patch Changes
+
+- ffd9306: Update the bundled Codex CLI to 0.177.4 so eligible accounts can select GPT-6.3 Astra.
+
 ## 0.48.6
 
 _2026-12-13_

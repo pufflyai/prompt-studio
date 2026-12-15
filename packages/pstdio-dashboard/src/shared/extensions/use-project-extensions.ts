@@ -74,6 +74,13 @@ export const useAddLocalExtensionFolder = (projectId: string | undefined) =>
     },
     accept: (result, _value, cache) => cache.storeExtension(result.extension),
   });
+/** Installs a host folder. A linked folder, such as one synced by OneDrive, offers its later edits as updates. */
+export const useInstallHostFolder = (projectId: string | undefined) =>
+  useExtensionMutation(projectId, "host-folder", {
+    run: ({ path, link, force }: { path: string; link: boolean; force: boolean }, target) =>
+      target.api.extensions.install(target.projectId, { source: { kind: "host-folder", path, link }, force }),
+    accept: (result, _value, cache) => cache.storeExtension(result.extension),
+  });
 export const useSetProjectExtensionEnabled = (projectId: string | undefined) =>
   useExtensionMutation(projectId, "enabled", {
     run: ({ instanceId, enabled }: { instanceId: string; enabled: boolean }, { api, projectId }) =>

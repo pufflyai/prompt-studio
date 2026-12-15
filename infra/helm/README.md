@@ -46,7 +46,7 @@ release.
 | --- | --- | --- |
 | Account Manager | `DATABASE_URL`, `BETTER_AUTH_SECRET`, configured provider credentials, and managed-package storage inputs if used | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
 | Relay | `DATABASE_URL`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `RELAY_ACCESS_TRUST` | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
-| Workspaces | `WORKSPACES_CONTROLLER_OPERATOR_TOKEN` and `WORKSPACES_TEMPLATES` (comma-separated approved template names) | — |
+| Workspaces | `WORKSPACES_CONTROLLER_OPERATOR_TOKEN` and optional `WORKSPACES_TEMPLATES` (manual launch names, required only without workspace jobs) | — |
 | PSX when enabled | Retain the registry's database, storage and authentication inputs | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
 | PocketCoder | See the upstream chart's `store.database.urlSecret` and `keys.secretName` | Configured by the upstream subchart |
 
@@ -89,6 +89,11 @@ requested preview, and current authorization lifetime.
 
 ## Enable workspace creation
 
+Configure [project tests and previews](../terraform/README.md#project-tests-and-previews)
+in the Terraform release. Terraform supplies runtime limits, permissions and
+admission reservations. Users manage their project templates. Keep the existing wildcard view ingress and
+supply the transfer Secret in the application namespace.
+
 Workspace creation starts disabled. Provision a separate workspace namespace,
 label its worker pool, and configure a controller launch policy that reserves
 capacity and spend before a workspace starts. Supply its URL and token Secret
@@ -98,6 +103,54 @@ before enabling `workspaces.allowLaunch` in a separate upgrade. Keep creation
 closed during a controller move or rollback. The gateway also checks that the
 live controller reports healthy policy reconciliation before forwarding a launch.
 List and stop stay available while creation is disabled.
+
+## Signed-in Cloud monitoring
+
+Cloud Control uses the selected deployment's Workspaces gateway to read metrics and redacted Relay diagnostics. Set `workspaces.monitoringSecret` to a separate operator-owned Secret with a `config.json` key. Keep it separate from the Workspaces runtime Secret, which the controller can rotate.
+
+```json
+{
+  "origin": "http://pstdio-cloud-monitor:8080",
+  "readerToken": "<the monitoring gateway's reader token>",
+  "accounts": ["<approved Cloud operator account ID>"]
+}
+```
+
+The monitoring gateway's configured Manager origin must match the Workspaces gateway's public Accounts API origin. Use a separate telemetry backend or backend tenant for each deployment, including when reusing an existing collector. Deployments can share an environment label such as `production`. Roll the Workspaces deployment after changing its monitoring Secret to load the new settings. Cloud Control uses the operator's regular Cloud sign-in.
+
+For GKE, the support release scrapes Kubernetes node readiness, the Account Manager count, and the PSX catalog directly. Configure the Relay runtime with `METRICS_WRITE_URL=http://pstdio-cloud-monitor:8080/write/metrics` and `LOGS_WRITE_URL=http://pstdio-cloud-monitor:8080/write/logs` and their separate `METRICS_WRITE_TOKEN` and `LOGS_WRITE_TOKEN`. Use `RELAY_METRICS_TARGET=127.0.0.1:9464`, `MANAGER_METRICS_TARGET=pstdio-cloud-manager-metrics:9464`, and `DEPLOYMENT_METRICS_SCRAPED_BY_PROMETHEUS=true` so Alloy skips the catalog and duplicate account count. Manager and Relay need the same `MONITORING_ENVIRONMENT` as the gateway and a metrics listener on port 9464. Send Relay OTLP logs to `http://127.0.0.1:4318/v1/logs` and Account Manager OTLP logs to `http://pstdio-cloud-relay-telemetry:4318/v1/logs` through `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`.
+
+On the selected deployment, verify `pst pstdio.cloud-control relay connection-check`, then check `pst pstdio.cloud-control relay status` for a fresh Relay `failures` or `cleanup` observation. Verify both totals with `pst pstdio.cloud-control deployed monitoring-counts` and node history with `pst pstdio.cloud-control deployed monitoring-active-nodes --range hour`.
+
+### GKE Relay workers
+
+Set `support.monitoring.workers` in the GKE Terraform module when both workers are ready. Omit it if another collector already supplies them. The monitoring image must include `observer-main.js` and `probe-main.js` from the [Relay runtime](../relay/Dockerfile). Supply two distinct Secret names in the release namespace. Keep the files and all identities out of Terraform, Helm values and logs.
+
+| Terraform field | Secret key | Contents |
+| --- | --- | --- |
+| `observer_secret` | `observer.json` | Use a [read-only Relay login](../monitoring/readonly-role.sql) through `pstdio-cloud-sql:5432`. Include the dedicated canary account under alias `monitoring`, its quota and the cleanup grace period. |
+| `probe_secret` | `probe.json` | Use the same dedicated account, its own workbench and two independently enrolled devices. Set the checkpoint directory to `/checkpoint`. Use HTTPS for Manager, Relay and the monitoring query gateway. |
+
+Follow the [worker configuration and write budget](../../documentation/guides/development/0022-relay-monitoring.md#encrypted-canary-and-external-watchdog). Set both environments to match the gateway. The probe reads the observer's quota sample before writing. Missing or stale data suspends writes. Never substitute a personal account or a service database owner. Rotate the file references together when changing accounts.
+
+The release runs one worker StatefulSet on the system pool. Prometheus scrapes its two private listeners every 30 seconds. Allow for a retained 1 GiB checkpoint volume and the canary's metered traffic. Preserve the checkpoint across restarts and rollbacks. Reuse it only with the same canary. Stop the old probe before moving it. Verify the observer every 15 minutes and the probe every 5 minutes. The GKE deployment has no App Platform resource feed. Backup health requires actual backup and restore evidence.
+
+### Verify the deployed readings
+
+Use the installed Cloud Control extension in LOCAL mode. After two scrapes and a complete probe cycle, record UTC time and deployed image digests. Independently collect these values in the same interval. Repeat if inventory or counts change during verification.
+
+- Set `EXPECTED_MANAGER_ORIGIN` to the exact public Accounts API base including `/accounts`. Set `EXPECTED_READY_NODES` to the number of Kubernetes nodes with a true Ready condition across the cluster.
+- Set `EXPECTED_INSTANCES` to the VM count in only the configured GKE system and workspace pools. Sum the [supported hourly rates](../../extensions/cloud-control/src/gcp-e2-prices.ts) by region and machine shape and multiply by 730 for `EXPECTED_MONTHLY_USD`. Check the [pricing rules](../../extensions/cloud-control/src/gcp-compute-cost.ts). Missing inventory and unpriced VMs must keep cost unavailable.
+- Set `EXPECTED_EXTENSIONS` from a read-only PSX query, `SELECT count(DISTINCT extension_id) FROM extension_releases WHERE NOT withdrawn AND version !~ '-'`. Set `EXPECTED_ACCOUNTS` from Manager, `SELECT count(*) FROM manager_accounts WHERE "ownerIssuer" IS NOT NULL`.
+
+Export those six values and run the [deployed check](../../extensions/cloud-control/operator/production-monitoring.ts) from the repository root with an approved operator signed in. Run the second command separately with an ordinary signed-in account on the same deployment.
+
+```sh
+bun extensions/cloud-control/operator/production-monitoring.ts
+bun extensions/cloud-control/operator/production-monitoring.ts --viewer
+```
+
+The check compares both ranges, four heartbeat ages, chart queries and timestamped checks. A reported incident is still a reading. Investigate critical checks and any missing samples. An empty successful error query can mean no failures were recorded. Refresh Monitoring, switch from the last hour to the past week and inspect the five panels, health history, latency and failures. Save only redacted screenshots and aggregate results. An unavailable backend does not prove access denial.
 
 ## Package and render
 

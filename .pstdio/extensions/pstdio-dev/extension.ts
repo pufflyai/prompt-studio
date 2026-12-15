@@ -17,7 +17,7 @@ import { diagnosticsCommands } from "./src/diagnostics/commands";
 import { commands as insightsCommands } from "./src/insights/commands";
 import { analysisIndex } from "./src/insights/store";
 import { openInIsolationCommand, stopIsolationCommand } from "./src/isolation-commands";
-import { navigationTrees, pages, viewMenus, views } from "./src/pages";
+import { navigationTrees, pages, statusBarItems, viewMenus, views } from "./src/pages";
 import {
   cleanupDeletedPreview,
   cleanupPreviewRun,
@@ -117,6 +117,7 @@ export default defineExtension({
   resourceKinds: [isolatedPreviewResource],
   views: [...views, isolatedPreviewResourceView],
   pages: [...pages, isolatedPreviewResourcePage],
+  statusBarItems,
   hooks: [cleanupDeletedPreview, cleanupRemovedPreview, recoverPreviewCleanup],
   // Experimental themes that exercise every `pstdio.uiCore` style; kept here until they are ready to bundle.
   themes: [

@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { catalogRequest } from "./catalog";
+import { catalogMetrics, catalogRequest } from "./catalog";
 import { contributionPreviewRequest } from "./contribution-previews";
 import type { PsxDatabase } from "./database";
 import type { createPackageObjects } from "./objects";
@@ -97,6 +97,7 @@ const publicRequest = async (options: PsxOptions, request: Request, path: string
     await options.database.select({ id: extensionReleases.extensionId }).from(extensionReleases).limit(1);
     return Response.json({ status: "ok" });
   }
+  if (request.method === "GET" && path === "/api/catalog/metrics") return catalogMetrics(options.database);
   if (request.method === "GET" && path === "/api/catalog")
     return catalogRequest(options.database, new URL(request.url));
   if (request.method === "POST" && path === "/api/-/publish")

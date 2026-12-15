@@ -6,14 +6,20 @@ import type {
   WorkbenchExtensionAutomationRecord,
   WorkbenchExtensionHarnessRecord,
 } from "@pstdio/sdk/api";
+import { EmptyState } from "@pstdio/ui";
 import type { AgentInfo } from "pstdio-api-contracts";
 import { selectExtensionUpgradeCandidates } from "pstdio-api-contracts/extension-host";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageContentLayout } from "@/shared/components/page-content-layout";
-import { ExtensionActionFeedback, type ExtensionActionState } from "./extension-action-feedback";
+import type { ExtensionActionState } from "./extension-action-feedback";
 import { canStartExtensionUpgrade, type ExtensionUpgradeBatch, marketplaceActionKey } from "./extension-actions";
-import { defaultExtensionFilters, type ExtensionFilters, matchesExtensionSearch } from "./extension-filters";
+import {
+  defaultExtensionFilters,
+  type ExtensionFilters,
+  isIndividualExtension,
+  matchesExtensionSearch,
+} from "./extension-filters";
 import { ExtensionFolderDropZone } from "./extension-folder-drop-zone";
 import { unavailableExtensionHarnesses } from "./extension-harness-availability";
 import { ExtensionListRow } from "./extension-list-row";
@@ -53,6 +59,7 @@ export interface ExtensionsPanelViewProps {
   onOpenMarketplace?: (extension: MarketplaceExtension<true>) => void;
   onUpgradeAll?: (extensions: ProjectExtensionInstance[]) => void;
   onDropFolder?: (directory: FileSystemDirectoryEntry) => void;
+  onChooseFolder?: () => void;
 }
 
 const compareDisplayName = (a: { displayName: string }, b: { displayName: string }) =>
@@ -75,7 +82,7 @@ const getDiagnosticsByExtensionId = (extensions: ProjectExtensionInstance[], dia
 
 export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
   const {
-    extensions,
+    extensions: installed,
     actionStates = {},
     sourceChangingIds,
     onDismissAction,
@@ -105,10 +112,12 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
   const matches = (extension: ProjectExtensionInstance | MarketplaceExtension<true>) =>
     matchesExtensionSearch(extension, filters.search);
 
+  const extensions = installed.filter(isIndividualExtension);
   const diagnosticsByExtensionId = getDiagnosticsByExtensionId(extensions, diagnostics);
-  const sortedExtensions = [...extensions].sort(compareDisplayName);
-  const visible = sortedExtensions.filter(matches);
-  const availableMarketplace = marketplace.filter((extension) => !extension.installed).sort(compareDisplayName);
+  const visible = extensions.filter(matches).sort(compareDisplayName);
+  const availableMarketplace = marketplace
+    .filter((extension) => !extension.installed && isIndividualExtension(extension))
+    .sort(compareDisplayName);
   const visibleMarketplace = availableMarketplace.filter(matches);
   const groups = [
     { key: "enabled", extensions: visible.filter((extension) => extension.enabled) },
@@ -148,19 +157,31 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
           </Stack>
         }
       >
-        {visible.length === 0 && (
-          <Stack padding="lg" gap="md" align="start" data-testid="extensions-empty">
-            <Text textStyle="paragraph/S/regular" color="fg.muted">
-              {extensions.length === 0
-                ? t("projectSettings.extensionsPanel.empty")
-                : t("projectSettings.extensionsPanel.noMatches")}
-            </Text>
+        <Stack paddingX="lg" paddingTop="lg" paddingBottom="md" position="relative">
+          <ExtensionFolderDropZone
+            addingLabel={folderAction?.status === "running" ? folderAction.label : undefined}
+            onDropFolder={(folder) => onDropFolder?.(folder)}
+            onChooseFolder={props.onChooseFolder}
+            error={folderAction}
+            onDismissError={() => onDismissAction?.("$folder", folderAction)}
+            onRetryError={() => onRetryAction?.("$folder")}
+          />
+        </Stack>
+        {visible.length === 0 && visibleMarketplace.length === 0 && (
+          <EmptyState
+            data-testid="extensions-empty"
+            title={
+              filters.search
+                ? t("projectSettings.extensionsPanel.noMatches")
+                : t("projectSettings.extensionsPanel.empty")
+            }
+          >
             {filters.search && (
               <Button variant="outline" size="xs" onClick={clearSearch}>
                 {t("projectSettings.extensionsPanel.clearSearch")}
               </Button>
             )}
-          </Stack>
+          </EmptyState>
         )}
         <Stack gap="0">
           {groups
@@ -210,43 +231,37 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
             ])}
         </Stack>
 
-        <Text paddingX="lg" paddingTop="md" paddingBottom="2xs" textStyle="label/XS/medium" color="fg.subtle">
-          {t("projectSettings.extensionsPanel.marketplace.group", { count: availableMarketplace.length })}
-        </Text>
-        {availableMarketplace.length === 0 && (
+        {visibleMarketplace.length > 0 && (
+          <Stack gap="0" data-testid="extensions-group-available">
+            <Text
+              as="h2"
+              paddingX="lg"
+              paddingTop="md"
+              paddingBottom="2xs"
+              textStyle="label/XS/medium"
+              color="fg.subtle"
+            >
+              {t("projectSettings.extensionsPanel.marketplace.group", { count: visibleMarketplace.length })}
+            </Text>
+            {visibleMarketplace.map((extension) => (
+              <MarketplaceExtensionRow
+                key={extension.installName}
+                rowRef={(node) => props.rowRef?.(`marketplace:${extension.installName}`, node)}
+                extension={extension}
+                action={actionStates[marketplaceActionKey(extension.installName)]}
+                onDismissAction={(expected) => onDismissAction?.(marketplaceActionKey(extension.installName), expected)}
+                onRetryAction={() => onRetryAction?.(marketplaceActionKey(extension.installName))}
+                onInstall={() => onInstallMarketplace?.(extension)}
+                onOpen={() => onOpenMarketplace?.(extension)}
+              />
+            ))}
+          </Stack>
+        )}
+        {availableMarketplace.length === 0 && visible.length > 0 && !filters.search && (
           <Text paddingX="lg" paddingY="md" textStyle="paragraph/S/regular" color="fg.muted">
             {t("projectSettings.extensionsPanel.marketplace.allInstalled")}
           </Text>
         )}
-        {availableMarketplace.length > 0 && visibleMarketplace.length === 0 && (
-          <Text paddingX="lg" paddingY="md" textStyle="paragraph/S/regular" color="fg.muted">
-            {t("projectSettings.extensionsPanel.noMatches")}
-          </Text>
-        )}
-        {visibleMarketplace.map((extension) => (
-          <MarketplaceExtensionRow
-            key={extension.installName}
-            rowRef={(node) => props.rowRef?.(`marketplace:${extension.installName}`, node)}
-            extension={extension}
-            action={actionStates[marketplaceActionKey(extension.installName)]}
-            onDismissAction={(expected) => onDismissAction?.(marketplaceActionKey(extension.installName), expected)}
-            onRetryAction={() => onRetryAction?.(marketplaceActionKey(extension.installName))}
-            onInstall={() => onInstallMarketplace?.(extension)}
-            onOpen={() => onOpenMarketplace?.(extension)}
-          />
-        ))}
-
-        <Stack padding="lg" position="relative">
-          <ExtensionActionFeedback
-            action={folderAction}
-            onDismiss={() => onDismissAction?.("$folder", folderAction)}
-            onRetry={() => onRetryAction?.("$folder")}
-          />
-          <ExtensionFolderDropZone
-            addingLabel={folderAction?.status === "running" ? folderAction.label : undefined}
-            onDropFolder={(folder) => onDropFolder?.(folder)}
-          />
-        </Stack>
       </PageContentLayout>
     </Box>
   );

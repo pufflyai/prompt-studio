@@ -127,6 +127,7 @@ export const streamSlackReply = async ({
     teamId: event.teamId,
     channelId: event.channelId,
     threadTs: event.threadTs,
+    botUserId: event.botUserId,
     generation: running.generation,
   };
   const dispatch = async ({ id, action }: ReplyStep) => {

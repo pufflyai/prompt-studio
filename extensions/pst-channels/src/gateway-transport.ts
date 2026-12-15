@@ -13,6 +13,7 @@ import {
   matchesGateway,
   maxSlackMessageLength,
   slackChannelId,
+  slackUserId,
 } from "./gateway-protocol";
 
 type GatewayResult = PostResult | { kind: "audienceConfirmed" };
@@ -85,6 +86,7 @@ export const gatewayRequests = (
       correlationId,
       channelId: target.channelId,
       threadTs: target.threadTs,
+      botUserId: target.botUserId,
     });
     return new Promise<GatewayResult>((resolve) => {
       const fail = () => {
@@ -220,11 +222,17 @@ export const serveGatewayPost = async (
     !correlationPattern.test(value.correlationId) ||
     typeof value.channelId !== "string" ||
     !slackChannelId.test(value.channelId) ||
+    (value.botUserId !== undefined && (typeof value.botUserId !== "string" || !slackUserId.test(value.botUserId))) ||
     (value.threadTs !== undefined && (typeof value.threadTs !== "string" || !slackMessageId.test(value.threadTs)))
   ) {
     throw new Error("Invalid gateway request.");
   }
-  const target = { ...address, channelId: value.channelId, ...(value.threadTs ? { threadTs: value.threadTs } : {}) };
+  const target = {
+    ...address,
+    channelId: value.channelId,
+    ...(value.threadTs ? { threadTs: value.threadTs } : {}),
+    ...(value.botUserId ? { botUserId: value.botUserId } : {}),
+  };
   const correlationId = value.correlationId;
   const authorization = target.threadTs && checkWrite ? { authorize: () => checkWrite(correlationId) } : {};
   let request: Promise<GatewayResult>;

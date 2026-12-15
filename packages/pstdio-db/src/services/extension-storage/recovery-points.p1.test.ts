@@ -1,11 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import type { StorageObserver } from "pstdio-sync";
+import { publishedExtensionsId } from "pstdio-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
 import { projects, recovery_point_owners, recovery_points, owners as storageOwners } from "../../db/schemas.pg";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";
 import { createExtensionUserDataDBService } from "../extension-user-data/extension-user-data";
 import { createInstalledExtensionSourcesDBService } from "../installed-extension-sources/installed-extension-sources";
+import { createProjectInfoDBService } from "../project-info";
 import { createExtensionStorageDBService } from "./extension-storage";
 import { RecoveryPointError } from "./recovery-points";
 
@@ -59,6 +61,37 @@ const setup = async (options: { free?: number; observer?: StorageObserver } = {}
     },
   };
 };
+
+test("whole-project recovery includes downloaded records before their tool is installed", async () => {
+  const { db, svc, projectId, records } = await setup();
+  const id = "ext.downloaded";
+  await createProjectInfoDBService(db).write(projectId, { dataOwners: [id, "pstdio", publishedExtensionsId] });
+  const published = await records(publishedExtensionsId);
+  await published.commit({ operationId: "select", edits: [{ recordId: "ext.legacy", replace: { enabled: true } }] });
+  for (const extensionId of ["ext.tickets", id, "ext.legacy", "pstdio"]) {
+    const store = await records(extensionId);
+    await store.commit({ operationId: "before", edits: [{ recordId: "note", replace: "Before" }] });
+  }
+  await svc.recovery.capture(projectId, start);
+  const [point] = await svc.recovery.list(projectId);
+  expect(point!.extensions).toEqual([id, "ext.legacy", "ext.tickets"]);
+  const source = await createInstalledExtensionSourcesDBService(db).register({
+    install_name: id,
+    extension_id: id,
+    display_name: id,
+    source_kind: "local_path",
+    source_path: "/builtin/downloaded",
+  });
+  await createExtensionInstancesDBService(db).create({
+    installed_extension_id: source.id,
+    scope_type: "project",
+    scope_id: projectId,
+  });
+  const downloaded = await records(id);
+  await downloaded.commit({ operationId: "after", edits: [{ recordId: "note", replace: "After" }] });
+  await svc.recovery.restore(projectId, { hours: point!.hours, capturedAt: point!.capturedAt });
+  expect((await downloaded.read("note")).value).toBe("Before");
+});
 
 test("restoring a project brings back a deleted record through a normal record commit", async () => {
   const committed: string[] = [];

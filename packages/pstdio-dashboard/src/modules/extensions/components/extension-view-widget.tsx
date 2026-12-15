@@ -80,6 +80,7 @@ export const ExtensionViewWidget = (props: { input: WorkbenchPanelRenderInput })
           key={JSON.stringify([projectId, view.id])}
           visible={input.visible}
           sizing={sizing}
+          statusWidget={input.statusBar ?? status}
           statusBarContext={statusBarContext}
           loading={webviewLoadingKind(input.panel.region, contentHeight)}
           extensionId={view.extensionId}

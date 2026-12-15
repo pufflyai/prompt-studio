@@ -34,6 +34,13 @@ const requireSuccessfulSetup = (workspace: WorkspaceRecord) => {
   return workspace;
 };
 
+// Persist the setup intent with the first folder binding so startup can resume after an interruption.
+export const pendingBackgroundTools = (previous: Record<string, unknown>) => ({
+  backgroundTools: true,
+  toolSetupPending: previous.toolSetupPending ?? (previous.backgroundTools ? "retry" : true),
+  restrictedDiscoveryPending: true,
+});
+
 export const createProviderBackedWorkspace = async (
   deps: WorkspacesRouteDeps,
   input: {
@@ -45,6 +52,7 @@ export const createProviderBackedWorkspace = async (
     params?: JsonObject;
     isDefault?: boolean;
     restoredFolderSetup?: boolean;
+    backgroundTools?: boolean;
     standalone?: boolean;
     provision?: (workspace: WorkspaceRecord, projectPath: string) => Promise<WorkspaceRecord>;
     signal?: AbortSignal;
@@ -64,8 +72,12 @@ export const createProviderBackedWorkspace = async (
   let sourcePath: string | null = null;
   if (providerId === rootProviderId) sourcePath = await canonicalFolder(params.path);
   const storedParams =
-    providerId === rootProviderId && input.restoredFolderSetup
-      ? { ...params, [restoredFolderSetupPending]: true }
+    providerId === rootProviderId
+      ? {
+          ...params,
+          ...(input.restoredFolderSetup && { [restoredFolderSetupPending]: true }),
+          ...(input.backgroundTools && pendingBackgroundTools(home?.provider_params_json ?? {})),
+        }
       : params;
   const operationId = crypto.randomUUID();
   const createInput = {

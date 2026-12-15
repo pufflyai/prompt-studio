@@ -1,5 +1,5 @@
 import { Box, Button, Card, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { LogoLoader, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import { resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { RichMessage } from "@pstdio/ui/rich-text";
 import type { Translate } from "./shared";
 
@@ -30,7 +30,7 @@ export function RoutineCard({
   t,
 }: {
   routine: {
-    cadence?: "hourly" | "daily";
+    cadence?: "hourly" | "every-two-hours" | "daily";
     name: string;
     time: string;
     timezone: string;
@@ -46,10 +46,12 @@ export function RoutineCard({
   t: Translate;
 }) {
   const change = routine.enabled ? t("routines.pause", "Pause") : t("routines.resume", "Resume");
-  const schedule =
-    routine.cadence === "hourly"
-      ? t("routines.hourly", "Every hour")
-      : `${t("routines.daily", "Daily")} · ${routine.time} · ${routine.timezone}`;
+  const schedules = {
+    hourly: t("routines.hourly", "Every hour"),
+    "every-two-hours": t("routines.twoHours", "Every two hours"),
+    daily: `${t("routines.daily", "Daily")} · ${routine.time} · ${routine.timezone}`,
+  };
+  const schedule = schedules[routine.cadence ?? "daily"];
   const Toggle = routine.enabled ? Pause : Resume;
   const edit = t("agents.edit", "Edit");
   return (
@@ -80,7 +82,6 @@ export function RoutineCard({
                 variant="outline"
                 borderRadius="xs"
                 loading={running}
-                spinner={<LogoLoader boxSize="4" />}
                 aria-busy={!!running}
                 aria-label={running ? t("routines.inProgress", "Run in progress") : t("routines.run", "Run now")}
                 disabled={busy || running || !routine.enabled}

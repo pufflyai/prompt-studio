@@ -2,9 +2,17 @@ import { apiLogger } from "../../lib/logger";
 import { readCloudProjectInfo } from "../../services/relay/cloud-project-info";
 import type { RelayWorkbench } from "../../services/relay/runtime";
 import type { ProjectsRouteDeps } from "./deps";
-import { recordNewProjectExtensionDefaults, setupProjectExtensions } from "./project-extension-setup";
+import { recordNewProjectExtensionDefaults } from "./project-extension-setup";
 
 const RECOVERY_TIMEOUT_MS = 30_000;
+
+export const ensureRecoveredWorkspace = (deps: ProjectsRouteDeps, projectId: string) =>
+  deps.workspaceService.ensureDefault({
+    project_id: projectId,
+    name: "Project folder",
+    // The device may sign out or the project may become local before its first open.
+    provider_params_json: { backgroundTools: true, toolSetupPending: true },
+  });
 
 /**
  * Creates a cloud project of the account on a device that does not have it yet. Its data needs no
@@ -29,17 +37,14 @@ export const recoverCloudProject = async (
     return;
   }
   signal.throwIfAborted();
-  const installDefaults = (await deps.projectService.list()).length === 0;
   await deps.accountService.recordCloudDiscovery(connection, info.name);
   signal.throwIfAborted();
   await deps.projectService.create({ id: connection.workbenchId, name: info.name }, async (project) => {
     await recordNewProjectExtensionDefaults(deps, project.id);
     // Keep the downloaded history, so a rename here before the first full sync builds on it.
     await deps.projectInfoService.merge(project.id, state);
-    await deps.workspaceService.ensureDefault({ project_id: project.id, name: "Project folder" });
+    await ensureRecoveredWorkspace(deps, project.id);
     signal.throwIfAborted();
-    created?.();
-    await setupProjectExtensions(deps, project.id, installDefaults);
   });
-  await deps.extensionRuntimeCatalog.activate(connection.workbenchId);
+  created?.();
 };

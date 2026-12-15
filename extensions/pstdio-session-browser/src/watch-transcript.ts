@@ -1,11 +1,41 @@
 import type { CommandContext, ExtensionSessionStreamEvent } from "@pstdio/sdk/extensions";
 import { createRecoveryBackoff } from "./recovery-backoff";
 
+export const startedAt = (value?: string | null) => (value ? new Date(value).getTime() : undefined);
+export const retainDraftWatch = (signal: AbortSignal) =>
+  new Promise<void>((done) => {
+    if (signal.aborted) done();
+    else signal.addEventListener("abort", () => done(), { once: true });
+  });
+
+export const readWhileWatching = async (read: Promise<unknown>, signal: AbortSignal) => {
+  const cancelled = Promise.withResolvers<false>();
+  const abort = () => cancelled.resolve(false);
+  if (signal.aborted) abort();
+  else signal.addEventListener("abort", abort, { once: true });
+  try {
+    return await Promise.race([read.then(() => true), cancelled.promise]);
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+};
+
+export const runStatusSnapshot = (value: unknown) => {
+  const { status, startedAt: started } = value as { status: string; startedAt: string | null };
+  const streaming = ["in_progress", "awaiting_input"].includes(status);
+  return {
+    streaming,
+    streamingStartedAt: startedAt(started),
+    ...(!streaming && { approval: null }),
+  };
+};
+
 export const createTranscriptWatch = (
   ctx: CommandContext,
   id: string,
   receive: (event: ExtensionSessionStreamEvent, shouldPublishEnd: () => boolean) => Promise<void>,
   report: (error: unknown) => Promise<void>,
+  reportTurnIdle?: (idle: boolean) => Promise<void>,
 ) => {
   const controller = new AbortController();
   const signal = AbortSignal.any([ctx.signal, controller.signal]);
@@ -33,6 +63,8 @@ export const createTranscriptWatch = (
               followsConversation = "observation" in event.data && Boolean(event.data.observation);
             else if (event.event === "end") ended = true;
             else recovery.succeeded();
+            if (event.event === "patch" && event.data.path === "/idle_turn")
+              return reportTurnIdle?.(event.data.value != null);
             await receive(event, () => followsConversation || latestRun === streamRun);
           },
           options,

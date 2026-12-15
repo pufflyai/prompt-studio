@@ -32,3 +32,27 @@ export const onboardingExtensions = (
   workAreas: readonly OnboardingWorkArea[],
   packs: OnboardingInfo["packs"] = { coding: [], planning: [] },
 ) => (workAreas.length ? [...new Set(workAreas.flatMap((area) => packs?.[area] ?? []))] : ["pstdio.base-themes"]);
+
+export interface PackEntry {
+  extensionId?: string;
+  installName: string;
+  publisher?: string;
+  extensionPack?: readonly string[];
+}
+
+export const catalogId = ({ extensionId, installName, publisher }: PackEntry) => {
+  if (extensionId) return extensionId;
+  if (installName.includes(".")) return installName;
+  return publisher ? `${publisher}.${installName}` : undefined;
+};
+
+export const packMembers = (
+  inventory: { extensions: readonly PackEntry[]; marketplace: readonly PackEntry[] },
+  id: string,
+) => {
+  // Installation reuses the first matching project source before consulting the registry.
+  const entry =
+    inventory.extensions.find((entry) => entry.extensionId === id) ??
+    inventory.marketplace.find((entry) => catalogId(entry) === id);
+  return entry?.extensionPack;
+};

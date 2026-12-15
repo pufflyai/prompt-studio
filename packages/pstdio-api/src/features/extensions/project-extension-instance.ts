@@ -4,6 +4,8 @@ import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { getExtensionApiVersionError, readExtensionIcon } from "pstdio-extensions";
 import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
+import { parseLinkedFolderRef } from "./linked-folder-source";
+import { currentPackDetails } from "./retired-extensions";
 
 export const publicExtensionVisibility = (extensionId: string | undefined, sourceRef?: string | null) =>
   extensionId && parseRegistrySourceRef(sourceRef)?.id === extensionId ? ("public" as const) : ("unknown" as const);
@@ -97,6 +99,7 @@ export const toProjectExtensionInstance = (
   const manifest = (installedSource.manifest_json ?? {}) as Record<string, unknown>;
   const incompatible = compatibilityError(installedSource, { upgradable: options.canUpgrade });
   const processEnvironment = (manifest.pstdio as { processEnvironment?: string[] } | undefined)?.processEnvironment;
+  const linkedFolder = parseLinkedFolderRef(installedSource.source_ref)?.path;
   return {
     id: instance.id,
     projectId: instance.scope_id,
@@ -123,9 +126,13 @@ export const toProjectExtensionInstance = (
     updateAvailable: Boolean(
       diskSourceHash && installedSource.source_hash && diskSourceHash !== installedSource.source_hash,
     ),
+    ...(linkedFolder ? { linkedFolder } : {}),
     ...(processEnvironment ? { processEnvironment } : {}),
     ...(Array.isArray(manifest.extensionPack)
-      ? { extensionPack: manifest.extensionPack.filter((id): id is string => typeof id === "string") }
+      ? currentPackDetails(
+          installedSource.extension_id,
+          manifest.extensionPack.filter((id): id is string => typeof id === "string"),
+        )
       : {}),
   };
 };

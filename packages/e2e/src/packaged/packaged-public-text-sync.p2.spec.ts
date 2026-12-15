@@ -98,6 +98,14 @@ for (const presentation of ["native", "installed"] as const) {
       })
       .toBe(true);
     await second.client.projects.chooseFolder(project.id, { path: secondFolder, clone: false });
+    // The local editor and its file mounts prepare independently of the project download.
+    await expect
+      .poll(async () => (await second.client.extensions.listCommands(project.id)).commands.map(({ id }) => id), {
+        timeout: 30_000,
+      })
+      .toEqual(
+        expect.arrayContaining(["paper.public-text-source.command.seed", "ink.public-text-editor.command.seed"]),
+      );
     await expect
       .poll(async () => (await second.client.account.projectSyncStatus(project.id)).state, { timeout: 30_000 })
       .toBe("synced");
@@ -116,6 +124,12 @@ for (const presentation of ["native", "installed"] as const) {
       await signInBrowser(page, device.host.descriptor);
       const route = native ? "native" : "shared";
       await page.goto(`${device.host.baseUrl}/projects/${project.id}/extensions/paper.public-text-source/${route}`);
+      // Wait for the installed editor to mount before measuring the source value.
+      if (!native)
+        await page
+          .frameLocator('iframe[title="Installed text editor"]')
+          .getByRole("textbox", { name: "Installed editor source" })
+          .waitFor({ timeout: 30_000 });
       const editor = native
         ? await verifyNativePublicTextEditor(page, value)
         : await verifyPublicTextEditor(page, true, value);
@@ -182,7 +196,10 @@ for (const presentation of ["native", "installed"] as const) {
     await expect.poll(() => readPublicTextCopy(secondFolder, "paper.public-text-source", "selected.md")).toBe(stopped);
     await expect.poll(async () => (await second.client.account.projectSyncStatus(project.id)).state).toBe("synced");
     first = await start("first-home");
-    await expect.poll(async () => (await first.client.account.projectSyncStatus(project.id)).state).toBe("synced");
+    // A restarted host also performs an initial download. Use the same allowance as cold enrollment.
+    await expect
+      .poll(async () => (await first.client.account.projectSyncStatus(project.id)).state, { timeout: 30_000 })
+      .toBe("synced");
     left = await open(first, stopped, nativeFirst);
     await expect.poll(left.readText).toBe(stopped);
     await expect.poll(() => readPublicTextCopy(firstFolder, "paper.public-text-source", "selected.md")).toBe(stopped);

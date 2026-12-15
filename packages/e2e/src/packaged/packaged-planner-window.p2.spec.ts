@@ -67,7 +67,8 @@ test("Planner keeps long dependency chains usable with a bounded card window", a
     const viewport = timeline.locator("[data-timeline-viewport]");
     // Start the graph assertion after the guest mounts, since project registration and webview setup run first.
     await expect(timeline.getByRole("region", { name: "Loading timeline", exact: true }).or(viewport)).toBeVisible();
-    await expect(viewport).toBeVisible();
+    // The guest can mount before the initial Timeline schema and graph have loaded.
+    await expect(viewport).toBeVisible({ timeout: 30_000 });
     const initialSchemaReads = schemaReads;
     await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
     await timeline

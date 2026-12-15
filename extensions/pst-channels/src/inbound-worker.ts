@@ -14,9 +14,10 @@ import {
   threadRoot,
   writeThread,
 } from "./inbound-store";
-import { finalSlackText, maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
+import { maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
 import { type Connection, deliveryJournal, readDeliveryText, save, stageDelivery } from "./store";
+import { readFinal, threadPrompt } from "./thread-reply";
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
 const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.generation}`;
@@ -91,7 +92,7 @@ const getAdmission = async (
   const stored = await readInbound(ctx.storage, event.id);
   if (!stored.record.asset) throw new Error("The Slack message payload is unavailable.");
   const payload = await new Response(await ctx.storage.assets.read(stored.record.asset)).arrayBuffer();
-  const text = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(payload);
+  const text = threadPrompt(event, new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(payload));
   if (!(await allow())) return null;
   if (binding.agentTarget) return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text);
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
@@ -125,6 +126,7 @@ const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, text: st
         teamId: event.teamId,
         channelId: event.channelId,
         threadTs: event.threadTs,
+        botUserId: event.botUserId,
         generation: event.generation,
       },
       grantId: `slack-binding:${event.channelId}:${event.generation}`,
@@ -157,9 +159,6 @@ const dispatchReply = (
     loadText: (pending) => readDeliveryText(ctx.storage, pending),
   });
 
-const readFinal = async (ctx: CommandContext, receipt: SessionSubmissionReceipt, limit?: number) =>
-  finalSlackText(receipt, (await ctx.sessions.getConversation(receipt.sessionId)).messages, limit);
-
 const sendMultipart = async (
   ctx: CommandContext,
   event: Inbound,
@@ -168,8 +167,8 @@ const sendMultipart = async (
   transport: DeliveryTransport,
   authorize: () => Promise<DeliveryAuthorization>,
 ) => {
-  const text = await readFinal(ctx, receipt, maxSlackReplyLength);
-  if (!text) return setInboundStatus(ctx, event, "failed", "missing_reply");
+  const text = await readFinal(ctx, event, receipt, maxSlackReplyLength);
+  if (!text) return;
   const plan = planReplySegments(event.conversationId, receipt.requestId, text);
   const journal = deliveryJournal(ctx.storage);
   let failed: Delivery | undefined;
@@ -211,8 +210,8 @@ const sendReply = async (
   const journal = deliveryJournal(ctx.storage);
   let reply = await journal.read(replyId(event));
   if (!reply) {
-    const text = await readFinal(ctx, receipt);
-    if (!text) return setInboundStatus(ctx, event, "failed", "missing_reply");
+    const text = await readFinal(ctx, event, receipt);
+    if (!text) return;
     reply = await replyDelivery(ctx, event, replyId(event), text);
   }
   const result = await dispatchReply(ctx, reply, running, transport, authorize);
@@ -235,8 +234,8 @@ const sendStreamReply = async (
   stream: NonNullable<DeliveryTransport["stream"]>,
   authorize: () => Promise<DeliveryAuthorization>,
 ) => {
-  const text = await readFinal(ctx, receipt, maxSlackStreamLength);
-  if (!text) return setInboundStatus(ctx, event, "failed", "missing_reply");
+  const text = await readFinal(ctx, event, receipt, maxSlackStreamLength);
+  if (!text) return;
   const { status, waitingForDeliveryId } = await streamSlackReply({
     ctx,
     event,
@@ -263,6 +262,7 @@ const verifyAudience = async (
     teamId: event.teamId,
     channelId: event.channelId,
     threadTs: event.threadTs,
+    botUserId: event.botUserId,
     generation: running.generation,
   });
   if (audience === false) await setInboundStatus(ctx, event, "skipped", "audience_unavailable");

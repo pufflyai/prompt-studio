@@ -13,6 +13,7 @@ import type { createFileService } from "./file-service";
 type UninstallProjectExtensionDeps = {
   extensionInstancesService: ReturnType<typeof createExtensionInstancesDBService>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
+  removeWithCredentials?: (projectId: string, extensionId: string, remove: () => Promise<void>) => Promise<void>;
   extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
   recovery: Pick<ReturnType<typeof createExtensionStorageDBService>["recovery"], "exclusive">;
   eventBus?: EventBus;
@@ -35,6 +36,11 @@ const deleteInstanceData = async (
 ) => {
   // A restore running at the same time would write the deleted records back.
   await deps.recovery.exclusive(instance.scope_id, async () => {
+    let clearedOwner = false;
+    const finish = () =>
+      clearedOwner && deps.removeWithCredentials
+        ? deps.removeWithCredentials(instance.scope_id, owner, removeInstance)
+        : removeInstance();
     const clear = async () => {
       await deps.fileService?.recoverRemovals({ projectId: instance.scope_id, owner });
       const deleted = await deps.extensionUserDataService.deleteForInstance(instance.id);
@@ -43,17 +49,14 @@ const deleteInstanceData = async (
         deps.eventBus?.emit("board_default_views", "delete", boardDefaultSyncRow(row));
       if (deleted.files.length && !deps.fileService) throw new Error("Owned file cleanup service is unavailable.");
       for (const file of deleted.files) await deps.fileService!.remove(file.id);
-      return Boolean(deleted.clearedOwner);
+      clearedOwner = Boolean(deleted.clearedOwner);
+      return clearedOwner;
     };
     if (deps.assetTransferService)
-      await deps.assetTransferService.purgeOwner(
-        { workbenchId: instance.scope_id, extensionId: owner },
-        clear,
-        removeInstance,
-      );
+      await deps.assetTransferService.purgeOwner({ workbenchId: instance.scope_id, extensionId: owner }, clear, finish);
     else {
       await clear();
-      await removeInstance();
+      await finish();
     }
   });
 };

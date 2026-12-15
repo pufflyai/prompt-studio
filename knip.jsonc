@@ -195,7 +195,6 @@
         "notes",
         "performance",
         "planner",
-        "reports",
         "skills",
         "pstdio-skill-browser",
         "workbench-fixture"
@@ -371,13 +370,17 @@
       "ignoreDependencies": ["@openai/codex", "@anthropic-ai/claude-code", "@opencode/cli"]
     },
     // Webview entries are referenced by path through packageAsset(), so each extension lists its own.
-    "extensions/cloud-workspaces": {
+    "extensions/cloud-control": {
       "entry": [
         "package.json",
         "extension.ts",
         "src/**/*.test.{ts,tsx}",
+        "src/**/*.canvas.tsx",
         "src/workspace-monitoring-webview.tsx",
         "src/deployed-machines-webview.tsx",
+        "src/cloud-devices-view.tsx",
+        "src/relay/main.tsx",
+        "src/relay/logs-webview.tsx",
         // The operator runs prepare.ts, and the image starts start.ts by path.
         "src/codex-template/{prepare,start}.ts"
       ],
@@ -408,8 +411,15 @@
       ],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
-    ".pstdio/extensions/pstdio-requirement-book": {
-      "entry": ["package.json", "extension.ts", "src/**/*.test.ts", "src/**/*.canvas.tsx", "src/view.tsx"],
+    ".pstdio/extensions/pstdio-decision-book": {
+      "entry": [
+        "package.json",
+        "extension.ts",
+        "src/**/*.test.ts",
+        "src/**/*.canvas.tsx",
+        "src/view.tsx",
+        "src/*-view.ts"
+      ],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
     "extensions/pstdio-session-browser": {

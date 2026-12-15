@@ -60,6 +60,9 @@
           "env": "PSTDIO_API_URL"
         },
         {
+          "env": "WORKSPACE_PREVIEW_ORIGIN"
+        },
+        {
           "env": "PSTDIO_TERMINAL_WEBSOCKET_URL"
         }
       ],

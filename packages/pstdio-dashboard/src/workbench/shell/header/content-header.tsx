@@ -47,7 +47,7 @@ export const WorkbenchContentHeader = (props: {
   const menus = resolvePanelMenuEntries(workbench, panel);
   const menuViews = useWorkbenchPanelMenus(workbench, panel);
   const defaults = [
-    ...(header ? [{ id: "contribution", label: translate("viewControls") }] : []),
+    ...(header && !menuState.tabActions ? [{ id: "contribution", label: translate("viewControls") }] : []),
     ...groups.inlineItems.map((item) => ({ id: item.id, label: item.label })),
     ...(groups.overflowItems.length ? [{ id: "overflow", label: translate("moreHeaderActions") }] : []),
     ...menus.map((entry) => ({ id: entry.id, label: entry.title })),

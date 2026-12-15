@@ -176,14 +176,21 @@ test("local project eviction cleans secrets only after their project row is dele
   const cleanup = mock(async () => {
     expect(deleted).toBe(true);
   });
+  const environment = spyOn(host.deps.extensionProcessEnvironment, "revokeProject").mockImplementation(async (id) => {
+    expect(deleted).toBe(true);
+    expect(id).toBe(project.id);
+  });
   const secrets = spyOn(host.deps.extensionConnectionService, "prepareProjectRemoval").mockResolvedValue(cleanup);
   try {
     await expectRejection(evictProjectCopy(host.deps, project.id)).toThrow("project deletion failed");
     expect(cleanup).not.toHaveBeenCalled();
+    expect(environment).not.toHaveBeenCalled();
     await evictProjectCopy(host.deps, project.id);
     expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(environment).toHaveBeenCalledTimes(1);
   } finally {
     remove.mockRestore();
+    environment.mockRestore();
     secrets.mockRestore();
     await host.close();
   }

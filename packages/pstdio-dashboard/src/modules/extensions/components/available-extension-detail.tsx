@@ -10,10 +10,9 @@ import { ExtensionContributions } from "./extension-contributions";
 import { ExtensionIcon } from "./extension-icon";
 import { ExtensionIdentity } from "./extension-identity";
 import { ExtensionAuthorBadge } from "./extension-labels";
-import { ExtensionPackMembers } from "./extension-pack-members";
 
 interface AvailableExtensionDetailProps {
-  extension: MarketplaceExtension<true> & { extensionPack?: readonly string[] };
+  extension: MarketplaceExtension<true>;
   metadata: MarketplaceExtensionMetadata | undefined;
   contributionsError?: string;
   loadingContributions: boolean;
@@ -99,7 +98,6 @@ export const AvailableExtensionDetail = (props: AvailableExtensionDetailProps) =
       >
         <Tabs.Content value="contributions">
           <Stack paddingX="lg">
-            <ExtensionPackMembers members={extension.extensionPack} />
             {loadingContributions && <Spinner size="sm" />}
             {!loadingContributions && contributionsError && (
               <Text textStyle="label/XS" color="fg.muted">

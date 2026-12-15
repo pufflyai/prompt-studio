@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createExtensionProcessEnvironment, createInvocationScope, type InvocationScope } from "pstdio-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
-import { createProcessApi } from "./extension-process-api";
+import { createProcessApi, credentialEnvironment } from "./extension-process-api";
 import { createProcessEnvironmentPermissions, type ProcessEnvironmentSource } from "./process-environment/permissions";
 import { spawnProcessHandle } from "./process-handle";
 
@@ -47,11 +47,15 @@ const setup = async (grant: string[] = [], scope?: InvocationScope) => {
   return { api, permissions };
 };
 
-// The child writes what it received to a file, so a test can tell whether it started at all.
+// Publish the marker only after its contents are ready for a waiting test to read.
 const reporter = (marker: string, extra = "") => [
   process.execPath,
   "-e",
-  `require("node:fs").writeFileSync(${JSON.stringify(marker)}, process.env.EXTENSION_AGENT_TOKEN ?? "absent"); ${extra}`,
+  `const fs = require("node:fs");
+const marker = ${JSON.stringify(marker)};
+fs.writeFileSync(marker + ".tmp", process.env.EXTENSION_AGENT_TOKEN ?? "absent");
+fs.renameSync(marker + ".tmp", marker);
+${extra}`,
 ];
 
 const expectPendingTreeExit = async (
@@ -175,6 +179,39 @@ describe("envFromHost", () => {
       code: "process_environment_unavailable",
     });
     expect(existsSync(marker)).toBe(false);
+  });
+
+  test("an implicit grant without a host value does not redact the caller's own fallback", async () => {
+    const { permissions } = await setup(["EXTENSION_MISSING_TOKEN"]);
+    const api = createProcessApi({
+      extensionId: "acme.agent",
+      hostEnvironment: (names) => permissions.authorize("project-1", source, names),
+      grantedNames: () => permissions.grantedNames("project-1", source),
+    });
+    const result = await api.run({
+      command: [
+        process.execPath,
+        "-e",
+        "console.log(JSON.stringify({ value: Number(process.env.EXTENSION_MISSING_TOKEN) }))",
+      ],
+      env: { EXTENSION_MISSING_TOKEN: "1" },
+    });
+    expect(result.stdout.trim()).toBe('{"value":1}');
+    const marker = join(root, "unleased");
+    const outcome = api
+      .run({
+        command: reporter(marker, `setInterval(() => { if (fs.existsSync(marker + ".done")) process.exit(0) }, 10);`),
+        env: { EXTENSION_MISSING_TOKEN: "1" },
+        timeoutMs: 4000,
+      })
+      .then(
+        () => "finished",
+        (error: Error) => error.message,
+      );
+    while (!existsSync(marker)) await Bun.sleep(10);
+    await permissions.revoke("project-1", "acme.agent");
+    await Bun.write(`${marker}.done`, "");
+    expect(await outcome).toBe("finished");
   });
 
   test("a host-level process API without a permission owner refuses envFromHost", async () => {
@@ -465,3 +502,53 @@ test.skipIf(process.platform !== "win32")(
     }
   },
 );
+
+test("a saved credential reaches only a granted child and survives a host restart without appearing in settings", async () => {
+  const values = new Map<string, string>();
+  const path = join(root, "secret-test.json");
+  const create = () =>
+    createProcessEnvironmentPermissions({
+      path,
+      findSource: async () => source,
+      secrets: {
+        get: async (name: string) => values.get(name) ?? null,
+        set: async (name: string, value: string) => {
+          values.set(name, value);
+        },
+        delete: async (name: string) => {
+          values.delete(name);
+        },
+      },
+    });
+  const first = create();
+  const { sourceIdentity } = await first.read("project-1", "acme.agent");
+  const names = ["EXTENSION_AGENT_TOKEN"];
+  const secret = "local-vault-credential";
+  const request = { names, sourceIdentity, credentials: { EXTENSION_AGENT_TOKEN: secret } };
+  const response = await first.grant("project-1", "acme.agent", request);
+  expect(response.storedNames).toEqual(names);
+  expect(JSON.stringify(response)).not.toContain(secret);
+  expect(await Bun.file(path).text()).not.toContain(secret);
+  const permissions = create();
+  const api = createProcessApi({
+    extensionId: "acme.agent",
+    hostEnvironment: (allowed) => permissions.authorize("project-1", source, allowed),
+  });
+  const marker = join(root, "saved-secret");
+  const run = await api.run({
+    command: reporter(marker, "console.log(process.env.EXTENSION_AGENT_TOKEN)"),
+    envFromHost: names,
+  });
+  expect(await Bun.file(marker).text()).toBe(secret);
+  expect(JSON.stringify(run)).not.toContain(secret);
+  expect(process.env.EXTENSION_AGENT_TOKEN).toBe(TOKEN);
+  await permissions.revoke("project-1", "acme.agent");
+  expect(values.size).toBe(0);
+});
+
+test("saved credentials override Windows environment names regardless of case", () => {
+  expect(credentialEnvironment({ gh_token: "host", OTHER: "keep" }, { GH_TOKEN: "saved" }, "win32")).toEqual({
+    GH_TOKEN: "saved",
+    OTHER: "keep",
+  });
+});

@@ -10,15 +10,15 @@ const target = (id: string, page = "reader") => ({
   open: "pin" as const,
 });
 
-test("resource opens add and reuse tabs in the current container without changing its route", async () => {
+test("resource drops add and reuse tabs in the receiving page without changing its route", async () => {
   const browser = createMemoryWorkbenchPageLocationBrowser();
   const { w } = createResourceViewerFixture({ browser });
   const location = w.pages.store.getState().location;
   const url = browser.current().url;
-  await w.navigation.openTarget(target("a"));
-  await w.navigation.openTarget(target("b"));
+  await w.navigation.openTarget(target("a"), { trayAction: "tab-drop" });
+  await w.navigation.openTarget(target("b"), { trayAction: "tab-drop" });
   const order = w.layout.listPanelInstances("main").map((panel) => panel.instanceId);
-  await w.navigation.openTarget(target("a"));
+  await w.navigation.openTarget(target("a"), { trayAction: "tab-drop" });
   expect(w.pages.store.getState().location).toEqual(location);
   expect(browser.current().url).toBe(url);
   expect(w.layout.listPanelInstances("main").map((panel) => panel.instanceId)).toEqual(order);
@@ -27,11 +27,11 @@ test("resource opens add and reuse tabs in the current container without changin
   expect(w.layout.getActivePanel("main")?.pageContext?.page).toEqual(viewerPage("reader"));
 });
 
-test("ordinary resource tabs preserve default preview and explicit pin intent", async () => {
-  const { w } = createResourceViewerFixture();
+test("a tabbed destination preserves default preview and explicit pin intent", async () => {
+  const { w } = createResourceViewerFixture({ tabs: true });
   const { open: _open, ...ordinary } = target("a");
   await w.navigation.openTarget(ordinary);
-  expect(w.pages.store.getState().activePageId).toBe("home");
+  expect(w.pages.store.getState().activePageId).toBe("reader");
   expect(w.layout.getActivePanel("main")?.tabRetention).toBe("preview");
   await w.navigation.openTarget(target("a"));
   await w.navigation.openTarget({ ...target("b"), open: "preview" });
@@ -42,11 +42,11 @@ test("ordinary resource tabs preserve default preview and explicit pin intent", 
 });
 
 test("opening an existing Side resource in a tabbed page preserves its live host in a Main tab", async () => {
-  const { w, openSide, side } = createResourceViewerFixture();
+  const { w, openSide, side } = createResourceViewerFixture({ tabs: true });
   await openSide("a");
   const host = viewerHostKey(w, side().instanceId);
   await w.navigation.openPage(target("a"));
-  expect(w.pages.store.getState().activePageId).toBe("home");
+  expect(w.pages.store.getState().activePageId).toBe("reader");
   expect(w.layout.listPanelInstances("side")).toHaveLength(0);
   const tab = w.layout.getActivePanel("main")!;
   expect(tab.resource?.id).toBe("a");
@@ -63,9 +63,15 @@ test("a resource tab without a public panel retains and refreshes its page param
     panelView: undefined,
     params: { comparison: { type: "string", values: ["current", "provider"] } },
   });
-  await w.navigation.openTarget({ ...target("a", "portable"), params: { comparison: "current" } });
+  await w.navigation.openTarget(
+    { ...target("a", "portable"), params: { comparison: "current" } },
+    { trayAction: "tab-drop" },
+  );
   const first = w.layout.getActivePanel("main")!;
-  await w.navigation.openTarget({ ...target("a", "portable"), params: { comparison: "provider" } });
+  await w.navigation.openTarget(
+    { ...target("a", "portable"), params: { comparison: "provider" } },
+    { trayAction: "tab-drop" },
+  );
   expect(w.pages.store.getState().activePageId).toBe("home");
   expect(w.layout.listPanelInstances("main")).toHaveLength(1);
   expect(w.layout.getActivePanel("main")?.instanceId).toBe(first.instanceId);
@@ -88,23 +94,15 @@ test("explicit page-location navigation keeps its full-page meaning from a tabbe
   expect(w.pages.store.getState().activePageId).toBe("home");
 });
 
-test("compound resource opens use the container produced by preceding operations", async () => {
+test("compound resource opens activate the destination page after a preceding tabbed page", async () => {
   const { w } = createResourceViewerFixture();
-  await w.navigation.openTarget({ kind: "compound", targets: [target("a"), target("b")] });
-  expect(w.pages.store.getState().activePageId).toBe("home");
-  expect(w.layout.listPanelInstances("main").map((panel) => panel.resource?.id)).toEqual(["a", "b"]);
   await w.navigation.openTarget({
     kind: "compound",
-    targets: [{ kind: "page", page: viewerPage("other") }, target("c")],
+    targets: [{ kind: "page", page: viewerPage("other") }, { kind: "page", page: viewerPage("home") }, target("a")],
   });
   expect(w.pages.store.getState().activePageId).toBe("reader");
-  expect(w.pages.getContent()?.resource?.id).toBe("c");
-  await w.navigation.openTarget({
-    kind: "compound",
-    targets: [{ kind: "page", page: viewerPage("home") }, target("d")],
-  });
-  expect(w.pages.store.getState().activePageId).toBe("home");
-  expect(w.layout.getActivePanel("main")?.resource?.id).toBe("d");
+  expect(w.pages.getContent()?.resource?.id).toBe("a");
+  expect(w.shell.getPanelPolicy("main").acceptsTabs).toBe(false);
 });
 
 test("foreign resource tabs keep a resource container's route through selection and reload", async () => {
@@ -120,7 +118,7 @@ test("foreign resource tabs keep a resource container's route through selection 
   const s = createResourceViewerFixture({ collection: true, registerPages });
   s.w.pageLocations.navigate(target("a"));
   const location = s.w.pages.store.getState().location;
-  await s.w.navigation.openTarget(target("b", "foreign"));
+  await s.w.navigation.openTarget(target("b", "foreign"), { trayAction: "tab-drop" });
   expect(s.w.pages.store.getState().location).toEqual(location);
   const [landing, foreign] = s.w.layout.listPanelInstances("main");
   s.w.layout.activatePanel(landing!.instanceId);
@@ -141,7 +139,7 @@ test("foreign resource tabs keep a resource container's route through selection 
   expect(restored.pages.store.getState().location).toEqual(location);
 });
 
-test("a resource renderer with its own tab presentation can open in the current container", async () => {
+test("a resource renderer with its own tab presentation opens its own page", async () => {
   const { w } = createResourceViewerFixture();
   w.pages.registerPage({
     ...w.pages.getPage("reader")!,
@@ -152,7 +150,7 @@ test("a resource renderer with its own tab presentation can open in the current 
     main: { kind: "view", view: { kind: "view", id: "reader" }, cardinality: "many", presentation: "tabs" },
   });
   await w.navigation.openTarget(target("a", "tabbed-reader"));
-  expect(w.pages.store.getState().activePageId).toBe("home");
+  expect(w.pages.store.getState().activePageId).toBe("tabbed-reader");
   expect(w.layout.getActivePanel("main")?.resource?.id).toBe("a");
 });
 
@@ -231,7 +229,7 @@ test("a resource page with a static landing keeps its full page destination", as
   expect(w.layout.getActivePanel("main")?.viewId).toBe("browser");
 });
 
-test("a resource page with one binding landing opens as a tab in the receiving container", async () => {
+test("a resource page with one binding landing opens its own tabbed page", async () => {
   const { w } = createResourceViewerFixture();
   const landing = { kind: "placement" as const, extensionId: "example.readers", id: "landing" };
   w.modePlacements.registerPlacement({
@@ -256,7 +254,7 @@ test("a resource page with one binding landing opens as a tab in the receiving c
     main: { kind: "panels", landing },
   });
   await w.navigation.openTarget(target("a", "landing"));
-  expect(w.pages.store.getState().activePageId).toBe("home");
+  expect(w.pages.store.getState().activePageId).toBe("landing");
   expect(w.layout.getActivePanel("main")?.resource?.id).toBe("a");
   expect(w.layout.getActivePanel("main")?.pageContext?.page).toEqual(viewerPage("landing"));
 });

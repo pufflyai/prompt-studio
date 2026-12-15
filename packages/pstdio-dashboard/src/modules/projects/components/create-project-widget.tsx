@@ -1,11 +1,12 @@
 import { Button, Dialog, Input, Stack, Text } from "@chakra-ui/react";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { FolderPicker } from "@/shared/filesystem/folder-picker";
+import { useTeamsEnabled } from "@/shared/settings/synced-settings";
 import type { WorkbenchPanelRenderInput } from "@/workbench/public/react";
 import { getProjectCreation, type ProjectReceipt, projectCreationPresentation } from "../data/project-creation";
 
@@ -17,6 +18,10 @@ export const CreateProjectWidget = (props: CreateProjectWidgetProps) => {
   const { input, onProjectOpening } = props;
   const selectedTeam = input.instance.pageContext?.params?.teamAccountId;
   const teamAccountId = typeof selectedTeam === "string" ? selectedTeam : undefined;
+  const teamsEnabled = useTeamsEnabled();
+  useEffect(() => {
+    if (teamAccountId && !teamsEnabled) input.workbench.layout.removeWidgetPlacement(input.instance.instanceId);
+  }, [teamAccountId, teamsEnabled, input.workbench, input.instance.instanceId]);
   const status = useScopedQuery(getDashboardAccountStatusQuery(getRuntimeCollections())).data;
   const team = status?.teamAccounts?.find(({ accountId }) => accountId === teamAccountId);
   const creation = getProjectCreation();
@@ -50,6 +55,7 @@ export const CreateProjectWidget = (props: CreateProjectWidgetProps) => {
       setOpenError(error instanceof Error ? error.message : undefined);
     }
   };
+  if (teamAccountId && !teamsEnabled) return null;
   if (teamAccountId && (!canCreateTeamProject || (!choosingFolder && !presentation.path)))
     return (
       <>

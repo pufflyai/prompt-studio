@@ -160,17 +160,17 @@ const diagnostics: ExtensionDiagnostic[] = [
 ];
 const marketplace = [
   {
-    installName: "pstdio-reports",
-    extensionId: "pstdio.reports",
+    installName: "notes",
+    extensionId: "pstdio.notes",
     author: { kind: "publisher" as const, publisher: "pstdio" },
-    icon: "FileChartColumn",
-    displayName: "Agent Reports",
-    description: "Workspace reports for agent handoffs.",
+    icon: "NotebookPen",
+    displayName: "Notes",
+    description: "Write and organize project notes.",
     installed: false,
     origin: {
       kind: "git" as const,
       url: "https://github.com/pufflyai/prompt-studio",
-      path: "extensions/pstdio-reports",
+      path: "extensions/pstdio-notes",
       ref: "pstdio@0.28.0",
     },
     publisher: "pufflyai",
@@ -205,9 +205,36 @@ export default meta;
 type Story = CanvasFrame<typeof ExtensionsPanelView>;
 export const Populated: Story = {
   id: "projectsettings-extensionspanel--populated",
+  description: "The list and search show individual extensions even when the inventory also contains packs.",
   args: {
-    extensions: installedExtensions,
-    marketplace,
+    extensions: [
+      ...installedExtensions,
+      {
+        ...installedExtensions[0]!,
+        id: "planning-instance",
+        installedExtensionId: "installed-planning",
+        extensionId: "pstdio.planning",
+        name: "planning",
+        installName: "planning",
+        displayName: "Planning",
+        description: "Plan projects and take notes.",
+        icon: "Package",
+        sourcePath: "/repo/.pstdio/extensions/planning",
+        extensionPack: ["pstdio.planner", "personal.notes"],
+      },
+    ],
+    marketplace: [
+      ...marketplace,
+      {
+        ...marketplace[0]!,
+        extensionId: "pstdio.code",
+        installName: "code",
+        displayName: "Code",
+        description: "Tools for building software.",
+        icon: "Package",
+        extensionPack: ["pstdio.workspaces", "pstdio.planner"],
+      },
+    ],
     diagnostics,
     automations,
   },
@@ -285,7 +312,7 @@ export const InstallingMultipleAvailableExtensions: Story = {
     diagnostics: [],
     automations,
     actionStates: {
-      "marketplace:pstdio-reports": { status: "running", label: "Installing" },
+      "marketplace:notes": { status: "running", label: "Installing" },
       "marketplace:pstdio-planner": { status: "running", label: "Installing" },
     },
   },
@@ -384,6 +411,43 @@ export const AddingLocalFolder: Story = {
     diagnostics: [],
     automations,
     actionStates: { $folder: { status: "running", label: "Adding my-extension…" } },
+  },
+};
+// A copy that follows a shared OneDrive folder shows Shared folder instead of its author, and its folder's
+// edits arrive through Upgrade.
+export const LinkedSharedFolder: Story = {
+  id: "projectsettings-extensionspanel--linked-shared-folder",
+  args: {
+    extensions: [
+      ...installedExtensions.map((extension) => ({ ...extension, canUpgrade: false })),
+      {
+        ...installedExtensions[0],
+        id: "team-tool-instance",
+        extensionId: "onefin.team-tool",
+        installedExtensionId: "installed-team-tool",
+        installName: "team-tool",
+        name: "team-tool",
+        displayName: "Team tool",
+        description: "Shared by the Onefin team through OneDrive.",
+        linkedFolder: "/Users/sam/Library/CloudStorage/OneDrive-Onefin/Extensions/team-tool",
+        canUpgrade: true,
+      },
+    ],
+    marketplace,
+    diagnostics: [],
+    automations,
+    onChooseFolder: noop,
+  },
+};
+export const LinkingSharedFolder: Story = {
+  id: "projectsettings-extensionspanel--linking-shared-folder",
+  args: {
+    extensions: installedExtensions,
+    marketplace,
+    diagnostics: [],
+    automations,
+    onChooseFolder: noop,
+    actionStates: { $folder: { status: "running", label: "Linking team-tool…" } },
   },
 };
 

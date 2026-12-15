@@ -6,11 +6,13 @@ import { connectionCommands } from "./connection";
 import type { Delivery } from "./delivery";
 import { encodeGatewayFrame } from "./gateway-protocol";
 import { inboxIndexes } from "./inbound-store";
+import { channelSettings } from "./settings";
 import {
   type Connection,
   channelIndexes,
   deliveryJournal,
   readConnection,
+  readDestination,
   stageDelivery,
   writeConnection,
 } from "./store";
@@ -38,9 +40,10 @@ const automationRun = (id: string, status: AutomationRun["status"]): AutomationR
   error: null,
 });
 
-const setup = async (value: Connection, previousRun = automationRun("terminal", "succeeded")) => {
+const setup = async (value?: Connection, previousRun = automationRun("terminal", "succeeded")) => {
   const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
-  await writeConnection(storage, (await readConnection(storage)).record, value);
+  if (value) await writeConnection(storage, (await readConnection(storage)).record, value);
+  const local = value ?? baseConnection;
   const runs: string[] = [];
   const ctx = makeCommandContext({
     storage,
@@ -48,8 +51,8 @@ const setup = async (value: Connection, previousRun = automationRun("terminal", 
     overrides: {
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
-        getCapacity: async () => ({ deviceId: value.deviceId, deviceName: "Local", activeCount: 0, limit: 1 }),
-        list: async () => [{ id: value.workspaceId, isDefault: true, rootPath: "/test", executionKind: "local" }],
+        getCapacity: async () => ({ deviceId: local.deviceId, deviceName: "Local", activeCount: 0, limit: 1 }),
+        list: async () => [{ id: local.workspaceId, isDefault: true, rootPath: "/test", executionKind: "local" }],
       },
       automation: {
         async get(id) {
@@ -64,6 +67,106 @@ const setup = async (value: Connection, previousRun = automationRun("terminal", 
   });
   return { ctx, storage, runs };
 };
+
+const renderer = { rendererId: channelSettings.id };
+
+test("choosing Slack saves the connection and optional channel and starts verification in one step", async () => {
+  const { ctx, storage, runs } = await setup();
+  const form = channelSettings.body;
+  const initial = await form.query(ctx);
+  expect(initial.credentialFields).toBeUndefined();
+  const supported = await form.query(ctx, { renderer, supportsCredentialFields: true });
+  expect(supported.credentialFields?.CHANNELS_SLACK_BOT_TOKEN).toBe("Slack bot token");
+  expect(initial.groups).toMatchObject([{ title: "Slack", collapsible: true, defaultCollapsed: true }]);
+  const values = { ...initial.values, teamId: " T123 ", channelId: " C123 " };
+  await form.onApply(ctx, { renderer, values, validateOnly: true });
+  expect(runs).toEqual([]);
+  expect((await readConnection(storage)).value).toBeUndefined();
+  await form.onApply(ctx, { renderer, values });
+  expect(runs).toEqual(["slack:1"]);
+  expect((await readConnection(storage)).value).toMatchObject({ teamId: "T123", desired: true });
+  const active = await form.query(ctx, { renderer, supportsCredentialFields: true });
+  await expect(
+    form.onApply(ctx, { renderer, values: { ...active.values, enabled: false }, validateOnly: true }),
+  ).rejects.toThrow("Clear the token fields");
+  const saved = await readDestination(storage, "default");
+  expect(saved.value).toMatchObject({ teamId: "T123", channelId: "C123" });
+  await expect(form.onApply(ctx, { renderer, values })).rejects.toThrow("changed");
+  const current = await form.query(ctx);
+  expect(current.values).toMatchObject({ enabled: true, teamId: "T123", channelId: "C123" });
+  await form.onApply(ctx, { renderer, values: { ...current.values, channelId: "C456" } });
+  expect((await readDestination(storage, "default")).value?.audienceRevision).not.toBe(saved.value?.audienceRevision);
+  expect(runs).toEqual(["slack:1"]);
+});
+
+test("older hosts explain how to supply missing credentials", async () => {
+  const { ctx } = await setup({ ...baseConnection, health: "credential_unavailable" });
+  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Extensions");
+});
+
+test("a verified bot connection explains when receiving Slack messages still needs setup", async () => {
+  const { ctx } = await setup({ ...baseConnection, health: "verified" });
+  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Open Slack tools");
+});
+
+test("Slack setup rejects an invalid channel before saving and accepts a workspace alone", async () => {
+  const { ctx, storage, runs } = await setup();
+  const form = channelSettings.body;
+  const values = { ...(await form.query(ctx)).values, teamId: "T123" };
+  await expect(form.onApply(ctx, { renderer, values: { ...values, channelId: "invalid" } })).rejects.toThrow(
+    "channel ID",
+  );
+  expect((await readConnection(storage)).value).toBeUndefined();
+  expect(runs).toEqual([]);
+  await form.onApply(ctx, { renderer, values });
+  expect(runs).toEqual(["slack:1"]);
+  expect((await readDestination(storage, "default")).value).toBeUndefined();
+  const current = await form.query(ctx);
+  await form.onApply(ctx, { renderer, values: { ...current.values, channelId: "C234" } });
+  expect((await readDestination(storage, "default")).value).toMatchObject({ teamId: "T123", channelId: "C234" });
+  expect(runs).toEqual(["slack:1"]);
+});
+
+test("switching workspaces never reuses the previous app or default channel", async () => {
+  const { ctx, storage } = await setup({
+    ...baseConnection,
+    inboundAppId: "A123",
+    desired: false,
+    health: "stopped",
+    runId: null,
+  });
+  const form = channelSettings.body;
+  await form.onApply(ctx, { renderer, values: { ...(await form.query(ctx)).values, channelId: "C123" } });
+  const values = { ...(await form.query(ctx)).values, teamId: "T456" };
+  await expect(form.onApply(ctx, { renderer, values })).rejects.toThrow("channel");
+  await form.onApply(ctx, { renderer, values: { ...values, channelId: "" } });
+  expect((await readConnection(storage)).value?.inboundAppId).toBeUndefined();
+  expect((await form.query(ctx)).values).toMatchObject({ teamId: "T456", channelId: "" });
+  expect((await readDestination(storage, "default")).value?.teamId).toBe("T123");
+  await expect(
+    form.onApply(ctx, {
+      renderer,
+      values: { ...(await form.query(ctx)).values, teamId: "T123" },
+    }),
+  ).rejects.toThrow("C123");
+  await form.onApply(ctx, { renderer, values: { ...(await form.query(ctx)).values, channelId: "C456" } });
+  expect((await readDestination(storage, "default")).value).toMatchObject({ teamId: "T456", channelId: "C456" });
+});
+
+test("adding the first destination cannot move a concurrently started connection to another workspace", async () => {
+  const { ctx, storage } = await setup({ ...baseConnection, desired: false, health: "stopped", runId: null });
+  const form = channelSettings.body;
+  const values = { ...(await form.query(ctx)).values, teamId: "T234", channelId: "C234" };
+  const getCapacity = ctx.workspaces.getCapacity;
+  ctx.workspaces.getCapacity = async () => {
+    ctx.workspaces.getCapacity = getCapacity;
+    await connectionCommands.start.run(ctx, {});
+    return getCapacity();
+  };
+  await expect(form.onApply(ctx, { renderer, values })).rejects.toThrow("changed");
+  expect((await readConnection(storage)).value).toMatchObject({ desired: true, teamId: "T123" });
+  expect((await readDestination(storage, "default")).value).toBeUndefined();
+});
 
 test("an enabled connection with a finished offline worker starts a fresh generation", async () => {
   for (const command of [connectionCommands.start, connectionCommands.reconcile]) {
@@ -230,4 +333,15 @@ test.each([
   await connectionCommands.reconcile.run(ctx, {});
   expect((await readConnection(storage)).value?.health).toBe(health);
   expect(runs).toEqual([]);
+});
+
+test("Settings uses the French bundle for connection status, controls and credentials", async () => {
+  const { ctx } = await setup({ ...baseConnection, health: "credential_unavailable" });
+  const french = await Bun.file(new URL("../l10n/fr.json", import.meta.url)).json();
+  const form = await channelSettings.body.query(ctx, { renderer, supportsCredentialFields: true, locale: "fr-CA" });
+  const group = form.groups?.[0];
+  expect(group?.description).toBeTruthy();
+  expect(group?.description).toBe(french["settings.credentialUnavailable"]);
+  expect(group?.params[0]?.name).toBe(french["settings.workspace"]);
+  expect(form.credentialFields?.CHANNELS_SLACK_BOT_TOKEN).toBe(french["settings.botToken"]);
 });

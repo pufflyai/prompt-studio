@@ -83,11 +83,21 @@
         "retryHint": "Försök utföra åtgärden igen."
       },
       "dropZone": {
-        "title": "Släpp en tilläggsmapp här",
-        "hint": "Värden installerar tillägget med den omfattning som tillägget anger.",
+        "title": "Släpp en tilläggsmapp här för att installera den",
         "uploading": "Lägger till {{name}}…",
         "failed": "Det gick inte att lägga till tilläggsmappen",
-        "notFolder": "Släpp en hel mapp i stället för en fil."
+        "notFolder": "Släpp en hel mapp i stället för en fil.",
+        "choose": "Välj mapp",
+        "chooseTitle": "Välj en tilläggsmapp",
+        "install": "Installera",
+        "choiceTitle": "Lägg till {{name}}"
+      },
+      "linkFolder": {
+        "linking": "Länkar {{name}}…",
+        "failed": "Det gick inte att länka den delade mappen",
+        "badge": "Delad mapp",
+        "select": "Länka mapp",
+        "tooltip": "Följer den här mappen, till exempel en i OneDrive, och erbjuder dess ändringar som uppdateringar."
       },
       "automations": {
         "title": "Automatiseringar",
@@ -179,7 +189,7 @@
         "action": "Ersätt"
       },
       "management": {
-        "required": "Teamets ägare kräver tillägget. Hantera kraven under Inställningar → Hanterade tillägg.",
+        "required": "Teamets ägare kräver tillägget.",
         "source": "Ett teamprojekt kräver den här källan. Projektets ägare hanterar uppdatering och borttagning.",
         "unavailable": "Anslut till Cloud för att verifiera inställningarna för tillägg."
       },
@@ -190,8 +200,10 @@
         "global": "Alla projekt"
       },
       "environmentAccess": {
+        "credentials": "Inloggningsuppgifter",
+        "store": "Värdena sparas i hanteraren för inloggningsuppgifter på datorn som kör den anslutna Prompt Studio-servern. {{extension}} får använda dem i projektet. Lämna fälten tomma för att behålla befintliga värden.",
         "title": "Åtkomst till miljövariabler",
-        "description": "Program som tillägget startar kan få miljövariabler från den miljö där Prompt Studio startades. Om du tillåter en variabel får tillägget använda dess värde.",
+        "description": "Program som tillägget startar kan använda de valda värdena från hanteraren för inloggningsuppgifter eller miljön där Prompt Studio startades. Om du återkallar åtkomsten tas sparade inloggningsuppgifter bort.",
         "notAllowed": "Inte tillåtet",
         "partlyAllowed": "{{count}} av {{total}} tillåtna",
         "allowed": "Tillåtet",

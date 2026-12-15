@@ -32,6 +32,7 @@ const root: SlackMessage = {
   eventId: "Ev123",
   teamId: "T123",
   appId: "A123",
+  botUserId: "U999",
   channelId: "C123",
   senderId: "U123",
   messageTs: "1710000000.000001",
@@ -158,4 +159,52 @@ test("retired uncertain deliveries remain available without blocking new ingress
   await writeBinding(storage, { ...binding, generation: 2 });
   expect(await acceptInbound(storage, fresh)).toBe("persisted");
   expect((await readInbound(storage, inboundId(root))).value?.status).toBe("uncertain");
+});
+
+test("a mention in an existing thread follows only later authorized replies in that thread", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  const tag = { ...reply, kind: "app_mention" as const, text: "<@U999> can you check?" };
+  const later = { ...reply, messageTs: "1710000002.000001", eventId: "Ev125" };
+  expect(await acceptInbound(storage, { ...tag, senderId: "U777" })).toBe("ignored");
+  expect(await acceptInbound(storage, later)).toBe("ignored");
+  expect(await acceptInbound(storage, tag)).toBe("persisted");
+  expect(await acceptInbound(storage, { ...tag, kind: "message" })).toBe("persisted");
+  expect(await acceptInbound(storage, { ...later, senderId: "U777" })).toBe("ignored");
+  expect(await acceptInbound(storage, { ...later, messageTs: "1710000000.000002" })).toBe("ignored");
+  expect(await acceptInbound(storage, { ...later, threadTs: "1700000000.000001" })).toBe("ignored");
+  expect(await acceptInbound(storage, later)).toBe("persisted");
+  expect((await pendingInbound(storage, 10)).records.map((row) => row.fields.id)).toEqual([tag, later].map(inboundId));
+});
+
+test("a recent reply in an old thread can arrive before its mention", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  const seconds = Math.floor(Date.now() / 1000);
+  const tag = { ...root, messageTs: `${seconds}.000002` };
+  const follower = { ...reply, messageTs: `${seconds}.000003` };
+  expect(await acceptInbound(storage, follower)).toBe("retry");
+  expect(await acceptInbound(storage, tag)).toBe("persisted");
+  expect(await acceptInbound(storage, { ...reply, messageTs: `${seconds}.000001` })).toBe("retry");
+  expect(await acceptInbound(storage, follower)).toBe("persisted");
+  expect((await pendingInbound(storage, 10)).records.map((row) => row.fields.id)).toEqual(
+    [tag, follower].map(inboundId),
+  );
+});
+
+test("a later mention does not discard an earlier reply still waiting on its root", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  const seconds = Math.floor(Date.now() / 1000);
+  const threadTs = `${seconds}.000001`;
+  const start = { ...root, threadTs, messageTs: threadTs };
+  const question = { ...reply, threadTs, messageTs: `${seconds}.000002` };
+  const next = { ...root, eventId: "Ev125", threadTs, messageTs: `${seconds}.000003` };
+  expect(await acceptInbound(storage, next)).toBe("persisted");
+  expect(await acceptInbound(storage, question)).toBe("retry");
+  expect(await acceptInbound(storage, start)).toBe("persisted");
+  expect(await acceptInbound(storage, question)).toBe("persisted");
+  expect((await pendingInbound(storage, 10)).records.map((row) => row.fields.id)).toEqual(
+    [next, start, question].map(inboundId),
+  );
 });

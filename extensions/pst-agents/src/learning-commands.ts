@@ -18,31 +18,11 @@ export const configureLearningCommand = defineCommand({
   params: {
     agentId,
     expectedRevision: params.text({ required: true, label: "Observed learning policy revision" }),
+    expectedConfigRevision: params.text({ required: true, label: "Observed Supervisor configuration revision" }),
     enabled: params.boolean({ required: true, label: "Review completed tasks" }),
     maxReviewsPerDay: params.number({ required: true, label: "Daily review limit" }),
-    reviewHarnessId: params.text({ label: "Selected review harness" }),
-    reviewTargetId: params.text({ label: "Selected qualified review target" }),
   },
   run: configureLearning,
-});
-export const learningTargetsCommand = defineCommand({
-  id: "learning.targets",
-  title: "List qualified review executors",
-  cli: true,
-  params: {
-    agentId,
-    harnessId: params.text({ label: "Harness for exact lookup" }),
-    limit: params.number({ label: "Provider page size" }),
-    cursor: params.text({ label: "Cursor" }),
-  },
-  async run(ctx, input) {
-    await readPolicy(ctx, input.agentId);
-    const api = ctx.sessions.restricted;
-    if (input.harnessId) return (await api?.qualifiedTarget?.({ harnessId: input.harnessId })) ?? null;
-    return (
-      (await api?.qualifiedTargets?.({ limit: input.limit, cursor: input.cursor })) ?? { items: [], nextCursor: null }
-    );
-  },
 });
 export const learningPolicyCommand = defineCommand({
   id: "learning.policy",
@@ -94,7 +74,7 @@ export const learningApproveCommand = decisionCommand("approve");
 export const learningRejectCommand = decisionCommand("reject");
 export const learningProcessCommand = defineCommand({
   id: "learning.process",
-  title: "Process restricted learning review",
+  title: "Process learning review",
   automation: true,
   params: { proposalId },
   run: (ctx, input) => processLearning(ctx, input.proposalId),
@@ -133,7 +113,6 @@ export const reflectCommand = defineCommand({
 });
 export const learningCommands = [
   configureLearningCommand,
-  learningTargetsCommand,
   learningPolicyCommand,
   learningListCommand,
   learningShowCommand,
