@@ -36,7 +36,9 @@ export type PstdioClient = {
   sessions: SessionClient;
   skills: SkillClient;
   agents: AgentClient;
+  /** @deprecated Machine credentials and external automation retire in API 0.7. */
   automation: AutomationClient;
+  /** @deprecated The project inbox retires in API 0.7. */
   notifications: NotificationsClient;
   nativeDocuments: NativeDocumentsClient;
   textEditing: TextEditingTransportClient;
