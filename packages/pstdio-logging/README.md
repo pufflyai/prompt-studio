@@ -6,7 +6,7 @@ Shared structured logging primitives for `pstdio` runtime packages.
 
 - Logger engine: `pino`
 - Default log level: `error`
-- Always-on target: `stdout`
+- Default output: `stdout`
 - Default supplemental target: `<resolved-state-dir>/logs.jsonl`
 - Format: newline-delimited JSON
 
@@ -45,7 +45,7 @@ logger.info(
 
 ## Targets
 
-- `stdout` is always included and cannot be disabled.
+- `stdout` receives structured events unless the desktop sidecar is already writing them to a file.
 - Supplemental targets via explicit config: `createLogger({ targets: [...] })`
 - Supplemental targets via env: `PSTDIO_LOG_TARGETS=file,stdout`
 - Supplemental target precedence:
@@ -90,3 +90,7 @@ Sensitive keys are redacted by default, including:
 - `apiToken`
 - `secret`
 - `password`
+
+## Errors and retention
+
+Pass failures under `err` to record a redacted message, code, stack and cause chain. The logger keeps the latest complete records in `logs.jsonl` and four generations of up to 10 MB each. `readLogTail` reads in reverse blocks across those files. `pst diagnostics export` saves a local summary without raw messages, prompts or project files.

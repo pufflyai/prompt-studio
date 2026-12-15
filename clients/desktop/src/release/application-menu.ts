@@ -12,6 +12,7 @@ export const createApplicationMenuTemplate = (
   checkForUpdates: () => void,
   executeCommand: (commandId: string) => void,
   installCli?: () => void,
+  exportDiagnostics?: () => void,
 ) => {
   const command = (id: string, label: string, accelerator?: string) =>
     ({
@@ -69,6 +70,9 @@ export const createApplicationMenuTemplate = (
     click: checkForUpdates,
   };
 
+  const diagnostics: MenuItemConstructorOptions[] = exportDiagnostics
+    ? [{ label: "Export diagnostics…", click: exportDiagnostics }]
+    : [];
   if (platform === "darwin") {
     return [
       {
@@ -90,6 +94,7 @@ export const createApplicationMenuTemplate = (
         ],
       },
       ...standardMenus,
+      { label: "Help", submenu: diagnostics },
     ] satisfies MenuItemConstructorOptions[];
   }
 
@@ -97,7 +102,7 @@ export const createApplicationMenuTemplate = (
     ...standardMenus,
     {
       label: "Help",
-      submenu: [updateItem, { type: "separator" }, { role: "about" }],
+      submenu: [...diagnostics, updateItem, { type: "separator" }, { role: "about" }],
     },
   ] satisfies MenuItemConstructorOptions[];
 };

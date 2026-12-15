@@ -86,7 +86,7 @@ for (const { target, pkg, bin } of buildTargets) {
     chmodSync(outfile, 0o755);
   } else {
     console.log(`\nCompiling for ${target}...`);
-    await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} ${workerDefines(target)} --outfile ${outfile}`;
+    await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --sourcemap=inline --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} ${workerDefines(target)} --outfile ${outfile}`;
   }
   assertCoreBinarySize(outfile);
   console.log(`  → ${relative(".", outfile)}`);

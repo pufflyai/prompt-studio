@@ -316,7 +316,7 @@ describe("extension event scope and diagnostics", () => {
         },
       },
     `);
-    const warnSpy = spyOn(apiLogger, "warn").mockImplementation(() => {});
+    const errorSpy = spyOn(apiLogger, "error").mockImplementation(() => {});
 
     try {
       const result = await fireExtensionEvent(
@@ -360,15 +360,16 @@ describe("extension event scope and diagnostics", () => {
       );
 
       expect(result.diagnostics?.[0]?.code).toBe("hook_failed");
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(warnSpy.mock.calls[0]?.[0]).toMatchObject({
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy.mock.calls[0]?.[0]).toMatchObject({
         event: "extension.log",
         extensionId: "pstdio.extension-lab",
         metadata: { eventId: "workspace.provision" },
+        err: { message: "boom" },
       });
-      expect(warnSpy.mock.calls[0]?.[1]).toContain('Hook "pstdio.extension-lab.hook.exploding-hook" failed: boom');
+      expect(errorSpy.mock.calls[0]?.[1]).toContain('Hook "pstdio.extension-lab.hook.exploding-hook" failed');
     } finally {
-      warnSpy.mockRestore();
+      errorSpy.mockRestore();
     }
   });
 });

@@ -3,6 +3,7 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { DesktopLifecycleView } from "./desktop-lifecycle-app";
 
 const actions = {
+  exportDiagnostics: async () => {},
   copyDiagnostics: async () => {},
   openLogs: async () => {},
   quitApp: async () => {},
@@ -62,7 +63,7 @@ export const ActiveWorkInWorkbench: Story = {
 };
 export const Recovery: Story = {
   id: "patterns-desktop-lifecycle--recovery",
-  description: "Runtime, dashboard startup, and dashboard render failures use this existing recovery screen.",
+  description: "Choose Export diagnostics to save a local ZIP. This example does not write a file.",
   args: {
     state: {
       kind: "recovery",

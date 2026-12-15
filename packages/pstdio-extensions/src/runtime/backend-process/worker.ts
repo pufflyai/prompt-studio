@@ -11,6 +11,7 @@ import {
   HANDLER_MARKER,
   type HostToWorkerMessage,
   serializeBackendError,
+  serializeWorkerFailure,
   transferableCommandRejection,
   type WorkerToHostMessage,
 } from "./protocol";
@@ -304,7 +305,7 @@ export const runBackendWorker = () => {
         type: "result",
         invocationId,
         ok: false,
-        error: serializeBackendError(error),
+        error: serializeWorkerFailure(error),
         rejection,
       });
     } finally {

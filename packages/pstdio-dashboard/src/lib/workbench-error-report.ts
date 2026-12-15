@@ -1,4 +1,5 @@
 import { readBrowserSession } from "./browser-session";
+import { reportClientError } from "./client-errors";
 
 interface WorkbenchErrorReport {
   projectId?: string;
@@ -10,6 +11,7 @@ interface WorkbenchErrorReport {
 type ErrorReportingBridge = { reportWorkbenchError?: (report: WorkbenchErrorReport) => Promise<void> };
 
 export const reportWorkbenchError = (error: unknown, projectId?: string, componentStack?: string | null) => {
+  void reportClientError(error);
   const writeToConsole = () => console.error("Prompt Studio workbench failed", error, componentStack);
   try {
     const bridge = (window as Window & { promptStudioDesktop?: ErrorReportingBridge }).promptStudioDesktop;
