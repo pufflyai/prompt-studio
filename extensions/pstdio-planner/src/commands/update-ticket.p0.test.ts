@@ -3,7 +3,7 @@ import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 import { plannerTicketsChanged } from "../events";
-import { makeCommandArgs, makeCommandContext } from "./command-context.fixture";
+import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
 import { getTicketCommand } from "./get-ticket";
 import { updateTicketCommand } from "./update-ticket";
@@ -105,96 +105,6 @@ describe("updateTicket server-side resolution", () => {
 
     expect(updated?.parentId).toBeNull();
     expect(updated?.blockedReason).toBe("waiting on infra");
-  });
-
-  test("emits and resolves blocked ticket notifications", async () => {
-    const storage = createMemoryStorage();
-    await seedDefaultStatuses(storage);
-    const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Blocked" } }));
-    const notifications: unknown[] = [];
-    const resolutions: unknown[] = [];
-    const overrides = {
-      notify: {
-        action: async (input: unknown) => {
-          notifications.push(input);
-          return {};
-        },
-        resolve: async (input: unknown) => {
-          resolutions.push(input);
-          return [];
-        },
-      } as never,
-    };
-
-    await updateTicketCommand.run(
-      ...makeCommandArgs({ storage, params: { id: ticket.id, blockedReason: "need credentials" }, overrides }),
-    );
-    await updateTicketCommand.run(
-      ...makeCommandArgs({ storage, params: { id: ticket.id, status: "In Progress", blockedReason: "" }, overrides }),
-    );
-
-    expect(notifications).toEqual([
-      expect.objectContaining({
-        dedupeKey: `pstdio-planner:ticket:${ticket.id}:blocked`,
-        kind: "blocked",
-        priority: "high",
-      }),
-    ]);
-    expect(resolutions).toEqual([{ dedupeKey: `pstdio-planner:ticket:${ticket.id}:blocked`, status: "done" }]);
-  });
-
-  test("a blocked notification closes after the ticket is renumbered", async () => {
-    const storage = createMemoryStorage();
-    await seedDefaultStatuses(storage);
-    const open = new Set<string>();
-    const ctx = makeCommandContext({
-      storage,
-      params: {},
-      overrides: {
-        notify: {
-          action: async (input: { dedupeKey: string }) => {
-            open.add(input.dedupeKey);
-            return {};
-          },
-          resolve: async (input: { dedupeKey: string }) => {
-            open.delete(input.dedupeKey);
-            return [];
-          },
-        } as never,
-      },
-    });
-    const ticket = await createTicketCommand.run(ctx, { title: "Blocked" });
-
-    await updateTicketCommand.run(ctx, { id: ticket.id, blockedReason: "need credentials" });
-    ctx.resources.identity = async ({ id }) => ({ id, kind: "ticket", shorthand: "T-9", aliases: [ticket.shorthand] });
-    await updateTicketCommand.run(ctx, { id: ticket.id, status: "In Progress", blockedReason: "" });
-
-    expect([...open]).toEqual([]);
-  });
-
-  test("returns the saved ticket when blocked notification creation fails", async () => {
-    const storage = createMemoryStorage();
-    await seedDefaultStatuses(storage);
-    const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Blocked" } }));
-
-    const updated = await updateTicketCommand.run(
-      ...makeCommandArgs({
-        storage,
-        params: { id: ticket.id, blockedReason: "need credentials" },
-        overrides: {
-          notify: {
-            action: async () => {
-              throw new Error("notification service unavailable");
-            },
-          } as never,
-        },
-      }),
-    );
-
-    expect(updated.blockedReason).toBe("need credentials");
-    await expect(ticketsCollection(storage).get(ticket.id)).resolves.toMatchObject({
-      blockedReason: "need credentials",
-    });
   });
 
   test("throws when the status name is unknown", async () => {

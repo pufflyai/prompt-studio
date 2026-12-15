@@ -276,8 +276,8 @@ describe("archive ticket", () => {
     const storage = createMemoryStorage();
     await putTicket(storage, makeTicket({ id: "ticket-1", shorthand: "T-1", statusId: "default-done" }));
 
-    const notifications: unknown[] = [];
-    const notificationPosted = deferred();
+    const comments: unknown[] = [];
+    const commentPosted = deferred();
     const workspaces = [{ id: "ws-1", workspace_shorthand: "T-1_A1", anchors_json: [ticketAnchor("T-1", "ticket-1")] }];
 
     const result = (await archiveTicketColumnActionCommand.run(
@@ -291,10 +291,10 @@ describe("archive ticket", () => {
               throw new Error("cascade failed");
             },
           },
-          notify: {
-            action: async (input: unknown) => {
-              notifications.push(input);
-              notificationPosted.resolve();
+          activity: {
+            publish: async (_ref: unknown, input: unknown) => {
+              comments.push(input);
+              commentPosted.resolve();
               return {};
             },
           } as never,
@@ -302,25 +302,18 @@ describe("archive ticket", () => {
       })),
     )) as { archivedCount: number };
 
-    await notificationPosted.promise;
+    await commentPosted.promise;
 
     expect(result.archivedCount).toBe(1);
     expect((await ticketsCollection(storage).get("ticket-1"))?.archived).toBe(true);
-    expect(notifications).toEqual([
-      {
-        title: "Workspace cleanup failed",
-        body: expect.stringContaining("cascade failed"),
-        kind: "failed",
-        priority: "normal",
-      },
-    ]);
+    expect(comments).toMatchObject([{ kind: "comment", body: expect.stringContaining("Workspace cleanup failed") }]);
   });
 
   test("archive ticket keeps ticket archival when linked workspace deletion fails", async () => {
     const storage = createMemoryStorage();
     await seedTicket(storage);
 
-    const notifications: unknown[] = [];
+    const comments: unknown[] = [];
     const workspaces = [{ id: "ws-1", workspace_shorthand: "T-1_A1", anchors_json: [ticketAnchor("T-1", "ticket-1")] }];
 
     const result = (await archiveTicketCommand.run(
@@ -335,9 +328,9 @@ describe("archive ticket", () => {
               throw new Error("cascade failed");
             },
           },
-          notify: {
-            action: async (input: unknown) => {
-              notifications.push(input);
+          activity: {
+            publish: async (_ref: unknown, input: unknown) => {
+              comments.push(input);
               return {};
             },
           } as never,
@@ -347,14 +340,7 @@ describe("archive ticket", () => {
 
     expect(result?.archived).toBe(true);
     expect((await ticketsCollection(storage).get("ticket-1"))?.archived).toBe(true);
-    expect(notifications).toEqual([
-      {
-        title: "Workspace cleanup failed",
-        body: expect.stringContaining("cascade failed"),
-        kind: "failed",
-        priority: "normal",
-      },
-    ]);
+    expect(comments).toMatchObject([{ kind: "comment", body: expect.stringContaining("Workspace cleanup failed") }]);
   });
 });
 

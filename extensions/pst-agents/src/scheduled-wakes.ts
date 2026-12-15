@@ -270,7 +270,7 @@ export const listScheduledWakes = defineCommand({
   params: { cursor: params.text({ label: l10n("agents.cursor", "Page cursor") }) },
   async run(ctx, { cursor }) {
     await requireLocalProject(ctx);
-    const { deviceId } = await ctx.workspaces.getCapacity();
+    const { deviceId } = await ctx.workspaces.getDevice();
     const page = await ctx.storage.records.query({
       index: scheduledWakeIndex.name,
       where: { field: "deviceId", op: "eq", value: deviceId },

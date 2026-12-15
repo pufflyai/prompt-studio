@@ -6,7 +6,7 @@ import { requireSaved } from "./storage";
 
 export async function collectLearning(ctx: ExtensionContextBase) {
   await requireLocalProject(ctx);
-  const { deviceId } = await ctx.workspaces.getCapacity();
+  const { deviceId } = await ctx.workspaces.getDevice();
   // Join canonical profile ownership before the bounded selection, including old
   // unapproved snapshots that have no copied device metadata of their own.
   const ownedAgent: StoragePredicate = {

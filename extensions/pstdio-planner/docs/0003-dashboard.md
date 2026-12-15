@@ -91,14 +91,9 @@ The ticket's actions menu, in the page header, has these actions:
 
 Implement ticket, Refine ticket, and Break into sub-tickets let you choose the agent. Refine ticket and Break into sub-tickets open their new session when it starts.
 
-Archiving or deleting a ticket deletes linked workspaces once no active ticket uses them and the project setting **Delete linked workspaces** (`tickets.deleteLinkedWorkspaces`) is on. The setting is on by default. Deletion removes the worktree, its branch, and any uncommitted changes. The default project workspace and providers without deletion support stay available. Unarchiving restores the ticket, but does not restore deleted workspaces.
+## Ticket activity
 
-## Notifications
-
-Planner sends a notification when a ticket needs you:
-
-- **Needs input**, when an agent session linked to the ticket waits for your answer. Choose **Reply to agent** to open the session.
-- **Review proposal**, when an agent marks a proposal ticket as refined. Choose **Review proposal** to open the ticket. Choose **Approve** when the proposal is ready, which clears the notification.
+Read the blocked reason in Properties. Open Activity for proposal review requests and approvals. Use the ticket’s actions to approve a proposal.
 
 ## Settings
 
@@ -115,6 +110,6 @@ The Ticket tags header keeps **Save** and **Reset** visible while you scroll thr
 
 Archiving or deleting a ticket deletes linked workspaces once no active ticket uses them and the project setting **Delete linked workspaces** (`tickets.deleteLinkedWorkspaces`) is on. The setting is on by default. Deletion removes the worktree, its branch, and any uncommitted changes. The default project workspace and providers without deletion support stay available. Unarchiving restores the ticket, but does not restore deleted workspaces.
 
-**Archive all** updates the board as soon as the tickets are archived. Linked workspace cleanup continues in the background. The host processes up to two workspace deletions at a time across archive batches, API requests, and extension commands. If a deletion fails, cleanup continues with the remaining workspaces and sends a failure notification. The tickets stay archived.
+**Archive all** updates the board as soon as the tickets are archived. Linked workspace cleanup continues in the background. Failures are recorded in the archived ticket’s Activity. After a ticket is deleted, check the workspace list for any remaining folders and use `pst logs` to diagnose cleanup failures.
 
 *Updated at: 2026-12-09*

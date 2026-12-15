@@ -14,7 +14,6 @@ import { createDirectory, createFile, renameEntry } from "./files";
 import { device, open, openFiles, openHistory, openSession, openTerminal, resolveOpening } from "./navigation";
 import { relatedOpenings } from "./related-openings";
 import { sessionPresentation } from "./session-presentation";
-import { setLimit } from "./settings";
 export const commands = {
   "session-presentation": sessionPresentation,
   create: create,
@@ -39,5 +38,4 @@ export const commands = {
   "open-session": openSession,
   "open-history": openHistory,
   "open-terminal": openTerminal,
-  "set-limit": setLimit,
 };

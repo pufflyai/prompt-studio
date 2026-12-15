@@ -19,7 +19,7 @@ export const workflowSettingsControls = (input: Awaited<ReturnType<typeof readWo
     {
       id: "blockedStatusIds",
       name: "Blocked statuses",
-      description: "Tickets in these statuses can trigger blocked notifications and need attention.",
+      description: "Tickets in these statuses need attention.",
     },
     {
       id: "activeStatusIds",

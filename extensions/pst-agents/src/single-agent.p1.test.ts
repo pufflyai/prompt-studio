@@ -30,7 +30,7 @@ async function fixture() {
         workspaces: {
           get: async () => ({ id: "w", projectId: "p", rootPath: "/workspace" }),
           getDefault: async () => ({ id: "w", projectId: "p", rootPath: "/workspace" }),
-          getCapacity: async () => ({ deviceId: "d", deviceName: "Local", activeCount: 0, limit: null }),
+          getDevice: async () => ({ deviceId: "d", deviceName: "Local" }),
         },
       },
     });
