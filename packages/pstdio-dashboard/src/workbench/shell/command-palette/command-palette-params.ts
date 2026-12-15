@@ -50,3 +50,16 @@ export const buildCommandParamInitialValues = (
   );
   return buildFormValues(params, defaults);
 };
+
+// Conditional inputs retain their draft while hidden. Only active fields participate in submission.
+export const visibleCommandParams = (schema: CommandParamSchema = {}, values: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(schema).filter(([, param]) => {
+      // Option commands own the lifetime of their selections and must stay mounted.
+      if (param.required || param.resolvedFrom || (param.options && !Array.isArray(param.options))) return true;
+      const rule = param.metadata?.visibleWhen;
+      if (!rule || typeof rule !== "object" || !("key" in rule) || typeof rule.key !== "string" || !("equals" in rule))
+        return true;
+      return values[rule.key] === rule.equals;
+    }),
+  );

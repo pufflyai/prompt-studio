@@ -28,7 +28,7 @@ import { collectionReadIdentity, useCollectionOperations } from "../use-collecti
 import { usePageParams } from "../use-page-params";
 import { useRendererRead } from "../use-renderer-read";
 import { mergeControlDraft } from "./control-draft";
-import { controlsExtras } from "./controls-extras";
+import { controlsExtras, credentialPlacement } from "./controls-extras";
 import { ControlsFooter } from "./controls-footer";
 import { HarnessControl } from "./harness-control";
 import { SettingsControlsReset } from "./settings-controls-reset";
@@ -44,6 +44,7 @@ export interface WorkbenchControlsViewProps {
 interface ControlsViewState {
   params: Param[];
   groups: InputGroup[];
+  actionBindings?: ControlsQueryResult["actionBindings"];
   values: ControlValueMap;
   readOnly: boolean;
   loading: boolean;
@@ -156,16 +157,24 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       contribution.id,
       query.queryScope?.projectId,
     );
-    setState((previous) => ({
-      ...previous,
-      params: result.params ?? [],
-      groups: result.groups ?? [],
-      values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
-      readOnly: Boolean(result.readOnly),
-      loading: false,
-    }));
+    setState((previous) => {
+      const readOnly = Boolean(result.readOnly);
+      // Changing parents would discard the host's uncontrolled password inputs.
+      const layout =
+        credentials.dirty && credentialPlacement(previous) !== credentialPlacement(result) ? previous : result;
+      return {
+        ...previous,
+        params: layout.params ?? [],
+        groups: layout.groups ?? [],
+        actionBindings: layout.actionBindings,
+        values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
+        readOnly,
+        loading: false,
+      };
+    });
   }, [
     accepted,
+    credentials.dirty,
     editingSettings,
     contribution.defaultValues,
     contribution.id,
@@ -257,23 +266,14 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
         }
       : undefined,
   );
+  const closeError = () => setState((previous) => ({ ...previous, error: undefined }));
   const actionError = state.error ? (
-    <AlertMessage
-      compact
-      status="error"
-      title={state.error}
-      onClose={() => setState((previous) => ({ ...previous, error: undefined }))}
-    />
+    <AlertMessage compact status="error" title={state.error} onClose={closeError} />
   ) : null;
-  const extras = controlsExtras(
-    props,
-    credentials.fields,
-    Boolean(settingsPage),
-    dirty || pending || state.readOnly || state.loading,
-  );
+  const actionsDisabled = dirty || pending || state.readOnly || state.loading;
   const content = (
     <ControlsContent
-      extras={extras}
+      {...controlsExtras(props, credentials.fields, Boolean(settingsPage), actionsDisabled, state)}
       state={read.value ? state : initialState}
       contribution={contribution}
       readOnly={readOnly || (Boolean(settingsPage) && pending)}
@@ -316,6 +316,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
 
 interface ControlsContentProps {
   extras?: ReactNode;
+  groupFooter: (group: InputGroup) => ReactNode;
   state: ControlsViewState;
   contribution: RegisteredControlsRendererContribution;
   readOnly: boolean;
@@ -327,7 +328,6 @@ const ControlsContent = (props: ControlsContentProps) => {
   const { state, contribution, readOnly, onChange, renderParamField } = props;
   const settingsPage = useContext(SettingsPageContext);
   if (state.loading) return <SettingsContentSkeleton />;
-  const grouped = !state.params.length && state.groups.length === 1 && state.groups[0]?.collapsible;
   if (state.params.length || state.groups.length)
     return (
       <>
@@ -336,7 +336,7 @@ const ControlsContent = (props: ControlsContentProps) => {
           fullWidth={!settingsPage}
           params={state.params}
           groups={state.groups}
-          renderGroupFooter={grouped && props.extras ? () => <Box p="sm">{props.extras}</Box> : undefined}
+          renderGroupFooter={props.groupFooter}
           defaultValues={state.values}
           readOnly={readOnly}
           onChange={onChange}
@@ -350,7 +350,7 @@ const ControlsContent = (props: ControlsContentProps) => {
             />
           )}
         />
-        {!grouped && props.extras}
+        {props.extras}
       </>
     );
   if (props.extras) return props.extras;

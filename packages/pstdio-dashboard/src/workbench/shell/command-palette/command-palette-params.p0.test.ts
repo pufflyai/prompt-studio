@@ -7,6 +7,7 @@ import {
   mergeCommandParamArgs,
   normalizeCommandParamValues,
   resolveCommandResourceParams,
+  visibleCommandParams,
 } from "./command-palette-params";
 
 describe("command palette params", () => {
@@ -174,4 +175,19 @@ test("cleared optional input values replace static action defaults", () => {
   expect(mergeCommandParamArgs({ source: "toolbar", locale: "de", tags: ["old"] }, normalized, schema)).toEqual({
     source: "toolbar",
   });
+});
+
+test("a conditional harness field is omitted when switching away from a new session", () => {
+  const schema = {
+    target: { type: "select" },
+    configuration: { type: "harness", metadata: { visibleWhen: { key: "target", equals: "new" } } },
+  };
+  expect(visibleCommandParams(schema, { target: "new" })).toEqual(schema);
+  const remote = {
+    ...schema.configuration,
+    type: "select",
+    options: { commandId: "options", valueField: "id", labelField: "name" },
+  };
+  expect(visibleCommandParams({ remote }, { target: "existing" })).toEqual({ remote });
+  expect(visibleCommandParams(schema, { target: "existing" })).toEqual({ target: schema.target });
 });

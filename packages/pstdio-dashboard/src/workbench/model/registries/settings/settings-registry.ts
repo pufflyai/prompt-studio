@@ -19,6 +19,7 @@ export interface SettingsAction {
 export interface SettingsSectionContribution {
   id: string;
   title?: string;
+  collapsible?: boolean;
   order?: number;
   scope?: SettingsScope;
   actions?: SettingsAction[];

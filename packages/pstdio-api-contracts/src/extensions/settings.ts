@@ -67,6 +67,7 @@ export const extensionSettingsSectionRecordSchema = z.object({
   extensionId: z.string(),
   title: localizableStringSchema,
   scope: workbenchSettingsScopeSchema.optional(),
+  collapsible: z.boolean().optional(),
   order: z.number().optional(),
 });
 

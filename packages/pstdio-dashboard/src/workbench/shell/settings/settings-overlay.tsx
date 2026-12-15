@@ -1,8 +1,14 @@
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { ResizableSplitLayout, SettingsNavigationSkeleton } from "@pstdio/ui";
+import { useLayoutEffect } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
-import type { PreferenceScope, SettingsRegistry, WorkbenchPanelRenderInput } from "../../model";
+import {
+  getWorkbenchRenderers,
+  type PreferenceScope,
+  type SettingsRegistry,
+  type WorkbenchPanelRenderInput,
+} from "../../model";
 import { WorkbenchTreeView } from "../../renderers/tree/tree-view";
 import { WorkbenchIcon } from "../shared/icon";
 import { SettingsLeaveWarning } from "./settings-leave-warning";
@@ -25,6 +31,16 @@ export const SettingsOverlay = (props: SettingsOverlayProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { input, settings, navTreeId, title, resolveScopeId } = props;
   useSettingsRevision(settings);
+  // Extensions register after the navigation tree. Respect sections the user already collapsed.
+  const sections = settings.store.getState().sections;
+  useLayoutEffect(() => {
+    getWorkbenchRenderers(input.workbench).expandSections(
+      navTreeId,
+      Object.values(sections)
+        .filter((s) => s.collapsible)
+        .map((s) => s.id),
+    );
+  }, [input.workbench, navTreeId, sections]);
   const resource = input.instance.resource;
   const nav = (
     <Box h="full" minH="0" minW="0" w="full" bg="bg.subtle">

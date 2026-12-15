@@ -4,4 +4,4 @@
 "@pstdio/ui": patch
 ---
 
-Show extension commands and credential fields together inside a single collapsible settings section.
+Let extensions group settings in expandable navigation sections, attach prefilled commands to individual groups and show model controls only when needed. Keep credential fields inside the settings form.

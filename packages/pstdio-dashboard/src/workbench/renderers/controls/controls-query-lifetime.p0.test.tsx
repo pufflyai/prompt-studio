@@ -259,6 +259,8 @@ test("settings save and reset credential-only edits outside extension values", a
   let readOnly = false;
   let rejectApply = true;
   let labels: Record<string, string> = { GH_TOKEN: "Token" };
+  let showAction = true;
+  let grouped = true;
   const CredentialFields = (_props: SettingsCredentialFieldsProps) => null;
   registry.registerControlsRenderer({
     id: "settings",
@@ -270,17 +272,18 @@ test("settings save and reset credential-only edits outside extension values", a
         {
           id: "slack",
           title: "Slack",
-          collapsible: true,
+          collapsible: grouped,
           params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
         },
       ],
-      values: { channel: "first" },
+      values: { channel: grouped ? "first" : "updated" },
       readOnly,
       credentialFields: labels,
+      actionBindings: showAction ? [{ id: "inbound" }] : [],
     }),
     apply: async ({ values, validateOnly }) => {
       if (validateOnly) {
-        writes.push("validate");
+        writes.push(["validate", values]);
         return;
       }
       if (rejectApply) throw new Error("apply failed");
@@ -321,14 +324,27 @@ test("settings save and reset credential-only edits outside extension values", a
   expect(actions().dirty).toBe(false);
   expect(writes).toEqual([]);
   await enter();
+  const beforeRefresh = fields();
+  showAction = false;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(setupButton()).toBeUndefined();
+  expect(fields()).toBe(beforeRefresh);
+  expect(actions().dirty).toBe(true);
+  showAction = true;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(fields()).toBe(beforeRefresh);
+  grouped = false;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(fields()).toBe(beforeRefresh);
+  expect(actions().dirty).toBe(true);
   await act(async () => {
     await expect(Promise.resolve(actions().save())).rejects.toThrow("apply failed");
   });
-  expect(writes).toEqual(["validate", "host"]);
+  expect(writes).toEqual([["validate", { channel: "updated" }], "host"]);
   expect(actions().dirty).toBe(true);
   rejectApply = false;
   await act(async () => actions().save());
-  expect(writes).toEqual(["validate", "host", { channel: "first" }]);
+  expect(writes).toEqual([["validate", { channel: "updated" }], "host", { channel: "updated" }]);
   expect(actions().dirty).toBe(false);
   await enter();
   readOnly = true;
