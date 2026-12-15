@@ -36,11 +36,10 @@ function unexpectedExit(error: TestCommandError) {
   return new Error(failures.size ? `${message} Failed checks: ${[...failures].join(", ")}.` : message);
 }
 
-const requireOnlyBrowserSetupFailure = (error: TestCommandError) => {
-  if (error.status !== 3 || error.signal) throw unexpectedExit(error);
+const requireOnlyBrowserSetupFailure = (stdout: string) => {
   let report: FailedSmokeReport | null;
   try {
-    report = JSON.parse(error.stdout);
+    report = JSON.parse(stdout);
   } catch {
     throw new Error("Extension smoke returned incomplete JSON on an unexpected exit.");
   }
@@ -62,13 +61,38 @@ const requireOnlyBrowserSetupFailure = (error: TestCommandError) => {
     // Keep the original error out of this failure: its long browser signature can
     // survive report truncation while a later cleanup or additional failure is lost.
     throw new Error("Extension smoke reported cleanup or additional failures; inspect its retained result.");
+  return { message: failed[0]!.message, checks: report.checks };
+};
+
+// The terminal merges browser stderr with stdout. Classify only the completed
+// --keep-home report, so truncated logs cannot hide cleanup or other failures.
+export const earlySmokeExit = (report: string) => {
+  const { message, checks } = requireOnlyBrowserSetupFailure(report);
+  if (
+    checks.length === smokeCheckIds.size &&
+    [...smokeCheckIds].every((id) => {
+      const status = checks.find((check) => check.id === id)?.status;
+      if (id === "setup") return status === "failed";
+      return status === (id === "install-check" ? "passed" : "not-run");
+    }) &&
+    message.startsWith("launchPersistentContext:") &&
+    message.includes("/chromium-1223/chrome-linux64/chrome") &&
+    message.includes("Received signal 11 SI_KERNEL") &&
+    message.includes("Possibly a General Protection Fault") &&
+    message.includes("exitCode=null, signal=SIGSEGV")
+  )
+    return new Error("Chromium 1223 crashed before interruption: browser-setup SI_KERNEL SIGSEGV (exit 3)");
+  return new Error("Smoke process failed during browser setup before reaching the held webview.");
 };
 
 export const runSmokeCommand = async (...input: Parameters<typeof runTestCommand>) => {
   try {
     return await runTestCommand(...input);
   } catch (error) {
-    if (error instanceof TestCommandError) requireOnlyBrowserSetupFailure(error);
+    if (error instanceof TestCommandError) {
+      if (error.status !== 3 || error.signal) throw unexpectedExit(error);
+      requireOnlyBrowserSetupFailure(error.stdout);
+    }
     throw error;
   }
 };
