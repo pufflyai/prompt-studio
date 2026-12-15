@@ -1,7 +1,0 @@
----
-"pstdio": patch
-"@pstdio/ui": patch
----
-
-Show queue merges and reorders immediately, accept another drag while a change saves, and refresh only the queue after an edit.
-When a send is unconfirmed, keep the text in the composer and let people resume sending from the conversation.

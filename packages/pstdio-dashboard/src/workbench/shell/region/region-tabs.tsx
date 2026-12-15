@@ -1,4 +1,4 @@
-import { HStack, IconButton, Tabs } from "@chakra-ui/react";
+import { Box, HStack, IconButton, Tabs } from "@chakra-ui/react";
 import {
   buildTabVisibilityMenuActions,
   Header,
@@ -21,8 +21,10 @@ import {
 } from "../../model";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { hasCommandParameters } from "../command-palette/command-palette-params";
+import { WorkbenchHeaderContribution } from "../header/header-contribution";
 import { useKeyboardTabStrip } from "../keybindings/use-keyboard-tab-strip";
 import type { WorkbenchMenuItem } from "../menus/menu-items";
+import { useFloatingMenu } from "../panel-menu/floating-menu-context";
 import { WorkbenchIcon } from "../shared/icon";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { WorkbenchPanelAddMenu } from "./panel-add-menu";
@@ -112,20 +114,29 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
     viewport.addEventListener("wheel", onWheel, { passive: false });
     return () => viewport.removeEventListener("wheel", onWheel);
   }, [viewport]);
+  const { tabActions } = useFloatingMenu();
   const activeWidgetId = resolveDisplayedActiveWidgetId(visiblePlacements, regionState.activeWidgetId);
   useEffect(() => {
     if (!activeWidgetId || !viewport) return;
-    const tab = viewport.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (!tab) return;
-    const left = viewport.getBoundingClientRect().left + viewport.clientLeft;
-    const right = left + viewport.clientWidth;
-    const bounds = tab.getBoundingClientRect();
-    const leftDelta = bounds.left - left;
-    const rightDelta = bounds.right - right;
-    // Revealing a tab must not scroll the split containers around its strip.
-    if (leftDelta < 0 && rightDelta < 0) viewport.scrollLeft += Math.max(leftDelta, rightDelta);
-    else if (leftDelta > 0 && rightDelta > 0) viewport.scrollLeft += Math.min(leftDelta, rightDelta);
-  }, [activeWidgetId, viewport]);
+    const reveal = () => {
+      const tab = viewport.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      if (!tab) return;
+      const left = viewport.getBoundingClientRect().left + viewport.clientLeft;
+      const right = left + viewport.clientWidth;
+      const bounds = tab.getBoundingClientRect();
+      const leftDelta = bounds.left - left;
+      const rightDelta = bounds.right - right;
+      // Revealing a tab must not scroll the split containers around its strip.
+      if (leftDelta < 0 && rightDelta < 0) viewport.scrollLeft += Math.max(leftDelta, rightDelta);
+      else if (leftDelta > 0 && rightDelta > 0) viewport.scrollLeft += Math.min(leftDelta, rightDelta);
+    };
+    reveal();
+    if (!tabActions) return;
+    // The shared tools can take space after the tab first becomes active.
+    const observer = new ResizeObserver(reveal);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [activeWidgetId, viewport, tabActions]);
   if (!showTabs && !hasActions) return null;
   const onSelectLeadingItem = (item: WorkbenchMenuItem) => {
     const command = commands[item.commandId]?.command;
@@ -285,6 +296,7 @@ export const WorkbenchRegionTabs = (props: WorkbenchRegionTabsProps) => {
 
 export const WorkbenchMainTabTray = ({ workbench }: { workbench: WorkbenchCore }) => {
   const state = useWorkbenchRegionTabsState(workbench, "main");
+  const { tabActions } = useFloatingMenu();
   if (!state.showTabs && !state.hasActions) return null;
   return (
     <Header
@@ -299,6 +311,11 @@ export const WorkbenchMainTabTray = ({ workbench }: { workbench: WorkbenchCore }
       borderColor="border.subtle"
     >
       <WorkbenchRegionTabsContent workbench={workbench} region="main" state={state} />
+      {tabActions && (
+        <Box h="full" w="fit-content" minW="0" maxW="45%" flexShrink={0}>
+          <WorkbenchHeaderContribution panel="main" position="top" />
+        </Box>
+      )}
     </Header>
   );
 };

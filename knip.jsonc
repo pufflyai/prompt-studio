@@ -411,8 +411,15 @@
       ],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
-    ".pstdio/extensions/pstdio-requirement-book": {
-      "entry": ["package.json", "extension.ts", "src/**/*.test.ts", "src/**/*.canvas.tsx", "src/view.tsx"],
+    ".pstdio/extensions/pstdio-decision-book": {
+      "entry": [
+        "package.json",
+        "extension.ts",
+        "src/**/*.test.ts",
+        "src/**/*.canvas.tsx",
+        "src/view.tsx",
+        "src/*-view.ts"
+      ],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
     "extensions/pstdio-session-browser": {

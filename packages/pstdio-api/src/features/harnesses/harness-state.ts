@@ -8,12 +8,14 @@ import { type PstdioPathsEnv, resolvePstdioStatePath } from "pstdio-paths";
 const writes = new Map<string, Promise<void>>();
 
 const secureDirectory = async (path: string) => {
-  if (process.platform === "win32") {
-    if (!(await lstat(path)).isDirectory()) throw new Error("Harness state requires a real directory.");
-    return;
-  }
+  // Some sandbox filesystems follow a directory symlink even with O_NOFOLLOW.
+  const entry = await lstat(path, { bigint: true });
+  if (!entry.isDirectory()) throw new Error("Harness state requires a real directory.");
+  if (process.platform === "win32") return;
   const directory = await open(path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
   try {
+    const opened = await directory.stat({ bigint: true });
+    if (opened.dev !== entry.dev || opened.ino !== entry.ino) throw new Error("Harness state directory changed.");
     await directory.chmod(0o700);
   } finally {
     await directory.close();

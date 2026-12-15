@@ -90,6 +90,7 @@ export const installProjectExtensionPack = async (
   deps: LifecycleDeps,
   projectId: string,
   pack: { id: string; extensionPack?: readonly string[] },
+  defaultSelection = false,
 ) => {
   if (!pack.extensionPack) return;
   if (!deps.extensionUpgradeService) throw new ExtensionUpgradeUnavailableError("Pack installation is unavailable.");
@@ -97,8 +98,12 @@ export const installProjectExtensionPack = async (
     ...deps,
     extensionUpgradeService: deps.extensionUpgradeService,
   });
+  const choices = defaultSelection ? await openPublishedCatalog(deps, projectId) : undefined;
   await installExtensionPack(pack.id, async (member) => {
     if (member === pack.id) return pack;
+    // A default pack cannot override the shared choice of a member, including a tombstone.
+    const choice = await choices?.records.read(member);
+    if (choice?.exists || choice?.deleted) return { id: member };
     const installed = await installMember(member, new AbortController().signal, projectId);
     await completeProjectExtensionInstallation(deps, projectId, installed.id);
     return installed;
@@ -186,10 +191,15 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
     const extensionId = existing.installedSource.extension_id;
     const catalog = await sharedCatalogFor(projectId, existing.installedSource);
     if (enabled)
-      await installProjectExtensionPack(deps, projectId, {
-        id: extensionId,
-        extensionPack: (existing.installedSource.manifest_json as { extensionPack?: string[] }).extensionPack,
-      });
+      await installProjectExtensionPack(
+        deps,
+        projectId,
+        {
+          id: extensionId,
+          extensionPack: (existing.installedSource.manifest_json as { extensionPack?: string[] }).extensionPack,
+        },
+        options?.defaultSelection,
+      );
     const updated = options?.defaultSelection
       ? await deps.extensionService.setProjectExtensionEnabled(instanceId, enabled, options)
       : await deps.extensionService.setProjectExtensionEnabled(instanceId, enabled);
@@ -235,6 +245,19 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
     };
   };
 
+  // Uninstall removes this installation from every project that uses the same folder.
+  // Purging the last provider would discard unsent saves, then download the relay copy again.
+  const checkDataRemoval = async (sourceId: string, extensionId: string) => {
+    for (const projectId of await deps.extensionService.installedSourceProjectIds(sourceId)) {
+      if ((await deps.accountService.projectSyncStatus(projectId)).state === "local") continue;
+      const copies = await copiesOf(projectId, extensionId);
+      if (copies.some(({ installedSource }) => installedSource.id !== sourceId)) continue;
+      throw new ExtensionProviderInUseError(
+        "Cloud sync keeps this extension’s data on this device. Uninstall without deleting data, or make the synced project local first.",
+      );
+    }
+  };
+
   const uninstall = async (input: { projectId: string; instanceId: string; deleteUserData: boolean }) => {
     const existing = await deps.extensionService.getProjectExtensionInstance(input.projectId, input.instanceId);
     if (!existing) return null;
@@ -250,6 +273,7 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
       );
     }
     const extensionId = existing.installedSource.extension_id;
+    if (input.deleteUserData) await checkDataRemoval(existing.installedSource.id, extensionId);
     // Removing a leftover copy that this device does not run keeps the extension on every device.
     const runsSelectedCopy =
       selectPublicationSource(await copiesOf(input.projectId, extensionId))?.instance.id === input.instanceId;

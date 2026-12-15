@@ -1,6 +1,4 @@
 ---
-"pstdio": patch
-"@pstdio/ui": patch
 "agent-quotas": patch
 "cloud": patch
 "performance": patch

@@ -137,3 +137,7 @@ export const selectExtensionCatalogEntry = (catalog: ExtensionCatalog, installNa
 
 export const findExtensionCatalogEntry = async (installName: string) =>
   selectExtensionCatalogEntry(await getExtensionCatalog(), installName);
+
+// Older projects did not advertise their data owners. The bundled catalog enumerates
+// first-party owners without installing any packages or running their code.
+export const legacyCloudOwners = packagedExtensionCatalog.extensions.flatMap(({ extensionId }) => extensionId ?? []);

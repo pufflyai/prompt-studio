@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createSharedArtifactMount } from "../../../services/shared-files/artifact-mount";
 import { createTestApp } from "../../../test-utils/create-test-app";
+import { resolveLocalWorkspaceTarget } from "../../extensions/command-environment/workspace-target";
+import { pendingProjectTools } from "../project-folder";
 
 let app: Awaited<ReturnType<typeof createTestApp>>;
 let root: string;
@@ -56,6 +58,43 @@ test.each([
   expect(await readFile(join(first.root_path, "local.txt"), "utf8")).toBe("Keep my edits");
   const other = await recoveredProject();
   expect((await (await open(other.project.id)).json()).root_path).not.toBe(first.root_path);
+});
+
+test("a downloaded project opens its folder while project tools are blocked or fail", async () => {
+  const { project, workspace } = await recoveredProject();
+  const status = app.deps.accountService.projectSyncStatus;
+  const catalog = app.deps.extensionRuntimeCatalog.get;
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  app.deps.accountService.projectSyncStatus = (id, ...args) =>
+    id === project.id ? Promise.resolve({ state: "synced", offlineReady: true }) : status(id, ...args);
+  app.deps.extensionRuntimeCatalog.get = async (id, ...args) => {
+    if (id !== project.id) return catalog(id, ...args);
+    started.resolve();
+    await finish.promise;
+    throw new Error("Project tool failed to load");
+  };
+  try {
+    const response = await open(project.id);
+    expect(response.status).toBe(200);
+    const opened = await response.json();
+    expect(opened).toMatchObject({ id: workspace.id, initializing: false, setup_error: null });
+    await started.promise;
+    expect(JSON.parse(await readFile(join(opened.root_path, ".pstdio/config.json"), "utf8"))).toMatchObject({
+      project_id: project.id,
+    });
+    finish.resolve();
+    await pendingProjectTools(app.deps, workspace.id);
+    const folder = await resolveLocalWorkspaceTarget(app.deps, { projectId: project.id }, "file");
+    expect(folder.root).toBe(opened.root_path);
+    expect(folder.workspace.provider_params_json.toolSetupError).toBe("Project tool failed to load");
+    expect((await open(project.id)).status).toBe(200);
+  } finally {
+    finish.resolve();
+    await pendingProjectTools(app.deps, workspace.id);
+    app.deps.accountService.projectSyncStatus = status;
+    app.deps.extensionRuntimeCatalog.get = catalog;
+  }
 });
 
 test("opening an already bound project preserves its folder and workspace identity", async () => {

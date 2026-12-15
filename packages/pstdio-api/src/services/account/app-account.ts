@@ -63,8 +63,22 @@ export const createAppAccount = (
     });
     const syncEvents = createProjectSyncEvents({
       status: (projectId) => accountService.projectSyncStatus(projectId),
-      publish: (projectId, status) =>
-        fireExtensionEventAsync(app.deps, projectId, accountEvents.projectSyncChanged, { ...status, projectId }),
+      publish: (projectId, status) => {
+        app.deps.eventBus.emit("extension_events", "set", {
+          id: crypto.randomUUID(),
+          projectId,
+          eventId: accountEvents.projectSyncChanged.id,
+        });
+        fireExtensionEventAsync(
+          app.deps,
+          projectId,
+          accountEvents.projectSyncChanged,
+          { ...status, projectId },
+          undefined,
+          undefined,
+          { broadcast: false },
+        );
+      },
     });
     return connectAppRelay(
       {

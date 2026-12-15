@@ -12,6 +12,8 @@ export const createCodexThread = (
 ) => {
   const ready = rpc.ready;
   let threadId: string | undefined;
+  let subscription: "detached" | "active" | "uncertain" = "detached";
+  let invocationToken: string | undefined;
   let transcriptPath: string | null = null;
   let model: string | undefined;
   let unresolved = false;
@@ -33,13 +35,46 @@ export const createCodexThread = (
     if (unresolved)
       throw new Error("Native Codex execution is still in progress. Wait for its terminal state before retrying.");
   };
-  const loadThread = async (run: StartSpawnInput & Partial<ResumeSpawnInput>) => {
+  const unloadForInvocation = async (signal?: AbortSignal) => {
+    const revision = goalRevision;
+    if (currentTurn || awaitingTurn)
+      throw new Error("Cannot rotate invocation credentials while a native turn is active.");
+    const state = (await rpc.request("thread/goal/get", { threadId }, undefined, signal)) as {
+      goal?: { status: string } | null;
+    };
+    signal?.throwIfAborted();
+    if (state.goal?.status === "active" || revision !== goalRevision || currentTurn || awaitingTurn)
+      throw new Error("Cannot rotate invocation credentials while native work is active.");
+    // Warm resume ignores shell policy overrides (ADR 0064). Keep the shared server, but
+    // wait for native thread/closed before using the cold resume path with the new policy.
+    subscription = "uncertain";
+    await rpc.unload(owner);
+    subscription = "detached";
+    invocationToken = undefined;
+    if (rpc.isClosed()) throw new Error("Codex worker disconnected during thread unload.");
+  };
+  const existingThread = async (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation: boolean) => {
+    if (!threadId) return { run, id: undefined };
+    if (unresolved) await resolveUncertainTurn();
+    const changed = rotateInvocation && (run.env?.PSTDIO_INVOCATION_TOKEN ?? "") !== invocationToken;
+    if (subscription === "active" && !changed) return { run, id: threadId };
+    if (subscription !== "detached") await unloadForInvocation(run.signal);
+    run.signal?.throwIfAborted();
+    // A cancelled or rejected first start has no saved rollout and the host has no ID to resume.
+    if (!run.agentSessionId && !turnRevision && !goalRevision) {
+      threadId = undefined;
+      transcriptPath = null;
+      model = undefined;
+      return { run, id: undefined };
+    }
+    return { run: { ...run, agentSessionId: threadId }, id: undefined };
+  };
+  const loadThread = async (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation = false) => {
     await ready;
     if (rpc.isClosed()) throw new Error("Codex worker disconnected.");
-    if (threadId) {
-      if (unresolved) await resolveUncertainTurn();
-      return threadId;
-    }
+    const existing = await existingThread(run, rotateInvocation);
+    if (existing.id) return existing.id;
+    run = existing.run;
     if (run.agentSessionId) rpc.claim(run.agentSessionId, identity, owner);
     const config = await codexThreadConfig(rpc, run);
     const snapshot = run.agentSessionId
@@ -67,16 +102,22 @@ export const createCodexThread = (
         const id = (value as { thread: { id: string } }).thread.id;
         rpc.claim(id, identity, owner);
         threadId = id;
+        subscription = "active";
       },
     )) as { thread: { id: string; path: string | null; turns?: Turn[] }; model?: string };
     threadId = result.thread.id;
+    subscription = "active";
+    invocationToken = run.env?.PSTDIO_INVOCATION_TOKEN ?? "";
     transcriptPath = result.thread.path;
     model = result.model ?? run.model ?? undefined;
     requireTerminalState(resumedTurns(result.thread.turns, snapshot));
     return threadId;
   };
-  const load = async (run: StartSpawnInput & Partial<ResumeSpawnInput>) => {
-    const work = loading ?? loadThread(run);
+  const load = async (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation = false) => {
+    if (threadId && run.agentSessionId && run.agentSessionId !== threadId)
+      throw new Error("Codex worker belongs to a different thread.");
+    if (rotateInvocation && loading) await loading;
+    const work = loading ?? loadThread(run, rotateInvocation);
     loading = work;
     try {
       const id = await work;
@@ -91,6 +132,10 @@ export const createCodexThread = (
     load,
     isIdle: () => !loading && !unresolved && !currentTurn && !awaitingTurn,
     id: () => threadId,
+    subscribedId: () => (subscription === "active" ? threadId : undefined),
+    unconfirmedRelease: () => {
+      if (subscription === "active") subscription = "uncertain";
+    },
     model: () => model,
     transcriptPath: () => transcriptPath,
     markUncertain: () => {

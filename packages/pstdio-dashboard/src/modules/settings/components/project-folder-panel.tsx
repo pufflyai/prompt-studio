@@ -13,6 +13,12 @@ import { useProject } from "@/shared/projects/use-project";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { useSettingsChanges } from "@/workbench/public/react";
 
+const backgroundTools = (params?: Record<string, unknown>) => {
+  const error = params?.toolSetupError ?? params?.toolProvisionError;
+  if (params?.backgroundTools !== true) return {};
+  return { error: typeof error === "string" ? error : undefined, pending: Boolean(params.toolSetupPending) };
+};
+
 export const ProjectFolderPanel = (props: { projectId?: string; workbench: WorkbenchCore }) => {
   const { projectId, workbench } = props;
   const setupPending = useProjectSetupPending(projectId);
@@ -32,6 +38,11 @@ export const ProjectFolderPanel = (props: { projectId?: string; workbench: Workb
     queryKey,
     queryFn: () => getApiClient().workspaces.list(projectId!),
     enabled: Boolean(projectId),
+    // A retry can return a usable folder before the background install settles.
+    refetchInterval: ({ state }) =>
+      state.data?.some((row) => row.is_default && !row.setup_error && backgroundTools(row.provider_params_json).pending)
+        ? 1000
+        : false,
   });
   const home = query.data?.find((workspace) => workspace.is_default);
   const attach = useMutation({
@@ -57,7 +68,9 @@ export const ProjectFolderPanel = (props: { projectId?: string; workbench: Workb
   });
   const settingUp = setupPending || home?.initializing || home?.provider_state === "provisioning";
   const providerError = !settingUp ? home?.provider_error_json?.message : undefined;
-  const setupError = retry.error?.message ?? home?.setup_error ?? providerError;
+  const folderError = home?.setup_error ?? providerError;
+  const tools = backgroundTools(home?.provider_params_json);
+  const setupError = retry.error?.message ?? folderError ?? tools.error;
   return (
     <Stack gap="md" position="relative">
       <ParamEditor
@@ -82,7 +95,8 @@ export const ProjectFolderPanel = (props: { projectId?: string; workbench: Workb
       {setupError && (
         <ProjectSetupStatus
           error={setupError}
-          retrying={retry.isPending || setupPending}
+          toolsOnly={!folderError && Boolean(tools.error)}
+          retrying={retry.isPending || setupPending || (!folderError && tools.pending)}
           onRetry={() => retry.mutate()}
         />
       )}

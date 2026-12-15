@@ -113,11 +113,13 @@ pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <ref
 
 ## Project checks every two hours
 
-New Supervisors check the project every two hours, starting at midnight UTC. When Supervisor needs a decision, it leads with one bold question in plain English and briefly explains the choice. If more topics need your attention, it can schedule a separate wake for the next one. Ask for a full summary when you want one.
+New Supervisors check the project every two hours, starting at midnight UTC. By default, Supervisor tracks engineering work in your project's ticket manager and assigns available agents through linked sessions where supported. It investigates failed checks with the owner and checks for progress before intervening in supervised work. If no ticket is ready, it looks for one small improvement backed by evidence.
+
+Updates explain what changed for the milestone, what a wait blocks and what comes next. They link to the sessions, tickets, pull requests and checks they name. Supervisor replies in plain English and covers one topic at a time. A decision reply opens with one bold question and follows with brief reasoning. Supervisor can schedule a separate wake for the next topic. Ask for a comprehensive summary when you need one. Activity keeps automation instructions in the underlying session.
 
 Supervisor decides whether to include a separate message for an approved Channels destination. To enable delivery, [configure Supervisor alerts](../pst-channels/README.md#supervisor-alerts). Without approval the reply stays in Activity.
 
-Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors use their saved instructions and routine prompts. You can ask an existing Supervisor to schedule a wake in Activity, or add that guidance to its instructions and routine prompt.
+Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates. You can ask an existing Supervisor to schedule a wake in Activity, or add that guidance to its instructions and routine prompt.
 
 ## One-time wakes
 

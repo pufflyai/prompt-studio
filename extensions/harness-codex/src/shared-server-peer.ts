@@ -11,6 +11,8 @@ const nativeResult = (
   goalStatus?: string,
 ) => {
   switch (method) {
+    case "thread/unsubscribe":
+      return { status: "unsubscribed" };
     case "thread/fork":
       return { thread: { id: "forked-thread" } };
     case "thread/goal/get":
@@ -82,11 +84,16 @@ export const peer = (
           held.reply = (response = result) => emit({ id: m.id, result: response });
           held.requested.resolve();
           held = undefined;
-          return;
+          return true;
         }
         if (m.method === "turn/interrupt" && options.rejectInterrupt)
           emit({ id: m.id, error: { message: "no active turn to interrupt" } });
         else emit({ id: m.id, result });
+        return false;
+      };
+      const confirmDetached = (m: { method: string; params: Record<string, unknown> }, wasHeld: boolean) => {
+        if (m.method === "thread/unsubscribe" && !wasHeld)
+          emit({ method: "thread/closed", params: { threadId: m.params.threadId } });
       };
       const stdin = new Writable({
         write(chunk, _encoding, done) {
@@ -105,7 +112,7 @@ export const peer = (
             if (m.method === "turn/start") turn++;
             if (m.method === "thread/start") thread++;
             const result = nativeResult(m.method, m.params, turn, thread, options.recoveryActive, options.goalStatus);
-            respond(m, result);
+            confirmDetached(m, respond(m, result));
             if (m.method === "turn/start" && !options.delayTurnStarted)
               emit({
                 method: "turn/started",

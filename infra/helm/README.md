@@ -122,6 +122,36 @@ For GKE, the support release scrapes Kubernetes node readiness, the Account Mana
 
 On the selected deployment, verify `pst pstdio.cloud-control relay connection-check`, then check `pst pstdio.cloud-control relay status` for a fresh Relay `failures` or `cleanup` observation. Verify both totals with `pst pstdio.cloud-control deployed monitoring-counts` and node history with `pst pstdio.cloud-control deployed monitoring-active-nodes --range hour`.
 
+### GKE Relay workers
+
+Set `support.monitoring.workers` in the GKE Terraform module when both workers are ready. Omit it if another collector already supplies them. The monitoring image must include `observer-main.js` and `probe-main.js` from the [Relay runtime](../relay/Dockerfile). Supply two distinct Secret names in the release namespace. Keep the files and all identities out of Terraform, Helm values and logs.
+
+| Terraform field | Secret key | Contents |
+| --- | --- | --- |
+| `observer_secret` | `observer.json` | Use a [read-only Relay login](../monitoring/readonly-role.sql) through `pstdio-cloud-sql:5432`. Include the dedicated canary account under alias `monitoring`, its quota and the cleanup grace period. |
+| `probe_secret` | `probe.json` | Use the same dedicated account, its own workbench and two independently enrolled devices. Set the checkpoint directory to `/checkpoint`. Use HTTPS for Manager, Relay and the monitoring query gateway. |
+
+Follow the [worker configuration and write budget](../../documentation/guides/development/0022-relay-monitoring.md#encrypted-canary-and-external-watchdog). Set both environments to match the gateway. The probe reads the observer's quota sample before writing. Missing or stale data suspends writes. Never substitute a personal account or a service database owner. Rotate the file references together when changing accounts.
+
+The release runs one worker StatefulSet on the system pool. Prometheus scrapes its two private listeners every 30 seconds. Allow for a retained 1 GiB checkpoint volume and the canary's metered traffic. Preserve the checkpoint across restarts and rollbacks. Reuse it only with the same canary. Stop the old probe before moving it. Verify the observer every 15 minutes and the probe every 5 minutes. The GKE deployment has no App Platform resource feed. Backup health requires actual backup and restore evidence.
+
+### Verify the deployed readings
+
+Use the installed Cloud Control extension in LOCAL mode. After two scrapes and a complete probe cycle, record UTC time and deployed image digests. Independently collect these values in the same interval. Repeat if inventory or counts change during verification.
+
+- Set `EXPECTED_MANAGER_ORIGIN` to the exact public Accounts API base including `/accounts`. Set `EXPECTED_READY_NODES` to the number of Kubernetes nodes with a true Ready condition across the cluster.
+- Set `EXPECTED_INSTANCES` to the VM count in only the configured GKE system and workspace pools. Sum the [supported hourly rates](../../extensions/cloud-control/src/gcp-e2-prices.ts) by region and machine shape and multiply by 730 for `EXPECTED_MONTHLY_USD`. Check the [pricing rules](../../extensions/cloud-control/src/gcp-compute-cost.ts). Missing inventory and unpriced VMs must keep cost unavailable.
+- Set `EXPECTED_EXTENSIONS` from a read-only PSX query, `SELECT count(DISTINCT extension_id) FROM extension_releases WHERE NOT withdrawn AND version !~ '-'`. Set `EXPECTED_ACCOUNTS` from Manager, `SELECT count(*) FROM manager_accounts WHERE "ownerIssuer" IS NOT NULL`.
+
+Export those six values and run the [deployed check](../../extensions/cloud-control/operator/production-monitoring.ts) from the repository root with an approved operator signed in. Run the second command separately with an ordinary signed-in account on the same deployment.
+
+```sh
+bun extensions/cloud-control/operator/production-monitoring.ts
+bun extensions/cloud-control/operator/production-monitoring.ts --viewer
+```
+
+The check compares both ranges, four heartbeat ages, chart queries and timestamped checks. A reported incident is still a reading. Investigate critical checks and any missing samples. An empty successful error query can mean no failures were recorded. Refresh Monitoring, switch from the last hour to the past week and inspect the five panels, health history, latency and failures. Save only redacted screenshots and aggregate results. An unavailable backend does not prove access denial.
+
 ## Package and render
 
 ```sh

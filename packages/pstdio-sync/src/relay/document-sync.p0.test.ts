@@ -89,6 +89,34 @@ const device = (relay: ReturnType<typeof relayFixture>["relay"], limits?: { byte
   };
 };
 
+test("a download-only replica distinguishes received changes from unsent local edits", async () => {
+  const { relay, writes } = relayFixture();
+  const writer = device(relay);
+  const reader = device(relay);
+  const sync = createDocumentSync({
+    owner,
+    store: reader.store,
+    space,
+    documentId,
+    relay,
+    canWrite: async () => false,
+    trackReadOnlyChanges: true,
+    quarantine: async () => {},
+  });
+  await writer.set("shared", "remote");
+  await writer.sync.synchronize();
+  await sync.synchronize();
+  expect(await reader.values()).toEqual({ shared: "remote" });
+  expect((await sync.status()).pending).toBe(false);
+  await reader.set("local", "unsent");
+  await sync.synchronize();
+  expect((await sync.status()).pending).toBe(true);
+  expect(writes).toHaveLength(1);
+  sync.close();
+  reader.sync.close();
+  writer.sync.close();
+});
+
 test("referenced blob roots upload before publication and download before local merge", async () => {
   const f = relayFixture();
   const root = await createSyncId();
@@ -158,7 +186,7 @@ test("referenced blob roots upload before publication and download before local 
   }
 });
 
-const textDevice = async (relay: ReturnType<typeof relayFixture>["relay"], source?: string) => {
+const textDevice = async (relay: ReturnType<typeof relayFixture>["relay"], source?: string, readOnly = false) => {
   const state = memoryDocumentState(new Y.Doc());
   const store: DocumentStore = { transaction: async (_owner, action) => action(state) };
   Object.assign(store, {
@@ -188,6 +216,8 @@ const textDevice = async (relay: ReturnType<typeof relayFixture>["relay"], sourc
     space,
     documentId,
     relay,
+    canWrite: readOnly ? async () => false : undefined,
+    trackReadOnlyChanges: readOnly,
     quarantine: async (f) => void rejected.push(f),
   });
   return {
@@ -202,6 +232,36 @@ const textDevice = async (relay: ReturnType<typeof relayFixture>["relay"], sourc
     },
   };
 };
+
+test("a reader awaiting adoption keeps local edits and does not report the remote history downloaded", async () => {
+  const { relay } = relayFixture();
+  const writer = await textDevice(relay, "initial");
+  const reader = await textDevice(relay, "initial", true);
+  try {
+    reader.text().insert(0, "offline ");
+    await writer.sync.synchronize();
+    await reader.sync.synchronize();
+    expect(await reader.sync.status()).toMatchObject({ downloaded: false, pending: true });
+    expect(reader.text().toString()).toBe("offline initial");
+  } finally {
+    writer.close();
+    reader.close();
+  }
+});
+
+test("a local text seed waits for its writer when there is no remote history", async () => {
+  const { relay, writes, states } = relayFixture();
+  const local = await textDevice(relay, "Offline text", true);
+  try {
+    await local.sync.synchronize();
+    expect(await local.sync.status()).toMatchObject({ downloaded: true, pending: true });
+    expect(local.text().toString()).toBe("Offline text");
+    expect(writes).toHaveLength(0);
+    expect(states).toHaveLength(0);
+  } finally {
+    local.close();
+  }
+});
 
 test("different imported histories retain an encrypted recovery copy and keep local text pending", async () => {
   const f = relayFixture();
@@ -308,9 +368,12 @@ test("a canonical edit appended while another history is adopted remains in the 
   source.close();
 });
 
-test("a discovered text document waits for its source instead of founding an empty unseeded history", async () => {
+test.each([
+  false,
+  true,
+])("a discovered text document waits for its source before reporting downloaded (read only: %s)", async (readOnly) => {
   const f = relayFixture();
-  const waiting = await textDevice(f.relay);
+  const waiting = await textDevice(f.relay, undefined, readOnly);
   await waiting.sync.synchronize();
   expect(f.states).toHaveLength(0);
   expect(f.writes).toHaveLength(0);
@@ -319,6 +382,7 @@ test("a discovered text document waits for its source instead of founding an emp
   await source.sync.synchronize();
   await waiting.sync.synchronize();
   expect(waiting.text().toString()).toBe("source arrived");
+  expect(await waiting.sync.status()).toEqual({ downloaded: true, pending: false, needsAttention: false });
   waiting.close();
   source.close();
 });
