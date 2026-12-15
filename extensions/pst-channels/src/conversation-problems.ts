@@ -56,6 +56,10 @@ const messages = {
     "conversations.deliveryRateLimited",
     "Slack limited how many replies could be sent. Check the Slack thread.",
   ),
+  files_unavailable: l10n(
+    "conversations.filesUnavailable",
+    "Some Slack files were not attached. The request names each one and the reason. Check the file types and sizes, and that the Slack app has the files:read scope.",
+  ),
   retry_window_expired: l10n(
     "conversations.deliveryRetryExpired",
     "The time allowed to retry this delivery expired. Check the Slack thread.",

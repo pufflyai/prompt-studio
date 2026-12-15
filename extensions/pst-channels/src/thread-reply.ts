@@ -1,7 +1,8 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { setInboundStatus } from "./inbound-status";
-import type { Inbound } from "./inbound-store";
+import { type Inbound, type InboundFile, readInbound } from "./inbound-store";
 import { finalSlackText } from "./reply-segments";
+import { slackFilesPrompt } from "./slack-files";
 
 const quietReply = "NO_SLACK_REPLY";
 export const threadPrompt = (event: Inbound, text: string) => {
@@ -11,6 +12,19 @@ export const threadPrompt = (event: Inbound, text: string) => {
     ? "You were directly mentioned. Reply to this message.\n"
     : `This is a follow-up in a Slack thread where you were mentioned. Keep the context. Reply only to a question or request for you, or when you can usefully contribute. For acknowledgements, messages to others or unrelated discussion, take no action and output exactly ${quietReply} with no other text.\n`;
   return `${instruction}External Slack message from ${event.senderId}:\n\n${text}`;
+};
+
+/** Builds the request from the staged message text and the outcome of each shared file. */
+export const slackRequest = async (ctx: CommandContext, event: Inbound, files: InboundFile[]) => {
+  const stored = await readInbound(ctx.storage, event.id);
+  if (!stored.record.asset) throw new Error("The Slack message payload is unavailable.");
+  const payload = await new Response(await ctx.storage.assets.read(stored.record.asset)).arrayBuffer();
+  const message = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(payload);
+  const body = `${message.trim() ? message : "(No message text.)"}${slackFilesPrompt(files)}`;
+  return {
+    text: threadPrompt(event, body),
+    attachments: files.flatMap(({ fileId }) => (fileId ? [{ file_id: fileId }] : [])),
+  };
 };
 
 export const readFinal = async (

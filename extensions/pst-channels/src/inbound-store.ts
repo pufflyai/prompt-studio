@@ -28,6 +28,14 @@ export type InboundStatus =
   | "failed"
   | "skipped"
   | "uncertain";
+/** The outcome for one Slack file: a session attachment ID, or why it was left out. */
+export type InboundFile = {
+  slackFileId: string;
+  name: string;
+  fileId?: string;
+  sizeBytes?: number;
+  skipped?: "unsupported" | "too_large" | "limit" | "unavailable" | "failed";
+};
 export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   botUserId?: string;
   schema: 1;
@@ -41,6 +49,7 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   sessionId?: string;
   requestId?: string;
   priorSessionId?: string;
+  attachments?: InboundFile[];
 };
 export type ThreadConversation = {
   schema: 1;

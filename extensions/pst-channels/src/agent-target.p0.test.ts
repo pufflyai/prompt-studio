@@ -94,3 +94,25 @@ test("host overload leaves the approved request recoverable", async () => {
   );
   await expect(resolveAgentRequest(overloaded, event, binding, "read")).resolves.toBeNull();
 });
+
+test("Supervisor requests carry attachment refs only for new work with files", async () => {
+  const params: unknown[] = [];
+  const queued = context(async (_command, input) => {
+    params.push(input.params);
+    return {
+      ok: true,
+      status: "success",
+      value: { contractVersion: 1, runId: "run", status: "queued", target: null },
+    } as never;
+  });
+  const attachments = [{ file_id: "attachment-1" }];
+  await resolveAgentRequest(queued, event, binding, "start", "Files", attachments);
+  await resolveAgentRequest(queued, event, binding, "continue", "No files", []);
+  await resolveAgentRequest(queued, event, binding, "read", undefined, attachments);
+  expect(params.map((value) => (value as { attachments?: unknown }).attachments)).toEqual([
+    attachments,
+    undefined,
+    undefined,
+  ]);
+  expect(params[1]).not.toHaveProperty("attachments");
+});
