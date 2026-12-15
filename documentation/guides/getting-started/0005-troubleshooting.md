@@ -12,7 +12,7 @@ pst logs --lines 500
 pst logs --path
 ```
 
-`pst logs` prints the last 100 lines. `--path` prints where the file is.
+`pst logs` prints the last 100 lines across up to five 10 MB log files. `--path` prints where the file is.
 
 ## Stop or restart the runtime
 
@@ -86,6 +86,6 @@ Run `pst --open-browser false` and open the exact `127.0.0.1` address it prints.
 
 ## Report a problem
 
-Open an issue on [GitHub](https://github.com/pufflyai/prompt-studio/issues) or ask on [Discord](https://discord.gg/3RxwUEk8fW). Include the output of `pst --version` and the end of `pst logs`.
+Open an issue on [GitHub](https://github.com/pufflyai/prompt-studio/issues) or ask on [Discord](https://discord.gg/3RxwUEk8fW). Run `pst diagnostics export --out report.zip` or choose **Export diagnostics** from Help or the recovery screen. The ZIP contains version information and a redacted summary of recent failures. Check it before sharing. The command works even if the runtime cannot start.
 
-*Updated at: 2026-11-05*
+*Updated at: 2026-12-15*

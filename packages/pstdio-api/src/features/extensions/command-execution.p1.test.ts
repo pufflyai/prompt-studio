@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { apiLogger } from "../../lib/logger";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import type { AppBindings } from "../../types";
@@ -80,8 +81,18 @@ const writeCommandExtension = (root: string) => {
           id: "boom",
           ref: { kind: "command", id: "boom" },
           title: "Boom",
-          async run() {
-            throw new Error("kaboom");
+          async run(ctx) {
+            ctx.logger.info("starting command");
+            throw new Error("kaboom",{cause:new Error("inner")});
+          },
+        },
+        {
+          id:"nested",
+          ref:{kind:"command",id:"nested"},
+          title:"Nested",
+          async run(ctx){
+           await ctx.commands.execute({kind:"command",id:"boom"},{params:{}});
+           return {handled:true};
           },
         },
         {
@@ -273,17 +284,40 @@ describe("extension command execution routes", () => {
     );
     expect(missing.status).toBe(404);
 
+    using info = spyOn(apiLogger, "info");
+    using errors = spyOn(apiLogger, "error");
+    const nested = await app.request(
+      `/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.nested/execute`,
+      { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+    );
+    expect((await nested.json()).outcome.ok).toBe(true);
+    expect(errors.mock.calls.some(([entry]) => entry.commandId === "pstdio.lab.command.boom")).toBe(true);
+    errors.mockClear();
     const failed = await app.request(`/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.boom/execute`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{}",
     });
     expect(failed.status).toBe(200);
+    expect(info.mock.calls.some(([, message]) => message === "starting command")).toBe(true);
+    expect(errors.mock.calls.map(([entry]) => entry)).toContainEqual(
+      expect.objectContaining({
+        extensionId: "pstdio.lab",
+        commandId: "pstdio.lab.command.boom",
+        err: expect.objectContaining({ cause: expect.objectContaining({ message: "inner" }) }),
+      }),
+    );
     const body = await failed.json();
     expect(body).toMatchObject({
       commandId: "pstdio.lab.command.boom",
       extensionId: "pstdio.lab",
-      outcome: { ok: false, status: "error", code: "handler_threw", reason: "kaboom" },
+      outcome: {
+        ok: false,
+        status: "error",
+        code: "handler_threw",
+        reason: "kaboom",
+        error: { cause: { message: "inner" } },
+      },
     });
   });
 

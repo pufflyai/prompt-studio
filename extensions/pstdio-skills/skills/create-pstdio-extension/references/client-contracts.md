@@ -68,9 +68,8 @@ and use camelCase request fields. Session/workspace contracts are `ExtensionSess
 `ExtensionWorkspace`; transport details add explicit metadata. Keep opaque extension-owned JSON
 unchanged.
 
-Use `ctx.activity.publish` for durable resource feedback. Use resources for links,
-not session/workspace anchor wrappers. Use a named file handle when the published storage API is
-available; do not migrate draft files to a guessed storage shape.
+Use resources for links. Use a named file handle when the published storage API supports it.
+Check the published storage types before migrating draft files.
 
 The 0.44 release retains old calls and fields. Remove aliases only after every caller adopts the
 published replacement and the next breaking release permits removal. Check the

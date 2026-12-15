@@ -10,6 +10,7 @@ export {
   reconcileBridgeWebviewHostEventPublishers,
   renderBridgeWebviewFrame,
 } from "../extension-host/bridge/bridge-webview-renderer";
+export { WebviewErrorContext } from "../extension-host/bridge/client-error-context";
 export type {
   ExtensionWebviewFilesAdapter,
   ExtensionWebviewHostAdapters,

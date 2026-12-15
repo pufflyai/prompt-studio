@@ -21,6 +21,9 @@ const RecoveryActionFeedback = () => {
           },
         }}
         actions={{
+          exportDiagnostics: async () => {
+            throw new Error("Cannot save the file");
+          },
           copyDiagnostics: async () => {},
           openLogs: async () => {},
           quitApp: async () => {},

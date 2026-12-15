@@ -13,6 +13,7 @@ import {
 } from "pstdio-extensions";
 import { apiLogger } from "../../lib/logger";
 import { createCommandEnvironment } from "../extensions/command-environment";
+import { logCommandFailure } from "../extensions/extension-logger";
 import { resolveEnabledSourceForRecord } from "../extensions/project-extension-runtime-snapshot";
 import {
   authorizeRuntimeInvocation,
@@ -84,6 +85,7 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
     )?.installedSource;
 
     const runner = createCommandRunner(snapshot.runtime, {
+      onCommandFailure: logCommandFailure,
       guardInvocation: runtimeInvocationGuard(snapshot),
       authorizeInvocation: authorizeRuntimeInvocation(snapshot),
       logger: providerLogger,

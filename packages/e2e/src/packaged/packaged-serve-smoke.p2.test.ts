@@ -246,6 +246,13 @@ test(
         peer.id,
         tempRoot,
       );
+      const inventory = await fetch(`${started.baseUrl}/runtime/diagnostics/extensions`, {
+        headers: runtimeAuthorization(started.descriptor),
+      });
+      expect(inventory.status).toBe(200);
+      const records = await inventory.json();
+      expect(records).toContainEqual(expect.objectContaining({ source: "local_path" }));
+      expect(JSON.stringify(records)).not.toContain(projectFolder);
       const peerExtensions = await fetch(`${started.baseUrl}/v1/projects/${peer.id}/extensions`, {
         headers: runtimeAuthorization(started.descriptor),
       });
@@ -352,3 +359,39 @@ test("packaged CLI omits retired commands and checks desktop performance without
   expect(existsSync(join(home, "runtime.json"))).toBe(false);
   rmSync(home, { recursive: true, force: true });
 });
+
+test(
+  "the sidecar logs a mapped failure and can export diagnostics before startup",
+  () => {
+    const home = mkdtempSync(join(tmpdir(), "packaged-diagnostics-"));
+    try {
+      const log = join(home, "logs.jsonl");
+      const env = {
+        ...process.env,
+        PSTDIO_HOME: home,
+        PSTDIO_LOG_PATH: log,
+        PSTDIO_API_TOKEN: "",
+        PSTDIO_LOG_TARGETS: "file",
+      };
+      const result = spawnSync(PACKAGED_BINARY_PATH, ["serve", "--foreground", "--host", "192.0.2.1"], {
+        env,
+        timeout: 10_000,
+      });
+      expect(result.status).toBe(1);
+      const entry = readFileSync(log, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+        .find((row) => row.event === "serve.startup.error");
+      expect(entry.err.stack).toMatch(/listen-host\.ts:\d+/);
+      const out = join(home, "bundle.zip");
+      expect(
+        spawnSync(PACKAGED_BINARY_PATH, ["diagnostics", "export", "--out", out], { env, timeout: 10_000 }).status,
+      ).toBe(0);
+      expect(readFileSync(out).subarray(0, 2).toString()).toBe("PK");
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+  PACKAGED_TEST_TIMEOUT,
+);

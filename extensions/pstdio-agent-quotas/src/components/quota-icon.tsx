@@ -5,8 +5,10 @@ export const QuotaIcon = (props: { name: string; size?: number }) => {
   const { name, size } = props;
   const boxSize = size === undefined ? "4" : `${size}px`;
   if (name.startsWith("data:image/svg+xml;base64,")) {
+    // Harness SVGs pick their colors with prefers-color-scheme, which follows the image's inherited
+    // color-scheme. The webview root sets it from the workbench theme, so do not override it here.
     return (
-      <Icon boxSize={boxSize} colorScheme="light" _dark={{ colorScheme: "dark" }} aria-hidden="true" asChild>
+      <Icon boxSize={boxSize} aria-hidden="true" asChild>
         <img src={name} alt="" />
       </Icon>
     );

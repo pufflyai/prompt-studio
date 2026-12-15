@@ -30,7 +30,7 @@ export const spawnRuntimeProcess = (
     const launch = bunExec(args, options.env);
     const child = spawn(path, launch.args, {
       detached: process.platform === "win32",
-      env: launch.env,
+      env: { ...launch.env, PSTDIO_DESKTOP_SIDECAR: "1" },
       stdio: ["ignore", fd, fd],
       windowsHide: true,
     });

@@ -1,4 +1,4 @@
-const LOCAL_COMMANDS = new Set(["close", "logs", "performance", "performance-observer", "serve"]);
+const LOCAL_COMMANDS = new Set(["close", "diagnostics", "logs", "performance", "performance-observer", "serve"]);
 const LOCAL_EXTENSION_COMMANDS = new Set([
   "add",
   "check",

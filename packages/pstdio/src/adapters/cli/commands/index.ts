@@ -3,6 +3,7 @@ import * as closeCommand from "./close";
 import cloudDeploymentCommand from "./cloud-deployment";
 import * as connectionsCommand from "./connections";
 import * as devicesCommand from "./devices";
+import { diagnosticsCommand } from "./diagnostics";
 import * as extensionsCommand from "./extensions";
 import * as loginCommand from "./login";
 import * as logoutCommand from "./logout";
@@ -25,6 +26,7 @@ export const topLevelCommandModules = [
   cloudDeploymentCommand,
   connectionsCommand,
   devicesCommand,
+  diagnosticsCommand,
   extensionsCommand,
   loginCommand,
   logoutCommand,

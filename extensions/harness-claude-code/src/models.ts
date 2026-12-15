@@ -1,5 +1,5 @@
-import { spawn } from "node:child_process";
 import type { AgentModel, HarnessParamDescriptor } from "@pstdio/sdk/extensions";
+import { initializeClaude } from "./initialize";
 
 const effortMetadata: Record<string, { label: string; icon: string }> = {
   low: { label: "Low", icon: "level-low" },
@@ -56,69 +56,4 @@ export const parseClaudeModels = (input: unknown): AgentModel[] => {
   return availableModels.map(({ id, paramOverrides }) => ({ id, label: "Managed by Claude Code", paramOverrides }));
 };
 
-export const discoverClaudeModels = () =>
-  new Promise<AgentModel[]>((resolve, reject) => {
-    const command = resolveClaudeCommand();
-    const child = spawn(
-      command,
-      [
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--input-format",
-        "stream-json",
-        "--print",
-        "--no-session-persistence",
-      ],
-      {
-        env: { ...process.env, CLAUDECODE: "" },
-        stdio: ["pipe", "pipe", "pipe"],
-        windowsHide: true,
-        shell: process.platform === "win32" && /\.(cmd|bat)$/i.test(command),
-      },
-    );
-    let buffer = "";
-    let settled = false;
-    const timer = setTimeout(() => finish(new Error("Claude model discovery timed out.")), 10_000);
-
-    const finish = (error?: Error, models?: AgentModel[]) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      child.kill();
-      if (error) reject(error);
-      else resolve(models ?? []);
-    };
-
-    child.on("error", (error) => finish(error));
-    child.on("exit", (code) => {
-      if (!settled) finish(new Error(`Claude exited before listing models (${code ?? "unknown"}).`));
-    });
-    child.stdout.on("data", (chunk) => {
-      buffer += chunk.toString();
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-
-      for (const line of lines) {
-        try {
-          const message = asRecord(JSON.parse(line));
-          const response = asRecord(message?.response);
-          if (message?.type !== "control_response" || response?.request_id !== "models") continue;
-          const payload = asRecord(response.response);
-          finish(undefined, parseClaudeModels(payload));
-        } catch {
-          // Ignore non-protocol output from the CLI.
-        }
-      }
-    });
-
-    child.stdin.write(
-      `${JSON.stringify({
-        type: "control_request",
-        request_id: "models",
-        request: { subtype: "initialize" },
-      })}\n`,
-    );
-  });
-
-import { resolveClaudeCommand } from "./cli";
+export const discoverClaudeModels = async () => parseClaudeModels(await initializeClaude());

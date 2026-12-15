@@ -71,8 +71,7 @@ const reportStartupError = (error: Error) => {
   getServeLogger().error(
     {
       event: "serve.startup.error",
-      message: error.message,
-      stack: error.stack,
+      err: error,
     },
     "pstdio serve failed to start",
   );

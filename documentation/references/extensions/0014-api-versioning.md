@@ -6,9 +6,9 @@ The decision is recorded in [ADR 0047](../../adrs/0047-semantic-versioning-for-t
 
 ## Upgrade to API 0.7
 
-API 0.7 removes the project inbox, machine credentials and externally submitted automation runs. Before upgrading, record any outstanding requests in the relevant resource’s Activity. Existing inbox records and machine credentials are deleted during the database upgrade. Installed extensions can still enqueue their own commands with `ctx.automation.enqueue`.
+API 0.7 removes the project inbox, machine credentials and externally submitted automation runs. Before upgrading, record any outstanding requests in the relevant resource’s Activity. The database upgrade deletes inbox records and machine credentials without copying notifications to Activity. Save any information you need from notifications without a target separately. Installed extensions can still enqueue their own commands with `ctx.automation.enqueue`.
 
-Sessions no longer wait for a global slot or a workspace limit. Use `ctx.workspaces.getDevice()` for local device identity. Startup scripts and their logs remain available for project setup. Teams and Managed Extensions retain their independent flags.
+Sessions no longer wait for a global slot or a workspace limit. Use `ctx.workspaces.getDevice()` for the local device ID and name. HTTP clients can read the ID through `(await client.runtime.environment()).environmentId`. That response omits the hostname. Startup scripts and their logs remain available for project setup. Teams and Managed Extensions retain their independent flags.
 
 Use [paged queries](0023-client-conventions.md) for catalogs and `client.sessions.iterate(projectId, filters)` for complete session listings. Pass project scope first on workspace and session creation. Use the shared native-document subscription for live changes. The terminal webview session bridge and obsolete folder-copy helpers have been removed.
 
