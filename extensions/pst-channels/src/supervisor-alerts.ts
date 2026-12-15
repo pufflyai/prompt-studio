@@ -48,7 +48,7 @@ export const alertParams = {
   }),
   audience: params.text({
     label: l10n("alerts.audience", "Slack workspace ID/channel ID"),
-    description: l10n("alerts.example", "Copy both IDs from Destinations, for example T123/C123."),
+    description: l10n("alerts.example", "Use the saved workspace and channel IDs, for example T123/C123."),
   }),
   destination: params.text({
     label: l10n("alerts.destination", "Destination alias"),

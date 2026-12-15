@@ -84,6 +84,48 @@ const configureDestination = defineCommand({
   },
 });
 
+// Use a short snapshot in the menu. Raw storage revisions can exceed dialog limits.
+const destinationSnapshot = (revision: string) => Bun.CryptoHasher.hash("sha256", revision, "hex");
+
+const destinationAudience = defineCommand({
+  id: "destination-audience",
+  title: l10n("destinations.current", "Current Slack destination"),
+  params: { alias: params.text() },
+  async run(ctx, { alias }) {
+    if (!alias || !validAlias.test(alias)) return [];
+    const { value, record } = await readDestination(ctx.storage, alias);
+    return value
+      ? [{ id: destinationSnapshot(record.revision), label: [value.teamId, value.channelId].join(" / ") }]
+      : [];
+  },
+});
+
+const editDestination = defineCommand({
+  id: "edit-destination",
+  title: l10n("destinations.configure", "Change Slack destination"),
+  params: {
+    alias: destinationAlias,
+    audience: params.select({
+      required: true,
+      label: destinationAudience.title,
+      options: {
+        command: destinationAudience.ref,
+        valueField: "id",
+        labelField: "label",
+        params: { alias: params.valueOf("alias") },
+      },
+    }),
+    channelId: destinationParams.channelId,
+  },
+  async run(ctx, { alias, audience, channelId }) {
+    if (!validAlias.test(alias)) throw new Error("Enter a valid alias.");
+    const { value, record } = await readDestination(ctx.storage, alias);
+    if (!value || destinationSnapshot(record.revision) !== audience)
+      throw new Error("The destination changed. Reload it before editing.");
+    return configureDestination.run(ctx, { alias, channelId, revision: record.revision });
+  },
+});
+
 const destinations = defineCommand({
   id: "destinations-list",
   title: l10n("destinations.list", "List Slack destinations"),
@@ -265,6 +307,8 @@ const publicDelivery = <T extends import("./delivery").Delivery>(item: T) => ({
 export const channelCommands = {
   createDestination,
   configureDestination,
+  destinationAudience,
+  editDestination,
   destinations,
   send,
   ownerSend,

@@ -5,7 +5,7 @@ import { channelCommands } from "./commands";
 import { connectionCommands } from "./connection";
 import type { Delivery } from "./delivery";
 import { encodeGatewayFrame } from "./gateway-protocol";
-import { inboxIndexes } from "./inbound-store";
+import { inboxIndexes, readBinding, writeBinding } from "./inbound-store";
 import { channelSettings } from "./settings";
 import {
   type Connection,
@@ -106,7 +106,7 @@ test("older hosts explain how to supply missing credentials", async () => {
 
 test("a verified bot connection explains when receiving Slack messages still needs setup", async () => {
   const { ctx } = await setup({ ...baseConnection, health: "verified" });
-  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Open Slack tools");
+  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Socket Mode");
 });
 
 test("Slack setup rejects an invalid channel before saving and accepts a workspace alone", async () => {
@@ -344,4 +344,41 @@ test("Settings uses the French bundle for connection status, controls and creden
   expect(group?.description).toBe(french["settings.credentialUnavailable"]);
   expect(group?.params[0]?.name).toBe(french["settings.workspace"]);
   expect(form.credentialFields?.CHANNELS_SLACK_BOT_TOKEN).toBe(french["settings.botToken"]);
+});
+
+test("Slack settings distinguish verified connections from replies for the selected channel and installation", async () => {
+  const { ctx, storage } = await setup({ ...baseConnection, inboundAppId: "A123", health: "verified" });
+  const form = channelSettings.body;
+  await form.onApply(ctx, { renderer, values: { ...(await form.query(ctx)).values, channelId: "C123" } });
+  const binding = {
+    schema: 1 as const,
+    generation: 3,
+    teamId: "T123",
+    appId: "A123",
+    channelId: "C123",
+    workspaceId: baseConnection.workspaceId,
+    enabled: true,
+    senderIds: ["U123"],
+    agentTarget: { agentId: "project-agent", revision: "r1" },
+  };
+  await writeBinding(storage, { ...binding, appId: "A999" });
+  expect((await form.query(ctx)).groups?.[0]?.description).toContain("Replies off");
+  await writeBinding(storage, binding);
+  const group = (await form.query(ctx)).groups?.[0];
+  expect(group?.description).toBe("Connected · C123 · Replies enabled");
+  await form.onApply(ctx, { renderer, values: { ...(await form.query(ctx)).values, channelId: "C456" } });
+  expect((await form.query(ctx)).groups?.[0]?.description).toBe("Connected · C456 · Replies off");
+  expect((await readBinding(storage, "C123")).value?.enabled).toBe(true);
+  expect(group?.params).toContainEqual(expect.objectContaining({ id: "route", readOnly: true, defaultValue: "3" }));
+});
+
+test("editing a named destination in Settings rejects an obsolete audience", async () => {
+  const { ctx, storage } = await setup(baseConnection);
+  await channelCommands.createDestination.run(ctx, { alias: "support", channelId: "C123" });
+  const [option] = await channelCommands.destinationAudience.run(ctx, { alias: "support" });
+  expect(option?.label).toBe("T123 / C123");
+  const change = { alias: "support", audience: option!.id, channelId: "C456" };
+  await channelCommands.editDestination.run(ctx, change);
+  await expect(channelCommands.editDestination.run(ctx, { ...change, channelId: "C789" })).rejects.toThrow("changed");
+  expect((await readDestination(storage, "support")).value?.channelId).toBe("C456");
 });

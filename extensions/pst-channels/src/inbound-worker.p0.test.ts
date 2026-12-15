@@ -1,17 +1,12 @@
 import { expect, test } from "bun:test";
-import {
-  type CommandContext,
-  DEFAULT_DATA_TABLE_SETTINGS,
-  type SessionSubmissionInput,
-  type SessionSubmissionReceipt,
-} from "@pstdio/sdk/extensions";
+import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { type DeliveryTransport, resolveDelivery } from "./delivery";
 import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
+import { conversations } from "./inspect";
 import type { SlackMessage } from "./slack-ingress";
 import { type Connection, channelIndexes, deliveryJournal, listDeliveries } from "./store";
-import { channelViews } from "./views";
 
 const binding: Binding = {
   schema: 1,
@@ -466,27 +461,13 @@ test.each([
   expect(stored?.diagnostic).toBe(scenario.diagnostic);
   expect(posts).toHaveLength(0);
 
-  const view = channelViews.find(({ id }) => id === "conversations");
-  if (!view) throw new Error("Missing Channels conversation view");
   for (const [locale, guidance] of [
     ["en-GB", scenario.english],
     ["fr-CA", scenario.french],
   ] as const) {
-    const { rows } = await view.body.query(ctx, {
-      renderer: { rendererId: view.ref.id },
-      filter: { conjunction: "and", rules: [] },
-      sorts: [],
-      settings: DEFAULT_DATA_TABLE_SETTINGS,
-      page: {
-        offset: 0,
-        limit: 25,
-        fields: ["id", "status", "diagnostic"],
-        search: "",
-        viewer: { locale, timeZone: "UTC", now: "2026-12-11T00:00:00Z" },
-      },
-    });
-    expect(rows[0]?.values).toMatchObject({ diagnostic: expect.stringContaining(guidance) });
-    expect(JSON.stringify(rows)).not.toContain(privateReason);
+    const { items } = await conversations.run(ctx, { locale });
+    expect(items[0]).toMatchObject({ diagnostic: expect.stringContaining(guidance) });
+    expect(JSON.stringify(items)).not.toContain(privateReason);
   }
 });
 

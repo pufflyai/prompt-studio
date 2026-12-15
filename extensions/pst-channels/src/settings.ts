@@ -11,6 +11,8 @@ import {
 import french from "../l10n/fr.json" with { type: "json" };
 import { changeSlackWorkspace, newSlackConnection, onAssignedDevice, startConnection, stop } from "./connection";
 import { slackChannelId, slackTeamId, slackTokenVariable } from "./gateway-protocol";
+import { readBinding } from "./inbound-store";
+import { settingsActions } from "./settings-actions";
 import { slackAppTokenVariable } from "./slack-ingress";
 import { type Connection, channelsChanged, type Health, readConnection, readDestination } from "./store";
 
@@ -50,12 +52,7 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
     );
   if (!value) return t(l10n("settings.connect", "Connect a workspace"));
   if (value.health === "verified" && !value.inboundAppId)
-    return t(
-      l10n(
-        "settings.sendOnly",
-        "Connected for sending only. To receive messages, turn Slack off, save, then use Open Slack tools to configure inbound and restart.",
-      ),
-    );
+    return t(l10n("settings.sendOnly", "Sending only. Turn Slack off and save before setting up Socket Mode."));
   return status[value.health];
 };
 const alias = "default";
@@ -140,7 +137,7 @@ const saveIds = async (
   return current;
 };
 
-export const channelSettings = defineView({
+const form = defineView({
   id: "settings",
   title: l10n("views.title", "Channels"),
   icon: "message-square",
@@ -154,6 +151,16 @@ export const channelSettings = defineView({
       const { record, value, destination, teamId, channelId } = await readSettings(ctx);
       const t = labels(input?.locale);
       const enabled = value?.desired ?? true;
+      const binding = value?.inboundAppId && channelId ? (await readBinding(ctx.storage, channelId)).value : undefined;
+      const active =
+        binding?.enabled &&
+        binding.teamId === teamId &&
+        binding.appId === value?.inboundAppId &&
+        binding.workspaceId === value?.workspaceId;
+      const status = connectionSummary(t, value, input?.supportsCredentialFields);
+      const replies = active
+        ? t(l10n("settings.repliesOn", "Replies enabled"))
+        : t(l10n("settings.repliesOff", "Replies off"));
       return {
         ...(input?.supportsCredentialFields
           ? {
@@ -169,7 +176,10 @@ export const channelSettings = defineView({
             title: "Slack",
             collapsible: true,
             defaultCollapsed: !value && !input?.supportsCredentialFields,
-            description: connectionSummary(t, value, input?.supportsCredentialFields),
+            description:
+              value?.health === "verified" && value.inboundAppId && channelId
+                ? [status, channelId, replies].join(" · ")
+                : status,
             params: [
               {
                 id: "teamId",
@@ -178,15 +188,7 @@ export const channelSettings = defineView({
                 defaultValue: teamId,
                 singleLine: true,
                 readOnly: Boolean(value?.desired || value?.runId),
-                description:
-                  !value || value.inboundAppId
-                    ? t(l10n("settings.idHint", "Use the ID beginning with T."))
-                    : t(
-                        l10n(
-                          "settings.inbound",
-                          "To receive messages, turn Slack off and save. In Open Slack tools, configure Slack inbound and restart. For Supervisor, approve the channel in Supervisor → Instructions → Channels before adding a binding.",
-                        ),
-                      ),
+                description: t(l10n("settings.idHint", "Use the ID beginning with T.")),
               },
               {
                 id: "channelId",
@@ -197,9 +199,36 @@ export const channelSettings = defineView({
                 defaultValue: channelId,
                 singleLine: true,
                 description: t(
-                  l10n("settings.default", "Use a Slack channel or DM ID to save it as the default destination."),
+                  l10n(
+                    "settings.default",
+                    "Choose the default destination for sends. Changing it keeps existing thread replies enabled in other channels.",
+                  ),
                 ),
               },
+              ...(value?.inboundAppId
+                ? [
+                    {
+                      id: "appId",
+                      type: "text" as const,
+                      readOnly: true,
+                      singleLine: true,
+                      name: t(l10n("connections.app", "Slack app ID")),
+                      defaultValue: value.inboundAppId,
+                    },
+                  ]
+                : []),
+              ...(binding
+                ? [
+                    {
+                      id: "route",
+                      type: "text" as const,
+                      readOnly: true,
+                      singleLine: true,
+                      name: t(l10n("bindings.generation", "Current route generation")),
+                      defaultValue: String(binding.generation),
+                    },
+                  ]
+                : []),
               ...(value
                 ? [
                     {
@@ -242,6 +271,12 @@ export const channelSettings = defineView({
     },
   },
 });
+
+// The published SDK types predate controls toolbar actions (host API 0.6.7).
+export const channelSettings = {
+  ...form,
+  body: { ...form.body, toolbarActions: settingsActions },
+};
 
 export const settingsPanel = defineSettingsPanel({
   id: "channels",

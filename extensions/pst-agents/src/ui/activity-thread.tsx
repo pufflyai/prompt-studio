@@ -156,15 +156,17 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
             {!first.isAutomated && <Response item={first} view={view} />}
             {rest.map((item) => (
               <Fragment key={item.id}>
-                <Activity.Reply
-                  actor={item.actor}
-                  timestamp={<Stamp at={item.createdAt} />}
-                  borderTopWidth="1px"
-                  borderColor="border.subtle"
-                >
-                  <RichMessage key={item.id} defaultState={item.markdown} fullWidth />
-                  <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />
-                </Activity.Reply>
+                {!item.isAutomated && (
+                  <Activity.Reply
+                    actor={item.actor}
+                    timestamp={<Stamp at={item.createdAt} />}
+                    borderTopWidth="1px"
+                    borderColor="border.subtle"
+                  >
+                    <RichMessage key={item.id} defaultState={item.markdown} fullWidth />
+                    <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />
+                  </Activity.Reply>
+                )}
                 <Response item={item} view={view} divider />
               </Fragment>
             ))}

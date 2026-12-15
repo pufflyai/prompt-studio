@@ -6,7 +6,13 @@ import { type Binding, readBinding, writeBinding } from "./inbound-store";
 import { slackAppId } from "./slack-ingress";
 import { channelsChanged, readConnection, writeConnection } from "./store";
 
-const expectedGeneration = params.number({ label: l10n("bindings.generation", "Current route generation") });
+const expectedGeneration = params.number({
+  label: l10n("bindings.generation", "Current route generation"),
+  description: l10n(
+    "settings.generationHint",
+    "Leave blank for a new channel. For an existing channel, use the generation shown in Settings or by bindings list.",
+  ),
+});
 const channelIdParam = params.text({ required: true, label: l10n("destinations.channel", "Slack channel ID") });
 export const bindingParams = {
   channelId: channelIdParam,
@@ -19,7 +25,13 @@ export const bindingParams = {
     ),
   }),
   harnessId: params.text({ label: l10n("bindings.harness", "Harness ID") }),
-  agentId: params.text({ label: l10n("bindings.agent", "Approved Supervisor ID") }),
+  agentId: params.text({
+    label: l10n("bindings.agent", "Approved Supervisor ID"),
+    description: l10n(
+      "settings.agentHint",
+      "Allow the channel in Supervisor → Instructions → Channels. Enter the Supervisor ID and leave harness and model blank.",
+    ),
+  }),
   model: params.text({ label: l10n("bindings.model", "Model ID") }),
   replyMode: params.select({
     label: l10n("bindings.replyMode", "Reply delivery"),
@@ -40,7 +52,13 @@ export const bindingParams = {
   generation: expectedGeneration,
 };
 export const inboundAppParams = {
-  appId: params.text({ label: l10n("connections.app", "Slack app ID") }),
+  appId: params.text({
+    label: l10n("connections.app", "Slack app ID"),
+    description: l10n(
+      "settings.appHint",
+      "Turn Slack off and save first. Enter the app ID beginning with A, or leave blank to stop receiving messages.",
+    ),
+  }),
 };
 
 const ownerConnection = async (ctx: CommandContext) => {

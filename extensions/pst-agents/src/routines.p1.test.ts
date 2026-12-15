@@ -324,3 +324,55 @@ test("a routine with Skip does not replay a missed wake after a manual task ends
   await reconcileRoutine(f.ctx, routine.id);
   expect(f.inputs.map((input) => input.prompt)).toEqual(["Manual test"]);
 });
+
+test("each routine continues its own session for eight admitted checks and preserves admission guards", async () => {
+  const f = await fixture();
+  for (let n = 0; n < 10; n++) {
+    const due = new Date(Date.UTC(2026, 11, 1 + n)).toISOString();
+    if (n === 2) f.loseResponse();
+    await dispatchOccurrence(f.ctx, f.routine.id, due, { manual: true });
+    await dispatchOccurrence(f.ctx, f.routine.id, due, { manual: true });
+    const receipt = [...f.receipts.values()][n]!;
+    receipt.status = "completed";
+    receipt.exitCause = "completed";
+    await reconcileRoutine(f.ctx, f.routine.id);
+    await reconcileRoutine(f.ctx, f.routine.id);
+  }
+  expect(f.inputs).toHaveLength(10);
+  expect([...f.receipts.values()].map((r) => r.sessionId)).toEqual([...Array(8).fill("s1"), "s9", "s9"]);
+  expect(f.inputs.every((input) => input.preconditions?.length === 1)).toBe(true);
+  expect(f.inputs[1]?.target).toMatchObject({ kind: "existing", expectedRun: { status: "completed" } });
+  expect(f.workspaces).toHaveLength(2);
+});
+
+test("four-hour checks advance on UTC boundaries", () => {
+  expect(nextOccurrence("00:00", "UTC", new Date("2026-12-15T12:00:00Z"), "every-four-hours")).toBe(
+    "2026-12-15T16:00:00.000Z",
+  );
+});
+
+test("routine conversations stay separate and rotate when approved instructions change or the session is archived", async () => {
+  const f = await fixture();
+  const other = await createRoutine(f.ctx, { agentId: f.agent.id, time: "10:00", timezone: "UTC", prompt: "Other" });
+  const check = async (id: string, day: number) => {
+    await dispatchOccurrence(f.ctx, id, new Date(Date.UTC(2026, 11, day)).toISOString(), { manual: true });
+    const receipt = [...f.receipts.values()].at(-1)!;
+    receipt.status = "completed";
+    receipt.exitCause = "completed";
+    await reconcileRoutine(f.ctx, id);
+    return receipt.sessionId;
+  };
+  const initial = await check(f.routine.id, 1);
+  expect(await check(other.id, 1)).not.toBe(initial);
+  expect(await check(f.routine.id, 2)).toBe(initial);
+  const { updateIdentity } = await import("./profiles");
+  await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Delegate engineering work");
+  const changed = await check(f.routine.id, 3);
+  expect(changed).not.toBe(initial);
+  const get = f.ctx.sessions.get;
+  f.ctx.sessions.get = async (id) => ({ ...(await get(id))!, agent: "other-harness" });
+  const switched = await check(f.routine.id, 4);
+  expect(switched).not.toBe(changed);
+  f.ctx.sessions.get = async (id) => ({ ...(await get(id))!, archived: true });
+  expect(await check(f.routine.id, 5)).not.toBe(switched);
+});
