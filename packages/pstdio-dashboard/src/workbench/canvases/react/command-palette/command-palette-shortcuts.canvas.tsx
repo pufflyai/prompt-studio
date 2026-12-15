@@ -7,15 +7,15 @@ import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-pro
 const createPaletteWorkbench = () => {
   const workbench = createWorkbench();
   for (const [id, label, group, keybinding, icon] of [
-    ["workspaces.open", "Open workspaces", "Workspaces", "Alt+Shift+W", "FolderGit2"],
-    ["tickets.open", "Open tickets", "Tickets", "Alt+Shift+P", "SquareKanban"],
+    ["workspaces.open", "Open workspaces", "Workspaces", "W", "FolderGit2"],
+    ["tickets.open", "Open tickets", "Tickets", "K", "SquareKanban"],
     ["notes.create", "New note", "Notes", "N", "StickyNote"],
   ]) {
     workbench.commands.registerCommand({ id, label, category: group, icon }, { execute: () => undefined });
     workbench.keybindings.registerKeybinding({
       action: { kind: "command", commandId: id },
       keybinding,
-      layer: id === "notes.create" ? "create" : undefined,
+      layer: id === "notes.create" ? "create" : "go",
     });
     const placementId = `${id}.palette`;
     workbench.commands.registerCommand({ id: placementId, label, category: group }, { execute: () => undefined });

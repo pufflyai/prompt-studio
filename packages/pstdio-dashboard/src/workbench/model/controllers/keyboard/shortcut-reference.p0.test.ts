@@ -42,3 +42,14 @@ test("extension shortcuts group under their registered resource kind", () => {
     createShortcutReference(core, core.keyboard.catalog()).find((entry) => entry.label === "New note")?.group,
   ).toBe("Notes");
 });
+
+test("reopening a tab and repositioning a panel each have a unique direct shortcut", () => {
+  const core = createWorkbench();
+  const rows = createShortcutReference(core, core.keyboard.catalog());
+  const actions = (chord: string) =>
+    rows.flatMap((row) =>
+      row.shortcuts.filter((shortcut) => shortcut.keys.join(" ") === chord).map((shortcut) => shortcut.id),
+    );
+  expect(actions("ALT+SHIFT+R")).toEqual(["workbench.reopenClosedTab"]);
+  expect(actions("ALT+SHIFT+P")).toEqual(["workbench.keyboard.reposition"]);
+});

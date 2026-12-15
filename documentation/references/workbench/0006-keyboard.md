@@ -30,7 +30,7 @@ The shortcut reference uses the command palette's search layout and groups assig
 
 **Alt+Shift+Up** runs the Sidenav's **Back to project** action from nested ticket or session navigation. It returns to the last root-level page, with Home as the fallback. The action follows the active mode's name and appears only inside a navigation level. The chord works outside and inside shortcut mode and respects focused editor inputs.
 
-Destination navigation uses shortcut mode's Go group: G → H for Home, G → S for Sessions, G → W for Workspaces, G → N for Notes, G → K for Tickets/Kanban, G → A for Artifacts, and G → T for Timeline. These destinations have no additional direct default chord. Choosing a destination completes the action and exits shortcut mode. Shared keys use numbered action choices. History keeps Alt+Shift+Left/Right; Back to project keeps Alt+Shift+Up. The command palette keeps Mod+P, which the Sidenav's Search row shows as its hint. Commands keep Alt+Shift+K, the Sidenav Alt+Shift+S, and settings Mod+,.
+Enabled extensions contribute destinations to the Go group in shortcut mode. Use G → H for Home, G → S for Sessions, G → W for Workspaces, G → N for Notes, G → K for Tickets/Kanban, G → A for Artifacts, and G → T for Timeline. These destinations have no additional direct default chord. Choosing a destination completes the action and exits shortcut mode. Shared keys use numbered action choices. History keeps Alt+Shift+Left/Right; Back to project keeps Alt+Shift+Up. The command palette keeps Mod+P, which the Sidenav's Search row shows as its hint. Commands keep Alt+Shift+K, the Sidenav Alt+Shift+S, and settings Mod+,.
 
 Ctrl+Tab selects the next tab across the visible layout; Ctrl+Shift+Tab selects the previous tab. They wrap at either end and work outside and inside shortcut mode. Outside the mode they switch and focus immediately. One tab has an outline for the keyboard selection in shortcut mode, even when several panels each have a selected tab. Enter or Escape exits and returns focus to the selected presentation, including Secondary. Clicking an editor or leaving the window ends the mode.
 
@@ -46,7 +46,8 @@ Panel actions use direct Alt+Shift chords and tab cycling uses Ctrl+Tab/Ctrl+Shi
 | Focus panel: choose a visible presentation | F |
 | Focus the panel left, right, up, or down | H, L, U, D |
 | Move tab: choose a tab and destination | M |
-| Reposition panel | R |
+| Reopen latest tab | R |
+| Reposition panel | P |
 | Close tab | X |
 | Pin or unpin tab | I |
 | Toggle Main fullscreen | Z |

@@ -8,7 +8,7 @@ Prompt Studio calls this kind of extension a harness: it starts an agent program
 
 Prompt Studio installs a private Codex CLI with this extension. It uses an existing CLI on the runtime's PATH first, then its private copy. You do not need a global Node.js installation or a separate terminal to set up the private CLI.
 
-1. Enable **Codex** in **Settings → Project → Extensions**.
+1. Enable **Codex** in **Extensions**.
 2. Open a chat and choose **Sign in** in the session background, or run `/login`.
 3. Choose ChatGPT or API key. For ChatGPT, Prompt Studio opens the sign-in page in your browser; enter the one-time code shown in the session background.
 4. The session updates when Codex confirms sign-in. Choose a model and start chatting.
@@ -19,12 +19,12 @@ The CLI stores its own credentials; Prompt Studio does not copy them into extens
 
 Prompt Studio supports Codex 0.157.0 and newer. An older CLI on PATH shows as unavailable with its version and the minimum required version. Update that CLI, or remove it from PATH to use the private installation. Private CLI versions update with the extension.
 
-If you removed the extension, install it again from **Settings → Project → Extensions** or run `pst extensions add harness-codex`.
+If you removed the extension, install it again from **Extensions** or run `pst extensions add harness-codex`.
 
 ## Choose Codex
 
 - In a new session, open the model menu in the message box, switch the harness to **Codex**, and pick a model. Prompt Studio remembers your choice for the next session in the project. A session keeps its agent once it has started.
-- To make it the project default, open **Settings → Workbench → Runtime** and choose it under **Default model**.
+- To make it the project default, open **Settings → Workbench → Runtime** and choose it under **Default agent and model**.
 - Planner actions that start agent work, such as **Run attempt**, let you choose the agent in their form.
 - From a terminal, pass its ID to `pst sessions create`:
 
