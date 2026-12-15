@@ -53,8 +53,8 @@ Use `runs show` with the original ID to resume collection. Use `runs cancel`
 to stop your own running command. Maximum command duration is 90 minutes.
 
 Open a preview after the application starts listening. If it is still starting,
-retry the open command. Open the private browser link within 60 seconds. The
-signed-in browser access then lasts until the workspace stops or reaches its
+retry the open command. The private browser link works once. It and the
+signed-in browser access last until the workspace stops or reaches its
 deadline. Reopen the same running workspace for another link. Keep links out of logs and PRs.
 
 ## Operator connection setup
