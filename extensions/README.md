@@ -19,20 +19,23 @@ This:
 3. Loads the installed copy through the v2 runtime to validate the default export and report diagnostics.
 4. Auto-enables the extension for the current project (when run inside one).
 
-### From the built-in catalog
+### From PSX or GitHub
 
 ```bash
-pst extensions add <name>
+pst extensions add pstdio.planner
+pst extensions add https://github.com/pufflyai/prompt-studio --path infra/local/extensions/bookmarks
 ```
 
-Looks up `<name>` in the built-in extension catalog (`packages/pstdio-api/files/extension-catalog.json`), fetches that folder from `https://github.com/pufflyai/prompt-studio` at the release tag that matches the running host, and installs it to the package's declared scope. A name that is not in the catalog fails. Install those extensions from a local folder.
+PSX resolves published extensions by their full `publisher.name` ID. For GitHub, choose a repository that contains a complete extension at its root or in a subfolder. Omit `--path` to discover candidates. Review the commit before approving installation. A GitHub extension stays pinned until you install another revision.
+
+See the [CLI reference](../documentation/references/cli/0011-extensions.md) for branch, tag, automation and replacement options.
 
 ### Flags
 
 | Flag                    | Effect                                                                  |
 | ----------------------- | ----------------------------------------------------------------------- |
 | `--name <install-name>` | Override the install folder name.                                       |
-| `--force`               | Replace an existing install at the target path.                         |
+| `--force`               | Request replacement and review the current copy.                         |
 | `--skip-install`        | Skip the dependency-install step inside the installed extension folder. |
 
 After install, verify with:

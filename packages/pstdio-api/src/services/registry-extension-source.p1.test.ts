@@ -95,25 +95,26 @@ const fixture = async () => {
     },
   });
   cleanups.push(() => server.stop(true));
-  const registry = createRegistryExtensionSource(
-    {
-      release: { source: "registry", ref: `psx:${server.url.origin}` },
-    },
-    installExtensionSource,
-  );
-  const entry = {
-    installName: "notes",
-    extensionId: "pstdio.notes",
-    displayName: "Notes",
-    description: "",
-    default: false,
-    origin: { kind: "git" as const, url: "https://example.com/repo", path: "extensions/notes", ref: "{hostRelease}" },
-  };
+  const registry = createRegistryExtensionSource({
+    release: { source: "registry", ref: `psx:${server.url.origin}` },
+  });
   const options = { env: { PSTDIO_HOME: join(root, "host") }, skipInstall: true, installName: "notes", force: true };
   const first = async () => {
     await publish("0.45.1");
-    const installed = await registry.installCatalog(entry, options);
-    return { installed, recorded: { source_kind: "registry", source_ref: installed.source.ref!, version: "0.45.1" } };
+    const installed = await installExtensionSource({
+      ...options,
+      source: "pstdio.notes",
+      registrySource: { id: "pstdio.notes", url: server.url.origin },
+    });
+    return {
+      installed,
+      recorded: {
+        extension_id: "pstdio.notes",
+        source_kind: "registry",
+        source_ref: installed.source.ref!,
+        version: "0.45.1",
+      },
+    };
   };
   const upgradeService = (recorded: RegistryUpgradeSource) => {
     const old = {
@@ -159,8 +160,7 @@ test("recognizes the historical package ID on the host registry and preserves it
     source_ref: registrySourceRef({ registry: server.url.origin, id: "pstdio.pstdio-notes", version: "0.45.1" }),
   };
 
-  expect(registry.fromHostRegistry(source)).toBe(true);
-  expect(registry.isCustom({ ...source, extension_id: "pstdio.planner" })).toBe(true);
+  expect(await registry.canUpgrade({ ...source, extension_id: "pstdio.planner" })).toBe(false);
   await registry.canUpgrade(source);
   expect(requests).toEqual(["/api/pstdio/pstdio-notes/versions"]);
 });
@@ -174,7 +174,7 @@ test("upgrades the extension on an unchanged host to its newest compatible relea
   expect(await f.registry.canUpgrade(recorded)).toBe(true);
   f.requests.length = 0;
   const upgraded = await f.upgrade(recorded);
-  expect(f.requests).toEqual(["/api/catalog", "/api/pstdio/notes/versions", "/api/pstdio/notes/0.45.2/file"]);
+  expect(f.requests).toEqual(["/api/pstdio/notes/versions", "/api/pstdio/notes/0.45.2/file"]);
   expect(upgraded.version).toBe("0.45.2");
   expect(await readFile(join(upgraded.source_path, "extension.ts"), "utf8")).toContain('return "0.45.2"');
 });
@@ -209,7 +209,7 @@ test("preserves local edits even after they are reflected in the installed sourc
   f.requests.length = 0;
 
   await expectRejection(f.upgrade(recorded)).toThrow("has local changes");
-  expect(f.requests).toEqual(["/api/catalog", "/api/pstdio/notes/versions"]);
+  expect(f.requests).toEqual(["/api/pstdio/notes/versions"]);
   expect(await readFile(file, "utf8")).toBe(edited);
 });
 
@@ -384,7 +384,7 @@ test("prefetches source and runtime without installing, then reuses the exact ve
   f.requests.length = 0;
   const upgraded = await f.upgrade(recorded);
   expect(upgraded.version).toBe("0.45.2");
-  expect(f.requests).toEqual(["/api/catalog", "/api/pstdio/notes/versions"]);
+  expect(f.requests).toEqual(["/api/pstdio/notes/versions"]);
   expect(await readFile(join(upgraded.source_path, "extension.ts"), "utf8")).toContain('return "0.45.2"');
 });
 

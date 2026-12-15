@@ -331,7 +331,7 @@ describe("POST /v1/projects/:projectId/extensions/install diagnostics", () => {
 });
 
 describe("POST /v1/projects/:projectId/extensions/install with a catalog source", () => {
-  test("reports a missing catalog entry instead of a missing project", async () => {
+  test("asks short-name clients to use a PSX ID", async () => {
     const project = await createProject("Unknown catalog entry");
     const response = await handle.app.request(`/v1/projects/${project.id}/extensions/install`, {
       method: "POST",
@@ -339,9 +339,41 @@ describe("POST /v1/projects/:projectId/extensions/install with a catalog source"
       body: JSON.stringify({ source: { kind: "catalog", name: "not-in-catalog" } }),
     });
 
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(400);
     const body = await response.json();
-    expect(body.code).toBe("extension_not_in_catalog");
-    expect(body.error).toContain("not-in-catalog");
+    expect(body.code).toBe("extension_id_required");
+    expect(body.error).toContain("PSX");
   });
+});
+
+test("folder review detects edits while a replacement is awaiting approval", async () => {
+  const project = await createProject("Review Project");
+  const name = "reviewed";
+  const response = await addFolder(project.id, name, extensionFiles(name));
+  expect(response.status).toBe(201);
+  const inspect = () =>
+    handle.app.request(`/v1/projects/${project.id}/extensions/install-target`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: "test.reviewed", scope: "repo", installName: name }),
+    });
+  const approval = await inspect();
+  expect(approval.status).toBe(200);
+  const previous = await approval.json();
+  expect(previous.existing.id).toBe("test.reviewed");
+  const entry = join(project.repoPath, ".pstdio/extensions", name, "extension.ts");
+  await Bun.write(entry, "export default {commands:[]};");
+  const replace = (expectedTarget: string) =>
+    addFolder(project.id, name, extensionFiles(name), {
+      force: "true",
+      expectedTarget,
+      expectedId: "test.reviewed",
+      expectedScope: "repo",
+    });
+  const rejected = await replace(previous.existing.expectedTarget);
+  expect(rejected.status).toBe(409);
+  expect(readFileSync(entry, "utf8")).toContain("commands:[]");
+  const next = await (await inspect()).json();
+  expect(next.existing.localEdits).toBe("present");
+  expect((await replace(next.existing.expectedTarget)).status).toBe(201);
 });

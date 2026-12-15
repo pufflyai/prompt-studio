@@ -1,10 +1,5 @@
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { createExtensionInstancesDBService, createInstalledExtensionSourcesDBService } from "pstdio-db";
-import {
-  AlwaysEnabledExtensionError,
-  isAlwaysEnabledExtensionSource,
-} from "../features/extensions/always-on-extensions";
-
 import { ExtensionUpgradeNeedsReviewError } from "../features/extensions/extension-upgrade-baseline";
 import type { EnableInstalledSourceInput } from "./extension-service";
 
@@ -43,10 +38,6 @@ export const createExtensionEnablement = (deps: {
   isProjectExtensionManaged?: (projectId: string, extensionId: string) => Promise<boolean>;
 }) => {
   const pendingClaims = new Map<string, Promise<unknown>>();
-  const assertOptional = async (source: InstalledSource) => {
-    if (await isAlwaysEnabledExtensionSource(source)) throw new AlwaysEnabledExtensionError();
-  };
-
   // Check policy and claim as one serialized operation. Discovery and explicit
   // enablement cannot race an optional provider over a required one.
   const claimExtensionId = (
@@ -59,10 +50,6 @@ export const createExtensionEnablement = (deps: {
       .catch(() => {})
       .then(async () => {
         await deps.assertProjectChoice?.(instance.scope_id, source.extension_id);
-        for (const existing of await deps.installedExtensionSourcesService.list()) {
-          if (existing.id !== source.id && existing.extension_id === source.extension_id)
-            await assertOptional(existing);
-        }
         const changed = await deps.extensionInstancesService.claimProjectExtensionProvider({
           extensionId: source.extension_id,
           instanceId: instance.id,
@@ -91,7 +78,6 @@ export const createExtensionEnablement = (deps: {
     const source = await deps.installedExtensionSourcesService.get(instance.installed_extension_id);
     if (!source) return null;
     if (instance.scope_type === "project") await deps.assertProjectChoice?.(instance.scope_id, source.extension_id);
-    if (!enabled) await assertOptional(source);
     if (instance.scope_type === "project" && (!enabled || !options.defaultSelection))
       await deps.extensionInstancesService.recordProjectDefaultChoice(instance.scope_id, source.extension_id);
     if (enabled && instance.scope_type === "project") {
@@ -121,5 +107,5 @@ export const createExtensionEnablement = (deps: {
     return instance;
   };
 
-  return { adoptDefaultSourceForProject, assertOptional, claimExtensionId, setProjectExtensionEnabled };
+  return { adoptDefaultSourceForProject, claimExtensionId, setProjectExtensionEnabled };
 };

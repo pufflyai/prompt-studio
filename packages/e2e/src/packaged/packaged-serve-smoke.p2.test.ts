@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from "bun:test";
 import { type ChildProcess, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
@@ -173,37 +173,9 @@ test(
       const navigationProbe = writeNavigationExtension(tempRoot);
       const nativeActions = writeNativeActionsExtension(tempRoot);
       const otherNativeActions = writeNativeActionsExtension(join(tempRoot, "other-source"), "other");
-      const catalogPath = join(tempRoot, "catalog.json");
-      writeFileSync(
-        catalogPath,
-        JSON.stringify({
-          version: 1,
-          extensions: [
-            ...writePackagedChoiceSources(tempRoot),
-            {
-              installName: "metadata-probe",
-              extensionId: "test.metadata-probe",
-              displayName: "Metadata probe",
-              icon: "Blocks",
-              extensionPack: ["test.member"],
-              description: "",
-              origin: { kind: "git", url: "https://example.com/probe.git", path: "extension", ref: "main" },
-              default: false,
-            },
-            {
-              installName: "servicing-only",
-              extensionId: "test.servicing-only",
-              displayName: "Servicing only",
-              description: "",
-              listed: false,
-              origin: { kind: "git", url: "https://example.com/probe.git", path: "extension", ref: "main" },
-              default: false,
-            },
-          ],
-        }),
-      );
+      writePackagedChoiceSources(tempRoot);
       const started = await startPackagedServe(tempRoot, {
-        PSTDIO_EXTENSION_CATALOG: catalogPath,
+        PSTDIO_EXTENSION_RELEASE_REF: "psx:http://127.0.0.1:9",
         PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([
           { source: extensionSource, installName: "dep-ext", skipInstall: true },
           { source: installEnvironmentProbe, installName: "install-env-probe" },
@@ -277,10 +249,7 @@ test(
         extensions: Array<{ enabled: boolean; installName: string; name: string }>;
         marketplace: Array<{ extensionId?: string; icon?: string; extensionPack?: string[] }>;
       };
-      expect(body.marketplace).toContainEqual(
-        expect.objectContaining({ extensionId: "test.metadata-probe", icon: "Blocks", extensionPack: ["test.member"] }),
-      );
-      expect(body.marketplace).not.toContainEqual(expect.objectContaining({ extensionId: "test.servicing-only" }));
+      expect(body.marketplace).toEqual([]);
       const extension = body.extensions.find((entry) => entry.installName === "dep-ext");
 
       expect(extension).toMatchObject({

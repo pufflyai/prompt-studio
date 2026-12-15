@@ -6,8 +6,6 @@ import type { TeamExtensionPolicy } from "pstdio-sync-contracts";
 import { AccountRequestError } from "../../services/account/account-errors";
 import { createExtensionUpgradeService } from "../../services/extension-upgrade-service";
 import { createTestApp } from "../../test-utils/create-test-app";
-import { expectRejection } from "../../test-utils/expect-rejection";
-import { namedSourceRef } from "./install-extension-source";
 import { listProjectExtensionInventory } from "./project-extension-inventory";
 import { createTestExtensionSource } from "./test-utils/create-test-extension-source";
 
@@ -27,8 +25,6 @@ test("inventory separates required project choices from a source shared with a t
       extensionService: app.deps.extensionService,
       workspaceService: app.deps.workspaceService,
       release: { source: "workspace", ref: "b".repeat(40), root },
-      catalog: { version: 1, extensions: [] },
-      resolveReleaseCommit: async () => "b".repeat(40),
     });
     const extensionId = "test.tools";
     for (const project of [team, personal])
@@ -42,12 +38,7 @@ test("inventory separates required project choices from a source shared with a t
         manifest: {},
         sourceHash: "original",
         sourceKind: "git",
-        sourceRef: namedSourceRef("a".repeat(40), {
-          kind: "git",
-          url: "https://github.com/fixture/restriction-tools",
-          path: "extensions/tools",
-          ref: "main",
-        }),
+        sourceRef: `https://github.com/fixture/restriction-tools@${"a".repeat(40)}#extensions/tools`,
       });
     let policy: TeamExtensionPolicy[] = [
       {
@@ -88,7 +79,7 @@ test("inventory separates required project choices from a source shared with a t
     const released = await inventory(team.id);
     expect(released).not.toHaveProperty("choiceRestriction");
     expect(released).not.toHaveProperty("sourceRestriction");
-    expect(released.canUpgrade).toBe(true);
+    expect(released.canUpgrade).toBe(false);
   } finally {
     await app.close();
     await rm(root, { recursive: true, force: true });
@@ -107,7 +98,12 @@ test("each inventory reads one catalog for all upgrade decisions, alternatives a
       displayName: name,
       description: name,
       default: false,
-      origin: { kind: "git" as const, url: "https://example.test/source", path: `tools/${name}`, ref: "b".repeat(40) },
+      origin: {
+        kind: "registry" as const,
+        url: "https://example.test",
+        path: `test.${name}`,
+        ref: "psx:https://example.test",
+      },
     }));
     for (const entry of entries) {
       const sourcePath = createTestExtensionSource({
@@ -135,19 +131,22 @@ test("each inventory reads one catalog for all upgrade decisions, alternatives a
       extensionService: app.deps.extensionService,
       workspaceService: app.deps.workspaceService,
       release: { source: "workspace", ref: "b".repeat(40), root },
-      catalog: async () => {
-        if (++reads > 1) throw new Error("Operator trust changed");
-        return { version: 1, extensions: entries };
-      },
     });
-    const listing = await listProjectExtensionInventory(app.deps, project.id);
+    app.deps.extensionUpgradeService.getCatalog = async () => {
+      if (++reads > 1) throw new Error("PSX unavailable");
+      return { version: 1, extensions: entries };
+    };
+    const listing = await listProjectExtensionInventory(app.deps, project.id, undefined, true);
     expect(listing.marketplace.map(({ extensionId }) => extensionId)).toEqual(["test.first", "test.second"]);
     for (const entry of entries)
       expect(
         listing.extensions.find(({ extensionId }) => extensionId === entry.extensionId)?.hasPublishedAlternative,
       ).toBe(true);
     expect(reads).toBe(1);
-    await expectRejection(listProjectExtensionInventory(app.deps, project.id)).toThrow("Operator trust changed");
+    const unavailable = await listProjectExtensionInventory(app.deps, project.id, undefined, true);
+    expect(unavailable.marketplaceError).toBe("PSX unavailable");
+    expect(unavailable.marketplace).toEqual([]);
+    expect(unavailable.extensions.map(({ id }) => id)).toEqual(listing.extensions.map(({ id }) => id));
     expect(reads).toBe(2);
   } finally {
     await app.close();

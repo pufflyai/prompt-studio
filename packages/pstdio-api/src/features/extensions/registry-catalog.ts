@@ -6,6 +6,7 @@ import {
   createRegistryClient,
   type ExtensionCatalog,
   type ExtensionCatalogEntry,
+  ExtensionRegistryError,
   parseExtensionCatalog,
 } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
@@ -14,11 +15,9 @@ import { currentPackDetails, isRetiredExtension } from "./retired-extensions";
 const catalogEntry = (
   registry: string,
   item: { id: string; displayName: string; description: string; icon?: string | null; extensionPack?: string[] | null },
-  recommendations: ExtensionCatalog,
 ) => {
-  const previous = recommendations.extensions.find((entry) => entry.extensionId === item.id);
   return {
-    installName: previous?.installName ?? item.id,
+    installName: item.id,
     extensionId: item.id,
     publisher: item.id.split(".")[0],
     displayName: item.displayName.trim() || item.id,
@@ -27,19 +26,18 @@ const catalogEntry = (
     ...(item.icon && {
       icon: item.icon.startsWith("./api/") ? new URL(item.icon, `${registry.replace(/\/$/, "")}/`).href : item.icon,
     }),
-    default: previous?.default ?? false,
-    listed: previous?.listed,
     origin: { kind: "registry" as const, url: registry, path: item.id, ref: `psx:${registry}` },
   };
 };
 
 const inflight = new Map<string, Promise<ExtensionCatalog>>();
-const readRegistryCatalog = (registry: string, recommendations: ExtensionCatalog) => {
-  const active = inflight.get(registry);
+const readRegistryCatalog = (registry: string) => {
+  const key = JSON.stringify([registry, EXTENSION_API_VERSION]);
+  const active = inflight.get(key);
   if (active) return active;
   const load = (async () => {
     const directory = join(resolvePstdioHome(), "cache", "registry-catalog");
-    const path = join(directory, `${createHash("sha256").update(registry).digest("hex")}.json`);
+    const path = join(directory, `${createHash("sha256").update(key).digest("hex")}.json`);
     try {
       const client = createRegistryClient(registry);
       const entries: ExtensionCatalogEntry[] = [];
@@ -47,7 +45,7 @@ const readRegistryCatalog = (registry: string, recommendations: ExtensionCatalog
       let cursor: string | undefined;
       do {
         const page = await client.catalog(cursor, undefined, EXTENSION_API_VERSION);
-        entries.push(...page.items.map((item) => catalogEntry(registry, item, recommendations)));
+        entries.push(...page.items.map((item) => catalogEntry(registry, item)));
         cursor = page.nextCursor ?? undefined;
         if (cursor && cursors.has(cursor)) throw new Error("Registry repeated a catalog page");
         if (cursor) cursors.add(cursor);
@@ -61,28 +59,28 @@ const readRegistryCatalog = (registry: string, recommendations: ExtensionCatalog
     } catch {
       // Catalog availability cannot hide already installed tools or require their code to be re-downloaded.
       try {
-        return parseExtensionCatalog(JSON.parse(await readFile(path, "utf8")));
+        const cached = parseExtensionCatalog(JSON.parse(await readFile(path, "utf8")));
+        if (cached.extensions.every(({ origin }) => origin.url === registry && origin.ref === `psx:${registry}`))
+          return cached;
       } catch {
-        return recommendations;
+        // A missing or corrupt cache cannot establish a compatible release.
       }
+      throw new ExtensionRegistryError("PSX is unavailable. Check your connection and retry.");
     }
   })();
-  inflight.set(registry, load);
-  void load.finally(() => {
-    if (inflight.get(registry) === load) inflight.delete(registry);
+  inflight.set(key, load);
+  return load.finally(() => {
+    if (inflight.get(key) === load) inflight.delete(key);
   });
-  return load;
 };
 
-export const loadRegistryCatalog = async (registry: string, recommendations: ExtensionCatalog) => {
+export const loadRegistryCatalog = async (registry: string) => {
   // Apply current policy after reading so older offline caches follow it too.
-  const catalog = await readRegistryCatalog(registry, recommendations);
+  const catalog = await readRegistryCatalog(registry);
   const extensions = catalog.extensions
-    .filter((entry) => !entry.extensionId || !isRetiredExtension(entry.extensionId))
+    .filter((entry) => !isRetiredExtension(entry.extensionId))
     .map((entry) =>
-      entry.extensionId && entry.extensionPack
-        ? { ...entry, ...currentPackDetails(entry.extensionId, entry.extensionPack) }
-        : entry,
+      entry.extensionPack ? { ...entry, ...currentPackDetails(entry.extensionId, entry.extensionPack) } : entry,
     );
   return { ...catalog, extensions };
 };

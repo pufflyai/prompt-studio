@@ -43,7 +43,7 @@ export interface ExtensionsPanelViewProps {
   batch?: ExtensionUpgradeBatch;
   marketplace: MarketplaceExtension<true>[];
   marketplaceReady?: boolean;
-  marketplaceError?: Error;
+  marketplaceError?: Error | string;
   onRetryMarketplace?: () => void;
   diagnostics: ExtensionDiagnostic[];
   automations: WorkbenchExtensionAutomationRecord[];
@@ -114,7 +114,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
   const [localFilters, setLocalFilters] = useState(defaultExtensionFilters);
   const filters = props.filters ?? localFilters;
   const onFiltersChange = props.onFiltersChange ?? setLocalFilters;
-  const clearSearch = () => onFiltersChange(defaultExtensionFilters);
+  const clearSearch = () => onFiltersChange({ ...filters, search: "" });
   const matches = (extension: ProjectExtensionInstance | MarketplaceExtension<true>) =>
     matchesExtensionSearch(extension, filters.search);
 
@@ -132,6 +132,13 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
   const upgradable = selectExtensionUpgradeCandidates(extensions).filter(
     ({ id }) => !sourceChangingIds?.has(id) && canStartExtensionUpgrade(actionStates[id]),
   );
+  const unavailable =
+    typeof marketplaceError === "string"
+      ? marketplaceError
+      : t("projectSettings.extensionsPanel.marketplace.loadError", "Couldn't load PSX extensions.");
+  const emptyTitle = filters.browse
+    ? t("projectSettings.extensionsPanel.marketplace.allInstalled")
+    : t("projectSettings.extensionsPanel.empty");
   const folderAction = actionStates.$folder;
 
   return (
@@ -176,11 +183,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
         {marketplaceReady && visible.length === 0 && visibleMarketplace.length === 0 && (
           <EmptyState
             data-testid="extensions-empty"
-            title={
-              filters.search
-                ? t("projectSettings.extensionsPanel.noMatches")
-                : t("projectSettings.extensionsPanel.empty")
-            }
+            title={filters.search ? t("projectSettings.extensionsPanel.noMatches") : emptyTitle}
           >
             {filters.search && (
               <Button variant="outline" size="xs" onClick={clearSearch}>
@@ -273,7 +276,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
             {!marketplaceError && <Spinner size="xs" color="fg.muted" aria-hidden="true" />}
             <Text textStyle="paragraph/S/regular" color="fg.muted">
               {marketplaceError
-                ? t("projectSettings.extensionsPanel.marketplace.loadError", "Couldn't load available extensions.")
+                ? unavailable
                 : t("projectSettings.extensionsPanel.marketplace.loading", "Checking for available extensions…")}
             </Text>
             {marketplaceError && onRetryMarketplace && (

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { MarketplaceExtension, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
+import { inspectSource } from "@/shared/extensions/direct-install";
 import { getProjectExtensionQueries } from "@/shared/extensions/project-extension-queries";
 import { getExtensionActions } from "./extension-actions";
 import { useExtensionPanelActions } from "./use-extension-panel-actions";
@@ -25,14 +26,22 @@ const installed = (name: string): ProjectExtensionInstance => ({
 
 test("retry uploads the corrected extension folder after validation fails", async () => {
   const projectId = "folder-retry";
+  const previews: unknown[] = [];
   const uploads: Array<Record<string, string>> = [];
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     async fetch(request) {
+      if (request.url.endsWith("/install-target")) {
+        const body = await request.json();
+        previews.push(body);
+        return Response.json({ ...body, host: "Mac", project: "Project" });
+      }
       if (request.method !== "POST" || new URL(request.url).pathname !== `/v1/projects/${projectId}/extensions/install`)
         return Response.json({ error: "Unexpected request" }, { status: 404 });
       const form = await request.formData();
+      expect(form.get("expectedId")).toBe("example.folder");
+      expect(form.get("expectedScope")).toBe("repo");
       const files = form.getAll("files") as File[];
       const contents = Object.fromEntries(await Promise.all(files.map(async (file) => [file.name, await file.text()])));
       uploads.push(contents);
@@ -45,7 +54,8 @@ test("retry uploads the corrected extension folder after validation fails", asyn
   const previous = globals.__PSTDIO_CONFIG__;
   globals.__PSTDIO_CONFIG__ = { apiBaseUrl: server.url.origin };
   const client = new QueryClient();
-  const initialManifest = new File(['{"name":"folder"}'], "package.json");
+  const manifest = { publisher: "example", name: "folder", version: "1.0.0", pstdio: { scope: "repo" } };
+  const initialManifest = new File([JSON.stringify(manifest)], "package.json");
   let files = [initialManifest];
   let scans = 0;
   const directory = {
@@ -78,28 +88,20 @@ test("retry uploads the corrected extension folder after validation fails", asyn
       </QueryClientProvider>,
     );
     const owner = getExtensionActions(getProjectExtensionQueries(projectId).extensions);
-    await controls.handleDrop(directory);
-    const failure = owner.getSnapshot().actions.$folder;
-    expect(failure).toMatchObject({ status: "error", error: "Webview source is missing" });
-    expect(uploads).toEqual([{ "package.json": '{"name":"folder"}' }]);
+    const inspect = () => inspectSource(projectId, { kind: "drop", directory }, new AbortController().signal);
+    const review = await inspect();
+    expect(previews).toEqual([{ id: "example.folder", scope: "repo", installName: "folder" }]);
+    expect(uploads).toHaveLength(0);
+    await expect(controls.handleDirectInstall(review)).rejects.toThrow("Webview source is missing");
+    expect(uploads).toEqual([{ "package.json": JSON.stringify(manifest) }]);
     expect(scans).toBe(1);
-    const updatedManifest = '{"name":"folder","version":"1.0.0"}';
+    const updatedManifest = JSON.stringify({ ...manifest, version: "2.0.0" });
     files = [new File([updatedManifest], "package.json"), new File(["export {};"], "view.ts")];
-
-    const settled = Promise.withResolvers<void>();
-    const stop = owner.subscribe(() => {
-      const action = owner.getSnapshot().actions.$folder;
-      if (action !== failure && action?.status !== "running") settled.resolve();
-    });
-    try {
-      owner.retry("$folder");
-      await settled.promise;
-    } finally {
-      stop();
-    }
-
+    const repaired = await inspect();
+    expect(repaired.target.version).toBe("2.0.0");
+    await controls.handleDirectInstall(repaired);
     expect(uploads.slice(1)).toEqual([{ "package.json": updatedManifest, "view.ts": "export {};" }]);
-    expect(owner.getSnapshot().actions.$folder).toBeUndefined();
+    expect(owner.getSnapshot().actions.$direct).toBeUndefined();
     expect(scans).toBe(2);
   } finally {
     globals.__PSTDIO_CONFIG__ = previous;
@@ -169,10 +171,10 @@ test("installs hand off to the exact instance and same-name upgrades respect hos
     await owner.run(targets[0]!.id, { running: "Updating", failed: "Update failed" }, async () => {
       throw new Error("Earlier attempt");
     });
-    await controls.handleDrop({
-      name: "one",
-      createReader: () => ({ readEntries: (read: (batch: FileSystemEntry[]) => void) => read([]) }),
-    } as FileSystemDirectoryEntry);
+    await controls.handleDirectInstall({
+      source: { kind: "host-folder", path: "/one", link: true },
+      target: { id: "example.one", installName: "one", scope: "user", host: "Mac", project: "Project" },
+    });
     expect(owner.getSnapshot().actions).toEqual({});
     expect(owner.getSnapshot().installedIds).toEqual({ "marketplace:one": targets[0]!.id });
 

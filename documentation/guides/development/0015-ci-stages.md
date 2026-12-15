@@ -197,7 +197,7 @@ For a local run, build a target binary from the commit you want to check and ins
 
 ```sh
 target=$(git rev-parse HEAD)
-PSTDIO_EXTENSION_RELEASE_REF="$target" bun run build -- --scope pstdio --include-dependencies
+bun run build -- --scope pstdio --include-dependencies
 bun --no-env-file packages/e2e/src/packaged/project-upgrade.ts \
   --from 'pstdio@0.47.0' --candidate dist/pstdio \
   --candidate-ref "$target" --profile aged
@@ -284,4 +284,4 @@ Measure a completed first-attempt run with `bun scripts/ci/required-turnaround.t
 
 Before accepting a migration, retain an inventory of old and new files/cases and their exact Linux/native replacements. Run representative cold and warm PR and actual merge-group candidates, plus the final published-artifact contracts. Restore a family's previous selection if its replacement fails qualification. Hosted qualification, migration of remaining browser-driven shared journeys to Electron, mixed native case extraction must remain visible until verified; local planner passes do not establish them.
 
-*Updated at: 2026-11-28*
+*Updated at: 2026-12-15*

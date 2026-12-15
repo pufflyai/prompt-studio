@@ -17,7 +17,6 @@ import {
   type DefaultExtensionsConfig,
   resolveDefaultExtensionsConfig,
 } from "./default-extensions-config";
-import { loadExtensionCatalog } from "./extension-catalog";
 import { boundExtensionInstalls, createExtensionInstallBatch } from "./extension-install-batch";
 import { activatePreparedInstall, settlePreparedInstall } from "./extension-install-transaction";
 import { shouldInstallDependencies } from "./install-extension-dependencies";
@@ -187,7 +186,6 @@ const prepareDefaultExtensions = (deps: InstallDefaultExtensionsDeps, mode: Defa
   return traceSetupPhase("default_extensions.request", {}, () =>
     enqueueDefaultExtensionInstall(async () => {
       return traceSetupPhase("default_extensions.active", {}, async () => {
-        const catalog = deps.config ? undefined : await loadExtensionCatalog({ env });
         const config =
           deps.config ??
           (deps.installNames ? { defaultExtensions: deps.installNames } : await resolveDefaultExtensionsConfig(env));
@@ -195,7 +193,7 @@ const prepareDefaultExtensions = (deps: InstallDefaultExtensionsDeps, mode: Defa
           ? config.defaultExtensions
           : await Promise.all(
               config.defaultExtensions.map((entry) =>
-                sourceModeDefaultEntry(entry, deps.forceSourceDefaults ?? true, catalog, deps.releaseRef),
+                sourceModeDefaultEntry(entry, deps.forceSourceDefaults ?? true, deps.releaseRef),
               ),
             );
         const extensionsRoot = join(resolvePstdioHome({ env }), "extensions");

@@ -4,14 +4,12 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { canRefreshWorkspacesTool, refreshingWorkspacesEntry } from "../../startup/workspaces-tool-upgrade";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { adoptWorkspacesTool, combinedWorkspacesSource } from "./adopt-workspaces-tool";
 import { installDefaultExtensions, registerInstalledExtensionSources } from "./default-extensions";
 import { hashExtensionSourceAsync } from "./extension-runtime";
 import { syncInstalledExtensionsForProject } from "./installed-extension-sync";
 import { openPublishedCatalog, publishExtension, publishedOwner } from "./publication/catalog";
-import { packExtension } from "./publication/package";
 
 let root: string;
 let handle: Awaited<ReturnType<typeof createTestApp>>;
@@ -223,33 +221,10 @@ test("an unchanged older Workspaces installation upgrades before the shared Git 
       instanceId: instanceId!,
       expectedRevision: (await catalog.read(id!)).revision,
     });
-  const originalBytes = await packExtension(oldBrowser.path);
-  expect(await canRefreshWorkspacesTool(browser.installedSource)).toBe(false);
-  const installedSource = {
-    ...browser.installedSource,
-    source_kind: "git" as const,
-    source_ref:
-      "https://github.com/pufflyai/prompt-studio@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#extensions/pstdio-workspaces",
-  };
-  const readManagedSource = async () => originalBytes;
-  expect(await canRefreshWorkspacesTool(installedSource, readManagedSource)).toBe(true);
-  expect(
-    await canRefreshWorkspacesTool(installedSource, async () => {
-      throw new Error("offline");
-    }),
-  ).toBe(false);
-  await writeFile(join(oldBrowser.path, ".env"), "PRIVATE=keep");
-  expect(await canRefreshWorkspacesTool(installedSource, readManagedSource)).toBe(false);
-  await rm(join(oldBrowser.path, ".env"));
-  await writeFile(join(oldBrowser.path, "private-edit.txt"), "Keep private");
-  expect(await canRefreshWorkspacesTool(installedSource, readManagedSource)).toBe(false);
-  await rm(join(oldBrowser.path, "private-edit.txt"));
   const combined = await source("workspaces", "next-workspaces");
   const installed = await installDefaultExtensions({
     config: {
-      defaultExtensions: [
-        refreshingWorkspacesEntry({ source: combined.path, installName: "workspaces", skipInstall: true }),
-      ],
+      defaultExtensions: [{ source: combined.path, installName: "workspaces", skipInstall: true, force: true }],
     },
     registerInstalledSources: (items) => registerInstalledExtensionSources(handle.deps.extensionService, items),
   });

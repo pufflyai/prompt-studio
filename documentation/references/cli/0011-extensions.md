@@ -6,14 +6,14 @@ Install extensions, share package files and request compatible updates from a li
 
 ~~~bash
 pst extensions add pstdio.notes
-pst extensions update pstdio-notes
+pst extensions update pstdio.notes
 pst extensions check
 ~~~
 
-All host channels use the PSX registry at `https://base.prompt.studio/psx`.
+By default all host channels use the PSX registry at `https://base.prompt.studio/psx`.
 Every publisher follows the same installation, compatibility and permission rules.
-Use a full `publisher.name` ID; installation does not require membership in a
-host catalog. The Extensions view discovers published releases from the registry.
+Use the full `publisher.name` ID from PSX. Replace short names such as `planner` or
+`pstdio-planner` in scripts with `pstdio.planner`.
 Ordinary installs select the newest compatible stable release and skip withdrawn
 versions. Initial recommended tools use exact release versions and hashes recorded
 when the host was built. Only Prompt Studio Skills, Home, Sessions and Onboarding ship with the host, using those same verified packages and the normal installer.
@@ -26,10 +26,47 @@ The Extensions Upgrade action uses the same update path. Each
 extension shows its own version. Explicitly selected Git origins and local
 development folders keep their chosen source.
 
-For a catalog entry with a known Git source, explicitly choose a development branch
-with `pst extensions add planner --branch my-branch`. The branch uses that catalog's
-Git source. Ordinary installs continue to use PSX. For registry-only extensions,
-install a local development folder instead.
+## Install from a folder or GitHub
+
+Run these commands from a [linked project](../../guides/getting-started/0002-open-a-project.md).
+
+~~~bash
+pst extensions add ./bookmarks
+pst extensions add ~/OneDrive/team-tool --link
+pst extensions add https://github.com/acme/bookmarks
+pst extensions add https://github.com/acme/tools --branch develop --path extensions/bookmarks
+pst extensions add https://github.com/acme/bookmarks --tag v1.2.0 --path .
+~~~
+
+A path authorizes installing that copy. The folder must contain the extension’s
+`package.json`. Use `--link` to follow a folder on the installation host and offer
+later edits as updates. Use `--name` to choose the destination folder and
+`--skip-install` to skip dependency installation.
+
+Use an HTTPS GitHub repository URL, optionally ending in `.git` or a slash.
+Leave out credentials and browser links to branches or files. Replace commands
+such as `pst extensions add planner --branch feature` with the repository URL,
+`--branch feature` and the extension’s relative `--path`. Use `--path .` for the
+root. Omit the path to search. Select by ID and path if several packages appear.
+
+Choose one of `--branch`, `--tag` or `--commit`. The default is the repository’s
+current HEAD. Review the resolved commit, path and destination before agreeing
+to run code on that host. Anyone can put a publisher name in a manifest.
+The installed copy stays pinned until you repeat the command for another revision.
+
+Without a terminal the command prints candidates and the full commit and exits
+unsuccessfully without installing. Review the result and repeat with the exact
+commit and `--trust-source`. Include the path for a repository with several tools.
+
+~~~bash
+pst extensions add https://github.com/acme/tools --path extensions/bookmarks --commit 8f00b7c170268a8fcbef75918f45cdef34d4a579 --trust-source
+~~~
+
+Before replacing a folder, package or GitHub install, check the old source, local
+edits and affected projects. Back up changes you want to keep. Pass `--force`
+and confirm. Automation must also supply `--expected-target` with the value from
+the conflict. If the destination changed, review again. Project restrictions
+still apply. See [source requirements and operator migration](../extensions/0002-manifest-and-installation.md#github-packages).
 
 ## Extension packs
 
@@ -116,4 +153,4 @@ The namespace is the extension's full publisher and name. A deprecated name-only
 namespace works while exactly one enabled extension uses that name. Ambiguous
 names fail and list the full-ID choices. Extension commands use their full publisher-qualified namespace. The API 0.5.0 release removes extension-defined global shortcuts such as `pst tickets`; use `pst pstdio.planner` instead.
 
-*Updated at: 2026-12-11*
+*Updated at: 2026-12-15*

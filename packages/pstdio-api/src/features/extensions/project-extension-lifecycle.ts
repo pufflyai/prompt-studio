@@ -16,6 +16,7 @@ import { adoptWorkspacesTool } from "./adopt-workspaces-tool";
 import { createSingleCatalogInstaller } from "./catalog-installation";
 import type { ExtensionsRouteDeps } from "./deps";
 import { setDeviceAutomationEnabled } from "./device-automations";
+import { inspectInstallTarget, reviewTarget } from "./extension-install-target";
 import { settlePreparedInstall } from "./extension-install-transaction";
 import { extensionChangesWorkspaceProvisioning } from "./extension-skill-cleanup";
 import { installExtensionPack } from "./install-extension-pack";
@@ -29,7 +30,7 @@ import { publishedRevisionOf } from "./publication/source";
 import { PublicationAccessDenied } from "./publication/types";
 import { enabledPackProjectIds } from "./upgrade-extension-pack";
 
-type LifecycleDeps = ExtensionsRouteDeps & {
+export type LifecycleDeps = ExtensionsRouteDeps & {
   installedExtensionSourcesService: RouteDeps["installedExtensionSourcesService"];
   provisionProjectWorkspaces?: typeof provisionProjectWorkspaces;
 };
@@ -145,11 +146,28 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
     if (publishedRevisionOf(source.source_ref)) throw new PublicationAccessDenied();
   };
 
-  const install = async (projectId: string, input: InstallExtensionRequest | UploadExtensionRequest) => {
+  const install = async (
+    projectId: string,
+    input: InstallExtensionRequest | UploadExtensionRequest,
+    signal?: AbortSignal,
+  ) => {
     if (!deps.extensionUpgradeService)
       throw new ExtensionUpgradeUnavailableError("Extension installation is unavailable.");
-    const source = await deps.extensionUpgradeService.installSource(projectId, input);
+    const reviewed = ("source" in input && input.source.kind === "github") || input.expectedTarget || input.expectedId;
+    let verify: Awaited<ReturnType<typeof reviewTarget>>["verify"] | undefined;
+    const review = async (path: string) => {
+      const result = await reviewTarget(deps, projectId, input, path);
+      verify = result.verify;
+      return result.reviewedTarget;
+    };
+    const source = await deps.extensionUpgradeService.installSource(
+      projectId,
+      input,
+      reviewed ? review : undefined,
+      signal,
+    );
     try {
+      await verify?.();
       if (source.metadata.extensionPack) {
         const previous = await deps.installedExtensionSourcesService.getBySourcePath(source.targetPath);
         const projects =
@@ -312,6 +330,8 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
 
   return {
     install,
+    inspectInstallTarget: (projectId: string, input: Parameters<typeof inspectInstallTarget>[2]) =>
+      inspectInstallTarget(deps, projectId, input),
     setAutomationEnabled,
     setEnabled: (projectId: string, instanceId: string, enabled: boolean, options?: { defaultSelection?: boolean }) =>
       withProjectExtensionChoices(deps.extensionService, projectId, () =>

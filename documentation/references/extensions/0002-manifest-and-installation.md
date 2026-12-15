@@ -38,7 +38,7 @@ Optional fields:
 - `description`: dashboard/catalog description.
 - `icon`: a shared Lucide name (for example `Kanban`) or an extension-owned SVG path beginning with `./` (for example `./assets/icon.svg`). Include the SVG in the package's `files` list when one is declared. Paths and symlinks must stay inside the package. SVG assets must be at most 256 KiB; the host checks their size before reading their bytes. An unavailable, invalid, or oversized optional icon produces a warning and the extension loads with the fallback icon; publishing an archive with an invalid declared asset is rejected. The host exposes image bytes rather than local file paths; SVGs render as images, never inline HTML. Existing icon names retain their normal resolution and fallback. Missing or unknown icons use Tool Case.
 - SVG images retain their own colors. For a monochrome `currentColor` SVG, define its color inside the asset. A `prefers-color-scheme` media rule follows the embedding app's light/dark `color-scheme`; it does not inherit the surrounding text color.
-- Catalogs may provide a Lucide name or a public SVG data URL. PSX retains a packaged `./assets/icon.svg` declaration as release metadata and stores its immutable image bytes separately from the database. Discovery resolves those bytes through the release icon endpoint and exposes a public SVG data URL to the UI. A registry outage may leave the fallback icon before installation; installed extension icons remain available from their package. External catalogs must supply their own display metadata.
+- PSX may provide a Lucide name or a public SVG data URL. PSX retains a packaged `./assets/icon.svg` declaration as release metadata and stores its immutable image bytes separately from the database. Discovery resolves those bytes through the release icon endpoint and exposes a public SVG data URL to the UI. A registry outage may leave the fallback icon before installation; installed extension icons remain available from their package.
 - `pstdio.scope`: install/load scope, either `user` or `repo`. Defaults to `user`.
 - `pstdio.runtimeCli`: executable name for a prebuilt harness, such as `codex`. Declare the private CLI
   package in `dependencies` and pin it in the Bun lockfile. Before an action needs the CLI, Prompt Studio
@@ -122,7 +122,7 @@ for this host.
 
 ## Installing And Updating
 
-First-party releases can publish a data-only Contributions preview alongside
+Publishers can include a data-only Contributions preview alongside
 the package. The preview describes the compatible release and is tied to its
 package digest. The extension catalog card remains available when a release
 has no preview.
@@ -137,23 +137,18 @@ owner's requirement; `policy-unavailable` means Cloud access must be verified fi
 can remain disableable while its shared source is protected. These optional presentation fields refresh
 with account policy changes; the native host authorizes every mutation again.
 
-Packaged builds include their host catalog extension sources and lockfiles. These install from the app's bundled packages and retain the build's source commit. Registry packages and local folder installs also work without Git.
+Packaged hosts include verified PSX packages for Home, Sessions, Onboarding and Prompt Studio Skills. These four work offline at first launch. Git is only needed for explicit GitHub installs and Git operations.
 
-Explicit Git refs and other repository sources use the system Git executable. When Git is missing or cannot run, Git workspaces are unavailable and explicit Git operations report that Git is required. On macOS, the host checks the selected developer tools before invoking Apple's Git stub, so normal startup does not open the developer-tools installer.
-
-- `pst extensions add <name>` resolves the name through the extension catalog. The catalog entry
-  names the Git repository, folder, and release ref. Prompt Studio records the resolved commit with
-  the install, so the installed source stays pinned even when a tag or branch moves.
-- `pst extensions add <name> --branch <branch>` installs from a branch instead. A branch moves, so
-  this is for extension development only. The host release chooses the default ref, even when the CLI runs a different version.
+- `pst extensions add publisher.name` selects a compatible PSX release.
+- [GitHub installs](#github-packages) stay pinned to the approved commit. Repeat the install to select another revision.
 - Editing a folder under the extensions root does not change what a project runs. The extension is
   marked as having local changes (`updateAvailable`), and the project keeps running the version it
   adopted.
 - Choosing **Reload** in the extension panel validates the source on disk and adopts it. Nothing is
   fetched: the source folder is the truth. If the source is refused, for example because it targets
   a different `engines.pstdio`, the previously adopted version keeps running and Reload stays on offer.
-- A catalog extension shows **Upgrade** when its recorded commit differs from the catalog release.
-  Upgrade fetches that origin, validates it in staging, replaces the installed source, and adopts it.
+- A verified PSX install shows **Upgrade** when a newer compatible release is available.
+  Upgrade downloads that release, validates it in staging, replaces the installed source and adopts it.
   Upgrade compares the working copy with the original release, including edits previously adopted
   through Reload. If the original cannot be verified or local files differ, the host keeps the
   working copy and reports that local files were kept. A separate local copy selected in a project
@@ -162,7 +157,7 @@ Explicit Git refs and other repository sources use the system Git executable. Wh
   source. Registry inventory can prefetch both before the user clicks. Those artifacts skip
   dependency installation and webview builds when they match the selected release and host.
   Source-only releases still prepare and validate on the device.
-- A catalog extension rediscovered in its standard user installation folder can upgrade directly when the entire folder matches a previously installed release. The host checks that fingerprint again before replacing files.
+- Existing Git installs and copies without a verified registry source stay under local control.
 - When the original source cannot be verified, **Choose version** lets you keep the current provider or use the published version. A verified difference from the original enables conflict resolution. The review combines independent edits and **Apply upgrade** checks the live source again before replacement.
 - **Resolve with agent** opens an unsent session draft containing the staged comparison.
   Edit and send it, then paste the reply into **Import agent proposal**. The review checks the
@@ -189,27 +184,17 @@ Explicit Git refs and other repository sources use the system Git executable. Wh
   Its response includes the review ID and revision for subsequent `read`, `file`, `save`,
   `validate`, `apply`, or `cancel` operations. Use `--project-id` to select the project
   outside its folder.
-- Catalog entries marked `default` are installed for new projects. Catalog membership alone does not
-  make an extension a default. The packaged catalog defaults to the harnesses, base themes, and
-  Prompt Studio skills.
-- Catalog entries with `listed: false` stay out of the downloadable Extensions list. They remain
-  available to existing-install upgrades, recovery, explicit named installs and source bundling.
-  Disabled installed extensions keep the same recovery actions. Uninstall can retain a disabled
-  instance and user data after removing its source; that retained data is not an installed row.
-  Reinstalling to the same source path restores the instance and data. A missing source can also
-  be restored with an explicit named install; catalog visibility does not block that operation.
-  Omit `listed` to keep an entry discoverable. This host catalog policy is separate from `default`
-  and `bundleSource`; older hosts ignore it, so visibility changes require the supporting host.
+- A release hidden from discovery can still support explicit installation by ID and upgrades. Uninstall can retain disabled instances and user data. Reinstalling at the same path restores the instance and its data.
 - An adopted extension whose `engines.pstdio` does not match the host is shown as an error in the
   extension list and detail view. The error names both API versions. When the host can replace the
   source with a release, it tells the owner to upgrade; otherwise it tells the owner to fix the source.
 - Every load error offers Copy error. Copy error puts the error code and message on the clipboard.
   Catalog extensions that can take a newer release also offer Upgrade. A local extension is fixed in
   its source folder, and **Reload** then adopts the fixed source.
-- Dropping a folder and `pst extensions add <path>` upload source to the API host. Both follow the manifest scope: user extensions go to the host's `$PSTDIO_HOME/extensions/<name>`; repo extensions go to its `<project>/.pstdio/extensions/<name>`. Both need a linked project. Dependencies and ignored files are excluded; `.git` is preserved. The host installs dependencies, validates in staging, enables the result, and provisions workspace skills.
-- **Choose folder** and `pst extensions add <path> --link` install a folder on the API host's own disk instead of uploading it. A folder without `package.json` is refused. A linked install records the folder and its content hash in the source ref (`link:{"path","hash"}`); when the hash changes, the extension offers Upgrade, which reinstalls from the folder, keeps the previous copy as a backup, and does not merge. Dependencies stay in the host's copy, so the shared folder never receives `node_modules`. A folder that is not available on the device, such as one not yet synced, offers no update.
+- Dropping a folder and `pst extensions add <path>` install source on the API host. The CLI can use files already in the host project folder directly. Both follow the manifest scope: user extensions go to the host's `$PSTDIO_HOME/extensions/<name>`; repo extensions go to its `<project>/.pstdio/extensions/<name>`. Both need a linked project. Dependencies and ignored files are excluded; `.git` is preserved. The host installs dependencies, validates in staging, enables the result, and provisions workspace skills.
+- **Link folder** and `pst extensions add <path> --link` install a folder on the API host's own disk instead of uploading it. A folder without `package.json` is refused. A linked install records the folder and its content hash in the source ref (`link:{"path","hash"}`); when the hash changes, the extension offers Upgrade, which reinstalls from the folder, keeps the previous copy as a backup, and does not merge. Dependencies stay in the host's copy, so the shared folder never receives `node_modules`. A folder that is not available on the device, such as one not yet synced, offers no update.
 - An existing install is refused unless `--force` is set. The dashboard asks before replacing it. Replacement affects every project using that installed source. A failed validation leaves the installed files intact.
-- The shared request is `POST /v1/projects/{projectId}/extensions/install`. JSON uses `{ source: { kind: "catalog", name, ref? }, installName?, force?, skipInstall? }`. Multipart uses `kind=upload`, `folderName`, one `files` part per relative file path, and optional `installName`, `force`, `skipInstall`, and `development` fields. Boolean form fields use `"true"` or `"false"`. A successful response is HTTP 201 with `{ source, extension }`.
+- The shared request is `POST /v1/projects/{projectId}/extensions/install`. JSON uses `{ source: { kind: "catalog", name: "publisher.name" }, installName?, force?, skipInstall? }`. Multipart uses `kind=upload`, `folderName`, one `files` part per relative file path, and optional `installName`, `force`, `skipInstall`, and `development` fields. Boolean form fields use `"true"` or `"false"`. A successful response is HTTP 201 with `{ source, extension }`.
 - `client.extensions.install(projectId, request)` and `client.extensions.install(projectId, { upload: formData })` use that route. A host-owned project source can use `{ source: { kind: "project-folder", path: "relative/folder" } }`. Paths must stay inside the host's local default workspace, including through symlinks. Any absolute folder on the host uses `{ source: { kind: "host-folder", path, link? } }`; `link: true` makes it a linked install. Linked instances report the folder as `linkedFolder`.
 - Webview bundles are reused across restarts while their inputs are unchanged. Startup checks them
   in the background and does not wait. Editing an installed folder still rebuilds that extension's
@@ -251,19 +236,63 @@ Explicit Git refs and other repository sources use the system Git executable. Wh
   written. The host checks `package.json` before it installs anything. It imports the entry to
   validate it only after the install.
 
-Packaged hosts verify the commit of a release-managed Git extension before installing it. A stable build pins its release commit. A nightly pins the main commit selected for extension sources. Explicit custom Git installs and source-development workspaces retain their selected sources.
+### GitHub packages
 
-The packaged catalog is the default. Operators can select a signed remote catalog with `PSTDIO_SIGNED_EXTENSION_CATALOG` and an absolute `PSTDIO_EXTENSION_CATALOG_TRUST_FILE` path. The deprecated `PSTDIO_EXTENSION_CATALOG` still accepts a trusted local file or a legacy HTTPS catalog during migration. Configure one selector at a time.
+Use an ordinary [extension manifest](#package-manifest) at the repository root or
+in a self-contained folder. Include the entry point, assets and any build output.
+Publish dependencies that would otherwise require a parent workspace. No additional
+index, release files or PSX account are needed.
 
-### Publishing a signed catalog
+The installation host needs Git and access to the repository. For private projects,
+check that host’s Git access or install a local clone. Never paste credentials in the
+URL. Select a relative folder with forward slashes. Use `.` for the root. Paths
+cannot traverse links or include `..`, backslashes or `#`.
 
-1. Run `bun scripts/release/sign-extension-catalog.ts keygen private.pem public.pem` on the publishing machine. Keep the private key there.
-2. Provision the trust file independently on clients. Its shape is `{"version":1,"catalogs":[{"url":"https://catalog.example/extensions.json","catalogId":"example","keys":[{"id":"release","publicKeyPem":"<SPKI public PEM>"}]}]}`.
-3. Prepare the payload with `version` 2, the matching `catalogId`, an increasing integer `sequence`, UTC `issuedAt` and `expiresAt`, and the usual `extensions` array. Use a full lowercase Git SHA for each entry.
-4. Run `bun scripts/release/sign-extension-catalog.ts sign release private.pem payload.json envelope.json`. Verify with `bun scripts/release/sign-extension-catalog.ts verify /absolute/trust.json https://catalog.example/extensions.json envelope.json`, then publish the envelope to that exact HTTPS URL.
-5. For rotation, distribute both public keys first, switch the publisher, then remove the retired key. Each load checks current trust, including when reading cached data.
+Inspection reads tracked metadata without running package code. It skips dependency
+folders, caches, links and submodules. Limits include 50,000 entries, 256 manifests,
+4 MiB of manifest data and 64 MiB of selected files. If discovery exceeds a limit,
+specify the exact folder. The selected package must contain regular files only.
+The installer uses the approved commit even if the branch moves. If that commit
+is unavailable, inspect again. Installed GitHub copies expose `gitSource` with
+`url`, `commit` and `path`.
 
-A connection failure or server error can use the last authenticated, unexpired envelope. Redirects, client errors, invalid signatures, expired or revoked keys, and lower sequences fail the load. Reusing a sequence requires identical payload bytes. Increase the sequence to change the expiry.
+### Review an install through the SDK
+
+The following operations require project installation rights. Their HTTP endpoints
+use POST under `/v1/projects/{projectId}/extensions/`.
+
+1. For GitHub, call `client.extensions.inspectGitHub(projectId, { url, path, ref })`
+   (`inspect-github`). Both path and ref are optional. A ref has `kind` (`branch`,
+   `tag`, `commit` or `auto`) and `value`. Select a compatible candidate from
+   `candidates` and keep the returned URL and commit.
+2. Call `client.extensions.inspectInstallTarget(projectId, input)` (`install-target`).
+   Supply `{ id, scope, installName, github: { url, commit, path } }` for GitHub.
+   The default GitHub install name is the ID. For uploads, omit `github` and
+   supply the folder name as `installName` unless overridden. For a folder on
+   the host, use `{ hostFolder, installName? }` with an absolute path.
+3. Review the host, project, scope and `existing` copy, including local edits
+   and other projects affected. For an approved replacement, pass `force: true`
+   and `expectedTarget` from `existing` to `install`. A changed destination
+   requires new approval. For a new installation omit both fields.
+4. For GitHub, pass `source: { kind: "github", url, commit, path, expectedId, trustSource: true }`
+   using the selected candidate’s ID and path. For reviewed folders, include
+   `expectedId` and `expectedScope` alongside the source or as multipart fields.
+   Keep the same install name throughout.
+
+### Migrate a custom catalog
+
+Remove `PSTDIO_EXTENSION_CATALOG`, `PSTDIO_SIGNED_EXTENSION_CATALOG` and
+`PSTDIO_EXTENSION_CATALOG_TRUST_FILE` from the host environment. Remove legacy
+Git values of `PSTDIO_EXTENSION_RELEASE_REF`. For a private PSX registry, set
+`PSTDIO_EXTENSION_RELEASE_REF=psx:https://your-registry.example` before restarting
+the host. Without an override, the host uses public PSX. Legacy selectors block
+catalog operations until corrected. Installed tools remain usable.
+
+Publish packages to PSX or share them directly by folder or GitHub URL.
+Use full IDs for [CLI installs](../cli/0011-extensions.md#install-and-update).
+The deprecated `catalog` source’s `ref` field now returns a migration error.
+A GitHub URL and approved commit replace named branch installs.
+Existing Git copies stay pinned. Review any switch to PSX explicitly.
 
 ## Trust
 
@@ -465,13 +494,6 @@ Packages under `$PSTDIO_HOME/extensions/<install-name>/` are discovered for each
 
 Extensions are toggled on or off per project. The source is shared. If one project needs a customized variant, copy the extension folder, change `package.json#name` so the derived id is distinct, modify it, and enable that copy for the project.
 
-On `main` (planned extension API 0.3.0, after 0.45.0), the host catalog may mark an entry
-`alwaysEnabled: true`. That installed user extension is enabled during discovery
-for every existing and new project. Project disable, uninstall, and replacement
-with another provider of its extension ID are refused. Ordinary catalog defaults
-remain optional. The flag belongs to the host catalog, not `package.json` or
-`defineExtension()`, and does not apply to a repo-local copy with the same name.
-If the catalog cannot be read, no extension counts as required until it loads.
 See [app-wide settings](0004-contribution-api.md#app-wide-settings) for settings
 panel placement and device storage.
 
@@ -644,4 +666,4 @@ Agents and clients use the same API: `GET` and `POST
 `kind: "rollback"` with `extensionId`, package `revision` and `expectedRevision`;
 or `kind: "enabled"` with `extensionId`, `enabled` and `expectedRevision`.
 
-*Updated at: 2026-12-14*
+*Updated at: 2026-12-15*

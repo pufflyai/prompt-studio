@@ -1,5 +1,6 @@
 export interface ExtensionFilters {
   search: string;
+  browse?: boolean;
 }
 
 export const defaultExtensionFilters: ExtensionFilters = { search: "" };

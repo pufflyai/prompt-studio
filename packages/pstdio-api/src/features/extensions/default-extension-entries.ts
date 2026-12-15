@@ -2,14 +2,9 @@ import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { readPackageManifestMetadata } from "pstdio-extensions";
+import { starterExtensionIds, workspaceStarters } from "pstdio-extensions/distribution";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import type { DefaultExtensionEntry, DefaultExtensionsConfig } from "./default-extensions-config";
-import {
-  type ExtensionCatalog,
-  findExtensionCatalogEntry,
-  hostCheckoutPath,
-  selectExtensionCatalogEntry,
-} from "./extension-catalog";
 import {
   createSharedNamedSourceCheckout,
   type InstallExtensionSourceInput,
@@ -40,18 +35,15 @@ export const sourceFor = (entry: DefaultExtensionEntry) => (typeof entry === "st
 export const sourceModeDefaultEntry = async (
   entry: DefaultExtensionEntry,
   force: boolean,
-  catalog?: ExtensionCatalog,
   releaseRef?: string,
 ): Promise<DefaultExtensionEntry> => {
-  if (typeof entry !== "string" || releaseRef?.startsWith("psx:")) return entry;
-
-  const catalogEntry =
-    (catalog && selectExtensionCatalogEntry(catalog, entry)) ?? (await findExtensionCatalogEntry(entry));
-  if (!catalogEntry) throw new Error(`No catalog entry for extension: ${entry}`);
-  if (catalogEntry.origin.ref !== "{hostRelease}") return entry;
-  const localSource = hostCheckoutPath(catalogEntry);
-  if (existsSync(localSource)) return { source: localSource, installName: entry, force, skipInstall: true };
-  return entry;
+  if (typeof entry !== "string" || !starterExtensionIds.includes(entry)) return entry;
+  const installName = entry.split(".")[1]!;
+  if (releaseRef?.startsWith("psx:")) return { source: entry, installName };
+  const root = resolve(import.meta.dirname, "../../../../../");
+  if (!existsSync(join(root, "extensions"))) return { source: entry, installName };
+  const local = workspaceStarters(root).find((candidate) => candidate.id === entry)!;
+  return { source: join(root, local.dir), installName, force, skipInstall: true };
 };
 
 type LoadScope = "user" | "repo";
@@ -144,7 +136,6 @@ export const withResolvedDefaultEntries = async <T>(
     releaseRef?: string;
     signal?: AbortSignal;
     sourceMode?: boolean;
-    catalog?: ExtensionCatalog;
   },
   fn: (
     entries: ResolvedDefaultEntry[],
@@ -154,7 +145,7 @@ export const withResolvedDefaultEntries = async <T>(
   const entries = input.sourceMode
     ? await Promise.all(
         input.config.defaultExtensions.map((entry) =>
-          sourceModeDefaultEntry(entry, input.forceSourceDefaults ?? true, input.catalog, input.releaseRef),
+          sourceModeDefaultEntry(entry, input.forceSourceDefaults ?? true, input.releaseRef),
         ),
       )
     : input.config.defaultExtensions;

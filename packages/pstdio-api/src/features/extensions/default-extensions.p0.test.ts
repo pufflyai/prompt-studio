@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { installDefaultExtensions, resolveDefaultExtensionsConfig } from "./default-extensions";
@@ -22,40 +22,14 @@ describe("resolveDefaultExtensionsConfig", () => {
     ]);
   });
 
-  test("derives defaults from an operator catalog", async () => {
-    const root = mkdtempSync(join(tmpdir(), "pstdio-default-catalog-"));
-    const catalogPath = join(root, "catalog.json");
-    writeFileSync(
-      catalogPath,
-      JSON.stringify({
-        version: 1,
-        extensions: [
-          {
-            installName: "recipes",
-            displayName: "Recipes",
-            description: "Recipe tools.",
-            origin: {
-              kind: "git",
-              url: "https://example.com/extensions.git",
-              path: "extensions/recipes",
-              ref: "v1.0.0",
-            },
-            default: true,
-          },
-        ],
-      }),
-    );
-
-    try {
-      expect(
-        await resolveDefaultExtensionsConfig({
-          PSTDIO_EXTENSION_CATALOG: catalogPath,
-          PSTDIO_HOME: join(root, "home"),
-        }),
-      ).toEqual({ defaultExtensions: ["recipes"] });
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+  test("keeps all four starters when migrating from a private catalog", async () => {
+    const config = await resolveDefaultExtensionsConfig({ PSTDIO_EXTENSION_CATALOG: "/old-private-catalog" });
+    expect(config.defaultExtensions).toEqual([
+      "pstdio.home",
+      "pstdio.session-browser",
+      "pstdio.onboarding",
+      "pstdio.skills",
+    ]);
   });
 });
 
@@ -269,74 +243,6 @@ describe("installDefaultExtensions sources", () => {
     ).toBe(true);
     expect(calls.every((call) => call.skipInstall === true)).toBe(true);
     expect(calls.every((call) => call.force === true)).toBe(true);
-  });
-
-  test("fetches named defaults from Git at the host release when local sources are unavailable", async () => {
-    const extensionName = "marketplace-planner";
-    const source = join(tmpdir(), "pstdio-default-extensions", extensionName);
-    writeExtension(source, extensionName);
-
-    const calls: Array<Record<string, unknown>> = [];
-    const installExtensionSource = mock(async (input: Record<string, unknown>) => {
-      calls.push(input);
-      return { ...installed, installName: extensionName };
-    });
-    const prepareNamedSource = mock(async () => ({
-      path: source,
-      ref: "https://github.com/pufflyai/prompt-studio@commit#extensions/marketplace-planner",
-    }));
-    const cleanup = mock();
-    const prepareSharedCheckout = mock(async () => ({ prepareNamedSource, cleanup }));
-
-    await installDefaultExtensions({
-      config: { defaultExtensions: [extensionName] },
-      installExtensionSource,
-      prepareSharedCheckout,
-      releaseRef: "pstdio@0.27.0",
-    });
-
-    expect(prepareSharedCheckout).toHaveBeenCalledWith(
-      [extensionName],
-      expect.objectContaining({ hostReleaseRef: "pstdio@0.27.0" }),
-    );
-    expect(installExtensionSource).toHaveBeenCalledTimes(1);
-    expect(calls[0]).toMatchObject({
-      existsOk: true,
-      prepareNamedSource: expect.any(Function),
-      hostReleaseRef: "pstdio@0.27.0",
-      source: extensionName,
-    });
-    expect(cleanup).toHaveBeenCalledTimes(1);
-  });
-
-  test("allows an explicit default ref for isolated upgrade testing", async () => {
-    const extensionName = "marketplace-harness";
-    const source = join(tmpdir(), "pstdio-default-extensions", extensionName);
-    writeExtension(source, extensionName);
-    const calls: Array<Record<string, unknown>> = [];
-    const installExtensionSource = mock(async (input: Record<string, unknown>) => {
-      calls.push(input);
-      return { ...installed, installName: extensionName };
-    });
-    const prepareNamedSource = mock(async () => ({ path: source, ref: "old-commit" }));
-    const prepareSharedCheckout = mock(async () => ({ prepareNamedSource, cleanup: mock() }));
-
-    await installDefaultExtensions({
-      config: { defaultExtensions: [{ source: extensionName, ref: "pstdio@0.26.2" }] },
-      installExtensionSource,
-      prepareSharedCheckout,
-      releaseRef: "pstdio@0.27.0",
-    });
-
-    expect(prepareSharedCheckout).toHaveBeenCalledWith(
-      [extensionName],
-      expect.objectContaining({ hostReleaseRef: "pstdio@0.27.0", ref: "pstdio@0.26.2" }),
-    );
-    expect(calls[0]).toMatchObject({
-      existsOk: true,
-      ref: "pstdio@0.26.2",
-      source: extensionName,
-    });
   });
 
   test("passes existsOk=true and reuses one shared checkout for all named entries", async () => {

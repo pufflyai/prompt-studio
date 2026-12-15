@@ -20,7 +20,6 @@ export { ExtensionNameConflictError, ProjectNotFoundError } from "./extension-se
 import { existsSync } from "node:fs";
 import { dirname, relative } from "node:path";
 import { pstdioExtensionsRoot, withRequestedPreparation } from "pstdio-extensions";
-import { isAlwaysEnabledExtensionSource } from "../features/extensions/always-on-extensions";
 import { settlePreparedInstall } from "../features/extensions/extension-install-transaction";
 import type { LoadedExtensionSnapshot } from "../features/extensions/extension-runtime";
 import { activatePublishedExtensions } from "./activate-published-extension";
@@ -55,13 +54,12 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
     deps.eventBus?.emit("extension_instances", "set", instance);
   };
 
-  const { adoptDefaultSourceForProject, assertOptional, claimExtensionId, setProjectExtensionEnabled } =
-    createExtensionEnablement({
-      ...deps,
-      assertProjectChoice,
-      emitExtensionInstance,
-      onDefaultAdopted: (sourcePath) => withRequestedPreparation(() => notifyInstalledSourcesChanged(sourcePath)),
-    });
+  const { adoptDefaultSourceForProject, claimExtensionId, setProjectExtensionEnabled } = createExtensionEnablement({
+    ...deps,
+    assertProjectChoice,
+    emitExtensionInstance,
+    onDefaultAdopted: (sourcePath) => withRequestedPreparation(() => notifyInstalledSourcesChanged(sourcePath)),
+  });
 
   const notifyInstalledSourcesChanged = async (sourcePath?: string, validatedSource?: LoadedExtensionSnapshot) => {
     await deps.onInstalledSourcesChanged?.(sourcePath, validatedSource);
@@ -160,12 +158,7 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
     const existing = await findProjectInstanceForSource({ projectId }, installedSource);
     const candidate = existing ?? (await createProjectInstance({ projectId }, installedSource));
     if (!existing) emitExtensionInstance(candidate);
-    if (candidate.enabled || !(await isAlwaysEnabledExtensionSource(installedSource)))
-      return { installedSource, instance: candidate };
-    await deps.validateResourcePrefixes?.(projectId, installedSource);
-    const instance = await claimExtensionId(candidate, installedSource);
-    if (!instance) throw new Error(`Failed to attach extension: ${installedSource.extension_id}`);
-    return { installedSource, instance };
+    return { installedSource, instance: candidate };
   };
 
   const syncInstalledSourceForProject = (input: SyncInstalledSourceInput) =>
@@ -209,6 +202,7 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
 
   return serializeExtensionChoices(
     {
+      assertProjectChoice,
       assertInstalledSourceChoice,
       adoptDefaultSourceForProject,
       hasDefaultSourceChoice: deps.extensionInstancesService.hasProjectDefaultChoice,
@@ -252,7 +246,6 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
         const record = await getProjectExtensionInstance(input.projectId, input.instanceId);
         if (!record) return null;
         await assertProjectChoice(input.projectId, record.installedSource.extension_id);
-        await assertOptional(record.installedSource);
         return mutateSourceAndRefresh(record.installedSource.source_path, async (notify) => {
           await assertInstalledSourceChoice(record.installedSource.id);
           return uninstallProjectExtensionImpl({ ...deps, notifyInstalledSourcesChanged: notify }, input);

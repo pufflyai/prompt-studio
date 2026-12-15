@@ -1,17 +1,11 @@
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { workspaceExtensions } from "pstdio-extensions/distribution";
 
 const ROOT = path.resolve(import.meta.dir, "../..");
-const CATALOG_PATH = path.join(ROOT, "packages/pstdio-api/files/extension-catalog.json");
 
-// The host installs catalog extensions outside this workspace. Each ships its own lockfile so a
-// runtime-only install resolves from it instead of downloading every development dependency.
-// Repo-local extensions under .pstdio keep their lockfiles out of Git (see .pstdio/.gitignore).
-export const catalogExtensionDirs = () => {
-  const catalog = JSON.parse(readFileSync(CATALOG_PATH, "utf8")) as { extensions: { origin: { path: string } }[] };
-  return catalog.extensions.map((entry) => entry.origin.path).filter((dir) => dir.startsWith("extensions/"));
-};
+export const extensionDirs = () => workspaceExtensions(ROOT).map((entry) => entry.dir);
 
 export const syncExtensionLockfile = (dir: string, root = ROOT) => {
   const temp = mkdtempSync(path.join(tmpdir(), "pstdio-extension-lockfile-"));
@@ -57,7 +51,7 @@ export const syncExtensionLockfile = (dir: string, root = ROOT) => {
 };
 
 if (import.meta.main) {
-  for (const dir of catalogExtensionDirs()) {
+  for (const dir of extensionDirs()) {
     syncExtensionLockfile(dir);
     console.log(`Synced ${dir}/bun.lock`);
   }

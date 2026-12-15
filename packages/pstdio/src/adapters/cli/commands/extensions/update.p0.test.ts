@@ -52,6 +52,19 @@ const makeDeps = (extensions: ProjectExtensionInstance[]) => {
 };
 
 describe("extensions update", () => {
+  test("reports unavailable PSX discovery instead of declaring copies up to date", async () => {
+    const { deps, logs } = makeDeps([]);
+    const run = createHandler({
+      ...deps,
+      listProjectExtensions: async () => ({
+        extensions: [],
+        marketplace: [],
+        marketplaceError: "Check registry settings",
+      }),
+    });
+    await expect(run(argv())).rejects.toThrow("Check registry settings");
+    expect(logs).toEqual([]);
+  });
   test("asks the host to upgrade a named extension instance", async () => {
     const planner = extension("pstdio-planner");
     const { deps, logs, upgradeProjectExtension } = makeDeps([planner]);

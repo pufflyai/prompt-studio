@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import type { RouteDeps } from "../features/deps";
-import { adoptWorkspacesTool, combinedWorkspacesSource } from "../features/extensions/adopt-workspaces-tool";
+import { adoptWorkspacesTool } from "../features/extensions/adopt-workspaces-tool";
 import { needsBuiltInGitRecovery } from "../features/extensions/built-in-git-workspaces";
 import {
   type DefaultExtensionEntry,
@@ -19,7 +19,6 @@ import { apiLogger } from "../lib/logger";
 import { traceSetupPhase } from "../lib/setup-phase";
 import { ProjectNotFoundError } from "../services/extension-service";
 import { adoptExtractedDefaultTools } from "./extracted-default-tools";
-import { canRefreshWorkspacesTool, refreshingWorkspacesEntry } from "./workspaces-tool-upgrade";
 
 interface StartupTaskOptions {
   onBackgroundTask?: (task: Promise<void>) => void;
@@ -90,15 +89,8 @@ const installName = (entry: DefaultExtensionEntry) =>
 
 const findRecoveryEntry = (name: "pstdio-terminal" | "workspaces", defaultExtensions: DefaultExtensionEntry[]) => {
   const configured = defaultExtensions.filter((entry) => installName(entry) === name).at(-1);
-  // Recover against the bundled catalog or the operator's explicitly configured defaults.
-  if (
-    configured ||
-    process.env.PSTDIO_DEFAULT_EXTENSIONS ||
-    process.env.PSTDIO_SIGNED_EXTENSION_CATALOG?.trim() ||
-    process.env.PSTDIO_EXTENSION_CATALOG?.trim()
-  )
-    return configured;
-  return name;
+  if (configured || process.env.PSTDIO_DEFAULT_EXTENSIONS) return configured;
+  return { source: `pstdio.${name}`, installName: name };
 };
 
 const findWorkspaceRecoveryEntry = async (
@@ -108,7 +100,7 @@ const findWorkspaceRecoveryEntry = async (
   signal?: AbortSignal,
 ) => {
   const workspaceSource = await deps.extensionService.getInstalledSource("pstdio.workspaces");
-  if (workspaceSource && (await combinedWorkspacesSource(workspaceSource.source_path).catch(() => false))) return;
+  if (workspaceSource) return;
   const needsWorkspaceUpgrade = (
     await Promise.all(
       projectIds.map((projectId) =>
@@ -126,9 +118,7 @@ const findWorkspaceRecoveryEntry = async (
   ).some(Boolean);
 
   if (!needsWorkspaceUpgrade) return;
-  const workspace = findRecoveryEntry("workspaces", defaultExtensions);
-  if (workspace)
-    return (await canRefreshWorkspacesTool(workspaceSource)) ? refreshingWorkspacesEntry(workspace) : workspace;
+  return findRecoveryEntry("workspaces", defaultExtensions);
 };
 
 const ensureDefaultExtensionsInstalled = async (deps: RouteDeps, signal?: AbortSignal) => {

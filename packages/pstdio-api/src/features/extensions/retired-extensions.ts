@@ -1,5 +1,4 @@
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { packagedExtensionCatalog } from "./extension-catalog";
 
 // Installed and published packs can predate a change in membership.
 // Removing a tool from one pack doesn't retire it from the catalog.
@@ -16,9 +15,6 @@ export const currentPackMembers = (packId: string, members: readonly string[]) =
   return members.filter((member) => !removed?.has(canonicalExtensionId(member)));
 };
 
-export const currentPackDetails = (id: string, members: readonly string[]) => {
-  const extensionPack = currentPackMembers(id, members);
-  if (extensionPack.length === members.length) return { extensionPack };
-  const entry = packagedExtensionCatalog.extensions.find((entry) => entry.extensionId === id);
-  return { extensionPack, ...(entry && { description: entry.description }) };
-};
+export const currentPackDetails = (id: string, members: readonly string[]) => ({
+  extensionPack: currentPackMembers(id, members),
+});

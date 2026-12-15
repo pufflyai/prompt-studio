@@ -33,12 +33,7 @@ export {
   resolvePstdioHome,
   toExtensionEnableInput,
 } from "./extension-install-preparation";
-export {
-  createSharedNamedSourceCheckout,
-  namedSourceRef,
-  prepareGitExtensionSource,
-  prepareReleaseExtensionSource,
-} from "./extension-source-checkout";
+export { createSharedNamedSourceCheckout } from "./extension-source-checkout";
 export type {
   ExtensionEnableInput,
   InstallExtensionSourceInput,

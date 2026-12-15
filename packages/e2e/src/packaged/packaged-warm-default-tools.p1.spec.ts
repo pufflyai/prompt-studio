@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { createServer } from "node:http";
 import { cpus, tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
+import { workspaceStarters } from "pstdio-extensions/distribution";
 import { e2eExtensions } from "../default-extensions";
 import { folderProjectInput } from "../helpers/folder-project";
 import { homePage } from "../helpers/home-loading";
@@ -11,18 +12,11 @@ import { type Browser, chromium, expect, test } from "../scripts/playwright-test
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
 import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 
-// Read the production catalog as fixture data without importing another package's internals.
-const catalog = JSON.parse(
-  readFileSync(new URL("../../../pstdio-api/files/extension-catalog.json", import.meta.url), "utf8"),
-) as { extensions: { installName: string; default?: boolean; alwaysEnabled?: boolean; origin: { path: string } }[] };
-
 test.afterEach(stopPendingTestProcesses);
 test("warm default tools stay interactive while offline edits are inspected", async () => {
   const root = mkdtempSync(join(tmpdir(), "packaged-warm-defaults-"));
-  const defaults = catalog.extensions.filter(
-    (entry) => entry.default || ("alwaysEnabled" in entry && entry.alwaysEnabled),
-  );
-  const env = { PSTDIO_DEFAULT_EXTENSIONS: e2eExtensions(...defaults.map((entry) => entry.origin.path)) };
+  const defaults = workspaceStarters(join(import.meta.dirname, "../../../.."));
+  const env = { PSTDIO_DEFAULT_EXTENSIONS: e2eExtensions(...defaults.map((entry) => entry.dir)) };
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const gate = createServer(async (_request, response) => {
@@ -77,7 +71,7 @@ test("warm default tools stay interactive while offline edits are inspected", as
       usableMilliseconds,
       cpu: cpus()[0]?.model,
       memoryBytes: totalmem(),
-      defaults: defaults.map((entry) => entry.installName),
+      defaults: defaults.map((entry) => entry.name),
       background: "edited Home evaluation blocked",
       cache: "populated",
       extensionDownloads: "local sources only",

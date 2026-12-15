@@ -5,29 +5,12 @@ import { join } from "node:path";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { setupProjectExtensions } from "../projects/project-extension-setup";
 import { writeExtension } from "./default-extensions-test-fixtures";
-import { packagedExtensionCatalog } from "./extension-catalog";
 
-test.each([
-  "absent",
-  "renamed",
-])("Coding onboarding completes through host installation with an installed browser and a %s catalog name", async (catalogName) => {
+test("Coding onboarding reuses installed tools and excludes retired pack members", async () => {
   const root = await mkdtemp(join(tmpdir(), "onboarding-uncatalogued-browser-"));
-  const previous = new Map(
-    ["PSTDIO_HOME", "PSTDIO_DEFAULT_EXTENSIONS", "PSTDIO_EXTENSION_CATALOG"].map((name) => [name, process.env[name]]),
-  );
+  const previous = new Map(["PSTDIO_HOME", "PSTDIO_DEFAULT_EXTENSIONS"].map((name) => [name, process.env[name]]));
   process.env.PSTDIO_HOME = join(root, "home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  process.env.PSTDIO_EXTENSION_CATALOG = join(root, "catalog.json");
-  await writeFile(
-    process.env.PSTDIO_EXTENSION_CATALOG,
-    JSON.stringify({
-      version: 1,
-      extensions: packagedExtensionCatalog.extensions.flatMap((entry) => {
-        if (entry.installName !== "pstdio-skill-browser") return [entry];
-        return catalogName === "renamed" ? [{ ...entry, installName: "optional-browser" }] : [];
-      }),
-    }),
-  );
   const names = ["planner", "skills"];
   for (const name of [...names, "pstdio-skill-browser"]) writeExtension(join(root, "home/extensions", name), name);
   const packPath = join(root, "home/extensions/code");
