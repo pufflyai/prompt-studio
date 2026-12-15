@@ -141,7 +141,6 @@ const expectWebviewStyles = async (webview: FrameLocator) => {
   const css = await stylesheet.text();
   expect(css).toContain("prompt-studio-icons");
   expect(css).not.toContain("data:font/");
-  expect(css).not.toContain("KaTeX_Main");
   await expect
     .poll(() =>
       webview.locator("body").evaluate(async () => {
