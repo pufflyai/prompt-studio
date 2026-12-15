@@ -82,6 +82,11 @@ const synced = (device: CloudAcceptanceDevice, projectId: string, completion = c
       intervals: [100],
     })
     .toMatchObject({ state: "synced" });
+// Download completion is independent of tool activation. Wait for the command the scenario uses.
+const waitForAcceptanceTool = (device: CloudAcceptanceDevice, projectId: string) =>
+  cloudCompletion
+    .poll(async () => (await device.client.extensions.listCommands(projectId)).commands.map(({ id }) => id))
+    .toContain(`${acceptanceOwner}.command.commit`);
 const read = <T>(device: CloudAcceptanceDevice, projectId: string) =>
   device.command<T>(projectId, acceptanceOwner, "read-acceptance");
 const noteCopy = (device: CloudAcceptanceDevice, noteId: string) => {
@@ -115,6 +120,7 @@ const setup = async (resources: Resources, extensions?: string[]) => {
         .poll(async () => (await device.client.projects.query()).items.map((row) => row.id))
         .toContain(project.id);
       await device.client.projects.chooseFolder(project.id, { path: device.folder, clone: false });
+      await waitForAcceptanceTool(device, project.id);
       await synced(device, project.id);
     }),
   );
@@ -509,6 +515,7 @@ test("a packaged device catches up after eight trimmed replacements and a reset 
     .poll(async () => (await reset.client.projects.query()).items.map((row) => row.id))
     .toEqual([projectId]);
   await reset.client.projects.chooseFolder(projectId, { path: reset.folder, clone: false });
+  await waitForAcceptanceTool(reset, projectId);
   await synced(reset, projectId, completion);
   await completion
     .poll(() => offlineValue(reset))

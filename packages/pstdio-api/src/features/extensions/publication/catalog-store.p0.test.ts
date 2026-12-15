@@ -80,6 +80,7 @@ test("distinct publication selector histories stop activation and writes without
     ],
   });
   const catalog = createPublicationCatalog({ records: storage.records, verifyComplete: async () => {} });
+  expect((await catalog.transportInventory()).ownerIds).toEqual(["pstdio.notes"]);
   await expectRejection(catalog.read("pstdio.notes")).toThrow(/conflict/i);
   await expectRejection(catalog.list()).toThrow(/conflict/i);
   expect(await storage.records.list()).toHaveLength(2);

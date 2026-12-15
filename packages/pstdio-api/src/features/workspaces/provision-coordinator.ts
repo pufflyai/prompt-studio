@@ -52,15 +52,19 @@ const provisionWorkspaceFiles = async <W extends ProvisionWorkspace>(
     providerId: workspace.provider_id,
   } satisfies WorkspaceProvisionPayload;
   await hooks.ensureConfig(workspace.root_path!, projectDir ?? workspace.root_path!, workspace.id, projectId, deps);
-  const outcome = await hooks.fireProvision(deps, projectId, workspaceEvents.provision, payload);
-  return { payload, error: outcome.diagnostics?.[0]?.message ?? null };
+  try {
+    const outcome = await hooks.fireProvision(deps, projectId, workspaceEvents.provision, payload);
+    return { payload, error: outcome.diagnostics?.[0]?.message ?? null };
+  } catch (error) {
+    return { payload, error: error instanceof Error ? error.message : String(error) };
+  }
 };
 
 // Creation still publishes its real lifecycle transitions. The same gate serializes it with any
 // catalog maintenance that arrives while a provider is finishing the workspace.
 export const runWorkspaceProvisioning = async <W extends ProvisionWorkspace>(
   deps: ProvisionCoordinatorDeps,
-  input: ProvisionInput<W>,
+  input: ProvisionInput<W> & { background?: boolean },
   hooks: WorkspaceProvisioningHooks = defaultHooks(),
 ) => {
   const { projectId, workspace } = input;
@@ -69,17 +73,35 @@ export const runWorkspaceProvisioning = async <W extends ProvisionWorkspace>(
     const current = await deps.workspaceService.get(workspace.id);
     if (!current || current.project_id !== projectId) return workspace;
     if (!isReadyLocalWorkspace(current)) return current as W;
-    await deps.workspaceService.setInitializing(workspace.id, true);
+    if (!input.background) await deps.workspaceService.setInitializing(workspace.id, true);
     try {
       const { payload, error } = await provisionWorkspaceFiles(deps, { ...input, workspace: current }, hooks);
-      const result = await deps.workspaceService.setSetupError(workspace.id, error);
-      if (!error) hooks.fireReadyAsync(deps, projectId, workspaceEvents.ready, payload);
+      if (error) return await reportToolFailure(deps, input, current, error);
+      const result = await deps.workspaceService.setSetupError(workspace.id, null);
+      hooks.fireReadyAsync(deps, projectId, workspaceEvents.ready, payload);
       return (result ?? current) as W;
     } catch (error) {
+      // Hook failures were handled above. A failed folder identity check blocks file access even during background setup.
       const message = error instanceof Error ? error.message : String(error);
       return ((await deps.workspaceService.setSetupError(workspace.id, message)) ?? current) as W;
     }
   });
+};
+
+const withProvisionError = (params: Record<string, unknown>, message: string | null) =>
+  message ? { ...params, toolProvisionError: message } : params;
+
+const reportToolFailure = async <W extends ProvisionWorkspace>(
+  deps: ProvisionCoordinatorDeps,
+  input: ProvisionInput<W> & { background?: boolean },
+  current: NonNullable<Awaited<ReturnType<ProvisionCoordinatorDeps["workspaceService"]["get"]>>>,
+  error: string,
+) => {
+  if (!input.background) throw new Error(error);
+  const updated = await deps.workspaceService.updateProviderProjection(current.id, {
+    provider_params_json: withProvisionError(current.provider_params_json, error),
+  });
+  return (updated ?? current) as W;
 };
 
 const maintainWorkspace = (
@@ -104,6 +126,14 @@ const maintainWorkspace = (
         { projectId, workspace, repoPath: workspace.root_path! },
         hooks,
       ));
+      if (workspace.provider_params_json?.backgroundTools === true) {
+        const { toolProvisionError, ...params } = workspace.provider_params_json;
+        if ((toolProvisionError ?? null) !== message)
+          await deps.workspaceService.updateProviderProjection(id, {
+            provider_params_json: withProvisionError(params, message),
+          });
+        message = null;
+      }
     } catch (error) {
       message = error instanceof Error ? error.message : String(error);
     }

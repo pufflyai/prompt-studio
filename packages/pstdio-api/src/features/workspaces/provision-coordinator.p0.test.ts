@@ -12,6 +12,7 @@ import {
 import { makeWorkspace } from "./workspace-provider.test-fixture";
 
 type Row = {
+  provider_params_json?: Record<string, unknown>;
   id: string;
   initializing: boolean;
   setup_error: string | null;
@@ -36,6 +37,7 @@ const makeDeps = (row: Row) => {
         provider_state: "ready",
       }),
       list: async () => [row],
+      updateProviderProjection: async (_id: string, update: Partial<Row>) => Object.assign(row, update),
       setInitializing: async (_id: string, value: boolean) => {
         calls.push(`initializing:${value}`);
         row.initializing = value;
@@ -193,6 +195,43 @@ describe("runWorkspaceProvisioning", () => {
 });
 
 describe("provisionProjectWorkspaces", () => {
+  test("late tool failures keep a recovered folder usable but invalid folder config still blocks it", async () => {
+    const row: Row = {
+      id: "home",
+      initializing: false,
+      setup_error: null,
+      root_path: "/repo",
+      provider_id: "pstdio.root",
+      provider_state: "ready",
+      execution_kind: "local",
+      provider_params_json: { backgroundTools: true },
+    };
+    const { deps } = makeDeps(row);
+    const hooks = makeHooks(
+      [{ code: "sync_failed", severity: "error", message: "tool failed", extensionId: "example.tool" }],
+      [],
+    );
+    await runWorkspaceProvisioning(
+      deps,
+      { projectId: "p1", workspace: row, repoPath: "/repo", background: true },
+      hooks,
+    );
+    expect(row.provider_params_json?.toolProvisionError).toBe("tool failed");
+    await provisionProjectWorkspaces(deps, "p1", makeHooks(undefined, []));
+    expect(row.provider_params_json?.toolProvisionError).toBeUndefined();
+    await provisionProjectWorkspaces(deps, "p1", hooks);
+    expect(row.setup_error).toBeNull();
+    expect(row.provider_params_json?.toolProvisionError).toBe("tool failed");
+    await provisionProjectWorkspaces(deps, "p1", makeHooks(undefined, []));
+    expect(row.provider_params_json?.toolProvisionError).toBeUndefined();
+    await provisionProjectWorkspaces(deps, "p1", {
+      ...hooks,
+      ensureConfig: async () => {
+        throw new Error("invalid config");
+      },
+    });
+    expect(row.setup_error).toBe("invalid config");
+  });
   test("does not provision remote workspaces into the project repository", async () => {
     const row: Row = {
       id: "ws-remote",

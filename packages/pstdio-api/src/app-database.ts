@@ -29,6 +29,7 @@ import {
   createWorkspacesDBService,
   type DbClient,
 } from "pstdio-db";
+import { legacyCloudOwners } from "./features/extensions/extension-catalog";
 import type { EventBus } from "./features/sync/event-bus";
 import { publishBoardOwnerRename } from "./features/views/board-owner-renames";
 import type { createProjectWork } from "./services/project-work";
@@ -72,6 +73,7 @@ export const createAppDatabaseServices = (
   extensionAutomationPreferencesDBService: createExtensionAutomationPreferencesDBService(db),
   extensionStorageDBService: createExtensionStorageDBService(db, storageObserver, {
     freeBytes: freeBytes(databasePath),
+    legacyRecoveryOwners: legacyCloudOwners,
     withProjectWork: work?.run,
   }),
   resourceLinksDBService: createResourceLinksDBService(db),

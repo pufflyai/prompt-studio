@@ -103,6 +103,8 @@ export interface RecordStreamInput {
   relay: DocumentRelay;
   /** A team publication reader may download but cannot found, push or checkpoint this stream. */
   canWrite?: () => Promise<boolean>;
+  /** A download-only owner can retain local edits made while its tool was active. */
+  trackReadOnlyChanges?: boolean;
   store: RecordStreamStore;
   assets?: AssetStore;
   quarantine(failure: SyncFailure): Promise<void>;
