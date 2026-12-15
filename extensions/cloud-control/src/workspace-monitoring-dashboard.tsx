@@ -95,7 +95,7 @@ export function WorkspaceMonitoringOverview({
   };
 
   return (
-    <ScrollArea flex="1" minH="0">
+    <ScrollArea flex="1" w="full" minW="0" minH="0" contentProps={{ width: "full" }}>
       <Stack pb="md" gap="0">
         {notice && (
           <Box px="md" pt="md">
@@ -104,8 +104,12 @@ export function WorkspaceMonitoringOverview({
         )}
         <DashboardRenderer value={definition} sources={sources} renderToolbar={() => null} />
         <Stack px="md" gap="lg">
-          {/* Two `xs` widths, including the gap, match the dashboard's two-column minimum. */}
-          <SimpleGrid minChildWidth="min(100%, calc({sizes.xs} - {spacing.md} / 2))" gap="md" alignItems="start">
+          {/* Keep the two pairs together even on wide displays. */}
+          <SimpleGrid
+            minChildWidth="min(100%, max({sizes.2xs}, calc(50% - {spacing.md} / 2)))"
+            gap="md"
+            alignItems="start"
+          >
             <Stack as="section" minW="0" gap="sm">
               <Text as="h2" textStyle="heading/S">
                 {t("cloud-workspaces.history-running-title", "Running workspaces")}
@@ -136,9 +140,9 @@ export function WorkspaceMonitoringOverview({
               )}
             </Stack>
             <RunningNodesChart key={range} nodes={nodes} locale={locale} t={t} />
+            {summary && <WorkspaceTemplateChart summary={summary} locale={locale} t={t} />}
+            <WorkspaceComputeCost cost={cost} locale={locale} t={t} />
           </SimpleGrid>
-          {summary && <WorkspaceTemplateChart summary={summary} locale={locale} t={t} />}
-          <WorkspaceComputeCost cost={cost} locale={locale} t={t} />
           <RelayMonitoringOverview snapshot={relay} charts={relayCharts} t={t} />
         </Stack>
       </Stack>

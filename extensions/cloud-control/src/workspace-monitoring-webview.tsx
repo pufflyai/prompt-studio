@@ -36,7 +36,7 @@ export default defineExtensionView({
         void page.updateParams(params).catch(showError);
       };
       return (
-        <Box h="100dvh" display="flex" flexDirection="column" minW="0" bg="bg" color="fg">
+        <Box w="full" h="100dvh" display="flex" flexDirection="column" minW="0" bg="bg" color="fg">
           {error && <MonitoringError message={error} t={t} dismiss={() => setError(undefined)} />}
           <Box flex="1" minH="0">
             {machine ? (

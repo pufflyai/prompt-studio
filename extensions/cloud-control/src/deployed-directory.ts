@@ -3,10 +3,54 @@ import { z } from "zod";
 import { localOnly } from "./relay/connection";
 
 const pageParams = { cursor: params.text({ label: l10n("cloud-workspaces.monitoring-cursor", "Next page cursor") }) };
-const catalogPage = z.object({
-  items: z.array(z.object({ id: z.string(), displayName: z.string(), description: z.string() })).max(100),
-  nextCursor: z.string().nullable(),
+const stableVersion = /^\d+\.\d+\.\d+$/;
+const catalogItem = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/),
+  displayName: z.string(),
+  description: z.string(),
+  icon: z.string().nullish(),
+  version: z.string().regex(stableVersion).optional(),
 });
+const catalogPage = z.object({ items: z.array(catalogItem).max(100), nextCursor: z.string().nullable() });
+const releases = z.object({ versions: z.array(z.object({ version: z.string(), withdrawn: z.boolean() })) });
+
+// Deployed registries predating the version field expose it on the release list.
+async function legacyVersion(base: URL, signal: AbortSignal) {
+  try {
+    const response = await fetch(new URL("versions", base), { signal, redirect: "error" });
+    if (!response.ok) return;
+    return releases
+      .parse(await response.json())
+      .versions.filter((row) => !row.withdrawn && stableVersion.test(row.version))
+      .map((row) => row.version)
+      .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))[0];
+  } catch {
+    return;
+  }
+}
+
+async function catalogRows(items: z.infer<typeof catalogItem>[], url: URL, signal: AbortSignal) {
+  const rows = items.map(({ id, icon, version, ...fields }) => {
+    const base = new URL(`${id.replace(".", "/")}/`, url);
+    const packaged = icon?.match(/^\.\/api\/([a-z0-9-]+)\/([a-z0-9-]+)\/(\d+\.\d+\.\d+)\/icon$/);
+    const asset =
+      packaged && `${packaged[1]}.${packaged[2]}` === id && (!version || version === packaged[3])
+        ? packaged[3]
+        : undefined;
+    const named = icon && /^[a-zA-Z0-9-]+$/.test(icon) ? icon : null;
+    return { ...fields, id, version: version ?? asset, icon: asset ? new URL(`${asset}/icon`, base).href : named };
+  });
+  const pending = rows.filter((row) => !row.version);
+  await Promise.all(
+    Array.from({ length: Math.min(4, pending.length) }, async () => {
+      while (pending.length && !signal.aborted) {
+        const row = pending.shift()!;
+        row.version = await legacyVersion(new URL(`${row.id.replace(".", "/")}/`, url), signal);
+      }
+    }),
+  );
+  return rows;
+}
 
 export const listExtensions = defineCommand({
   id: "deployed.psx-list",
@@ -26,8 +70,10 @@ export const listExtensions = defineCommand({
     if (!response.ok) throw new Error("PSX is unavailable on the selected deployment.");
     const page = catalogPage.parse(await response.json());
     if (page.nextCursor && page.nextCursor === cursor) throw new Error("Invalid PSX page cursor.");
+    const items = await catalogRows(page.items, url, signal);
+    ctx.signal.throwIfAborted();
     if ((await selectedManager()) !== managerOrigin) throw new Error("The Cloud deployment changed. Refresh PSX.");
-    return page;
+    return { items, nextCursor: page.nextCursor };
   },
 });
 

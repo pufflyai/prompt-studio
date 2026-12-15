@@ -63,7 +63,7 @@ export function Overview({ healthUnavailable = false }: { healthUnavailable?: bo
   const snapshot = relay(queriedAt);
   return (
     <ChakraProvider value={psTheme}>
-      <Box h="3xl" minH="0" display="flex" flexDirection="column">
+      <Box w="full" h="3xl" minH="0" display="flex" flexDirection="column">
         <WorkspaceMonitoringOverview
           summary={{
             name: "Cloud deployment",

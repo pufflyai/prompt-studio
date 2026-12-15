@@ -26,7 +26,7 @@ Open **Cloud Control** to see every connected workspace: the deployed controller
 
 Both tables load more rows as you scroll. Search and filters apply to the rows loaded so far.
 
-**PSX extensions** lists the stable catalog at the selected deployment’s `/psx` endpoint. Search by extension name, publisher, ID, or description.
+**PSX extensions** lists the stable catalog at the selected deployment’s `/psx` endpoint. Each row shows the extension icon and latest stable version. Search by extension name, version, publisher, ID, or description.
 
 **Users** lists personal accounts, including disabled accounts, in pages of 50. The creation date comes from the sign-in profile. Last seen is the latest activity from a registered device. Missing profile or activity fields appear as a dash.
 

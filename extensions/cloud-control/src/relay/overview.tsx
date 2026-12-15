@@ -90,7 +90,7 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
         </Text>
       )}
       {charts?.connection === "connected" && (
-        <SimpleGrid minChildWidth="min(100%, calc({sizes.xs} - {spacing.md} / 2))" gap="md" alignItems="start">
+        <SimpleGrid minChildWidth="min(100%, {sizes.2xs})" gap="md" alignItems="start">
           {charts.panels
             .filter((panel) => panel.id !== "resources" || panel.points.some((p) => p.value !== null))
             .map((panel) => {

@@ -77,6 +77,7 @@ export const catalogRequest = async (database: PsxDatabase, url: URL) => {
     return [
       {
         id,
+        version: row.version,
         displayName: (row.displayName?.trim() || id).slice(0, 200),
         description: row.description ?? "",
         icon: row.icon?.startsWith("./") ? `./api/${id.replace(".", "/")}/${row.version}/icon` : row.icon,
