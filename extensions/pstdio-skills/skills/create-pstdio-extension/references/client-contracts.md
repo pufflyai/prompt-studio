@@ -68,7 +68,7 @@ and use camelCase request fields. Session/workspace contracts are `ExtensionSess
 `ExtensionWorkspace`; transport details add explicit metadata. Keep opaque extension-owned JSON
 unchanged.
 
-For notifications use `setStatus` or `setStatusByKey` with done or dismissed. Use resources for links,
+Use `ctx.activity.publish` for durable resource feedback. Use resources for links,
 not session/workspace anchor wrappers. Use a named file handle when the published storage API is
 available; do not migrate draft files to a guessed storage shape.
 

@@ -268,6 +268,7 @@ export const proposalRefinedCommand = defineCommand({
 export const approveProposalCommand = defineCommand({
   id: "approve-proposal",
   title: "Approve proposal",
+  menus: [{ slot: ticketMenuSlots.headerOverflow, icon: "check" }],
   params: {
     ticket: selectedTicketParams.ticket,
   },

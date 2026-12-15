@@ -86,16 +86,16 @@ export const stopDeployedWorkspaceWorker = defineCommand({
       }
       return { machineId, state: machine.state };
     } catch (error) {
-      if (!ctx.signal.aborted) {
-        await ctx.notify
-          .action({
-            title: "Could not stop workspace",
-            body: error instanceof Error ? error.message : String(error),
-            kind: "failed",
-            ...(target && { target }),
-            dedupeKey: `deployed-stop-failed:${target?.id ?? machineId}`,
-          })
-          .catch(() => {});
+      if (target && !ctx.signal.aborted) {
+        try {
+          await ctx.activity.publish(target, {
+            kind: "comment",
+            key: crypto.randomUUID(),
+            body: "Could not stop workspace. Check its current state before retrying.",
+          });
+        } catch {
+          ctx.logger.warn("Could not record workspace shutdown failure.", { machineId });
+        }
       }
       throw error;
     }
