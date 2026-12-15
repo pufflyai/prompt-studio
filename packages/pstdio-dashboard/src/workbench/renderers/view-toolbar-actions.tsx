@@ -1,6 +1,6 @@
 import { Button, HStack, IconButton, Separator } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage, ResourceActionMenu } from "@pstdio/ui";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { WorkbenchCommandExecutionContext, WorkbenchCore } from "../model";
 import type { ViewToolbarAction } from "../model/registries/renderers/view-toolbar-action";
 import type { CommandParamFieldRenderer } from "../shell/command-palette/command-params-dialog";
@@ -32,8 +32,18 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
     onRequestParams: setRequest,
     onCommandError: (error) => setError(error instanceof Error ? error.message : String(error)),
   });
-  const invoke = (item: (typeof items)[number]) => {
-    if (props.settings?.disabled || item.disabled) return;
+  // The menu defers selection until the closing animation finishes. Recheck
+  // the current actions in case a refresh locked the form or removed the item.
+  const available = useRef<typeof items>([]);
+  useLayoutEffect(() => {
+    available.current = props.settings?.disabled ? [] : items;
+    return () => {
+      available.current = [];
+    };
+  }, [items, props.settings?.disabled]);
+  const invoke = (id: string) => {
+    const item = available.current.find((action) => action.id === id);
+    if (!item || item.disabled) return;
     setError(undefined);
     item.onAction?.();
   };
@@ -46,7 +56,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
     .map((item) => ({
       key: item.id,
       label: item.label,
-      onClick: () => invoke(item),
+      onClick: () => invoke(item.id),
       isDisabled: props.settings?.disabled || item.disabled,
       icon: item.icon as ReactNode,
     }));
@@ -64,7 +74,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
                 actions?.find((action) => action.id === item.id)?.presentation === "primary" ? "primary" : "outline"
               }
               disabled={props.settings?.disabled || item.disabled}
-              onClick={() => invoke(item)}
+              onClick={() => invoke(item.id)}
             >
               {item.icon as ReactNode}
               {item.label}

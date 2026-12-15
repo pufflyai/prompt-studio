@@ -48,12 +48,13 @@ test("settings show errors inline, clear them on menu retries, and lock open men
       action().onClick();
     });
     expect(tree!.root.findAllByType(AlertMessage)).toHaveLength(0);
+    const queued = action().onClick;
     await act(async () => {
       tree!.update(view(true));
     });
     expect(action().isDisabled).toBe(true);
     await act(async () => {
-      action().onClick();
+      queued();
     });
     expect(calls).toBe(2);
   } finally {
