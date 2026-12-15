@@ -25,7 +25,15 @@ const hostApi = `^${EXTENSION_API_VERSION}`;
 const nextApi = `^${apiMajor}.${apiMinor + 1}.0`;
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  const errors: unknown[] = [];
+  for (const cleanup of cleanups.splice(0).reverse()) {
+    try {
+      await cleanup();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length) throw new AggregateError(errors, "Registry fixture cleanup failed");
 });
 const fixture = async () => {
   const root = await mkdtemp(join(tmpdir(), "registry-upgrade-"));
