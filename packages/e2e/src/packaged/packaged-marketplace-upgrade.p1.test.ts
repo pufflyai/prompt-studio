@@ -304,8 +304,8 @@ browserTest("updates a PSX release and reinstalls it from Marketplace while pres
     const marketplaceRow = page
       .getByTestId("marketplace-extension-entry")
       .filter({ visible: true })
-      .filter({ has: page.getByText("Project Planner", { exact: true }) });
-    await marketplaceRow.waitFor();
+      .filter({ has: page.getByText("PSX · pstdio.planner", { exact: true }) });
+    await expectPage(marketplaceRow).toBeVisible();
     phase("planner uninstalled");
 
     const reinstallResponse = page.waitForResponse(
