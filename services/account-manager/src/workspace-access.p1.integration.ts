@@ -62,3 +62,39 @@ test("issues workspace grants only for the current enrolled device and workspace
     await Promise.all([auth.close(), owner.close()]);
   }
 });
+
+test("only permitted workspace operators can page personal accounts, without device credentials", async () => {
+  const owner = fixture.owner();
+  const config = authenticationConfig(fixture.databaseUrl);
+  const accountId = await provisionAccount(owner, false);
+  const auth = implementation.createManagerAuthentication({
+    ...config,
+    workspaceApiBaseUrl,
+    directoryAccounts: [accountId],
+  });
+  const handler = implementation.createManagerHandler(auth, config.origin);
+  const grant = async (id: string) => {
+    const device = await owner.registerDevice({ accountId: id, ...deviceProfile() });
+    const issued = await request(handler, issuePath(device.deviceId), device.token);
+    return (await issued.json()).access_token;
+  };
+  try {
+    const path = "/v1/workspace-access/users";
+    expect((await request(handler, path, await grant(await provisionAccount(owner, false)))).status).toBe(403);
+    const token = await grant(accountId);
+    const response = await request(handler, path, token);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const { items } = await response.json();
+    expect(items.find((row: { id: string }) => row.id === accountId)).toEqual({
+      id: accountId,
+      state: "active",
+      email: null,
+      provider: "Google",
+      createdAt: null,
+      lastSeenAt: expect.any(String),
+    });
+  } finally {
+    await Promise.all([auth.close(), owner.close()]);
+  }
+});

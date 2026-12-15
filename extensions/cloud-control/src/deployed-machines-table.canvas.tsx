@@ -10,7 +10,7 @@ const completed: DeployedMachineRow = {
   id: "test",
   name: "Completed test run",
   state: "succeeded",
-  status: "Succeeded",
+  status: "Completed",
   reason: "completed",
   template: "test-runner",
   version: "3",

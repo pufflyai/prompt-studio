@@ -5,6 +5,7 @@ import { machineActionReason, projectDeployedMachineResource } from "./deployed-
 import { dismissedDeployedMachineKey } from "./deployed-selection";
 import { machineStateLabel } from "./machine-labels";
 import { type ControllerMachine, isTerminal } from "./machines";
+import { projectTemplateName } from "./project-template-history";
 
 export interface DeployedMachineRow {
   id: string;
@@ -32,8 +33,7 @@ export const listDeployedMachines = defineCommand({
     const rows: DeployedMachineRow[] = [];
     for (const [index, machine] of machines.entries()) {
       if (dismissed[index]) continue;
-      const projectTemplate =
-        machine.template.name === "workspace-job" ? machine.metadata?.project_template : undefined;
+      const projectTemplate = projectTemplateName(machine);
       const resource = projectDeployedMachineResource(ctx, machine, access);
       rows.push({
         id: machine.id,

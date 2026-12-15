@@ -150,3 +150,138 @@ test("monitoring includes historical counts for templates that have stopped runn
     { template: "web-preview", count: 2 },
   ]);
 });
+
+test("monitoring splits shared jobs across pages by their project template, including completed runs", async () => {
+  const job = (project_template: string) => ({
+    ...machine,
+    template: { name: "workspace-job" },
+    metadata: { project_template },
+  });
+  const { ctx } = fixture((path) => {
+    if (path.includes("activity"))
+      return {
+        running: 1,
+        peak: 2,
+        points: [
+          { time: end - hour, count: 2 },
+          { time: end - hour / 2, count: 1 },
+          { time: end, count: 1 },
+        ],
+        byTemplate: [
+          {
+            template: "workspace-job",
+            points: [
+              { time: end - hour, count: 2 },
+              { time: end - hour / 2, count: 1 },
+              { time: end, count: 1 },
+            ],
+          },
+        ],
+      };
+    if (path.includes("cursor=next")) return { items: [job("pst-test")], next_cursor: null };
+    return { items: [{ ...job("pst-previews"), state: "ready", terminal_at: null }], next_cursor: "next" };
+  });
+  const result = await monitoringCommands["deployed.monitoring-summary"].run(ctx, { range: "hour" });
+  expect(result.runningByTemplate).toEqual([{ template: "pst-previews", count: 1 }]);
+  expect(result.templateHistory?.find((row) => row.template === "pst-test")?.points).toEqual([
+    { time: end - hour, count: 1 },
+    { time: end - hour / 2, count: 0 },
+    { time: end, count: 0 },
+  ]);
+});
+
+test("template breakdown preserves aggregate activity without visible machine metadata", async () => {
+  const points = [
+    { time: end - hour, count: 3 },
+    { time: end, count: 3 },
+  ];
+  const { ctx } = fixture((path) =>
+    path.includes("activity")
+      ? { running: 3, peak: 3, points, byTemplate: [{ template: "workspace-job", points }] }
+      : {
+          items: [
+            {
+              ...machine,
+              template: { name: "workspace-job" },
+              terminal_at: null,
+              metadata: { project_template: "pst-test" },
+            },
+          ],
+          next_cursor: null,
+        },
+  );
+  ctx.settings.all = async () => ({ monitoringHourlyUsd: { "workspace-job": 0.5, "pst-test": 1 } });
+  const summary = await monitoringCommands["deployed.monitoring-summary"].run(ctx, { range: "hour" });
+  expect(summary.runningByTemplate).toEqual([
+    { template: "workspace-job", count: 2 },
+    { template: "pst-test", count: 1 },
+  ]);
+  expect(summary.usage).toMatchObject({ runtimeMs: 3 * hour, unpricedRuntimeMs: 0 });
+  expect(summary.usage.costUsd).toBeCloseTo(2);
+});
+
+test("same-named templates keep their controller and job rates when combined for display", async () => {
+  const counts = (count: number) => [
+    { time: end - hour, count },
+    { time: end, count },
+  ];
+  const { ctx } = fixture((path) =>
+    path.includes("/activity")
+      ? {
+          running: 2,
+          peak: 2,
+          points: counts(2),
+          byTemplate: [
+            { template: "workspace-job", points: counts(1) },
+            { template: "web", points: counts(1) },
+          ],
+        }
+      : {
+          items: [
+            {
+              ...machine,
+              template: { name: "workspace-job" },
+              metadata: { project_template: "web" },
+              terminal_at: null,
+            },
+          ],
+          next_cursor: null,
+        },
+  );
+  ctx.settings.all = async () => ({ monitoringDefaultHourlyUsd: "0.5", monitoringHourlyUsd: { "workspace-job": 2 } });
+  const result = await monitoringCommands["deployed.monitoring-summary"].run(ctx, { range: "hour" });
+  expect(result.runningByTemplate).toEqual([{ template: "web", count: 2 }]);
+  expect(result.usage.costUsd).toBeCloseTo(2.5);
+});
+
+test("compacted weekly history keeps project names, time-weighted runtime and exact running counts", async () => {
+  const points = Array.from({ length: 169 }, (_, i) => ({
+    time: end - (168 - i) * hour,
+    count: Math.max(0, (i - 166) / 2),
+  }));
+  const { ctx } = fixture((path) =>
+    path.includes("/activity")
+      ? {
+          running: 1,
+          peak: 1,
+          points,
+          byTemplate: [{ template: "workspace-job", points }],
+        }
+      : {
+          items: [
+            {
+              ...machine,
+              template: { name: "workspace-job" },
+              metadata: { project_template: "pst-test" },
+              ready_at: new Date(end - hour / 2).toISOString(),
+              terminal_at: null,
+            },
+          ],
+          next_cursor: null,
+        },
+  );
+  const result = await monitoringCommands["deployed.monitoring-summary"].run(ctx, { range: "week" });
+  expect(result.runningByTemplate).toEqual([{ template: "pst-test", count: 1 }]);
+  expect(result.templateHistory?.[0]?.points.slice(-2)).toEqual(points.slice(-2));
+  expect(result.usage.runtimeMs).toBe(hour / 2);
+});

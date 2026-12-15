@@ -36,6 +36,8 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
     latency: t("cloud-workspaces.relay-request-latency", "Relay request latency"),
     errors: t("cloud-workspaces.relay-request-failures", "Relay request failures"),
     storage: t("cloud-workspaces.relay-stored-data", "Stored data · configured accounts"),
+    cpu: t("cloud-workspaces.relay-cpu", "Relay CPU"),
+    memory: t("cloud-workspaces.relay-memory", "Relay memory"),
     resources: t("cloud-workspaces.relay-instance-resources", "CPU and memory · busiest instance"),
     cleanup: t("cloud-workspaces.relay-cleanup-backlog", "Expired cleanup backlog"),
     live: t("cloud-workspaces.relay-live-delivery", "Live canary delivery"),
@@ -78,7 +80,7 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
             <Text as="h3" textStyle="label/M/medium">
               {historyTitle}
             </Text>
-            <HealthTimeline intervals={connected.health} domain={domain} />
+            <HealthTimeline intervals={connected.health} domain={domain} t={t} />
           </Stack>
         </>
       )}
@@ -89,21 +91,23 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
       )}
       {charts?.connection === "connected" && (
         <SimpleGrid minChildWidth="min(100%, calc({sizes.xs} - {spacing.md} / 2))" gap="md" alignItems="start">
-          {charts.panels.map((panel) => {
-            const title = titles[panel.id] ?? panel.title;
-            return (
-              <Stack key={panel.id} minW="0" gap="xs">
-                <Text as="h3" textStyle="label/M/medium">
-                  {title}
-                </Text>
-                {panel.points.some(({ value }) => value !== null) ? (
-                  <SeriesChart panel={{ ...panel, title }} domain={[charts.start, charts.end]} />
-                ) : (
-                  <EmptyState title={panel.error ?? noObservation} />
-                )}
-              </Stack>
-            );
-          })}
+          {charts.panels
+            .filter((panel) => panel.id !== "resources" || panel.points.some((p) => p.value !== null))
+            .map((panel) => {
+              const title = titles[panel.id] ?? panel.title;
+              return (
+                <Stack key={panel.id} minW="0" gap="xs">
+                  <Text as="h3" textStyle="label/M/medium">
+                    {title}
+                  </Text>
+                  {panel.points.some(({ value }) => value !== null) ? (
+                    <SeriesChart panel={{ ...panel, title }} domain={[charts.start, charts.end]} />
+                  ) : (
+                    <EmptyState title={panel.error ?? noObservation} />
+                  )}
+                </Stack>
+              );
+            })}
         </SimpleGrid>
       )}
       {connected && charts !== undefined && charts?.connection !== "connected" && (

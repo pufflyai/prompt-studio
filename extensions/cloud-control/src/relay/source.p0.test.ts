@@ -3,7 +3,7 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { monitoringCommands } from "../workspace-monitoring-commands";
 import { checkConnection } from "./connection";
 import { readFailures, readLogPage } from "./failures";
-import { readSnapshot } from "./source";
+import { readGcpComputeCost, readSnapshot } from "./source";
 
 function fixture() {
   const ctx = makeCommandContext({ storage: createMemoryStorage(), projectId: "project", params: {} });
@@ -133,6 +133,8 @@ test("health refresh fetches only health observations while a separate snapshot 
     "latency",
     "errors",
     "storage",
+    "cpu",
+    "memory",
     "resources",
     "cleanup",
     "live",
@@ -149,7 +151,7 @@ test("health refresh fetches only health observations while a separate snapshot 
 
 test("the GCP estimate distinguishes a disabled monitoring gateway from an empty VM inventory", async () => {
   const { ctx, health } = fixture();
-  const read = () => monitoringCommands["deployed.monitoring-compute-cost"].run(ctx, { range: "hour" });
+  const read = () => monitoringCommands["deployed.monitoring-compute-cost"].run(ctx, {});
   expect(await read()).toMatchObject({ monthlyUsd: null, reason: "empty-inventory" });
   ctx.account.workspaceRequest = async () => ({ status: 404 });
   expect(await read()).toMatchObject({ monthlyUsd: null, reason: "monitoring-disabled" });
@@ -158,14 +160,13 @@ test("the GCP estimate distinguishes a disabled monitoring gateway from an empty
   expect(await read()).toMatchObject({ monthlyUsd: null, reason: "inventory-unavailable" });
 });
 
-test("the GCP estimate prices observed instances by shape and region and leaves gaps and Spot VMs unpriced", async () => {
+test("the GCP estimate prices observed instances by shape and region and estimates gaps and excludes Spot VMs", async () => {
   const { ctx, health, address } = fixture();
   let extraInstance: "e2-medium" | "spot" | "invalid" | undefined;
   ctx.account.workspaceRequest = async ({ path }) => {
     const url = address(path);
     if (url.pathname === "/health") return { status: 200, body: health() };
     expect(url.searchParams.get("view")).toBe("gke-instances");
-    const start = Number(url.searchParams.get("start"));
     const end = Number(url.searchParams.get("end"));
     const result: { metric: Record<string, string>; values: [number, string][] }[] = [
       {
@@ -173,10 +174,7 @@ test("the GCP estimate prices observed instances by shape and region and leaves 
           label_topology_kubernetes_io_region: "us-central1",
           label_node_kubernetes_io_instance_type: "e2-standard-2",
         },
-        values: [
-          [start, "1"],
-          [end, "1"],
-        ],
+        values: [[end, "1"]],
       },
       {
         metric: {
@@ -198,15 +196,18 @@ test("the GCP estimate prices observed instances by shape and region and leaves 
     }
     return { status: 200, body: { status: "success", data: { result } } };
   };
-  const read = () => monitoringCommands["deployed.monitoring-compute-cost"].run(ctx, { range: "hour" });
+  const read = () => readGcpComputeCost(ctx, new Date("2026-12-15T00:00:00Z"));
   const cost = await read();
   const frankfurtCustom = 6 * 0.02950888 + 12 * 0.003954321;
-  expect(cost.monthlyUsd).toBeCloseTo((0.06701142 + 2 * frankfurtCustom) * 730);
+  const history = cost.history!;
+  const hours = (history.end - history.start) / 3600;
+  expect(history.partial).toBe(true);
+  expect(cost.monthlyUsd).toBeGreaterThan(0);
+  expect(cost.monthlyUsd).toBeCloseTo((0.06701142 + 2 * frankfurtCustom) * hours);
   expect(cost.instances).toBe(3);
-  expect(cost.history?.points[0]?.hourlyUsd).toBe(0.06701142);
-  expect(cost.history?.points[1]?.hourlyUsd).toBeNull();
+  expect(history.points[0]?.costUsd).toBe(0);
   extraInstance = "e2-medium";
-  expect((await read()).monthlyUsd).toBeCloseTo((0.06701142 + 0.03350571 + 2 * frankfurtCustom) * 730);
+  expect((await read()).monthlyUsd).toBeGreaterThan(cost.monthlyUsd!);
   extraInstance = "invalid";
   expect(await read()).toMatchObject({ monthlyUsd: null, instances: null });
   extraInstance = "spot";
@@ -299,4 +300,56 @@ test("deployment counts use signed-in Cloud monitoring and distinguish an absent
   expect(await read()).toEqual({ extensions: 12, accounts: null });
   ctx.account.workspaceRequest = async () => ({ status: 403 });
   expect(await read()).toEqual({ extensions: null, accounts: null });
+});
+
+test("health includes the deployment checks even without optional canaries", async () => {
+  const { ctx, health, address } = fixture();
+  ctx.account.workspaceRequest = async ({ path }) => {
+    const url = address(path);
+    if (url.pathname === "/health") return { status: 200, body: health() };
+    const end = Number(url.searchParams.get("end"));
+    const result = end
+      ? [
+          { metric: { check: "dns_tls" }, values: [[end - 60, "1"]] },
+          { metric: { check: "dns_tls", job: "probe" }, values: [[end, "0"]] },
+          { metric: { check: "monitoring" }, values: [[end, "3"]] },
+        ]
+      : [];
+    return { status: 200, body: { status: "success", data: { result } } };
+  };
+  const snapshot = await readSnapshot(ctx, { section: "Health", range: "1h" });
+  expect(snapshot.health).toContainEqual(expect.objectContaining({ check: "DNS and TLS", state: "Healthy" }));
+  expect(snapshot.health).toContainEqual(expect.objectContaining({ check: "Monitoring", state: "Failing" }));
+});
+
+test("monthly history keeps completed hours fixed across refreshes and prices the partial hour", async () => {
+  const { ctx, address, health } = fixture();
+  const start = Date.UTC(2026, 11, 1) / 1000;
+  const metric = {
+    label_topology_kubernetes_io_region: "us-central1",
+    label_node_kubernetes_io_instance_type: "e2-standard-2",
+  };
+  ctx.account.workspaceRequest = async ({ path }) => {
+    const url = address(path);
+    if (url.pathname === "/health") return { status: 200, body: health() };
+    const params = url.searchParams;
+    const series = params.has("time")
+      ? { metric, value: [Number(params.get("time")), "4"] }
+      : {
+          metric,
+          values: [
+            [start, "2"],
+            [Number(params.get("end")), "1"],
+          ],
+        };
+    return { status: 200, body: { status: "success", data: { result: [series] } } };
+  };
+  const read = (offset: number) => readGcpComputeCost(ctx, new Date((start + 5400 + offset) * 1000));
+  const first = await read(0);
+  const next = await read(30);
+  expect(first.instances).toBe(4);
+  expect(first.history?.partial).toBe(false);
+  expect(first.history?.points[1]).toEqual(next.history?.points[1]);
+  expect(first.history?.points.at(-1)?.costUsd).toBeCloseTo(2.5 * 0.06701142);
+  expect(next.history?.points.at(-1)?.costUsd).toBeGreaterThan(first.history!.points.at(-1)!.costUsd);
 });

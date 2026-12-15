@@ -18,7 +18,7 @@ const relay = (queriedAt: number): Snapshot => ({
   queriedAt,
   connection: "connected",
   health: [
-    { check: "HTTP", start: from / 1000, end: to / 1000, state: "Healthy" },
+    { check: "DNS and TLS", start: from / 1000, end: to / 1000, state: "Healthy" },
     { check: "Sync", start: from / 1000, end: to / 1000, state: "Warning" },
   ],
   checks: checks.map(([id, label]) => ({ id, label, state: id === "sync" ? "warning" : "ok", observedAt: to / 1000 })),
@@ -34,6 +34,7 @@ const relay = (queriedAt: number): Snapshot => ({
   })),
 });
 
+const monthStart = Date.UTC(2026, 11, 1) / 1000;
 const cost = estimateGcpComputeCost(
   [
     {
@@ -41,10 +42,10 @@ const cost = estimateGcpComputeCost(
         label_topology_kubernetes_io_region: "us-central1",
         label_node_kubernetes_io_instance_type: "e2-standard-2",
       },
-      values: [
-        [from / 1000, "1"],
-        [to / 1000, "1"],
-      ],
+      values: Array.from({ length: 321 }, (_, index) => [
+        monthStart + index * 3600,
+        String(1 + (Math.floor(index / 20) % 4)),
+      ]),
     },
     {
       metric: {
@@ -54,7 +55,7 @@ const cost = estimateGcpComputeCost(
       values: [[to / 1000, "2"]],
     },
   ],
-  { start: from / 1000, end: to / 1000, steps: 1 },
+  to / 1000,
 );
 
 export function Overview({ healthUnavailable = false }: { healthUnavailable?: boolean } = {}) {
@@ -75,12 +76,12 @@ export function Overview({ healthUnavailable = false }: { healthUnavailable?: bo
               { time: to, count: 5 },
             ],
             runningByTemplate: [
-              { template: "test-runner", count: 3 },
-              { template: "very-long-artifact-based-runner-template-name", count: 2 },
+              { template: "pst-test", count: 3 },
+              { template: "pst-previews", count: 2 },
             ],
             templateHistory: [
               {
-                template: "test-runner",
+                template: "pst-test",
                 points: [
                   { time: from, count: 0 },
                   { time: (from + to) / 2, count: 1 },
@@ -88,7 +89,7 @@ export function Overview({ healthUnavailable = false }: { healthUnavailable?: bo
                 ],
               },
               {
-                template: "very-long-artifact-based-runner-template-name",
+                template: "pst-previews",
                 points: [
                   { time: from, count: 0 },
                   { time: to, count: 2 },

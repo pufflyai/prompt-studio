@@ -25,6 +25,8 @@ export const expressions = (environment: string, bin: number): Record<string, st
     latency: `max_over_time(pstdio_relay:latency_quantile_seconds${env}[${bin}s]) * 1000`,
     errors: `sum by (status) (increase(pstdio_relay_http_requests_total{environment="${environment}",operation!="health",status=~"4..|5.."}[${bin}s]))`,
     storage: `${accountTotal("pstdio_relay_storage_bytes", "environment,kind")} / 1073741824`,
+    cpu: `max(rate(pstdio_relay_process_cpu_seconds_total${env}[5m]) and on(environment) (time() - pstdio_relay_observation_timestamp_seconds${env} < 120)) * 100`,
+    memory: `max(pstdio_relay_process_resident_memory_bytes${env} and on(environment) (time() - pstdio_relay_observation_timestamp_seconds${env} < 120)) / 1048576`,
     resources: `(${fresh("pstdio_relay_resource_percent", 1800)}) and on(environment) (pstdio_relay_provider_collection_success${env} == 1)`,
     cleanup: `${accountTotal("pstdio_relay_cleanup_eligible_bytes", "environment")} / 1048576`,
     live: probeDuration("live", 600),

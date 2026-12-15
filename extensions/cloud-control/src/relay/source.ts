@@ -114,15 +114,25 @@ export async function readActiveNodes(ctx: CommandContext, window?: MonitoringWi
   }
 }
 
-export async function readGcpComputeCost(ctx: CommandContext, window: MonitoringWindow) {
+export async function readGcpComputeCost(ctx: CommandContext, now = new Date()) {
   try {
     const { backends, query } = await openMonitoring(ctx);
     if (backends?.metrics === false) return gcpComputeCostUnavailable;
-    const search = new URLSearchParams({ view: "gke-instances" });
-    const { start, end } = monitoringHistoryQuery(search, window);
-    const body = await query("/metrics", search);
-    const { result } = resultSchema.parse(body).data;
-    return estimateGcpComputeCost(result, { start, end, steps: monitoringHistorySteps });
+    const end = Math.floor(now.getTime() / 1000);
+    const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) / 1000;
+    const hour = end - (end % 3600);
+    // Fix completed intervals to the UTC clock across refreshes. The gateway
+    // accepts up to 30 days per range and requires at least one full step.
+    const start = Math.max(monthStart - 3600, hour - 30 * 86400);
+    const read = async (bounds: Record<string, string>) => {
+      const search = new URLSearchParams({ view: "gke-instances", ...bounds });
+      return resultSchema.parse(await query("/metrics", search)).data.result;
+    };
+    const [history, current] = await Promise.all([
+      read({ start: String(start), end: String(hour), step: "3600" }),
+      end === hour ? [] : read({ time: String(end) }),
+    ]);
+    return estimateGcpComputeCost([...history, ...current], end);
   } catch (error) {
     ctx.signal.throwIfAborted();
     if (error instanceof MonitoringNotConfiguredError)
@@ -253,29 +263,14 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
     };
   });
   for (const [id, check] of Object.entries(lanes)) {
-    const points = new Map(
-      results
-        .get("health")
-        ?.find(({ metric }) => metric.check === id)
-        ?.values?.map(([time, value]) => [
-          time,
-          (["ok", "unknown", "warning", "critical"] as const)[Number(value)] ?? "unknown",
-        ]),
-    );
+    const points = healthSeverity(results.get("health") ?? [], id);
     // The Prometheus range sample summarizes the bin ending at its timestamp.
     for (let time = start; time < end; time += step)
       snapshot.health.push({
         check,
         start: time,
         end: Math.min(time + step, end),
-        state: {
-          ok: "Healthy",
-          warning: "Warning",
-          critical: "Failing",
-          unknown: "Unknown",
-          "not-configured": "Unknown",
-          unsupported: "Unknown",
-        }[points.get(time + step) ?? "unknown"],
+        state: ["Healthy", "Unknown", "Warning", "Failing"][points.get(time + step) ?? 1] ?? "Unknown",
       });
   }
   return snapshot;
@@ -283,3 +278,16 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
 
 const validObserved = (observed: number, end: number) =>
   Number.isFinite(observed) && observed <= end ? observed : null;
+
+// A check can change Prometheus labels on recovery. Merge the series and
+// retain the worst severity for each bin, including overlapping observations.
+function healthSeverity(series: Series, id: string) {
+  const points = new Map<number, number>();
+  for (const { metric, values } of series) {
+    if (metric.check !== id) continue;
+    for (const [time, value] of values ?? []) {
+      points.set(time, Math.max(points.get(time) ?? 0, Number(value)));
+    }
+  }
+  return points;
+}

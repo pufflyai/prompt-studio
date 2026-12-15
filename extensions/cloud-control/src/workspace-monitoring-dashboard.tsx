@@ -191,7 +191,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
     const request = client.commands["deployed.monitoring-summary"].query({ range });
     const countQuery = client.commands["deployed.monitoring-counts"].query(undefined);
     const nodeQuery = client.commands["deployed.monitoring-active-nodes"].query({ range });
-    const costQuery = client.commands["deployed.monitoring-compute-cost"].query({ range });
+    const costQuery = client.commands["deployed.monitoring-compute-cost"].query(undefined);
     const loadSummary = async () => {
       try {
         const value = await request.refresh(abort.signal);

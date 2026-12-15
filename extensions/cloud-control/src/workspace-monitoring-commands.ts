@@ -10,6 +10,7 @@ import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import { machineStateLabel, machineStates } from "./machine-status";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
+import { projectTemplateHistory, projectTemplateName } from "./project-template-history";
 import { readActiveNodes, readDeploymentCounts, readGcpComputeCost } from "./relay/source";
 import type { WorkspaceActivity } from "./workspace-history";
 import { historyRanges } from "./workspace-history-range";
@@ -34,7 +35,9 @@ function projectUsage(
   rates: ReadonlyMap<string, number>,
   defaultRate?: number,
 ) {
-  const hourlyUsd = rates.get(machine.template.name) ?? defaultRate;
+  const projectTemplate = projectTemplateName(machine);
+  const template = projectTemplate || machine.template.name;
+  const hourlyUsd = rates.get(template) ?? rates.get(machine.template.name) ?? defaultRate;
   const duration = workspaceUsage(
     machine.ready_at,
     machine.terminal_at,
@@ -45,8 +48,8 @@ function projectUsage(
     name: machine.external_id,
     state: machine.state,
     status: machineStateLabel(machine.state),
-    template: machine.template.name,
-    version: machine.template.version,
+    template,
+    version: projectTemplate ? "" : machine.template.version,
     createdAt: machine.created_at,
     readyAt: machine.ready_at,
     terminalAt: machine.terminal_at,
@@ -63,15 +66,17 @@ const summary = defineCommand({
   async run(ctx, input) {
     const access = await workspaceAccess(ctx);
     const range = monitoringRange(input.range);
-    const [settings, activity] = await Promise.all([
+    const [settings, raw] = await Promise.all([
       ctx.settings.all(),
       getDeployed<WorkspaceActivity>(access, `/v1/workspaces/activity?range=${range}`, ctx.signal),
     ]);
-    const bounds = monitoringWindow(range, activity.points.at(-1)?.time);
+    const bounds = monitoringWindow(range, raw.points.at(-1)?.time);
+    const rates = parseRates(settings.monitoringHourlyUsd);
+    const { activity, pricing } = await projectTemplateHistory(access, raw, bounds, ctx.signal, rates);
     const { running, peak, points } = activity;
     const cost = monitoringActivity(
-      activity,
-      parseRates(settings.monitoringHourlyUsd),
+      pricing,
+      rates,
       bounds,
       range === "week" ? 7 : 6,
       parseDefaultRate(settings.monitoringDefaultHourlyUsd),
@@ -123,8 +128,7 @@ const computeCost = defineCommand({
   id: "deployed.monitoring-compute-cost",
   title: l10n("cloud-workspaces.monitoring-compute-cost-command", "Estimate running GCP VM costs"),
   cli: true,
-  params: { range: rangeParam },
-  run: (ctx, { range }) => readGcpComputeCost(ctx, monitoringWindow(range, Math.floor(Date.now() / 1000) * 1000)),
+  run: (ctx) => readGcpComputeCost(ctx),
 });
 
 interface WorkspacePage {
