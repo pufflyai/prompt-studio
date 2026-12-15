@@ -721,9 +721,11 @@ enable authorized sends. See [invocation authority](0030-invocation-authority.md
 
 ## Deprecations for API 0.7
 
-API 0.6.7 is the migration window for the inbox, machine credentials and capacity controls. Before moving to API 0.7, move outstanding inbox work to resource Activity, use `ctx.activity.publish` for durable feedback and use extension-owned jobs for internal automation. Retire integrations using machine credentials. The host will remove those credentials and inbox records during upgrade. Remove references to workspace limits and the terminal session webview bridge.
+API 0.6.7 is the migration window for the inbox, machine credentials and capacity controls. The API 0.7 upgrade deletes all inbox records and machine credentials. It does not copy notifications to Activity. Before upgrading, record outstanding work in the relevant resource’s Activity. For notifications without a target, save any information you need separately.
 
-HTTP clients can publish durable feedback through `client.activity.publish`. Read the local device ID through `(await client.runtime.environment()).environmentId`. That response omits the hostname. Only extension commands can read the local name through `ctx.workspaces.getDevice()`.
+Use `ctx.activity.publish` for durable feedback on a resource and extension-owned jobs for internal automation. Retire integrations using machine credentials. Remove references to workspace limits and the terminal session webview bridge.
+
+HTTP clients can publish durable feedback through `client.activity.publish`. Read the local device ID through `(await client.runtime.environment()).environmentId`. That response omits the hostname. Extension commands can read the local name through `ctx.workspaces.getDevice()`. The deprecated HTTP method `client.workspaces.getCapacity()` still returns `deviceName` in API 0.6.7 and goes away in API 0.7.
 
 Stop reading and writing `notifications_enabled`, `machine_tokens_enabled` and `max_concurrent_sessions` through `client.settings`. The `workspace.capacity` device command also retires in API 0.7. Independent sessions and workspaces will start without global limits.
 
