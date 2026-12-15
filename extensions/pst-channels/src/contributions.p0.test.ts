@@ -14,15 +14,9 @@ test("Channels has one project settings form with Slack setup actions and no sta
   expect(extension.commands?.some((command) => command.id === "open-tools")).toBe(false);
   expect(view?.body).toMatchObject({
     toolbarActions: expect.arrayContaining(
-      [
-        "connections-inbound",
-        "bindings-configure",
-        "bindings-disable",
-        "configure-supervisor-alerts",
-        "grants-issue",
-        "grants-revoke",
-        "deliveries-resolve",
-      ].map((id) => expect.objectContaining({ command: expect.objectContaining({ id }) })),
+      ["choose-target", "configure-supervisor-alerts", "grants-issue", "grants-revoke", "deliveries-resolve"].map(
+        (id) => expect.objectContaining({ command: expect.objectContaining({ id }) }),
+      ),
     ),
   });
 });

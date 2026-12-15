@@ -12,6 +12,8 @@ export type Binding = {
   senderIds: string[];
   workspaceId: string;
   replyMode?: "multipart" | "stream";
+  sessionId?: string;
+  mentionsOnly?: boolean;
   harness?: { harnessId: string; model?: string; params?: Record<string, string | boolean> };
   agentTarget?: { agentId: string; revision: string };
   pendingRetirement?: {
@@ -81,6 +83,8 @@ export const inboxIndexes: StorageRecordIndex[] = [
       channelId: { path: ["channelId"], type: "string" },
       enabled: { path: ["enabled"], type: "boolean" },
       generation: { path: ["generation"], type: "number" },
+      sessionId: { path: ["sessionId"], type: "string" },
+      mentionsOnly: { path: ["mentionsOnly"], type: "boolean" },
       harnessId: { path: ["harness", "harnessId"], type: "string" },
       model: { path: ["harness", "model"], type: "string" },
       agentId: { path: ["agentTarget", "agentId"], type: "string" },
@@ -109,6 +113,7 @@ export const inboxIndexes: StorageRecordIndex[] = [
       diagnostic: { path: ["diagnostic"], type: "string" },
       waitingForDeliveryId: { path: ["waitingForDeliveryId"], type: "string" },
       sessionId: { path: ["sessionId"], type: "string" },
+      requestId: { path: ["requestId"], type: "string" },
       priorSessionId: { path: ["priorSessionId"], type: "string" },
     },
   },
@@ -251,6 +256,13 @@ export const acceptInbound = async (
   if (existing.value) return "persisted";
   const { value: binding } = await readBinding(storage, message.channelId);
   if (!binding || !allowsInbound(binding, message)) return "ignored";
+  if (
+    binding.mentionsOnly &&
+    message.kind !== "app_mention" &&
+    !message.channelId.startsWith("D") &&
+    !message.text.includes(`<@${message.botUserId}>`)
+  )
+    return "ignored";
   const disposition = await threadDisposition(storage, message);
   if (disposition === "retry" || disposition === "ignored") return disposition;
   const anchor = disposition === "accept" ? undefined : disposition;

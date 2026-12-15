@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { admitAuthorizedDelivery, deliveryGrantAllows, issueOutboundGrant, revokeOutboundGrant } from "./authorization";
+import { channelCommands } from "./commands";
 import { outboundWorker } from "./outbound";
 import {
   channelIndexes,
@@ -211,4 +212,26 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   expect(commands.alertParams.routineId.required).not.toBe(true);
   await commands.configureAlerts.run(human, { destination: "" });
   expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
+});
+
+test("the short send form finds only the caller's grant and retries the same message once", async () => {
+  const { storage } = await setup(Date.now());
+  const caller = (requestId: string) =>
+    makeCommandContext({
+      storage,
+      params: {},
+      overrides: {
+        projectId: encoded.projectId,
+        account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+        invocation: {
+          ...makeCommandContext({ storage, params: {} }).invocation,
+          authority: { ...encoded, subject: { ...subject, requestId } },
+        },
+      },
+    });
+  const send = (requestId = subject.requestId) =>
+    channelCommands.send.run(caller(requestId), { channel: "daily", message: "test" });
+  await expect(send("other")).rejects.toThrow();
+  expect(await send()).toEqual(await send());
+  expect((await listDeliveries(storage)).records).toHaveLength(1);
 });

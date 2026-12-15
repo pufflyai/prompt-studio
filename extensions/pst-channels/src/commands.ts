@@ -2,6 +2,7 @@ import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import {
   admitAuthorizedDelivery,
   channelError,
+  grantForTask,
   ownerPrincipal,
   requireDeliverySubject,
   requireTaskAuthority,
@@ -19,6 +20,7 @@ import {
   readDestination,
   writeDestination,
 } from "./store";
+import { reply } from "./task-reply";
 
 const validAlias = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const deliveryId = params.text({ label: l10n("deliveries.id", "Delivery ID"), required: true });
@@ -74,7 +76,8 @@ const configureDestination = defineCommand({
     if (!connection) throw new Error("Add a Slack connection before editing a destination.");
     const { record, value } = await readDestination(ctx.storage, alias);
     if (!value || record.revision !== revision) throw new Error("The destination changed. Reload it before editing.");
-    const next = { ...value, channelId, teamId: connection.teamId };
+    const { channelName: _name, ...previous } = value;
+    const next = { ...previous, channelId, teamId: connection.teamId };
     if (!(await writeDestination(ctx.storage, record, next))) {
       throw new Error("The destination changed. Reload it before editing.");
     }
@@ -146,13 +149,14 @@ const send = defineCommand({
   description: l10n("send.authorized", "Queue a final message using the grant issued for this task and destination."),
   cli: true,
   params: {
-    destination: destinationAlias,
-    key: sendKey,
+    destination: params.text({ label: destinationAlias.label }),
+    channel: params.text({ label: l10n("send.channel", "Channel") }),
+    key: params.text({ label: sendKey.label }),
     message: params.markdown({ label: l10n("send.message", "Message") }),
     messageFile: params.text({ label: l10n("send.messageFile", "Project Markdown file ID") }),
-    authorizationGrant,
+    authorizationGrant: params.text({ label: authorizationGrant.label }),
   },
-  async run(ctx, { destination, key, message, messageFile, authorizationGrant: grantId }) {
+  async run(ctx, { destination: alias, channel, key: providedKey, message, messageFile, authorizationGrant }) {
     const authority = requireTaskAuthority(ctx);
     if ((await ctx.account.projectSyncStatus()).state !== "local") {
       throw channelError("access_denied", "This Slack grant belongs to a local project.");
@@ -160,6 +164,15 @@ const send = defineCommand({
     if (Boolean(message) === Boolean(messageFile)) {
       throw channelError("invalid_delivery", "Provide a message or one project Markdown file.");
     }
+    if (alias && channel) throw channelError("invalid_delivery", "Choose a channel or destination, not both.");
+    let destination = alias ?? channel?.replace(/^#/, "") ?? "default";
+    if (channel && validAlias.test(destination) && !(await readDestination(ctx.storage, destination)).value) {
+      const current = (await readDestination(ctx.storage, "default")).value;
+      if (current?.channelName === destination) destination = "default";
+    }
+    const grantId = authorizationGrant ?? (await grantForTask(ctx.storage, authority, destination));
+    const key =
+      providedKey ?? Bun.CryptoHasher.hash("sha256", JSON.stringify([destination, message, messageFile]), "hex");
     const text = messageFile ? () => ctx.files.readText(messageFile) : (message ?? "");
     const delivery = await admitAuthorizedDelivery(ctx.storage, authority, { destination, grantId, key, text });
     await ctx.events.emit(channelsChanged, { section: "deliveries" });
@@ -311,6 +324,7 @@ export const channelCommands = {
   editDestination,
   destinations,
   send,
+  reply,
   ownerSend,
   testDestination,
   ownerTestDestination,

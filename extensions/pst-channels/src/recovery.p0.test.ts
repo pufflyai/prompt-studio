@@ -106,7 +106,7 @@ test("older hosts explain how to supply missing credentials", async () => {
 
 test("a verified bot connection explains when receiving Slack messages still needs setup", async () => {
   const { ctx } = await setup({ ...baseConnection, health: "verified" });
-  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Socket Mode");
+  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Sending only");
 });
 
 test("Slack setup rejects an invalid channel before saving and accepts a workspace alone", async () => {
@@ -342,8 +342,8 @@ test("Settings uses the French bundle for connection status, controls and creden
   const group = form.groups?.[0];
   expect(group?.description).toBeTruthy();
   expect(group?.description).toBe(french["settings.credentialUnavailable"]);
-  expect(group?.params[0]?.name).toBe(french["settings.workspace"]);
-  expect(form.credentialFields?.CHANNELS_SLACK_BOT_TOKEN).toBe(french["settings.botToken"]);
+  expect(group?.params[0]?.name).toBe(french["settings.channel"]);
+  expect(form.credentialFields).toBeUndefined();
 });
 
 test("Slack settings distinguish verified connections from replies for the selected channel and installation", async () => {
@@ -362,14 +362,15 @@ test("Slack settings distinguish verified connections from replies for the selec
     agentTarget: { agentId: "project-agent", revision: "r1" },
   };
   await writeBinding(storage, { ...binding, appId: "A999" });
-  expect((await form.query(ctx)).groups?.[0]?.description).toContain("Replies off");
+  expect((await form.query(ctx)).groups?.[0]?.description).toContain("No target");
   await writeBinding(storage, binding);
   const group = (await form.query(ctx)).groups?.[0];
-  expect(group?.description).toBe("Connected · C123 · Replies enabled");
-  await form.onApply(ctx, { renderer, values: { ...(await form.query(ctx)).values, channelId: "C456" } });
-  expect((await form.query(ctx)).groups?.[0]?.description).toBe("Connected · C456 · Replies off");
+  expect(group?.description).toBe("Connected · C123 · Supervisor");
+  expect(group?.params.map((p) => p.id)).toEqual(["respond", "allow", "enabled"]);
+  await expect(
+    form.onApply(ctx, { renderer, values: { ...(await form.query(ctx)).values, channelId: "C456" } }),
+  ).rejects.toThrow("Choose Off");
   expect((await readBinding(storage, "C123")).value?.enabled).toBe(true);
-  expect(group?.params).toContainEqual(expect.objectContaining({ id: "route", readOnly: true, defaultValue: "3" }));
 });
 
 test("editing a named destination in Settings rejects an obsolete audience", async () => {
@@ -381,4 +382,34 @@ test("editing a named destination in Settings rejects an obsolete audience", asy
   await channelCommands.editDestination.run(ctx, change);
   await expect(channelCommands.editDestination.run(ctx, { ...change, channelId: "C789" })).rejects.toThrow("changed");
   expect((await readDestination(storage, "support")).value?.channelId).toBe("C456");
+});
+
+test("Slack discovers a workspace and app only after saving, and hides credentials on connection", async () => {
+  const { ctx, storage } = await setup();
+  const form = channelSettings.body;
+  const query = { renderer, supportsCredentialFields: true };
+  const values = { ...(await form.query(ctx, query)).values, channelId: "https://team.slack.com/archives/C123" };
+  let calls = 0;
+  ctx.process.run = async (input) => {
+    calls++;
+    expect(input.envFromHost).toEqual(["CHANNELS_SLACK_BOT_TOKEN", "CHANNELS_SLACK_APP_TOKEN"]);
+    expect(input.command.at(-1)).toBe("C123");
+    return {
+      exitCode: 0,
+      stdout: JSON.stringify({ teamId: "T123", appId: "A123", teamName: "Example", channelName: "alerts" }),
+      stderr: "",
+    };
+  };
+  await form.onApply(ctx, { renderer, values, validateOnly: true });
+  expect(calls).toBe(0);
+  await expect(
+    form.onApply(ctx, { renderer, values: { ...values, channelId: "https://app.slack.com/client/T999/C123" } }),
+  ).rejects.toThrow("different Slack workspaces");
+  expect((await readConnection(storage)).value).toBeUndefined();
+  await form.onApply(ctx, { renderer, values });
+  expect((await readConnection(storage)).value).toMatchObject({ teamId: "T123", inboundAppId: "A123", desired: true });
+  const connected = await form.query(ctx, query);
+  expect(connected.credentialFields).toBeUndefined();
+  expect(connected.groups?.[0]?.description).toContain("Example · #alerts");
+  expect(JSON.stringify(connected.groups)).not.toMatch(/Socket Mode|Thread replies|App ID|route generation/);
 });

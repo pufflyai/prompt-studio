@@ -23,6 +23,7 @@ export type Health =
 export type Connection = {
   schema: 1;
   teamId: string;
+  teamName?: string;
   inboundAppId?: string;
   deviceId: string;
   workspaceId: string;
@@ -41,6 +42,7 @@ export type Destination = {
   alias: string;
   teamId: string;
   channelId: string;
+  channelName?: string;
   audienceRevision?: string;
 };
 

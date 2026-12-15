@@ -10,8 +10,11 @@ import { channelIndexes } from "./src/store";
 import { configureAlerts, queueAlert } from "./src/supervisor-alerts";
 import { supervisorDestinations } from "./src/supervisor-destinations";
 
+import { chooseTarget, targetOptions } from "./src/target-options";
 export default defineExtension({
   commands: [
+    chooseTarget,
+    targetOptions,
     conversations,
     grants,
     configureAlerts,

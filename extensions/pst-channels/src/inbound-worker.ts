@@ -16,11 +16,13 @@ import {
 } from "./inbound-store";
 import { maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
-import { type Connection, deliveryJournal, readDeliveryText, save, stageDelivery } from "./store";
+import { requireSession } from "./session-target";
+import { type Connection, deliveryJournal, readDeliveryText, save } from "./store";
+import { replyDelivery, replyId } from "./task-reply";
 import { readFinal, threadPrompt } from "./thread-reply";
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
-const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.generation}`;
+
 const matchingBinding = async (ctx: CommandContext, event: Inbound) => {
   const { record, value } = await readBinding(ctx.storage, event.channelId);
   if (!value || value.generation !== event.generation || !allowsInbound(value, event)) return;
@@ -78,6 +80,7 @@ const getAdmission = async (
   ctx: CommandContext,
   event: Inbound,
   { binding, precondition }: MatchedBinding,
+  deviceId: string,
   allow: () => Promise<boolean>,
   checkAudience: () => Promise<boolean>,
 ) => {
@@ -96,6 +99,14 @@ const getAdmission = async (
   if (!(await allow())) return null;
   if (binding.agentTarget) return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text);
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
+  if (binding.sessionId) {
+    if (existing && existing.sessionId !== binding.sessionId)
+      throw Object.assign(new Error("Session changed."), { code: "target_unavailable" });
+    await requireSession(ctx, { workspaceId: binding.workspaceId, deviceId }, binding.sessionId);
+    return ctx.sessions.submissions
+      .submit({ key, precondition, target: { kind: "existing", sessionId: binding.sessionId }, prompt })
+      .catch((error: unknown) => recordRefusedAdmission(ctx, event, precondition, error));
+  }
   if (!binding.harness)
     throw Object.assign(new Error("This binding has no available target."), { code: "target_unavailable" });
   return ctx.sessions.submissions
@@ -114,31 +125,6 @@ const getAdmission = async (
     })
     .catch((error: unknown) => recordRefusedAdmission(ctx, event, precondition, error));
 };
-
-const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, text: string): Promise<Delivery> =>
-  stageDelivery(
-    ctx.storage,
-    {
-      id,
-      revision: 1,
-      destination: event.channelId,
-      target: {
-        teamId: event.teamId,
-        channelId: event.channelId,
-        threadTs: event.threadTs,
-        botUserId: event.botUserId,
-        generation: event.generation,
-      },
-      grantId: `slack-binding:${event.channelId}:${event.generation}`,
-      status: "queued",
-      attempts: 0,
-      receipt: null,
-      error: null,
-      retryAt: null,
-      createdAt: Date.now(),
-    },
-    text,
-  );
 
 const dispatchReply = (
   ctx: CommandContext,
@@ -281,7 +267,7 @@ const advanceInbound = async (
   const { binding } = matched;
   const allow = async () => (await localGateway()) && !!(await matchingBinding(ctx, event));
   if (event.status === "queued") return setInboundStatus(ctx, event, "submitting");
-  const receipt = await getAdmission(ctx, event, matched, allow, async () =>
+  const receipt = await getAdmission(ctx, event, matched, running.deviceId, allow, async () =>
     transport.audience ? verifyAudience(ctx, event, running, transport.audience) : true,
   );
   if (!receipt) return;

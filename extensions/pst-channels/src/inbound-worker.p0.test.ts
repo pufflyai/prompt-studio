@@ -1,12 +1,20 @@
 import { expect, test } from "bun:test";
 import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { channelCommands } from "./commands";
 import { type DeliveryTransport, resolveDelivery } from "./delivery";
 import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
 import { conversations } from "./inspect";
 import type { SlackMessage } from "./slack-ingress";
-import { type Connection, channelIndexes, deliveryJournal, listDeliveries } from "./store";
+import {
+  type Connection,
+  channelIndexes,
+  deliveryJournal,
+  listDeliveries,
+  readConnection,
+  writeConnection,
+} from "./store";
 
 const binding: Binding = {
   schema: 1,
@@ -529,4 +537,53 @@ test.each([
   await drain();
   expect(posts).toHaveLength(0);
   expect((await readInbound(storage, inboundId(root))).value?.diagnostic).toBe("missing_reply");
+});
+
+test("selected session receives new threads and only its exact request can replace the automatic reply", async () => {
+  const { storage, ctx, drain, submitted, finish, posts } = await setup();
+  const { harness: _, ...rest } = binding;
+  await writeBinding(storage, { ...rest, sessionId: "chosen" });
+  await writeConnection(storage, (await readConnection(storage)).record, running);
+  ctx.sessions.get = async () =>
+    ({ ...(await ctx.sessions.getConversation("chosen")).session, id: "chosen" }) as NonNullable<
+      Awaited<ReturnType<typeof ctx.sessions.get>>
+    >;
+  await acceptInbound(storage, root);
+  for (let n = 0; n < 3; n++) await drain();
+  expect(submitted[0]?.target).toEqual({ kind: "existing", sessionId: "chosen" });
+  const caller = (requestId: string) =>
+    makeCommandContext({
+      storage,
+      params: {},
+      overrides: {
+        projectId: ctx.projectId,
+        sessions: ctx.sessions,
+        account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+        invocation: {
+          ...ctx.invocation,
+          authority: {
+            version: 1,
+            projectId: ctx.projectId,
+            deviceId: running.deviceId,
+            subject: { kind: "session-request", sessionId: "chosen", requestId, deviceId: running.deviceId },
+          },
+        },
+      },
+    });
+  await expect(channelCommands.reply.run(caller("other"), { message: "wrong" })).rejects.toThrow();
+  const answer = () => channelCommands.reply.run(caller("request-1"), { message: "Just this reply" });
+  expect(await answer()).toMatchObject({ status: "queued" });
+  await answer();
+  finish(0);
+  await drain();
+  await drain();
+  expect(posts.map((p) => [p.target.threadTs, p.text])).toEqual([[root.threadTs, "Just this reply"]]);
+  await expect(answer()).rejects.toThrow();
+});
+test("mentions only ignores replies without another mention", async () => {
+  const { storage } = await setup();
+  await writeBinding(storage, { ...binding, mentionsOnly: true });
+  expect(await acceptInbound(storage, root)).toBe("persisted");
+  expect(await acceptInbound(storage, reply)).toBe("ignored");
+  expect(await acceptInbound(storage, { ...reply, kind: "app_mention" })).toBe("persisted");
 });
