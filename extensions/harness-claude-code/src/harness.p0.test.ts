@@ -327,3 +327,40 @@ test("refuses to launch an outdated Claude Code executable", async () => {
   );
   await expect(prepared.invoke({ events: input.events, signal: new AbortController().signal })).rejects.toThrow(error);
 });
+
+test("draft command discovery shares requests within one folder and refreshes after 30 seconds", async () => {
+  let now = 0;
+  const folders: string[] = [];
+  const harness = createClaudeCodeHarness({
+    now: () => now,
+    initialize: async (folder) => {
+      folders.push(folder);
+      if (folder === "/missing") throw new Error("Missing");
+      return { commands: [{ name: folder.slice(1) }] };
+    },
+  });
+  const commands = async (cwd: string) =>
+    (await harness.getCommandState!(ctx, { cwd })).commands.map(({ name }) => name);
+  const [first, second] = await Promise.all([commands("/alpha"), commands("/alpha")]);
+  expect(first).toContain("/alpha");
+  expect(second).toEqual(first);
+  expect(await commands("/beta")).not.toContain("/alpha");
+  expect(await commands("/missing")).toEqual(["/plan", "/compact", "/goal"]);
+  now += 30_000;
+  await commands("/alpha");
+  expect(folders).toEqual(["/alpha", "/beta", "/missing", "/alpha"]);
+});
+
+test("command discovery does not start an unsupported Claude CLI", async () => {
+  let started = false;
+  const harness = createClaudeCodeHarness({
+    detect: async () => ({ available: false }),
+    initialize: async () => {
+      started = true;
+      return {};
+    },
+  });
+  const result = await harness.getCommandState!(ctx, { cwd: "/project" });
+  expect(started).toBe(false);
+  expect(result.commands.map(({ name }) => name)).toEqual(["/plan", "/compact", "/goal"]);
+});

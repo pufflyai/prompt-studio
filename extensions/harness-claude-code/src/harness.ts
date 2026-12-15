@@ -14,6 +14,7 @@ import { authenticateClaude, getClaudeAuthentication } from "./authentication";
 import { claudeCommandState, prepareClaudeOperation } from "./commands";
 import { detectClaude, requireSupportedClaude } from "./detection";
 import { recoverClaudeMessages } from "./history-reconciliation";
+import { initializeClaude } from "./initialize";
 import { discoverClaudeModels } from "./models";
 import { getClaudeForkMessageId, normalizeClaudeCodeMessages } from "./normalize-transcript";
 import { resumeClaudeCodeSession, startClaudeCodeSession } from "./spawn";
@@ -117,6 +118,7 @@ type ClaudeCodeDeps = {
   detect: NonNullable<HarnessProvider["detect"]>;
   startSession: (input: Parameters<typeof startClaudeCodeSession>[0]) => Promise<HarnessSession>;
   listModels: (ctx: HarnessContext) => Promise<AgentModel[]>;
+  initialize: (cwd: string) => Promise<Record<string, unknown>>;
   now: () => number;
   readTranscript: (agentSessionId: string, cwd?: string) => Promise<string>;
 };
@@ -125,6 +127,7 @@ const defaultDeps: ClaudeCodeDeps = {
   detect: detectClaude,
   startSession: startClaudeCodeSession,
   listModels: discoverClaudeModels,
+  initialize: initializeClaude,
   now: Date.now,
   readTranscript: defaultReadTranscript,
 };
@@ -134,6 +137,22 @@ const MODEL_CACHE_TTL_MS = 5 * 60 * 1_000;
 export const createClaudeCodeHarness = (overrides: Partial<ClaudeCodeDeps> = {}): Omit<HarnessProvider, "ref"> => {
   const deps = { ...defaultDeps, ...overrides };
   let modelCache: { expiresAt: number; value: Promise<AgentModel[]> } | undefined;
+
+  const folders = new Map<string, { expiresAt: number; value: Promise<unknown> }>();
+  const listCommands = (ctx: HarnessContext, cwd: string) => {
+    const now = deps.now();
+    for (const [path, entry] of folders) if (entry.expiresAt <= now) folders.delete(path);
+    const cached = folders.get(cwd);
+    if (cached) return cached.value;
+    const value = Promise.resolve(deps.detect(ctx))
+      .then(async ({ available }) => (available ? (await deps.initialize(cwd)).commands : []))
+      .catch((error) => {
+        ctx.logger.warn(`Claude command discovery failed: ${error instanceof Error ? error.message : String(error)}`);
+        return [];
+      });
+    folders.set(cwd, { expiresAt: now + 30_000, value });
+    return value;
+  };
 
   const listModels = async (ctx: HarnessContext) => {
     // Follow-up settings reuse the catalog. Starting a turn checks the CLI separately.
@@ -183,6 +202,7 @@ export const createClaudeCodeHarness = (overrides: Partial<ClaudeCodeDeps> = {})
     getAuthentication: getClaudeAuthentication,
     authenticate: async (ctx, input, channel) => {
       await authenticateClaude(ctx, input, channel);
+      folders.clear();
       modelCache = undefined;
     },
     listModels,
@@ -197,9 +217,8 @@ export const createClaudeCodeHarness = (overrides: Partial<ClaudeCodeDeps> = {})
       const result = await forkSession(input.agentSessionId, { dir: input.cwd, upToMessageId });
       return { agentSessionId: result.sessionId };
     },
-    getCommandState: (_ctx, input) => claudeCommandState(input),
-    // This catalog is static; mode changes come from committed session params.
-    watchCommandState: () => () => {},
+    getCommandState: async (ctx, input) =>
+      claudeCommandState(input, input.cwd ? await listCommands(ctx, input.cwd) : []),
     prepareOperation: (ctx, input, operation) =>
       prepareClaudeOperation(input, operation, {
         projectId: ctx.projectId,
