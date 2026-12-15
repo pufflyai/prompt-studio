@@ -144,6 +144,37 @@ const seedInstance = async (
   return { instanceId: result.instance.id, installedExtensionId: result.installedSource.id };
 };
 
+describe("GET /v1/projects/:projectId/extensions installed inventory", () => {
+  test("lists installed extensions while the marketplace catalog is pending", async () => {
+    const project = await createProject("Offline extensions");
+    const seeded = await seedInstance(project.id, {
+      name: "offline-tool",
+      extensionId: "test.offline-tool",
+      displayName: "Offline Tool",
+      installName: "offline-tool",
+    });
+    const service = handle.deps.extensionUpgradeService!;
+    const getCatalog = service.getCatalog!;
+    const resume = Promise.withResolvers<void>();
+    service.getCatalog = async () => {
+      await resume.promise;
+      return getCatalog();
+    };
+    const pending = app.request(`/v1/projects/${project.id}/extensions?installedOnly=true`);
+    try {
+      const response = await Promise.race([pending, Bun.sleep(2_000).then(() => null)]);
+      expect(response?.status).toBe(200);
+      const body = await response!.json();
+      expect(body.extensions).toContainEqual(expect.objectContaining({ id: seeded.instanceId, enabled: true }));
+      expect(body.marketplace).toEqual([]);
+    } finally {
+      resume.resolve();
+      service.getCatalog = getCatalog;
+      await pending;
+    }
+  });
+});
+
 describe("GET /v1/projects/:projectId/extensions", () => {
   test("keeps unlisted installed extensions visible and recoverable without offering new downloads", async () => {
     const project = await createProject("Unlisted extension recovery");

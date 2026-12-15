@@ -14,6 +14,7 @@ export const listProjectExtensionsRoute = createRoute({
   tags: ["Extensions"],
   request: {
     params: z.object({ projectId: z.string().openapi({ description: "Project ID" }) }).strict(),
+    query: z.object({ installedOnly: z.enum(["true", "false"]).optional() }),
   },
   responses: {
     200: {
@@ -40,6 +41,7 @@ export const listProjectExtensionsHandler = (
           projectId,
           c.req.raw.signal,
           c.req.header("x-pstdio-catalog-origins") === "registry",
+          c.req.valid("query").installedOnly === "true",
         ),
         200,
       );

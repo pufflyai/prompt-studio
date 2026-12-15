@@ -285,6 +285,9 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
         searchRef={(node) => registerFocusTarget("search", node)}
         extensions={extensions}
         marketplace={marketplace}
+        marketplaceReady={extensionsQuery.marketplaceReady}
+        marketplaceError={extensionsQuery.marketplaceError}
+        onRetryMarketplace={extensionsQuery.retryMarketplace}
         diagnostics={metadataQuery.data?.diagnostics ?? []}
         automations={automationPreferences.rows}
         harnesses={metadataQuery.isSuccess ? metadataQuery.data?.harnesses : undefined}

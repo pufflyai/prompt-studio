@@ -1,4 +1,8 @@
-import type { ProjectExtensionInstance, WorkbenchExtensionAutomationRecord } from "@pstdio/sdk/api";
+import type {
+  ListProjectExtensionsResponse,
+  ProjectExtensionInstance,
+  WorkbenchExtensionAutomationRecord,
+} from "@pstdio/sdk/api";
 import { viewDataEvents } from "@pstdio/sdk/extensions";
 import type { QueryClient } from "@tanstack/react-query";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
@@ -64,12 +68,24 @@ export const createProjectExtensionCache = (
   const stopMetadata = metadataQuery.subscribe(() => {}, { automatic: false });
   const extensionsQuery = catalog.extensions;
   const stopExtensions = extensionsQuery.subscribe(() => {}, { automatic: false });
+  const installedQuery = catalog.installed;
+  const stopInstalled = installedQuery.subscribe(() => {}, { automatic: false });
+  const inventories = [extensionsQuery, installedQuery];
   const contribution = input.instanceId ? catalog.contributions(input.instanceId) : undefined;
   const stopContribution = contribution?.subscribe(() => {}, { automatic: false });
   const settings = input.instanceId ? catalog.settings(input.instanceId) : undefined;
   const stopSettings = settings?.subscribe(() => {}, { automatic: false });
   let closed = false;
-  const valid = () => !closed && !metadataQuery.isDisposed() && !extensionsQuery.isDisposed();
+  const valid = () => !closed && !metadataQuery.isDisposed() && inventories.every((query) => !query.isDisposed());
+  const updateInventories = (
+    update: (current: ListProjectExtensionsResponse<true>) => ListProjectExtensionsResponse<true>,
+  ) => {
+    for (const query of inventories) {
+      query.cancel();
+      const current = query.getSnapshot().data;
+      if (current) query.accept(update(current));
+    }
+  };
   const cancelWorkspaceReads = () => queryClient.cancelQueries({ queryKey: workspaceProvidersQueryKey(projectId) });
   const refresh = () => {
     if (valid()) void invalidateExtensionQueries(queryClient, projectId, queries);
@@ -83,6 +99,7 @@ export const createProjectExtensionCache = (
       closed = true;
       stopMetadata();
       stopExtensions();
+      stopInstalled();
       stopContribution?.();
       stopSettings?.();
     },
@@ -92,60 +109,53 @@ export const createProjectExtensionCache = (
     },
     acceptUpgrade(extension: ProjectExtensionInstance) {
       if (!valid()) return;
-      extensionsQuery.cancel();
-      const current = extensionsQuery.getSnapshot().data;
-      if (current)
-        extensionsQuery.accept({
-          ...current,
-          // Uninstall, enablement and settings have their own mutation owners.
-          extensions: current.extensions.map((row) =>
-            row.id === extension.id
-              ? { ...retainRestrictions(extension, row), enabled: row.enabled, config: row.config }
-              : row,
-          ),
-        });
+      updateInventories((current) => ({
+        ...current,
+        // Uninstall, enablement and settings have their own mutation owners.
+        extensions: current.extensions.map((row) =>
+          row.id === extension.id
+            ? { ...retainRestrictions(extension, row), enabled: row.enabled, config: row.config }
+            : row,
+        ),
+      }));
       refresh();
     },
     async storeExtension(extension: ProjectExtensionInstance) {
       if (!valid()) return;
       await cancelWorkspaceReads();
       if (!valid()) return;
-      extensionsQuery.cancel();
-      const current = extensionsQuery.getSnapshot().data;
-      if (current)
-        extensionsQuery.accept({
-          ...current,
-          extensions: [
-            ...current.extensions.filter((entry) => entry.id !== extension.id),
-            retainRestrictions(
-              extension,
-              current.extensions.find((entry) => entry.id === extension.id),
-            ),
-          ],
-          marketplace: current.marketplace.map((entry) =>
-            entry.installName === extension.installName ? { ...entry, installed: true } : entry,
+      updateInventories((current) => ({
+        ...current,
+        extensions: [
+          ...current.extensions.filter((entry) => entry.id !== extension.id),
+          retainRestrictions(
+            extension,
+            current.extensions.find((entry) => entry.id === extension.id),
           ),
-        });
+        ],
+        marketplace: current.marketplace.map((entry) =>
+          entry.installName === extension.installName ? { ...entry, installed: true } : entry,
+        ),
+      }));
       refresh();
     },
     async removeExtension(instanceId: string) {
       if (!valid()) return;
       await cancelWorkspaceReads();
       if (!valid()) return;
-      extensionsQuery.cancel();
-      const current = extensionsQuery.getSnapshot().data;
-      const removed = current?.extensions.find((extension) => extension.id === instanceId);
-      if (current && removed) {
+      updateInventories((current) => {
+        const removed = current.extensions.find((extension) => extension.id === instanceId);
+        if (!removed) return current;
         const extensions = current.extensions.filter((extension) => extension.id !== instanceId);
         const stillInstalled = extensions.some((extension) => extension.installName === removed.installName);
-        extensionsQuery.accept({
+        return {
           ...current,
           extensions,
           marketplace: current.marketplace.map((entry) =>
             entry.installName === removed.installName ? { ...entry, installed: stillInstalled } : entry,
           ),
-        });
-      }
+        };
+      });
       refresh();
     },
     async storeAutomation(instanceId: string, automation: WorkbenchExtensionAutomationRecord) {

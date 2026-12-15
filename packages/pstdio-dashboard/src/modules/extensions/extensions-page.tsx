@@ -58,9 +58,12 @@ export const registerExtensionsPage = (ctx: WorkbenchModuleContext) => {
     resolve: (resource) => {
       const projectId = resource.projectId ?? ctx.context.get(dashboardSelectedProjectIdContextKey);
       if (typeof projectId !== "string") return resource;
-      const data = getProjectExtensionQueries(projectId).extensions.getSnapshot().data;
-      const installed = data?.extensions.find((entry) => resource.id === `installed:${entry.id}`);
-      const available = data?.marketplace.find((entry) => resource.id === `marketplace:${entry.installName}`);
+      const queries = getProjectExtensionQueries(projectId);
+      const complete = queries.extensions.getSnapshot().data;
+      const installed = (queries.installed.getSnapshot().data ?? complete)?.extensions.find(
+        (entry) => resource.id === `installed:${entry.id}`,
+      );
+      const available = complete?.marketplace.find((entry) => resource.id === `marketplace:${entry.installName}`);
       const extension = installed ?? available;
       if (!extension) return resource;
       return {

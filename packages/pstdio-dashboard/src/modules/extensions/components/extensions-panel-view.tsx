@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, HStack, Spinner, Stack, Text } from "@chakra-ui/react";
 import type {
   ExtensionDiagnostic,
   MarketplaceExtension,
@@ -42,6 +42,9 @@ export interface ExtensionsPanelViewProps {
   onRetryAction?: (id: string) => void;
   batch?: ExtensionUpgradeBatch;
   marketplace: MarketplaceExtension<true>[];
+  marketplaceReady?: boolean;
+  marketplaceError?: Error;
+  onRetryMarketplace?: () => void;
   diagnostics: ExtensionDiagnostic[];
   automations: WorkbenchExtensionAutomationRecord[];
   harnesses?: WorkbenchExtensionHarnessRecord[];
@@ -90,6 +93,9 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
     onDismissBatch,
     batch,
     marketplace,
+    marketplaceReady = true,
+    marketplaceError,
+    onRetryMarketplace,
     diagnostics,
     automations,
     harnesses,
@@ -167,7 +173,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
             onRetryError={() => onRetryAction?.("$folder")}
           />
         </Stack>
-        {visible.length === 0 && visibleMarketplace.length === 0 && (
+        {marketplaceReady && visible.length === 0 && visibleMarketplace.length === 0 && (
           <EmptyState
             data-testid="extensions-empty"
             title={
@@ -257,10 +263,25 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
             ))}
           </Stack>
         )}
-        {availableMarketplace.length === 0 && visible.length > 0 && !filters.search && (
+        {marketplaceReady && availableMarketplace.length === 0 && visible.length > 0 && !filters.search && (
           <Text paddingX="lg" paddingY="md" textStyle="paragraph/S/regular" color="fg.muted">
             {t("projectSettings.extensionsPanel.marketplace.allInstalled")}
           </Text>
+        )}
+        {!marketplaceReady && (
+          <HStack paddingX="lg" paddingY="md" gap="sm" role="status">
+            {!marketplaceError && <Spinner size="xs" color="fg.muted" aria-hidden="true" />}
+            <Text textStyle="paragraph/S/regular" color="fg.muted">
+              {marketplaceError
+                ? t("projectSettings.extensionsPanel.marketplace.loadError", "Couldn't load available extensions.")
+                : t("projectSettings.extensionsPanel.marketplace.loading", "Checking for available extensions…")}
+            </Text>
+            {marketplaceError && onRetryMarketplace && (
+              <Button variant="outline" size="xs" onClick={onRetryMarketplace}>
+                {t("projectSettings.extensionsPanel.feedback.retry", "Retry")}
+              </Button>
+            )}
+          </HStack>
         )}
       </PageContentLayout>
     </Box>
