@@ -265,7 +265,12 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       onClose={() => setState((previous) => ({ ...previous, error: undefined }))}
     />
   ) : null;
-  const extras = controlsExtras(props, credentials.fields, Boolean(settingsPage), dirty || pending || readOnly);
+  const extras = controlsExtras(
+    props,
+    credentials.fields,
+    Boolean(settingsPage),
+    dirty || pending || state.readOnly || state.loading,
+  );
   const content = (
     <ControlsContent
       extras={extras}
