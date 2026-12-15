@@ -103,6 +103,7 @@ export const startExtensionSourceReview = async (
       separateProviderId: source.separateProviderId,
       incomingRef: incoming.kind === "named" ? incoming.ref : null,
       incomingVersion: manifest.version,
+      incomingFingerprint: fingerprintUpgradeWorkingTree(incomingPath),
       based: await prepareOriginal(source.ref, stage),
       createdAt: new Date().toISOString(),
     };
@@ -262,12 +263,22 @@ const applyReviewPlan = async <T>(
     throw new Error("The proposed merge changes the extension identity.");
   if (manifest.version !== record.incomingVersion)
     throw new Error(`Set the manifest version to ${record.incomingVersion} before applying the upgrade.`);
+  const stagedFingerprint = fingerprintUpgradeWorkingTree(candidatePath);
+  const originalReleasePath = join(directory, "incoming");
+  if (record.incomingFingerprint && record.incomingFingerprint !== fingerprintUpgradeWorkingTree(originalReleasePath))
+    throw new ExtensionUpgradeNeedsReviewError("The reviewed release changed. Start a new review.");
+  // A merge can retain arbitrary local files. Its upstream is a merge base,
+  // never proof that the registry published this working copy.
+  const ref =
+    record.incomingRef?.startsWith("psx:") && stagedFingerprint !== record.incomingFingerprint
+      ? `merged:${record.incomingRef}`
+      : record.incomingRef;
   return apply({
-    source: { path: candidatePath, ref: record.incomingRef },
+    source: { path: candidatePath, ref },
     upgrade: {
       workingFingerprint,
-      stagedFingerprint: fingerprintUpgradeWorkingTree(candidatePath),
-      originalReleasePath: join(directory, "incoming"),
+      stagedFingerprint,
+      originalReleasePath,
     },
   });
 };

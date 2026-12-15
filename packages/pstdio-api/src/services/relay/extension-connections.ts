@@ -1,4 +1,4 @@
-import { legacyCloudOwners } from "../../features/extensions/extension-catalog";
+import { legacyCloudOwners } from "../legacy-cloud-owners";
 import { startCoreRecordSync } from "./core-records";
 import type { RelayDeps } from "./deps";
 import { extensionOwnerContextKey, startRelayExtension } from "./extension-owner";

@@ -41,6 +41,7 @@ interface InstallationIntent {
   sourceHash: string;
   preserveDependencies: boolean;
   replaceExisting: boolean;
+  reviewedFingerprint?: string;
   upgradeFromVersion?: string | null;
   upgradeBaseline?: string;
   revision?: PreparedExtensionRevision;
@@ -105,7 +106,7 @@ export const activatePreparedInstall = async (transaction: ExtensionInstallTrans
     return runExtensionPreparation<void>("install.activate", { transaction }, { priority: "requested" });
   const intent = readIntent(transaction);
   if (intent.ownership) return assertPreparedInstallOwned(transaction);
-  const { upgradeBaseline } = intent;
+  const baseline = intent.upgradeBaseline ?? intent.reviewedFingerprint;
   await promotePreparedSource(
     intent.installPath,
     intent.targetPath,
@@ -114,6 +115,8 @@ export const activatePreparedInstall = async (transaction: ExtensionInstallTrans
     (ownership) => {
       // The target can move forward while an upgrade for another project is being prepared.
       // This callback runs under the destination lock, before the ownership token or files change.
+      if (intent.reviewedFingerprint)
+        assertExtensionUpgradeWorkingTree(intent.targetPath, intent.reviewedFingerprint, { ignoreGit: true });
       if (intent.upgradeFromVersion !== undefined) {
         const next =
           intent.revision?.manifest.version ?? readPackageManifestMetadata(intent.installPath).manifest?.version;
@@ -124,7 +127,10 @@ export const activatePreparedInstall = async (transaction: ExtensionInstallTrans
       intent.ownership = ownership;
       writeIntent(transaction.intentPath, intent);
     },
-    upgradeBaseline ? (previousPath) => assertExtensionUpgradeWorkingTree(previousPath, upgradeBaseline) : undefined,
+    baseline
+      ? (previousPath) =>
+          assertExtensionUpgradeWorkingTree(previousPath, baseline, { ignoreGit: !!intent.reviewedFingerprint })
+      : undefined,
   );
 };
 const oldDependencies = (intent: InstallationIntent) => join(intent.root, ".previous", "node_modules");
@@ -168,9 +174,10 @@ const restorePreviousInstall = (intent: InstallationIntent) => {
 };
 const preserveChangedUpgradeBackup = (intent: InstallationIntent, transaction: ExtensionInstallTransaction) => {
   const previous = join(intent.root, ".previous");
-  if (!intent.upgradeBaseline || !existsSync(previous)) return;
+  const baseline = intent.upgradeBaseline ?? intent.reviewedFingerprint;
+  if (!baseline || !existsSync(previous)) return;
   try {
-    assertExtensionUpgradeWorkingTree(previous, intent.upgradeBaseline);
+    assertExtensionUpgradeWorkingTree(previous, baseline, { ignoreGit: !!intent.reviewedFingerprint });
     return;
   } catch {
     // An editor can still write to the moved directory while the host publishes the new revision.

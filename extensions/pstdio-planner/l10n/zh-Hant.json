@@ -2,9 +2,7 @@
   "navigation.files": "檔案",
   "navigation.workspaces": "工作區",
   "navigation.sessions": "工作階段",
-  "timeline.page.title": "專案時間軸",
   "timeline.settings.read.title": "讀取里程碑",
-  "timeline.view.title": "專案時間軸",
   "commands.openTickets": "開啟工單",
   "archiveState.active": "使用中",
   "archiveState.archived": "已封存",
@@ -143,7 +141,6 @@
   "timeline.autoBuild.requireMerged": "要求合併相依項目",
   "timeline.autoBuild.stuck": "自動建置無法繼續。請檢查相依項目、受阻原因和審查請求。",
   "timeline.autoBuild.supervisor": "監督代理程式",
-  "timeline.loading": "正在載入時間軸…",
   "attempts.expectedAttemptState.deprecated": "自 0.44 起淘汰。請使用擁有權檢查及 expectedRevision。已於 0.45 移除。",
   "autoBuild.candidates.deprecated": "自 0.44 起淘汰。請用 pst tickets next 查看範圍內的任務及其等待原因。已於 0.45 移除。",
   "reviewRequests.expectedAttemptState.deprecated": "自 0.44 起淘汰。請使用工作區擁有者及修訂版本檢查。已於 0.45 移除。"

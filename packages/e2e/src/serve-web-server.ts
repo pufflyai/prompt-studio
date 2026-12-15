@@ -36,7 +36,7 @@ export const serveWebServer = {
     PSTDIO_HOME: homePath,
     PSTDIO_LOG_PATH: join(repoRoot, "packages/e2e/test-results/ui-runtime", `${e2eRunId}.jsonl`),
     PSTDIO_DEFAULT_EXTENSIONS: PSTDIO_E2E_DEFAULT_EXTENSIONS,
-    PSTDIO_EXTENSION_RELEASE_REF: "e2e",
+    PSTDIO_EXTENSION_RELEASE_REF: "psx:https://base.prompt.studio/psx",
     PSTDIO_EXTENSION_SOURCE_ROOT: repoRoot,
     PSTDIO_TERMINAL_ORIGINS: uiOrigin,
     HOME: homePath,

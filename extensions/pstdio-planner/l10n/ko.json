@@ -2,9 +2,7 @@
   "navigation.files": "파일",
   "navigation.workspaces": "작업 공간",
   "navigation.sessions": "세션",
-  "timeline.page.title": "프로젝트 타임라인",
   "timeline.settings.read.title": "마일스톤 읽기",
-  "timeline.view.title": "프로젝트 타임라인",
   "commands.openTickets": "티켓 열기",
   "archiveState.active": "활성",
   "archiveState.archived": "보관됨",
@@ -143,7 +141,6 @@
   "timeline.autoBuild.requireMerged": "선행 작업 병합 필요",
   "timeline.autoBuild.stuck": "자동 빌드가 막혔습니다. 종속성, 차단 요인 및 검토 요청을 확인하세요.",
   "timeline.autoBuild.supervisor": "감독 에이전트",
-  "timeline.loading": "타임라인을 불러오는 중…",
   "attempts.expectedAttemptState.deprecated": "0.44에서 지원 중단되었습니다. 소유권 검사 및 expectedRevision을 사용하세요. 0.45에서 제거되었습니다.",
   "autoBuild.candidates.deprecated": "0.44에서 지원 중단되었습니다. 범위 내 작업과 대기 이유는 pst tickets next로 확인하세요. 0.45에서 제거되었습니다.",
   "reviewRequests.expectedAttemptState.deprecated": "0.44에서 지원 중단되었습니다. 작업 공간 소유자와 리비전 검사를 사용하세요. 0.45에서 제거되었습니다."

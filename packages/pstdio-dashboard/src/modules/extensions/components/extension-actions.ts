@@ -1,4 +1,5 @@
 import { PstdioApiError } from "@pstdio/sdk/client";
+import type { InstallTarget } from "pstdio-api-contracts";
 import { extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { extensionInventorySubject } from "@/shared/extensions/use-extension-mutation";
@@ -84,10 +85,11 @@ const reclaimDraft = async (tracker: InventoryTracker | undefined, recovery?: Op
   return moved || !tracker.operations.getSnapshot().recovery.some((entry) => entry.id === recovery.id);
 };
 
+export type MarketplaceReplacement = { name: string; target?: InstallTarget; retry: () => Promise<void> };
 interface ActionSnapshot {
   filters: ExtensionFilters;
   installedIds: Record<string, string>;
-  replacement: { name: string; retry: () => Promise<void> } | null;
+  replacement: MarketplaceReplacement | null;
   actions: Record<string, ExtensionActionState>;
   batch?: ExtensionUpgradeBatch;
 }

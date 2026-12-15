@@ -2,9 +2,7 @@
   "navigation.files": "Archivos",
   "navigation.workspaces": "Espacios de trabajo",
   "navigation.sessions": "Sesiones",
-  "timeline.page.title": "Cronología del proyecto",
   "timeline.settings.read.title": "Consultar hitos",
-  "timeline.view.title": "Cronología del proyecto",
   "commands.openTickets": "Abrir tickets",
   "archiveState.active": "Activo",
   "archiveState.archived": "Archivado",
@@ -143,7 +141,6 @@
   "timeline.autoBuild.requireMerged": "Exigir que se hayan fusionado las dependencias",
   "timeline.autoBuild.stuck": "Auto Build está bloqueado. Comprueba las dependencias, los bloqueos y las solicitudes de revisión.",
   "timeline.autoBuild.supervisor": "Supervisor",
-  "timeline.loading": "Cargando la cronología…",
   "attempts.expectedAttemptState.deprecated": "Obsoleto desde la versión 0.44. Usa las comprobaciones de titularidad y expectedRevision. Se elimina en la versión 0.45.",
   "autoBuild.candidates.deprecated": "Obsoleto desde la versión 0.44. Usa pst tickets next para consultar el trabajo dentro del alcance y los motivos de espera. Se elimina en la versión 0.45.",
   "reviewRequests.expectedAttemptState.deprecated": "Obsoleto desde la versión 0.44. Usa el propietario del espacio de trabajo y la comprobación de revisión. Se elimina en la versión 0.45."

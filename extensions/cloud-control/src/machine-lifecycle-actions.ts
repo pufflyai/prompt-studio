@@ -46,7 +46,7 @@ export function createMachineLifecycleActions(getInstances = instancesFor) {
     params: inputParams,
     async run(ctx, input) {
       const result = await lifecycle.relaunchMachine.run(ctx, { ...input, ...sourceTarget(input.machineId) });
-      ctx.notify.toast({ type: "success", message: "New machine queued. Connect when it is ready." });
+      ctx.notify.toast({ type: "success", message: "New machine queued." });
       return result;
     },
   });
@@ -54,15 +54,15 @@ export function createMachineLifecycleActions(getInstances = instancesFor) {
     id: "machines.resume-row",
     title: l10n("cloud-workspaces.resume-machine", "Resume machine"),
     description: l10n(
-      "cloud-workspaces.restore-the-latest-ready-checkpoint-into-a-new-machine-including-its-files-and-conversation",
-      "Restore the latest ready checkpoint into a new machine, including its files and conversation.",
+      "cloud-workspaces.restore-the-latest-ready-checkpoint-into-a-new-machine",
+      "Restore the latest ready checkpoint into a new machine.",
     ),
     mutating: true,
     menus: [{ slot: machineActionsSlot, icon: "play", when: { metadata: { canResume: true } } }],
     params: { ...inputParams, templateVersion: providerParams.templateVersion },
     async run(ctx, input) {
       const result = await lifecycle.resumeMachine.run(ctx, { ...input, ...sourceTarget(input.machineId) });
-      ctx.notify.toast({ type: "success", message: "New machine queued. Connect when it is ready." });
+      ctx.notify.toast({ type: "success", message: "New machine queued." });
       return result;
     },
   });

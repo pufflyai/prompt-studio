@@ -67,8 +67,7 @@ export const MarketplaceExtensionRow = (props: MarketplaceExtensionRowProps) => 
           {extension.description}
         </Text>
         <Text textStyle="label/XS" color="fg.subtle" fontFamily="mono" truncate>
-          {extension.publisher ? `${extension.publisher} · ` : ""}
-          {extension.origin.url}@{extension.origin.ref}#{extension.origin.path}
+          PSX · {extension.extensionId ?? extension.installName}
         </Text>
       </Stack>
       <Box css={{ [wideExtensionPanel]: { width: "28" } }} maxW="full" minW="0">

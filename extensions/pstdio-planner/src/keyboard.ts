@@ -4,16 +4,8 @@ import { changeKeyboardStatus, keyboardStatusOptions } from "./commands/keyboard
 import { startWorkCommand } from "./commands/start-work";
 import { breakIntoSubTicketsCommand, refineTicketCommand } from "./commands/ticket-actions";
 import { ticketResourceKind } from "./resource-kinds";
-import { timelinePage } from "./timeline/pages";
 export const plannerKeyboardCommands = [changeKeyboardStatus, keyboardStatusOptions];
 export const plannerShortcuts = [
-  defineKeybinding({
-    id: "go-timeline",
-    layer: "go",
-    key: "T",
-    sticky: true,
-    action: { kind: "page", page: timelinePage.ref },
-  }),
   defineKeybinding({
     id: "create-ticket",
     layer: "create",

@@ -61,7 +61,7 @@ const registryRef = bakedExtensionReleaseRef();
 
   const seed = await bundledStarters(process.cwd(), registryRef, target);
   const starter = compiledStarterInputs(process.cwd(), seed, target);
-  const bootstrap = await extensionBootstrap(process.cwd(), registryRef, seed);
+  const bootstrap = await extensionBootstrap(registryRef, seed);
   writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
   const defines = [
     "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,

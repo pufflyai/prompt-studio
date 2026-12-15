@@ -47,19 +47,19 @@ test("keeps individual recovery after completed bulk upgrade progress disappears
   const project = (await created.json()) as { id: string };
   const inventory = await (await request.get(`${uiOrigin}/v1/projects/${project.id}/extensions`)).json();
   const targets: ProjectExtensionInstance[] = inventory.extensions
-    .slice(0, 3)
+    .slice(0, 4)
     .map((extension: ProjectExtensionInstance, index: number) => ({
       ...extension,
-      canUpgrade: index !== 2,
-      hasPublishedAlternative: index === 2,
-      ...(index === 2 && { scope: "repo", enabled: true }),
+      canUpgrade: index !== 3,
+      hasPublishedAlternative: index === 3,
+      ...(index >= 2 && { scope: "repo", enabled: true }),
     }));
-  expect(targets).toHaveLength(3);
+  expect(targets).toHaveLength(4);
   const waiting: { route: Route; extension: ProjectExtensionInstance }[] = [];
   const heldReads: Route[] = [];
   const releaseComparison = Promise.withResolvers<void>();
   let holdReads = false;
-  await page.route(`**/v1/projects/${project.id}/extensions`, async (route) => {
+  await page.route(`**/v1/projects/${project.id}/extensions*`, async (route) => {
     if (holdReads) {
       heldReads.push(route);
       return;
@@ -86,6 +86,7 @@ test("keeps individual recovery after completed bulk upgrade progress disappears
   await expect.poll(() => waiting.length).toBe(2);
   await expect(row(targets[2]!.id).getByTestId("extension-row-upgrade")).toHaveText("Waiting");
   await expect(row(targets[2]!.id).getByTestId("extension-row-upgrade")).not.toHaveAttribute("aria-busy", "true");
+  await expect(row(targets[3]!.id).getByTestId("extension-row-upgrade")).toHaveText("Review published version");
   for (const target of targets.slice(0, 2)) {
     const button = row(target.id).getByTestId("extension-row-upgrade");
     await expect(button).toContainText("Upgrading");
@@ -273,7 +274,7 @@ test("keeps install retries and toggle progress attached to their controls acros
   };
   let installed = false;
   const installs: Route[] = [];
-  await page.route(`**/v1/projects/${project.id}/extensions`, async (route) => {
+  await page.route(`**/v1/projects/${project.id}/extensions*`, async (route) => {
     await route.fulfill({
       json: {
         ...inventory,
@@ -314,11 +315,34 @@ test("keeps install retries and toggle progress attached to their controls acros
   await expect(availableButton).toHaveAttribute("aria-busy", "true");
   await installs[1]!.fulfill({
     status: 409,
-    json: { error: "Already installed", code: "extension_already_installed" },
+    json: {
+      error: "Already installed",
+      code: "extension_target_changed",
+      details: {
+        id: catalog.extensionId,
+        installName: catalog.extensionId,
+        scope: "user",
+        host: "Host",
+        project: "Feedback",
+        existing: {
+          id: catalog.extensionId,
+          source: "/old",
+          version: "0.8.0",
+          localEdits: "present",
+          expectedTarget: "d".repeat(64),
+          affectedProjects: ["Feedback"],
+          otherAffectedProjectCount: 1,
+        },
+      },
+    },
   });
   await page.getByRole("button", { name: "Replace", exact: true }).click();
   await expect.poll(() => installs.length).toBe(3);
-  expect(installs[2]!.request().postDataJSON().force).toBe(true);
+  expect(installs[2]!.request().postDataJSON()).toMatchObject({
+    force: true,
+    expectedId: catalog.extensionId,
+    expectedTarget: "d".repeat(64),
+  });
   const detail = page.getByTestId("extension-detail").filter({ visible: true });
   installed = true;
   await installs[2]!.fulfill({ json: { extension: instance } });

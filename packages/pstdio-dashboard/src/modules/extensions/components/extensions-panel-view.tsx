@@ -20,7 +20,7 @@ import {
   isIndividualExtension,
   matchesExtensionSearch,
 } from "./extension-filters";
-import { ExtensionFolderDropZone } from "./extension-folder-drop-zone";
+import { ExtensionFolderDropZone, type ExtensionFolderDropZoneProps } from "./extension-folder-drop-zone";
 import { unavailableExtensionHarnesses } from "./extension-harness-availability";
 import { ExtensionListRow } from "./extension-list-row";
 import { ExtensionUpgradeProgress } from "./extension-upgrade-progress";
@@ -43,7 +43,7 @@ export interface ExtensionsPanelViewProps {
   batch?: ExtensionUpgradeBatch;
   marketplace: MarketplaceExtension<true>[];
   marketplaceReady?: boolean;
-  marketplaceError?: Error;
+  marketplaceError?: Error | string;
   onRetryMarketplace?: () => void;
   diagnostics: ExtensionDiagnostic[];
   automations: WorkbenchExtensionAutomationRecord[];
@@ -62,7 +62,7 @@ export interface ExtensionsPanelViewProps {
   onOpenMarketplace?: (extension: MarketplaceExtension<true>) => void;
   onUpgradeAll?: (extensions: ProjectExtensionInstance[]) => void;
   onDropFolder?: (directory: FileSystemDirectoryEntry) => void;
-  onChooseFolder?: () => void;
+  installMenu?: ExtensionFolderDropZoneProps["installMenu"];
 }
 
 const compareDisplayName = (a: { displayName: string }, b: { displayName: string }) =>
@@ -132,6 +132,10 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
   const upgradable = selectExtensionUpgradeCandidates(extensions).filter(
     ({ id }) => !sourceChangingIds?.has(id) && canStartExtensionUpgrade(actionStates[id]),
   );
+  const unavailable =
+    typeof marketplaceError === "string"
+      ? marketplaceError
+      : t("projectSettings.extensionsPanel.marketplace.loadError", "Couldn't load PSX extensions.");
   const folderAction = actionStates.$folder;
 
   return (
@@ -167,7 +171,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
           <ExtensionFolderDropZone
             addingLabel={folderAction?.status === "running" ? folderAction.label : undefined}
             onDropFolder={(folder) => onDropFolder?.(folder)}
-            onChooseFolder={props.onChooseFolder}
+            installMenu={props.installMenu}
             error={folderAction}
             onDismissError={() => onDismissAction?.("$folder", folderAction)}
             onRetryError={() => onRetryAction?.("$folder")}
@@ -273,7 +277,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
             {!marketplaceError && <Spinner size="xs" color="fg.muted" aria-hidden="true" />}
             <Text textStyle="paragraph/S/regular" color="fg.muted">
               {marketplaceError
-                ? t("projectSettings.extensionsPanel.marketplace.loadError", "Couldn't load available extensions.")
+                ? unavailable
                 : t("projectSettings.extensionsPanel.marketplace.loading", "Checking for available extensions…")}
             </Text>
             {marketplaceError && onRetryMarketplace && (

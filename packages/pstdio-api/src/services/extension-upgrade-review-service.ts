@@ -76,7 +76,8 @@ export const createExtensionUpgradeReviewService = (input: {
         separateProviderId: local.instance.id,
       };
     const { source_path: path, source_ref: ref } = existing.installedSource;
-    const keepGitHistory = existing.instance.enabled && keepsLocalCheckout(path);
+    const keepGitHistory =
+      existing.instance.enabled && (keepsLocalCheckout(path) || existing.installedSource.source_kind === "git");
     return { path, ref, ...(keepGitHistory && { separateProviderId: existing.instance.id }) };
   };
 
@@ -88,7 +89,7 @@ export const createExtensionUpgradeReviewService = (input: {
     const source = await getReviewSource(projectId, existing);
     const identity = existing.installedSource.extension_id;
     const input =
-      source.separateProviderId === instanceId && existing.installedSource.source_kind === "local_path"
+      source.separateProviderId === instanceId && ["local_path", "git"].includes(existing.installedSource.source_kind)
         ? await resolvePublishedInput(identity, existing.installedSource)
         : await resolveUpgradeInput(projectId, existing);
     return startExtensionSourceReview(

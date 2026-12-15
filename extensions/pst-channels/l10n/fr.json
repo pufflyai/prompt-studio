@@ -95,5 +95,6 @@
   "sources.allowHelp": "Collez les liens de profils Slack ou les identifiants de membres. Laissez vide pour autoriser tous les membres du canal.",
   "sources.model": "Fournisseur et modèle",
   "sources.link": "Collez le lien ou l’identifiant du canal. Invitez l’application Slack dans ce canal.",
-  "sources.channel": "Canal Slack"
+  "sources.channel": "Canal Slack",
+  "conversations.filesUnavailable": "Certains fichiers Slack n’ont pas été joints. La demande indique chaque fichier et la raison. Vérifiez les types et les tailles des fichiers, ainsi que la portée files:read de l’application Slack."
 }

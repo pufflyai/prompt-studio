@@ -3,14 +3,18 @@ import { join, relative } from "node:path";
 import { createExtensionIgnoreMatcher } from "./extension-ignore";
 
 /** Keep the source intact while staging an install, including shared named checkouts. */
-export const copyExtensionSource = async (sourcePath: string, targetPath: string) => {
-  const matcher = createExtensionIgnoreMatcher(sourcePath, { ignoreGit: false });
+export const copyExtensionSource = async (
+  sourcePath: string,
+  targetPath: string,
+  options: { tracked?: boolean } = {},
+) => {
+  const matcher = options.tracked ? undefined : createExtensionIgnoreMatcher(sourcePath, { ignoreGit: false });
   const directories: { path: string; mode: number }[] = [];
   const include = (path: string) => {
     const rel = relative(sourcePath, path).replaceAll("\\", "/");
     if (rel === ".git" || rel.startsWith(".git/")) return true;
     if (rel === "node_modules" || rel.startsWith("node_modules/")) return false;
-    return !matcher.ignores(rel);
+    return !matcher?.ignores(rel);
   };
   async function* files(source: string, target: string): AsyncGenerator<{ source: string; target: string }> {
     // Apply source directory permissions after every leaf copy has completed.

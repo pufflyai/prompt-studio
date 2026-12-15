@@ -6,7 +6,17 @@ import {
   slackChannelId,
   slackUserId,
 } from "./gateway-protocol";
-import { type IngressDisposition, maxInboundLength, type SlackMessage, slackAppId } from "./slack-ingress";
+import {
+  fileFields,
+  type IngressDisposition,
+  maxExtraFileNames,
+  maxSlackFileRefs,
+  readSlackFiles,
+  type SlackMessage,
+  slackAppId,
+  slackFileName,
+  validInboundBody,
+} from "./slack-ingress";
 
 const ingressAckMs = 2_500;
 const dispositions: IngressDisposition[] = ["persisted", "ignored", "retry"];
@@ -15,6 +25,9 @@ const correlationId = /^[a-f0-9-]{36}$/;
 const asMessage = (value: unknown): SlackMessage | undefined => {
   if (!value || typeof value !== "object") return;
   const message = value as Partial<SlackMessage>;
+  const listed = readSlackFiles(message.files);
+  const { extraFiles = 0, extraFileNames = [] } = message;
+  const shared = listed && { ...listed, extraFileNames, extraFiles };
   if (
     typeof message.appId !== "string" ||
     !slackAppId.test(message.appId) ||
@@ -32,12 +45,20 @@ const asMessage = (value: unknown): SlackMessage | undefined => {
     typeof message.threadTs !== "string" ||
     !slackMessageId.test(message.threadTs) ||
     (message.kind !== "message" && message.kind !== "app_mention") ||
-    typeof message.text !== "string" ||
-    !message.text.trim() ||
-    message.text.length > maxInboundLength
+    !shared ||
+    // Names were sanitized by the gateway. A different list means the frame was not produced by it.
+    shared.files.length !== (message.files?.length ?? 0) ||
+    !Array.isArray(extraFileNames) ||
+    extraFileNames.length > maxExtraFileNames ||
+    !extraFileNames.every((name) => typeof name === "string" && slackFileName(name) === name) ||
+    !Number.isSafeInteger(extraFiles) ||
+    extraFiles < 0 ||
+    (extraFiles + extraFileNames.length > 0 && shared.files.length !== maxSlackFileRefs) ||
+    !validInboundBody(message.text, shared)
   )
     return;
-  return message as SlackMessage;
+  const { files: _files, extraFiles: _extra, extraFileNames: _names, ...fields } = message as SlackMessage;
+  return { ...fields, ...fileFields(shared) };
 };
 
 export const gatewayIngress = (address: GatewayAddress, write: (frame: Uint8Array) => void) => {

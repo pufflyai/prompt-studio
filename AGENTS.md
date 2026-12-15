@@ -4,6 +4,8 @@ Read and follow this document before starting work:
 
 ## Work guidance
 
+Edit `AGENTS.md` only to add or remove guides. Put all other guidance changes in the relevant guide.
+
 | Guide                                                                                   | When to use                                                                 |
 | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | [Design](documentation/guidance/0002-design.md)                                         | Changing UI or interaction patterns.                                        |

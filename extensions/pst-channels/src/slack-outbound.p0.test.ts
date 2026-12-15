@@ -217,3 +217,80 @@ test("disconnect defers outstanding and late permission checks without sending a
   expect(await permissions.check(crypto.randomUUID())).toBe("pending");
   expect(frames).toHaveLength(1);
 });
+
+test("the gateway downloads only Slack-hosted files with its bot token and within host, size, time and redirect limits", async () => {
+  const token = "xoxb-fake-for-loopback-only";
+  const body = new Uint8Array(70_000).map((_, index) => index % 251);
+  const downloads: { path: string; authorization: string | null }[] = [];
+  const files: Record<string, Record<string, unknown>> = {};
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      if (url.pathname === "/api/files.info") {
+        const id = String((await request.formData()).get("file"));
+        return files[id]
+          ? Response.json({ ok: true, file: files[id] })
+          : Response.json({ ok: false, error: "file_not_found" });
+      }
+      downloads.push({ path: url.pathname, authorization: request.headers.get("authorization") });
+      if (url.pathname === "/redirect") return Response.redirect(new URL("/download", request.url).href, 302);
+      if (url.pathname === "/sign-in")
+        return new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } });
+      if (url.pathname === "/slow") return new Response(new ReadableStream({ start() {} }));
+      return new Response(body);
+    },
+  });
+  const origin = new URL(server.url).origin;
+  const hosted = (id: string, path: string, extra: Record<string, unknown> = {}) => {
+    files[id] = {
+      id,
+      name: "report.pdf",
+      mimetype: "application/pdf; charset=binary",
+      size: body.length,
+      mode: "hosted",
+      url_private_download: `${origin}${path}`,
+      ...extra,
+    };
+  };
+  hosted("F100", "/download");
+  hosted("F101", "/redirect");
+  hosted("F102", "/sign-in");
+  hosted("F103", "/slow");
+  hosted("F104", "/download", { url_private_download: "https://attacker.example/download" });
+  hosted("F105", "/download", { mode: "tombstone" });
+  hosted("F106", "/download", { mode: "external", is_external: true });
+  hosted("F107", "/download", { size: body.length - 1 });
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-files-"));
+  const transport = await openSlackOutbound({
+    token,
+    teamId: "T123",
+    stateRoot,
+    apiUrl: new URL("api/", server.url).href,
+    files: { origin, timeoutMs: 300 },
+  });
+  const target = { teamId: "T123", channelId: "C123", generation: 1 };
+  const read = (fileId: string, maxBytes?: number) => transport.slackFile?.({ target, fileId, maxBytes });
+  try {
+    expect(await read("F100")).toEqual({ kind: "file", name: "report.pdf", mimeType: "application/pdf", size: 70_000 });
+    expect(downloads).toEqual([]);
+    const downloaded = await read("F100", body.length);
+    expect(downloaded?.kind === "file" && Buffer.from(downloaded.data ?? []).equals(Buffer.from(body))).toBe(true);
+    expect(downloads).toEqual([{ path: "/download", authorization: `Bearer ${token}` }]);
+    expect(await read("F100", body.length - 1)).toEqual({ kind: "unavailable" });
+    for (const id of ["F101", "F102", "F103", "F104", "F105", "F106", "F107", "F999"]) {
+      expect({ id, result: await read(id, body.length) }).toEqual({ id, result: { kind: "unavailable" } });
+    }
+    expect(await transport.slackFile?.({ target: { ...target, teamId: "T999" }, fileId: "F100" })).toEqual({
+      kind: "unavailable",
+    });
+    // The redirect target was never requested, and the token never left the Slack file origin.
+    expect(downloads.map(({ path }) => path)).toEqual(["/download", "/redirect", "/sign-in", "/slow", "/download"]);
+  } finally {
+    await transport.close();
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+}, 15_000);

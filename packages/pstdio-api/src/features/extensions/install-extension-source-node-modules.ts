@@ -15,16 +15,16 @@ const runtimeDependencyNames = (sourcePath: string) => {
   return Object.keys(parsed.dependencies ?? {});
 };
 
-export const hasLocalDirectoryDependencies = (sourcePath: string) => {
+export const localDirectoryDependencies = (sourcePath: string) => {
   const manifest = JSON.parse(readFileSync(join(sourcePath, "package.json"), "utf8"));
   return Object.values({
     ...manifest.dependencies,
     ...manifest.devDependencies,
     ...manifest.optionalDependencies,
-  }).some((specifier) => {
-    if (typeof specifier !== "string" || !/^(file:|link:|\.\.?\/|\/)/.test(specifier)) return false;
+  }).flatMap((specifier) => {
+    if (typeof specifier !== "string" || !/^(file:|link:|\.\.?\/|\/)/.test(specifier)) return [];
     const dependency = resolve(sourcePath, specifier.replace(/^(file:|link:)/, ""));
-    return existsSync(dependency) && statSync(dependency).isDirectory();
+    return existsSync(dependency) && statSync(dependency).isDirectory() ? [dependency] : [];
   });
 };
 

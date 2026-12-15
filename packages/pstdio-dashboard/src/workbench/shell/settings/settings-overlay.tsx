@@ -11,6 +11,7 @@ import {
 } from "../../model";
 import { WorkbenchTreeView } from "../../renderers/tree/tree-view";
 import { WorkbenchIcon } from "../shared/icon";
+import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { SettingsLeaveWarning } from "./settings-leave-warning";
 import type { SettingsHostFields } from "./settings-page-context";
 import { SettingsSurfacePanel } from "./settings-surface-panel";
@@ -32,7 +33,7 @@ export const SettingsOverlay = (props: SettingsOverlayProps) => {
   const { input, settings, navTreeId, title, resolveScopeId } = props;
   useSettingsRevision(settings);
   // Extensions register after the navigation tree. Respect sections the user already collapsed.
-  const sections = settings.store.getState().sections;
+  const sections = useWorkbenchStore(settings.store, (state) => state.sections);
   useLayoutEffect(() => {
     getWorkbenchRenderers(input.workbench).expandSections(
       navTreeId,

@@ -7,7 +7,6 @@ import {
   ExtensionAlreadyInstalledError,
   installExtensionSource,
   isLocalExtensionSource,
-  namedSourceRef,
   RepoScopedExtensionNeedsProjectFolderError,
   resolvePstdioHome,
 } from "./install-extension-source";
@@ -286,35 +285,6 @@ describe("installExtensionSource", () => {
     expect(existsSync(join(pstdioHome, "extensions", "planner-dev", "extension.ts"))).toBe(true);
   });
 
-  test("records the commit the named source resolved to and passes the requested ref through", async () => {
-    const namedSource = join(root, "named-source");
-    makeExtension(namedSource, { id: "pstdio.planner", namespace: "planner", name: "Planner" });
-    const requestedRefs: Array<string | undefined> = [];
-
-    const result = await installExtensionSource({
-      source: "pstdio-planner",
-      ref: "pstdio@0.26.2",
-      skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
-      homedir: () => "/unused",
-      prepareNamedSource: async (name, _tempDir, ref) => {
-        requestedRefs.push(ref);
-        return {
-          path: namedSource,
-          ref: namedSourceRef("0f1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c", name),
-        };
-      },
-    });
-
-    expect(requestedRefs).toEqual(["pstdio@0.26.2"]);
-    // The pin is the commit, not the tag that was asked for: a tag can move, a commit cannot.
-    expect(result.source).toMatchObject({
-      kind: "named",
-      name: "pstdio-planner",
-      ref: "https://github.com/pufflyai/prompt-studio@0f1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c#extensions/pstdio-planner",
-    });
-  });
-
   test("rejects an unknown extension name before cloning", async () => {
     await expectRejection(
       installExtensionSource({
@@ -323,7 +293,7 @@ describe("installExtensionSource", () => {
         skipInstall: true,
         env: { PSTDIO_HOME: pstdioHome },
       }),
-    ).toThrow("No catalog entry for extension: missing-extension");
+    ).toThrow("full PSX ID");
   });
 
   test("validates a source that already occupies its install directory without touching it", async () => {

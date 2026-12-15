@@ -1,4 +1,5 @@
 import { type instancesFor, PocketCoderHttpError } from "./instances";
+import { machineRelayTarget } from "./machine-session";
 import { machineStateLabel } from "./machine-status";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
 import { machineKind } from "./resources";
@@ -58,7 +59,7 @@ export function projectMachineRow(
       type: machineKind.id,
       id: `${instanceId}:${machine.id}`,
       label: machine.external_id,
-      metadata: { canResume, canConnect: machine.state === "ready" },
+      metadata: { canResume, canConnect: machine.state === "ready" && !!machineRelayTarget(machine.metadata) },
     },
     values: {
       name: machine.external_id,

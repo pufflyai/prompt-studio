@@ -96,8 +96,7 @@ export const inspectExtensionInstallResources = (input: InstallExtensionSourceIn
   if (!writes) return {};
   const identity = canonicalExtensionId(manifest.id);
   const reads = resourcePaths(source);
-  // Local directory dependencies can install into the source checkout itself.
-  // Reserve it before preparation even if dependencies change after inspection.
+  // An in-place install can still update dependencies in the existing source.
   if (!input.skipInstall && !input.preparedSource) writes.push(...reads);
   return { identity, resources: [...new Set([...reads, ...writes])], reservation: { reads, writes } };
 };
