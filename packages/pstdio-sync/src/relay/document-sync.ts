@@ -38,6 +38,33 @@ const acknowledgeDocument = (input: Pick<DocumentSyncInput, "store" | "owner">, 
     missingUpdate(document, remote) ? undefined : revision,
   );
 
+const pendingChanges = (input: DocumentSyncInput, remote: Y.Doc, acknowledgedRevision: number, writable: boolean) => {
+  const { store, owner, trackReadOnlyChanges } = input;
+  if (!writable) {
+    if (!trackReadOnlyChanges) return false;
+    if (typeof trackReadOnlyChanges === "function") {
+      return store.transaction(owner, async ({ document }) => trackReadOnlyChanges(document, remote));
+    }
+  }
+  return store.revision
+    ? store.revision(owner).then((revision) => revision !== acknowledgedRevision)
+    : store.transaction(owner, async ({ document }) => !!missingUpdate(document, remote));
+};
+
+const readOnlyContentAvailable = async (
+  { store, owner }: DocumentSyncInput,
+  remote: Y.Doc,
+  merge: () => Promise<Y.Doc | null>,
+) => {
+  // A directory can announce a text file before the writer publishes its initial history.
+  if (store.initialHistory && isEmptyDocument(remote))
+    return store.transaction(owner, async ({ document }) => !isEmptyDocument(document));
+  const merged = await merge();
+  merged?.destroy();
+  // Adopting independent histories needs a writer. Until then the remote text has not been applied.
+  return merged !== null;
+};
+
 export const createDocumentSync = (input: DocumentSyncInput) => {
   const { owner, store, space, documentId, relay } = input;
   const limits = input.limits ?? latestStateLimits;
@@ -236,8 +263,9 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
     writable = (await input.canWrite?.()) ?? true;
     if (!writable) {
       await read();
-      (await mergeLocal())?.destroy();
-      downloaded = !incomplete;
+      const available = await readOnlyContentAvailable(input, remote, mergeLocal);
+      if (input.trackReadOnlyChanges === true) await acknowledge();
+      downloaded = !incomplete && available;
       return;
     }
     while (true) {
@@ -263,11 +291,7 @@ export const createDocumentSync = (input: DocumentSyncInput) => {
     // Compare against the relay replica, including delete-only edits. A durable local
     // transaction after synchronization must immediately stop reporting synced.
     status: async () => {
-      const pending =
-        writable &&
-        (store.revision
-          ? (await store.revision(owner)) !== acknowledgedRevision
-          : await store.transaction(owner, async ({ document }) => !!missingUpdate(document, remote)));
+      const pending = await pendingChanges(input, remote, acknowledgedRevision, writable);
       return { downloaded, pending, needsAttention: incomplete };
     },
     close: () => remote.destroy(),

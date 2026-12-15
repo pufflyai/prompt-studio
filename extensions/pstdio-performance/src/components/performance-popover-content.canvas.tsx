@@ -6,6 +6,7 @@ import { PerformancePopoverContent, type PerformancePopoverContentProps } from "
 import {
   backendSnapshot,
   browserSnapshot,
+  catalogWaitSnapshot,
   collectingSnapshot,
   loadFrameRate,
   manyExtensionsSnapshot,
@@ -153,6 +154,10 @@ export const GpuBusy: Story = {
 export const Backend: Story = {
   id: "extensions-performance-popover--backend",
   args: { snapshot: backendSnapshot },
+};
+export const CatalogWait: Story = {
+  id: "extensions-performance-popover--catalog-wait",
+  args: { snapshot: catalogWaitSnapshot },
 };
 export const BackendReconnecting: Story = {
   id: "extensions-performance-popover--backend-reconnecting",

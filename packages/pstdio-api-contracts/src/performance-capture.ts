@@ -28,6 +28,8 @@ export interface PerformanceRuntimeReading {
     queuedBytes: number;
     /** Times a worker evaluated an extension entry to read its definition. Cached definitions do not count. */
     extensionImports: number;
+    /** Age of the oldest pending or deferred project catalog refresh. Older hosts omit it. */
+    extensionCatalogWaitMs?: number;
   };
 }
 

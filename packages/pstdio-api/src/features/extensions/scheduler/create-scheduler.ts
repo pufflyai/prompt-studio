@@ -141,8 +141,14 @@ export const createScheduler = (input: SchedulerInput): Scheduler => {
       return;
     }
 
+    if (disposed) return;
     await ensureWatermarksLoaded();
+    if (disposed) return;
 
+    reconcile(jobs);
+  };
+
+  const reconcile = (jobs: Job[]) => {
     const seen = new Set<string>();
 
     for (const job of jobs) {

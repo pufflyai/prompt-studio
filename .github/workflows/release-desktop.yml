@@ -166,6 +166,26 @@ jobs:
         with:
           source-path: __test-tmp__/app-build
           upgrade-only: ${{ !matrix.fresh }}
+      - name: Check out the Intel Mac baseline harness lockfiles
+        if: matrix.target == 'darwin-x64'
+        uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ inputs.baseline }}
+          path: __test-tmp__/harness-baseline
+          persist-credentials: false
+          sparse-checkout: |
+            /extensions/harness-codex/package.json
+            /extensions/harness-codex/bun.lock
+            /extensions/harness-claude-code/package.json
+            /extensions/harness-claude-code/bun.lock
+          sparse-checkout-cone-mode: false
+      - name: Prepare Intel Mac baseline harness package downloads
+        if: matrix.target == 'darwin-x64'
+        id: baseline-harness-cache
+        uses: ./.github/actions/cache-harness-packages
+        with:
+          source-path: __test-tmp__/harness-baseline
+          upgrade-only: true
       - name: Run the owning harness smoke on the original native app
         shell: bash
         env:
@@ -173,7 +193,7 @@ jobs:
           BASELINE: ${{ inputs.baseline }}
           TARGET: ${{ matrix.target }}
           FRESH: ${{ matrix.fresh }}
-          E2E_BUN_CACHE_DIR: ${{ steps.harness-cache.outputs.path }}
+          E2E_BUN_CACHE_DIR: ${{ steps.baseline-harness-cache.outputs.path || steps.harness-cache.outputs.path }}
         run: |
           set -euo pipefail
           tar -xzf "validation-app-$TARGET.tar.gz" -C clients/desktop
@@ -454,6 +474,28 @@ jobs:
         with:
           upgrade-only: ${{ runner.os == 'Windows' }}
 
+      - name: Check out the Intel Mac baseline harness lockfiles
+        if: matrix.target == 'darwin-x64'
+        uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ inputs.harness_smoke_baseline }}
+          path: __test-tmp__/harness-baseline
+          persist-credentials: false
+          sparse-checkout: |
+            /extensions/harness-codex/package.json
+            /extensions/harness-codex/bun.lock
+            /extensions/harness-claude-code/package.json
+            /extensions/harness-claude-code/bun.lock
+          sparse-checkout-cone-mode: false
+
+      - name: Prepare Intel Mac baseline harness package downloads
+        if: matrix.target == 'darwin-x64'
+        id: baseline-harness-cache
+        uses: ./__test-tmp__/native-installer/.github/actions/cache-harness-packages
+        with:
+          source-path: __test-tmp__/harness-baseline
+          upgrade-only: true
+
       - name: Verify native harnesses on the first launch of an upgraded profile
         shell: bash
         env:
@@ -461,7 +503,7 @@ jobs:
           BASELINE: ${{ inputs.harness_smoke_baseline }}
           TARGET: ${{ matrix.target }}
           FRESH_HARNESS_SMOKE: ${{ inputs.harness_smoke && env.PSTDIO_PREBUILD_UPGRADE_TOOLS == '1' }}
-          E2E_BUN_CACHE_DIR: ${{ steps.harness-cache.outputs.path }}
+          E2E_BUN_CACHE_DIR: ${{ steps.baseline-harness-cache.outputs.path || steps.harness-cache.outputs.path }}
         run: |
           set -euo pipefail
           test -n "$BASELINE"

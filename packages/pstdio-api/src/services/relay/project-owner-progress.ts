@@ -43,6 +43,7 @@ export const projectOwnerProgress = (
     canRetry: status.canRetry ?? false,
     connected: status.connected,
     busy: status.busy,
+    pending: status.pending,
     downloaded: status.downloaded,
     phase: status.phase ?? (status.downloaded && !status.busy ? "ready" : "synchronizing-records"),
     phaseStartedAt: status.phaseStartedAt,

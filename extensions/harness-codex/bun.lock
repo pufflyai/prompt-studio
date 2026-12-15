@@ -6,7 +6,7 @@
       "name": "harness-codex",
       "dependencies": {
         "@openai/codex": "0.177.4",
-        "@pstdio/sdk": "0.47.0-nightly.20261112030231",
+        "@pstdio/sdk": "0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216",
       },
       "devDependencies": {
         "@types/bun": "1.4.4",
@@ -31,7 +31,7 @@
 
     "@openai/codex-win32-x64": ["@openai/codex@0.177.4-win32-x64", "", { "os": "win32", "cpu": "x64" }, "sha512-DYswDG//5F6E1/a5g16ymZV5lx5/zdhiY0tIMGqj2mYOD2/LO3/ymubqjP/HFdMfYv3Lx30mYrz8Fx/YscL+dg=="],
 
-    "@pstdio/sdk": ["@pstdio/sdk@0.47.0-nightly.20261112030231", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-B8JqGUf6uSrnG26oOal6wgadYzoNky/F3P4l692MfAhadwR/prYMTbSosFBnU+jQyAwiwMBu2r7h/4R0wfDAlw=="],
+    "@pstdio/sdk": ["@pstdio/sdk@0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-xHAnZcOYhtAcztcztwJpxfLC+aM6B0fxDsMVCQYYx1cIJb13ubxOGCT+vlqnYQurcZU6kcA9Tsmd/64CxK8Kow=="],
 
     "@tanstack/query-core": ["@tanstack/query-core@5.90.20", "", {}, "sha512-OMD2HLpNouXEfZJWcKeVKUgQ5n+n3A2JFmBaScpNDUqSrQSjiveC7dKMe53uJUg1nDG16ttFPz2xfilz6i2uVg=="],
 

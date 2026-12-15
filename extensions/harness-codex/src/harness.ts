@@ -10,7 +10,11 @@ import { recoverNativeHistory } from "./native-history";
 import { approvedPlanKey, readCodexProposedPlan } from "./plan-approval";
 import type { ThreadGoal } from "./protocol/v2/ThreadGoal";
 
-const sessionEnv = (ctx: HarnessContext, sessionId: string) => ({
+const sessionEnv = (
+  ctx: HarnessContext,
+  { sessionId, invocationToken }: { sessionId: string; invocationToken?: string },
+) => ({
+  PSTDIO_INVOCATION_TOKEN: invocationToken ?? "",
   PSTDIO_SESSION_ID: sessionId,
   ...(ctx.projectId ? { PSTDIO_PROJECT_ID: ctx.projectId } : {}),
 });
@@ -87,7 +91,7 @@ export const createCodexHarness = (overrides: Partial<CodexDeps> = {}): Omit<Har
 
     watchCommandState: (ctx, input, changed) =>
       input.sessionId
-        ? deps.runtime.observeCommands({ ...input, env: sessionEnv(ctx, input.sessionId) }, changed)
+        ? deps.runtime.observeCommands({ ...input, env: sessionEnv(ctx, { sessionId: input.sessionId }) }, changed)
         : () => {},
     getCommandState: async (ctx, input) => {
       if (!input.sessionId || !input.agentSessionId) return codexCommandState(input, null);
@@ -95,7 +99,7 @@ export const createCodexHarness = (overrides: Partial<CodexDeps> = {}): Omit<Har
         ...input,
         prompt: "",
         events: { getMessages: () => [], push: () => {} },
-        env: sessionEnv(ctx, input.sessionId),
+        env: sessionEnv(ctx, { sessionId: input.sessionId }),
       });
       const result = (await worker.request("thread/goal/get", { threadId: input.agentSessionId })) as {
         goal: ThreadGoal | null;
@@ -120,7 +124,7 @@ export const createCodexHarness = (overrides: Partial<CodexDeps> = {}): Omit<Har
     },
     listModels,
     fork: async (ctx, input) => ({
-      agentSessionId: await deps.runtime.fork({ ...input, env: sessionEnv(ctx, input.sessionId) }),
+      agentSessionId: await deps.runtime.fork({ ...input, env: sessionEnv(ctx, { sessionId: input.sessionId }) }),
     }),
 
     start: (ctx, input) =>
@@ -130,7 +134,7 @@ export const createCodexHarness = (overrides: Partial<CodexDeps> = {}): Omit<Har
         model: input.model,
         params: input.params,
         cwd: input.cwd,
-        env: sessionEnv(ctx, input.sessionId),
+        env: sessionEnv(ctx, input),
         events: input.events,
         signal: input.signal,
       }),
@@ -143,7 +147,7 @@ export const createCodexHarness = (overrides: Partial<CodexDeps> = {}): Omit<Har
         model: input.model,
         params: input.params,
         cwd: input.cwd,
-        env: sessionEnv(ctx, input.sessionId),
+        env: sessionEnv(ctx, input),
         events: input.events,
         signal: input.signal,
         messageOffset: input.messageOffset,
@@ -152,7 +156,7 @@ export const createCodexHarness = (overrides: Partial<CodexDeps> = {}): Omit<Har
 
     getMessages: async (ctx, input) =>
       snapshotCodexMessageImages(
-        await deps.runtime.readMessages({ ...input, env: sessionEnv(ctx, input.agentSessionId) }),
+        await deps.runtime.readMessages({ ...input, env: sessionEnv(ctx, { sessionId: input.agentSessionId }) }),
         input.cwd,
       ),
     recoverMessages: (_ctx, input) => recoverNativeHistory(input),

@@ -2,6 +2,8 @@ import { promisify } from "node:util";
 import { gunzip, gzip } from "node:zlib";
 import { and, eq, like } from "drizzle-orm";
 import type { StorageOwner } from "pstdio-sync";
+import { coreOwnerId, projectInfoDocumentId, readProjectInfo } from "pstdio-sync/records";
+import { publishedExtensionsId } from "pstdio-sync-contracts";
 import * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import { documents as storage_documents } from "../../db/schemas/documents";
@@ -54,28 +56,57 @@ export const textFileIds = async (db: Reader, owner: StorageOwner) =>
     .map((row) => (JSON.parse(row.id) as [string, string])[1])
     .sort();
 
-/** The project's extensions that saved data. Internal host owners have no extension instance and stay out. */
-export const dataOwners = async (db: Reader, projectId: string) =>
-  (
-    await db
-      .selectDistinct({ id: installed_extension_sources.extension_id })
-      .from(project_extensions)
-      .innerJoin(installed_extension_sources, eq(project_extensions.extension_ref, installed_extension_sources.id))
-      .innerJoin(
-        storageOwners,
-        and(
-          eq(storageOwners.project_id, projectId),
-          eq(storageOwners.extension_id, installed_extension_sources.extension_id),
-        ),
-      )
-      .innerJoin(storage_documents, eq(storage_documents.owner_id, storageOwners.id))
-      .where(eq(project_extensions.project_id, projectId))
-  )
-    .map((row) => row.id)
+/** Local data can predate first sync, even for an installed tool that is now disabled. */
+export const storedProjectExtensions = async (db: Reader, projectId: string) => {
+  const saved = await db
+    .selectDistinct({ id: storageOwners.extension_id })
+    .from(project_extensions)
+    .innerJoin(installed_extension_sources, eq(project_extensions.extension_ref, installed_extension_sources.id))
+    .innerJoin(
+      storageOwners,
+      and(
+        eq(storageOwners.project_id, projectId),
+        eq(storageOwners.extension_id, installed_extension_sources.extension_id),
+      ),
+    )
+    .innerJoin(storage_documents, eq(storage_documents.owner_id, storageOwners.id))
+    .where(eq(project_extensions.project_id, projectId));
+  return saved.map(({ id }) => id);
+};
+
+// A downloaded tool can have records here before it has an installed instance.
+export const dataOwners = async (db: Reader, projectId: string, legacyOwners: readonly string[] = []) => {
+  const document = await readDocument(db, { workbenchId: projectId, extensionId: coreOwnerId }, projectInfoDocumentId);
+  const info = readProjectInfo(document);
+  document.destroy();
+  const extensions = new Set(await storedProjectExtensions(db, projectId));
+  const internal = new Set([
+    coreOwnerId,
+    publishedExtensionsId,
+    "pstdio.automations",
+    "pstdio.local-history-owners",
+    "pstdio.history-references",
+  ]);
+  // Older published tools may have only a selector and no announced owner yet.
+  const published = await listProjectedRecords(db, { workbenchId: projectId, extensionId: publishedExtensionsId });
+  const selected = published.map(({ recordId }) => recordId).filter((id) => !id.startsWith("package:"));
+  for (const id of [...(info.dataOwners ?? []), ...selected]) {
+    if (!internal.has(id) && !id.startsWith("[")) extensions.add(id);
+  }
+  if (!info.dataOwnerInventoryComplete) for (const id of legacyOwners) extensions.add(id);
+  const saved = await db
+    .selectDistinct({ id: storageOwners.extension_id })
+    .from(storageOwners)
+    .innerJoin(storage_documents, eq(storage_documents.owner_id, storageOwners.id))
+    .where(eq(storageOwners.project_id, projectId));
+  return saved
+    .map(({ id }) => id)
+    .filter((id) => extensions.has(id))
     .sort();
+};
 
 // A read-only load of one saved document, so it can join the capture transaction.
-const readDocument = async (tx: Transaction, owner: StorageOwner, documentId: string) => {
+const readDocument = async (tx: Reader, owner: StorageOwner, documentId: string) => {
   const [saved] = await tx.select().from(storage_documents).where(fileDocumentWhere(owner, documentId));
   return saved ? (await loadFileDocument(documentFilesFor(tx), owner.workbenchId, saved)).document : new Y.Doc();
 };
@@ -102,6 +133,7 @@ export const readProjectContent = async (
   tx: Transaction,
   projectId: string,
   files: ReturnType<typeof recoveryFilesFor>,
+  legacyOwners?: readonly string[],
 ) => {
   const revisions = new Map(
     (
@@ -117,7 +149,7 @@ export const readProjectContent = async (
     ).map((row) => [row.id, row]),
   );
   const content: RecoveryOwnerContent[] = [];
-  for (const extensionId of await dataOwners(tx, projectId)) {
+  for (const extensionId of await dataOwners(tx, projectId, legacyOwners)) {
     const owner = { workbenchId: projectId, extensionId };
     const revision = revisions.get(extensionId)?.revision ?? 0;
     const [previous] = await tx

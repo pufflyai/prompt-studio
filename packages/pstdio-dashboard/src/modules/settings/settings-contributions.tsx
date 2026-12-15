@@ -1,5 +1,6 @@
 import i18n from "@/i18n";
 import { workbenchText } from "@/i18n/workbench-text";
+import { cloudSettingsSectionId } from "@/shared/app/cloud-settings-section";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { dashboardEditableTemplatesContextKey } from "@/shared/extensions/workbench-extension-contributions";
@@ -10,6 +11,7 @@ import {
 } from "@/workbench/public/index";
 import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { AppearanceSettingsPanel } from "./components/appearance-settings-panel";
+import { CloudSettingsPanel } from "./components/cloud-settings-panel";
 import { KeyboardShortcutsSettingsPanel } from "./components/keyboard-shortcuts-settings-panel";
 import { MachineTokensPanel } from "./components/machine-tokens-panel";
 import { ProjectDangerZone } from "./components/project-danger-zone";
@@ -81,6 +83,26 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
     },
     order: 20,
     scope: "project",
+  });
+
+  ctx.settings.registerSection({ id: cloudSettingsSectionId, title: "Cloud", order: 30, scope: "global" });
+  ctx.views.registerView({
+    id: "dashboard.settings.cloud",
+    title: "Cloud settings",
+    body: {
+      kind: "react",
+      render: ({ workbench }) => <CloudSettingsPanel projectId={getDashboardSelectedProjectId(workbench)} />,
+    },
+  });
+  ctx.settings.registerPanel({
+    id: "cloud",
+    title: "Cloud settings",
+    section: cloudSettingsSectionId,
+    kind: "view",
+    scope: "global",
+    order: 30,
+    icon: "Cloud",
+    viewId: "dashboard.settings.cloud",
   });
 
   ctx.views.registerView({

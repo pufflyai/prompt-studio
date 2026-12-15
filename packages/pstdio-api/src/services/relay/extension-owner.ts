@@ -194,12 +194,15 @@ export const startRelayExtension = async (input: {
   signal: AbortSignal;
   statusChanged: () => void;
   contextKey: string;
+  beforeStart?: () => Promise<void>;
   snapshot: RelaySnapshot;
   access: () => Promise<{ token: string; expiresAt: string }>;
 }) => {
   const { config, deps } = input;
   const extensionId = input.source.installedSource.extension_id;
   const owner = { workbenchId: config.workbenchId, extensionId };
+  const repoRoot = await resolveWorkspaceFilesPath(deps, { projectId: owner.workbenchId }, "read").catch(() => null);
+  await input.beforeStart?.();
   const controller = new AbortController();
   const signal = AbortSignal.any([controller.signal, input.signal]);
   const access = () => createReadBoundary(signal)(input.access);
@@ -214,7 +217,6 @@ export const startRelayExtension = async (input: {
     beforeDownload: () => traceRelayOwnerPhase(owner, "files-before", refreshFiles),
   });
   const snapshot = input.snapshot;
-  const repoRoot = await resolveWorkspaceFilesPath(deps, { projectId: owner.workbenchId }, "read").catch(() => null);
   const mounts = repoRoot
     ? snapshot.runtime.artifactMounts
         .filter((mount) => mount.extensionId === extensionId)

@@ -49,6 +49,12 @@ const prepareQuestionRun = (
   const answer = input.questionResponse ? questions.prepare(input.questionResponse) : undefined;
   return { input: answer ? { ...input, prompt: answer.text } : input, accept: answer?.accept };
 };
+const changesCommandState = (message: import("./app-server-rpc").RpcMessage) =>
+  message.method?.startsWith("thread/goal/") ||
+  message.method === "turn/completed" ||
+  message.method === "thread/settings/updated" ||
+  (message.method === "item/completed" && (message.params?.item as { type?: string } | undefined)?.type === "plan");
+
 export const createCodexWorker = (
   input: StartSpawnInput,
   rpc: ReturnType<typeof createAppServerTransport>,
@@ -63,14 +69,7 @@ export const createCodexWorker = (
     receive: (message: import("./app-server-rpc").RpcMessage) => {
       thread.receive(message);
       active?.receive(message);
-      if (
-        message.method?.startsWith("thread/goal/") ||
-        message.method === "turn/completed" ||
-        message.method === "thread/settings/updated" ||
-        (message.method === "item/completed" &&
-          (message.params?.item as { type?: string } | undefined)?.type === "plan")
-      )
-        commandStateChanged?.();
+      if (changesCommandState(message)) commandStateChanged?.();
     },
     disconnect: () => {
       closed = true;
@@ -81,13 +80,10 @@ export const createCodexWorker = (
   };
   rpc.retain(owner);
   const thread = createCodexThread(rpc, identity, owner);
-  const load = (run: StartSpawnInput & Partial<ResumeSpawnInput>) => {
+  const load = (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation = false) => {
     if (closed) throw new Error("Codex owner disposed.");
     const signal = run.signal ? AbortSignal.any([run.signal, disposal.signal]) : disposal.signal;
-    return thread.load({ ...run, signal }).then((id) => {
-      commandStateChanged?.();
-      return id;
-    });
+    return thread.load({ ...run, signal }, rotateInvocation).finally(() => commandStateChanged?.());
   };
   const ready = rpc.ready;
   const lost = () => {
@@ -154,7 +150,7 @@ export const createCodexWorker = (
     runInput.signal?.addEventListener("abort", abort, { once: true });
     try {
       runInput.signal?.throwIfAborted();
-      const id = await load(runInput);
+      const id = await load(runInput, true);
       await prepareNativeRun(rpc, operation, id, runInput, command);
       runInput.signal?.throwIfAborted();
       if (closed) throw new Error("Codex owner disposed.");
@@ -191,6 +187,7 @@ export const createCodexWorker = (
     load,
     isClosed: () => closed,
     threadId: thread.id,
+    subscribedId: thread.subscribedId,
     model: thread.model,
     prepareGoalUpdate: () => {
       const owner = active;
@@ -214,7 +211,7 @@ export const createCodexWorker = (
     },
     request: createCodexWorkerRequest({
       rpc,
-      initial: input,
+      initial: { ...input, env: { ...input.env, PSTDIO_INVOCATION_TOKEN: "" } },
       pending,
       track,
       load,
@@ -247,6 +244,8 @@ export const createCodexWorker = (
             return true;
           } catch (error) {
             closed = rpc.isClosed();
+            thread.unconfirmedRelease();
+            commandStateChanged?.();
             throw error;
           }
         },

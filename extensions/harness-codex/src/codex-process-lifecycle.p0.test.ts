@@ -36,9 +36,27 @@ test.skipIf(process.platform === "win32")("kills native descendants after their 
     process.kill(child.pid!, "SIGKILL");
     await child.onExit;
     child.kill();
-    // An exited orphan can retain its PID until the container's init reaps it.
-    await terminated.promise;
-    await closed;
+    // macOS may reap the whole group with the launcher, before SIGTERM can be observed.
+    // In that case prove the descendant is gone instead of waiting for a message from it.
+    if (process.platform === "darwin") {
+      await closed;
+      const gone = (pid: number) => {
+        try {
+          process.kill(pid, 0);
+          return false;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+          return true;
+        }
+      };
+      for (let i = 0; i < 100 && !gone(descendant); i++) await Bun.sleep(10);
+      expect(gone(descendant)).toBe(true);
+      descendant = undefined;
+    } else {
+      // An exited orphan can retain its PID until the container's init reaps it.
+      await terminated.promise;
+      await closed;
+    }
     expect(child.stdout.destroyed).toBe(true);
   } finally {
     child.kill();

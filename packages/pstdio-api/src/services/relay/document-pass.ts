@@ -6,6 +6,7 @@ import {
   createRecordStreamSync,
   type fetchSyncSpaces,
 } from "pstdio-sync/relay";
+import type { Doc } from "yjs";
 import { createRecordAssets } from "../../features/extensions/command-environment/record-assets";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { createRelayDocumentJobs, RelayDocumentRetiredError } from "./document-jobs";
@@ -16,12 +17,24 @@ import { traceDocumentProgress, traceDocumentSync, traceRecordStreamStore } from
 import type { RelayWorkbench } from "./runtime";
 import type { createSourceActivity } from "./source-activity";
 
+const directoryChanges = (local: Doc, remote: Doc) => {
+  const localLogs = local.getMap("append-logs");
+  const remoteLogs = remote.getMap("append-logs");
+  for (const [key, entry] of localLogs) {
+    if (JSON.stringify(entry) !== JSON.stringify(remoteLogs.get(key))) return true;
+  }
+  const saved = local.getMap("data-migrations");
+  const synced = remote.getMap("data-migrations");
+  return saved.size !== synced.size || [...saved.keys()].some((key) => !synced.has(key));
+};
+
 export interface ExtensionDocumentSyncInput {
   config: RelayWorkbench;
   owner: { workbenchId: string; extensionId: string };
   deps: ExtensionsRouteDeps;
   access: () => Promise<{ token: string; expiresAt: string }>;
   canWrite?: () => Promise<boolean>;
+  readOnly?: boolean;
   discoveryNeeded?: () => void;
   subscribe?: SubscribeDocument;
   statusChanged?: () => void;
@@ -60,6 +73,7 @@ export const initializeDocumentPass = async (
     owner,
     space,
     service: deps.extensionStorageService.logs,
+    readOnly: input.readOnly,
     relay,
     signal: workSignal,
     subscribe: input.subscribe,
@@ -78,6 +92,8 @@ export const initializeDocumentPass = async (
         assets: createRecordAssets(deps.assetTransferService, owner, workSignal),
         relay: relay(documentId),
         canWrite: input.canWrite,
+        // Derived directory entries differ per device. Only migration markers and log registrations are shared.
+        trackReadOnlyChanges: input.readOnly && (name === "records" ? directoryChanges : true),
         quarantine: quarantine(documentId),
       });
       return { documentId, sync: traceDocumentSync(owner, name === "records" ? "directory" : "document", sync) };
@@ -88,6 +104,7 @@ export const initializeDocumentPass = async (
     documentId: recordStreamId,
     relay: relay(recordStreamId),
     canWrite: input.canWrite,
+    trackReadOnlyChanges: input.readOnly,
     store: traceRecordStreamStore(
       owner,
       deps.extensionStorageService.documents.recordStream(owner),

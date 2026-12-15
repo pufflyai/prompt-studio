@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION, viewDataEvents } from "pstdio-api-contracts/extension-kernel";
 import { createProjectsDBService } from "pstdio-db";
 import { closeBackendWorkers } from "pstdio-extensions";
 import { artifactFilesFixture } from "../../../services/shared-files/artifact-files.fixture";
@@ -159,6 +159,7 @@ const createHarness = async (listProjectIds = async () => ["project-1"]) => {
       .map((event) => (event.data as { eventId: string }).eventId);
   return {
     boards,
+    eventBus,
     catalog,
     changeEvents,
     disable: () => {
@@ -238,6 +239,18 @@ describe("artifact mount watch service", () => {
     ]);
     expect(harness.changeEvents()).toEqual(["artifact.changed:pstdio.dashboards.artifact.boards"]);
     expect(readFileSync(join(harness.boards(), "index.json"), "utf8")).toBe('["ops.json","sales.json"]');
+  });
+
+  test("a catalog retry picks up new mount targets without another source edit", async () => {
+    const harness = await createHarness();
+    await harness.service.refresh();
+    harness.workspace.root_path = tempDir("pstdio-artifact-watch-retry-");
+    harness.eventBus.emit("extension_events", "set", {
+      id: crypto.randomUUID(),
+      projectId: "project-1",
+      eventId: viewDataEvents.extensionCatalogChanged.id,
+    });
+    await waitFor(() => existsSync(harness.boards()));
   });
 
   test("moves watches with the default workspace and closes them when the extension is disabled", async () => {
