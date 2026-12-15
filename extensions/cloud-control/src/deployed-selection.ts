@@ -39,8 +39,14 @@ export const deployedSelectionWorker = defineCommand({
           const machine = await getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal);
           if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
           if (remove) {
-            await ctx.resources.removed(target);
-            await ctx.storage.set(dismissedDeployedMachineKey(machineId, access), true);
+            const key = dismissedDeployedMachineKey(machineId, access);
+            await ctx.storage.set(key, true);
+            try {
+              await ctx.resources.removed(target);
+            } catch (error) {
+              await ctx.storage.delete(key);
+              throw error;
+            }
           }
           await recordMachineAction(ctx, target.id, null);
           await ctx.events.emit(changed, {});
