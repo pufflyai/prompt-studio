@@ -116,23 +116,46 @@ const prepareFile = async (
   }
 };
 
-// Uploads whose outcome is not saved yet. The next pass records the same upload
+// Uploads whose outcome could not be saved. The next pass records the same upload
 // instead of uploading again, or removes it once its request has ended. They last
-// as long as this gateway worker.
-const unrecorded = new Map<string, { eventId: string; file: InboundFile }>();
-const unrecordedKey = (eventId: string, slackFileId: string) => `${eventId}:${slackFileId}`;
+// as long as this backend worker, which serves every project, so each entry keeps
+// its project and only that project's passes settle it.
+type Unrecorded = { projectId: string; eventId: string; file: InboundFile };
+const unrecorded = new Map<string, Unrecorded>();
+const unrecordedKey = (projectId: string, eventId: string, slackFileId: string) =>
+  JSON.stringify([projectId, eventId, slackFileId]);
 const isRecorded = (event: Inbound | undefined, file: InboundFile) =>
   !!event?.attachments?.some(({ slackFileId, fileId }) => slackFileId === file.slackFileId && fileId === file.fileId);
+const maxOutcomeWrites = 3;
 
 // Saves one file outcome. A thrown write may still have committed, so the record decides.
+// A failed or conflicting write is retried against the current request at once, so an
+// upload rarely depends on this worker's memory.
 const recordOutcome = async (ctx: CommandContext, observed: StorageRecord, current: Inbound, next: InboundFile) => {
-  const { fileRetry: _retry, ...request } = current;
-  const attachments = [...(current.attachments ?? []), next];
-  const saved = await writeInbound(ctx.storage, observed, { ...request, attachments }).catch(async () =>
-    isRecorded((await readInbound(ctx.storage, current.id)).value, next),
-  );
-  if (saved) unrecorded.delete(unrecordedKey(current.id, next.slackFileId));
-  return saved;
+  const key = unrecordedKey(ctx.projectId, current.id, next.slackFileId);
+  let latest: { record: StorageRecord; value: Inbound | undefined } = { record: observed, value: current };
+  for (let attempt = 0; attempt < maxOutcomeWrites && latest.value; attempt++) {
+    const { fileRetry: _retry, ...request } = latest.value;
+    const attachments = [...(latest.value.attachments ?? []), next];
+    if (await writeInbound(ctx.storage, latest.record, { ...request, attachments }).catch(() => false)) {
+      unrecorded.delete(key);
+      return true;
+    }
+    const read = await readInbound(ctx.storage, current.id).catch(() => undefined);
+    if (!read) continue;
+    latest = read;
+    if (isRecorded(latest.value, next)) {
+      unrecorded.delete(key);
+      return true;
+    }
+    // The request ended, or another pass saved this file, so the upload is released now.
+    const outcome = latest.value?.attachments?.some((file) => file.slackFileId === next.slackFileId);
+    if (latest.value?.status !== "submitting" || outcome) {
+      if (!next.fileId || (await release(ctx, next.fileId))) unrecorded.delete(key);
+      return false;
+    }
+  }
+  return false;
 };
 
 // Waits as long as Slack asks, then gives up on the file so the rest of the request can proceed.
@@ -166,10 +189,10 @@ const prepareNext = async (
   if (current.fileRetry?.slackFileId === ref.id && current.fileRetry.retryAt > Date.now()) return false;
   const prepared = current.attachments ?? [];
   const used = prepared.reduce((total, file) => total + (file.fileId ? (file.sizeBytes ?? 0) : 0), 0);
-  const key = unrecordedKey(current.id, ref.id);
+  const key = unrecordedKey(ctx.projectId, current.id, ref.id);
   const next = unrecorded.get(key)?.file ?? (await prepareFile(ctx, ref, index, used, read));
   if ("waitMs" in next) return recordWait(ctx, record, current, ref.id, next);
-  if (next.fileId) unrecorded.set(key, { eventId: current.id, file: next });
+  if (next.fileId) unrecorded.set(key, { projectId: ctx.projectId, eventId: current.id, file: next });
   return recordOutcome(ctx, record, current, next);
 };
 
@@ -249,23 +272,25 @@ export const saveWithCleanup = async (
   return outcome !== null && outcome.state !== "refused" && outcome.state !== "needs-attention";
 };
 
-// Removes uploads whose request ended before their outcome was saved. One that
-// can be neither deleted nor queued stays in memory for the next pass.
+// Deletes an upload, or queues it when the host cannot. False when neither worked.
+const release = async (ctx: CommandContext, fileId: string) => {
+  const deleted = await ctx.sessions.deleteAttachment(fileId).then(
+    () => true,
+    (error: unknown) => settled(error),
+  );
+  if (deleted) return true;
+  const { record, files } = await readCleanup(ctx.storage);
+  return save(ctx.storage, record, queued(files, [fileId]));
+};
+
+// Removes this project's uploads whose request ended before their outcome was saved.
+// One that can be neither deleted nor queued stays in memory for the next pass.
 const settleUnrecorded = async (ctx: CommandContext) => {
-  for (const [key, { eventId, file }] of unrecorded) {
+  for (const [key, { projectId, eventId, file }] of unrecorded) {
+    if (projectId !== ctx.projectId) continue;
     const { value } = await readInbound(ctx.storage, eventId);
     if (value?.status === "submitting" && !isRecorded(value, file)) continue;
-    if (!isRecorded(value, file) && file.fileId) {
-      const fileId = file.fileId;
-      const deleted = await ctx.sessions.deleteAttachment(fileId).then(
-        () => true,
-        (error: unknown) => settled(error),
-      );
-      if (!deleted) {
-        const { record, files } = await readCleanup(ctx.storage);
-        if (!(await save(ctx.storage, record, queued(files, [fileId])))) continue;
-      }
-    }
+    if (!isRecorded(value, file) && file.fileId && !(await release(ctx, file.fileId))) continue;
     unrecorded.delete(key);
   }
 };

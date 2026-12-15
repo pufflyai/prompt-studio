@@ -65,7 +65,7 @@ const root: SlackMessage = {
 
 type SlackFile = { name: string; mimeType?: string | null; size: number } | "unavailable";
 
-const setup = async (slackFiles: Record<string, SlackFile>) => {
+const setup = async (slackFiles: Record<string, SlackFile>, projectId = "project-a") => {
   const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
   await writeBinding(storage, binding);
   const submitted: SessionSubmissionInput[] = [];
@@ -85,7 +85,7 @@ const setup = async (slackFiles: Record<string, SlackFile>) => {
     storage,
     params: {},
     overrides: {
-      projectId: "project-a",
+      projectId,
       sessions: {
         ...defaults.sessions,
         async uploadAttachment({ name, data, mimeType }) {
@@ -123,7 +123,7 @@ const setup = async (slackFiles: Record<string, SlackFile>) => {
               key: input.key,
               sessionId,
               requestId: `request-${submitted.length}`,
-              projectId: "project-a",
+              projectId,
               deviceId: "device-a",
               assistantMessageIds: ["reply"],
               status: "completed",
@@ -389,8 +389,8 @@ test("files past the listed references, unsupported extensionless types and late
   expect(f.deleted).toEqual(["attachment-1"]);
 });
 
-test("every file shared past the attachment limit is named in the request", async () => {
-  const names = Array.from({ length: 52 }, (_, index) => `file-${index}.txt`);
+test("every file shared past the attachment limit is named while the request has room", async () => {
+  const names = Array.from({ length: 101 }, (_, index) => `file${String(index).padStart(3, "0")}.txt`);
   const event = readSlackMessage(
     {
       type: "event_callback",
@@ -403,7 +403,7 @@ test("every file shared past the attachment limit is named in the request", asyn
         channel: "C123",
         user: "U123",
         ts: root.messageTs,
-        text: "<@U999> files",
+        text: `<@U999> ${"x".repeat(11_992)}`,
         files: names.map((name, index) => ({ id: `F${String(index).padStart(3, "0")}`, name })),
       },
     },
@@ -422,20 +422,54 @@ test("every file shared past the attachment limit is named in the request", asyn
   expect((await readInbound(f.storage, inboundId(root))).value?.diagnostic).toBe("files_unavailable");
 });
 
-test("a failed or lost save after upload reuses the same upload", async () => {
-  const f = await setup({ F001: { name: "a.pdf", size: 5 } });
-  await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }] });
+// Fails the outcome write that follows the upload, once. A lost response commits first.
+const failOutcomeWrite = (f: Awaited<ReturnType<typeof setup>>, mode: "failed" | "lost") => {
   const commit = f.storage.records.commitIfCurrent.bind(f.storage.records);
-  let failures = 0;
+  const failures = { failed: 0, lost: 0 };
   f.hooks.afterUpload = async () => {
-    // The first save fails before writing. The second commits, then loses its response.
     f.storage.records.commitIfCurrent = async (group) => {
       f.storage.records.commitIfCurrent = commit;
-      if (failures++ === 0) throw new Error("Storage unavailable");
-      await commit(group);
-      throw new Error("Response lost");
+      failures[mode]++;
+      if (mode === "lost") await commit(group);
+      throw new Error(mode === "lost" ? "Response lost" : "Storage unavailable");
     };
   };
+  return failures;
+};
+
+for (const mode of ["failed", "lost"] as const) {
+  test(`a ${mode} save after upload is reconciled in the same pass and the upload is reused`, async () => {
+    const f = await setup({ F001: { name: "a.pdf", size: 5 } });
+    await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }] });
+    const failures = failOutcomeWrite(f, mode);
+    while (!f.uploads.length) await f.drain();
+    expect(failures[mode]).toBe(1);
+    // Saved before the pass ends, so a replaced worker finds the upload in storage.
+    const { value } = await readInbound(f.storage, inboundId(root));
+    expect(value?.attachments).toEqual([{ slackFileId: "F001", name: "a.pdf", fileId: "attachment-1", sizeBytes: 5 }]);
+    await f.drainUntil("completed", inboundId(root));
+    expect(f.uploads).toHaveLength(1);
+    expect(f.deleted).toEqual([]);
+    expect(f.submitted).toHaveLength(1);
+    expect(f.submitted[0]?.attachments).toEqual([{ file_id: "attachment-1" }]);
+  });
+}
+
+test("another project's pass never settles an upload that this project could not save", async () => {
+  const f = await setup({ F001: { name: "a.pdf", size: 5 } });
+  const g = await setup({}, "project-b");
+  await acceptInbound(f.storage, { ...root, text: "hello", files: [{ id: "F001" }] });
+  const commitIfCurrent = f.storage.records.commitIfCurrent.bind(f.storage.records);
+  f.hooks.afterUpload = async () => {
+    f.storage.records.commitIfCurrent = async () => null;
+  };
+  while (!f.uploads.length) await f.drain();
+  f.storage.records.commitIfCurrent = commitIfCurrent;
+  f.hooks.afterUpload = async () => {};
+  expect((await readInbound(f.storage, inboundId(root))).value?.attachments).toBeUndefined();
+  // The shared backend worker drains the other project with an empty inbox.
+  await g.drain();
+  expect(g.deleted).toEqual([]);
   await f.drainUntil("completed", inboundId(root));
   expect(f.uploads).toHaveLength(1);
   expect(f.deleted).toEqual([]);

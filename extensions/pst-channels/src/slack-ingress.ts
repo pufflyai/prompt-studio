@@ -33,7 +33,8 @@ export const slackFileId = /^F[A-Z0-9]{2,40}$/;
 export const maxSlackFileRefs = 20;
 const maxFileNameLength = 120;
 const maxFileList = 1000;
-export const maxExtraFileNames = 80;
+// A sanity bound only. The frame and prompt budgets decide how many names are kept.
+export const maxExtraFileNames = maxFileList - maxSlackFileRefs;
 const maxIngressPayload = 56 * 1024;
 const object = (value: unknown) =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
@@ -91,10 +92,19 @@ const fitFileNames = (text: string, shared: SharedFiles): SharedFiles => {
   const extraFileNames = [...shared.extraFileNames];
   const files = [...shared.files];
   let { extraFiles } = shared;
-  for (let index = files.length - 1; payloadBytes(text, { files, extraFileNames, extraFiles }) > maxIngressPayload; ) {
-    if (extraFileNames.pop() !== undefined) extraFiles++;
-    else if (index >= 0) files[index] = { id: files[index--]!.id };
-    else break;
+  let bytes = payloadBytes(text, { files, extraFileNames, extraFiles });
+  // A dropped name takes its JSON string and, unless it was the only one, a comma.
+  for (let name = extraFileNames.pop(); name !== undefined; name = extraFileNames.pop()) {
+    if (bytes <= maxIngressPayload) {
+      extraFileNames.push(name);
+      break;
+    }
+    bytes -= Buffer.byteLength(JSON.stringify(name)) + (extraFileNames.length ? 1 : 0);
+    extraFiles++;
+  }
+  for (let index = files.length - 1; index >= 0 && bytes > maxIngressPayload; index--) {
+    files[index] = { id: files[index]!.id };
+    bytes = payloadBytes(text, { files, extraFileNames, extraFiles });
   }
   return { files, extraFileNames, extraFiles };
 };
