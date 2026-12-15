@@ -43,7 +43,7 @@ await ctx.notify.action({
 });
 ```
 
-Dedupe keys identify the producer's source condition. Planner uses keys such as
+Dedupe keys identify the producer's source condition. Earlier Planner versions used keys such as
 `pstdio-planner:ticket:<ticket ID>:blocked`. Use a stable resource ID, not a display number such as `PS-42`,
 because a number can change after an offline merge. Re-emitting the same live key updates the
 existing row instead of creating duplicates. A dedupe key is not a command ID.
