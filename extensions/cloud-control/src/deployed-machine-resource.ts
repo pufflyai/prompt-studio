@@ -49,7 +49,7 @@ export function projectDeployedMachineResource(
 // Scope the last operation failure to the machine's account-specific resource ID.
 type MachineOperation = "stop" | "remove";
 const actionRecord = (ctx: Pick<ExtensionContextBase, "storage">, id: string) =>
-  ctx.storage.records.id("machine-action-error:" + id);
+  ctx.storage.records.id(`machine-action-error:${id}`);
 export const machineActionReason = async (
   ctx: Pick<ExtensionContextBase, "storage">,
   id: string,
@@ -57,12 +57,9 @@ export const machineActionReason = async (
 ) => {
   const current = await ctx.storage.records.read(actionRecord(ctx, id));
   const operation = current.deleted ? undefined : current.value;
-  const failure =
-    operation === "remove"
-      ? "Could not remove this workspace."
-      : operation === "stop" && !isTerminal(machine)
-        ? "Could not confirm workspace shutdown."
-        : undefined;
+  let failure: string | undefined;
+  if (operation === "remove") failure = "Could not remove this workspace.";
+  if (operation === "stop" && !isTerminal(machine)) failure = "Could not confirm workspace shutdown.";
   return [machine.reason_code, failure].filter(Boolean).join(" ");
 };
 export const recordMachineAction = async (
