@@ -79,8 +79,8 @@ Local instances require Docker and a PocketCoder executable. Supply its absolute
 The **PocketCoder machine** workspace type manages the machine lifecycle.
 **Connect to agent** opens Codex on the machine’s relay workspace. The machine’s
 device must be online, and its metadata must include `pstdio.device_id` and
-`pstdio.workspace_id`. Existing PocketCoder agent sessions can be read in
-Sessions. Follow-ups require an active relay-connected Codex session.
+`pstdio.workspace_id`. Sessions keeps the conversation history saved to Prompt Studio. Use a
+relay-connected Codex session to continue working on the machine.
 
 Local instance state lives in the host's private data directory. Runtime owner keys expire after one day and stay outside project files. Build a local Prompt Studio/Codex template with:
 
