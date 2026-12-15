@@ -82,7 +82,15 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
   // Publishing a prepared tool includes its live notification/imports. Keep that
   // adoption from inheriting startup priority and being repeatedly retired by readers.
   const registerInstalledSource = (input: RegisterInstalledSourceInput) =>
-    withRequestedPreparation(async () => (await registerSource(input, notifyInstalledSourcesChanged)).installedSource);
+    withRequestedPreparation(async () => {
+      // File promotion must be serialized with attachments. Metadata-only writers
+      // retain their optimistic registration, including stale discovery reconciliation.
+      const result =
+        input.installation || input.verifyBeforeActivation
+          ? await mutateSourceAndRefresh(input.sourcePath, (notify) => registerSource(input, notify))
+          : await registerSource(input, notifyInstalledSourcesChanged);
+      return result.installedSource;
+    });
 
   const getInstalledSource = (installName: string) =>
     deps.installedExtensionSourcesService.getByInstallName(installName);
@@ -134,7 +142,8 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
       await assertProjectExists(input.projectId);
       const installedSource = await registerInstalledSource(input);
       const existing = await findProjectInstanceForSource(input, installedSource);
-      const candidate = existing ?? (await createProjectInstance(input, installedSource));
+      const candidate =
+        existing ?? (await mutateSource(input.sourcePath, () => createProjectInstance(input, installedSource)));
       const instance = await claimExtensionId(candidate, installedSource, options.expectedProvider);
       if (!instance) throw new Error(`Failed to enable extension: ${input.name}`);
       // Registration precedes the first enabled owner, so its execution-gated

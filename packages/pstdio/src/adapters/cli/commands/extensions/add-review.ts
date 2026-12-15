@@ -47,14 +47,22 @@ const plain = (value: string) => value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "
 const showTarget = (target: InstallTarget, deps: Review) => {
   const { existing, host, project, scope, installName, id } = target;
   deps.log(plain(`Install ${id} on ${host} for ${project} (${scope}, ${installName})`));
-  if (existing) {
-    const { affectedProjects, otherAffectedProjectCount, source, version, localEdits } = existing;
+  if (!existing) return;
+  const { affectedProjects, otherAffectedProjectCount, source, version, localEdits, activeSource, switchOnly } =
+    existing;
+  if (switchOnly || activeSource)
+    deps.log(
+      plain(
+        `${project} will switch from ${activeSource ?? source}. Prompt Studio will keep that copy and its local changes.`,
+      ),
+    );
+  if (!switchOnly) {
     deps.log(plain(`Replace ${existing.id} ${version ?? ""} from ${source}. Local edits: ${localEdits}.`));
     if (localEdits !== "none") deps.log("Back up local changes before replacing this copy. They may be lost.");
-    const affected = [...affectedProjects];
-    if (otherAffectedProjectCount) affected.push(`${otherAffectedProjectCount} more`);
-    if (affected.length) deps.log(plain(`Affected projects: ${affected.join(", ")}`));
   }
+  const affected = [...affectedProjects];
+  if (otherAffectedProjectCount) affected.push(`${otherAffectedProjectCount} more`);
+  if (affected.length) deps.log(plain(`Affected projects: ${affected.join(", ")}`));
 };
 
 const reviewTarget = async (
@@ -73,11 +81,10 @@ const reviewTarget = async (
   if (!deps.ask && unapprovedCommit !== undefined)
     throw new Error(`Review the source, then repeat with --commit ${unapprovedCommit} --trust-source${retry}`);
   if (existing && (!args.force || (!supplied && !deps.ask)))
-    throw new Error(`Review the existing copy before replacing it with${retry}`);
+    throw new Error(`Review the change, then repeat with${retry}`);
   if (unapprovedCommit !== undefined || (existing && !supplied)) {
-    const answer = await deps.ask?.(
-      existing ? "Replace the installed copy? [y/N]" : "Trust and install this extension? [y/N]",
-    );
+    const action = existing ? "Replace the installed copy" : "Trust and install this extension";
+    const answer = await deps.ask?.(`${existing?.switchOnly ? "Switch to this copy" : action}? [y/N]`);
     if (!/^y(es)?$/i.test(answer?.trim() ?? "")) throw new Error("Install cancelled.");
   }
   return { force: Boolean(existing), expectedTarget };
@@ -164,5 +171,5 @@ export const folderRequest = async (projectId: string, args: ExtensionsAddArgs, 
     for (const [key, value] of Object.entries(fields)) if (value !== undefined) request.upload.set(key, String(value));
     return { upload: request.upload };
   }
-  return { ...request, ...fields };
+  return { ...request, ...fields, expectedSource: target.expectedSource };
 };

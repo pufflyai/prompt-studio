@@ -31,6 +31,10 @@ export const installExtensionRequestSchema = z
       z.object({ kind: z.literal("host-folder"), path: z.string().min(1), link: z.boolean().optional() }).strict(),
     ]),
     installName: installNameSchema.optional(),
+    expectedSource: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     expectedId: z.string().optional(),
     expectedScope: z.enum(["user", "repo"]).optional(),
     expectedTarget: z
@@ -51,6 +55,10 @@ export const uploadExtensionRequestSchema = z
   .object({
     kind: z.literal("upload"),
     installName: installNameSchema.optional(),
+    expectedSource: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     expectedId: z.string().optional(),
     expectedScope: z.enum(["user", "repo"]).optional(),
     expectedTarget: z

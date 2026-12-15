@@ -114,6 +114,7 @@ test("installs hand off to the exact instance and same-name upgrades respect hos
   const targets = [installed("one"), { ...installed("two"), installName: "one" }, installed("three")];
   const gates = targets.map(() => Promise.withResolvers<void>());
   const started: string[] = [];
+  const requests: unknown[] = [];
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -125,8 +126,10 @@ test("installs hand off to the exact instance and same-name upgrades respect hos
         await gates[index]!.promise;
         return Response.json({ changed: true, extension: { ...targets[index]!, canUpgrade: false } });
       }
-      if (request.method === "POST" && path === "/v1/projects/project/extensions/install")
+      if (request.method === "POST" && path === "/v1/projects/project/extensions/install") {
+        requests.push(await request.json());
         return Response.json({ extension: targets[0] });
+      }
       if (request.method === "PATCH" && path === "/v1/projects/project/extensions/one-instance")
         return Response.json(targets[0]);
       return Response.json({ error: `Unexpected request: ${request.method} ${path}` }, { status: 404 });
@@ -173,7 +176,18 @@ test("installs hand off to the exact instance and same-name upgrades respect hos
     });
     await controls.handleDirectInstall({
       source: { kind: "host-folder", path: "/one", link: true },
-      target: { id: "example.one", installName: "one", scope: "user", host: "Mac", project: "Project" },
+      target: {
+        id: "example.one",
+        installName: "one",
+        scope: "user",
+        host: "Mac",
+        project: "Project",
+        expectedSource: "d".repeat(64),
+      },
+    });
+    expect(requests[1]).toMatchObject({
+      expectedSource: "d".repeat(64),
+      source: { kind: "host-folder", path: "/one", link: true },
     });
     expect(owner.getSnapshot().actions).toEqual({});
     expect(owner.getSnapshot().installedIds).toEqual({ "marketplace:one": targets[0]!.id });

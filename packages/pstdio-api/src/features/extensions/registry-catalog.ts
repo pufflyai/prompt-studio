@@ -6,7 +6,7 @@ import {
   createRegistryClient,
   type ExtensionCatalog,
   type ExtensionCatalogEntry,
-  ExtensionRegistryError,
+  ExtensionRegistryUnavailableError,
   parseExtensionCatalog,
 } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
@@ -38,8 +38,8 @@ const readRegistryCatalog = (registry: string) => {
   const load = (async () => {
     const directory = join(resolvePstdioHome(), "cache", "registry-catalog");
     const path = join(directory, `${createHash("sha256").update(key).digest("hex")}.json`);
+    const client = createRegistryClient(registry);
     try {
-      const client = createRegistryClient(registry);
       const entries: ExtensionCatalogEntry[] = [];
       const cursors = new Set<string>();
       let cursor: string | undefined;
@@ -65,7 +65,7 @@ const readRegistryCatalog = (registry: string) => {
       } catch {
         // A missing or corrupt cache cannot establish a compatible release.
       }
-      throw new ExtensionRegistryError("PSX is unavailable. Check your connection and retry.");
+      throw new ExtensionRegistryUnavailableError("PSX is unavailable. Check your connection and retry.");
     }
   })();
   inflight.set(key, load);

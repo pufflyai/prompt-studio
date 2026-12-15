@@ -183,8 +183,51 @@ describe("extensions add", () => {
       expect.objectContaining({ force: true, expectedTarget: existing.expectedTarget }),
     );
   });
+  test("reviews switching away from a retained source without warning of lost edits", async () => {
+    const ask = mock(async (_prompt: string) => "n");
+    const deps = {
+      ...makeDeps(),
+      ask,
+      inspectInstallTarget: async () => ({ ...target, existing: { ...existing, switchOnly: true } }),
+    };
+    await expect(
+      createHandler(deps)({ source: url, commit, "trust-source": true, force: true } as never),
+    ).rejects.toThrow(/cancel/i);
+    const review = deps.log.mock.calls.flat().join(" ");
+    expect(review).toContain(existing.source);
+    expect(review).toMatch(/keep/i);
+    expect(ask.mock.calls[0]?.[0]).toMatch(/switch/i);
+    expect(deps.install).not.toHaveBeenCalled();
+  });
+  test("shows both the active copy and the different copy to replace", async () => {
+    const deps = {
+      ...makeDeps(),
+      inspectInstallTarget: async () => ({ ...target, existing: { ...existing, activeSource: "Current folder" } }),
+    };
+    await expect(createHandler(deps)({ source: "./tool" } as never)).rejects.toThrow(existing.expectedTarget);
+    const review = deps.log.mock.calls.flat().join(" ");
+    expect(review).toContain("Current folder");
+    expect(review).toContain(existing.source);
+    expect(deps.install).not.toHaveBeenCalled();
+  });
+  test("binds project-folder installs to the selected source contents", async () => {
+    const expectedSource = "c".repeat(64);
+    const deps = {
+      ...makeDeps(),
+      inspectInstallTarget: async () => ({ ...target, expectedSource }),
+      upload: async () => ({
+        source: { kind: "project-folder" as const, path: "tool", development: undefined },
+        installName: undefined,
+        force: undefined,
+        skipInstall: undefined,
+      }),
+    };
+    await createHandler(deps)({ source: "./tool" } as never);
+    expect(deps.install).toHaveBeenCalledWith("project", expect.objectContaining({ expectedSource }));
+  });
   test("reviews linked folders on the host without uploading a copy", async () => {
-    const deps = makeDeps();
+    const expectedSource = "c".repeat(64);
+    const deps = { ...makeDeps(), inspectInstallTarget: mock(async () => ({ ...target, expectedSource })) };
     await createHandler(deps)({ source: "./tool", link: true } as never);
     const path = resolve(deps.cwd(), "tool");
     expect(deps.inspectInstallTarget).toHaveBeenCalledWith("project", expect.objectContaining({ hostFolder: path }));
@@ -193,6 +236,7 @@ describe("extensions add", () => {
       "project",
       expect.objectContaining({
         source: { kind: "host-folder", path, link: true },
+        expectedSource,
         expectedId: "test.tool",
         expectedScope: "user",
       }),

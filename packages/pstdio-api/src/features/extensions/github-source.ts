@@ -15,9 +15,16 @@ interface Entry {
   oid: string;
 }
 const ignored = new Set(["node_modules", ".git", ".cache", ".turbo", ".next", ".nx"]);
-const list = async (repo: string, commit: string, path: string | undefined, signal: AbortSignal) => {
+const list = async (repo: string, commit: string, path: string | undefined, signal: AbortSignal, exact?: string) => {
   const prefix = path && path !== "." ? `${path}/` : "";
-  const raw = await gitBytes(repo, signal, ["ls-tree", "-rz", commit, "--", ...(prefix ? [prefix] : [])]);
+  const target = exact ?? prefix;
+  const raw = await gitBytes(repo, signal, [
+    "ls-tree",
+    exact ? "-z" : "-rz",
+    commit,
+    "--",
+    ...(target ? [target] : []),
+  ]);
   const entries: Entry[] = [];
   let tree: string;
   try {
@@ -80,7 +87,8 @@ const dependencyIssue = (json: string) => {
   }
 };
 export const inspectTree = async (repo: string, commit: string, path: string | undefined, signal: AbortSignal) => {
-  const entries = (await list(repo, commit, path, signal)).filter(regular);
+  const file = path ? posix.join(path, "package.json") : undefined;
+  const entries = (await list(repo, commit, path, signal, file)).filter(regular);
   const names = new Set(entries.map((e) => e.path));
   const manifests = entries.filter(
     (e) => posix.basename(e.path) === "package.json" && (!path || posix.dirname(e.path) === path),
@@ -91,9 +99,13 @@ export const inspectTree = async (repo: string, commit: string, path: string | u
   for (const [index, entry] of manifests.entries()) {
     const folder = posix.dirname(entry.path);
     if (!inspectGitHubSchema.shape.path.safeParse(folder).success) continue;
+    let main = "";
     const { manifest, diagnostics } = readPackageManifestMetadata(folder, {
       json: contents[index].toString(),
-      hasFile: (relative) => names.has(posix.join(folder, relative)),
+      hasFile: (relative) => {
+        main = posix.join(folder, relative);
+        return path ? main.length <= 4096 && !main.includes("\0") : names.has(main);
+      },
     });
     if (!manifest) {
       if (path)
@@ -102,6 +114,8 @@ export const inspectTree = async (repo: string, commit: string, path: string | u
         );
       continue;
     }
+    if (path && !(await list(repo, commit, path, signal, main)).some((entry) => entry.path === main && regular(entry)))
+      throw new SourceError("The extension entry is missing or is not a regular file.");
     const { id, displayName, name, version, enginesPstdio, extensionPack } = manifest;
     candidates.push({
       path: folder,

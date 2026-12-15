@@ -25,7 +25,10 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 const inspectionIssue = (error: unknown) => {
   const reason = message(error);
-  if (error instanceof PstdioApiError && (error.code === "ambiguous_ref" || error.code === "github_ref"))
+  if (
+    error instanceof PstdioApiError &&
+    (error.code === "ambiguous_ref" || error.code === "github_ref" || error.code === "github_changed")
+  )
     return { field: "ref", message: reason, ambiguous: error.code === "ambiguous_ref" } satisfies FieldIssue;
   if (error instanceof PstdioApiError && (error.status === 413 || error.status === 422))
     return { field: "path", message: reason } satisfies FieldIssue;
@@ -48,7 +51,7 @@ export const InstallExtensionDialog = (props: Props) => {
   const [error, setError] = useState<string>();
   const [installing, setInstalling] = useState(false);
   const refLabel = ref.trim() || t("defaultBranch", "Default branch");
-  const replacing = !!review?.target.existing;
+  const existing = review?.target.existing;
   const choosing = !!result && !selected;
   const editing = !selected && !result;
 
@@ -136,10 +139,15 @@ export const InstallExtensionDialog = (props: Props) => {
       setInstalling(false);
     }
   };
+  const approvalLabel = () => {
+    if (existing?.switchOnly) return t("trustSwitch", "Trust and switch");
+    return existing ? t("trustReplace", "Trust and replace") : t("trust", "Trust and install");
+  };
   const title = () => {
     if (editing) return t("github", "Install from GitHub");
     if (choosing) return t("choose", "Choose an extension");
-    return replacing ? t("replace", "Replace extension?") : t("review", "Review installation");
+    if (existing?.switchOnly) return t("switch", "Switch extension source?");
+    return existing ? t("replace", "Replace extension?") : t("review", "Review installation");
   };
   return (
     <Dialog.Root
@@ -277,7 +285,7 @@ export const InstallExtensionDialog = (props: Props) => {
               )}
               {review && (
                 <Button loading={installing} onClick={() => void approve()}>
-                  {replacing ? t("trustReplace", "Trust and replace") : t("trust", "Trust and install")}
+                  {approvalLabel()}
                 </Button>
               )}
             </Dialog.Footer>

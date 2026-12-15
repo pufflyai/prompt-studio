@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspectGitHubSchema, installExtensionRequestSchema } from "pstdio-api-contracts";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { extensionSourceGit } from "pstdio-scripts/testing";
+import { extensionSourceGit, extensionSourceGitEnvironment } from "pstdio-scripts/testing";
+import { gitBytes } from "./github-git";
 import { inspectTree, materializeTree } from "./github-source";
 
 test("accepts only GitHub repository URLs, unambiguous relative paths and literal refs", () => {
@@ -69,6 +71,18 @@ test("discovers root and nested packages without imports and extracts only the a
     expect(candidates.map((x) => x.path)).toEqual([".", "tools/notes"]);
     expect(candidates[0].incompatibleReason).toContain("sibling");
     expect(candidates[1].incompatibleReason).toBeUndefined();
+    const tree = (input: string) =>
+      execFileSync("git", ["mktree"], {
+        cwd: repo,
+        input,
+        env: extensionSourceGitEnvironment(),
+        encoding: "utf8",
+      }).trim();
+    const blob = git("rev-parse", "HEAD:entry.ts");
+    const large = tree(Array.from({ length: 50001 }, (_, i) => `100644 blob ${blob}\tfile${i}\n`).join(""));
+    const rootTree = tree(`${git("ls-tree", "HEAD")}\n040000 tree ${large}\tgenerated\n`);
+    await expect(inspectTree(repo, rootTree, undefined, signal)).rejects.toMatchObject({ status: 413 });
+    expect((await inspectTree(repo, rootTree, ".", signal))[0]?.id).toBe("acme.root");
     git("rm", "-r", "tools");
     git("commit", "-m", "move branch");
     const dest = join(root, "output");
@@ -77,6 +91,43 @@ test("discovers root and nested packages without imports and extracts only the a
     expect(existsSync(join(dest, "tools"))).toBe(false);
     expect(existsSync(join(dest, ".git"))).toBe(false);
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("GitHub fetch rejects a repository above the on-disk limit before reading blobs", async () => {
+  const root = mkdtempSync(join(tmpdir(), "github-limit-"));
+  try {
+    const pack = join(root, "objects", "pack");
+    mkdirSync(pack, { recursive: true });
+    const file = join(pack, "tmp_pack_test");
+    writeFileSync(file, "");
+    truncateSync(file, 129 * 1024 * 1024);
+    await expect(gitBytes(root, AbortSignal.timeout(10000), ["fetch", "origin"])).rejects.toMatchObject({
+      status: 413,
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("uses the host's configured Git credentials for GitHub inspection", async () => {
+  const root = mkdtempSync(join(tmpdir(), "github-config-"));
+  const previous = process.env.GIT_CONFIG_GLOBAL;
+  try {
+    const config = join(root, "host.config");
+    writeFileSync(config, "[credential]\n helper = fixture-helper\n");
+    process.env.GIT_CONFIG_GLOBAL = config;
+    const helper = await gitBytes(root, AbortSignal.timeout(5000), [
+      "config",
+      "--global",
+      "--get",
+      "credential.helper",
+    ]);
+    expect(helper.toString().trim()).toBe("fixture-helper");
+  } finally {
+    if (previous === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+    else process.env.GIT_CONFIG_GLOBAL = previous;
     rmSync(root, { recursive: true, force: true });
   }
 });

@@ -100,7 +100,16 @@ export const SourceSummary = ({ review, refLabel }: { review: DirectReview; refL
           {t("upload", "Folder from this device")} · {source.name}
         </Text>
       )}
-      {existing && (
+      {existing?.switchOnly && (
+        <AlertMessage status="warning" title={t("switchWarning", "This project will switch to the new copy")}>
+          <Text>
+            {existing.id}
+            {existing.version && ` · v${existing.version}`} · {existing.source}
+          </Text>
+          <Text>{t("retained", "The current copy and its local changes will stay on disk.")}</Text>
+        </AlertMessage>
+      )}
+      {existing && !existing.switchOnly && (
         <AlertMessage status="warning" title={t("replaceWarning", "This replaces the installed copy")}>
           <Text>
             {existing.id}
@@ -113,6 +122,13 @@ export const SourceSummary = ({ review, refLabel }: { review: DirectReview; refL
             </Text>
           )}
           <Text>{edits[existing.localEdits]}</Text>
+          {existing.activeSource && (
+            <Text>
+              {t("switchActive", "This project will stop using {{source}}. That copy will stay on disk.", {
+                source: existing.activeSource,
+              })}
+            </Text>
+          )}
         </AlertMessage>
       )}
       <AlertMessage status="warning" title={t("warningTitle", "Only install code you trust")}>

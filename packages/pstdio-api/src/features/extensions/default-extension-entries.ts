@@ -1,6 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
+import { matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
 import { readPackageManifestMetadata } from "pstdio-extensions";
 import { starterExtensionIds, workspaceStarters } from "pstdio-extensions/distribution";
 import { traceSetupPhase } from "../../lib/setup-phase";
@@ -37,12 +38,19 @@ export const sourceModeDefaultEntry = async (
   force: boolean,
   releaseRef?: string,
 ): Promise<DefaultExtensionEntry> => {
-  if (typeof entry !== "string" || !starterExtensionIds.includes(entry)) return entry;
-  const installName = entry.split(".")[1]!;
-  if (releaseRef?.startsWith("psx:")) return { source: entry, installName };
+  if (typeof entry !== "string") return entry;
+  const starter = starterExtensionIds.includes(entry);
+  const installName = starter ? entry.split(".")[1]! : entry;
+  const remote = starter ? { source: entry, installName } : entry;
+  if (releaseRef?.startsWith("psx:")) return remote;
+  // Development configs may still use the starter's historical checkout name.
+  // Limit that compatibility to the local workspace, never PSX lookups.
+  const id = starterExtensionIds.find((extensionId) =>
+    matchesExtensionInstallName({ extensionId, installName: extensionId }, entry),
+  );
   const root = resolve(import.meta.dirname, "../../../../../");
-  if (!existsSync(join(root, "extensions"))) return { source: entry, installName };
-  const local = workspaceStarters(root).find((candidate) => candidate.id === entry)!;
+  if (!id || !existsSync(join(root, "extensions"))) return remote;
+  const local = workspaceStarters(root).find((candidate) => candidate.id === id)!;
   return { source: join(root, local.dir), installName, force, skipInstall: true };
 };
 

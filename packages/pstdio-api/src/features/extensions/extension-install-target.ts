@@ -17,14 +17,18 @@ import {
   readPackageManifest,
   readPackageManifestMetadata,
 } from "pstdio-extensions";
+import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
 import { ProjectNotFoundError } from "../../services/extension-service";
 import { parseExtensionSourceRef } from "../../services/extension-source-ref";
+import { ExtensionUpgradeUnavailableError } from "../../services/extension-upgrade-unavailable-error";
 import { hashExtensionSourceAsync, runExtensionPreparation } from "./extension-preparation";
+import { readBaseline } from "./extension-upgrade-baseline";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import { SourceError } from "./github-git";
 import { RepoScopedExtensionNeedsProjectFolderError } from "./install-extension-source";
 import { installedIdentityPath } from "./installed-identity-path";
+import { parseLinkedFolderRef } from "./linked-folder-source";
 import type { LifecycleDeps } from "./project-extension-lifecycle";
 
 const folderInfo = (hostFolder: string, installName?: string) => {
@@ -43,7 +47,31 @@ const folderInfo = (hostFolder: string, installName?: string) => {
     installName: installName ?? basename(folder),
   };
 };
-const editState = (edited: boolean) => (edited ? ("present" as const) : ("none" as const));
+export const requireInstallAccess = async (
+  deps: Pick<LifecycleDeps, "projectService" | "accountService">,
+  projectId: string,
+  signal?: AbortSignal,
+) => {
+  const project = await deps.projectService.get(projectId);
+  if (!project) throw new ProjectNotFoundError(projectId);
+  try {
+    await deps.accountService.readManagedProjectPolicy(projectId, signal);
+  } catch {
+    throw new SourceError(
+      "Cannot verify project access. Check your team membership and connection.",
+      403,
+      "extension_access_denied",
+    );
+  }
+  return project;
+};
+const describeSource = (path: string, ref?: string | null) => {
+  const git = gitSourceSchema.safeParse(parseExtensionSourceRef(ref ?? null)).data;
+  if (git) return `${git.url}@${git.commit}#${git.path}`;
+  const registry = parseRegistrySourceRef(ref ?? null);
+  if (registry) return `PSX ${registry.id}@${registry.version}`;
+  return parseLinkedFolderRef(ref)?.path ?? path;
+};
 const changed = () =>
   new SourceError(
     "The installed source or affected projects changed. Review installation again.",
@@ -51,8 +79,7 @@ const changed = () =>
     "extension_target_changed",
   );
 const check = async (deps: LifecycleDeps, projectId: string, request: InspectInstallTarget) => {
-  const project = await deps.projectService.get(projectId);
-  if (!project) throw new ProjectNotFoundError(projectId);
+  const project = await requireInstallAccess(deps, projectId);
   const info = "hostFolder" in request ? folderInfo(request.hostFolder, request.installName) : request;
   const { id, scope, installName } = info;
   if (!inspectInstallTargetSchema.safeParse({ id, scope, installName }).success)
@@ -70,9 +97,11 @@ const check = async (deps: LifecycleDeps, projectId: string, request: InspectIns
     installName,
     id,
     scope,
-    ...("hostFolder" in request ? info : {}),
+    ...("hostFolder" in request
+      ? { ...info, expectedSource: await fingerprintForReview(realpathSync(request.hostFolder)) }
+      : {}),
   };
-  if (!existsSync(path)) return { view, path, fingerprint: undefined };
+
   return existingTarget(deps, projectId, view, path, "github" in request ? request.github : undefined);
 };
 const fingerprintForReview = async (path: string) => {
@@ -88,6 +117,36 @@ const fingerprintForReview = async (path: string) => {
     );
   }
 };
+const editState = async (
+  path: string,
+  fingerprint: string | undefined,
+  previous?: string | null,
+  ref?: string | null,
+) => {
+  if (!fingerprint) return "unknown";
+  if (previous && (await hashExtensionSourceAsync(path)) !== previous) return "present";
+  const original = ref && readBaseline(resolvePstdioHome(), ref);
+  if (!original) return "unknown";
+  return original === fingerprint ? "none" : "present";
+};
+const visibleProjects = async (deps: LifecycleDeps, projects: string[]) => {
+  const names: string[] = [];
+  for (const id of projects) {
+    try {
+      await deps.accountService.readCachedManagedProjectPolicy(id, { cacheOnly: true });
+      const project = await deps.projectService.get(id);
+      if (project) names.push(project.name);
+    } catch {
+      /* Only the count is available when admission cannot be verified. */
+    }
+  }
+  return names;
+};
+const affectedIds = async (deps: LifecycleDeps, projectId: string, switchOnly: boolean, previous?: string) => {
+  if (switchOnly) return [projectId];
+  if (!previous) return [];
+  return [...new Set(await deps.extensionService.installedSourceProjectIds(previous))].sort();
+};
 const existingTarget = async (
   deps: LifecycleDeps,
   projectId: string,
@@ -96,8 +155,19 @@ const existingTarget = async (
   github?: { url: string; path: string; commit: string },
 ) => {
   const { id, installName, scope } = view;
-  const previous = await deps.installedExtensionSourcesService.getBySourcePath(path);
-  const manifest = readPackageManifestMetadata(path).manifest;
+  const records = await deps.extensionService.listProjectExtensionInstances(projectId);
+  const active = records.find(
+    ({ instance, installedSource }) =>
+      instance.enabled && canonicalExtensionId(installedSource.extension_id) === canonicalExtensionId(id),
+  );
+  const destinationExists = existsSync(path);
+  const switchOnly = !destinationExists && !!active;
+  if (!destinationExists && !active) return { view, path, fingerprint: undefined };
+  const existingPath = destinationExists ? path : active!.installedSource.source_path;
+  const previous = destinationExists
+    ? await deps.installedExtensionSourcesService.getBySourcePath(path)
+    : active!.installedSource;
+  const manifest = readPackageManifestMetadata(existingPath).manifest;
   const currentId = previous?.extension_id ?? manifest?.id;
   if (previous && manifest && canonicalExtensionId(manifest.id) !== canonicalExtensionId(previous.extension_id))
     throw changed();
@@ -107,11 +177,13 @@ const existingTarget = async (
       409,
       "extension_identity_conflict",
     );
-  if (previous) await deps.extensionService.assertInstalledSourceChoice(previous.id);
-  const projects = previous
-    ? [...new Set(await deps.extensionService.installedSourceProjectIds(previous.id))].sort()
-    : [];
-  const fingerprint = await fingerprintForReview(path);
+  if (previous && !switchOnly) await deps.extensionService.assertInstalledSourceChoice(previous.id);
+  const projects = await affectedIds(deps, projectId, switchOnly, previous?.id);
+  const fingerprint = destinationExists ? await fingerprintForReview(path) : undefined;
+  const provider = active?.installedSource;
+  const affectedProjects = await visibleProjects(deps, projects);
+  const activeSource =
+    provider && provider.id !== previous?.id ? describeSource(provider.source_path, provider.source_ref) : undefined;
   const binding = [
     projectId,
     id,
@@ -119,21 +191,27 @@ const existingTarget = async (
     scope,
     installName,
     github ? [github.url, github.path, github.commit] : null,
+    active?.instance.id,
+    provider?.id,
+    provider?.source_hash,
+    provider?.source_ref,
+    switchOnly,
     previous?.id,
     previous?.source_ref,
     previous?.source_hash,
     projects,
     fingerprint,
   ];
-  const git = gitSourceSchema.safeParse(parseExtensionSourceRef(previous?.source_ref ?? null)).data;
-  const edited = previous?.source_hash ? (await hashExtensionSourceAsync(path)) !== previous.source_hash : undefined;
+
   view.existing = {
     id: currentId,
     version: previous?.version ?? manifest?.version ?? null,
-    source: git ? `${git.url}@${git.commit}#${git.path}` : path,
-    affectedProjects: projects.includes(projectId) ? [view.project] : [],
-    otherAffectedProjectCount: projects.filter((p) => p !== projectId).length,
-    localEdits: edited === undefined ? "unknown" : editState(edited),
+    source: describeSource(existingPath, previous?.source_ref),
+    switchOnly,
+    activeSource,
+    affectedProjects,
+    otherAffectedProjectCount: projects.length - affectedProjects.length,
+    localEdits: await editState(path, fingerprint, previous?.source_hash, previous?.source_ref),
     expectedTarget: createHash("sha256").update(JSON.stringify(binding)).digest("hex"),
   };
   return { view, path, fingerprint };
@@ -142,6 +220,8 @@ export const inspectInstallTarget = async (deps: LifecycleDeps, projectId: strin
   (await check(deps, projectId, input)).view;
 type Request = InstallExtensionRequest | UploadExtensionRequest;
 export const reviewTarget = async (deps: LifecycleDeps, projectId: string, request: Request, folder: string) => {
+  if (request.expectedSource && request.expectedSource !== (await fingerprintForReview(folder)))
+    throw new SourceError("The chosen folder changed. Inspect it again.", 409, "extension_source_changed");
   const { manifest } = readPackageManifestMetadata(folder);
   if (!manifest) throw new SourceError("Choose a folder containing a valid extension.");
   const git = "source" in request && request.source.kind === "github" ? request.source : undefined;
@@ -158,7 +238,42 @@ export const reviewTarget = async (deps: LifecycleDeps, projectId: string, reque
     const target = await check(deps, projectId, input);
     const expected = target.view.existing?.expectedTarget;
     if (request.expectedTarget !== expected || (expected && !request.force)) throw changed();
-    return { path: target.path, id: manifest.id, fingerprint: target.fingerprint };
+    return {
+      path: target.path,
+      id: manifest.id,
+      fingerprint: target.fingerprint,
+      expectedSource: request.expectedSource,
+    };
   };
   return { reviewedTarget: await verify(), verify };
+};
+
+export const prepareReviewedInstall = async (
+  deps: LifecycleDeps,
+  projectId: string,
+  input: Request,
+  signal?: AbortSignal,
+) => {
+  if (!deps.extensionUpgradeService)
+    throw new ExtensionUpgradeUnavailableError("Extension installation is unavailable.");
+  const reviewed =
+    ("source" in input && input.source.kind === "github") ||
+    input.expectedTarget ||
+    input.expectedId ||
+    input.expectedSource;
+  if (reviewed) await requireInstallAccess(deps, projectId, signal);
+  let verify: Awaited<ReturnType<typeof reviewTarget>>["verify"] | undefined;
+  const review = async (path: string) => {
+    const result = await reviewTarget(deps, projectId, input, path);
+    verify = result.verify;
+    return result.reviewedTarget;
+  };
+  const source = await deps.extensionUpgradeService.installSource(
+    projectId,
+    input,
+    reviewed ? review : undefined,
+    signal,
+  );
+
+  return { source, verify };
 };

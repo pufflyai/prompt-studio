@@ -271,13 +271,18 @@ use POST under `/v1/projects/{projectId}/extensions/`.
    supply the folder name as `installName` unless overridden. For a folder on
    the host, use `{ hostFolder, installName? }` with an absolute path.
 3. Review the host, project, scope and `existing` copy, including local edits
-   and other projects affected. For an approved replacement, pass `force: true`
+   and other projects affected. If `existing.switchOnly` is true, the active
+   copy stays on disk. If `existing.activeSource` is set, show both the retained
+   active source and the destination that will be overwritten.
+   For an approved switch or replacement, pass `force: true`
    and `expectedTarget` from `existing` to `install`. A changed destination
    requires new approval. For a new installation omit both fields.
 4. For GitHub, pass `source: { kind: "github", url, commit, path, expectedId, trustSource: true }`
    using the selected candidate’s ID and path. For reviewed folders, include
    `expectedId` and `expectedScope` alongside the source or as multipart fields.
-   Keep the same install name throughout.
+   For a host or project folder, pass the returned `expectedSource` so that
+   changes to the chosen folder require fresh review. For an upload, use the
+   same files you inspected. Keep the same install name throughout.
 
 ### Migrate a custom catalog
 

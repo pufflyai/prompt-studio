@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { gitSourceSchema } from "pstdio-api-contracts";
 import { createRegistryClient, parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { withFileMutationLock } from "pstdio-paths";
+import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { copyExtensionSource } from "./copy-extension-source";
 import { isSameDirectory } from "./extension-install-paths";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
@@ -22,7 +24,7 @@ const baselinePath = (home: string, ref: string) => {
   return join(home, "cache", "extension-upgrade-baselines", key);
 };
 
-const readBaseline = (home: string, ref: string) => {
+export const readBaseline = (home: string, ref: string) => {
   try {
     const value = readFileSync(baselinePath(home, ref), "utf8");
     return hashPattern.test(value) ? value : undefined;
@@ -136,6 +138,9 @@ export const stageExtensionSource = async (
   stagePath: string,
   home: string,
 ) => {
-  await copyExtensionSource(source.path, stagePath);
+  // GitHub materialization already applied the explicit tree exclusions. Tracked
+  // files can match .gitignore or development patterns and still be runtime inputs.
+  const tracked = source.kind === "named" && gitSourceSchema.safeParse(parseExtensionSourceRef(source.ref)).success;
+  await copyExtensionSource(source.path, stagePath, { tracked });
   if (source.kind === "named") rememberExtensionUpgradeBaseline(home, source.ref, stagePath);
 };

@@ -19,7 +19,7 @@ export type InstallExtensionSourceInput = {
   /** Keep a managed source installed so the dashboard can repair it after an extension API change. */
   allowUnsupportedApiVersion?: boolean;
   retainBackup?: boolean;
-  reviewedTarget?: { path: string; id: string; fingerprint?: string };
+  reviewedTarget?: { path: string; id: string; fingerprint?: string; expectedSource?: string };
   allocateSeparateSource?: boolean;
   env?: NodeJS.ProcessEnv | Record<string, string | undefined>;
   existsOk?: boolean;

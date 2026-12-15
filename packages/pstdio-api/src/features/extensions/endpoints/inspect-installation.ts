@@ -7,6 +7,7 @@ import {
 } from "pstdio-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { extensionInstallFailure } from "../extension-install-failure";
+import { requireInstallAccess } from "../extension-install-target";
 import { inspectGitHub } from "../github-source";
 import type { ProjectExtensionLifecycleRouteDeps } from "../project-extension-lifecycle";
 
@@ -50,8 +51,8 @@ export const inspectGitHubHandler =
   (deps: ProjectExtensionLifecycleRouteDeps): AppRouteHandler<typeof inspectGitHubRoute> =>
   async (c) => {
     const { projectId } = c.req.valid("param");
-    if (!(await deps.projectService.get(projectId))) return c.json({ error: "Project not found." }, 404);
     try {
+      await requireInstallAccess(deps, projectId, c.req.raw.signal);
       return c.json(await inspectGitHub(c.req.valid("json"), c.req.raw.signal), 200);
     } catch (error) {
       const result = await extensionInstallFailure(error);

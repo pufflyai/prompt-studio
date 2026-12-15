@@ -40,7 +40,10 @@ class ExtensionInstallationService {
 
   constructor(private readonly options: InstallationOptions) {
     this.storage = createInstallationStorage(options.path);
-    for (const job of this.storage.read()) {
+    for (const saved of this.storage.read()) {
+      // Older jobs used a checkout name for scheduling. Keep the approved
+      // publisher-qualified identity when resuming or coalescing them.
+      const job = { ...saved, installName: saved.extensionId ?? saved.installName };
       const entry = {
         job: job.status === "running" ? { ...job, status: "queued" as const } : job,
         completion: completion(),

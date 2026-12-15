@@ -109,12 +109,15 @@ test("keyboard review pins a selected GitHub path and never replaces on cancella
   const expectedTarget = "b".repeat(64);
   const writes: unknown[] = [];
   await page.route(`${base}/inspect-github`, async (route) => {
+    if (route.request().postDataJSON().ref.value === "missing")
+      return route.fulfill({ status: 404, json: { code: "github_ref", error: "No matching revision." } });
     if (route.request().postDataJSON().ref.kind === "auto")
       return route.fulfill({ status: 409, json: { code: "ambiguous_ref", error: "Choose tag or branch." } });
     return route.fulfill({
       json: { url, commit, candidates: [tool, { ...tool, path: "old", incompatibleReason: "Unsupported version" }] },
     });
   });
+  let switchOnly = true;
   await page.route(`${base}/install-target`, async (route) =>
     route.fulfill({
       json: {
@@ -126,6 +129,8 @@ test("keyboard review pins a selected GitHub path and never replaces on cancella
           id: tool.id,
           version: "1.0.0",
           source: "/old",
+          switchOnly,
+          activeSource: switchOnly ? undefined : "/active",
           affectedProjects: ["Demo"],
           otherAffectedProjectCount: 2,
           localEdits: "present",
@@ -143,6 +148,7 @@ test("keyboard review pins a selected GitHub path and never replaces on cancella
   await expect(page.getByRole("menuitem", { name: "Browse PSX" })).toBeVisible();
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
+  await expect(page.getByTestId("extensions-search")).toBeVisible();
   await page.getByRole("button", { name: "All extensions" }).click();
   await trigger.press("Enter");
   await expect(page.getByRole("menuitem", { name: /Install from GitHub/ })).toBeVisible();
@@ -151,7 +157,11 @@ test("keyboard review pins a selected GitHub path and never replaces on cancella
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("textbox", { name: "Repository URL" })).toBeVisible();
   await dialog.getByRole("textbox", { name: "Repository URL" }).fill(url);
-  await dialog.getByRole("textbox", { name: "Branch, tag or commit" }).fill("stable");
+  const revision = dialog.getByRole("textbox", { name: "Branch, tag or commit" });
+  await revision.fill("missing");
+  await dialog.getByRole("button", { name: "Find extensions" }).press("Enter");
+  await expect(revision).toHaveAttribute("aria-invalid", "true");
+  await revision.fill("stable");
   await dialog.getByRole("button", { name: "Find extensions" }).press("Enter");
   await dialog.getByRole("button", { name: "Tag", exact: true }).press("Enter");
   await expect(dialog.getByRole("button", { name: /Unsupported version/ })).toBeDisabled();
@@ -159,9 +169,13 @@ test("keyboard review pins a selected GitHub path and never replaces on cancella
   await choose.press("Enter");
   await expect(dialog).toContainText(commit);
   await expect(dialog).toContainText("/old");
+  await expect(dialog.getByRole("button", { name: "Trust and switch" })).toBeVisible();
+  switchOnly = false;
   await dialog.getByRole("button", { name: "Back" }).press("Enter");
   await choose.press("Enter");
   await expect(dialog).toContainText(commit);
+  await expect(dialog).toContainText("/active");
+  await expect(dialog).toContainText("/old");
   expect(writes).toEqual([]);
   await dialog.getByRole("button", { name: "Trust and replace" }).press("Enter");
   await expect(dialog.getByRole("button", { name: "Retry" })).toBeVisible();

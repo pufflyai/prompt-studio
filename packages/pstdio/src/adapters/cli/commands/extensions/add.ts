@@ -25,7 +25,7 @@ export const builder = (yargs: Argv) =>
     .option("force", {
       type: "boolean",
       default: false,
-      describe: "Replace an existing install",
+      describe: "Replace an existing install or switch the active copy",
     })
     .option("skip-install", {
       type: "boolean",
@@ -40,7 +40,7 @@ export const builder = (yargs: Argv) =>
     .option("commit", { type: "string", describe: "Full 40-character GitHub commit SHA" })
     .option("path", { type: "string", describe: "Extension folder within the GitHub repository (. for root)" })
     .option("trust-source", { type: "boolean", describe: "Approve running code at the specified --commit" })
-    .option("expected-target", { type: "string", describe: "Reviewed destination token for --force replacements" })
+    .option("expected-target", { type: "string", describe: "Reviewed destination token for --force" })
     .option("link", {
       type: "boolean",
       default: false,

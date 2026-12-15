@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isPreparationHost, type PreparationOptions } from "pstdio-extensions";
-import { ExtensionRegistryError } from "pstdio-extensions/distribution";
+import { ExtensionRegistryError, ExtensionRegistryUnavailableError } from "pstdio-extensions/distribution";
 import { GitUnavailableError } from "pstdio-wt";
 import {
   ExtensionAlreadyInstalledError,
@@ -49,6 +49,7 @@ const installErrorTypes = {
   ExtensionUpgradeNeedsReviewError,
   RepoScopedExtensionNeedsProjectFolderError,
   ExtensionRegistryError,
+  ExtensionRegistryUnavailableError,
   GitUnavailableError,
 };
 export const installExtensionSource = async (

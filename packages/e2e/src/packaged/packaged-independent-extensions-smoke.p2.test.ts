@@ -4,9 +4,10 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PackageAssetDescriptor } from "@pstdio/sdk/extensions";
-import type { InstallExtensionResponse, InstallTarget } from "pstdio-api-contracts";
+import type { InstallExtensionResponse } from "pstdio-api-contracts";
 import { resolvePackageAssetPath } from "pstdio-extensions";
 import { folderProjectInput } from "../helpers/folder-project";
+import { reviewExtensionReplacement } from "./packaged-extension-replacement";
 import { runPackagedAsync } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { writeRegistryNotes } from "./registry-notes.fixture";
@@ -98,28 +99,8 @@ test("a packaged host packs, installs and upgrades an independently published ex
     expect(await runPackagedAsync(["--version"], root, { PSTDIO_HOME: home })).toBe(before);
     await registry.close();
     registryClosed = true;
-    const target = await fetch(`${host.baseUrl}/v1/projects/${project.id}/extensions/install-target`, {
-      method: "POST",
-      headers: { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" },
-      body: JSON.stringify({ id: "pstdio.notes", scope: "user", installName: "pstdio-notes" }),
-    });
-    expect(target.status).toBe(200);
-    const { existing } = (await target.json()) as InstallTarget;
-    expect(existing?.id).toBe("pstdio.notes");
-    await runPackagedAsync(
-      [
-        "extensions",
-        "add",
-        join(root, "pstdio.notes-0.45.1.tgz"),
-        "--name",
-        "pstdio-notes",
-        "--force",
-        "--expected-target",
-        existing!.expectedTarget,
-      ],
-      repo,
-      env,
-    );
+    const replacement = await reviewExtensionReplacement(host.descriptor, project.id, "pstdio.notes", "pstdio-notes");
+    await runPackagedAsync(["extensions", "add", join(root, "pstdio.notes-0.45.1.tgz"), ...replacement], repo, env);
     expect(await runPackagedAsync(["pstdio.notes", "version", "--project-id", project.id], repo, env)).toContain(
       "0.45.1",
     );

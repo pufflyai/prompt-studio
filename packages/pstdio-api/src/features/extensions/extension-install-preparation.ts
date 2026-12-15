@@ -226,6 +226,9 @@ const assertReviewedDestination = (input: InstallExtensionSourceInput, targetPat
   if (input.reviewedTarget && (targetPath !== input.reviewedTarget.path || id !== input.reviewedTarget.id))
     throw new ExtensionValidationFailedError("The destination or identity changed. Review installation again.");
 };
+const assertSourceUnchanged = (review: InstallExtensionSourceInput["reviewedTarget"], path: string) => {
+  if (review?.expectedSource) assertExtensionUpgradeWorkingTree(path, review.expectedSource, { ignoreGit: true });
+};
 export const prepareAndInstallExtensionSource = async (input: InstallExtensionSourceInput) => {
   const pstdioHome = resolvePstdioHome(input);
   const tempDir = mkdtempSync(join(tmpdir(), "pstdio-extension-source-"));
@@ -283,6 +286,7 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
       );
     }
 
+    assertSourceUnchanged(input.reviewedTarget, resolvedSource.path);
     const { check, loaded, sourceHash, linkedInstalledDependencies } = await prepareInstallCandidate({
       input,
       installPath,

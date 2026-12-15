@@ -82,7 +82,14 @@ export const approvedInstall = ({ source, target }: DirectReview) => {
     };
   }
   if (source.kind === "host-folder")
-    return { source, installName, expectedId: id, expectedScope: scope, ...replacement };
+    return {
+      source,
+      installName,
+      expectedId: id,
+      expectedScope: scope,
+      expectedSource: target.expectedSource,
+      ...replacement,
+    };
   const upload = new FormData();
   upload.append("kind", "upload");
   upload.append("folderName", source.name);

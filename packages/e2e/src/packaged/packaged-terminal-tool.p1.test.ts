@@ -7,6 +7,7 @@ import type { TerminalWebSocketServerMessage } from "pstdio-api-contracts";
 import { folderProjectInput } from "../helpers/folder-project";
 import { registerPendingTestProcess } from "../scripts/pending-test-processes";
 import { waitForProcessReady } from "../scripts/process-readiness";
+import { reviewExtensionReplacement } from "./packaged-extension-replacement";
 import { preparePackagedExtensionSource } from "./packaged-extension-source";
 import { PACKAGED_BINARY_PATH, runPackagedAsync } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
@@ -68,9 +69,13 @@ test(
           lifetime.finish();
         }
       }
-      console.log(
-        await runPackagedAsync(["extensions", "add", source, "--force", "--name", "pstdio-terminal"], folder, env),
+      const replacement = await reviewExtensionReplacement(
+        runtime.descriptor,
+        project.id,
+        "pstdio.pstdio-terminal",
+        "pstdio-terminal",
       );
+      console.log(await runPackagedAsync(["extensions", "add", source, ...replacement], folder, env));
       const listing = await request(`/projects/${project.id}/extensions`);
       const owner = listing.extensions.find(
         (extension: { extensionId: string }) => extension.extensionId === "pstdio.pstdio-terminal",
