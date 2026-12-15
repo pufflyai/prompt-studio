@@ -1,18 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { commandRef, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { instancesFor } from "./instances";
-import { machineConnection } from "./machine-connection";
 import { dismissMachine } from "./machine-dismissals";
 import { readyMachineCheckpoint } from "./machine-row";
-import {
-  assertCreatedSessionAttached,
-  attachMachineSession,
-  checkRelayDevice,
-  createMachineSession,
-  machineConversationToAttach,
-  machineSessionTarget,
-  previousMachineSession,
-} from "./machine-session";
+import { connectRelaySession, machineSessionTarget } from "./machine-session";
 import { unavailableMachineMessage } from "./machine-status";
 import { type ControllerMachine, isTerminal, launchInputOf, machinePath, providerParams } from "./machines";
 import { changed } from "./resources";
@@ -81,26 +72,7 @@ export function createMachineCommands(getInstances = instancesFor) {
         machine.state === "ready" ? null : await readyMachineCheckpoint(instances, input.instance, machine);
       const unavailable = unavailableMachineMessage(machine, checkpoint);
       if (unavailable) throw new Error(unavailable);
-      const connection = await machineConnection(
-        () => instances.request(input.instance, `${machinePath(machine.id)}/requests/capabilities`),
-        machine.metadata,
-      );
-      const key = `machine-session:${input.instance}:${machine.id}`;
-      const sessionId = await previousMachineSession(ctx, input.instance, machine.id, connection);
-      if (connection.kind === "relay") await checkRelayDevice(ctx, connection.deviceId);
-      const existing = sessionId ? await ctx.sessions.get(sessionId) : null;
-      const conversationId =
-        connection.kind === "session"
-          ? await machineConversationToAttach(instances, input.instance, machine, existing)
-          : undefined;
-      const session =
-        existing ?? (await createMachineSession(ctx, input.instance, machine, connection, conversationId));
-      if (connection.kind === "session")
-        await instances.bindSession(session.id, input.instance, machine.id, conversationId);
-      await ctx.storage.set(key, session.id);
-      if (!existing) assertCreatedSessionAttached(session, conversationId);
-      if (existing && conversationId)
-        await attachMachineSession(ctx, existing.id, input.instance, machine.id, conversationId);
+      const session = await connectRelaySession(ctx, input.instance, machine);
       ctx.navigation.open(machineSessionTarget(ctx.projectId, session));
       return { machineId: machine.id, sessionId: session.id };
     },

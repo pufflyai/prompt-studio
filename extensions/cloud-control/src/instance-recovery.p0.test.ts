@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { writeControllerFixture } from "./controller.test-fixture";
-import { fileTurnFixture } from "./file-turns.test-fixture";
 import { createInstanceCommands } from "./instance-commands";
 import { createInstances } from "./instances";
+import { localMachineFixture } from "./local-machine.test-fixture";
 
 test("a fresh instance starts and stops with the released CLI's no-state status output", async () => {
   const root = await fs.mkdtemp(join(tmpdir(), "pc-cli-state-"));
@@ -55,7 +55,7 @@ if (args.includes("superuser")) console.log(JSON.stringify({ token: "fixture", k
 });
 
 test("Stop reports a missing executable instead of claiming a live controller stopped", async () => {
-  const f = await fileTurnFixture(() => Response.json({}));
+  const f = await localMachineFixture(() => Response.json({}));
   try {
     await fs.writeFile(
       join(f.root, f.ref.instanceId, "instance.json"),
@@ -70,52 +70,6 @@ test("Stop reports a missing executable instead of claiming a live controller st
     await expect(command.run(ctx, { instanceId: f.ref.instanceId })).rejects.toThrow("executable not found");
   } finally {
     await f.close();
-  }
-});
-
-test("session readers see a complete binding while a replacement write is in progress", async () => {
-  const root = await fs.mkdtemp(join(tmpdir(), "pc-binding-"));
-  const instances = createInstances(root);
-  const session = randomUUID(),
-    instance = randomUUID(),
-    machine = randomUUID();
-  const oldConversation = randomUUID(),
-    nextConversation = randomUUID();
-  await instances.bindSession(session, instance, machine, oldConversation);
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const write = fs.writeFile;
-  const writing = spyOn(fs, "writeFile").mockImplementation(async (...args: Parameters<typeof fs.writeFile>) => {
-    if (String(args[0]).startsWith(join(root, `${session}.json`))) {
-      await write(args[0], "", args[2]);
-      entered.resolve();
-      await release.promise;
-    }
-    return write(...args);
-  });
-  const binding = instances.bindSession(session, instance, machine, nextConversation);
-  try {
-    await entered.promise;
-    expect(await instances.sessionTarget(session)).toEqual({
-      instanceId: instance,
-      machineId: machine,
-      conversationId: oldConversation,
-    });
-    release.resolve();
-    await binding;
-    expect(await instances.sessionTarget(session)).toEqual({
-      instanceId: instance,
-      machineId: machine,
-      conversationId: nextConversation,
-    });
-  } finally {
-    release.resolve();
-    try {
-      await binding.catch(() => {});
-    } finally {
-      writing.mockRestore();
-      await fs.rm(root, { recursive: true, force: true });
-    }
   }
 });
 
@@ -186,7 +140,7 @@ test.each([
   "caller",
 ])("controller reads retain both their transport deadline and caller cancellation (%s)", async (cause) => {
   const entered = Promise.withResolvers<void>();
-  const f = await fileTurnFixture(() => {
+  const f = await localMachineFixture(() => {
     entered.resolve();
     return new Promise<Response>(() => {});
   });

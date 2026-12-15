@@ -125,7 +125,7 @@ export function launchInputOf(source: unknown) {
 export function createMachineProvider(getInstances = instancesFor) {
   return defineWorkspaceType({
     id: "machine",
-    label: l10n("cloud-workspaces.pocketcoder-agent-machine", "PocketCoder agent machine"),
+    label: l10n("cloud-workspaces.pocketcoder-machine", "PocketCoder machine"),
     icon: "server",
     params: providerParams,
     async create(ctx, input) {
