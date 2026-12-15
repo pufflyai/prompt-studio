@@ -10,7 +10,7 @@ import { findStoredTicket } from "../data/resolve";
 import { ticketWithCurrentTitle, withTicketIdentity } from "../data/ticket-identity";
 import { isLegacyTicketAddress } from "../data/ticket-record-address";
 import { changeTicketRecord } from "../data/ticket-records";
-import { ticketSelectionPage } from "../data/ticket-selection";
+import { inBatches, ticketSelectionPage } from "../data/ticket-selection";
 import { withTicketTagIds } from "../data/ticket-tags";
 import { queueTicketWrite, queueTicketWrites } from "../data/ticket-write-queue";
 import { emitPlannerTicketsChanged, plannerTicketsChanged } from "../events";
@@ -121,6 +121,7 @@ type ArchiveContext = Pick<
 
 const enqueueArchivedCleanup = async (ctx: ArchiveContext, archived: string[], discoverLinks = false) => {
   try {
+    if ((await ctx.settings.get("tickets.deleteLinkedWorkspaces")) === false) return;
     const linked = discoverLinks
       ? await linkedWorkspacePage(
           ctx,
@@ -137,7 +138,11 @@ const enqueueArchivedCleanup = async (ctx: ArchiveContext, archived: string[], d
       });
   } catch (error) {
     ctx.logger.warn("Could not enqueue workspace cleanup.", { error: String(error) });
-    await reportCleanupFailure(ctx, archived);
+    await inBatches(archived, async (id) => {
+      const linked = await linkedWorkspacePage(ctx, [{ id }], undefined, 1).catch(() => undefined);
+      if (!linked || linked.items.length)
+        await reportCleanupFailure(ctx, [id], "Could not queue the workspace cleanup check after archival.");
+    });
   }
 };
 

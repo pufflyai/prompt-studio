@@ -19,7 +19,7 @@ for (const command of [archiveTicketCommand, deleteTicketCommand]) {
       const anchors = [{ type: "ticket", id: ticket.id, shorthand: ticket.shorthand }];
       if (scenario === "shared") anchors.push({ type: "ticket", id: other.id, shorthand: other.shorthand });
       if (scenario === "missing ticket") anchors.push({ type: "ticket", id: "missing", shorthand: "T-999" });
-      await command.run(
+      const result = await command.run(
         ...(await archiveArgs({
           storage,
           params: {},
@@ -47,6 +47,7 @@ for (const command of [archiveTicketCommand, deleteTicketCommand]) {
                 if (scenario === "failure") throw new Error("Cannot delete");
               },
             },
+            notify: { toast: async () => {} },
             activity: {
               publish: async (_ref: unknown, comment: unknown) => {
                 comments.push(comment);
@@ -56,7 +57,9 @@ for (const command of [archiveTicketCommand, deleteTicketCommand]) {
         })),
       );
       expect(deleted).toEqual(["unused", "missing ticket", "failure"].includes(scenario) ? ["workspace"] : []);
-      expect(comments.length).toBe(scenario === "failure" ? 1 : 0);
+      expect(comments.length).toBe(scenario === "failure" && command === archiveTicketCommand ? 1 : 0);
+      if (command === deleteTicketCommand && scenario === "failure")
+        expect(result).toMatchObject({ warning: expect.stringContaining("Workspace cleanup failed") });
       const stored = await ticketsCollection(storage).get(ticket.id);
       if (command === archiveTicketCommand) expect(stored?.archived).toBe(true);
       else expect(stored).toBeUndefined();

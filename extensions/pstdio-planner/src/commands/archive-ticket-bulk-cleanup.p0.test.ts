@@ -151,8 +151,12 @@ test("bulk cleanup attempts every workspace and reports all deletion failures", 
 });
 
 test("a failed cleanup enqueue still refreshes the board and records the error on the archived ticket", async () => {
-  const { storage, tickets, columnId, workspaces } = await seedColumn(1);
-  const ctx = makeCommandContext({ storage, params: {}, overrides: { workspaces: { list: async () => workspaces } } });
+  const { storage, tickets, columnId, workspaces } = await seedColumn(2);
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: { workspaces: { list: async () => workspaces.slice(0, 1) } },
+  });
   await prepareArchiveContext(ctx);
   ctx.automation.enqueue = async () => {
     throw new Error("Not available");
@@ -165,7 +169,7 @@ test("a failed cleanup enqueue still refreshes the board and records the error o
   ctx.events.emit = (async () => {
     refreshed = true;
   }) as never;
-  expect(await archiveTicketColumnAction(ctx, { columnId, actionId: "archive_all" })).toEqual({ archivedCount: 1 });
+  expect(await archiveTicketColumnAction(ctx, { columnId, actionId: "archive_all" })).toEqual({ archivedCount: 2 });
   expect(targets).toEqual([tickets[0].id]);
   expect(refreshed).toBe(true);
 });
