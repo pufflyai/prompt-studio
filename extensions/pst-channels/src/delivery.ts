@@ -56,10 +56,8 @@ export type SlackFileResult =
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "retry" };
 
-export type Acknowledgement = { messageTs: string; authorize: () => Promise<DeliveryAuthorization> };
-
 export interface DeliveryTransport {
-  audience?(target: SlackTarget, acknowledgement?: Acknowledgement): Promise<DeliveryAuthorization>;
+  audience?(target: SlackTarget): Promise<DeliveryAuthorization>;
   post(input: {
     target: SlackTarget;
     text: string;

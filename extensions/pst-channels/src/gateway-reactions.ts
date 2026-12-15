@@ -14,15 +14,23 @@ export type Reaction = (
 ) => Promise<void>;
 
 export const gatewayReactions = (address: GatewayAddress, write: (frame: Uint8Array) => Promise<unknown>) => {
-  const clear = async ({ teamId, botUserId, channelId, messageTs }: Target) => {
+  // Only new submissions reach add. The durable inbox retains queued messages
+  // over restarts. Suppress repeated admission attempts until terminal cleanup.
+  const attempted = new Set<string>();
+  const send = async (action: "add" | "remove", { teamId, botUserId, channelId, messageTs }: Target) => {
     if (teamId !== address.teamId || !botUserId) return;
-    await write(
-      encodeGatewayFrame({ version: 1, ...address, kind: "eyes", action: "remove", botUserId, channelId, messageTs }),
-    );
+    await write(encodeGatewayFrame({ version: 1, ...address, kind: "eyes", action, botUserId, channelId, messageTs }));
   };
   return {
+    add(event: Inbound) {
+      // A file outcome or retry also proves preparation already began on a prior gateway.
+      if (event.fileRetry || event.attachments?.length || attempted.has(event.id)) return;
+      attempted.add(event.id);
+      void send("add", event).catch(() => console.warn("Could not request Slack acknowledgement."));
+    },
     remove(event: Inbound) {
-      void clear(event).catch(() => console.warn("Could not request Slack reaction cleanup."));
+      attempted.delete(event.id);
+      void send("remove", event).catch(() => console.warn("Could not request Slack reaction cleanup."));
     },
   };
 };

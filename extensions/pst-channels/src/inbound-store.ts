@@ -43,7 +43,6 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   generation: number;
   conversationId: string;
   status: InboundStatus;
-  acknowledgementPending?: true;
   createdAt: number;
   diagnostic?: string;
   waitingForDeliveryId?: string;
@@ -288,7 +287,6 @@ export const acceptInbound = async (
     generation: binding.generation,
     conversationId: conversationId(message, binding.generation),
     status: "queued",
-    acknowledgementPending: true,
     createdAt: Math.max(Date.now(), (previous?.lastAcceptedAt ?? 0) + 1),
   };
   // Commit the inbox event and its order together so concurrent arrivals cannot

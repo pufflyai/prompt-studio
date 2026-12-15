@@ -563,18 +563,18 @@ test.each(["reply", "skip", "fail"])("only new authorized messages arm acknowled
   });
   const calls: string[] = [];
   const accept = (message: SlackMessage) => acceptInbound(storage, message);
-  transport.audience = async (_, ack) => {
-    if (ack && (await ack.authorize())) calls.push("add");
-    return true;
+  const worker = {
+    ...ctx,
+    addReaction: () => calls.push("add"),
+    clearReaction: (event: { messageTs: string }) => calls.push(`remove ${event.messageTs}`),
   };
-  const worker = { ...ctx, clearReaction: (event: { messageTs: string }) => calls.push(`remove ${event.messageTs}`) };
   const drain = () => drainInbound(worker, running, transport, async () => true);
   expect(await accept({ ...root, senderId: "U456" })).toBe("ignored");
   expect(await accept({ ...root, kind: "message" })).toBe("ignored");
   expect(calls).toEqual([]);
   expect(await accept(root)).toBe("persisted");
   expect(await accept({ ...root, eventId: "Ev999" })).toBe("persisted");
-  expect((await readInbound(storage, inboundId(root))).value?.acknowledgementPending).toBe(true);
+  expect(calls).toEqual([]);
   if (outcome === "skip") await writeBinding(storage, { ...binding, enabled: false });
   await drain();
   await drain();
@@ -593,14 +593,10 @@ test("eyes stay until Slack accepts the first stream chunk and clear before stop
   await writeBinding(storage, { ...binding, replyMode: "stream" });
   const calls: string[] = [];
   const reactions = gatewayReactions(running, async () => calls.push("remove"));
-  const worker = { ...ctx, clearReaction: reactions.remove };
+  const worker = { ...ctx, addReaction: () => calls.push("add"), clearReaction: reactions.remove };
   transport.stream = async ({ action }) => {
     calls.push(action.kind);
     return { kind: "delivered", messageId: "1710000010.123456" };
-  };
-  transport.audience = async (_, ack) => {
-    if (ack && (await ack.authorize())) calls.push("add");
-    return true;
   };
   await acceptInbound(storage, root);
   const drain = () => drainInbound(worker, running, transport, async () => true);
@@ -619,15 +615,11 @@ test("multipart clears eyes after the first post while the second waits for retr
   messages[0]!.parts = [{ type: "text", text: "a".repeat(4000) }];
   const calls: string[] = [];
   const reactions = gatewayReactions(running, async () => calls.push("remove"));
-  const worker = { ...ctx, clearReaction: reactions.remove };
+  const worker = { ...ctx, addReaction: () => calls.push("add"), clearReaction: reactions.remove };
   transport.post = async () => {
     calls.push("post");
     if (calls.length === 4) return { kind: "rateLimited", retryAfterMs: 2000 };
     return { kind: "delivered", messageId: "1710000010.123456" };
-  };
-  transport.audience = async (_, ack) => {
-    if (ack && (await ack.authorize())) calls.push("add");
-    return true;
   };
   await acceptInbound(storage, root);
   const drain = () => drainInbound(worker, running, transport, async () => true);
@@ -732,14 +724,20 @@ test.each([
       const requests = gatewayRequests(address, async (frame) => {
         const value = [...gatewayStream()(frame)][0];
         if (permissions.receive(value)) return;
-        const receipt = await serveGatewayPost(address, transport, value, permissions.check, undefined, receive);
+        const receipt = await serveGatewayPost(address, transport, value, permissions.check);
         requests.receive(receipt);
       });
       const reactions = gatewayReactions(address, async (frame) => {
-        if (scenario !== "restart") receive([...gatewayStream()(frame)][0]);
+        const value = [...gatewayStream()(frame)][0];
+        if (scenario !== "restart" || (value as { action: string }).action === "add") receive(value);
       });
       const drain = () =>
-        drainInbound({ ...ctx, clearReaction: reactions.remove }, running, requests, async () => true);
+        drainInbound(
+          { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+          running,
+          requests,
+          async () => true,
+        );
       expect(await acceptInbound(storage, root)).toBe("persisted");
       expect(await acceptInbound(storage, root)).toBe("persisted");
       await drain();
@@ -806,24 +804,99 @@ test.each([
 test("queued follow-ups survive a gateway restart and get eyes once at admission", async () => {
   const { storage, ctx, transport, finish } = await setup();
   const added: string[] = [];
-  let reactions = gatewayReactions(running, async () => {});
-  transport.audience = async (_, ack) => {
-    if (ack && (await ack.authorize())) {
-      added.push(ack.messageTs);
-      expect(await ack.authorize()).toBe(false);
-    }
-    return true;
-  };
-  const drain = () => drainInbound({ ...ctx, clearReaction: reactions.remove }, running, transport, async () => true);
+  const restart = () =>
+    gatewayReactions(running, async (frame) => {
+      const value = [...gatewayStream()(frame)][0] as { action: string; messageTs: string };
+      if (value.action === "add") added.push(value.messageTs);
+    });
+  let reactions = restart();
+  transport.audience = async () => true;
+  const drain = () =>
+    drainInbound(
+      { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+      running,
+      transport,
+      async () => true,
+    );
   await acceptInbound(storage, root);
   await drain();
   await drain();
   expect(await acceptInbound(storage, reply)).toBe("persisted");
   await drain();
   expect(added).toEqual([root.messageTs]);
-  reactions = gatewayReactions(running, async () => {});
+  reactions = restart();
   expect(await acceptInbound(storage, reply)).toBe("persisted");
   finish(0);
   for (let i = 0; i < 5; i++) await drain();
   expect(added).toEqual([root.messageTs, reply.messageTs]);
+});
+
+test("a stalled acknowledgement cannot hold the audience receipt or admission", async () => {
+  const { storage, ctx, transport, submitted } = await setup();
+  const stall = Promise.withResolvers<void>();
+  const address = { teamId: running.teamId, generation: running.generation };
+  const permissions = gatewayWritePermissions(address, (frame) => requests.receive([...gatewayStream()(frame)][0]));
+  const requests = gatewayRequests(address, async (frame) => {
+    const value = [...gatewayStream()(frame)][0];
+    if (permissions.receive(value)) return;
+    requests.receive(await serveGatewayPost(address, transport, value, permissions.check));
+  });
+  transport.audience = async () => true;
+  let dispatched = false;
+  const reactions = gatewayReactions(address, () => {
+    dispatched = true;
+    return stall.promise;
+  });
+  const drain = () =>
+    drainInbound(
+      { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+      running,
+      requests,
+      async () => true,
+    );
+  await acceptInbound(storage, root);
+  await drain();
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  storage.records.commitIfCurrent = async (input) => {
+    if (
+      input.edits.some(
+        (edit) =>
+          edit.recordId === storage.records.id(`ingress/${inboundId(root)}`) &&
+          (edit.replace as { status?: string })?.status === "submitting",
+      )
+    )
+      await stall.promise;
+    return commit(input);
+  };
+  try {
+    await drain();
+    expect(dispatched).toBe(true);
+    expect(submitted).toHaveLength(1);
+  } finally {
+    stall.resolve();
+  }
+});
+
+test("file preparation can retry without dispatching a second acknowledgement", async () => {
+  const { storage, ctx, transport } = await setup();
+  const calls: string[] = [];
+  const restart = () => gatewayReactions(running, async () => calls.push("add"));
+  let reactions = restart();
+  transport.audience = async () => true;
+  transport.slackFile = async () => {
+    calls.push("file");
+    return { kind: "retry" };
+  };
+  await acceptInbound(storage, { ...root, files: [{ id: "F001" }] });
+  const drain = () => drainInbound({ ...ctx, addReaction: reactions.add }, running, transport, async () => true);
+  await drain();
+  await drain();
+  reactions = restart();
+  try {
+    setSystemTime(Date.now() + 2000);
+    await drain();
+    expect(calls).toEqual(["add", "file", "file"]);
+  } finally {
+    setSystemTime();
+  }
 });

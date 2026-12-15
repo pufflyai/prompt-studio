@@ -99,10 +99,12 @@ export const runGateway = async (
     const saved = await reportHealth(health);
     if (!saved) requestStop();
     else if (status === "verified" && !worker && supportsTaskAuthority(ctx)) {
-      worker = outboundWorker({ ...ctx, clearReaction: reactions.remove }, running, transport, controller.signal).then(
-        requestStop,
-        requestStop,
-      );
+      worker = outboundWorker(
+        { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+        running,
+        transport,
+        controller.signal,
+      ).then(requestStop, requestStop);
     }
   };
   if (ctx.signal.aborted) requestStop();
