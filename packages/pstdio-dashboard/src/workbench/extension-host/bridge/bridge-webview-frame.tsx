@@ -1,5 +1,6 @@
 import { Box, Center, Stack, Text } from "@chakra-ui/react";
 import type { WebviewHostProps } from "@pstdio/sdk/extensions";
+import { ErrorBoundary } from "@pstdio/ui";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import { ExtensionFrame, type ExtensionFrameProps } from "pstdio-extensions/bridge/host";
 import { useEffect, useState } from "react";
@@ -23,7 +24,7 @@ export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
   const statusBarContext = useStatusBarContext(statusBar ? workbench : undefined);
   const host = frameProps.props as Partial<WebviewHostProps> | undefined;
   const pageProps = resolveWebviewPageProps(pageState, { ...host?.viewLocation, resource: host?.resource });
-  const { error, frame } = useBridgeWebviewFrame({
+  const { error, frame, reportError } = useBridgeWebviewFrame({
     workbench,
     resource: host?.resource,
     capabilities: frameProps.capabilities,
@@ -53,12 +54,14 @@ export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
           </Stack>
         </Center>
       ) : null}
-      <ExtensionFrame
-        view={view}
-        {...frameProps}
-        {...frame}
-        props={{ ...frameProps.props, ...pageProps, statusBarContext }}
-      />
+      <ErrorBoundary key={view.id} onError={reportError}>
+        <ExtensionFrame
+          view={view}
+          {...frameProps}
+          {...frame}
+          props={{ ...frameProps.props, ...pageProps, statusBarContext }}
+        />
+      </ErrorBoundary>
     </Box>
   );
 };

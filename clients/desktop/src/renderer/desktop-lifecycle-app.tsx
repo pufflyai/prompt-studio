@@ -11,6 +11,7 @@ import {
 import { DesktopStartingState } from "./desktop-starting-state";
 
 interface DesktopLifecycleActions {
+  exportDiagnostics: () => Promise<void>;
   copyDiagnostics: () => Promise<void>;
   openLogs: () => Promise<void>;
   quitApp: () => Promise<void>;
@@ -24,6 +25,7 @@ interface DesktopLifecycleViewProps {
 }
 
 const desktopActions: DesktopLifecycleActions = {
+  exportDiagnostics: () => window.promptStudioDesktop.exportDiagnostics(),
   copyDiagnostics: () => window.promptStudioDesktop.copyDiagnostics(),
   openLogs: () => window.promptStudioDesktop.openLogs(),
   quitApp: () => window.promptStudioDesktop.quitApp(),
@@ -40,6 +42,7 @@ const useDesktopState = (initialState: DesktopState) => {
 
 const recoveryErrors = {
   retry: "The retry could not start. Try again.",
+  export_diagnostics: "Could not save diagnostics. Choose a new file in a writable folder.",
   open_logs: "Prompt Studio could not open the logs.",
   quit: "The quit request could not be confirmed.",
 } satisfies Record<DesktopRecoveryAction, string>;
@@ -78,6 +81,13 @@ const RecoveryState = (props: {
               Open logs
             </Button>
           )}
+          <Button
+            variant="outline"
+            loading={statuses.get("export_diagnostics") === "pending"}
+            onClick={() => run("export_diagnostics", actions.exportDiagnostics)}
+          >
+            Export diagnostics
+          </Button>
           <CopyStartupDiagnosticsButton variant="outline" copyDiagnostics={actions.copyDiagnostics} />
           {availableActions.has("quit") && (
             <Button

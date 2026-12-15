@@ -12,6 +12,7 @@ import { commandRefId } from "@pstdio/sdk/extensions";
 import { queryChangeEnvelopeSchema, resolveEventReferenceId } from "pstdio-api-contracts";
 import type { ExtensionRuntime, NormalizedExtension } from "../../types/runtime";
 import { canonicalRuntimeId } from "../contribution-aliases";
+import { serializeError } from "./internals";
 import { asExtension, runAuthorizedInvocation } from "./invocation-admission";
 import { createInvocationScope, type InvocationScope } from "./scope";
 import type { BuildEnvironmentInput, CommandRunnerHostDeps } from "./types";
@@ -102,7 +103,7 @@ export const createEventDispatcher = (input: DispatcherDeps): EventDispatcher =>
           extensionId: sub.extensionId,
           metadata: { eventId },
         });
-        logger.warn(`Hook "${sub.id}" failed: ${message}`, { eventId });
+        logger.error(`Hook "${sub.id}" failed`, { eventId, hookId: sub.id, err: { ...serializeError(err) } });
       } finally {
         await scope.close();
       }

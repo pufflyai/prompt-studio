@@ -29,6 +29,7 @@ type DesktopIpcOptions = {
     set: (channel: UpdateChannel) => void;
   };
   confirmQuit: () => Promise<void>;
+  exportDiagnostics: () => Promise<void>;
   copyDiagnostics: () => void;
   getState: () => DesktopState;
   getStartupAppearance: () => DesktopStartupAppearance | undefined;
@@ -111,6 +112,7 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
       throw new Error("A valid absolute path is required.");
     options.revealInFinder(process.platform === "win32" ? path.replaceAll("/", "\\") : path);
   });
+  handle(DESKTOP_CHANNELS.exportDiagnostics, options.exportDiagnostics);
   handle(DESKTOP_CHANNELS.copyDiagnostics, options.copyDiagnostics);
   handle(DESKTOP_CHANNELS.checkForUpdates, options.checkForUpdates);
   handle(DESKTOP_CHANNELS.restartToInstallUpdate, options.restartToInstallUpdate);

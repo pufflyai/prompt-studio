@@ -11,7 +11,7 @@ import type { WorkspaceMergeSnapshot } from "../workspaces/workspace-merge-recei
 import { createCommandEnvironment } from "./command-environment";
 import type { ExtensionsRouteDeps } from "./deps";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
-import { createExtensionLogger } from "./extension-logger";
+import { createExtensionLogger, logCommandFailure } from "./extension-logger";
 import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
 import {
   authorizeRuntimeInvocation,
@@ -122,6 +122,7 @@ const dispatchExtensionEvent = async <TPayload extends Struct>(
   const runner = createCommandRunner(snapshot.runtime, {
     guardInvocation: runtimeInvocationGuard(snapshot),
     authorizeInvocation: authorizeRuntimeInvocation(snapshot),
+    onCommandFailure: logCommandFailure,
     createLogger: createExtensionLogger,
     onWillDispatchEvent: (eventId, refresh) => {
       if (!initialDispatch || options.broadcast !== false)

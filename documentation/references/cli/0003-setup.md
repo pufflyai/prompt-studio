@@ -1,6 +1,6 @@
 # Runtime commands
 
-These commands start, stop, and inspect the local Prompt Studio runtime: `pst`, `pst serve`, `pst close`, and `pst logs`.
+These commands start, stop, and inspect the local Prompt Studio runtime: `pst`, `pst serve`, `pst close`, `pst logs`, and `pst diagnostics export`.
 
 The runtime is one background process that serves the API and the dashboard on the same address. Other `pst` commands talk to it.
 
@@ -12,10 +12,11 @@ The runtime is one background process that serves the API and the dashboard on t
 | `pst serve` | Start the runtime in the background, or keep an existing one running. |
 | `pst close` | Stop the runtime. It refuses while work is still running. |
 | `pst logs` | Print the end of the runtime log file, or its path. |
+| `pst diagnostics export` | Save a diagnostics ZIP even if the runtime cannot start. |
 
 ## Automatic start
 
-Most commands need the runtime. Before they run, the CLI looks for a running runtime and starts one when none is found. `pst close`, `pst logs`, `pst serve`, `pst extensions install-browser`, and `pst extensions test` skip this step. `extensions add` first looks for a linked project: a folder with `.pstdio/config.json`, in the current folder or a parent folder. Without one, it fails before it starts or contacts the API. From the release after 0.43.x, that error prints the command to run from your project folder, with the source as an absolute path. Installed-scope `extensions check` does the same. `extensions check <path>` stays local and checks the source with the extension API version built into this CLI.
+Most commands need the runtime. Before they run, the CLI looks for a running runtime and starts one when none is found. `pst close`, `pst logs`, `pst diagnostics export`, `pst serve`, `pst extensions install-browser`, and `pst extensions test` skip this step. `extensions add` first looks for a linked project: a folder with `.pstdio/config.json`, in the current folder or a parent folder. Without one, it fails before it starts or contacts the API. From the release after 0.43.x, that error prints the command to run from your project folder, with the source as an absolute path. Installed-scope `extensions check` does the same. `extensions check <path>` stays local and checks the source with the extension API version built into this CLI.
 
 The CLI finds the runtime through `$PSTDIO_HOME/runtime.json`. This file records the runtime's process ID, address, and access token. The CLI checks that the process is alive and answers authenticated requests before it uses that address. Set `PSTDIO_API_URL` or pass `--api-port` to use a specific address instead. The CLI starts a runtime for a specific address only when it is on this machine (`127.0.0.1`, `localhost`, or `[::1]`). When an address on another machine does not answer, the command fails with "Cannot reach the Prompt Studio API" and starts nothing.
 
@@ -101,5 +102,15 @@ pst logs [--lines <count>] [--path]
 - Prints the last `--lines` (or `-n`) lines of the log file. The default is `100`.
 - `--path` prints the log file path without reading the file.
 - If the log file does not exist, the command fails and prints the path it checked.
+
+The runtime keeps up to five files of 10 MB each. `pst logs` reads backwards across `logs.jsonl` through `logs.4.jsonl`. After an upgrade, the first write splits oversized logs and retains recent complete entries.
+
+## `pst diagnostics export`
+
+```sh
+pst diagnostics export [--out <path>]
+```
+
+Choose a new file or omit `--out` to save a timestamped ZIP in the current folder. The export works offline. It includes a summary of the last 1,000 log entries, startup error codes and source locations from `desktop-runtime.log`, platform, app and extension API versions, bundled database schema version and installed extensions with their versions and sources. A running local runtime supplies the source kinds for all registered installs. Offline, the export lists only extensions found in the home folder and marks linked directories. It omits free text, absolute paths and project content. Review the archive before sharing it.
 
 *Updated at: 2026-12-15*

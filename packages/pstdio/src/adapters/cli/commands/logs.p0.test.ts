@@ -46,3 +46,16 @@ describe("logs command", () => {
     }
   });
 });
+
+test("reads only the requested tail across a rotation", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pstdio-logs-tail-"));
+  try {
+    writeFileSync(join(root, "logs.1.jsonl"), "one\ntwo\n");
+    writeFileSync(join(root, "logs.jsonl"), "three\n");
+    const log = mock();
+    await createHandler({ log, resolveLogPath: () => join(root, "logs.jsonl") })({ lines: 2, _: [], $0: "" });
+    expect(log).toHaveBeenCalledWith("two\nthree");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -73,7 +73,14 @@ export const executeExtensionCommand = async (
       withRuntimeOperationOrigin({ kind: "command", name: input.commandId, projectId: input.projectId }, () =>
         runExtensionCommand(state, input, scope),
       );
-    return await (admission ? withAdmission(admission, run) : run());
+    const outcome = await (admission ? withAdmission(admission, run) : run());
+    if (owner && !outcome.ok && outcome.status === "error")
+      state.deps.onCommandFailure?.(
+        owner.extensionId,
+        owner.id,
+        outcome.error ?? { message: outcome.reason, cause: outcome.cause },
+      );
+    return outcome;
   } finally {
     await scope.close();
     admission?.release();
