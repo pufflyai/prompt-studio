@@ -28,14 +28,13 @@ export function PreviewHeader({ t, dirty, onReset, onSave }: PreviewHeaderProps)
       stale: false,
     })),
   );
-  const invalidate = () => setItems((rows) => rows.map((row) => ({ ...row, stale: row.enabled })));
   const channels = (
     <ChannelDialog t={t}>
       <ChannelList
         t={t}
         dirty={dirty}
         agentId="project-agent"
-        data={{ context: "preview", items, unavailable: false }}
+        data={{ items, unavailable: false }}
         onSave={async (channel, enabled) => {
           const updated = { ...channel, enabled, stale: false };
           setItems((rows) =>
@@ -54,10 +53,7 @@ export function PreviewHeader({ t, dirty, onReset, onSave }: PreviewHeaderProps)
         t={t}
         dirty={dirty}
         onReset={onReset}
-        onSave={() => {
-          onSave();
-          invalidate();
-        }}
+        onSave={onSave}
         channels={channels}
         onConfiguration={() => setDraft(config)}
       />
@@ -91,7 +87,6 @@ export function PreviewHeader({ t, dirty, onReset, onSave }: PreviewHeaderProps)
                   onClick={() => {
                     if (!draft) return;
                     setConfig(draft);
-                    invalidate();
                     setDraft(undefined);
                   }}
                 >
