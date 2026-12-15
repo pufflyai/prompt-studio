@@ -83,6 +83,13 @@ async function provision(ctx: CommandContext, key: string, snapshot: Snapshot) {
   }
 }
 
+const preparing = () => new Error("The Slack thread workspace is still being prepared.");
+
+/** The agent changed after this attempt read it, so a newer attempt owns the thread folder. */
+export class SnapshotChanged extends Error {
+  override name = "SnapshotChanged";
+}
+
 // Reuses a bound folder for the same snapshot, or names an unadmitted folder made before an edit.
 async function boundFolder(ctx: CommandContext, key: string, binding: StorageRecord, snapshot: Snapshot) {
   if (!binding.exists || binding.deleted) return {};
@@ -94,34 +101,62 @@ async function boundFolder(ctx: CommandContext, key: string, binding: StorageRec
   }
   const saved = await ctx.workspaces.get(bound.id);
   if (saved && ready(saved)) return { bound };
-  if (saved && pending(saved)) throw new Error("The Slack thread workspace is still being prepared.");
+  if (saved && pending(saved)) throw preparing();
   return {};
 }
 
-export async function externalWorkspace(ctx: CommandContext, key: string, snapshot: Snapshot) {
+/**
+ * Returns the thread folder for exactly this snapshot. Admission is guarded by both the binding and
+ * the agent record, so a folder for other Instructions or memory can never be admitted.
+ */
+export async function externalWorkspace(
+  ctx: CommandContext,
+  key: string,
+  snapshot: Snapshot,
+  agentGuard: { recordId: string; revision: string },
+) {
   const recordId = ctx.storage.records.id(`external-workspace:${key}`);
-  const binding = await ctx.storage.records.read(recordId);
-  const { bound, outdated } = await boundFolder(ctx, key, binding, snapshot);
-  if (bound) return bound;
+  let made: Awaited<ReturnType<typeof provision>> | undefined;
+  const discardMine = async (keep?: string) => {
+    if (made?.created && made.workspace.id !== keep)
+      await ctx.workspaces.delete(made.workspace.id).catch(() => undefined);
+  };
+  // Each lost binding write means another attempt saved first; choose again from the saved binding.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const binding = await ctx.storage.records.read(recordId);
+    const { bound, outdated } = await boundFolder(ctx, key, binding, snapshot);
+    if (bound) {
+      await discardMine(bound.id);
+      return bound;
+    }
+    // Only an attempt holding the current agent may replace a folder made for other revisions.
+    if (outdated && (await ctx.storage.records.read(agentGuard.recordId)).revision !== agentGuard.revision) {
+      await discardMine();
+      throw new SnapshotChanged("Supervisor changed before the Slack thread started.");
+    }
 
-  const { workspace, created } = await provision(ctx, key, snapshot);
-  if (pending(workspace)) throw new Error("The Slack thread workspace is still being prepared.");
-  if (!ready(workspace)) {
-    await cleanUnadmittedFolder(ctx, key, workspace.id);
-    throw workspaceUnavailable();
+    // A folder made by a lost write is reused; it belongs to this snapshot.
+    made ??= await provision(ctx, key, snapshot);
+    const { workspace } = made;
+    if (!pending(workspace) && !ready(workspace)) {
+      await cleanUnadmittedFolder(ctx, key, workspace.id);
+      throw workspaceUnavailable();
+    }
+    try {
+      // A folder still being prepared is bound too, so a later edit can find and remove it.
+      await saveRecords(ctx.storage, [
+        { recordId, expectedRevision: binding.revision, replace: { workspaceId: workspace.id, key, ...snapshot } },
+      ]);
+    } catch (error) {
+      if (!(error instanceof StaleRevision)) throw error;
+      continue;
+    }
+    // Replacing the binding fences admissions guarded by the outdated folder before it is removed.
+    if (outdated) await cleanUnadmittedFolder(ctx, key, outdated);
+    if (pending(workspace)) throw preparing();
+    // The guard is only returned while the binding still names this snapshot's folder.
+    const saved = await ctx.storage.records.read(recordId);
+    if (bindingSchema.parse(saved.value).workspaceId === workspace.id) return selection(saved);
   }
-
-  try {
-    await saveRecords(ctx.storage, [
-      { recordId, expectedRevision: binding.revision, replace: { workspaceId: workspace.id, key, ...snapshot } },
-    ]);
-  } catch (error) {
-    if (!(error instanceof StaleRevision)) throw error;
-  }
-  const current = await ctx.storage.records.read(recordId);
-  const chosen = bindingSchema.parse(current.value);
-  if (created && chosen.workspaceId !== workspace.id) await ctx.workspaces.delete(workspace.id).catch(() => undefined);
-  // Replacing the binding fences admissions guarded by the outdated folder before it is removed.
-  if (outdated && chosen.workspaceId !== outdated) await cleanUnadmittedFolder(ctx, key, outdated);
-  return selection(current);
+  throw preparing();
 }

@@ -170,6 +170,77 @@ test("an edit between folder setup and admission retries the new thread with cur
   expect(removed).toEqual([f.workspaces[0]!]);
 });
 
+test("overlapping starts across an edit admit only the folder for current Instructions", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "Overlapping attempts" };
+  const params = captureWorkspaceParams(f);
+  const removed: string[] = [];
+  f.ctx.workspaces.delete = async (id) => {
+    removed.push(id);
+    return { deleted: true } as never;
+  };
+  const create = f.ctx.workspaces.create;
+  const gates = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  const entered = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  let calls = 0;
+  f.ctx.workspaces.create = async (request) => {
+    const index = calls++;
+    if (index < 2) {
+      entered[index]!.resolve();
+      await gates[index]!.promise;
+    }
+    return create(request);
+  };
+
+  const older = startExternal.run(f.context(gateway), input);
+  await entered[0]!.promise;
+  const edited = await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Edited instructions");
+  const newer = startExternal.run(f.context(gateway), input);
+  await entered[1]!.promise;
+  gates[0]!.resolve();
+  expect(await older).toMatchObject({ status: "queued", target: null });
+  gates[1]!.resolve();
+  expect(await newer).toMatchObject({ status: "submitted", target: { sessionId: "s1" } });
+
+  const current = { agentId: f.agent.id, identityRevision: edited.revision, memoryRevision: f.agent.memoryRevision };
+  expect(params[1]).toEqual(current);
+  expect(f.inputs).toHaveLength(1);
+  expect(f.inputs[0]?.target).toMatchObject({ kind: "new", workspaceId: f.workspaces[1] });
+  expect(removed).toEqual([f.workspaces[0]!]);
+});
+
+test("a folder still being prepared is replaced after an edit", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "Prepared slowly" };
+  const params = captureWorkspaceParams(f);
+  const removed: string[] = [];
+  f.ctx.workspaces.delete = async (id) => {
+    removed.push(id);
+    return { deleted: true } as never;
+  };
+  const create = f.ctx.workspaces.create;
+  let first = true;
+  f.ctx.workspaces.create = async (request) => {
+    if (!first) return create(request);
+    first = false;
+    params.push(request.params);
+    return { id: "preparing", providerState: "provisioning", rootPath: null } as never;
+  };
+  await expect(startExternal.run(f.context(gateway), input)).rejects.toThrow("still being prepared");
+  const edited = await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Edited instructions");
+
+  expect(await startExternal.run(f.context(gateway), input)).toMatchObject({ status: "submitted" });
+  expect(params[1]).toEqual({
+    agentId: f.agent.id,
+    identityRevision: edited.revision,
+    memoryRevision: f.agent.memoryRevision,
+  });
+  expect(f.inputs[0]?.target).toMatchObject({ kind: "new", workspaceId: f.workspaces[0] });
+  expect(removed).toEqual(["preparing"]);
+});
+
 test("an approval saved with pinned Supervisor revisions keeps working after an upgrade", async () => {
   const f = await fixture();
   const { revision } = await f.approve();

@@ -20,7 +20,7 @@ import {
   type TargetRequest,
   unavailable,
 } from "./external-policy";
-import { externalWorkspace, retireExternalWorkspace } from "./external-workspace";
+import { externalWorkspace, retireExternalWorkspace, SnapshotChanged } from "./external-workspace";
 import {
   agentRef,
   agentSchema,
@@ -156,7 +156,7 @@ const submit = async (
   if (input.operation === "read" || !input.prompt) return null;
   const prompt = input.prompt;
   if (!prompt.trim() || prompt.includes("\0") || /[\uD800-\uDFFF]/u.test(prompt)) throw unavailable();
-  return withEnabledAgent(ctx, input.agentId, async ({ record }) => {
+  return withEnabledAgent(ctx, input.agentId, async ({ agent: saved, record }) => {
     const { agent } = await currentTarget(ctx, input, input.revision);
     const precondition = { recordId: record.recordId, revision: record.revision };
     const admit = (
@@ -190,12 +190,18 @@ const submit = async (
     if (scope.thread) throw unavailable();
     if (!supportsSupervisorHarness(agent.harness.harnessId)) throw unavailable();
     await requireExecutionWorkspace(ctx, agent);
-    // A new thread starts from the Supervisor's current instructions and memory.
-    const workspace = await externalWorkspace(ctx, scope.key, {
-      agentId: agent.id,
-      identityRevision: agent.identityRevision,
-      memoryRevision: agent.memoryRevision,
+    // A new thread starts from the instructions and memory of the agent record that guards admission.
+    const workspace = await externalWorkspace(
+      ctx,
+      scope.key,
+      { agentId: saved.id, identityRevision: saved.identityRevision, memoryRevision: saved.memoryRevision },
+      precondition,
+    ).catch((error: unknown) => {
+      // A newer attempt owns the folder; this event stays queued for retry.
+      if (error instanceof SnapshotChanged) return null;
+      throw error;
     });
+    if (!workspace) return null;
     try {
       await currentTarget(ctx, input, input.revision);
       return await admit(
