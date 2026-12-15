@@ -3,9 +3,6 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 import { inspectCompilerConfiguration, type RevisionCompilerInput } from "./revision-compiler-inputs";
 import { createRevisionModuleResolver } from "./revision-module-inputs";
 import { inspectRevisionModule } from "./revision-module-inspection";
-
-export { copyRevisionSource, hashRevisionSource } from "./revision-file-inputs";
-
 import { collectRuntimeModulePaths, createLocalImportResolver } from "./runtime-source-snapshot";
 
 const dependencies = (manifest: {
@@ -167,7 +164,7 @@ const admitModuleInput = (
 };
 export const collectRevisionDependencies = (
   packagePath: string,
-  options: { entryPath?: string; entryPaths?: string[]; target?: "browser" } = {},
+  options: { entryPath?: string; entryPaths?: string[]; target?: "browser"; packages?: "external" } = {},
 ) => {
   const contents = new Map<string, Buffer>();
   const resolveLocalImport = createLocalImportResolver();
@@ -228,6 +225,8 @@ export const collectRevisionDependencies = (
   const configuredDirectories = new Map<string, Set<string>>();
   const opaque = new Set<string>();
   const resolvedImports = new Set<string>();
+  const skipImport = (key: string, specifier: string) =>
+    resolvedImports.has(key) || (options.packages === "external" && isBareSpecifier(specifier));
   const root = realpathSync(packagePath);
   const visit = (path: string, entries: string[], conservative = false, macro = false) => {
     // Roots, physical bindings and additional owners already have canonical paths.
@@ -258,7 +257,7 @@ export const collectRevisionDependencies = (
       macroContext = macro,
     ): void => {
       const importKey = `${canonical}\0${from}\0${specifier}\0${conservativeImport}\0${macroContext}`;
-      if (resolvedImports.has(importKey)) return;
+      if (skipImport(importKey, specifier)) return;
       resolvedImports.add(importKey);
       if (specifier.startsWith("#")) addAlias(specifier, conservativeImport, macroContext);
       const name = dependencyName(specifier);
@@ -347,3 +346,4 @@ export {
   hashRevisionDependencies,
   hashRevisionDependenciesAsync,
 } from "./revision-dependency-artifacts";
+export { copyRevisionSource, hashRevisionSource } from "./revision-file-inputs";

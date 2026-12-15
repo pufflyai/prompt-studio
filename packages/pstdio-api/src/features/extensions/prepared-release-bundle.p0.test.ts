@@ -14,6 +14,7 @@ import {
 import { maintainPreparedCache, preparedCacheRoot } from "pstdio-extensions/prepared-cache";
 import { acquireFileMutationLock } from "pstdio-paths";
 import { expectRejection } from "../../test-utils/expect-rejection";
+import { checkCandidateSource } from "./extension-candidate";
 import { prepareInstallCandidate } from "./extension-install-candidate";
 import * as runtime from "./extension-runtime";
 import { loadExtensionSource } from "./extension-runtime";
@@ -52,9 +53,11 @@ const releaseInstall = async (apiVersion = EXTENSION_API_VERSION) => {
       dependencies: { "release-dependency": "1.0.0" },
     }),
   );
+  mkdirSync(join(source, "src"));
+  writeFileSync(join(source, "src", "value.ts"), 'export { value } from "release-dependency";');
   writeFileSync(
     join(source, "extension.ts"),
-    `import { value } from "release-dependency"; export default { commands: [{ id: "value", ref: { kind: "command", id: "value" }, title: "Value", run: async () => value }] };`,
+    `import { value } from "./src/value"; export default { commands: [{ id: "value", ref: { kind: "command", id: "value" }, title: "Value", run: async () => value }] };`,
   );
   writeFileSync(
     join(dependency, "package.json"),
@@ -79,6 +82,18 @@ const releaseInstall = async (apiVersion = EXTENSION_API_VERSION) => {
   writeFileSync(join(accepted, pointer!), JSON.stringify(inherited));
   return { source, release, inherited, bundle: { path, descriptor: archive.descriptor, sourceSha256 } };
 };
+
+test("reloading a release picks up packages installed under a nested source directory", async () => {
+  const { source } = await releaseInstall();
+  const dependency = join(source, "src", "node_modules", "release-dependency");
+  mkdirSync(dependency, { recursive: true });
+  writeFileSync(join(dependency, "package.json"), JSON.stringify({ name: "release-dependency", main: "index.js" }));
+  writeFileSync(join(dependency, "index.js"), 'export const value = "nested";');
+  const candidate = await checkCandidateSource(source);
+  expect(candidate.check.errorCount).toBe(0);
+  const commands = candidate.loaded!.definition.commands as { run: () => Promise<string> }[];
+  expect(await commands[0]!.run()).toBe("nested");
+});
 
 test("repeated prefetch leaves unused warm releases eligible for maintenance", async () => {
   const { source, bundle, release } = await releaseInstall();

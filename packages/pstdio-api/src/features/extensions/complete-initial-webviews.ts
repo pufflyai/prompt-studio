@@ -4,7 +4,7 @@ import {
   preparedRevisionState,
   readAcceptedRevision,
 } from "pstdio-extensions";
-import { matchesAcceptedReleaseWebviews } from "./accepted-webview-output";
+import { matchingReleaseRevision } from "./accepted-webview-output";
 import type { LoadedExtensionSnapshot } from "./extension-runtime";
 import type { createBuildReporters } from "./extension-webview-build-reporters";
 import {
@@ -47,8 +47,8 @@ const complete = async (input: InitialWebviewInput) => {
   };
   const loaded = { ...snapshot.loaded, preparedRevision: { ...previous } };
   const validate = async () => {
-    if (await matchesAcceptedReleaseWebviews(row, previous))
-      loaded.preparedRevision.webviews = { ...previous.webviews };
+    const release = await matchingReleaseRevision(row.source_path, previous);
+    if (release) loaded.preparedRevision.webviews = release.webviews;
     else await validateExtensionWebviews(loaded, row.source_path, row.install_name, input.signal);
   };
   try {

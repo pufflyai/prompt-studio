@@ -66,6 +66,23 @@ const revisionRoot = (id: string) => join(preparedCacheRoot(), "revisions", id);
 const warmedMetadata = (root: string) => join(root, "warmed-release.json");
 const warmedSource = (root: string) => join(root, "editable-source");
 
+// A successful local rebuild replaces the accepted webview paths. The verified
+// install cache still records the original mapping for this exact release.
+export const readOriginalReleaseWebviews = async (accepted: PreparedExtensionRevision) => {
+  try {
+    const { revision } = (await Bun.file(warmedMetadata(dirname(accepted.packagePath))).json()) as {
+      revision: PreparedExtensionRevision;
+    };
+    if (revision.id !== accepted.id || revision.packagePath !== accepted.packagePath) return;
+    const ids = Object.keys(accepted.webviews ?? {});
+    if (ids.length !== Object.keys(revision.webviews ?? {}).length || !ids.every((id) => revision.webviews?.[id]))
+      return;
+    return revision.webviews;
+  } catch {
+    return;
+  }
+};
+
 export const readWarmedExtensionRelease = async (
   descriptor: ExtensionReleaseBundle,
   release: { id: string; version: string; sha256: string },
