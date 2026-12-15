@@ -2,9 +2,7 @@
   "navigation.files": "文件",
   "navigation.workspaces": "工作区",
   "navigation.sessions": "会话",
-  "timeline.page.title": "项目时间线",
   "timeline.settings.read.title": "读取里程碑",
-  "timeline.view.title": "项目时间线",
   "commands.openTickets": "打开工单",
   "archiveState.active": "活跃",
   "archiveState.archived": "已归档",
@@ -143,7 +141,6 @@
   "timeline.autoBuild.requireMerged": "要求合并依赖项",
   "timeline.autoBuild.stuck": "自动构建无法继续。请检查依赖项、阻塞原因和审查请求。",
   "timeline.autoBuild.supervisor": "监督智能体",
-  "timeline.loading": "正在加载时间线…",
   "attempts.expectedAttemptState.deprecated": "自 0.44 起弃用。请使用所有权检查和 expectedRevision。已在 0.45 中移除。",
   "autoBuild.candidates.deprecated": "自 0.44 起弃用。请用 pst tickets next 查看范围内的任务及其等待原因。已在 0.45 中移除。",
   "reviewRequests.expectedAttemptState.deprecated": "自 0.44 起弃用。请使用工作区所有者和修订版本检查。已在 0.45 中移除。"

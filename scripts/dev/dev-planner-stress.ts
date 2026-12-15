@@ -8,7 +8,7 @@ const nameIndex = args.indexOf("--name");
 const name = nameIndex >= 0 ? args[nameIndex + 1]! : "pstdio-planner-stress";
 
 if (args.includes("--help") || args.includes("-h")) {
-  process.stdout.write(`Start a Docker-isolated Planner with 1,000 tickets and a saved filter matching 25.
+  process.stdout.write(`Start a Docker-isolated Planner with 1,000 tickets.
 
 bun run dev:planner-stress
 bun run dev:planner-stress -- --name my-stress
@@ -34,11 +34,7 @@ Seeding resumes an interrupted fixture. No agent sessions are started.
     );
     if (seeded.status !== 0) process.exit(seeded.status ?? 1);
     const fixture = JSON.parse(seeded.stdout);
-    process.stdout.write(`\nTimeline: ${fixture.timelineUrl}\n`);
-    process.stdout.write(
-      `Saved view: ${fixture.viewTitle} (${fixture.matching} matching / ${fixture.tickets} total)\n`,
-    );
-    process.stdout.write(`Check: bun run test:planner-stress -- --name ${name}\n`);
+    process.stdout.write(`\nTickets: ${fixture.boardUrl} (${fixture.tickets} tickets)\n`);
     process.stdout.write(`Stop: bun run dev:planner-stress -- --name ${name} --down\n`);
   }
 }

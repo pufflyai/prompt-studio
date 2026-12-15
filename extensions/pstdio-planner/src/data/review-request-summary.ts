@@ -27,11 +27,6 @@ export const reviewRequestCountSummary = (total: number, open: number) => {
   };
 };
 
-export const reviewRequestBadgeItems = (group: ReviewRequestStates, action: NavigationTarget) => {
-  const summary = reviewRequestSummary(group);
-  return reviewSummaryBadgeItems(summary, action);
-};
-
 export const reviewSummaryBadgeItems = (
   summary: ReturnType<typeof reviewRequestCountSummary>,
   action: NavigationTarget,

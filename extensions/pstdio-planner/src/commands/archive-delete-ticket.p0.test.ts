@@ -5,7 +5,6 @@ import { runTicketsQuery } from "../data/query.fixture";
 import { seedTicketIdentity, ticketContext, ticketsCollection } from "../data/ticket-context.fixture";
 import { plannerTicketsChanged } from "../events";
 import { reviewRequestCleanupHook } from "../hooks/review-request-cleanup";
-import { gateCleanup } from "../timeline/commands/gate-cleanup";
 import { queuedRun } from "./archive-context.fixture";
 import { archiveTicketCommand } from "./archive-ticket";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -124,9 +123,7 @@ describe("deleteTicketCommand", () => {
         edits: [{ recordId: nativeId, replace: { id: ticketId, content: "# Native shadow" } }],
       });
     }
-    const gateRecords = storage.collection("timeline.agent-gates");
     const requests = storage.collection("planner-review-requests");
-    await gateRecords.put(ticketId, { ticketId });
     await requests.put("request", { id: "request", ticketId });
     const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: ticketId } }).files;
     await blobs.put({ name: "notes.md", data: new TextEncoder().encode("Legacy ticket notes") });
@@ -149,8 +146,7 @@ describe("deleteTicketCommand", () => {
     ctx.events.emit = async (_event, payload) => {
       const change = payload as Parameters<typeof reviewRequestCleanupHook.run>[1];
       await reviewRequestCleanupHook.run(ctx as never, change);
-      await gateCleanup.run(ctx as never, change);
-      return { delivered: 2 };
+      return { delivered: 1 };
     };
 
     await expect(deleteTicketCommand.run(ctx, {})).resolves.toEqual({ id: ticketId });
@@ -159,7 +155,6 @@ describe("deleteTicketCommand", () => {
     expect(jobs).toBe(1);
     expect(await storage.collection("tickets").get(ticketId)).toBeUndefined();
     if (collision) expect((await storage.records.read(nativeId)).deleted).toBe(true);
-    expect(await gateRecords.get(ticketId)).toBeUndefined();
     expect(await requests.get("request")).toBeUndefined();
     expect(await blobs.list()).toEqual([]);
   });
@@ -223,9 +218,7 @@ describe("direct legacy ticket deletion", () => {
     await storage.migrate(4, async () => {});
     const ticketId = "legacy";
     await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Legacy" });
-    const gates = storage.collection("timeline.agent-gates");
     const requests = storage.collection("planner-review-requests");
-    await gates.put(ticketId, { ticketId });
     await requests.put("request", { id: "request", ticketId });
     const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: ticketId } }).files;
     await blobs.put({ name: "notes.md", data: new TextEncoder().encode("Ticket notes") });
@@ -255,8 +248,7 @@ describe("direct legacy ticket deletion", () => {
     ctx.events.emit = async (_event, payload) => {
       const change = payload as Parameters<typeof reviewRequestCleanupHook.run>[1];
       await reviewRequestCleanupHook.run(ctx as never, change);
-      await gateCleanup.run(ctx as never, change);
-      return { delivered: 2 };
+      return { delivered: 1 };
     };
 
     await expect(deleteTicketCommand.run(ctx, params)).rejects.toThrow("Temporary file deletion failure");
@@ -264,7 +256,6 @@ describe("direct legacy ticket deletion", () => {
     fail = false;
     await expect(deleteTicketCommand.run(ctx, params)).resolves.toEqual({ id: ticketId });
 
-    expect(await gates.get(ticketId)).toBeUndefined();
     expect(await requests.get("request")).toBeUndefined();
     expect(await blobs.list()).toEqual([]);
   });
