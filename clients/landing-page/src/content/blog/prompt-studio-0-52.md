@@ -13,25 +13,23 @@ In Prompt Studio 0.52, the **Supervisor** and **Channels** extensions bring your
 
 ## Ask Supervisor in Slack
 
-Juniper Hall’s box-office team is opening ticket sales: 180 seats, with 12 held for guests. Maya asks Supervisor in `#box-office` why only 168 tickets are on sale, and Sam follows up in the thread.
+Ask Supervisor about your project in Slack. It answers from the facts and decisions saved in its memory, so your team doesn’t have to open Prompt Studio to get them.
 
 ![A Slack thread in #box-office where Supervisor explains that 168 of Juniper Hall’s 180 seats are on sale, then answers 174 when a teammate asks about releasing six guest seats](../../../../../documentation/images/prompt-studio-0-52-slack-thread-light.gif)
 
 ![A Slack thread in #box-office where Supervisor explains that 168 of Juniper Hall’s 180 seats are on sale, then answers 174 when a teammate asks about releasing six guest seats](../../../../../documentation/images/prompt-studio-0-52-slack-thread-dark.gif)
 
-Supervisor answers from its project memory, then works out 174 when the venue releases six seats. The clips use a sample Slack workspace.
-
-Each Slack thread gets its own session. Mention the bot once, and later replies from allowed teammates in that thread reach the same session.
+Mention Supervisor once, and later replies from allowed teammates in that thread reach the same session. The clips use a sample Slack workspace.
 
 ## Let Supervisor raise the next decision
 
-Supervisor’s project check notices that the ticket page lists all 180 seats while 12 are still held. It asks in `#box-office` whether to keep sales capped at 168, and Maya mentions Supervisor in the thread to answer.
+Supervisor’s scheduled project check can post in Slack when something needs a decision. Your team sees it where they already talk, instead of finding it later in **Activity**.
 
 ![Supervisor posting a project check alert in #box-office about the ticket page listing all 180 seats, and a teammate telling Supervisor in the thread to keep sales capped at 168](../../../../../documentation/images/prompt-studio-0-52-slack-alert-light.gif)
 
 ![Supervisor posting a project check alert in #box-office about the ticket page listing all 180 seats, and a teammate telling Supervisor in the thread to keep sales capped at 168](../../../../../documentation/images/prompt-studio-0-52-slack-alert-dark.gif)
 
-Alerts need their own approval. Each approved routine run sends at most one Slack message, and the full result stays in **Activity**.
+Alerts need their own approval. Each approved check sends at most one Slack message, and the full result stays in **Activity**.
 
 ## How it works
 
