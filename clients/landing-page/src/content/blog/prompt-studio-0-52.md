@@ -41,7 +41,9 @@ Learning is off by default: turn on **Review completed tasks** in **Learning set
 
 New Supervisors start with **Check project status**, which looks for work it can move forward every two hours. Choose **Add routine** in **Routines** to add a daily task, such as checking the ticket page at 9 am.
 
-Read and reply to each result in **Activity**. Choose **Cancel this run** to skip one check, or **Pause** in **Routines** to stop future checks.
+**Activity** is where you talk to Supervisor in Prompt Studio. Reply under any result to continue that conversation, or send a message from the bottom composer to start a new one.
+
+Activity also lists the next three scheduled runs. Choose **Cancel this run** to skip one, **Open in Sessions** to read a full session, or the switch below the composer to turn Supervisor off.
 
 ## Connect Slack
 
@@ -52,6 +54,23 @@ Copy the **Supervisor ID**, run **Open Slack tools** from the command palette, a
 To send alerts, approve the project check in **Open Slack tools → Authorization → Configure Supervisor alerts**, and approve it again after you edit, pause or resume the routine.
 
 Read the [Channels README](https://github.com/pufflyai/prompt-studio/blob/pstdio%400.52.0/extensions/pst-channels/README.md#accept-slack-threads) for the Slack app setup and the [Supervisor README](https://github.com/pufflyai/prompt-studio/blob/pstdio%400.52.0/extensions/pst-agents/README.md) for memory and routines.
+
+## Send Supervisor a task from the CLI
+
+Scripts and other agents can hand work to Supervisor with `pst`. Each task starts a session with Supervisor’s approved instructions and memory, and sending the same key and task again checks the earlier request instead of starting a new one.
+
+```sh
+pst pstdio.agents wake \
+  --agent-id project-agent \
+  --key sales-summary-1 \
+  --prompt "Summarize today's sales."
+pst pstdio.agents runs list \
+  --agent-id project-agent
+pst pstdio.agents memory read \
+  --agent-id project-agent
+```
+
+`runs list` shows each run’s status and session, and `memory read` prints the saved project memory.
 
 ## Other improvements
 
