@@ -421,6 +421,9 @@ for (const command of ["schedule", "list", "retry"] as const) {
       ]);
     } else {
       await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("The session was deleted");
+      expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
+        { id: wakeId, status: "refused", needsResolution: true },
+      ]);
     }
     expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({
       status: command === "retry" ? "refused" : "submitted",
@@ -856,6 +859,13 @@ test("Activity shows the reply when an exact receipt returns after dismissal", a
   };
   await activityOpen.run(f.ctx, { itemId: wakeId, agentId: f.agent.id });
   expect(opened).toEqual([receipt.sessionId]);
+  f.ctx.sessions.submissions.get = async () => {
+    throw new Error("expired_submission_key");
+  };
+  f.ctx.sessions.get = async () => null;
+  expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
+    { id: wakeId, status: "abandoned", needsResolution: false },
+  ]);
 });
 
 test("several terminal sessions cannot prevent dismissal of an unconfirmed wake", async () => {

@@ -1,6 +1,7 @@
 import type { ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { activityExcerpt, routineReport, visibleRoutineReply } from "./routine-reply";
 import { isExpired, isTerminalRequest } from "./run-expiry";
+import { isMatchingRunReceipt } from "./run-schema";
 import { type AgentRun, type loadRun, loadTask, projectRunStatus } from "./runs";
 
 async function readAnswerMessage(ctx: ExtensionContextBase, sessionId: string, messageId: string) {
@@ -152,6 +153,12 @@ export function readSessions(ctx: ExtensionContextBase) {
     return session;
   };
 }
+function deletedWakeStatus(run: AgentRun) {
+  if (run.status === "abandoned" || run.status === "refused") return run.status;
+  if (isTerminalRequest(run)) return run.requestStatus ?? run.status;
+  return "refused";
+}
+
 export async function readTurnReceipt(ctx: ExtensionContextBase, run: AgentRun, readSession = readSessions(ctx)) {
   if (run.status === "abandoned" && !(run.triggerKind === "scheduled" && run.submissionStarted)) {
     return { receipt: null, status: run.status };
@@ -159,15 +166,11 @@ export async function readTurnReceipt(ctx: ExtensionContextBase, run: AgentRun, 
   if (run.admissionKey) {
     try {
       const saved = await ctx.sessions.submissions.get({ key: run.admissionKey });
-      const receipt =
-        saved?.key === run.admissionKey && saved.projectId === run.projectId && saved.deviceId === run.deviceId
-          ? saved
-          : null;
+      const receipt = isMatchingRunReceipt(run, saved) ? saved : null;
       return { receipt, status: savedAdmissionStatus(receipt, run.status) };
     } catch (error) {
       if (run.triggerKind === "scheduled" && isExpired(error)) {
-        const status = isTerminalRequest(run) ? (run.requestStatus ?? run.status) : "refused";
-        return { receipt: null, status, sessionExpired: true };
+        return { receipt: null, status: deletedWakeStatus(run), sessionExpired: true };
       }
       return { receipt: null, status: savedAdmissionStatus(null, run.status) };
     }
