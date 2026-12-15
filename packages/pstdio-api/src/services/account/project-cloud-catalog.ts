@@ -29,8 +29,7 @@ import {
   fenceCopySyncStatus,
   folderErrorMessage,
   keepChosenFolder,
-  recordChosenFolder,
-  requestManualCopy,
+  requestProjectCopy,
   syncNeedsRetry,
 } from "./project-copy-retry";
 import { createProjectCopyStore, type ProjectCopy, projectCopyAccount } from "./project-copy-store";
@@ -322,17 +321,16 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
         const choice = (await copies.forAccount(login)).find((row) => row.projectId === id);
         if (choice?.phase === "removing") throw new AccountRequestError("Finish removing the local copy first");
         const downloading = { projectId: id, presence: "downloading" } as const;
-        if (retries.active(login, id)) return keepChosenFolder(copies, folderErrors, choice, folder, downloading);
+        const request = { copies, folderErrors, choice, folder, login, id, project: input.projects.get };
+        if (retries.active(login, id)) return keepChosenFolder(request, downloading);
         const status = await readCopyStatus(input, id, choice);
         await requireCurrentProject(login, id);
-        if (!choice && status?.offlineReady && !folder) return { projectId: id, presence: "downloaded" };
+        await requestProjectCopy(request);
         if (!choice && status?.offlineReady) {
-          // A project that downloaded on its own gets the folder chosen when it is first opened.
-          await recordChosenFolder(copies, login, id, (await input.projects.get(id))?.name ?? id, folder!);
+          if (!folder) return { projectId: id, presence: "downloaded" };
           void prepareDownloadedProject(id).catch(() => {});
           return downloading;
         }
-        await requestManualCopy(copies, folderErrors, choice, folder);
         if (syncNeedsRetry(status)) retries.start(login, id);
         else void input.refresh();
         return downloading;
