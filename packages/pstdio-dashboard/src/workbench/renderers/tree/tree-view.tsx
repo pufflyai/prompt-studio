@@ -21,7 +21,7 @@ import { useTreeActionInput } from "./tree-inline-input";
 import { toTreeListSection } from "./tree-list-adapter";
 import { TreeModeReturn } from "./tree-mode-return";
 import { TreeParamsDialog } from "./tree-params-dialog";
-import { pinnedOnlyNodeIds, pinnedSelection } from "./tree-pinned-only";
+import { pinnedOnlyNodeIds, usePinnedTreeState } from "./tree-pinned-only";
 import { useTreeScrollRestoration, useTreeViewState } from "./tree-presentation-state";
 import { createTreeTabDropHandler } from "./tree-tab-drop";
 import { TreeViewBody } from "./tree-view-body";
@@ -100,7 +100,7 @@ const createTreeListRegions = (
   shortcutHints: boolean,
   onOpenResourceError: WorkbenchTreeViewProps["onOpenResourceError"],
 ) => {
-  const { workbench, body, header, footer, childrenByNodeId, expandedNodeIds } = input;
+  const { workbench, body, header, footer, childrenByNodeId, treeViewId, stateScope } = input;
   const toggleNode = createToggleTreeNode(input);
   const adapterContext = {
     workbench,
@@ -110,7 +110,11 @@ const createTreeListRegions = (
     onCommandError: onOpenResourceError,
     onRequestParams: (request: TreeActionParamsRequest) => {
       const parent = request.inlineInput?.placement === "child" ? request.inlineInput.nodeId : undefined;
-      if (parent && !expandedNodeIds.includes(parent)) toggleNode(parent);
+      if (
+        parent &&
+        !getWorkbenchRenderers(workbench).getTreeState(treeViewId, stateScope).expandedNodeIds.includes(parent)
+      )
+        toggleNode(parent);
       actionInput.setRequest(request);
     },
   };
@@ -161,7 +165,6 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
       header,
       footer,
       childrenByNodeId,
-      expandedNodeIds: treeState.expandedNodeIds,
       loadChildren,
     },
     resource,
@@ -215,9 +218,12 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
 
   useTreeScrollRestoration(scrollRef, presentationKey, query, presentation.scrollTop, loading);
 
+  const pinnedHeader = usePinnedTreeState(visibleHeaderSections, activeNodeSelection, treeState);
+  const pinnedFooter = usePinnedTreeState(visibleFooterSections, activeNodeSelection, treeState);
+
   if (!treeRenderer) return <MissingTreeRenderer />;
 
-  const toggleSection = createToggleTreeSection(workbench, treeViewId, treeState.expandedSectionIds, stateScope);
+  const toggleSection = createToggleTreeSection(workbench, treeViewId, stateScope);
 
   const navigate = createTreeNavigator({
     workbench,
@@ -230,8 +236,6 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   });
   const treeControls = {
     draggable: isSidenav,
-    expandedNodeIds: treeState.expandedNodeIds,
-    expandedSectionIds: treeState.expandedSectionIds,
     onToggleSection: toggleSection,
     onToggleNode: toggleNode,
     onReorderNodes,
@@ -261,11 +265,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
       >
         <PinnedTree
           slot="header"
-          tree={{
-            ...treeControls,
-            sections: visibleHeaderSections,
-            activeNodeId: pinnedSelection(visibleHeaderSections, activeNodeSelection),
-          }}
+          tree={{ ...treeControls, ...pinnedHeader, sections: visibleHeaderSections }}
           onReorderSections={onReorderSections}
         />
         {isSidenav ? <TreeModeReturn workbench={workbench} /> : null}
@@ -285,6 +285,8 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
           <TreeViewBody
             {...treeControls}
             activeNodeId={activeNodeSelection}
+            expandedNodeIds={treeState.expandedNodeIds}
+            expandedSectionIds={treeState.expandedSectionIds}
             loadingContent={props.loadingContent}
             error={error}
             loading={loading}
@@ -300,11 +302,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
         </TreeViewport>
         <PinnedTree
           slot="footer"
-          tree={{
-            ...treeControls,
-            sections: visibleFooterSections,
-            activeNodeId: pinnedSelection(visibleFooterSections, activeNodeSelection),
-          }}
+          tree={{ ...treeControls, ...pinnedFooter, sections: visibleFooterSections }}
           onReorderSections={onReorderSections}
         />
         {visibilityOpen ? (

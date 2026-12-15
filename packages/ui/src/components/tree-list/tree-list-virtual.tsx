@@ -1,7 +1,5 @@
 import { Box } from "@chakra-ui/react";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Component, type ComponentProps, type ReactNode, type RefObject, useContext, useLayoutEffect } from "react";
-import { useShallow } from "zustand/react/shallow";
 import { shallow } from "zustand/shallow";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import type { TreeListProps } from "./tree-list";
@@ -55,18 +53,21 @@ const VirtualRowContent = (props: {
   );
 };
 
-interface VirtualTreeListRowProps extends ComponentProps<typeof TreeListRow> {
+interface VirtualContentProps extends ComponentProps<typeof TreeListRow> {
+  sortable: boolean;
+  indicator: TreeListDropIndicator | null;
+}
+
+interface VirtualTreeListRowProps extends VirtualContentProps {
   index: number;
   start: number;
   measure: (element: HTMLDivElement | null) => void;
-  sortable: boolean;
-  indicator: TreeListDropIndicator | null;
   padding: TreeListProps["nodeGap"];
   sectionGap: TreeListProps["sectionGap"];
   nextSectionId?: string;
 }
 
-const rowStateChanged = (current: VirtualTreeListRowProps, next: VirtualTreeListRowProps) => {
+const rowStateChanged = (current: VirtualContentProps, next: VirtualContentProps) => {
   const { row } = current;
   if (row.kind === "section-header") return (row.key === current.focusRowId) !== (row.key === next.focusRowId);
   if (row.kind !== "node") return false;
@@ -77,6 +78,34 @@ const rowStateChanged = (current: VirtualTreeListRowProps, next: VirtualTreeList
     current.expandedNodeIds.includes(id) !== next.expandedNodeIds.includes(id)
   );
 };
+
+const contentChanged = (current: VirtualContentProps, next: VirtualContentProps) =>
+  !shallow(current.row, next.row) ||
+  rowStateChanged(current, next) ||
+  current.sortable !== next.sortable ||
+  current.indicator !== next.indicator ||
+  current.nodeGap !== next.nodeGap ||
+  current.rowVariant !== next.rowVariant ||
+  current.linkComponent !== next.linkComponent ||
+  Boolean(current.onNavigate) !== Boolean(next.onNavigate) ||
+  Boolean(current.onMoveNode) !== Boolean(next.onMoveNode) ||
+  Boolean(current.onSectionContextMenu) !== Boolean(next.onSectionContextMenu);
+
+// Collapsing a group moves later boxes without changing their content.
+class VirtualRowBody extends Component<VirtualContentProps> {
+  shouldComponentUpdate(next: VirtualContentProps) {
+    return contentChanged(this.props, next);
+  }
+
+  render() {
+    const { sortable, indicator, ...content } = this.props;
+    return (
+      <VirtualRowContent sortable={sortable} row={content.row} indicator={indicator}>
+        <TreeListRow {...content} />
+      </VirtualRowContent>
+    );
+  }
+}
 
 // Compare the fields of rebuilt row descriptors before rendering the measured
 // box or drag host. Forward events through current props even when reusing the row.
@@ -92,22 +121,13 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
   shouldComponentUpdate(next: VirtualTreeListRowProps) {
     const current = this.props;
     return (
-      !shallow(current.row, next.row) ||
-      rowStateChanged(current, next) ||
       current.index !== next.index ||
       current.start !== next.start ||
       current.measure !== next.measure ||
-      current.sortable !== next.sortable ||
-      current.indicator !== next.indicator ||
       current.padding !== next.padding ||
       current.sectionGap !== next.sectionGap ||
       current.nextSectionId !== next.nextSectionId ||
-      current.nodeGap !== next.nodeGap ||
-      current.rowVariant !== next.rowVariant ||
-      current.linkComponent !== next.linkComponent ||
-      Boolean(current.onNavigate) !== Boolean(next.onNavigate) ||
-      Boolean(current.onMoveNode) !== Boolean(next.onMoveNode) ||
-      Boolean(current.onSectionContextMenu) !== Boolean(next.onSectionContextMenu)
+      contentChanged(current, next)
     );
   }
 
@@ -126,17 +146,17 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
         pb={padding}
         style={{ transform: `translateY(${start}px)` }}
       >
-        <VirtualRowContent sortable={sortable} row={row} indicator={indicator}>
-          <TreeListRow
-            {...content}
-            onRowFocus={this.focus}
-            onNavigate={onNavigate && this.navigate}
-            onToggleSection={this.toggleSection}
-            onToggleNode={this.toggleNode}
-            onSectionContextMenu={onSectionContextMenu && this.menu}
-            onMoveNode={onMoveNode && this.move}
-          />
-        </VirtualRowContent>
+        <VirtualRowBody
+          sortable={sortable}
+          indicator={indicator}
+          {...content}
+          onRowFocus={this.focus}
+          onNavigate={onNavigate && this.navigate}
+          onToggleSection={this.toggleSection}
+          onToggleNode={this.toggleNode}
+          onSectionContextMenu={onSectionContextMenu && this.menu}
+          onMoveNode={onMoveNode && this.move}
+        />
         {sortable && row.sectionId !== nextSectionId ? (
           <SectionGap sectionId={row.sectionId} nextSectionId={nextSectionId} gap={sectionGap} indicator={indicator} />
         ) : null}
@@ -145,15 +165,7 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
   }
 }
 
-const sortableIds = (rows: VirtualRow[]) =>
-  rows.flatMap((row) => {
-    if (row.kind === "section-header") return [toSectionDragId(row.sectionId)];
-    if (row.kind === "node" && row.level === 0) return [row.node.id];
-    return [];
-  });
-
 export const VirtualTreeList = (props: VirtualTreeListProps) => {
-  const getSortableIds = useShallow(sortableIds);
   const selection = useContext(TreeListSelectionContext);
   const {
     rows,
@@ -197,7 +209,7 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
     if (editingRow >= 0) virtualizer.scrollToIndex(editingRow, { align: "auto" });
   }, [editingRow, virtualizer]);
 
-  const content = (
+  return (
     <Box
       ref={keyboard.rootRef}
       data-tree-list-virtual=""
@@ -247,12 +259,5 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
         );
       })}
     </Box>
-  );
-  return sortable ? (
-    <SortableContext items={getSortableIds(rows)} strategy={verticalListSortingStrategy}>
-      {content}
-    </SortableContext>
-  ) : (
-    content
   );
 };

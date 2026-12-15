@@ -1,6 +1,6 @@
 import { Box, type StackProps } from "@chakra-ui/react";
-import { useDroppable } from "@dnd-kit/core";
-import { useSortable } from "@dnd-kit/sortable";
+import { useDraggable, useDroppable } from "@dnd-kit/core";
+import { useCombinedRefs } from "@dnd-kit/utilities";
 import type { ReactNode } from "react";
 import { DropIndicator } from "../primitives/drop-indicator";
 import type { TreeListDropIndicator } from "./tree-list-drop-indicator";
@@ -33,7 +33,7 @@ interface SortableHostProps {
   liftedBg?: string;
   // A group the dragged row drops into.
   highlighted?: boolean;
-  children: (listeners: ReturnType<typeof useSortable>["listeners"]) => ReactNode;
+  children: (listeners: ReturnType<typeof useDraggable>["listeners"]) => ReactNode;
 }
 
 // No grip glyph: the row or section header is the handle. Clicks pass through because the pointer sensor
@@ -41,29 +41,33 @@ interface SortableHostProps {
 // the lifted item fades and the drop line shows where it lands.
 export const SortableHost = (props: SortableHostProps) => {
   const { id, disabled, indicator, handle, liftedBg, highlighted, children } = props;
-  const sortable = useSortable({ id, disabled });
+  // Tree order is computed at drop time. Subscribe to this handle and drop
+  // target directly so registering a sibling does not refresh every handle.
+  const drag = useDraggable({ id, disabled });
+  const drop = useDroppable({ id, resizeObserverConfig: { updateMeasurementsFor: [] } });
+  const setNodeRef = useCombinedRefs(drag.setNodeRef, drop.setNodeRef);
   const edge = indicator?.lineId === id ? indicator.edge : undefined;
-  const lifted = sortable.isDragging ? liftedBg : undefined;
+  const lifted = drag.isDragging ? liftedBg : undefined;
   return (
     <Box
-      ref={sortable.setNodeRef}
+      ref={setNodeRef}
       position="relative"
       w="full"
       minW="0"
       borderRadius="xs"
-      opacity={sortable.isDragging ? 0.5 : 1}
+      opacity={drag.isDragging ? 0.5 : 1}
       bg={highlighted ? undefined : lifted}
       layerStyle={highlighted ? "dropTarget" : undefined}
       data-tree-list-drop-group={highlighted ? "" : undefined}
       onPointerDownCapture={
         handle === "self"
           ? (event) => {
-              if (canStartTreeListDrag(event.target)) sortable.listeners?.onPointerDown?.(event);
+              if (canStartTreeListDrag(event.target)) drag.listeners?.onPointerDown?.(event);
             }
           : undefined
       }
     >
-      {children(sortable.listeners)}
+      {children(drag.listeners)}
       {edge ? <DropLine edge={edge} /> : null}
     </Box>
   );

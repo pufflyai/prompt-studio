@@ -1,6 +1,5 @@
 import { Box, Stack, type StackProps } from "@chakra-ui/react";
-import { DndContext, PointerSensor, useDndContext, useDndMonitor, useSensor, useSensors } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { DndContext, type DragMoveEvent, PointerSensor, useDndMonitor, useSensor, useSensors } from "@dnd-kit/core";
 import { Fragment, type MouseEvent as ReactMouseEvent, type RefObject, useContext, useState } from "react";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListSection } from "./tree-list.types";
 import {
@@ -11,7 +10,7 @@ import {
 } from "./tree-list-drag-handling";
 import { SharedTreeListDragContext } from "./tree-list-drag-provider";
 import { type TreeListDropIndicator, treeListDropIndicator } from "./tree-list-drop-indicator";
-import { buildVirtualRows, isFixedTreeListGroup, type VirtualRow } from "./tree-list-model";
+import { buildVirtualRows, type VirtualRow } from "./tree-list-model";
 import { TreeListNodes } from "./tree-list-nodes";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
 import { type TreeListMovePolicy, toSectionDragId, verticalTreeDrag } from "./tree-list-reorder";
@@ -67,7 +66,6 @@ const SortableSectionGroup = (props: SortableSectionGroupProps) => {
 
   const headerRow = sectionRows.find((row) => row.kind === "section-header");
   const nodeRows = sectionRows.filter((row) => row.kind === "node");
-  const topLevelNodeIds = section.nodes.filter((node) => !isFixedTreeListGroup(node, 0)).map((node) => node.id);
 
   return (
     <SortableHost
@@ -105,29 +103,27 @@ const SortableSectionGroup = (props: SortableSectionGroupProps) => {
             <Box h="tree-empty-drop-zone" data-tree-list-empty-drop-zone="" />
           ) : null}
           <TreeListReveal open={!headerRow || (headerRow.kind === "section-header" && headerRow.expanded)}>
-            <SortableContext items={topLevelNodeIds} strategy={verticalListSortingStrategy}>
-              <TreeListNodes
-                sectionId={section.id}
-                nodes={section.nodes}
-                expandedNodeIds={expandedNodeIds}
-                activeNodeId={activeNodeId}
-                rowVariant={rowVariant}
-                nodeGap={nodeGap}
-                sectionGap={sectionGap}
-                linkComponent={linkComponent}
-                onNavigate={onNavigate}
-                onToggleNode={onToggleNode}
-                onMoveNode={onMoveNode}
-                sortable
-                indicator={indicator}
-                focusRowId={focusRowId}
-                onRowFocus={onRowFocus}
-              />
-              {section.nodes.length === 0 ? section.emptyState : null}
-              {section.pagination && (!headerRow || (headerRow.kind === "section-header" && headerRow.expanded)) ? (
-                <TreeListPageBoundary pagination={section.pagination} />
-              ) : null}
-            </SortableContext>
+            <TreeListNodes
+              sectionId={section.id}
+              nodes={section.nodes}
+              expandedNodeIds={expandedNodeIds}
+              activeNodeId={activeNodeId}
+              rowVariant={rowVariant}
+              nodeGap={nodeGap}
+              sectionGap={sectionGap}
+              linkComponent={linkComponent}
+              onNavigate={onNavigate}
+              onToggleNode={onToggleNode}
+              onMoveNode={onMoveNode}
+              sortable
+              indicator={indicator}
+              focusRowId={focusRowId}
+              onRowFocus={onRowFocus}
+            />
+            {section.nodes.length === 0 ? section.emptyState : null}
+            {section.pagination && (!headerRow || (headerRow.kind === "section-header" && headerRow.expanded)) ? (
+              <TreeListPageBoundary pagination={section.pagination} />
+            ) : null}
           </TreeListReveal>
         </>
       )}
@@ -147,14 +143,21 @@ type SortableSectionsProps = Omit<
 const SortableSections = (props: SortableSectionsProps) => {
   const selection = useContext(TreeListSelectionContext);
   const { sections, expandedSectionIds, expandedNodeIds, sectionGap, ...rest } = props;
-  const { active, over } = useDndContext();
-  const [pointerY, setPointerY] = useState<number | null>(null);
+  // The shared drop registry changes whenever another section opens or closes.
+  // Only an actual drag can change the indicator or reveal empty drop zones.
+  const [drag, setDrag] = useState<{ target: ReturnType<typeof dropTargetFor> } | null>(null);
+  const updateDrag = (event: DragMoveEvent) =>
+    setDrag({
+      target: dropTargetFor(String(event.active.id), event.over, dragPointerY(event.activatorEvent, event.delta.y)),
+    });
   useDndMonitor({
-    onDragMove: (event) => setPointerY(dragPointerY(event.activatorEvent, event.delta.y)),
-    onDragEnd: () => setPointerY(null),
-    onDragCancel: () => setPointerY(null),
+    onDragStart: () => setDrag({ target: null }),
+    onDragMove: updateDrag,
+    onDragOver: updateDrag,
+    onDragEnd: () => setDrag(null),
+    onDragCancel: () => setDrag(null),
   });
-  const target = active && pointerY !== null ? dropTargetFor(String(active.id), over, pointerY) : null;
+  const target = drag?.target ?? null;
   const indicator = treeListDropIndicator(sections, target, expandedNodeIds);
   const rows = buildVirtualRows(sections, expandedSectionIds, expandedNodeIds);
   const keyboard = useTreeListKeyboardNavigation({
@@ -168,53 +171,48 @@ const SortableSections = (props: SortableSectionsProps) => {
   if (props.virtualize && props.scrollRef && rows.length > 0)
     return <VirtualTreeList {...props} rows={rows} scrollRef={props.scrollRef} sortable indicator={indicator} />;
   return (
-    <SortableContext
-      items={sections.map((section) => toSectionDragId(section.id))}
-      strategy={verticalListSortingStrategy}
+    <Stack
+      ref={keyboard.rootRef}
+      role="listbox"
+      aria-multiselectable={Boolean(selection) || undefined}
+      onKeyDown={keyboard.handleKeyDown}
+      onKeyDownCapture={keyboard.handleKeyDownCapture}
+      gap="0"
+      w="full"
+      minW="0"
+      maxW="full"
+      position="relative"
     >
-      <Stack
-        ref={keyboard.rootRef}
-        role="listbox"
-        aria-multiselectable={Boolean(selection) || undefined}
-        onKeyDown={keyboard.handleKeyDown}
-        onKeyDownCapture={keyboard.handleKeyDownCapture}
-        gap="0"
-        w="full"
-        minW="0"
-        maxW="full"
-        position="relative"
-      >
-        {sections.map((section, index) => (
-          <Fragment key={section.id}>
-            <SortableSectionGroup
-              section={section}
-              sectionRows={rows.filter((row) => row.sectionId === section.id)}
-              expandedNodeIds={expandedNodeIds}
-              rowVariant={rest.rowVariant ?? "tree"}
-              nodeGap={rest.nodeGap}
-              sectionGap={sectionGap}
-              activeNodeId={rest.activeNodeId}
-              linkComponent={rest.linkComponent}
-              onNavigate={rest.onNavigate}
-              onToggleSection={rest.onToggleSection}
-              onToggleNode={rest.onToggleNode}
-              onMoveNode={rest.onMoveNode}
-              onSectionContextMenu={rest.onSectionContextMenu}
-              indicator={indicator}
-              dragging={Boolean(active)}
-              focusRowId={keyboard.focusRowId}
-              onRowFocus={keyboard.onRowFocus}
-            />
-            <SectionGap
-              sectionId={section.id}
-              nextSectionId={sections[index + 1]?.id}
-              gap={sectionGap}
-              indicator={indicator}
-            />
-          </Fragment>
-        ))}
-      </Stack>
-    </SortableContext>
+      {sections.map((section, index) => (
+        <Fragment key={section.id}>
+          <SortableSectionGroup
+            section={section}
+            sectionRows={rows.filter((row) => row.sectionId === section.id)}
+            expandedNodeIds={expandedNodeIds}
+            rowVariant={rest.rowVariant ?? "tree"}
+            nodeGap={rest.nodeGap}
+            sectionGap={sectionGap}
+            activeNodeId={rest.activeNodeId}
+            linkComponent={rest.linkComponent}
+            onNavigate={rest.onNavigate}
+            onToggleSection={rest.onToggleSection}
+            onToggleNode={rest.onToggleNode}
+            onMoveNode={rest.onMoveNode}
+            onSectionContextMenu={rest.onSectionContextMenu}
+            indicator={indicator}
+            dragging={Boolean(drag)}
+            focusRowId={keyboard.focusRowId}
+            onRowFocus={keyboard.onRowFocus}
+          />
+          <SectionGap
+            sectionId={section.id}
+            nextSectionId={sections[index + 1]?.id}
+            gap={sectionGap}
+            indicator={indicator}
+          />
+        </Fragment>
+      ))}
+    </Stack>
   );
 };
 

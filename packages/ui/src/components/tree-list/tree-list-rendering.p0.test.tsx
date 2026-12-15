@@ -86,7 +86,13 @@ test("virtual session rows skip unrelated focus, selection and parent updates", 
       getClientRects: () => [{}],
     }) as unknown as HTMLDivElement,
   };
-  const nodes = ["first", "second", "third"].map((id) => ({ id, label: id, isNavigable: true, isContainer: true }));
+  const nodes = ["first", "second", "third"].map((id) => ({
+    id,
+    label: id,
+    isNavigable: true,
+    isContainer: true,
+    children: id === "first" ? [{ id: "child", label: "Child" }] : [],
+  }));
   const events: string[] = [];
   const render = (activeNodeId: string[], revision: number, expandedNodeIds: string[] = []) => {
     const sections = [{ id: "sessions", nodes }];
@@ -130,6 +136,15 @@ test("virtual session rows skip unrelated focus, selection and parent updates", 
     expect(rows()[0].label).toBe("Renamed");
     expect(rows()[2].isExpanded).toBe(false);
     expect(wrappers()[1] === after[1]).toBe(true);
+    // Expanding a sibling changes the measured positions below it, not the content.
+    await act(async () => renderer!.update(render(["second", "third"], 6, ["first"])));
+    expect(rows().map((row) => row.label)).toEqual(["Renamed", "Child", "second", "third"]);
+    expect(wrappers()[2] === after[1]).toBe(true);
+    await act(async () => renderer!.update(render(["second", "third"], 7)));
+    expect(rows().map((row) => row.label)).toEqual(["Renamed", "second", "third"]);
+    expect(wrappers()[1] === after[1]).toBe(true);
+    rows()[1].onActivate();
+    expect(events.at(-1)).toBe("7/second");
   } finally {
     await act(async () => renderer?.unmount());
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
