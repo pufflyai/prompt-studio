@@ -54,7 +54,6 @@ In `pst extensions check --json`, `versions.extensionApi` is always the API vers
 | Modes and chrome | [Modes and layout](https://prompt.studio/docs/references/extensions/modes-and-layout/) | [Pages and panels](pages.md) |
 | Custom UI in a webview | [Webview client](https://prompt.studio/docs/references/extensions/webview-and-storage-api/#webview-client), [Package assets](https://prompt.studio/docs/references/extensions/webview-and-storage-api/#package-assets) | [Webviews](webviews.md) |
 | Extension settings | [Settings](https://prompt.studio/docs/references/extensions/contribution-api/#settings) | |
-| Notifications | [Notifications](https://prompt.studio/docs/references/extensions/notifications/) | |
 | Workflow states on a board | [Workflow status migration](https://prompt.studio/docs/references/extensions/workflow-status-migration/) | |
 | Agent harnesses | [Harness command API](https://prompt.studio/docs/references/extensions/harness-commands/), [Agents and harnesses](https://prompt.studio/docs/guides/concepts/agents/) | |
 | SDK methods | [Method reference](https://prompt.studio/docs/references/sdk/api/) | |

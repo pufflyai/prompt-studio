@@ -27,7 +27,7 @@ const query = (
   queryWorkspaces({
     project: { id: "project" },
     workspaces: {
-      getCapacity: async () => ({ deviceId: localDevice.id, deviceName: localDevice.name }),
+      getDevice: async () => ({ deviceId: localDevice.id, deviceName: localDevice.name }),
       list: async () => workspaces,
     },
     account: {

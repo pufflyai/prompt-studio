@@ -40,20 +40,88 @@ test("Go windows and identically named budgets keep independent quota identities
 });
 
 test("OpenCode reads account limits through the standalone native API and keeps errors private", async () => {
-  let command: string[] = [];
+  const commands: string[][] = [];
   const report = await readOpencodeQuotas({
     process: {
       run: async (input: { command: string[] }) => {
-        command = input.command;
+        commands.push(input.command.slice(1));
         return { exitCode: 0, stdout: JSON.stringify({ data: null }), stderr: "" };
       },
     },
   } as never);
-  expect(command.slice(1)).toEqual(["api", "GET", "/api/experimental/usage/limits", "--standalone"]);
+  expect(commands).toEqual([
+    ["api", "GET", "/api/experimental/usage/limits", "--standalone"],
+    ["api", "GET", "/api/credential", "--standalone"],
+  ]);
   expect(report.status).toBe("unavailable");
   const failed = await readOpencodeQuotas({
     process: { run: async () => ({ exitCode: 1, stdout: "sensitive native output", stderr: "credential" }) },
   } as never);
   expect(JSON.stringify(failed)).not.toContain("credential");
   expect(JSON.stringify(failed)).not.toContain("sensitive native output");
+});
+
+const goUsage = {
+  usage: {
+    rolling: { status: "ok", percent: 1, resetsAt: "2026-12-15T18:00:18.000Z" },
+    weekly: { status: "rate-limited", percent: 100, resetsAt: "2026-12-21T00:00:00.000Z" },
+    monthly: { status: "ok", percent: 51, resetsAt: "2027-01-04T13:36:25.000Z" },
+  },
+};
+
+const keyedNative = (credentials: unknown[]) => ({
+  process: {
+    run: async (input: { command: string[] }) => ({
+      exitCode: 0,
+      stdout: JSON.stringify(input.command[3] === "/api/credential" ? { data: credentials } : { data: null }),
+      stderr: "",
+    }),
+  },
+});
+
+test("an OpenCode Go API key reads Go windows when the native endpoint has none", async () => {
+  const requests: { url: string; authorization?: string }[] = [];
+  const report = await readOpencodeQuotas(
+    keyedNative([
+      { id: "c1", integrationID: "codex", label: "OAuth", active: true, value: { type: "oauth", access: "other" } },
+      { id: "c2", integrationID: "opencode-go", label: "Go", active: true, value: { type: "key", key: "go-key" } },
+    ]) as never,
+    async (url, init) => {
+      requests.push({ url, authorization: new Headers(init.headers).get("authorization") ?? undefined });
+      return Response.json(goUsage);
+    },
+  );
+  expect(requests).toEqual([{ url: "https://opencode.ai/zen/go/v1/usage", authorization: "Bearer go-key" }]);
+  expect(report.status).toBe("available");
+  expect(report.limits.map(({ id, remainingPercent, windowMinutes }) => [id, remainingPercent, windowMinutes])).toEqual(
+    [
+      ["rolling", 99, 300],
+      ["weekly", 0, 10080],
+      ["monthly", 49, undefined],
+    ],
+  );
+  expect(report.limits[0]?.resetsAt).toBe("2026-12-15T18:00:18.000Z");
+  expect(JSON.stringify(report)).not.toContain("go-key");
+});
+
+test("a rejected OpenCode Go key reports how to fix it without exposing the key", async () => {
+  const report = await readOpencodeQuotas(
+    keyedNative([
+      { id: "c2", integrationID: "opencode-go", label: "Go", active: true, value: { type: "key", key: "old-key" } },
+    ]) as never,
+    async () => Response.json({ error: { code: "api_key_expired", message: "old-key expired" } }, { status: 401 }),
+  );
+  expect(report.status).toBe("unavailable");
+  expect(report.message).toBe("OpenCode Go rejected the saved key. Replace the API key in OpenCode.");
+  expect(JSON.stringify(report)).not.toContain("old-key");
+});
+
+test("without an OpenCode Go credential the Go usage endpoint is not called", async () => {
+  let called = false;
+  const report = await readOpencodeQuotas(keyedNative([]) as never, async () => {
+    called = true;
+    return Response.json(goUsage);
+  });
+  expect(called).toBe(false);
+  expect(report.status).toBe("unavailable");
 });

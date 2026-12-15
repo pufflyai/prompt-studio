@@ -2,7 +2,7 @@
 
 Click **Agent quotas** in the status bar for a list of enabled harnesses, their remaining allowance, and reset times. Choose **Detailed view** to replace the progress bars with usage history and forecast plots.
 
-The status bar follows the harness for the active saved session. Away from a session, it follows the saved project preference or the first enabled harness. Agent Quotas supports Claude Code, Codex, GitHub Copilot, OpenCode, and Pi when they report usage.
+The status bar shows the icon of the harness it follows: the harness for the active saved session. Away from a session, it follows the saved project preference or the first enabled harness. Agent Quotas supports Claude Code, Codex, GitHub Copilot, OpenCode, and Pi when they report usage.
 
 The footer refreshes its current harness every minute while visible. The popover refreshes all enabled quota-capable harnesses every minute while open, and the hourly schedule records readings in the background. Readings are reused for one minute or until a quota window resets. Usage history retains eight days and imports recent samples from Sessions and Home where available.
 

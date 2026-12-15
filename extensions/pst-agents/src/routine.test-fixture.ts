@@ -28,7 +28,7 @@ export async function routineFixture() {
           workspaces.push(id);
           return { id, rootPath: "/workspace", providerState: "ready" } as never;
         },
-        getCapacity: async () => ({ deviceId: "device", deviceName: "Local", activeCount: 0, limit: null }),
+        getDevice: async () => ({ deviceId: "device", deviceName: "Local" }),
       },
       sessions: {
         history: {

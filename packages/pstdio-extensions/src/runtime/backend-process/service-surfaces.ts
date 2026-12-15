@@ -132,6 +132,7 @@ export const serviceSurfaces: Members = {
       "diffFiles",
       "diffFile",
       "diffSummary",
+      "getDevice",
       "getCapacity",
       "updateCapacity",
       "listProviders",

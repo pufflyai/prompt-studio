@@ -36,7 +36,7 @@ const executor = async (ctx: ExtensionContextBase) => {
   if (sync.state !== "local") throw new Error("Slack connections require a local project on this device.");
   const workspace = await localWorkspace(ctx);
   if (!workspace) throw new Error("Slack connections require a local project folder.");
-  const { deviceId } = await ctx.workspaces.getCapacity();
+  const { deviceId } = await ctx.workspaces.getDevice();
   return { deviceId, ...workspace };
 };
 
@@ -124,7 +124,7 @@ export const startConnection = async (ctx: ExtensionContextBase, expectedRevisio
 export const stop = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
   const { record, value } = await needConnection(ctx);
   // A stopped connection can be cleaned up on its original device even if project sync was enabled.
-  if ((await ctx.workspaces.getCapacity()).deviceId !== value.deviceId) {
+  if ((await ctx.workspaces.getDevice()).deviceId !== value.deviceId) {
     throw new Error("Open this connection on its assigned project device.");
   }
   if (expectedRevision && expectedRevision !== record.revision) {
@@ -149,7 +149,7 @@ export const stop = async (ctx: ExtensionContextBase, expectedRevision?: string)
 const supervisor = async (ctx: CommandContext, generation: number) => {
   const existing = (await readConnection(ctx.storage)).value;
   if (ctx.source !== "automation" || !existing?.desired || existing.generation !== generation) return;
-  if ((await ctx.workspaces.getCapacity()).deviceId !== existing.deviceId) return;
+  if ((await ctx.workspaces.getDevice()).deviceId !== existing.deviceId) return;
   // The worker can beat enqueue's caller. Persist the run handle before starting any child.
   const current = existing.runId ? existing : await queue(ctx, existing);
   if (!current?.desired || current.generation !== generation || !current.runId) return;
@@ -283,7 +283,7 @@ const supervise = defineCommand({
 
 const reconcileConnection = async (ctx: ExtensionContextBase) => {
   const { record, value } = await readConnection(ctx.storage);
-  if (!value || (await ctx.workspaces.getCapacity()).deviceId !== value.deviceId) return;
+  if (!value || (await ctx.workspaces.getDevice()).deviceId !== value.deviceId) return;
   const local = (await ctx.account.projectSyncStatus()).state === "local";
   if (local) await reconcileBindingRetirements(ctx, record.revision);
   const workerIsActive = async (id: string) => {

@@ -65,7 +65,7 @@ test("coalesces at most one continuation and records cancellation without advanc
 test("skips a missed offline occurrence and refuses an inactive assigned device", async () => {
   const f = await fixture();
   expect((await dispatchOccurrence(f.ctx, f.routine.id, "2020-12-11T08:00:00.000Z")).status).toBe("skipped");
-  f.ctx.workspaces.getCapacity = async () => ({ deviceId: "other", deviceName: "Other", activeCount: 0, limit: null });
+  f.ctx.workspaces.getDevice = async () => ({ deviceId: "other", deviceName: "Other" });
   await expect(dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true })).rejects.toThrow();
   expect(f.inputs).toHaveLength(0);
 });

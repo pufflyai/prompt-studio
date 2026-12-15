@@ -88,7 +88,7 @@ const list = defineCommand({
   params: page,
   async run(ctx, input) {
     await requireLocalProject(ctx);
-    const { deviceId } = await ctx.workspaces.getCapacity();
+    const { deviceId } = await ctx.workspaces.getDevice();
     const result = await readRecordPage(ctx.storage, "agents", {
       ...input,
       where: {

@@ -15,11 +15,11 @@ for (const command of [archiveTicketCommand, deleteTicketCommand]) {
       const ticket = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Cleanup" } }));
       const other = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Active" } }));
       const deleted: string[] = [];
-      const notifications: unknown[] = [];
+      const comments: unknown[] = [];
       const anchors = [{ type: "ticket", id: ticket.id, shorthand: ticket.shorthand }];
       if (scenario === "shared") anchors.push({ type: "ticket", id: other.id, shorthand: other.shorthand });
       if (scenario === "missing ticket") anchors.push({ type: "ticket", id: "missing", shorthand: "T-999" });
-      await command.run(
+      const result = await command.run(
         ...(await archiveArgs({
           storage,
           params: {},
@@ -47,16 +47,19 @@ for (const command of [archiveTicketCommand, deleteTicketCommand]) {
                 if (scenario === "failure") throw new Error("Cannot delete");
               },
             },
-            notify: {
-              action: async (notification: unknown) => {
-                notifications.push(notification);
+            notify: { toast: async () => {} },
+            activity: {
+              publish: async (_ref: unknown, comment: unknown) => {
+                comments.push(comment);
               },
             } as never,
           },
         })),
       );
       expect(deleted).toEqual(["unused", "missing ticket", "failure"].includes(scenario) ? ["workspace"] : []);
-      expect(notifications.length).toBe(scenario === "failure" ? 1 : 0);
+      expect(comments.length).toBe(scenario === "failure" && command === archiveTicketCommand ? 1 : 0);
+      if (command === deleteTicketCommand && scenario === "failure")
+        expect(result).toMatchObject({ warning: expect.stringContaining("Workspace cleanup failed") });
       const stored = await ticketsCollection(storage).get(ticket.id);
       if (command === archiveTicketCommand) expect(stored?.archived).toBe(true);
       else expect(stored).toBeUndefined();

@@ -40,7 +40,7 @@ async function fixture() {
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
         getDefault: async () => ({ id: "workspace", projectId: "test-project", rootPath: "/workspace" }),
-        getCapacity: async () => ({ deviceId: "device", deviceName: "Local", activeCount: 0, limit: null }),
+        getDevice: async () => ({ deviceId: "device", deviceName: "Local" }),
       },
     },
   });

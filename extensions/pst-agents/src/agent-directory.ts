@@ -18,7 +18,7 @@ export const openProjectAgent = defineCommand({
     const supervisor = await projectSupervisor(ctx.storage);
     if (supervisor?.deleting) throw new Error("Finish deleting Supervisor before opening it again.");
     if (!supervisor) throw new Error("Supervisor is unavailable. Reopen this page to refresh.");
-    if (supervisor.deviceId !== (await ctx.workspaces.getCapacity()).deviceId)
+    if (supervisor.deviceId !== (await ctx.workspaces.getDevice()).deviceId)
       throw new Error("Use the device that runs Supervisor.");
     openAgent(ctx, { ...supervisor, name: "Supervisor" });
   },
@@ -45,7 +45,7 @@ export const agentHeader = defineView({
           ],
         };
       const supervisor = await projectSupervisor(ctx.storage);
-      if (!supervisor || supervisor.deleting || supervisor.deviceId !== (await ctx.workspaces.getCapacity()).deviceId)
+      if (!supervisor || supervisor.deleting || supervisor.deviceId !== (await ctx.workspaces.getDevice()).deviceId)
         return { items: [] };
       return {
         items: [

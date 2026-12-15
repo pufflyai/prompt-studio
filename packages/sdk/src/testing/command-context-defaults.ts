@@ -97,6 +97,7 @@ export const createCommandContextDefaults = (input: {
       removeAnchors: async (id, refs) => {
         await resources.removeAnchors(coreResource("workspace", id), refs);
       },
+      getDevice: async () => ({ deviceId: "test-device", deviceName: "Test device" }),
       getCapacity: async () => ({ deviceId: "test-device", deviceName: "Test device", activeCount: 0, limit: null }),
       updateCapacity: unavailable,
       listProviders: async () => [],

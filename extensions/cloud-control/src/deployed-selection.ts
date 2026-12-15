@@ -8,7 +8,7 @@ import {
   workspaceSignIn,
 } from "./deployed-controller";
 import { stopDeployedWorkspaceWorker } from "./deployed-machine";
-import { deployedMachineIdentity } from "./deployed-machine-resource";
+import { deployedMachineIdentity, recordMachineAction } from "./deployed-machine-resource";
 import { deployedMachineId, workspaceMutationSignIn } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
 import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
@@ -16,6 +16,47 @@ import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./reso
 export function dismissedDeployedMachineKey(id: string, access?: WorkspaceAccess) {
   const account = access ? workspaceAccountKey(access) : null;
   return account ? `dismissed-deployed-machine:${account}:${id}` : `dismissed-deployed-machine:${id}`;
+}
+
+async function dismissMachine(
+  ctx: CommandContext,
+  target: ReturnType<typeof deployedMachineIdentity>,
+  recordId: string,
+  existing: Awaited<ReturnType<CommandContext["storage"]["records"]["read"]>>,
+) {
+  const records = ctx.storage.records;
+  const checkSuperseded = async () => {
+    const current = await records.read(recordId);
+    if (!current.deleted && current.value === true) return false;
+    throw new Error("Machine removal was superseded");
+  };
+  const operationId = crypto.randomUUID();
+  // The operation ID marks a retryable claim. Only true means link cleanup finished.
+  const saved = await records.commit({
+    operationId,
+    edits: [{ recordId, expectedRevision: existing.revision, replace: operationId, deleted: false }],
+  });
+  if (saved.state === "refused" || saved.state === "needs-attention")
+    throw new Error(saved.reason ?? "Cannot save dismissal");
+  const claim = await records.read(recordId);
+  if (claim.value !== operationId) return checkSuperseded();
+  try {
+    await ctx.resources.removed(target);
+    const completed = await records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId, expectedRevision: claim.revision, replace: true }],
+    });
+    if (!completed) return checkSuperseded();
+    if (completed.state === "refused" || completed.state === "needs-attention")
+      throw new Error(completed.reason ?? "Cannot complete dismissal");
+  } catch (error) {
+    await records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId, expectedRevision: claim.revision, deleted: true }],
+    });
+    throw error;
+  }
+  return true;
 }
 
 export const deployedSelectionWorker = defineCommand({
@@ -34,13 +75,22 @@ export const deployedSelectionWorker = defineCommand({
     const access = await workspaceAccess(ctx, expectedCloudSignIn ?? null);
     const results = await Promise.allSettled(
       rowIds.map(async (machineId) => {
-        const machine = await getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal);
-        if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
-        if (remove) {
-          await ctx.storage.set(dismissedDeployedMachineKey(machineId, access), true);
-          await ctx.resources.removed(deployedMachineIdentity(ctx, machineId, access));
+        const target = deployedMachineIdentity(ctx, machineId, access);
+        try {
+          const key = dismissedDeployedMachineKey(machineId, access);
+          const records = ctx.storage.records;
+          const recordId = records.id(key);
+          const existing = remove ? await records.read(recordId) : undefined;
+          if (existing && !existing.deleted && existing.value === true) return;
+          const machine = await getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal);
+          if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
+          if (existing && !(await dismissMachine(ctx, target, recordId, existing))) return;
+          await recordMachineAction(ctx, target.id, null);
+          await ctx.events.emit(changed, {});
+        } catch (error) {
+          if (!ctx.signal.aborted) await recordMachineAction(ctx, target.id, remove ? "remove" : "stop");
+          throw error;
         }
-        await ctx.events.emit(changed, {});
       }),
     );
     const failures = results.flatMap((result, index) =>
@@ -50,7 +100,6 @@ export const deployedSelectionWorker = defineCommand({
     );
     if (failures.length) {
       const message = `${failures.length} of ${rowIds.length} selected machines failed.\n${failures.join("\n")}`;
-      await ctx.notify.action({ title: "Could not update every machine", body: message, kind: "failed" });
       throw new Error(message);
     }
     return { rowIds, removed: Boolean(remove) };
