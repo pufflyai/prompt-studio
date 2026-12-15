@@ -31,15 +31,15 @@ export type NotificationsClient = {
     options?: Pick<RequestOptions, "signal">,
   ): Promise<Notification | null>;
   setStatusByKey(projectId: string, key: string, input: SetNotificationStatusInput): Promise<Notification[]>;
-  /** @deprecated Publish a follow-up using client.activity.publish. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   markRead(projectId: string, id: string): Promise<Notification>;
-  /** @deprecated Publish a follow-up using client.activity.publish. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   dismiss(projectId: string, id: string): Promise<Notification>;
-  /** @deprecated Publish a follow-up using client.activity.publish. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   markDone(projectId: string, id: string): Promise<Notification>;
-  /** @deprecated Publish a follow-up using client.activity.publish. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   snooze(projectId: string, id: string, until: string): Promise<Notification>;
-  /** @deprecated Publish a follow-up using client.activity.publish. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   resolveByDedupeKey(
     projectId: string,
     input: { dedupeKey: string; status?: Extract<NotificationStatus, "done" | "dismissed" | "expired"> },
