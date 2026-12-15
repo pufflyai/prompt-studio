@@ -8,9 +8,9 @@ export const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.gene
 export const draftReply = async (ctx: CommandContext, event: Inbound) => {
   const { record } = await readInbound(ctx.storage, event.id);
   if (!record.asset) throw refused();
-  const text = await new Response(await ctx.storage.assets.read(record.asset)).text();
-  if (Bun.CryptoHasher.hash("sha256", text, "hex") !== event.customReplyDigest) throw refused();
-  return text;
+  const bytes = await new Response(await ctx.storage.assets.read(record.asset)).arrayBuffer();
+  if (Bun.CryptoHasher.hash("sha256", bytes, "hex") !== event.customReplyDigest) throw refused();
+  return new TextDecoder().decode(bytes);
 };
 export const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, text: string): Promise<Delivery> =>
   stageDelivery(

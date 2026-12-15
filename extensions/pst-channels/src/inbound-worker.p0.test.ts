@@ -571,7 +571,7 @@ test.each(["completed", "disabled"])("selected session accepts only its exact re
       },
     });
   await expect(channelCommands.reply.run(caller("other"), { message: "wrong" })).rejects.toThrow();
-  const answer = () => channelCommands.reply.run(caller("request-1"), { message: "Just this reply" });
+  const answer = () => channelCommands.reply.run(caller("request-1"), { message: "\uFEFFJust this reply" });
   expect(await answer()).toMatchObject({ status: "pending" });
   await answer();
   expect((await listDeliveries(storage)).records).toHaveLength(0);
