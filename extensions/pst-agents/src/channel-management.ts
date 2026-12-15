@@ -1,7 +1,8 @@
 import { commandRef, defineCommand, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { ownedAgent } from "./commands";
-import { channelContext, policySchema } from "./external-targets";
+import { policySchema } from "./external-policy";
+import { channelContext } from "./external-targets";
 import { channelApprovalIndex } from "./indexes";
 
 const destination = z.object({

@@ -56,6 +56,10 @@ const messages = {
     "conversations.deliveryRateLimited",
     "Slack limited how many replies could be sent. Check the Slack thread.",
   ),
+  files_unavailable: l10n(
+    "conversations.filesUnavailable",
+    "Some Slack files were not attached. The request names each one and the reason. Check the file types and sizes, and that the Slack app has the files:read scope.",
+  ),
   retry_window_expired: l10n(
     "conversations.deliveryRetryExpired",
     "The time allowed to retry this delivery expired. Check the Slack thread.",
@@ -63,9 +67,19 @@ const messages = {
 };
 const frenchMessages: Readonly<Record<string, string>> = french;
 
-export const conversationProblem = (diagnostic: unknown, locale?: string) => {
-  if (typeof diagnostic !== "string" || !Object.hasOwn(messages, diagnostic)) return null;
-  const message = messages[diagnostic as keyof typeof messages];
+const problemText = (code: string, locale?: string) => {
+  if (!Object.hasOwn(messages, code)) return;
+  const message = messages[code as keyof typeof messages];
   const translation = locale?.toLowerCase().split("-")[0] === "fr" ? frenchMessages[message.$l10n] : undefined;
-  return translation ?? message.default ?? null;
+  return translation ?? message.default;
+};
+
+/** A request can carry several space-separated problem codes, such as a failure and skipped files. */
+export const conversationProblem = (diagnostic: unknown, locale?: string) => {
+  if (typeof diagnostic !== "string") return null;
+  const text = diagnostic
+    .split(" ")
+    .map((code) => problemText(code, locale))
+    .filter(Boolean);
+  return text.length ? text.join(" ") : null;
 };

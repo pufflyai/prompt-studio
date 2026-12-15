@@ -3,7 +3,7 @@ import { useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/re
 import { useLayoutEffect, useState } from "react";
 import type { listReviewRequestsCommand, openReviewRequestCommand, reviewCommand } from "../commands/review-requests";
 import { plannerTicketsChanged } from "../events";
-import { usePlannerQuery } from "../timeline/view/use-planner-query";
+import { usePlannerQuery } from "./use-planner-query";
 
 export type TicketRequestsCommands = {
   "review-requests.list": typeof listReviewRequestsCommand;

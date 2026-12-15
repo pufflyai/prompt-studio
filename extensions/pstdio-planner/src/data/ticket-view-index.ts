@@ -85,18 +85,6 @@ export const ticketViewIndex: StorageRecordIndex = {
         field: "deadlineId",
       },
     },
-    planPosition: {
-      type: "string",
-      lookup: {
-        index: "timeline-placements",
-        on: [{ sourceField: "id", relatedField: "ticketId" }],
-        field: "position",
-      },
-    },
-    gate: {
-      type: "string",
-      lookup: { index: "timeline-gates", on: [{ sourceField: "id", relatedField: "ticketId" }], field: "ticketId" },
-    },
   },
   equality: ["id", "linkScope", "archived", "parentId", "statusId", "createdCalendarOnly", "updatedCalendarOnly"],
   orderBy: [{ field: "position", direction: "asc" }],

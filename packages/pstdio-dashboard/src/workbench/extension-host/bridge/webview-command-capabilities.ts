@@ -1,6 +1,5 @@
 import type { CommandExecuteRequest } from "@pstdio/sdk/api";
 import type { WebviewArtifactsReadParams, WebviewHostCapabilityResults } from "pstdio-api-contracts/extension-kernel";
-import { plannerGateLaunchCheck } from "../host/workbench-command-operation";
 import { createExtensionSlot, executeWorkbenchExtensionCommandResponse } from "../host/workbench-extension-command";
 import type { CreateBridgeWebviewHostAdapters } from "./bridge-webview-renderer";
 import type { ExtensionWebviewFilesAdapter } from "./extension-webview-host-adapters";
@@ -67,14 +66,6 @@ export const createWorkbenchExtensionWebviewAdapters =
           signal,
           metadata: input.metadata,
           execute: (current) => base.executeCommand(request, current),
-          readGateLaunch: (params, current) =>
-            Promise.resolve(
-              input.executeCommand(
-                plannerGateLaunchCheck,
-                { projectId: input.projectId, params, source: "dashboard" },
-                current,
-              ),
-            ),
         }),
       files: input.files,
       artifacts: input.artifacts

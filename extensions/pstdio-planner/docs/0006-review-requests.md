@@ -39,7 +39,7 @@ Revising an answer does not undo actions already taken using the earlier answer.
 
 New requests need a ticket that is not done. Answers and cancellations still work after the ticket is done, because the work can finish before its request is answered. Deleting a ticket deletes its requests.
 
-Answering or cancelling the last open request resolves pending input when no unreadable record remains. In Project Timeline, only a card’s Needs attention bubble opens that ticket’s forms in a modal. The milestone’s bubble opens the same modal for requests from its tickets, with each request labeled by ticket. Closing it restores focus to the activating bubble. Clicking the rest of the card keeps its normal ticket preview behavior. Tickets board attention counts continue to open the Side Panel. Previous and Next show one pending request and its position, preserving each draft. Saving removes the resolved item and selects the next; a failed save preserves the draft and shows an inline error. A single request has no carousel controls. The ticket sidebar's **Needs attention** entry still opens the full page beside the ticket navigation. Both surfaces use the same question controls as questions an agent asks in chat: one step tab per question, with radio buttons or checkboxes for choices. Generic UI and CLI tag edits cannot create a false blocker or hide a real request.
+Answering or cancelling the last open request resolves pending input when no unreadable record remains. Tickets board attention counts open the Side Panel. Previous and Next show one pending request and its position, preserving each draft. Saving removes the resolved item and selects the next; a failed save preserves the draft and shows an inline error. A single request has no carousel controls. The ticket sidebar's **Needs attention** entry still opens the full page beside the ticket navigation. Both surfaces use the same question controls as questions an agent asks in chat: one step tab per question, with radio buttons or checkboxes for choices. Generic UI and CLI tag edits cannot create a false blocker or hide a real request.
 
 ## CLI
 
@@ -76,7 +76,7 @@ Requests live in the `planner-review-requests` collection. Outcomes live in `pla
 
 Legacy free-text requests are not inferred as actionable requests. Inspect the ticket for a genuine unresolved decision. If one exists, create a structured request with concrete instructions and questions. Otherwise no review input is needed.
 
-Board, CLI, and timeline reads derive pending input and counts from current requests, including on archived and completed tickets. Request changes refresh readers without rewriting ticket tags. The storage upgrade removes the old Needs attention tag option and its ticket references, while preserving custom flag options and request history.
+Board and CLI reads derive pending input and counts from current requests, including on archived and completed tickets. Request changes refresh readers without rewriting ticket tags. The storage upgrade removes the old Needs attention tag option and its ticket references, while preserving custom flag options and request history.
 
 Unreadable request or outcome records remain visible and keep work paused. Ask your project maintainer to restore the named record and its outcome from a known-good backup through the public extension storage API, then reopen the ticket. Reconciliation does not delete or mark a broken record as answered.
 

@@ -4,7 +4,6 @@ import { defaultPageResourceCodec } from "pstdio-api-contracts/extension-kernel"
 import { text } from "pstdio-extensions/workbench";
 import { z } from "zod";
 import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
-import type { OperationCheck } from "../../model/registries/mutations/operation-types";
 import { operationSubject, type WorkbenchOperations } from "../../model/registries/mutations/operations";
 
 export const extensionCommandOperation = "extension.command";
@@ -12,10 +11,6 @@ const artifactPublication = "pstdio.artifacts.command.publish";
 const plannerStartWork = "pstdio.planner.command.start-work";
 const legacyPlannerAttempt = "pstdio.planner.command.run-attempt";
 const plannerReview = "pstdio.planner.command.review";
-const plannerTimelineTicketCreate = "pstdio.planner.command.timeline.ticket.create";
-const plannerTimelineGateCreate = "pstdio.planner.command.timeline.gate.create";
-export const plannerGateLaunch = "pstdio.planner.command.timeline.gate.launch";
-export const plannerGateLaunchCheck = "pstdio.planner.command.timeline.gate.check-launch";
 const startWorkDraftSchema = z.object({
   ticket: z.string().optional(),
   rowId: z.string().optional(),
@@ -35,39 +30,18 @@ const reviewDraftSchema = z.object({
     z.object({ answers: z.record(z.string(), z.union([z.string(), z.array(z.string())])) }),
   ]),
 });
-const timelineCreateDraftSchema = z.object({
-  content: z.string(),
-  deadline: z.string().optional(),
-  dependsOn: z.array(z.string()).optional(),
-  attributes: z
-    .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string())]))
-    .optional(),
-  attachments: z
-    .array(z.object({ id: z.string(), name: z.string(), hash: z.string(), mimeType: z.string().nullable() }))
-    .optional(),
-});
 const plannerDraftSchemas = new Map<string, z.ZodType<Record<string, unknown>>>([
   [plannerStartWork, startWorkDraftSchema],
   [legacyPlannerAttempt, startWorkDraftSchema.extend({ newVariant: z.boolean().optional() })],
   [plannerReview, reviewDraftSchema],
-  [plannerTimelineTicketCreate, timelineCreateDraftSchema],
-  [plannerTimelineGateCreate, timelineCreateDraftSchema],
 ]);
 const isPlannerStartWork = (command: ExtensionCommandRecord) =>
   command.id === plannerStartWork && command.extensionId === "pstdio.planner";
 const isLegacyPlannerAttempt = (command: ExtensionCommandRecord) =>
   command.id === legacyPlannerAttempt && command.extensionId === "pstdio.planner";
-const isPlannerGateLaunch = (command: ExtensionCommandRecord) =>
-  command.id === plannerGateLaunch && command.extensionId === "pstdio.planner";
-
-const retainGateInput = (draft: Record<string, unknown>, params?: Record<string, unknown>) => {
-  for (const key of ["ticket", "after", "attemptId"]) if (typeof params?.[key] === "string") draft[key] = params[key];
-  return draft;
-};
 
 const retainedCommandDraft = (command: ExtensionCommandRecord, projectId: string, params?: Record<string, unknown>) => {
   const draft: Record<string, unknown> = { commandId: command.id };
-  if (isPlannerGateLaunch(command)) return retainGateInput(draft, params);
   if (command.extensionId === "pstdio.planner") {
     const result = plannerDraftSchemas.get(command.id)?.safeParse(params);
     if (result?.success) return { ...draft, ...result.data };
@@ -104,12 +78,9 @@ export const runWorkbenchCommandOperation = <T>(input: {
   source?: ResourceRef;
   params?: Record<string, unknown>;
   onAdmitted?(): void;
-  check?(signal: AbortSignal): Promise<OperationCheck<T>>;
   write(signal: AbortSignal): Promise<T>;
 }) => {
   const { operations, projectId, command, source } = input;
-  const gateTicket =
-    isPlannerGateLaunch(command) && typeof input.params?.ticket === "string" ? input.params.ticket : undefined;
   // The declaration does not promise a record identity. Match every invocation of the command in this project.
   const requestId =
     command.extensionId === "pstdio.planner" &&
@@ -120,7 +91,7 @@ export const runWorkbenchCommandOperation = <T>(input: {
   const plannerStart = isPlannerStartWork(command);
   const start = plannerStart ? startWorkDraftSchema.safeParse(input.params).data : undefined;
   const startTicket = source?.type === "ticket" ? source.id : (start?.rowId ?? start?.ticket);
-  const identity = requestId ?? gateTicket ?? (plannerStart ? startTicket : undefined);
+  const identity = requestId ?? (plannerStart ? startTicket : undefined);
   const subjects = identity ? [command.id, identity] : [command.id];
   const subject = operationSubject(extensionCommandOperation, projectId, ...subjects);
   const { pending, recovery } = operations.getSnapshot();
@@ -141,13 +112,9 @@ export const runWorkbenchCommandOperation = <T>(input: {
       if (error instanceof CommandOutcomeError && error.outcome.status === "error") {
         const name = error.outcome.error?.name;
         if (isLegacyPlannerAttempt(command) && name === "AttemptLaunchRefused") return "rejected";
-        // Older Planner releases forward the session owner's definitive preflight refusal.
-        if (isPlannerGateLaunch(command) && (name === "GateLaunchRefused" || name === "SessionCreateRefused"))
-          return "rejected";
       }
       return classifyApiWrite(error);
     },
-    check: input.check,
     write: input.write,
   }).result;
   if (

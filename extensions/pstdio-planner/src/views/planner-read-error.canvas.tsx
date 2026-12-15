@@ -8,7 +8,7 @@ export const Recovery = () => {
   return (
     <Stack position="relative" p="md" gap="md">
       <PlannerReadError error={error} retry={() => setError(undefined)} />
-      <Text>Loaded timeline and selection remain available.</Text>
+      <Text>Loaded tickets and selection remain available.</Text>
       <Button onClick={() => setError(new Error("Planner could not refresh this project."))}>
         Simulate failed refresh
       </Button>
