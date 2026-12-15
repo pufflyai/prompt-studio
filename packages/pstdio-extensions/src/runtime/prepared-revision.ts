@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { access, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
 import { resolvePstdioHome } from "pstdio-paths";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import type { ExtensionApiProvider, PackageManifest } from "./package-manifest";
@@ -51,27 +51,30 @@ export interface PreparedExtensionRevision {
   webviews?: Record<string, { id: string; distDir: string }>;
 }
 
-const compatibleReleaseHost = (host: string) => {
+const compatibleReleaseHost = (host: string, enginesPstdio: string) => {
   const actual = host.split(":");
   const expected = releaseBundleHost().split(":");
+  const builtFor = actual[1];
   return (
     actual.length === expected.length &&
-    /^\d+\.\d+\.\d+$/.test(actual[1] ?? "") &&
-    actual.every((value, index) =>
-      index === 1 ? Bun.semver.satisfies(EXTENSION_API_VERSION, `^${value}`) : value === expected[index],
-    )
+    !!builtFor &&
+    /^\d+\.\d+\.\d+$/.test(builtFor) &&
+    Bun.semver.order(builtFor, EXTENSION_API_VERSION) <= 0 &&
+    supportsExtensionApiVersion(enginesPstdio, builtFor) &&
+    supportsExtensionApiVersion(enginesPstdio, EXTENSION_API_VERSION) &&
+    actual.every((value, index) => index === 1 || value === expected[index])
   );
 };
 
-// A release install has no dependency tree to rebuild from. Additive API updates can
-// keep its verified runtime, but format, Bun build, platform and architecture must match.
+// A release install has no dependency tree to rebuild from. Keep the verified runtime
+// only when its manifest covers both APIs and the rest of the bundle host matches.
 export const runsOnThisHost = (revision: PreparedExtensionRevision | null) => {
   if (!revision) return false;
   if (revision.host === preparationHostIdentity()) return true;
   if (!revision.prebuiltRelease) return false;
   try {
     const bundle = JSON.parse(readFileSync(join(dirname(revision.packagePath), releaseBundleManifest), "utf8"));
-    return typeof bundle.host === "string" && compatibleReleaseHost(bundle.host);
+    return typeof bundle.host === "string" && compatibleReleaseHost(bundle.host, revision.manifest.enginesPstdio);
   } catch {
     return false;
   }

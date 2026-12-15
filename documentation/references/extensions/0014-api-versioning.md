@@ -348,7 +348,7 @@ workbench packages use `/api` and `/resources`.
 | `/prompts` | Public, reported | Prompt rendering helpers. |
 | `/client` | Public, reported | Typed HTTP clients for agents, scripts and hosts. |
 | `/api` | Public, reported | HTTP request/response and terminal transport contracts. |
-| `/resources` | Public, reported | Shared resource records, including assets and notifications. |
+| `/resources` | Public, reported | Shared resource records, including assets and Activity entries. |
 | `/hooks` | Host-only, deprecated in 0.44 | Old filesystem-hook contexts. Use typed hooks from `/extensions`; removal is planned for 0.45. |
 
 The report entry inventory is `packages/sdk/api-report-entries.json`. Adding a public subpath also
@@ -356,9 +356,8 @@ adds it there. `/testing`, `/data`, `/prompts` and `/client` are versioned APIs 
 has no manifest or bridge effect. A missing in-repo caller does not permit removal of a published
 method. Deprecate it first, then remove it in the next breaking release.
 
-`/resources` owns shared asset and notification type names. The older `/client`, `/api` and
-`/extensions` paths keep deprecated aliases through 0.44. `/api` owns the renderer terminal
-adapter; the separate extension terminal bridge is deprecated with the typed webview cleanup.
+`/resources` exports shared types such as `AssetReference` and `ActivityEntry`.
+`/api` owns the renderer terminal adapter. API 0.7 removes the separate extension terminal bridge.
 
 Host routing, event resolution, capability tables and artifact mount normalization belong to
 `pstdio-api-contracts`. Hosts import them there. Their old `/extensions` exports are deprecated
