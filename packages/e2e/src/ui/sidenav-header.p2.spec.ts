@@ -174,7 +174,9 @@ test("customizes the Sidenav and persists section visibility", async ({ page, re
       .getByRole("list", { name: "Project Workspaces", exact: true })
       .getByRole("button", { name: "Hide Workspaces", exact: true }),
   ).toBeVisible();
-  for (const name of ["Header", "Navigation", "Footer"]) {
+  // The host no longer contributes any rows to the Navigation section.
+  await expect(hide("Navigation")).toHaveCount(0);
+  for (const name of ["Header", "Footer"]) {
     await expect(hide(name)).toBeVisible();
   }
   await hide("Workspaces").click();
