@@ -137,6 +137,7 @@ export const registerSettings = (input: InternalRegisterWorkbenchExtensionContri
         id: section.id,
         title: text(section.title, section.id),
         order: section.order,
+        collapsible: section.collapsible,
         scope: section.scope,
       }),
     );

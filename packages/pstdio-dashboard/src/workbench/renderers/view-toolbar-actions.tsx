@@ -1,9 +1,10 @@
 import { Button, HStack, IconButton, Separator } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage, ResourceActionMenu } from "@pstdio/ui";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { WorkbenchCommandExecutionContext, WorkbenchCore } from "../model";
 import type { ViewToolbarAction } from "../model/registries/renderers/view-toolbar-action";
 import type { CommandParamFieldRenderer } from "../shell/command-palette/command-params-dialog";
+import { settingsLeaveGuard } from "../shell/settings/settings-leave-guard";
 import { WorkbenchIcon } from "../shell/shared/icon";
 import { useWorkbenchStore } from "../shell/shared/use-workbench-store";
 import { createTreeContextMenuItems, type TreeActionParamsRequest } from "./tree/tree-actions";
@@ -21,6 +22,12 @@ const settingsActions = (actions: ViewToolbarAction[] | undefined, settings: Vie
   settings ? actions?.filter((action) => action.presentation === "secondary").map((action) => action.id) : undefined;
 export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
   const { workbench, actions, context, renderParamField } = props;
+  const guard = settingsLeaveGuard(workbench);
+  const savingOrDirty = useSyncExternalStore(guard.subscribe, () => {
+    const draft = guard.getActions();
+    return Boolean(props.settings && (draft?.dirty || draft?.saving));
+  });
+  const locked = Boolean(props.settings?.disabled || savingOrDirty);
   const [request, setRequest] = useState<TreeActionParamsRequest | null>(null);
   const [error, setError] = useState<string>();
   useWorkbenchStore(workbench.context.store, (state) => state.values);
@@ -36,11 +43,12 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
   // the current actions in case a refresh locked the form or removed the item.
   const available = useRef<typeof items>([]);
   useLayoutEffect(() => {
-    available.current = props.settings?.disabled ? [] : items;
+    if (locked) setRequest(null);
+    available.current = locked ? [] : items;
     return () => {
       available.current = [];
     };
-  }, [items, props.settings?.disabled]);
+  }, [items, locked]);
   const invoke = (id: string) => {
     const item = available.current.find((action) => action.id === id);
     if (!item || item.disabled) return;
@@ -59,7 +67,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
       // Clipboard writes need the selecting gesture, before the menu closes.
       onSelect: item.runOnSelect ? () => invoke(item.id) : undefined,
       onClick: item.runOnSelect ? undefined : () => invoke(item.id),
-      isDisabled: props.settings?.disabled || item.disabled,
+      isDisabled: locked || item.disabled,
       icon: item.icon as ReactNode,
     }));
   return (
@@ -75,7 +83,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
               variant={
                 actions?.find((action) => action.id === item.id)?.presentation === "primary" ? "primary" : "outline"
               }
-              disabled={props.settings?.disabled || item.disabled}
+              disabled={locked || item.disabled}
               onClick={() => invoke(item.id)}
             >
               {item.icon as ReactNode}
@@ -84,12 +92,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
           ))}
         {props.settings && menu.length > 0 && (
           <ResourceActionMenu actions={menu}>
-            <IconButton
-              aria-label={props.settings.menuLabel}
-              size="xs"
-              variant="outline"
-              disabled={props.settings.disabled}
-            >
+            <IconButton aria-label={props.settings.menuLabel} size="xs" variant="outline" disabled={locked}>
               <WorkbenchIcon name="Ellipsis" size={14} />
             </IconButton>
           </ResourceActionMenu>
@@ -99,7 +102,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
       {props.settings ? alert : null}
       <TreeParamsDialog
         workbench={workbench}
-        request={request}
+        request={locked ? null : request}
         renderParamField={renderParamField}
         onClose={() => setRequest(null)}
       />

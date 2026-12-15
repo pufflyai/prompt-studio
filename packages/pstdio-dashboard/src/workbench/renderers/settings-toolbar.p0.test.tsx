@@ -3,6 +3,7 @@ import { EnvironmentProvider } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage, ChakraProvider, psTheme, ResourceActionMenu } from "@pstdio/ui";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench } from "../model";
+import { settingsLeaveGuard } from "../shell/settings/settings-leave-guard";
 import { ViewToolbarActions } from "./view-toolbar-actions";
 
 test("settings run clipboard actions on selection, clear retry errors and lock open menus during edits", async () => {
@@ -58,6 +59,13 @@ test("settings run clipboard actions on selection, clear retry errors and lock o
       action(1).onSelect();
       expect(calls).toBe(3);
     });
+    let unregister: () => void = () => {};
+    await act(async () => {
+      unregister = settingsLeaveGuard(workbench).register({ title: "Parent", dirty: true, save() {}, reset() {} });
+    });
+    expect(action().isDisabled).toBe(true);
+    await act(async () => unregister());
+    expect(action().isDisabled).toBeFalsy();
     const queued = action().onClick;
     const copy = action(1).onSelect;
     await act(async () => {

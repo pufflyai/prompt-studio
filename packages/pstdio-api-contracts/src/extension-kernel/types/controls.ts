@@ -20,6 +20,8 @@ export interface ControlsQueryResult {
   params?: ControlParam[];
   groups?: ControlGroup[];
   values?: ControlValueMap;
+  /** When supplied, show only these declared actions. Pre-fill a dialog for each returned group. */
+  actionBindings?: { id: string; groupId?: string; params?: Record<string, unknown> }[];
   readOnly?: boolean;
   /** Requested process environment names and labels for host-managed inputs.
    * Return only when supportsCredentialFields is true. Handle validateOnly on apply. */

@@ -100,3 +100,21 @@ test("one unavailable settings collection does not block the other entries", asy
   expect(sections[0].nodes[0].children).toEqual([]);
   expect(sections[0].nodes[1].children?.[0].label).toBe("Available item");
 });
+
+test("an expandable settings heading keeps project panels as children", async () => {
+  const settings = createSettingsRegistry();
+  settings.registerSection({ id: "services", title: "Services", collapsible: true });
+  settings.registerPanel({
+    id: "mail",
+    title: "Mail",
+    section: "services",
+    kind: "schema",
+    scope: "project",
+    preferences: [],
+  });
+  const input = { settings, hasProjectScope: true, matchesWhen: () => true };
+  expect(await buildSettingsTreeBody(input)).toMatchObject([
+    { label: "Services", collapsible: true, nodes: [{ label: "Mail" }] },
+  ]);
+  expect(await buildSettingsTreeBody({ ...input, hasProjectScope: false })).toEqual([]);
+});

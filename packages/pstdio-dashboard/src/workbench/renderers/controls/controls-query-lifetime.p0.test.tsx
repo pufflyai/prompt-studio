@@ -259,6 +259,7 @@ test("settings save and reset credential-only edits outside extension values", a
   let readOnly = false;
   let rejectApply = true;
   let labels: Record<string, string> = { GH_TOKEN: "Token" };
+  let showAction = true;
   let grouped = true;
   const CredentialFields = (_props: SettingsCredentialFieldsProps) => null;
   registry.registerControlsRenderer({
@@ -278,6 +279,7 @@ test("settings save and reset credential-only edits outside extension values", a
       values: { channel: grouped ? "first" : "updated" },
       readOnly,
       credentialFields: labels,
+      actionBindings: showAction ? [{ id: "inbound" }] : [],
     }),
     apply: async ({ values, validateOnly }) => {
       if (validateOnly) {
@@ -323,6 +325,14 @@ test("settings save and reset credential-only edits outside extension values", a
   expect(writes).toEqual([]);
   await enter();
   const beforeRefresh = fields();
+  showAction = false;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(setupButton()).toBeUndefined();
+  expect(fields()).toBe(beforeRefresh);
+  expect(actions().dirty).toBe(true);
+  showAction = true;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(fields()).toBe(beforeRefresh);
   grouped = false;
   await act(async () => registry.refreshControlsRenderer("settings"));
   expect(fields()).toBe(beforeRefresh);

@@ -134,8 +134,13 @@ export const buildSettingsTreeBody = async (input: BuildSettingsTreeInput): Prom
     if (sectionPanels.length === 0 && !actions) continue;
     const nodes = sectionPanels.map(panelToNode);
     for (const panel of sectionPanels) if (panel.kind === "collection") collections.push(panel);
-    // Settings groups are plain labels, not accordions — the whole tree stays visible.
-    result.push({ id: sectionId, label: section?.title, actions, nodes, collapsible: false });
+    result.push({
+      id: sectionId,
+      label: section?.title,
+      actions,
+      nodes,
+      collapsible: Boolean(section?.collapsible),
+    });
   }
   onProgress?.(result);
   await settleReadBatch(

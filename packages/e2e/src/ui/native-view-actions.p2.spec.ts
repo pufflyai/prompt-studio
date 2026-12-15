@@ -172,7 +172,13 @@ test("native view actions load dependent options and submit explicit values", as
     await testInfo.attach(`${view}-action`, { body: await page.screenshot(), contentType: "image/png" });
   }
   await page.getByRole("option", { name: "Settings", exact: true }).click();
-  await page.getByRole("option", { name: "Experiment settings", exact: true }).click();
+  const heading = page.getByText("Experiments", { exact: true }).last();
+  const panel = page.getByRole("option", { name: "Experiment settings", exact: true });
+  await expect(panel).toBeVisible();
+  await heading.click();
+  await expect(panel).toBeHidden();
+  await heading.click();
+  await panel.click();
   const provider = page.getByRole("button", { name: "Experiment provider" });
   await expect(provider).toHaveAttribute("aria-expanded", "false");
   await provider.click();
@@ -182,6 +188,10 @@ test("native view actions load dependent options and submit explicit values", as
   await section.getByRole("button", { name: "Actions for Experiment settings" }).click();
   await page.getByRole("menuitem", { name: "Advanced experiment" }).click();
   await expect(page.getByRole("button", { name: "Apply advanced settings" })).toBeVisible();
+  await expect(page.getByText("Local note", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Europe", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "America", exact: true }).click();
+  await expect(page.getByText("Local note", { exact: true })).toBeHidden();
   await page.keyboard.press("Escape");
   await section.getByRole("button", { name: "Run experiment", exact: true }).click();
   await expect(page.getByRole("button", { name: "Start experiment" })).toBeVisible();

@@ -3,6 +3,7 @@ import {
   defineExtension,
   definePage,
   defineSettingsPanel,
+  defineSettingsSection,
   defineView,
   params,
   workbenchModes,
@@ -112,11 +113,15 @@ const settingsActions = [
     id: "advanced",
     label: "Advanced experiment",
     command: run.ref,
-    input,
+    input: {
+      ...input,
+      note: params.text({ label: "Local note", metadata: { visibleWhen: { key: "region", equals: "eu" } } }),
+    },
     presentation: "secondary" as const,
     submitLabel: "Apply advanced settings",
   },
 ];
+const section = defineSettingsSection({ id: "experiments", title: "Experiments", collapsible: true });
 const settings = defineView({
   id: "experiments",
   title: "Experiment settings",
@@ -124,6 +129,7 @@ const settings = defineView({
     kind: "controls",
     toolbarActions: settingsActions,
     query: () => ({
+      actionBindings: settingsActions.map(({ id }) => ({ id, groupId: "provider", params: { region: "eu" } })),
       credentialFields: { EXPERIMENT_ACCESS_TOKEN: "Experiment token" },
       groups: [
         {
@@ -142,7 +148,13 @@ export default defineExtension({
   commands: [regions, locales, run, copy],
   views: [table, board, settings],
   pages,
+  settingsSections: [section],
   settingsPanels: [
-    defineSettingsPanel({ id: "experiments", view: settings.ref, slot: workbenchSlots.projectSettings }),
+    defineSettingsPanel({
+      id: "experiments",
+      view: settings.ref,
+      section: section.ref,
+      slot: workbenchSlots.projectSettings,
+    }),
   ],
 });
