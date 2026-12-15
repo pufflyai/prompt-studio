@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import type { ChildProcess } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
@@ -14,12 +14,26 @@ import { removeTestDirectory } from "./remove-test-directory";
 
 setupPackagedSmokeTests();
 
+let cleanFixture: (() => Promise<void>) | undefined;
+
+const cleanupFixture = async () => {
+  const cleanup = cleanFixture;
+  cleanFixture = undefined;
+  await cleanup?.();
+};
+
+// Bun can interrupt the test body before its finally block runs.
+afterEach(cleanupFixture);
+
 test("loads a shared extension across projects and reloads edited transitive imports", async () => {
   const root = mkdtempSync(join(tmpdir(), "packaged-concurrent-extension-"));
   let child: ChildProcess | undefined;
+  cleanFixture = async () => {
+    if (child) await stopProcess(child);
+    await removeTestDirectory(root);
+  };
   try {
-    const host = await startPackagedServe(root);
-    child = host.child;
+    // Startup discovery and all four projects must see the same complete source tree.
     const extensionPath = join(root, "extensions", "shared-entry");
     mkdirSync(extensionPath, { recursive: true });
     writeFileSync(
@@ -38,6 +52,8 @@ test("loads a shared extension across projects and reloads edited transitive imp
     );
     writeFileSync(join(extensionPath, "shared.ts"), 'export const marker = "loaded";');
 
+    const host = await startPackagedServe(root);
+    child = host.child;
     const projects = await Promise.all(
       Array.from({ length: 4 }, async (_, index) => {
         const response = await fetch(`${host.baseUrl}/v1/projects`, {
@@ -47,10 +63,12 @@ test("loads a shared extension across projects and reloads edited transitive imp
         });
         expect(response.status).toBe(201);
         const project = (await response.json()) as { id: string; extension_warnings?: unknown[] };
-        await enablePackagedProjectExtension(host, project.id, "shared-entry");
         return project;
       }),
     );
+    // Keep creation and activation concurrent within each phase, without
+    // changing a shared installation while another project is still syncing it.
+    await Promise.all(projects.map((project) => enablePackagedProjectExtension(host, project.id, "shared-entry")));
     const instances: Array<{ projectId: string; instanceId: string }> = [];
     for (const project of projects) {
       expect(project.extension_warnings ?? []).toEqual([]);
@@ -80,8 +98,8 @@ test("loads a shared extension across projects and reloads edited transitive imp
       expect(await command.json()).toMatchObject({ outcome: { status: "success", value: "loaded" } });
     }
 
-    writeFileSync(join(extensionPath, "shared.ts"), 'export { marker } from "./added";');
     writeFileSync(join(extensionPath, "added.ts"), 'export const marker = "updated";');
+    writeFileSync(join(extensionPath, "shared.ts"), 'export { marker } from "./added";');
     for (const { projectId, instanceId } of instances) {
       const reloaded = await fetch(`${host.baseUrl}/v1/projects/${projectId}/extensions/${instanceId}/reload`, {
         method: "POST",
@@ -101,17 +119,8 @@ test("loads a shared extension across projects and reloads edited transitive imp
       expect(await command.json()).toMatchObject({ outcome: { status: "success", value: "updated" } });
     }
   } finally {
-    if (child) await stopProcess(child);
-    rmSync(root, { recursive: true, force: true });
+    await cleanupFixture();
   }
-});
-
-let cleanInstallGate: (() => Promise<void>) | undefined;
-
-afterEach(async () => {
-  const cleanup = cleanInstallGate;
-  cleanInstallGate = undefined;
-  await cleanup?.();
 });
 
 test(
@@ -134,7 +143,7 @@ test(
     });
     let child: ChildProcess | undefined;
     const installs: Promise<Response>[] = [];
-    cleanInstallGate = async () => {
+    cleanFixture = async () => {
       const responses = Promise.allSettled(installs);
       release.resolve();
       await gate.stop(true);
