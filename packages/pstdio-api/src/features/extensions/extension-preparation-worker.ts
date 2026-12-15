@@ -18,6 +18,7 @@ import {
 import { checkExtensionSource, checkExtensionsRoot } from "./extension-runtime";
 import { createSharedNamedSourceCheckout } from "./extension-source-checkout";
 import { removeInstalledSourceFiles } from "./extension-source-removal";
+import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 import {
   inspectManagedWebviewBuildInputsAsync,
   prepareManagedWebviewBuildSource,
@@ -41,7 +42,7 @@ const prepareCheckout = async (
   input: {
     names: string[];
     id: string;
-    options: { ref?: string; hostReleaseRef?: string };
+    options: { ref?: string; hostReleaseRef?: string; initial?: boolean };
   },
   signal: AbortSignal,
 ) => {
@@ -69,6 +70,7 @@ const handle = createPreparationHandler({
     removeInstalledSourceFiles(input.sourcePath);
   },
   "release.prefetch": warmExtensionRelease,
+  "install.fingerprint": ({ path }: { path: string }) => fingerprintUpgradeWorkingTree(path, { ignoreGit: true }),
   "install.resources": inspectExtensionInstallResources,
   "published.prepare": async (
     input: Omit<PreparePublishedInput, "bytes" | "signal"> & { bytes: ArrayBuffer },

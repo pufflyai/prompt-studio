@@ -15,6 +15,7 @@ export * from "./control-declarations";
 export * from "./controls-renderer";
 export * from "./data-table-renderer";
 export * from "./execute";
+export * from "./github-install";
 export * from "./host-capabilities";
 export * from "./install";
 export * from "./installation";

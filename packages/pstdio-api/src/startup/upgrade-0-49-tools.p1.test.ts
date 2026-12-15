@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { registrySourceRef } from "pstdio-extensions/distribution";
 import { hashExtensionSource } from "../features/extensions/hash-extension-source";
 import { upgrade049Tools } from "./upgrade-0-49-tools";
 
@@ -19,8 +20,8 @@ test("the 0.48 upgrade retries a managed incompatible source and preserves compa
       install_name: "planner",
       source_path: dir,
       source_hash: hashExtensionSource(dir),
-      source_kind: "git",
-      source_ref: `https://github.com/pufflyai/prompt-studio@${"a".repeat(40)}#extensions/pstdio-planner`,
+      source_kind: "registry",
+      source_ref: registrySourceRef({ registry: "https://example.test", id: "pstdio.planner", version: "0.48.0" }),
       manifest_json: { enginesPstdio: "^0.5.0" },
     };
     const sources = new Map(
@@ -30,7 +31,7 @@ test("the 0.48 upgrade retries a managed incompatible source and preserves compa
         { ...base, id: "adopted", source_kind: "local_path" },
         { ...base, id: "local", source_kind: "local_path", source_ref: null },
         { ...base, id: "other", extension_id: "acme.planner" },
-        { ...base, id: "fork", source_ref: base.source_ref.replace("pufflyai", "someone") },
+        { ...base, id: "fork", source_ref: base.source_ref.replace("example.test", "someone.test") },
         { ...base, id: "modified", source_hash: "edited" },
       ].map((s) => [s.id, s]),
     );
@@ -46,7 +47,7 @@ test("the 0.48 upgrade retries a managed incompatible source and preserves compa
     let failed = false;
     const updated: string[] = [];
     const service = {
-      registry: undefined,
+      registry: "https://example.test",
       releaseRef: "pstdio@0.49.0",
       upgradeInstalled: async (source: typeof base) => {
         updated.push(source.id);
@@ -63,7 +64,7 @@ test("the 0.48 upgrade retries a managed incompatible source and preserves compa
     await upgrade049Tools(prefs, lookup, service as never);
     expect(pending).toBe(false);
     await upgrade049Tools(prefs, lookup, service as never);
-    expect(updated.sort()).toEqual(["adopted", "managed", "managed"]);
+    expect(updated.sort()).toEqual(["managed", "managed"]);
   } finally {
     if (oldHome === undefined) delete process.env.PSTDIO_HOME;
     else process.env.PSTDIO_HOME = oldHome;

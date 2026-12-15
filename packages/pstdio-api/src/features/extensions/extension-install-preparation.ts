@@ -18,6 +18,7 @@ import { retainPreparedInstall } from "./extension-install-transaction";
 import { checkExtensionsRoot, formatExtensionsCheck, hashExtensionSource } from "./extension-runtime";
 import {
   assertExtensionUpgradeWorkingTree,
+  mergedReleaseBase,
   prepareExtensionUpgradeBaseline,
   protectUpgradeDestination,
   rememberExtensionUpgradeBaseline,
@@ -36,12 +37,7 @@ import { resolveInstallSource } from "./resolve-install-source";
 import { verifiedInstallOrigin } from "./verified-install-origin";
 
 export { dashboardExtensionHostCapabilities } from "pstdio-extensions";
-export {
-  createSharedNamedSourceCheckout,
-  namedSourceRef,
-  prepareGitExtensionSource,
-  prepareReleaseExtensionSource,
-} from "./extension-source-checkout";
+export { createSharedNamedSourceCheckout } from "./extension-source-checkout";
 export type {
   ExtensionEnableInput,
   InstallExtensionSourceInput,
@@ -57,6 +53,7 @@ export { ExtensionAlreadyInstalledError } from "./promote-extension-source";
 import { ExtensionValidationFailedError, RepoScopedExtensionNeedsProjectFolderError } from "./extension-install-errors";
 
 const installedSourceKind = (installed: InstalledExtensionSource) => {
+  if (mergedReleaseBase(installed.source.ref)) return "local_path" as const;
   if (parseRegistrySourceRef(installed.source.ref)) return "registry" as const;
   return installed.source.kind === "named" ? ("git" as const) : ("local_path" as const);
 };
@@ -162,6 +159,7 @@ const finishPreparedInstall = async (
         sourceHash,
         preserveDependencies,
         replaceExisting: Boolean(input.force),
+        reviewedFingerprint: input.reviewedTarget?.fingerprint,
         upgradeFromVersion: input.upgradeFromVersion,
         upgradeBaseline: prepared.upgradeBaseline,
         revision: loaded.preparedRevision,
@@ -226,6 +224,13 @@ const targetPathForInstall = (input: InstallExtensionSourceInput, root: string, 
     ? join(root, directory)
     : installedIdentityPath(root, directory, identity, input.installedSourcePath);
 
+const assertReviewedDestination = (input: InstallExtensionSourceInput, targetPath: string, id: string) => {
+  if (input.reviewedTarget && (targetPath !== input.reviewedTarget.path || id !== input.reviewedTarget.id))
+    throw new ExtensionValidationFailedError("The destination or identity changed. Review installation again.");
+};
+const assertSourceUnchanged = (review: InstallExtensionSourceInput["reviewedTarget"], path: string) => {
+  if (review?.expectedSource) assertExtensionUpgradeWorkingTree(path, review.expectedSource, { ignoreGit: true });
+};
 export const prepareAndInstallExtensionSource = async (input: InstallExtensionSourceInput) => {
   const pstdioHome = resolvePstdioHome(input);
   const tempDir = mkdtempSync(join(tmpdir(), "pstdio-extension-source-"));
@@ -254,6 +259,7 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
 
     const directoryName = installName === source.manifest.id ? extensionStorageDirectory(installName) : installName;
     const targetPath = targetPathForInstall(input, extensionsRoot, directoryName, source.manifest.id);
+    assertReviewedDestination(input, targetPath, source.manifest.id);
     const targetExists = existsSync(targetPath);
     const inPlace = targetExists && isSameDirectory(resolvedSource.path, targetPath);
     protectUpgradeDestination(input.upgradeBase, targetPath, targetExists && !inPlace);
@@ -282,6 +288,7 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
       );
     }
 
+    assertSourceUnchanged(input.reviewedTarget, resolvedSource.path);
     const { check, loaded, sourceHash, linkedInstalledDependencies } = await prepareInstallCandidate({
       input,
       installPath,

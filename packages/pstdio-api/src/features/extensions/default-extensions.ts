@@ -1,11 +1,12 @@
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { canonicalExtensionId, extensionIdentityRenames } from "pstdio-api-contracts/extension-host";
 import { readAcceptedRevision, readPackageManifestMetadata, withRequestedPreparation } from "pstdio-extensions";
+import { starterExtensionIds } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import {
+  defaultInstalledPath,
   sourceFor,
   sourceModeDefaultEntry,
   toInstallInput,
@@ -17,7 +18,6 @@ import {
   type DefaultExtensionsConfig,
   resolveDefaultExtensionsConfig,
 } from "./default-extensions-config";
-import { loadExtensionCatalog } from "./extension-catalog";
 import { boundExtensionInstalls, createExtensionInstallBatch } from "./extension-install-batch";
 import { activatePreparedInstall, settlePreparedInstall } from "./extension-install-transaction";
 import { shouldInstallDependencies } from "./install-extension-dependencies";
@@ -27,9 +27,7 @@ import {
   type InstallExtensionSourceInput,
   type InstalledExtensionSource,
   installExtensionSource,
-  isLocalExtensionSource,
 } from "./install-extension-source";
-import { installedIdentityPath } from "./installed-identity-path";
 
 export {
   type DefaultExtensionEntry,
@@ -60,6 +58,8 @@ const needsDefaultExtensionInstall = async (
 ) => {
   if (mode === "refresh" && typeof entry !== "string" && entry.force) return true;
   if (!isInstalledUserExtension(entry, extensionsRoot)) return true;
+  // Reusing a local or Git copy as a named install would relabel its provenance.
+  if (starterExtensionIds.includes(sourceFor(entry))) return false;
   const installName = typeof entry === "string" ? entry : (entry.installName ?? basename(entry.source));
   const targetPath = defaultInstalledPath(entry, extensionsRoot, installName);
   const { manifest } = readPackageManifestMetadata(targetPath);
@@ -124,7 +124,7 @@ const runDefaultExtensionInstall = async (
                 install({
                   ...toInstallInput(resolved.entry, deps.releaseRef),
                   env: context.env,
-                  existsOk: true,
+                  existsOk: !starterExtensionIds.includes(resolved.source),
                   retainBackup: Boolean(deps.registerInstalledSources),
                   prepareNamedSource,
                   signal: deps.signal,
@@ -187,7 +187,6 @@ const prepareDefaultExtensions = (deps: InstallDefaultExtensionsDeps, mode: Defa
   return traceSetupPhase("default_extensions.request", {}, () =>
     enqueueDefaultExtensionInstall(async () => {
       return traceSetupPhase("default_extensions.active", {}, async () => {
-        const catalog = deps.config ? undefined : await loadExtensionCatalog({ env });
         const config =
           deps.config ??
           (deps.installNames ? { defaultExtensions: deps.installNames } : await resolveDefaultExtensionsConfig(env));
@@ -195,7 +194,7 @@ const prepareDefaultExtensions = (deps: InstallDefaultExtensionsDeps, mode: Defa
           ? config.defaultExtensions
           : await Promise.all(
               config.defaultExtensions.map((entry) =>
-                sourceModeDefaultEntry(entry, deps.forceSourceDefaults ?? true, catalog, deps.releaseRef),
+                sourceModeDefaultEntry(entry, deps.forceSourceDefaults ?? true, deps.releaseRef, env),
               ),
             );
         const extensionsRoot = join(resolvePstdioHome({ env }), "extensions");
@@ -208,7 +207,11 @@ const prepareDefaultExtensions = (deps: InstallDefaultExtensionsDeps, mode: Defa
           .filter((_, index) => needsInstall[index])
           .map((entry) =>
             mode === "ensure" && typeof entry !== "string"
-              ? { ...entry, force: !isInstalledUserExtension(entry, extensionsRoot) }
+              ? {
+                  ...entry,
+                  force:
+                    !starterExtensionIds.includes(entry.source) && !isInstalledUserExtension(entry, extensionsRoot),
+                }
               : entry,
           );
         const context = {
@@ -241,16 +244,6 @@ type InstallRepoDefaultExtensionsInput = {
   prepareSharedCheckout?: typeof createSharedNamedSourceCheckout;
   registerInstalledSources?: InstallDefaultExtensionsDeps["registerInstalledSources"];
   beforePromote?: (source: InstalledExtensionSource) => Promise<void>;
-};
-
-const defaultInstalledPath = (entry: DefaultExtensionEntry, root: string, name: string) => {
-  const rename = extensionIdentityRenames.find(({ from, to }) =>
-    [from.name, to.name, `${from.publisher}.${from.name}`, `${to.publisher}.${to.name}`].includes(name),
-  );
-  let owner: string | undefined;
-  if (typeof entry === "string") owner = rename && `${rename.to.publisher}.${rename.to.name}`;
-  else if (isLocalExtensionSource(entry.source)) owner = readPackageManifestMetadata(entry.source).manifest?.id;
-  return installedIdentityPath(root, name, owner ? canonicalExtensionId(owner) : undefined);
 };
 
 // A user install refuses repo-scoped sources, so an installed user copy proves the default is

@@ -68,7 +68,7 @@ Each project runs one copy of an extension ID. If two folders provide the same I
 
 ## Public and personal sources
 
-The Extensions page shows **Public** for packages in Prompt Studio's bundled public catalog and **Mine** for locally maintained source installs. Use All, Public, or Mine beside search to filter the list. A local copy of a public package can show both badges. Mine describes editable local source, not its original author.
+The Extensions page shows **Public** for packages in the public PSX registry and **Mine** for locally maintained source installs. Use All, Public, or Mine beside search to filter the list. A local copy of a public package can show both badges. Mine describes editable local source, not its original author.
 
 **Visibility unknown** means public availability has not been verified. Installation scope (repo or shared), a Git URL, and a publisher name do not establish privacy. Public describes the package's availability; edits to a local copy may not have been published.
 
@@ -89,4 +89,4 @@ Some limits still apply. A webview, which is a custom web page inside the dashbo
 - [Make actions CLI-ready](../extensions/0007-cli-ready-actions.md)
 - [Extension API reference](../../references/extensions/0001-api.md)
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-15*

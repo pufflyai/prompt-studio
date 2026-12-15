@@ -8,7 +8,6 @@ import {
   l10n,
   packageAsset,
 } from "@pstdio/sdk/extensions";
-import { createMachineHarness } from "./src/agent";
 import { catalogView } from "./src/catalog-view";
 import { commandFailureDetails } from "./src/command-diagnostics";
 import { commands } from "./src/commands";
@@ -160,7 +159,6 @@ export default defineExtension({
     ),
   ),
   workspaceTypes: [createMachineProvider()],
-  harnesses: [createMachineHarness()],
   resourceKinds: [instanceKind, deployedInstanceKind, machineKind, templateKind, deployedMachineKind],
   views: [
     workspacesView,

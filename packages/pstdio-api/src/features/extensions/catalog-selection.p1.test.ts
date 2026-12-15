@@ -6,28 +6,16 @@ import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import { enqueueCatalogExtensions } from "./catalog-installation";
 import { writeExtension } from "./default-extensions-test-fixtures";
-import { packagedExtensionCatalog } from "./extension-catalog";
 
 test("catalog selection enables its configured identity while unrelated discovery is blocked", async () => {
   const root = await mkdtemp(join(tmpdir(), "onboarding-selected-tool-"));
   const previous = {
     home: process.env.PSTDIO_HOME,
     defaults: process.env.PSTDIO_DEFAULT_EXTENSIONS,
-    catalog: process.env.PSTDIO_EXTENSION_CATALOG,
   };
   process.env.PSTDIO_HOME = join(root, "home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   writeExtension(join(root, "home/extensions/harness-codex"), "custom-codex");
-  process.env.PSTDIO_EXTENSION_CATALOG = join(root, "catalog.json");
-  await writeFile(
-    process.env.PSTDIO_EXTENSION_CATALOG,
-    JSON.stringify({
-      version: 1,
-      extensions: packagedExtensionCatalog.extensions.map((entry) =>
-        entry.installName === "harness-codex" ? { ...entry, extensionId: "pstdio.custom-codex" } : entry,
-      ),
-    }),
-  );
   const entered = Promise.withResolvers<AbortSignal>();
   const release = Promise.withResolvers<void>();
   const gate = Bun.serve({
@@ -57,7 +45,7 @@ test("catalog selection enables its configured identity while unrelated discover
     await rename(unrelated, join(root, "home/extensions/unrelated"));
     // The root watcher owns discovery independently of a catalog job.
     const discovery = await entered.promise;
-    await enqueueCatalogExtensions(handle.deps.extensionInstallations, ["harness-codex"], project.id);
+    await enqueueCatalogExtensions(handle.deps.extensionInstallations, ["pstdio.custom-codex"], project.id);
     const job = handle.deps.extensionInstallations.list().find((job) => job.projectId === project.id)!;
     expect(job.extensionId).toBe("pstdio.custom-codex");
     await handle.deps.extensionInstallations.wait(job.id);
@@ -75,8 +63,6 @@ test("catalog selection enables its configured identity while unrelated discover
     else process.env.PSTDIO_HOME = previous.home;
     if (previous.defaults === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
     else process.env.PSTDIO_DEFAULT_EXTENSIONS = previous.defaults;
-    if (previous.catalog === undefined) delete process.env.PSTDIO_EXTENSION_CATALOG;
-    else process.env.PSTDIO_EXTENSION_CATALOG = previous.catalog;
     await rm(root, { recursive: true, force: true });
   }
 });
@@ -97,7 +83,7 @@ test("explicit catalog selection again re-enables a harness after its completed 
     expect(created.status).toBe(201);
     const project = await created.json();
     const choose = async () => {
-      await enqueueCatalogExtensions(handle.deps.extensionInstallations, ["harness-codex"], project.id);
+      await enqueueCatalogExtensions(handle.deps.extensionInstallations, ["pstdio.harness-codex"], project.id);
       await Promise.all(
         handle.deps.extensionInstallations
           .list()
@@ -140,6 +126,7 @@ test("selecting Workspaces shares its installation with project-specific enablem
   process.env.PSTDIO_HOME = join(root, "home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   process.env.PSTDIO_DISABLE_EMBED_MANIFEST = "1";
+  writeExtension(join(root, "home/extensions/pstdio-workspaces"), "workspaces");
   const handle = await createTestApp({
     databasePath: ":memory:",
     storageRoot: join(root, "storage"),
@@ -153,7 +140,7 @@ test("selecting Workspaces shares its installation with project-specific enablem
     });
     expect(created.status).toBe(201);
     const project = await created.json();
-    await enqueueCatalogExtensions(handle.deps.extensionInstallations, ["pstdio-workspaces"], project.id);
+    await enqueueCatalogExtensions(handle.deps.extensionInstallations, ["pstdio.workspaces"], project.id);
     const job = handle.deps.extensionInstallations.list().find((job) => job.projectId === project.id)!;
     await handle.deps.extensionInstallations.wait(job.id);
     const selected = (await handle.deps.extensionService.listProjectExtensionInstances(project.id)).find(

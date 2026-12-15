@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
-import { runPackagedAsync } from "./packaged-helpers";
+import { runTestCommand } from "../scripts/run-test-command";
+import { PACKAGED_BINARY_PATH, runPackagedAsync } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { writeRegistryNotes } from "./registry-notes.fixture";
 import { startRegistryService } from "./registry-service.fixture";
@@ -69,7 +70,19 @@ test("extension packs publish, share members, upgrade and recover through the pu
     });
     expect(otherCreated.status).toBe(201);
     const other = await otherCreated.json();
-    await runPackagedAsync(["extensions", "add", "alice.writing", "--force"], otherPath, env);
+    const replace = ["extensions", "add", "alice.writing", "--force"];
+    const { stdout } = await runTestCommand(
+      PACKAGED_BINARY_PATH,
+      replace,
+      {
+        cwd: otherPath,
+        env: { ...process.env, ...env },
+      },
+      1,
+    );
+    const token = stdout.match(/--expected-target ([a-f0-9]{64})/)?.[1];
+    if (!token) throw new Error(`Missing PSX replacement review: ${stdout}`);
+    await runPackagedAsync([...replace, "--expected-target", token], otherPath, env);
     const emptyPath = join(root, "empty-project");
     await mkdir(emptyPath);
     const emptyCreated = await fetch(`${host.baseUrl}/v1/projects`, {

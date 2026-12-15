@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { extensionsCheckResponseSchema } from "./check";
+import { githubInstallSchema } from "./github-install";
 import { projectExtensionInstanceSchema } from "./install";
 
 const installNameSchema = z
@@ -13,7 +14,15 @@ const installNameSchema = z
 export const installExtensionRequestSchema = z
   .object({
     source: z.discriminatedUnion("kind", [
-      z.object({ kind: z.literal("catalog"), name: z.string().min(1), ref: z.string().min(1).optional() }).strict(),
+      githubInstallSchema,
+      z
+        .object({
+          kind: z.literal("catalog"),
+          name: z.string().min(1),
+          /** @deprecated Use a GitHub URL and inspectGitHub for branch installs. */
+          ref: z.string().min(1).optional().meta({ deprecated: true }),
+        })
+        .strict(),
       z
         .object({ kind: z.literal("project-folder"), path: z.string().min(1), development: z.boolean().optional() })
         .strict(),
@@ -22,6 +31,16 @@ export const installExtensionRequestSchema = z
       z.object({ kind: z.literal("host-folder"), path: z.string().min(1), link: z.boolean().optional() }).strict(),
     ]),
     installName: installNameSchema.optional(),
+    expectedSource: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    expectedId: z.string().optional(),
+    expectedScope: z.enum(["user", "repo"]).optional(),
+    expectedTarget: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     force: z.boolean().optional(),
     skipInstall: z.boolean().optional(),
   })
@@ -36,6 +55,16 @@ export const uploadExtensionRequestSchema = z
   .object({
     kind: z.literal("upload"),
     installName: installNameSchema.optional(),
+    expectedSource: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    expectedId: z.string().optional(),
+    expectedScope: z.enum(["user", "repo"]).optional(),
+    expectedTarget: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     folderName: installNameSchema,
     files: z.preprocess(
       (value) => (Array.isArray(value) ? value : [value]),

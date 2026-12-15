@@ -67,7 +67,9 @@ export const runGatewayProgram = async (args: string[]) => {
           if (ingress.receive(frame) || writePermissions.receive(frame)) continue;
           if (posting) throw new Error("Unexpected concurrent Slack post.");
           // Keep the read loop available for Slack ingress acknowledgements while a post is in flight.
-          posting = serveGatewayPost(address, transport, frame, writePermissions.check)
+          posting = serveGatewayPost(address, transport, frame, writePermissions.check, (chunk) => {
+            process.stdout.write(encodeGatewayFrame(chunk));
+          })
             .then(
               (receipt) => {
                 process.stdout.write(encodeGatewayFrame(receipt));

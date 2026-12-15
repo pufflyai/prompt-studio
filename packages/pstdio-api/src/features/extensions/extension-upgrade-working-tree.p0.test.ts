@@ -2,8 +2,6 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { legacyCatalogFingerprint } from "../../services/extension-upgrade-local-provider";
-import { packagedExtensionCatalog } from "./extension-catalog";
 import { prepareExtensionUpgradeBaseline, rememberExtensionUpgradeBaseline } from "./extension-upgrade-baseline";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
 
@@ -35,30 +33,17 @@ test("upgrade detection sees ignored local additions and leaves dependency insta
   }
 });
 
-test("a rediscovered catalog installation requires an exact release fingerprint again at replacement", async () => {
+test("a PSX installation requires an exact release fingerprint again at replacement", async () => {
   const home = mkdtempSync(join(tmpdir(), "pstdio-legacy-catalog-"));
   const path = join(home, "extensions", "pstdio-onboarding");
-  const source = {
-    install_name: "onboarding",
-    extension_id: "pstdio.onboarding",
-    source_kind: "local_path" as const,
-    source_ref: null,
-    source_path: path,
-  };
   try {
     mkdirSync(path, { recursive: true });
     writeFileSync(join(path, "package.json"), '{"name":"onboarding","version":"0.3.0"}');
-    expect(legacyCatalogFingerprint(source, packagedExtensionCatalog, home)).toBeUndefined();
     rememberExtensionUpgradeBaseline(home, "original-release", path);
-    const baseline = legacyCatalogFingerprint(source, packagedExtensionCatalog, home);
-    expect(baseline).toBe(fingerprintUpgradeWorkingTree(path));
-    expect(
-      legacyCatalogFingerprint({ ...source, extension_id: "other.onboarding" }, packagedExtensionCatalog, home),
-    ).toBeUndefined();
-    const upgradeBase = { path, ref: null, rememberedFingerprint: baseline };
+    const baseline = fingerprintUpgradeWorkingTree(path);
+    const upgradeBase = { path, ref: "original-release" };
     expect(await prepareExtensionUpgradeBaseline(home, upgradeBase, home)).toBe(baseline);
     writeFileSync(join(path, "custom.ts"), "user edit");
-    expect(legacyCatalogFingerprint(source, packagedExtensionCatalog, home)).toBeUndefined();
     await expect(prepareExtensionUpgradeBaseline(home, upgradeBase, home)).rejects.toMatchObject({
       name: "ExtensionUpgradeLocalEditsError",
     });

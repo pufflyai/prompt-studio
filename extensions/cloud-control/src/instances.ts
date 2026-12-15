@@ -7,7 +7,6 @@ import { inputEnvironment, instanceLimits } from "./instance-inputs";
 import { runCli } from "./local-cli";
 import { instanceDirectory, serializeState, writeJson } from "./local-state";
 import { createOwnerKeys, type OwnerKey } from "./owner-keys";
-import { createSessionBindings } from "./session-bindings";
 
 export interface Instance {
   id: string;
@@ -157,7 +156,6 @@ export function createInstances(root: string) {
       await rm(directory(id), { recursive: true });
     });
   return {
-    ...createSessionBindings(root),
     get,
     start,
     request,

@@ -219,8 +219,8 @@ export const machinesView = defineView({
     refreshEvents: [changed, "pstdio.cloud-control.event.automation-run-changed"],
     emptyTitle: l10n("cloud-workspaces.no-machines-on-this-instance", "No machines on this instance"),
     emptyDescription: l10n(
-      "cloud-workspaces.launch-a-machine-from-a-published-template-then-connect-when-it-is-ready",
-      "Launch a machine from a published template, then connect when it is ready.",
+      "cloud-workspaces.launch-a-machine-from-a-published-template",
+      "Launch a machine from a published template.",
     ),
     toolbarActions: [
       {

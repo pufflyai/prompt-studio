@@ -20,13 +20,26 @@ test(
         const field = page.getByRole("textbox", { name: "Project folder", exact: true });
         await browserExpect(field).toBeVisible();
         await field.fill(chosenFolder);
-        await page
-          .getByRole("dialog")
-          .filter({ has: field })
-          .getByRole("button", { name: "Open", exact: true })
-          .click();
+        // The published Notes copy can still be syncing after the first catalog read.
+        // Confirm readiness at Open and distinguish a lost folder request from a failed attachment.
+        await waitForCloud(async () => (await b.account.projectSyncStatus(project.id)).offlineReady);
+        await browserExpect(field).toHaveValue(chosenFolder);
+        const open = page.getByRole("dialog").filter({ has: field }).getByRole("button", { name: "Open", exact: true });
+        const deadline = Date.now() + 15_000;
+        const [accepted] = await Promise.all([
+          page.waitForResponse(
+            (res) =>
+              res.request().method() === "POST" &&
+              new URL(res.url()).pathname.endsWith(`/account/projects/${project.id}/download`),
+            { timeout: 15_000 },
+          ),
+          open.click(),
+        ]);
+        browserExpect(accepted.request().postDataJSON()).toEqual({ folder: chosenFolder });
+        browserExpect(accepted.status()).toBe(202);
+        phase("device B folder accepted");
         await browserExpect
-          .poll(async () => (await b.projects.folder(project.id)).path, { timeout: 15_000 })
+          .poll(async () => (await b.projects.folder(project.id)).path, { timeout: Math.max(1, deadline - Date.now()) })
           .toBe(chosenFolder);
         phase("project folder opened; Notes navigation");
         const installed = (await b.extensions.listProject(project.id)).extensions;

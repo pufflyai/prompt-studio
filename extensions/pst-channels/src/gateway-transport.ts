@@ -1,7 +1,9 @@
 import {
   type DeliveryAuthorization,
   type DeliveryTransport,
+  maxSlackFileBytes,
   type PostResult,
+  type SlackFileResult,
   type SlackStreamAction,
   type SlackTarget,
   slackMessageId,
@@ -15,12 +17,36 @@ import {
   slackChannelId,
   slackUserId,
 } from "./gateway-protocol";
+import { slackFileId, slackFileName } from "./slack-ingress";
 
-type GatewayResult = PostResult | { kind: "audienceConfirmed" };
+type FileMetadata = Extract<SlackFileResult, { kind: "file" }>;
+type GatewayResult = PostResult | { kind: "audienceConfirmed" } | FileMetadata | { kind: "unavailable" };
 type GatewayReceipt = GatewayAddress & { version: 1; kind: "receipt"; correlationId: string; result: GatewayResult };
+type GatewayFileChunk = GatewayAddress & { version: 1; kind: "fileChunk"; correlationId: string; data: string };
+type GatewayOperation =
+  | { kind: "post"; text: string }
+  | { kind: "stream"; action: SlackStreamAction }
+  | { kind: "audience" }
+  | { kind: "file"; fileId: string; maxBytes?: number };
 const correlationPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const receiptTimeoutMs = 12_000;
+// The gateway gives up on a Slack download after 90 seconds. Wait a little longer for its answer.
+const fileDownloadTimeoutMs = 100_000;
+// Base64 keeps each chunk frame within the 64 KB gateway frame limit.
+const fileChunkBytes = 45_000;
 const uncertain = { kind: "uncertain" } as const;
+const unavailable = { kind: "unavailable" } as const;
+
+const validSize = (value: unknown, limit = Number.MAX_SAFE_INTEGER): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= limit;
+
+const fileFromFrame = (value: object): FileMetadata | undefined => {
+  if (!("name" in value) || !("mimeType" in value) || !("size" in value)) return;
+  const { name, mimeType, size } = value;
+  if (typeof name !== "string" || slackFileName(name) !== name || !validSize(size)) return;
+  if (mimeType !== null && (typeof mimeType !== "string" || !/^[\w.+-]+\/[\w.+-]+$/.test(mimeType))) return;
+  return { kind: "file", name, mimeType, size };
+};
 
 const resultFromFrame = (value: unknown): GatewayResult | undefined => {
   if (!value || typeof value !== "object" || !("kind" in value)) return;
@@ -50,8 +76,15 @@ const resultFromFrame = (value: unknown): GatewayResult | undefined => {
       return { kind: "accessDenied" };
     case "uncertain":
       return uncertain;
+    case "unavailable":
+      return unavailable;
+    case "file":
+      return fileFromFrame(value);
   }
 };
+
+const postResult = (result: GatewayResult): PostResult =>
+  result.kind === "audienceConfirmed" || result.kind === "file" || result.kind === "unavailable" ? uncertain : result;
 
 export const gatewayRequests = (
   address: GatewayAddress,
@@ -63,6 +96,7 @@ export const gatewayRequests = (
         id: string;
         authorize?: () => Promise<DeliveryAuthorization>;
         mayHaveWritten: boolean;
+        file?: { maxBytes: number; chunks: Uint8Array[]; received: number };
         finish: (result: GatewayResult) => void;
       }
     | undefined;
@@ -73,9 +107,9 @@ export const gatewayRequests = (
   };
   const send = async (
     target: SlackTarget,
-    operation: { kind: "post"; text: string } | { kind: "stream"; action: SlackStreamAction } | { kind: "audience" },
+    operation: GatewayOperation,
     authorize?: () => Promise<DeliveryAuthorization>,
-  ): Promise<GatewayResult> => {
+  ): Promise<GatewayResult & { data?: Uint8Array }> => {
     if (closed || pending || target.teamId !== address.teamId || target.generation !== address.generation)
       return { kind: "rejected" };
     const correlationId = crypto.randomUUID();
@@ -88,20 +122,28 @@ export const gatewayRequests = (
       threadTs: target.threadTs,
       botUserId: target.botUserId,
     });
-    return new Promise<GatewayResult>((resolve) => {
+    return new Promise<GatewayResult & { data?: Uint8Array }>((resolve) => {
       const fail = () => {
         close();
         onTransportLost();
       };
-      const timeout = setTimeout(fail, receiptTimeoutMs);
+      const download = operation.kind === "file" && operation.maxBytes !== undefined;
+      const timeout = setTimeout(fail, download ? fileDownloadTimeoutMs : receiptTimeoutMs);
+      const file =
+        operation.kind === "file" ? { maxBytes: operation.maxBytes ?? 0, chunks: [], received: 0 } : undefined;
       pending = {
         id: correlationId,
         authorize,
         mayHaveWritten: operation.kind === "post" && !target.threadTs,
+        file,
         finish: (result) => {
           pending = undefined;
           clearTimeout(timeout);
-          resolve(result);
+          if (result.kind !== "file" || !file) return resolve(result);
+          // A download must deliver exactly the bytes Slack reported, within the requested limit. Metadata reads carry none.
+          const expected = download ? result.size : 0;
+          if (file.received !== expected || file.received > file.maxBytes) return resolve(unavailable);
+          resolve(download ? { ...result, data: Buffer.concat(file.chunks, file.received) } : result);
         },
       };
       void write(frame).catch(fail);
@@ -113,6 +155,13 @@ export const gatewayRequests = (
       const request = pending;
       if (!request || !matchesGateway(value, address) || value.correlationId !== request.id) return;
       if (value.kind === "receipt") request.finish(resultFromFrame(value.result) ?? uncertain);
+      if (value.kind === "fileChunk" && request.file && typeof value.data === "string") {
+        const chunk = Buffer.from(value.data, "base64");
+        request.file.received += chunk.length;
+        // Keep counting past the limit so the receipt fails without retaining the excess.
+        if (request.file.received <= request.file.maxBytes) request.file.chunks.push(chunk);
+        else request.file.chunks = [];
+      }
       if (value.kind === "checkWrite") {
         const authorize = request.authorize;
         // Consume the callback so a duplicate challenge cannot approve the same write again.
@@ -145,12 +194,27 @@ export const gatewayRequests = (
       return kind === "rejected" ? false : "pending";
     },
     async post({ target, text, authorize }) {
-      const result = await send(target, { kind: "post", text }, authorize);
-      return result.kind === "audienceConfirmed" ? uncertain : result;
+      return postResult(await send(target, { kind: "post", text }, authorize));
     },
     async stream({ target, action, authorize }) {
-      const result = await send(target, { kind: "stream", action }, authorize);
-      return result.kind === "audienceConfirmed" ? uncertain : result;
+      return postResult(await send(target, { kind: "stream", action }, authorize));
+    },
+    async slackFile({ target, fileId, maxBytes }): Promise<SlackFileResult> {
+      // A busy or closed transport has not asked Slack yet. The worker retries on its next pass.
+      if (closed || pending) return { kind: "retry" };
+      if (!slackFileId.test(fileId) || (maxBytes !== undefined && !validSize(maxBytes, maxSlackFileBytes)))
+        return unavailable;
+      const result = await send(target, { kind: "file", fileId, ...(maxBytes === undefined ? {} : { maxBytes }) });
+      switch (result.kind) {
+        case "file":
+        case "unavailable":
+        case "rateLimited":
+          return result;
+        case "authorizationPending":
+          return { kind: "retry" };
+        default:
+          return unavailable;
+      }
     },
   };
 };
@@ -210,11 +274,38 @@ export const gatewayWritePermissions = (address: GatewayAddress, write: (frame: 
   };
 };
 
+const fileRequest = (value: Record<string, unknown>) => {
+  const { kind, fileId, maxBytes } = value;
+  if (kind !== "file" || typeof fileId !== "string" || !slackFileId.test(fileId))
+    throw new Error("Invalid gateway request.");
+  if (maxBytes !== undefined && !validSize(maxBytes, maxSlackFileBytes)) throw new Error("Invalid Slack file request.");
+  return { fileId, ...(maxBytes === undefined ? {} : { maxBytes }) };
+};
+
+// Sends a downloaded file as base64 chunks before its metadata receipt.
+const serveFile = async (
+  transport: DeliveryTransport,
+  target: SlackTarget,
+  file: ReturnType<typeof fileRequest>,
+  emit: (chunk: string) => void,
+): Promise<GatewayResult> => {
+  const result = (await transport.slackFile?.({ target, ...file })) ?? unavailable;
+  if (result.kind === "retry") return unavailable;
+  if (result.kind !== "file") return result;
+  const { data, ...metadata } = result;
+  if (file.maxBytes === undefined) return metadata;
+  if (!data || data.length !== metadata.size || data.length > file.maxBytes) return unavailable;
+  for (let offset = 0; offset < data.length; offset += fileChunkBytes)
+    emit(Buffer.from(data.subarray(offset, offset + fileChunkBytes)).toString("base64"));
+  return metadata;
+};
+
 export const serveGatewayPost = async (
   address: GatewayAddress,
   transport: DeliveryTransport,
   value: unknown,
   checkWrite?: (correlationId: string) => Promise<DeliveryAuthorization>,
+  emit: (chunk: GatewayFileChunk) => void = () => {},
 ): Promise<GatewayReceipt> => {
   if (
     !matchesGateway(value, address) ||
@@ -247,14 +338,23 @@ export const serveGatewayPost = async (
     const action = readAction(value.action);
     if (!action) throw new Error("Invalid Slack stream action.");
     request = transport.stream?.({ target, action, ...authorization }) ?? Promise.resolve({ kind: "rejected" });
-  } else throw new Error("Invalid gateway request.");
+  } else {
+    request = serveFile(transport, target, fileRequest(value), (data) =>
+      emit({ version: 1, ...address, kind: "fileChunk", correlationId, data }),
+    ).catch(() => unavailable);
+  }
   const result = await request.catch(() => uncertain);
   return { version: 1, ...address, kind: "receipt", correlationId: value.correlationId, result };
 };
 
 export const serveGatewayRequests = (address: GatewayAddress, transport: DeliveryTransport) => {
   const read = gatewayStream();
-  return async function* (data: Uint8Array): AsyncGenerator<GatewayReceipt> {
-    for (const value of read(data)) yield await serveGatewayPost(address, transport, value);
+  return async function* (data: Uint8Array): AsyncGenerator<GatewayReceipt | GatewayFileChunk> {
+    for (const value of read(data)) {
+      const chunks: GatewayFileChunk[] = [];
+      const receipt = await serveGatewayPost(address, transport, value, undefined, (chunk) => chunks.push(chunk));
+      yield* chunks;
+      yield receipt;
+    }
   };
 };

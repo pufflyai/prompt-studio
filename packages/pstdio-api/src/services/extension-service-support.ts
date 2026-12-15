@@ -21,6 +21,7 @@ type JsonRecord = Record<string, unknown>;
 export type SourceKind = "git" | "local_path" | "registry";
 
 export type EnableInstalledSourceInput = {
+  verifyBeforeActivation?: () => Promise<unknown>;
   installation?: ExtensionInstallTransaction;
   preparedRevision?: PreparedExtensionRevision;
   displayName: string;

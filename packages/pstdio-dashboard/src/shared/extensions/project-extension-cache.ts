@@ -7,6 +7,7 @@ import { viewDataEvents } from "@pstdio/sdk/extensions";
 import type { QueryClient } from "@tanstack/react-query";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { invalidateWorkspaceProviders, workspaceProvidersQueryKey } from "@/shared/workspaces/workspace-providers";
+import { projectMarketplace } from "./extension-inventory";
 import { getProjectExtensionQueries } from "./project-extension-queries";
 import type { DashboardExtensionMetadata } from "./types";
 
@@ -124,19 +125,16 @@ export const createProjectExtensionCache = (
       if (!valid()) return;
       await cancelWorkspaceReads();
       if (!valid()) return;
-      updateInventories((current) => ({
-        ...current,
-        extensions: [
+      updateInventories((current) => {
+        const extensions = [
           ...current.extensions.filter((entry) => entry.id !== extension.id),
           retainRestrictions(
             extension,
             current.extensions.find((entry) => entry.id === extension.id),
           ),
-        ],
-        marketplace: current.marketplace.map((entry) =>
-          entry.installName === extension.installName ? { ...entry, installed: true } : entry,
-        ),
-      }));
+        ];
+        return { ...current, extensions, marketplace: projectMarketplace(current.marketplace, extensions) };
+      });
       refresh();
     },
     async removeExtension(instanceId: string) {
@@ -147,14 +145,7 @@ export const createProjectExtensionCache = (
         const removed = current.extensions.find((extension) => extension.id === instanceId);
         if (!removed) return current;
         const extensions = current.extensions.filter((extension) => extension.id !== instanceId);
-        const stillInstalled = extensions.some((extension) => extension.installName === removed.installName);
-        return {
-          ...current,
-          extensions,
-          marketplace: current.marketplace.map((entry) =>
-            entry.installName === removed.installName ? { ...entry, installed: stillInstalled } : entry,
-          ),
-        };
+        return { ...current, extensions, marketplace: projectMarketplace(current.marketplace, extensions) };
       });
       refresh();
     },

@@ -7,6 +7,7 @@ import { runPreparationCommand } from "pstdio-extensions/preparation-command";
 import { resolvePstdioHome } from "pstdio-paths";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { isPackagedRuntime, resolveManagedBunCommand } from "./extension-bun-runner";
+import { ExtensionValidationFailedError } from "./extension-install-errors";
 import { resolveProcessCommand } from "./process-command";
 
 export type CommandResult = {
@@ -127,7 +128,7 @@ export const installDependencies = async (targetPath: string, input: DependencyI
     });
     if (result.exitCode !== 0) {
       const details = result.stderr.trim() || result.stdout.trim();
-      throw new Error(`Dependency install failed${details ? `: ${details}` : ""}`);
+      throw new ExtensionValidationFailedError(`Dependency install failed${details ? `: ${details}` : ""}`);
     }
   });
 };

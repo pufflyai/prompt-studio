@@ -3,8 +3,8 @@ import type { ScopedQuery } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import type { ExtensionUpgradeReviewResolution } from "pstdio-api-contracts";
 import { useEffect, useSyncExternalStore } from "react";
-import { addLocalExtensionFolder } from "./api";
 import { getAutomationPreferences } from "./automation-preferences";
+import { approvedInstall, type DirectReview } from "./direct-install";
 import { mergeExtensionInventory } from "./extension-inventory";
 import {
   type ExtensionSettingTarget,
@@ -13,7 +13,7 @@ import {
 } from "./extension-setting-operations";
 import { publishExtensionCommandEvent } from "./extension-webview-broadcast";
 import { getProjectExtensionQueries } from "./project-extension-queries";
-import { readDroppedFolder } from "./read-dropped-folder";
+
 import { trackExtensionSourceChange, useExtensionMutation } from "./use-extension-mutation";
 import { surfaceWebviewCommandOutcome } from "./webview-command-outcome";
 
@@ -52,8 +52,8 @@ export const useProjectExtensions = (projectId: string | undefined) => {
     data,
     isLoading: !data && installed.isLoading,
     error: data === undefined ? installed.error : undefined,
-    marketplaceReady: !projectId || complete.data !== undefined,
-    marketplaceError: complete.error,
+    marketplaceReady: !projectId || (complete.data !== undefined && !complete.data.marketplaceError),
+    marketplaceError: data?.marketplaceError ?? complete.error,
     retryMarketplace: complete.refresh,
   };
 };
@@ -90,24 +90,17 @@ export const useProjectExtensionSettings = (target: ExtensionSettingTarget) => {
 
 export const useInstallMarketplaceExtension = (projectId: string | undefined) =>
   useExtensionMutation(projectId, "install", {
-    run: ({ installName, force }: { installName: string; force?: boolean }, { api, projectId }) =>
-      api.extensions.install(projectId, { source: { kind: "catalog", name: installName }, force }),
+    run: ({ id, expectedTarget }: { id: string; expectedTarget?: string }, { api, projectId }) =>
+      api.extensions.install(projectId, {
+        source: { kind: "catalog", name: id },
+        expectedId: id,
+        ...(expectedTarget && { force: true, expectedTarget }),
+      }),
     accept: (result, _value, cache) => cache.storeExtension(result.extension),
   });
-export const useAddLocalExtensionFolder = (projectId: string | undefined) =>
-  useExtensionMutation(projectId, "add-folder", {
-    run: async ({ directory, force }: { directory: FileSystemDirectoryEntry; force: boolean }, target) => {
-      const folder = await readDroppedFolder(directory);
-      target.assertCurrent();
-      return addLocalExtensionFolder(target.projectId, { ...folder, force }, target.api);
-    },
-    accept: (result, _value, cache) => cache.storeExtension(result.extension),
-  });
-/** Installs a host folder. A linked folder, such as one synced by OneDrive, offers its later edits as updates. */
-export const useInstallHostFolder = (projectId: string | undefined) =>
-  useExtensionMutation(projectId, "host-folder", {
-    run: ({ path, link, force }: { path: string; link: boolean; force: boolean }, target) =>
-      target.api.extensions.install(target.projectId, { source: { kind: "host-folder", path, link }, force }),
+export const useDirectInstall = (projectId: string | undefined) =>
+  useExtensionMutation(projectId, "direct-install", {
+    run: (review: DirectReview, { api, projectId }) => api.extensions.install(projectId, approvedInstall(review)),
     accept: (result, _value, cache) => cache.storeExtension(result.extension),
   });
 export const useSetProjectExtensionEnabled = (projectId: string | undefined) =>

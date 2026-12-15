@@ -35,14 +35,6 @@ export const buildBinary = () => {
   preparedBinaryPath = PACKAGED_BINARY_PATH;
 };
 
-export const runPackaged = (args: string, cwd: string, env: Record<string, string>) =>
-  execSync(`${PACKAGED_BINARY_PATH} ${args}`, {
-    cwd,
-    env: { ...process.env, PSTDIO_DEFAULT_EXTENSIONS: "[]", ...env },
-    encoding: "utf8",
-    timeout: TEST_TIMEOUT,
-  });
-
 export const runPackagedAsync = async (
   args: string[],
   cwd: string,

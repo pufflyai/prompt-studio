@@ -1,8 +1,16 @@
 import { createSlackAdapter } from "@chat-adapter/slack";
 import { ErrorCode, type Logger, LogLevel, WebClient, type WebClientOptions } from "@slack/web-api";
 import { Chat, ConsoleLogger } from "chat";
-import { type DeliveryAuthorization, type DeliveryTransport, type PostResult, slackMessageId } from "./delivery";
+import {
+  type DeliveryAuthorization,
+  type DeliveryTransport,
+  maxSlackFileBytes,
+  type PostResult,
+  type SlackFileResult,
+  slackMessageId,
+} from "./delivery";
 import { slackChannelId } from "./gateway-protocol";
+import { slackFileId, slackFileName } from "./slack-ingress";
 import { SlackState } from "./slack-state";
 
 export const slackLogger: Logger = {
@@ -31,13 +39,95 @@ export class SlackConnectionError extends Error {
   }
 }
 
+const slackFileOrigin = "https://files.slack.com";
+const fileDownloadTimeoutMs = 90_000;
+// Slack-hosted uploads and text snippets. Canvases, lists, posts, external and deleted files are excluded.
+const downloadableModes = new Set(["hosted", "snippet"]);
+
+// Reads at most the reported size. Leaving the loop early cancels the response body.
+const readBounded = async (response: Response, size: number, signal: AbortSignal) => {
+  if (!response.body) return;
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for await (const chunk of response.body) {
+    received += chunk.length;
+    if (received > size || signal.aborted) return;
+    chunks.push(chunk);
+  }
+  return received === size ? Buffer.concat(chunks, received) : undefined;
+};
+
+type SlackFileInfo = NonNullable<Awaited<ReturnType<WebClient["files"]["info"]>>["file"]>;
+const slackFileMetadata = (file: SlackFileInfo) => {
+  const { size } = file;
+  if (file.is_external === true || !downloadableModes.has(file.mode ?? "")) return;
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || size < 0) return;
+  const mimeType = file.mimetype?.split(";")[0]?.trim().toLowerCase();
+  return {
+    kind: "file" as const,
+    name: slackFileName(file.name) ?? slackFileName(file.title) ?? String(file.id),
+    mimeType: mimeType && /^[\w.+-]+\/[\w.+-]+$/.test(mimeType) ? mimeType : null,
+    size,
+    url: file.url_private_download ?? file.url_private,
+  };
+};
+
+type FileAccess = { origin: string; timeoutMs: number };
+
+const downloadFile = async (url: unknown, size: number, token: string, files: FileAccess) => {
+  if (typeof url !== "string" || !URL.canParse(url) || new URL(url).origin !== files.origin) return;
+  const signal = AbortSignal.timeout(files.timeoutMs);
+  // The bot token goes only to Slack's file host, and a redirect could forward it elsewhere.
+  const response = await fetch(url, { headers: { authorization: `Bearer ${token}` }, redirect: "manual", signal });
+  if (response.status === 429) {
+    await response.body?.cancel();
+    const after = Number(response.headers.get("retry-after"));
+    return { kind: "rateLimited", retryAfterMs: Number.isFinite(after) && after >= 0 ? after * 1000 : 0 } as const;
+  }
+  const declared = response.headers.get("content-length");
+  if (response.status !== 200 || (declared !== null && Number(declared) !== size)) {
+    await response.body?.cancel();
+    return;
+  }
+  // Slack answers a token without files:read with a sign-in page, so the byte count must match.
+  return readBounded(response, size, signal);
+};
+
+const slackFileReader =
+  (client: WebClient, token: string, teamId: string, files: FileAccess) =>
+  async ({
+    target,
+    fileId,
+    maxBytes,
+  }: Parameters<NonNullable<DeliveryTransport["slackFile"]>>[0]): Promise<SlackFileResult> => {
+    if (target.teamId !== teamId || !slackFileId.test(fileId)) return { kind: "unavailable" };
+    try {
+      const { file } = await client.files.info({ file: fileId, count: 1 });
+      const found = file?.id === fileId ? slackFileMetadata(file) : undefined;
+      if (!found) return { kind: "unavailable" };
+      // The private URL stays here. Only metadata and bytes cross to the worker.
+      const { url, ...metadata } = found;
+      if (maxBytes === undefined) return metadata;
+      if (metadata.size > Math.min(maxBytes, maxSlackFileBytes)) return { kind: "unavailable" };
+      const data = await downloadFile(url, metadata.size, token, files);
+      if (!data) return { kind: "unavailable" };
+      return "kind" in data ? data : { ...metadata, data };
+    } catch (error) {
+      const failure = postFailure(error);
+      return failure.kind === "rateLimited" ? failure : { kind: "unavailable" };
+    }
+  };
+
 export const openSlackOutbound = async ({
   apiUrl,
+  files = { origin: slackFileOrigin, timeoutMs: fileDownloadTimeoutMs },
   stateRoot,
   teamId,
   token,
 }: {
   apiUrl?: string;
+  /** Test seam for the loopback download server. */
+  files?: FileAccess;
   stateRoot: string;
   teamId: string;
   token: string | undefined;
@@ -107,9 +197,12 @@ export const openSlackOutbound = async ({
     if (!permission) return { kind: "accessDenied" } as const;
   };
 
+  const slackFile = slackFileReader(client, token, teamId, files);
+
   return {
     botUserId: auth.user_id,
     close: () => chat.shutdown(),
+    slackFile,
     async audience(target) {
       if (target.botUserId !== auth.user_id) return false;
       const result = await checkThread(target.channelId);

@@ -4,12 +4,9 @@ import { readTicketOrderChange } from "../data/indexed-ticket-order";
 import { ensureTicketStorage } from "../data/read-migrated-tickets";
 import { ticketWithAttributes } from "../data/ticket-attributes";
 import type { Ticket } from "../data/types";
-import { readWorkflowStatuses, usableWorkflowStatuses } from "../data/workflow-statuses";
 import { withQueuedWriteGuard, withWriteGuard } from "../data/write-guard";
 import { emitPlannerTicketsChanged } from "../events";
-import { initializePlanPlacements } from "../timeline/commands/initialize-placements";
-import { movePlanPlacement, planPlacements, readPlanMetadata } from "../timeline/commands/placement-store";
-import { deadlineOrNone } from "../timeline/commands/plan-store";
+import { deadlineOrNone, milestonePlacements, placeInMilestone, readMilestones } from "../milestones/store";
 
 export const moveTicketOnBoard = async (
   ctx: Pick<
@@ -61,14 +58,12 @@ export const moveTicketOnBoard = async (
     };
     if (milestone === undefined) return save();
     return withWriteGuard(ctx, "plan", async () => {
-      const plan = await readPlanMetadata(ctx.storage);
-      const deadlineId = typeof milestone === "string" && milestone ? deadlineOrNone(plan, milestone) : null;
-      const current = (await planPlacements(ctx.storage).get(input.rowId))?.deadlineId ?? null;
+      const metadata = await readMilestones(ctx.storage);
+      const deadlineId = typeof milestone === "string" && milestone ? deadlineOrNone(metadata, milestone) : null;
+      const current = (await milestonePlacements(ctx.storage).get(input.rowId))?.deadlineId ?? null;
       if (current === deadlineId) return save();
-      const workflow = usableWorkflowStatuses(await readWorkflowStatuses(ctx));
-      await initializePlanPlacements(ctx, workflow.completedStatusIds);
       return save(async () => {
-        await movePlanPlacement(ctx.storage, { ticketId: input.rowId, deadlineId });
+        await placeInMilestone(ctx.storage, { ticketId: input.rowId, deadlineId });
       });
     });
   });

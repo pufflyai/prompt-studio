@@ -275,7 +275,7 @@ jobs:
             changed=$(git diff --name-only "$previous" "$candidate" -- \
               ':(glob)extensions/harness-*/**' \
               packages/pstdio-api/src/features/extensions \
-              packages/pstdio-api/files/extension-catalog.json \
+              packages/pstdio-extensions/src/distribution \
               packages/pstdio-extensions/src/runtime \
               scripts/build \
               packages/e2e/src/packaged/packaged-harness-smoke.ts \

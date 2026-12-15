@@ -12,8 +12,11 @@ const containerSeed = () =>
     ? (JSON.parse(readFileSync(process.env.PSTDIO_EXTENSION_SEED_MANIFEST, "utf8")) as EmbeddedRegistrySeed)
     : undefined;
 
+export const embeddedRegistrySeed = () =>
+  typeof PSTDIO_BUILD_EXTENSION_SEED === "undefined" ? containerSeed() : PSTDIO_BUILD_EXTENSION_SEED;
+
 export const embeddedRegistryRelease = (registry: string, id: string) => {
-  const seed = typeof PSTDIO_BUILD_EXTENSION_SEED === "undefined" ? containerSeed() : PSTDIO_BUILD_EXTENSION_SEED;
+  const seed = embeddedRegistrySeed();
   if (!seed || seed.registry !== registry.replace(/\/$/, "")) return;
   return seed.releases[id];
 };

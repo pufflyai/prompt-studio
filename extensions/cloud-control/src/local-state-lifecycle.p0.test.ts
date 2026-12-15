@@ -86,50 +86,6 @@ test("start and remove from separate instance handles cannot hide a running cont
   }
 });
 
-test("an implicit binding refresh cannot overwrite a concurrent explicit conversation bind", async () => {
-  const root = await fs.mkdtemp(join(tmpdir(), "pc-binding-race-"));
-  const first = createInstances(root),
-    second = createInstances(root);
-  const session = randomUUID(),
-    instance = randomUUID(),
-    machine = randomUUID();
-  const old = randomUUID(),
-    current = randomUUID();
-  await first.bindSession(session, instance, machine, old);
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const read = fs.readFile;
-  let held = false;
-  const holdRead = async (...args: Parameters<typeof fs.readFile>) => {
-    const data = await read(...args);
-    if (!held && String(args[0]) === join(root, `${session}.json`)) {
-      held = true;
-      entered.resolve();
-      await release.promise;
-    }
-    return data;
-  };
-  const reading = spyOn(fs, "readFile").mockImplementation(holdRead as typeof fs.readFile);
-  const implicit = first.bindSession(session, instance, machine);
-  let explicit: Promise<void> | undefined;
-  try {
-    await entered.promise;
-    explicit = second.bindSession(session, instance, machine, current);
-    await Promise.race([explicit, Bun.sleep(50)]);
-    release.resolve();
-    await Promise.all([implicit, explicit]);
-    expect(await first.sessionTarget(session)).toMatchObject({ conversationId: current });
-  } finally {
-    release.resolve();
-    try {
-      await Promise.allSettled([implicit, explicit]);
-    } finally {
-      reading.mockRestore();
-      await fs.rm(root, { recursive: true, force: true });
-    }
-  }
-});
-
 test("a failed launch keeps directory deletion serialized against a queued restart", async () => {
   const f = await controllerFixture();
   let directory = "",

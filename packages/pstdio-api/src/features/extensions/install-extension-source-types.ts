@@ -1,7 +1,6 @@
 import type { ExtensionsCheckResponse } from "pstdio-api-contracts";
 import type { PreparedExtensionRevision } from "pstdio-extensions";
 import type { RegistryRelease } from "pstdio-extensions/distribution";
-import type { GitExtensionOrigin } from "./extension-catalog";
 import type { ExtensionInstallTransaction } from "./extension-install-transaction";
 import type { ExtensionMetadata } from "./extension-runtime";
 import type { CommandOptions, CommandResult } from "./install-extension-dependencies";
@@ -20,6 +19,7 @@ export type InstallExtensionSourceInput = {
   /** Keep a managed source installed so the dashboard can repair it after an extension API change. */
   allowUnsupportedApiVersion?: boolean;
   retainBackup?: boolean;
+  reviewedTarget?: { path: string; id: string; fingerprint?: string; expectedSource?: string };
   allocateSeparateSource?: boolean;
   env?: NodeJS.ProcessEnv | Record<string, string | undefined>;
   existsOk?: boolean;
@@ -37,7 +37,7 @@ export type InstallExtensionSourceInput = {
   expectedIdentity?: string;
   /** The batch can share source reads while retaining exclusive destination ownership. */
   reservation?: { reads: readonly string[]; writes: readonly string[] };
-  /** Running host release used by catalog origins whose ref is `{hostRelease}`. */
+  /** PSX registry used for named defaults. */
   hostReleaseRef?: string;
   repoPath?: string;
   /** Where the source is installed. Defaults to the scope its manifest declares. */
@@ -51,7 +51,7 @@ export type InstallExtensionSourceInput = {
     signal?: AbortSignal,
     hostReleaseRef?: string,
   ) => Promise<PreparedNamedInstallSource>;
-  /** Git ref for a named source. Omitting it takes the default branch, which only development does. */
+  /** Legacy default refs are rejected with a migration diagnostic. */
   ref?: string;
   processExecPath?: string;
   reuseInstalledDependencies?: boolean;
@@ -60,7 +60,6 @@ export type InstallExtensionSourceInput = {
   skipRuntimeBundle?: boolean;
   signal?: AbortSignal;
   preparedSource?: PreparedNamedInstallSource;
-  originSource?: { kind: "git" | "release"; origin: GitExtensionOrigin };
   registrySource?: { url: string; id: string; release?: RegistryRelease };
   /** Record a local folder as a linked source, so later changes in that folder are offered as updates. */
   linkFolder?: boolean;

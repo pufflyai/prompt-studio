@@ -22,7 +22,14 @@ const writePackagedChoiceSource = (root: string, name: string) => {
 };
 
 export const writePackagedChoiceSources = (root: string) => {
-  const names = ["harness-codex", "pstdio-planner", "pstdio-terminal", "pstdio-base-themes", "pstdio-skills"];
+  const names = [
+    "harness-codex",
+    "harness-pi",
+    "pstdio-planner",
+    "pstdio-terminal",
+    "pstdio-base-themes",
+    "pstdio-skills",
+  ];
   for (const name of names) writePackagedChoiceSource(root, name);
   const client = writePackagedChoiceSource(root, "catalog-client");
   writeFileSync(
@@ -35,15 +42,6 @@ export const writePackagedChoiceSources = (root: string) => {
   };`,
   );
   writeFileSync(join(client, "setup.html"), "<html><body>Project setup</body></html>");
-  // Selection resolves the configured catalog, including sources registered later in this flow.
-  return [...names, "harness-pi"].map((installName) => ({
-    installName,
-    extensionId: `pstdio.${installName}`,
-    displayName: installName,
-    description: "",
-    origin: { kind: "git", url: "https://example.com/probe.git", path: installName, ref: "main" },
-    default: false,
-  }));
 };
 
 export const expectPackagedProjectChoices = async (
@@ -99,7 +97,7 @@ export const expectPackagedProjectChoices = async (
     {
       method: "POST",
       headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({ params: { names: ["harness-codex", "pstdio-terminal"] } }),
+      body: JSON.stringify({ params: { names: ["pstdio.harness-codex", "pstdio.pstdio-terminal"] } }),
     },
   );
   expect(harness.status).toBe(200);
@@ -112,13 +110,13 @@ export const expectPackagedProjectChoices = async (
     {
       method: "POST",
       headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({ params: { names: ["pstdio-base-themes", "pstdio-skills"] } }),
+      body: JSON.stringify({ params: { names: ["pstdio.base-themes", "pstdio.skills"] } }),
     },
   );
   expect(empty.status).toBe(200);
   await waitForEnabled(peerId, "pstdio.skills");
   expect(await enabled(peerId, "pstdio.planner")).toBe(false);
-  const sourcePath = writePackagedChoiceSource(root, "harness-pi");
+  const sourcePath = join(root, "extensions", "harness-pi");
   const registered = await fetch(`${baseUrl}/v1/projects/${projectId}/extensions/installed/harness-pi/enable`, {
     method: "POST",
     headers: { ...headers, "content-type": "application/json" },
@@ -138,7 +136,7 @@ export const expectPackagedProjectChoices = async (
     {
       method: "POST",
       headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({ params: { names: ["harness-pi"] } }),
+      body: JSON.stringify({ params: { names: ["pstdio.harness-pi"] } }),
     },
   );
   expect(late.status).toBe(200);

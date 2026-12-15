@@ -1,20 +1,19 @@
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
+import { extensionIdentityRenames, matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
 import { readPackageManifestMetadata } from "pstdio-extensions";
+import { starterExtensionIds, workspaceStarters } from "pstdio-extensions/distribution";
+import { isPackagedRuntime } from "pstdio-paths";
+import { DEFAULT_REGISTRY_REF } from "../../app-config";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import type { DefaultExtensionEntry, DefaultExtensionsConfig } from "./default-extensions-config";
-import {
-  type ExtensionCatalog,
-  findExtensionCatalogEntry,
-  hostCheckoutPath,
-  selectExtensionCatalogEntry,
-} from "./extension-catalog";
 import {
   createSharedNamedSourceCheckout,
   type InstallExtensionSourceInput,
   isLocalExtensionSource,
 } from "./install-extension-source";
+import { installedIdentityPath } from "./installed-identity-path";
 
 const entryRef = (entry: DefaultExtensionEntry) => (typeof entry === "string" ? undefined : entry.ref);
 
@@ -37,21 +36,40 @@ export const toInstallInput = (entry: DefaultExtensionEntry, releaseRef?: string
 
 export const sourceFor = (entry: DefaultExtensionEntry) => (typeof entry === "string" ? entry : entry.source);
 
+export const defaultInstalledPath = (entry: DefaultExtensionEntry, root: string, name: string) => {
+  const source = sourceFor(entry);
+  const rename = extensionIdentityRenames.find(({ from, to }) => from.name === source || to.name === source);
+  if (isLocalExtensionSource(source))
+    return installedIdentityPath(root, name, readPackageManifestMetadata(source).manifest?.id);
+  return installedIdentityPath(root, name, rename ? `${rename.to.publisher}.${rename.to.name}` : source);
+};
+
+export const starterIdentity = (source: string) =>
+  starterExtensionIds.find((extensionId) =>
+    matchesExtensionInstallName({ extensionId, installName: extensionId }, source),
+  );
+
 export const sourceModeDefaultEntry = async (
   entry: DefaultExtensionEntry,
   force: boolean,
-  catalog?: ExtensionCatalog,
   releaseRef?: string,
+  env: Record<string, string | undefined> = process.env,
 ): Promise<DefaultExtensionEntry> => {
-  if (typeof entry !== "string" || releaseRef?.startsWith("psx:")) return entry;
-
-  const catalogEntry =
-    (catalog && selectExtensionCatalogEntry(catalog, entry)) ?? (await findExtensionCatalogEntry(entry));
-  if (!catalogEntry) throw new Error(`No catalog entry for extension: ${entry}`);
-  if (catalogEntry.origin.ref !== "{hostRelease}") return entry;
-  const localSource = hostCheckoutPath(catalogEntry);
-  if (existsSync(localSource)) return { source: localSource, installName: entry, force, skipInstall: true };
-  return entry;
+  if (typeof entry !== "string") return entry;
+  const starter = starterExtensionIds.includes(entry);
+  const installName = starter ? entry.split(".")[1]! : entry;
+  const remote = starter ? { source: entry, installName } : entry;
+  const useWorkspace =
+    releaseRef === DEFAULT_REGISTRY_REF &&
+    env.PSTDIO_DISABLE_EMBED_MANIFEST === "1" &&
+    !env.PSTDIO_EXTENSION_RELEASE_REF;
+  if (isPackagedRuntime() || (releaseRef?.startsWith("psx:") && !useWorkspace)) return remote;
+  // Historical checkout names are valid only in the local workspace.
+  const id = starterIdentity(entry);
+  const root = resolve(import.meta.dirname, "../../../../../");
+  if (!id || !existsSync(join(root, "extensions"))) return remote;
+  const local = workspaceStarters(root).find((candidate) => candidate.id === id)!;
+  return { source: join(root, local.dir), installName, force, skipInstall: true };
 };
 
 type LoadScope = "user" | "repo";
@@ -144,7 +162,6 @@ export const withResolvedDefaultEntries = async <T>(
     releaseRef?: string;
     signal?: AbortSignal;
     sourceMode?: boolean;
-    catalog?: ExtensionCatalog;
   },
   fn: (
     entries: ResolvedDefaultEntry[],
@@ -154,7 +171,7 @@ export const withResolvedDefaultEntries = async <T>(
   const entries = input.sourceMode
     ? await Promise.all(
         input.config.defaultExtensions.map((entry) =>
-          sourceModeDefaultEntry(entry, input.forceSourceDefaults ?? true, input.catalog, input.releaseRef),
+          sourceModeDefaultEntry(entry, input.forceSourceDefaults ?? true, input.releaseRef),
         ),
       )
     : input.config.defaultExtensions;

@@ -16,8 +16,10 @@ import { adoptWorkspacesTool } from "./adopt-workspaces-tool";
 import { createSingleCatalogInstaller } from "./catalog-installation";
 import type { ExtensionsRouteDeps } from "./deps";
 import { setDeviceAutomationEnabled } from "./device-automations";
+import { inspectInstallTarget, prepareReviewedInstall } from "./extension-install-target";
 import { settlePreparedInstall } from "./extension-install-transaction";
 import { extensionChangesWorkspaceProvisioning } from "./extension-skill-cleanup";
+import { SourceError } from "./github-git";
 import { installExtensionPack } from "./install-extension-pack";
 import { toExtensionEnableInput } from "./install-extension-source";
 import { withProjectExtensionChoices } from "./project-extension-choices";
@@ -29,7 +31,7 @@ import { publishedRevisionOf } from "./publication/source";
 import { PublicationAccessDenied } from "./publication/types";
 import { enabledPackProjectIds } from "./upgrade-extension-pack";
 
-type LifecycleDeps = ExtensionsRouteDeps & {
+export type LifecycleDeps = ExtensionsRouteDeps & {
   installedExtensionSourcesService: RouteDeps["installedExtensionSourcesService"];
   provisionProjectWorkspaces?: typeof provisionProjectWorkspaces;
 };
@@ -91,6 +93,7 @@ export const installProjectExtensionPack = async (
   projectId: string,
   pack: { id: string; extensionPack?: readonly string[] },
   defaultSelection = false,
+  completed?: Set<string>,
 ) => {
   if (!pack.extensionPack) return;
   if (!deps.extensionUpgradeService) throw new ExtensionUpgradeUnavailableError("Pack installation is unavailable.");
@@ -105,11 +108,22 @@ export const installProjectExtensionPack = async (
     const choice = await choices?.records.read(member);
     if (choice?.exists || choice?.deleted) return { id: member };
     const installed = await installMember(member, new AbortController().signal, projectId);
+    completed?.add(installed.id);
     await completeProjectExtensionInstallation(deps, projectId, installed.id);
     return installed;
   });
 };
 
+const installFailure = (error: unknown, id: string, completed: Set<string>) => {
+  if (!completed.size) return error;
+  const step = completed.has(id) ? "Workspace setup" : "Pack installation";
+  const detail = error instanceof Error ? error.message : "Installation interrupted.";
+  return new SourceError(
+    `${step} failed. Enabled: ${[...completed].join(", ")}. ${detail} Retry to reuse enabled members.`,
+    409,
+    "extension_partially_installed",
+  );
+};
 export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
   const changesWorkspaceProvisioning = (
     installedSource: Awaited<ReturnType<LifecycleDeps["extensionService"]["getInstalledSource"]>>,
@@ -145,11 +159,15 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
     if (publishedRevisionOf(source.source_ref)) throw new PublicationAccessDenied();
   };
 
-  const install = async (projectId: string, input: InstallExtensionRequest | UploadExtensionRequest) => {
-    if (!deps.extensionUpgradeService)
-      throw new ExtensionUpgradeUnavailableError("Extension installation is unavailable.");
-    const source = await deps.extensionUpgradeService.installSource(projectId, input);
+  const install = async (
+    projectId: string,
+    input: InstallExtensionRequest | UploadExtensionRequest,
+    signal?: AbortSignal,
+  ) => {
+    const { source, verify } = await prepareReviewedInstall(deps, projectId, input, signal);
+    const completed = new Set<string>();
     try {
+      await verify?.();
       if (source.metadata.extensionPack) {
         const previous = await deps.installedExtensionSourcesService.getBySourcePath(source.targetPath);
         const projects =
@@ -157,13 +175,15 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
             ? await enabledPackProjectIds(deps.extensionService, previous.id)
             : [];
         for (const target of new Set([projectId, ...projects]))
-          await installProjectExtensionPack(deps, target, source.metadata);
+          await installProjectExtensionPack(deps, target, source.metadata, false, completed);
       }
       const result = await deps.extensionService.enableInstalledSourceForProject({
         projectId,
         installName: source.installName,
         ...toExtensionEnableInput(source),
+        verifyBeforeActivation: verify,
       });
+      completed.add(source.metadata.id);
       await provisionWhenRequired(projectId, await changesWorkspaceProvisioning(result.installedSource));
       return { source, extension: await projectExtension(result.instance, result.installedSource) };
     } catch (error) {
@@ -174,7 +194,7 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
             "Pack installation cleanup failed",
           ),
         );
-      throw error;
+      throw installFailure(error, source.metadata.id, completed);
     }
   };
 
@@ -312,6 +332,8 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
 
   return {
     install,
+    inspectInstallTarget: (projectId: string, input: Parameters<typeof inspectInstallTarget>[2]) =>
+      inspectInstallTarget(deps, projectId, input),
     setAutomationEnabled,
     setEnabled: (projectId: string, instanceId: string, enabled: boolean, options?: { defaultSelection?: boolean }) =>
       withProjectExtensionChoices(deps.extensionService, projectId, () =>

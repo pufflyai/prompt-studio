@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -18,39 +18,21 @@ import { createSyncService } from "./sync-service";
 
 let root: string;
 let close: (() => Promise<void>) | undefined;
-const previous = { home: process.env.PSTDIO_HOME, catalog: process.env.PSTDIO_EXTENSION_CATALOG };
+const previous = { home: process.env.PSTDIO_HOME };
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "extension-enablement-"));
   process.env.PSTDIO_HOME = join(root, "home");
-  process.env.PSTDIO_EXTENSION_CATALOG = join(root, "catalog.json");
-  const origin = {
-    kind: "git",
-    url: "https://github.com/pufflyai/prompt-studio",
-    path: "extensions/tools",
-    ref: "main",
-  };
-  writeFileSync(
-    process.env.PSTDIO_EXTENSION_CATALOG,
-    JSON.stringify({
-      version: 1,
-      extensions: [
-        { installName: "tools", displayName: "Tools", description: "", default: false, alwaysEnabled: true, origin },
-      ],
-    }),
-  );
 });
 
 afterEach(async () => {
   await close?.();
   if (previous.home === undefined) delete process.env.PSTDIO_HOME;
   else process.env.PSTDIO_HOME = previous.home;
-  if (previous.catalog === undefined) delete process.env.PSTDIO_EXTENSION_CATALOG;
-  else process.env.PSTDIO_EXTENSION_CATALOG = previous.catalog;
   rmSync(root, { recursive: true, force: true });
 });
 
-test("a required provider wins when it appears while an optional copy is being enabled", async () => {
+test("the last provider selection wins when two copies are enabled concurrently", async () => {
   const database = await createDb({ path: ":memory:" });
   close = database.close;
   const instances = createExtensionInstancesDBService(database.db);

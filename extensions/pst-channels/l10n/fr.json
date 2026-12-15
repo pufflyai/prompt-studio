@@ -73,5 +73,6 @@
   "views.error": "Problème",
   "views.tools": "Outils Slack",
   "views.openTools": "Ouvrir les outils Slack",
-  "views.title": "Canaux"
+  "views.title": "Canaux",
+  "conversations.filesUnavailable": "Certains fichiers Slack n’ont pas été joints. La demande indique chaque fichier et la raison. Vérifiez les types et les tailles des fichiers, ainsi que la portée files:read de l’application Slack."
 }

@@ -95,19 +95,20 @@ test("installs and checks extensions on the host despite a different CLI home", 
     writeFileSync(join(source, "shared.ts"), 'export const text = "Shared replacement code";');
     for (const name of ["first", "second"])
       writeFileSync(join(source, `${name}.ts`), 'import {text} from "./shared"; document.body.textContent = text;');
-    const replaced = spawnSync(PACKAGED_BINARY_PATH, ["extensions", "add", source, "--force"], {
-      cwd: repo,
-      env,
-      encoding: "utf8",
-    });
+    const replace = (...flags: string[]) => {
+      const args = ["extensions", "add", source, "--force", ...flags];
+      const options = { cwd: repo, env, encoding: "utf8" } as const;
+      const preview = spawnSync(PACKAGED_BINARY_PATH, args, options);
+      expect(preview.status).toBe(1);
+      const token = /--expected-target ([a-f0-9]{64})/.exec(preview.stderr)?.[1];
+      expect(token).toBeDefined();
+      return spawnSync(PACKAGED_BINARY_PATH, [...args, "--expected-target", token!], options);
+    };
+    const replaced = replace();
     expect(replaced.status).toBe(0);
     const working = readFileSync(join(target, "extension.ts"), "utf8");
     writeFileSync(join(source, "second.ts"), 'import "./missing-second-view";');
-    const rejected = spawnSync(PACKAGED_BINARY_PATH, ["extensions", "add", source, "--force", "--skip-install"], {
-      cwd: repo,
-      env,
-      encoding: "utf8",
-    });
+    const rejected = replace("--skip-install");
     expect(rejected.status).not.toBe(0);
     expect(readFileSync(join(target, "extension.ts"), "utf8")).toBe(working);
     rmSync(source, { recursive: true });
