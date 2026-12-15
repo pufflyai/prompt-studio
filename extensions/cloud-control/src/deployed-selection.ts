@@ -18,6 +18,34 @@ export function dismissedDeployedMachineKey(id: string, access?: WorkspaceAccess
   return account ? `dismissed-deployed-machine:${account}:${id}` : `dismissed-deployed-machine:${id}`;
 }
 
+async function dismissMachine(
+  ctx: CommandContext,
+  target: ReturnType<typeof deployedMachineIdentity>,
+  recordId: string,
+  existing: Awaited<ReturnType<CommandContext["storage"]["records"]["read"]>>,
+) {
+  const records = ctx.storage.records;
+  const operationId = crypto.randomUUID();
+  const saved = await records.commit({
+    operationId,
+    edits: [{ recordId, expectedRevision: existing.revision, replace: operationId, deleted: false }],
+  });
+  if (saved.state === "refused" || saved.state === "needs-attention")
+    throw new Error(saved.reason ?? "Cannot save dismissal");
+  const claim = await records.read(recordId);
+  if (claim.value !== operationId) return false;
+  try {
+    await ctx.resources.removed(target);
+  } catch (error) {
+    await records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId, expectedRevision: claim.revision, deleted: true }],
+    });
+    throw error;
+  }
+  return true;
+}
+
 export const deployedSelectionWorker = defineCommand({
   id: "deployed.machines-selected-worker",
   title: l10n("cloud-workspaces.update-selected-machines-in-background", "Update selected machines in background"),
@@ -43,26 +71,7 @@ export const deployedSelectionWorker = defineCommand({
           if (existing && !existing.deleted && existing.value) return;
           const machine = await getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal);
           if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
-          if (existing) {
-            const operationId = crypto.randomUUID();
-            const saved = await records.commit({
-              operationId,
-              edits: [{ recordId, expectedRevision: existing.revision, replace: operationId, deleted: false }],
-            });
-            if (saved.state === "refused" || saved.state === "needs-attention")
-              throw new Error(saved.reason ?? "Cannot save dismissal");
-            const claim = await records.read(recordId);
-            if (claim.value !== operationId) return;
-            try {
-              await ctx.resources.removed(target);
-            } catch (error) {
-              await records.commitIfCurrent({
-                operationId: crypto.randomUUID(),
-                edits: [{ recordId, expectedRevision: claim.revision, deleted: true }],
-              });
-              throw error;
-            }
-          }
+          if (existing && !(await dismissMachine(ctx, target, recordId, existing))) return;
           await recordMachineAction(ctx, target.id, null);
           await ctx.events.emit(changed, {});
         } catch (error) {
