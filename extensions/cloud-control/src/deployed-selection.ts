@@ -11,7 +11,7 @@ import { stopDeployedWorkspaceWorker } from "./deployed-machine";
 import { deployedMachineIdentity, recordMachineAction } from "./deployed-machine-resource";
 import { deployedMachineId, workspaceMutationSignIn } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
-import { deployedMachineActionsSlot, deployedMachineKind } from "./resources";
+import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
 
 export function dismissedDeployedMachineKey(id: string, access?: WorkspaceAccess) {
   const account = access ? workspaceAccountKey(access) : null;
@@ -43,13 +43,9 @@ export const deployedSelectionWorker = defineCommand({
             await ctx.storage.set(dismissedDeployedMachineKey(machineId, access), true);
           }
           await recordMachineAction(ctx, target.id, null);
+          await ctx.events.emit(changed, {});
         } catch (error) {
-          if (!ctx.signal.aborted)
-            await recordMachineAction(
-              ctx,
-              target.id,
-              "Could not update this workspace. Check its current state before retrying.",
-            );
+          if (!ctx.signal.aborted) await recordMachineAction(ctx, target.id, remove ? "remove" : "stop");
           throw error;
         }
       }),

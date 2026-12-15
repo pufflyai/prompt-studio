@@ -380,4 +380,10 @@ test.each(["stop", "selection"])("a failed %s worker shows a safe reason on its 
   const { rows } = await listDeployedMachines.run(ctx, {});
   expect(rows[0]?.reason).toContain("Could not");
   expect(rows[0]?.reason).not.toContain("private diagnostic");
+  machine.state = "canceled";
+  machine.reason_code = "canceled_by_owner";
+  const updated = await listDeployedMachines.run(ctx, {});
+  expect(updated.rows[0]?.reason).toBe(
+    operation === "stop" ? "canceled_by_owner" : "canceled_by_owner Could not remove this workspace.",
+  );
 });

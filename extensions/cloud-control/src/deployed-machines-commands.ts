@@ -1,7 +1,7 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { defineCommand, l10n } from "@pstdio/sdk/extensions";
 import { listDeployed, workspaceAccess } from "./deployed-controller";
-import { machineActionErrorKey, projectDeployedMachineResource } from "./deployed-machine-resource";
+import { machineActionReason, projectDeployedMachineResource } from "./deployed-machine-resource";
 import { dismissedDeployedMachineKey } from "./deployed-selection";
 import { machineStateLabel } from "./machine-labels";
 import { type ControllerMachine, isTerminal } from "./machines";
@@ -40,7 +40,7 @@ export const listDeployedMachines = defineCommand({
         name: machine.external_id,
         state: machine.state,
         status: machineStateLabel(machine.state),
-        reason: (await ctx.storage.get<string>(machineActionErrorKey(resource.id))) ?? machine.reason_code ?? "",
+        reason: await machineActionReason(ctx, resource.id, machine),
         template: projectTemplate || machine.template.name,
         version: projectTemplate ? "" : machine.template.version,
         createdAt: machine.created_at,

@@ -91,8 +91,7 @@ export const stopDeployedWorkspaceWorker = defineCommand({
       await recordMachineAction(ctx, target.id, null);
       return { machineId, state: machine.state };
     } catch (error) {
-      if (target && !ctx.signal.aborted)
-        await recordMachineAction(ctx, target.id, "Could not stop workspace. Check its current state before retrying.");
+      if (target && !ctx.signal.aborted) await recordMachineAction(ctx, target.id, "stop");
       throw error;
     }
   },
