@@ -187,6 +187,29 @@ test("opens ticket action sessions and hides the lone Sessions page tab", async 
   await expect(page.getByRole("button", { name: "Close Session", exact: true })).toHaveCount(0);
 });
 
+test("Implement ticket switches providers from a searchable model catalog", async ({ page, fixture }) => {
+  await page.route(
+    (url) => url.pathname === `/v1/agents/${fakeHarness}/models`,
+    (route) => route.fulfill({ json: Array.from({ length: 6 }, (_, index) => ({ id: `fixture-${index}` })) }),
+  );
+  await openTicket(page, fixture.project.id);
+  await page
+    .getByRole("button", { name: `Actions for ${fixture.ticket.shorthand} Ticket workflow`, exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "Implement ticket", exact: true }).click();
+  const dialog = page.getByRole("dialog").filter({ has: page.getByText("Implement ticket", { exact: true }) });
+  await dialog.getByRole("button", { name: "fixture-0", exact: true }).click();
+  await expect(dialog.getByRole("textbox", { name: "Search models…" })).toBeVisible();
+  const harness = dialog.getByRole("menuitem", { name: "Harness", exact: true });
+  await harness.click();
+  const provider = dialog.getByRole("menuitem", { name: "Native action fixture", exact: true });
+  await expect(provider).toBeVisible();
+  await expect(dialog.getByRole("menu")).toBeFocused();
+  await provider.click();
+  await expect(harness).toHaveText("Native action fixture");
+  await expect(dialog.getByRole("menuitem", { name: "fake", exact: true })).toBeVisible();
+});
+
 test("Implement ticket starts from the chosen base branch", async ({ page, fixture }) => {
   const git = (...args: string[]) => execFileSync("git", ["-C", fixture.repo, ...args], { encoding: "utf8" }).trim();
   git("checkout", "-q", "-b", "feature/base");
