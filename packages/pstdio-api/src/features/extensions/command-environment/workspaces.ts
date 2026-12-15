@@ -117,6 +117,7 @@ export const createWorkspacesApi = (
 
   return {
     ...createWorkspacePresentationApi(deps, input),
+    getDevice: () => read(async () => ({ ...deps.localDevice })),
     getCapacity: (options) => read(() => readDeviceWorkspaceCapacity(deps, input, options)),
     updateCapacity: async (value) => {
       input.signal?.throwIfAborted();

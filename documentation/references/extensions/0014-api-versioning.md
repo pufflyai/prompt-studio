@@ -719,6 +719,10 @@ delegation. This shares the current additive step. Publish the matching host and
 SDK, and separately qualify the harness credential transport, before consumers
 enable authorized sends. See [invocation authority](0030-invocation-authority.md).
 
+## Local device identity (API 0.6.7)
+
+Use `ctx.workspaces.getDevice()` to read the executing runtime’s `deviceId` and `deviceName`. This works offline and does not request workspace counts or scheduling limits. Extensions that require it must declare `^0.6.7` and use a supporting published SDK.
+
 ## Installed project extension inventory (API 0.6.7)
 
 `client.extensions.listProject(projectId, { installedOnly: true })` reads the installed instances while the

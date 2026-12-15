@@ -124,6 +124,8 @@ export interface ExtensionWorkspacesApi {
   /** Returns null when the requested file has no change in this comparison. */
   diffFile(id: string, mode: "current" | "fork_point", path: string): Promise<WorkspaceDiffFile | null>;
   diffSummary(id: string, mode: "current" | "fork_point"): Promise<WorkspaceDiffSummary>;
+  /** Identity of the device executing the command. */
+  getDevice(): Promise<{ deviceId: string; deviceName: string }>;
   /** Counts distinct workspaces running sessions, across all projects on this device. */
   /** Read this device by default, or an online account device over its authenticated project channel. */
   getCapacity(input?: { deviceId?: string }): Promise<WorkspaceCapacity>;
