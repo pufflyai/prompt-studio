@@ -7,7 +7,12 @@ const url = z
     /^https:\/\/github\.com\/[a-z0-9][a-z0-9-]*\/(?!\.{1,2}(?:\.git)?\/?$)(?!\.git\/?$)[a-z0-9_.-]+\/?$/i,
     "Use an HTTPS GitHub repository URL without credentials or a branch.",
   )
-  .transform((value) => value.replace(/\/$/, "").replace(/\.git$/i, ""));
+  .transform((value) =>
+    value
+      .replace(/^https:\/\/github\.com\//i, "https://github.com/")
+      .replace(/\/$/, "")
+      .replace(/\.git$/i, ""),
+  );
 const commit = z
   .string()
   .regex(/^[0-9a-f]{40}$/i)

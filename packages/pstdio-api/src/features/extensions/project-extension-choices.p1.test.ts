@@ -14,7 +14,10 @@ test("new projects reuse installed tools without inheriting another project's ch
   const root = await mkdtemp(join(tmpdir(), "onboarding-project-choices-"));
   const previous = { home: process.env.PSTDIO_HOME, defaults: process.env.PSTDIO_DEFAULT_EXTENSIONS };
   process.env.PSTDIO_HOME = join(root, "home");
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify(["pstdio-base-themes", "pstdio-skills"]);
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify([
+    "pstdio-base-themes",
+    { source: join(root, "home/extensions/pstdio-skills"), installName: "pstdio-skills", skipInstall: true },
+  ]);
   for (const name of [
     "pstdio-base-themes",
     "pstdio-skills",

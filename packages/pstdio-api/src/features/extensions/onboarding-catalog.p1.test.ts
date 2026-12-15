@@ -11,7 +11,7 @@ test("Coding onboarding reuses installed tools and excludes retired pack members
   const previous = new Map(["PSTDIO_HOME", "PSTDIO_DEFAULT_EXTENSIONS"].map((name) => [name, process.env[name]]));
   process.env.PSTDIO_HOME = join(root, "home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  const names = ["planner", "skills"];
+  const names = ["planner", "skills", "harness-codex"];
   for (const name of [...names, "pstdio-skill-browser"]) writeExtension(join(root, "home/extensions", name), name);
   const packPath = join(root, "home/extensions/code");
   writeExtension(packPath, "code");
@@ -35,6 +35,10 @@ test("Coding onboarding reuses installed tools and excludes retired pack members
       ({ installedSource }) => installedSource.extension_id === "pstdio.pstdio-skill-browser",
     )!;
     await deps.extensionService.setProjectExtensionEnabled(browser.instance.id, true);
+    const planner = (await deps.extensionService.listProjectExtensionInstances(project.id)).find(
+      ({ installedSource }) => installedSource.extension_id === "pstdio.planner",
+    )!;
+    await deps.extensionService.setProjectExtensionEnabled(planner.instance.id, true);
     await deps.extensionService.enableInstalledSourceForProject({
       projectId: project.id,
       installName: "onboarding",
@@ -54,13 +58,17 @@ test("Coding onboarding reuses installed tools and excludes retired pack members
       expect(body.outcome.ok, JSON.stringify(body.outcome)).toBe(true);
       return body.outcome.value;
     };
+    await execute("update", { request: { step: "harnesses", harnesses: ["codex"] } });
+    const [harness] = deps.extensionInstallations.list();
+    expect(harness?.extensionId).toBe("pstdio.harness-codex");
+    await deps.extensionInstallations.wait(harness!.id);
     expect((await execute("read")).info.packs.coding).toEqual(["pstdio.planner"]);
     expect(await execute("update", { request: { step: "complete", workAreas: ["coding"] } })).toMatchObject({
       completed: true,
       workAreas: ["coding"],
     });
     const jobs = deps.extensionInstallations.list().filter((job) => job.projectId === project.id);
-    expect(jobs.map((job) => job.installName)).toEqual(["pstdio.code"]);
+    expect(jobs.map((job) => job.installName)).toEqual(["pstdio.harness-codex", "pstdio.code"]);
     await Promise.all(jobs.map((job) => deps.extensionInstallations.wait(job.id)));
     const enabled = (await deps.extensionService.listProjectExtensionInstances(project.id))
       .filter(({ instance }) => instance.enabled)

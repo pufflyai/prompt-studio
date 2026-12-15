@@ -141,3 +141,25 @@ test("an intervening shared-project attachment invalidates approval at registrat
     service.enableInstalledSourceForProject = original;
   }
 });
+
+test("a new repo install fails closed when the workspace moves before activation", async () => {
+  const project = await createProject("Moving workspace");
+  const { extensionService, workspaceService } = fixture.handle.deps;
+  const enable = extensionService.enableInstalledSourceForProject;
+  const get = workspaceService.getDefault;
+  extensionService.enableInstalledSourceForProject = async (input, ...options) => {
+    workspaceService.getDefault = async (...args) => {
+      const current = await get(...args);
+      return current && { ...current, root_path: join(project.repoPath, "moved") };
+    };
+    return enable(input, ...options);
+  };
+  try {
+    const response = await addFolder(project.id, "moving", extensionFiles("moving"), { expectedId: "test.moving" });
+    expect(response.status).toBe(409);
+    expect(existsSync(join(project.repoPath, ".pstdio/extensions/moving"))).toBe(false);
+  } finally {
+    extensionService.enableInstalledSourceForProject = enable;
+    workspaceService.getDefault = get;
+  }
+});

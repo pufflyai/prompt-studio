@@ -11,6 +11,7 @@ import {
   type DirectSource,
   inspectSource,
 } from "@/shared/extensions/direct-install";
+import { chooseDeviceFolder } from "@/shared/extensions/read-dropped-folder";
 import { SourceSummary } from "./install-source";
 
 interface Props {
@@ -125,6 +126,14 @@ export const InstallExtensionDialog = (props: Props) => {
     setReview(undefined);
     if (selected) setSelected(undefined);
     else setResult(undefined);
+  };
+  const retry = () => {
+    const inspectAgain = (source: DirectSource) => {
+      setError(undefined);
+      setSelected(source);
+    };
+    if (selected?.kind === "upload") chooseDeviceFolder(inspectAgain);
+    else if (selected) inspectAgain({ ...selected });
   };
   const approve = async () => {
     if (!review || installing) return;
@@ -281,16 +290,7 @@ export const InstallExtensionDialog = (props: Props) => {
                   {t("find", "Find extensions")}
                 </Button>
               )}
-              {error && (
-                <Button
-                  onClick={() => {
-                    setError(undefined);
-                    if (selected) setSelected({ ...selected });
-                  }}
-                >
-                  {t("retry", "Retry")}
-                </Button>
-              )}
+              {error && <Button onClick={retry}>{t("retry", "Retry")}</Button>}
               {review && (
                 <Button loading={installing} onClick={() => void approve()}>
                   {approvalLabel()}

@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from "bun:test";
 import { type ChildProcess, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
@@ -162,12 +162,22 @@ test("includes extension development, smoke test, browser setup and update comma
 });
 
 test(
-  "starts all four built-in extensions with PSX disconnected",
+  "loads contributions from all four built-in extensions without Git or PSX",
   async () => {
     const home = mkdtempSync(join(tmpdir(), "pstdio-disconnected-"));
     let child: ChildProcess | null = null;
     try {
+      // The backend worker supervisor needs process inspection tools.
+      const system = join(process.env.SystemRoot ?? "C:\\Windows", "System32");
+      const bin =
+        process.platform === "win32" ? `${system};${join(system, "WindowsPowerShell", "v1.0")}` : join(home, "bin");
+      if (process.platform !== "win32") {
+        mkdirSync(bin);
+        symlinkSync(Bun.which("ps")!, join(bin, "ps"));
+      }
+      expect(Bun.which("git", { PATH: bin })).toBeNull();
       const host = await startPackagedServe(home, {
+        PATH: bin,
         PSTDIO_DEFAULT_EXTENSIONS: "",
         PSTDIO_EXTENSION_RELEASE_REF: "psx:http://127.0.0.1:9",
         HTTPS_PROXY: "http://127.0.0.1:9",
@@ -193,6 +203,13 @@ test(
       expect(marketplaceError).toBeTruthy();
       for (const extensionId of ["pstdio.home", "pstdio.session-browser", "pstdio.onboarding", "pstdio.skills"])
         expect(extensions).toContainEqual(expect.objectContaining({ extensionId, enabled: true }));
+      const ui = await fetch(`${host.baseUrl}/v1/projects/${id}/extensions/ui`, { headers });
+      expect(ui.status).toBe(200);
+      const { pages, projectSetups, skills } = await ui.json();
+      expect(pages).toContainEqual(expect.objectContaining({ extensionId: "pstdio.home" }));
+      expect(pages).toContainEqual(expect.objectContaining({ extensionId: "pstdio.session-browser" }));
+      expect(projectSetups).toContainEqual(expect.objectContaining({ extensionId: "pstdio.onboarding" }));
+      expect(skills).toContainEqual(expect.objectContaining({ extensionId: "pstdio.skills", localId: "pstdio" }));
     } finally {
       if (child) await stopProcess(child);
       rmSync(home, { recursive: true, force: true });

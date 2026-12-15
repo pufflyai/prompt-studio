@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve } from "node:path";
-import { matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
+import { extensionIdentityRenames, matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
 import { readPackageManifestMetadata } from "pstdio-extensions";
 import { starterExtensionIds, workspaceStarters } from "pstdio-extensions/distribution";
 import { traceSetupPhase } from "../../lib/setup-phase";
@@ -11,6 +11,7 @@ import {
   type InstallExtensionSourceInput,
   isLocalExtensionSource,
 } from "./install-extension-source";
+import { installedIdentityPath } from "./installed-identity-path";
 
 const entryRef = (entry: DefaultExtensionEntry) => (typeof entry === "string" ? undefined : entry.ref);
 
@@ -33,6 +34,19 @@ export const toInstallInput = (entry: DefaultExtensionEntry, releaseRef?: string
 
 export const sourceFor = (entry: DefaultExtensionEntry) => (typeof entry === "string" ? entry : entry.source);
 
+export const defaultInstalledPath = (entry: DefaultExtensionEntry, root: string, name: string) => {
+  const source = sourceFor(entry);
+  const rename = extensionIdentityRenames.find(({ from, to }) => from.name === source || to.name === source);
+  if (isLocalExtensionSource(source))
+    return installedIdentityPath(root, name, readPackageManifestMetadata(source).manifest?.id);
+  return installedIdentityPath(root, name, rename ? `${rename.to.publisher}.${rename.to.name}` : source);
+};
+
+export const starterIdentity = (source: string) =>
+  starterExtensionIds.find((extensionId) =>
+    matchesExtensionInstallName({ extensionId, installName: extensionId }, source),
+  );
+
 export const sourceModeDefaultEntry = async (
   entry: DefaultExtensionEntry,
   force: boolean,
@@ -45,9 +59,7 @@ export const sourceModeDefaultEntry = async (
   if (releaseRef?.startsWith("psx:")) return remote;
   // Development configs may still use the starter's historical checkout name.
   // Limit that compatibility to the local workspace, never PSX lookups.
-  const id = starterExtensionIds.find((extensionId) =>
-    matchesExtensionInstallName({ extensionId, installName: extensionId }, entry),
-  );
+  const id = starterIdentity(entry);
   const root = resolve(import.meta.dirname, "../../../../../");
   if (!id || !existsSync(join(root, "extensions"))) return remote;
   const local = workspaceStarters(root).find((candidate) => candidate.id === id)!;

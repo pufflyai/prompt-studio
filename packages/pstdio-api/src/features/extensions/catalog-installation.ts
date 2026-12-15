@@ -1,18 +1,15 @@
 import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
-import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
-import { resolvePstdioHome } from "pstdio-paths";
 import type { ExtensionInstallations } from "../../services/extension-installations";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createExtensionUpgradeService } from "../../services/extension-upgrade-service";
 import { ExtensionUpgradeUnavailableError } from "../../services/extension-upgrade-unavailable-error";
 import { withCatalogSourceInstallation } from "./catalog-source-installation";
-import { runExtensionPreparation } from "./extension-preparation";
-import { readBaseline } from "./extension-upgrade-baseline";
 import { installExtensionPack } from "./install-extension-pack";
 import { toExtensionEnableInput } from "./install-extension-source";
 import { getInstalledUserSources } from "./installed-user-extensions";
 import { compatibilityError } from "./project-extension-instance";
 import { isRetiredExtension } from "./retired-extensions";
+import { matchesInstalledRelease } from "./verified-install-origin";
 
 const assertCompatibleCatalogSource = (source: Parameters<typeof compatibilityError>[0]) => {
   const incompatible = compatibilityError(source);
@@ -24,17 +21,7 @@ const assertPublishedMember = async (
   extensionId: string,
   registry?: string,
 ) => {
-  const ref = source.source_ref;
-  const recorded = parseRegistrySourceRef(ref);
-  const baseline = ref && readBaseline(resolvePstdioHome(), ref);
-  if (
-    source.source_kind === "registry" &&
-    recorded?.id === extensionId &&
-    recorded.registry === registry &&
-    baseline &&
-    baseline === (await runExtensionPreparation<string>("install.fingerprint", { path: source.source_path }))
-  )
-    return;
+  if (await matchesInstalledRelease(source, extensionId, registry)) return;
   throw new ExtensionUpgradeUnavailableError(
     `Choose a source for ${extensionId} in Extensions before enabling it in this project.`,
   );
@@ -45,10 +32,7 @@ export const createSingleCatalogInstaller =
     extensionService: ReturnType<typeof createExtensionService>;
     afterInstall?: (id: string, projectId: string) => Promise<void>;
     installedExtensionSourcesService: Pick<ReturnType<typeof createInstalledExtensionSourcesDBService>, "list">;
-    extensionUpgradeService: Pick<
-      ReturnType<typeof createExtensionUpgradeService>,
-      "installSource" | "getCatalog" | "registry"
-    >;
+    extensionUpgradeService: Pick<ReturnType<typeof createExtensionUpgradeService>, "installSource" | "registry">;
   }) =>
   async (installName: string, signal: AbortSignal, projectId: string, directSelection = false) => {
     const extensionId = installName;
@@ -110,24 +94,24 @@ export const createCatalogInstaller = (input: Parameters<typeof createSingleCata
 
 const isExtensionId = (id: string) => /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(id) && !isRetiredExtension(id);
 
+// These exact names shipped in Onboarding. A marketplace suffix match can
+// point at a different publisher, even when it happens to be unique.
+const onboardingHarnesses = new Set(["harness-codex", "harness-claude-code", "harness-open-code", "harness-pi"]);
+
 /** Validates every name before accepting any, then returns once the selections are durable. */
 export const enqueueCatalogExtensions = async (
   jobs: ExtensionInstallations,
   installNames: string[],
   projectId: string,
-  registry?: Pick<ReturnType<typeof createExtensionUpgradeService>, "getCatalog" | "registry">,
+  callerId?: string,
 ) => {
-  const names = [...new Set(installNames)];
-  // Older extensions including Onboarding submit short names through the SDK.
-  // Resolve only unique matches in PSX. Never infer a publisher from a local folder.
-  const catalog = names.some((name) => !isExtensionId(name)) ? await registry?.getCatalog() : undefined;
-  const entries = names.map((name) => {
-    if (isExtensionId(name)) return { installName: name, displayName: name, extensionId: name };
-    const matches = catalog?.extensions.filter((entry) => entry.extensionId.split(".")[1] === name);
-    if (matches?.length !== 1) throw new Error(`Use a publisher-qualified PSX ID for ${name}.`);
-    const { extensionId, displayName } = matches[0]!;
-    return { installName: extensionId, displayName, extensionId };
-  });
-  for (const entry of entries) jobs.enqueue({ ...entry, projectId });
+  const ids = new Set(
+    installNames.map((name) => {
+      if (callerId === "pstdio.onboarding" && onboardingHarnesses.has(name)) return `pstdio.${name}`;
+      if (!isExtensionId(name)) throw new Error(`Use a publisher-qualified PSX ID for ${name}.`);
+      return name;
+    }),
+  );
+  for (const id of ids) jobs.enqueue({ installName: id, displayName: id, extensionId: id, projectId });
   await jobs.flush();
 };

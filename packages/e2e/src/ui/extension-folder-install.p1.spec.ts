@@ -90,8 +90,14 @@ test("requires a fresh review before retrying a corrected folder upload", async 
       page.waitForEvent("filechooser"),
       page.getByRole("menuitem", { name: /this device/ }).click(),
     ]);
+    writeFileSync(packagePath, "{");
     await chooser.setFiles(folder);
+    await expect(retry).toBeVisible();
+    writeFileSync(packagePath, JSON.stringify({ ...manifest, version: "1.0.2" }));
+    const [reselect] = await Promise.all([page.waitForEvent("filechooser", { timeout: 5000 }), retry.click()]);
+    await reselect.setFiles(folder);
     await expect(dialog).toContainText("test.folder-install-retry");
+    await expect(dialog).toContainText("1.0.2");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     expect(uploads).toBe(2);
   } finally {

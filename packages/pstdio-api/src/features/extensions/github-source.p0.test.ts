@@ -6,12 +6,15 @@ import { join } from "node:path";
 import { inspectGitHubSchema, installExtensionRequestSchema } from "pstdio-api-contracts";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { extensionSourceGit, extensionSourceGitEnvironment } from "pstdio-scripts/testing";
+import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { gitBytes } from "./github-git";
 import { inspectTree, materializeTree } from "./github-source";
 
 test("accepts only GitHub repository URLs, unambiguous relative paths and literal refs", () => {
   const url = "https://github.com/acme/demo";
   expect(inspectGitHubSchema.parse({ url: `${url}.git/`, path: "." }).url).toBe(url);
+  const github = inspectGitHubSchema.parse({ url: "HTTPS://GITHUB.COM/Acme/Demo.git" });
+  expect(parseExtensionSourceRef(`${github.url}@${"a".repeat(40)}#.`)?.url).toBe("https://github.com/Acme/Demo");
   for (const invalid of [
     "https://github.com/acme/...git",
     "http://github.com/acme/demo",

@@ -248,7 +248,14 @@ export const reviewTarget = async (deps: LifecycleDeps, projectId: string, reque
       expectedSource: request.expectedSource,
     };
   };
-  return { reviewedTarget: await verify(), verify };
+  const reviewedTarget = await verify();
+  return {
+    reviewedTarget,
+    verify: async () => {
+      // New destinations have no replacement token, but the workspace can still move.
+      if ((await verify()).path !== reviewedTarget.path) throw changed();
+    },
+  };
 };
 
 export const prepareReviewedInstall = async (

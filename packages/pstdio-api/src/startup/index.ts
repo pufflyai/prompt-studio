@@ -1,6 +1,7 @@
-import { basename } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, join } from "node:path";
 import type { RouteDeps } from "../features/deps";
-import { adoptWorkspacesTool } from "../features/extensions/adopt-workspaces-tool";
+import { adoptWorkspacesTool, combinedWorkspacesSource } from "../features/extensions/adopt-workspaces-tool";
 import { needsBuiltInGitRecovery } from "../features/extensions/built-in-git-workspaces";
 import {
   type DefaultExtensionEntry,
@@ -100,7 +101,14 @@ const findWorkspaceRecoveryEntry = async (
   signal?: AbortSignal,
 ) => {
   const workspaceSource = await deps.extensionService.getInstalledSource("pstdio.workspaces");
-  if (workspaceSource) return;
+  if (
+    workspaceSource &&
+    workspaceSource.extension_id === "pstdio.workspaces" &&
+    existsSync(join(workspaceSource.source_path, "package.json")) &&
+    (workspaceSource.source_kind !== "registry" ||
+      (await combinedWorkspacesSource(workspaceSource.source_path).catch(() => false)))
+  )
+    return;
   const needsWorkspaceUpgrade = (
     await Promise.all(
       projectIds.map((projectId) =>

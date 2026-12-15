@@ -78,3 +78,17 @@ test("distinguishes unavailable PSX from invalid release requests across the pre
     await server.stop(true);
   }
 });
+
+test("reviewing an already installed folder validates without writing dependencies in place", async () => {
+  const source = join(root, "extensions", "same");
+  makeExtension(source, { dependencies: { example: "1.0.0" } });
+  const result = await installExtensionSource({
+    source,
+    env: { PSTDIO_HOME: root },
+    reviewedTarget: { id: "test.test", path: source },
+    runCommand: async () => {
+      throw new Error("unexpected dependency write");
+    },
+  });
+  expect(result.targetPath).toBe(source);
+});

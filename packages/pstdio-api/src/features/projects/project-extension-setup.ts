@@ -1,20 +1,23 @@
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { ExtensionSetupWarning } from "pstdio-api-contracts";
 import { matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
-import { resolvePstdioHome } from "pstdio-paths";
+import { isPackagedRuntime, resolvePstdioHome } from "pstdio-paths";
 import { apiLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { adoptWorkspacesTool } from "../extensions/adopt-workspaces-tool";
 import { AlwaysEnabledExtensionError } from "../extensions/always-on-extensions";
+import { sourceFor, sourceModeDefaultEntry, starterIdentity } from "../extensions/default-extension-entries";
 import {
   installMissingDefaultExtensions,
   registerInstalledExtensionSources,
   resolveDefaultExtensionsConfig,
   syncInstalledExtensionsForProject,
 } from "../extensions/default-extensions";
+import { hashExtensionSourceAsync } from "../extensions/extension-preparation";
 import { withProjectExtensionChoices } from "../extensions/project-extension-choices";
 import { createProjectExtensionLifecycle } from "../extensions/project-extension-lifecycle";
 import { openPublishedCatalog } from "../extensions/publication/catalog";
+import { matchesInstalledRelease } from "../extensions/verified-install-origin";
 import { scheduleProjectWorkspaceProvisioning } from "../workspaces/provision-coordinator";
 import type { ProjectsRouteDeps } from "./deps";
 
@@ -56,6 +59,45 @@ const enableDefaultPack = (deps: ProjectsRouteDeps, projectId: string, preserved
     if (enabled) await deps.preferencesDBService.remove(key);
   });
 
+type InstalledSource = Awaited<
+  ReturnType<ProjectsRouteDeps["extensionService"]["listProjectExtensionInstances"]>
+>[number]["installedSource"];
+
+const matchesWorkspaceStarter = async (source: InstalledSource) => {
+  if (
+    isPackagedRuntime() ||
+    process.env.PSTDIO_DISABLE_EMBED_MANIFEST !== "1" ||
+    source.source_kind !== "local_path" ||
+    source.source_ref ||
+    !source.source_hash
+  )
+    return false;
+  const path = sourceFor(await sourceModeDefaultEntry(source.extension_id, false));
+  return (
+    isAbsolute(path) &&
+    source.source_hash === (await hashExtensionSourceAsync(path)) &&
+    source.source_hash === (await hashExtensionSourceAsync(source.source_path))
+  );
+};
+
+const canAdoptDefault = async (
+  names: { name: string; source: string }[],
+  source: InstalledSource,
+  restored: boolean,
+  registry?: string,
+) => {
+  // Restored repo folders have a separate, restricted discovery pass.
+  if (restored && dirname(resolve(source.source_path)) !== join(resolvePstdioHome(), "extensions")) return false;
+  const candidate = { extensionId: source.extension_id, installName: source.install_name };
+  const selected = names.find(({ name }) => matchesExtensionInstallName(candidate, name));
+  if (!selected) return false;
+  const starter = starterIdentity(selected.source);
+  if (!starter) return true;
+  if (source.extension_id !== starter) return false;
+  if (!registry && (await matchesWorkspaceStarter(source))) return true;
+  return matchesInstalledRelease(source, starter, registry, true);
+};
+
 const enableDefaultProjectExtensions = async (
   deps: ProjectsRouteDeps,
   projectId: string,
@@ -63,27 +105,18 @@ const enableDefaultProjectExtensions = async (
   recoveredChoices: Set<string> | undefined,
 ) => {
   const defaults = await resolveDefaultExtensionsConfig();
-  const names = new Set(
-    defaults.defaultExtensions.map((entry) =>
-      typeof entry === "string" ? basename(entry) : (entry.installName ?? basename(entry.source)),
-    ),
-  );
+  const names = defaults.defaultExtensions
+    .map((entry) => {
+      const source = sourceFor(entry);
+      const name = typeof entry === "string" ? basename(entry) : (entry.installName ?? basename(source));
+      return { name, source };
+    })
+    .reverse();
   const extensions = await deps.extensionService.listProjectExtensionInstances(projectId);
   for (const { instance, installedSource } of extensions) {
     const pack = (installedSource.manifest_json as { extensionPack?: string[] } | null)?.extensionPack;
-    if (
-      recoveredChoices?.has(installedSource.extension_id) ||
-      (instance.enabled && !pack) ||
-      ![...names].some((name) =>
-        matchesExtensionInstallName(
-          { extensionId: installedSource.extension_id, installName: installedSource.install_name },
-          name,
-        ),
-      )
-    )
-      continue;
-    // Restored repo folders have a separate, restricted discovery pass.
-    if (recoveredChoices && dirname(resolve(installedSource.source_path)) !== join(resolvePstdioHome(), "extensions"))
+    if (recoveredChoices?.has(installedSource.extension_id) || (instance.enabled && !pack)) continue;
+    if (!(await canAdoptDefault(names, installedSource, !!recoveredChoices, deps.extensionUpgradeService?.registry)))
       continue;
     try {
       if (pack) await enableDefaultPack(deps, projectId, existingExtensionIds, instance.id);
