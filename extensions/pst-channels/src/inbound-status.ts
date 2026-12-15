@@ -1,6 +1,6 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import { type Inbound, readInbound, writeInbound } from "./inbound-store";
-import { channelsChanged } from "./store";
+import { type Inbound, readInbound } from "./inbound-store";
+import { channelsChanged, save } from "./store";
 
 export const setInboundStatus = async (
   ctx: CommandContext,
@@ -11,13 +11,26 @@ export const setInboundStatus = async (
 ) => {
   const current = await readInbound(ctx.storage, event.id);
   if (current.value?.status !== event.status) return false;
-  const { diagnostic: _previousDiagnostic, waitingForDeliveryId: _previousDelivery, ...request } = event;
-  const saved = await writeInbound(ctx.storage, current.record, {
-    ...request,
-    status,
-    ...(diagnostic ? { diagnostic } : {}),
-    ...(waitingForDeliveryId ? { waitingForDeliveryId } : {}),
-  });
+  const {
+    customReplyDigest: _draft,
+    diagnostic: _previousDiagnostic,
+    waitingForDeliveryId: _previousDelivery,
+    ...request
+  } = event;
+  const customReplyDigest = current.value.customReplyDigest;
+  const retain = status === "replying" && customReplyDigest;
+  const saved = await save(
+    ctx.storage,
+    current.record,
+    {
+      ...request,
+      ...(retain ? { customReplyDigest } : {}),
+      status,
+      ...(diagnostic ? { diagnostic } : {}),
+      ...(waitingForDeliveryId ? { waitingForDeliveryId } : {}),
+    },
+    customReplyDigest && !retain ? null : undefined,
+  );
   if (saved) await ctx.events.emit(channelsChanged, { section: "conversations" });
   return saved;
 };

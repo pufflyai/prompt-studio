@@ -370,6 +370,10 @@ test("Slack settings distinguish verified connections from replies for the selec
   await expect(
     form.onApply(ctx, { renderer, values: { ...(await form.query(ctx)).values, channelId: "C456" } }),
   ).rejects.toThrow("Choose Off");
+  const revision = (await readDestination(storage, "default")).record.revision;
+  await expect(
+    channelCommands.configureDestination.run(ctx, { alias: "default", channelId: "C456", revision }),
+  ).rejects.toThrow("Slack settings");
   expect((await readBinding(storage, "C123")).value?.enabled).toBe(true);
 });
 
@@ -412,4 +416,18 @@ test("Slack discovers a workspace and app only after saving, and hides credentia
   expect(connected.credentialFields).toBeUndefined();
   expect(connected.groups?.[0]?.description).toContain("Example · #alerts");
   expect(JSON.stringify(connected.groups)).not.toMatch(/Socket Mode|Thread replies|App ID|route generation/);
+});
+test("reconnecting the same workspace with only the bot clears inbound setup", async () => {
+  const { ctx, storage } = await setup({
+    ...baseConnection,
+    desired: false,
+    health: "stopped",
+    runId: null,
+    inboundAppId: "A123",
+  });
+  ctx.process.run = async () => ({ exitCode: 0, stdout: JSON.stringify({ teamId: "T123" }), stderr: "" });
+  const form = channelSettings.body;
+  const { values } = await form.query(ctx, { renderer, supportsCredentialFields: true });
+  await form.onApply(ctx, { renderer, values: { ...values, channelId: "C123", enabled: true } });
+  expect((await readConnection(storage)).value?.inboundAppId).toBeUndefined();
 });

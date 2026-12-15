@@ -70,6 +70,7 @@ const configureDestination = defineCommand({
     revision: params.text({ label: l10n("destinations.revision", "Expected destination revision"), required: true }),
   },
   async run(ctx, { alias, channelId, revision }) {
+    if (alias === "default") throw new Error("Change the default channel in Slack settings.");
     if (!validAlias.test(alias) || !slackChannelId.test(channelId))
       throw new Error("Enter a valid alias and channel ID.");
     const { value: connection } = await readConnection(ctx.storage);
@@ -143,6 +144,23 @@ const destinations = defineCommand({
 const sendKey = params.text({ label: l10n("send.key", "Delivery key"), required: true });
 const authorizationGrant = params.text({ label: l10n("send.grant", "Authorization grant ID"), required: true });
 
+const resolveChannel = async (storage: Parameters<typeof readDestination>[0], channel: string) => {
+  const name = channel.replace(/^#/, "");
+  const current = (await readDestination(storage, "default")).value;
+  if (current?.channelName === name) {
+    if (
+      !channel.startsWith("#") &&
+      name !== "default" &&
+      validAlias.test(name) &&
+      (await readDestination(storage, name)).value
+    )
+      throw channelError("invalid_delivery", "Use # for the Slack channel name or --destination for the alias.");
+    return "default";
+  }
+  if (channel.startsWith("#") || !validAlias.test(name))
+    throw channelError("invalid_delivery", "Choose a saved channel.");
+  return name;
+};
 const send = defineCommand({
   id: "send",
   title: l10n("send.title", "Send a Slack message"),
@@ -165,11 +183,7 @@ const send = defineCommand({
       throw channelError("invalid_delivery", "Provide a message or one project Markdown file.");
     }
     if (alias && channel) throw channelError("invalid_delivery", "Choose a channel or destination, not both.");
-    let destination = alias ?? channel?.replace(/^#/, "") ?? "default";
-    if (channel && validAlias.test(destination) && !(await readDestination(ctx.storage, destination)).value) {
-      const current = (await readDestination(ctx.storage, "default")).value;
-      if (current?.channelName === destination) destination = "default";
-    }
+    const destination = channel ? await resolveChannel(ctx.storage, channel) : (alias ?? "default");
     const grantId = authorizationGrant ?? (await grantForTask(ctx.storage, authority, destination));
     const key =
       providedKey ?? Bun.CryptoHasher.hash("sha256", JSON.stringify([destination, message, messageFile]), "hex");

@@ -2,9 +2,16 @@ import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/ex
 import { channelError, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
 import { allowsInbound, type Inbound, readBinding, readInbound } from "./inbound-store";
-import { readConnection, stageDelivery } from "./store";
+import { readConnection, save, stageDelivery, stageDeliveryPayload } from "./store";
 
 export const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.generation}`;
+export const draftReply = async (ctx: CommandContext, event: Inbound) => {
+  const { record } = await readInbound(ctx.storage, event.id);
+  if (!record.asset) throw refused();
+  const text = await new Response(await ctx.storage.assets.read(record.asset)).text();
+  if (Bun.CryptoHasher.hash("sha256", text, "hex") !== event.customReplyDigest) throw refused();
+  return text;
+};
 export const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, text: string): Promise<Delivery> =>
   stageDelivery(
     ctx.storage,
@@ -62,7 +69,7 @@ export const reply = defineCommand({
       limit: 2,
     });
     if (records.length !== 1) throw refused();
-    const { value: event } = await readInbound(ctx.storage, String(records[0]!.fields.id));
+    const { record, value: event } = await readInbound(ctx.storage, String(records[0]!.fields.id));
     if (
       !event ||
       event.status !== "submitted" ||
@@ -81,7 +88,17 @@ export const reply = defineCommand({
       !allowsInbound(binding, event)
     )
       throw refused();
-    const { id, status } = await replyDelivery(ctx, event, replyId(event), message);
-    return { id, status };
+    if (!message.trim() || message.length > 3000)
+      throw new Error("Enter a Slack message with at most 3,000 characters.");
+    const customReplyDigest = Bun.CryptoHasher.hash("sha256", message, "hex");
+    if (event.customReplyDigest && customReplyDigest !== event.customReplyDigest)
+      throw new Error("A different reply is already pending.");
+    // The durable submission already holds the original prompt. Reuse its
+    // inbox asset for the draft until completion, cancellation or revocation.
+    if (!event.customReplyDigest) {
+      const asset = await stageDeliveryPayload(ctx.storage, message);
+      if (!(await save(ctx.storage, record, { ...event, customReplyDigest }, asset))) throw refused();
+    }
+    return { id: replyId(event), status: "pending" };
   },
 });

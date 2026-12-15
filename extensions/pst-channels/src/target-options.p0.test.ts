@@ -109,3 +109,12 @@ test("the owner sees Supervisor only for an enabled profile and must explicitly 
     chooseTarget.run(ctx, { target: target.id, allow: "https://slack.com.example.org/team/U123" }),
   ).rejects.toThrow("member IDs");
 });
+test("editing only allowed members preserves thread follow-ups", async () => {
+  const { ctx, storage } = await setup();
+  const target = async () => (await targetOptions.run(ctx, {})).find((c) => c.label.includes("New session"))!.id;
+  await chooseTarget.run(ctx, { target: await target(), allow: "U123", respond: "threads" });
+  await chooseTarget.run(ctx, { target: await target(), allow: "U456" });
+  const { value } = await readBinding(storage, "C123");
+  expect(value?.senderIds).toEqual(["U456"]);
+  expect(value?.mentionsOnly).toBeFalsy();
+});

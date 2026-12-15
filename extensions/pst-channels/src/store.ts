@@ -106,14 +106,14 @@ export const save = async (
   storage: ExtensionStorageApi,
   record: StorageRecord,
   next: NonNullable<StorageRecord["value"]>,
-  asset?: AssetReference,
+  asset?: AssetReference | null,
 ) => {
   const operationId = storage.ids.create();
   const edit = {
     recordId: record.recordId,
     expectedRevision: record.revision,
     replace: next,
-    ...(asset ? { asset } : {}),
+    ...(asset !== undefined ? { asset } : {}),
   };
   const outcome = record.exists
     ? await storage.records.commitIfCurrent({ operationId, edits: [edit] })

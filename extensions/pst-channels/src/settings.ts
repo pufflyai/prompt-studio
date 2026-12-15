@@ -98,6 +98,16 @@ const checkCredentialEdit = async (
   } else await newSlackConnection(ctx, teamId);
 };
 
+const withDetails = (connection: Connection, details?: SlackDetails): Connection => {
+  if (!details) return connection;
+  const { inboundAppId: _app, teamName: _name, ...base } = connection;
+  return {
+    ...base,
+    ...(details.appId ? { inboundAppId: details.appId } : {}),
+    ...(details.teamName ? { teamName: details.teamName } : {}),
+  };
+};
+
 const saveIds = async (
   ctx: ExtensionContextBase,
   saved: Awaited<ReturnType<typeof readSettings>>,
@@ -107,11 +117,8 @@ const saveIds = async (
 ) => {
   const { record, value, destination } = saved;
   // Save both IDs together. Only a new audience invalidates grants for the default destination.
-  const connection = value ? changeSlackWorkspace(value, teamId) : await newSlackConnection(ctx, teamId);
-  if (details) {
-    if (details.teamName) connection.teamName = details.teamName;
-    if (details.appId) connection.inboundAppId = details.appId;
-  }
+  const base = value ? changeSlackWorkspace(value, teamId) : await newSlackConnection(ctx, teamId);
+  const connection = withDetails(base, details);
   const sameAudience = saved.teamId === teamId && saved.channelId === channelId;
   // A group that creates a destination cannot use commitIfCurrent. Write the
   // root JSON pointer so a concurrent Start also conflicts with a workspace edit.
@@ -188,12 +195,11 @@ const validateEdit = async (
   if (!channelId && discover) throw new Error("Paste a Slack channel link.");
   if ((!discover || teamId) && !slackTeamId.test(teamId))
     throw new Error("Enter a Slack workspace ID beginning with T.");
-  if (
-    saved.channelId &&
-    saved.channelId !== channelId &&
-    (await readBinding(ctx.storage, saved.channelId)).value?.enabled
-  )
-    throw new Error("Choose Off as the current target before changing channels.");
+  if (saved.channelId && saved.channelId !== channelId) {
+    const { value } = await readBinding(ctx.storage, saved.channelId);
+    if (value?.enabled || value?.pendingRetirement?.enableAfterRetirement)
+      throw new Error("Choose Off as the current target before changing channels.");
+  }
   if (teamId && (teamId !== saved.teamId || channelId !== saved.channelId))
     await checkIds(ctx, saved, teamId, channelId);
 

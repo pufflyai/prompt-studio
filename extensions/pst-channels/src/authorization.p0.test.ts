@@ -235,3 +235,36 @@ test("the short send form finds only the caller's grant and retries the same mes
   expect(await send()).toEqual(await send());
   expect((await listDeliveries(storage)).records).toHaveLength(1);
 });
+
+test("explicit Slack names resolve separately from aliases, including names with underscores", async () => {
+  const { storage } = await setup(Date.now());
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      projectId: encoded.projectId,
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      invocation: { ...makeCommandContext({ storage, params: {} }).invocation, authority: encoded },
+    },
+  });
+  const name = async (channelName: string) =>
+    writeDestination(storage, (await readDestination(storage, "default")).record, {
+      schema: 1,
+      alias: "default",
+      channelId: "C456",
+      channelName,
+      teamId: "T123",
+    });
+  const send = (channel: string) => channelCommands.send.run(ctx, { channel, message: "test" });
+  await name("daily");
+  await expect(send("daily")).rejects.toThrow("alias");
+  await expect(send("#daily")).rejects.toThrow();
+  await name("team_updates");
+  await issueOutboundGrant(
+    storage,
+    owner,
+    { subject, destination: "default", expiresAt: Date.now() + 60_000, maxDeliveries: 1 },
+    Date.now(),
+  );
+  expect((await send("#team_updates")).destination).toBe("default");
+});

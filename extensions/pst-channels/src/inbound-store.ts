@@ -39,6 +39,7 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   status: InboundStatus;
   createdAt: number;
   diagnostic?: string;
+  customReplyDigest?: string;
   waitingForDeliveryId?: string;
   sessionId?: string;
   requestId?: string;

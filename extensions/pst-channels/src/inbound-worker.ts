@@ -18,7 +18,7 @@ import { maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
 import { requireSession } from "./session-target";
 import { type Connection, deliveryJournal, readDeliveryText, save } from "./store";
-import { replyDelivery, replyId } from "./task-reply";
+import { draftReply, replyDelivery, replyId } from "./task-reply";
 import { readFinal, threadPrompt } from "./thread-reply";
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
@@ -196,7 +196,7 @@ const sendReply = async (
   const journal = deliveryJournal(ctx.storage);
   let reply = await journal.read(replyId(event));
   if (!reply) {
-    const text = await readFinal(ctx, event, receipt);
+    const text = event.customReplyDigest ? await draftReply(ctx, event) : await readFinal(ctx, event, receipt);
     if (!text) return;
     reply = await replyDelivery(ctx, event, replyId(event), text);
   }

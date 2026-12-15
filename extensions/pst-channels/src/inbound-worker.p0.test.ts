@@ -539,7 +539,7 @@ test.each([
   expect((await readInbound(storage, inboundId(root))).value?.diagnostic).toBe("missing_reply");
 });
 
-test("selected session receives new threads and only its exact request can replace the automatic reply", async () => {
+test.each(["completed", "disabled"])("selected session accepts only its exact request’s reply (%s)", async (result) => {
   const { storage, ctx, drain, submitted, finish, posts } = await setup();
   const { harness: _, ...rest } = binding;
   await writeBinding(storage, { ...rest, sessionId: "chosen" });
@@ -572,8 +572,19 @@ test("selected session receives new threads and only its exact request can repla
     });
   await expect(channelCommands.reply.run(caller("other"), { message: "wrong" })).rejects.toThrow();
   const answer = () => channelCommands.reply.run(caller("request-1"), { message: "Just this reply" });
-  expect(await answer()).toMatchObject({ status: "queued" });
+  expect(await answer()).toMatchObject({ status: "pending" });
   await answer();
+  expect((await listDeliveries(storage)).records).toHaveLength(0);
+  if (result === "disabled") {
+    await writeBinding(storage, { ...binding, enabled: false });
+    await drain();
+    const item = await readInbound(storage, inboundId(root));
+    expect(item.value?.status).toBe("skipped");
+    expect(item.record.asset).toBeFalsy();
+    expect((await listDeliveries(storage)).records).toHaveLength(0);
+    expect(posts).toHaveLength(0);
+    return;
+  }
   finish(0);
   await drain();
   await drain();

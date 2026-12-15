@@ -10,6 +10,8 @@ const supervisors = commandRef<Record<string, never>, { items: { id: string; ena
   id: "list",
 });
 const providers = [
+  ["pstdio.harness-copilot", "copilot", "GitHub Copilot"],
+  ["pstdio.harness-pi", "pi", "Pi"],
   ["pstdio.harness-codex", "codex", "Codex"],
   ["pstdio.harness-claude-code", "claude-code", "Claude Code"],
   ["pstdio.harness-open-code", "opencode", "OpenCode"],
@@ -143,7 +145,8 @@ export const chooseTarget = defineCommand({
       ...common,
       ...selection,
       senderIds,
-      mentionsOnly: respond ? respond === "mentions" : (current?.mentionsOnly ?? true),
+      mentionsOnly: respond ? respond === "mentions" : !current || Boolean(current.mentionsOnly),
+      replyMode: current?.replyMode,
     });
   },
 });
