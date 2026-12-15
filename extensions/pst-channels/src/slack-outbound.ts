@@ -44,22 +44,17 @@ const fileDownloadTimeoutMs = 90_000;
 // Slack-hosted uploads and text snippets. Canvases, lists, posts, external and deleted files are excluded.
 const downloadableModes = new Set(["hosted", "snippet"]);
 
+// Reads at most the reported size. Leaving the loop early cancels the response body.
 const readBounded = async (response: Response, size: number, signal: AbortSignal) => {
-  const reader = response.body?.getReader();
-  if (!reader) return;
+  if (!response.body) return;
   const chunks: Uint8Array[] = [];
   let received = 0;
-  try {
-    while (!signal.aborted) {
-      const { done, value } = await reader.read();
-      if (done) return received === size ? Buffer.concat(chunks, received) : undefined;
-      received += value.length;
-      if (received > size) return;
-      chunks.push(value);
-    }
-  } finally {
-    await reader.cancel().catch(() => undefined);
+  for await (const chunk of response.body) {
+    received += chunk.length;
+    if (received > size || signal.aborted) return;
+    chunks.push(chunk);
   }
+  return received === size ? Buffer.concat(chunks, received) : undefined;
 };
 
 type SlackFileInfo = NonNullable<Awaited<ReturnType<WebClient["files"]["info"]>>["file"]>;
