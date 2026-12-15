@@ -245,6 +245,19 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
     };
   };
 
+  // Uninstall removes this installation from every project that uses the same folder.
+  // Purging the last provider would discard unsent saves, then download the relay copy again.
+  const checkDataRemoval = async (sourceId: string, extensionId: string) => {
+    for (const projectId of await deps.extensionService.installedSourceProjectIds(sourceId)) {
+      if ((await deps.accountService.projectSyncStatus(projectId)).state === "local") continue;
+      const copies = await copiesOf(projectId, extensionId);
+      if (copies.some(({ installedSource }) => installedSource.id !== sourceId)) continue;
+      throw new ExtensionProviderInUseError(
+        "Cloud sync keeps this extension’s data on this device. Uninstall without deleting data, or make the synced project local first.",
+      );
+    }
+  };
+
   const uninstall = async (input: { projectId: string; instanceId: string; deleteUserData: boolean }) => {
     const existing = await deps.extensionService.getProjectExtensionInstance(input.projectId, input.instanceId);
     if (!existing) return null;
@@ -260,6 +273,7 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
       );
     }
     const extensionId = existing.installedSource.extension_id;
+    if (input.deleteUserData) await checkDataRemoval(existing.installedSource.id, extensionId);
     // Removing a leftover copy that this device does not run keeps the extension on every device.
     const runsSelectedCopy =
       selectPublicationSource(await copiesOf(input.projectId, extensionId))?.instance.id === input.instanceId;

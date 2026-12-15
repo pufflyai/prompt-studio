@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRecordAssets } from "../../features/extensions/command-environment/record-assets";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
+import { createTestExtensionSource } from "../../features/extensions/test-utils/create-test-extension-source";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { nativeAccountFile } from "../account/native-account";
 import { createNativeStore } from "../account/native-store";
@@ -24,7 +25,7 @@ for (const legacy of [false, true])
     const authorProject = await author.deps.projectService.create({ name: "Existing Cloud project" });
     const peer = documentPeer([authorProject.id]);
     const stop = new AbortController();
-    const owner = { workbenchId: authorProject.id, extensionId: legacy ? "pstdio.notes" : "example.notes" };
+    const owner = { workbenchId: authorProject.id, extensionId: legacy ? "pstdio.notes" : "test.notes" };
     const config = {
       accountId: "owner",
       environmentId: (await author.deps.environmentService.get()).environmentId,
@@ -102,22 +103,51 @@ for (const legacy of [false, true])
         ),
       ).toBe(true);
       expect((await reader.deps.projectService.list()).map(({ id }) => id)).toEqual([authorProject.id]);
+      // The author can see the rename before this device receives its acknowledgement.
+      // Settle that write before counting just the directory and record stream.
+      const pendingCount = (count: number) => until(async () => (await syncStatus())?.pendingItems === count, 8000);
+      expect(await pendingCount(0)).toBe(true);
       // Migration markers belong to the directory even if the record stream has no queued edits.
       const directory = reader.deps.extensionStorageService.documents.open("records");
       await directory.transaction(owner, async ({ document }) => {
         document.getMap("data-migrations").set(JSON.stringify(["notes", 1]), true);
       });
-      expect(await until(async () => ((await syncStatus())?.pendingItems ?? 0) === 1)).toBe(true);
+      expect(await pendingCount(1)).toBe(true);
       // A disabled tool can still have local saves from before the device reconnected.
       await recovered.records.commit({
         operationId: "offline-save",
         edits: [{ recordId: "private-note", replace: "Unsent" }],
       });
-      expect(await until(async () => ((await syncStatus())?.pendingItems ?? 0) === 2)).toBe(true);
+      expect(await pendingCount(2)).toBe(true);
       const waiting = await syncStatus();
       expect(waiting?.state).toBe("waiting-to-sync");
       expect(waiting?.sources?.find(({ id }) => id === owner.extensionId)?.pending).toBe(true);
       expect((await records.read("private-note")).exists).toBe(false);
+      if (!legacy) {
+        const sourcePath = createTestExtensionSource({
+          root: storageRoot,
+          installName: "notes",
+          name: "notes",
+          displayName: "Notes",
+        });
+        const row = await reader.deps.extensionService.syncInstalledSourceForProject({
+          projectId: owner.workbenchId,
+          extensionId: owner.extensionId,
+          sourcePath,
+          installName: "notes",
+          displayName: "Notes",
+          name: "notes",
+          manifest: await Bun.file(join(sourcePath, "package.json")).json(),
+          version: "0.0.0",
+        });
+        const endpoint = `/v1/projects/${owner.workbenchId}/extensions/${row!.instance.id}`;
+        const purge = await reader.app.request(`${endpoint}?deleteUserData=true`, { method: "DELETE" });
+        expect(purge.status).toBe(409);
+        expect((await purge.json()).error).toContain("Cloud");
+        expect((await recovered.records.read("private-note")).value).toBe("Unsent");
+        expect((await reader.app.request(endpoint, { method: "DELETE" })).status).toBe(204);
+        expect((await recovered.records.read("note")).value).toEqual({ text });
+      }
     } finally {
       stop.abort();
       await Promise.all([projectInfo.done, documents.done]);
