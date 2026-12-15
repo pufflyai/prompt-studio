@@ -147,8 +147,11 @@ export interface ExtensionActivityApi extends ResourceActivityApi {
 
 export interface ExtensionNotifyApi {
   toast(notice: CommandNotice): Promise<void>;
+  /** @deprecated The inbox retires in API 0.7. Publish durable feedback using ctx.activity.publish. */
   action(input: Omit<CreateNotificationInput, "projectId">): Promise<Notification>;
+  /** @deprecated The inbox retires in API 0.7. Publish durable feedback using ctx.activity.publish. */
   setStatus(id: string, status: "done" | "dismissed"): Promise<Notification | null>;
+  /** @deprecated The inbox retires in API 0.7. Publish durable feedback using ctx.activity.publish. */
   setStatusByKey(key: string, status: "done" | "dismissed"): Promise<Notification[]>;
   /** @deprecated Use setStatus or setStatusByKey. */
   resolve(input: {

@@ -93,12 +93,9 @@ Implement ticket, Refine ticket, and Break into sub-tickets let you choose the a
 
 Archiving or deleting a ticket deletes linked workspaces once no active ticket uses them and the project setting **Delete linked workspaces** (`tickets.deleteLinkedWorkspaces`) is on. The setting is on by default. Deletion removes the worktree, its branch, and any uncommitted changes. The default project workspace and providers without deletion support stay available. Unarchiving restores the ticket, but does not restore deleted workspaces.
 
-## Notifications
+## Ticket activity
 
-Planner sends a notification when a ticket needs you:
-
-- **Needs input**, when an agent session linked to the ticket waits for your answer. Choose **Reply to agent** to open the session.
-- **Review proposal**, when an agent marks a proposal ticket as refined. Choose **Review proposal** to open the ticket. Choose **Approve** when the proposal is ready, which clears the notification.
+Open Activity on a ticket to read blocked reasons, proposal review requests and approvals. Use the ticket’s actions to approve a proposal.
 
 ## Settings
 
@@ -115,6 +112,6 @@ The Ticket tags header keeps **Save** and **Reset** visible while you scroll thr
 
 Archiving or deleting a ticket deletes linked workspaces once no active ticket uses them and the project setting **Delete linked workspaces** (`tickets.deleteLinkedWorkspaces`) is on. The setting is on by default. Deletion removes the worktree, its branch, and any uncommitted changes. The default project workspace and providers without deletion support stay available. Unarchiving restores the ticket, but does not restore deleted workspaces.
 
-**Archive all** updates the board as soon as the tickets are archived. Linked workspace cleanup continues in the background. The host processes up to two workspace deletions at a time across archive batches, API requests, and extension commands. If a deletion fails, cleanup continues with the remaining workspaces and sends a failure notification. The tickets stay archived.
+**Archive all** updates the board as soon as the tickets are archived. Linked workspace cleanup continues in the background. Failures are recorded in ticket Activity.
 
 *Updated at: 2026-12-09*

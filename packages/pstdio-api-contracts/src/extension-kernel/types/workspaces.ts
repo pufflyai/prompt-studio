@@ -128,8 +128,10 @@ export interface ExtensionWorkspacesApi {
   getDevice(): Promise<{ deviceId: string; deviceName: string }>;
   /** Counts distinct workspaces running sessions, across all projects on this device. */
   /** Read this device by default, or an online account device over its authenticated project channel. */
+  /** @deprecated Capacity limits retire in API 0.7. Use ctx.workspaces.getDevice() for local identity. */
   getCapacity(input?: { deviceId?: string }): Promise<WorkspaceCapacity>;
   /** Sets this device's limit and starts waiting sessions when capacity opens. */
+  /** @deprecated Workspace limits retire in API 0.7. */
   updateCapacity(input: { limit: number | null }): Promise<WorkspaceCapacity>;
   listProviders(): Promise<ExtensionWorkspaceProvider[]>;
   getDefault(): Promise<ExtensionWorkspace | null>;
