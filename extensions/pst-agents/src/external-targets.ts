@@ -30,7 +30,7 @@ import {
   supportsSupervisorHarness,
 } from "./profiles";
 import { hash } from "./runs";
-import { agentKey, saveRecords } from "./storage";
+import { agentKey, StaleRevision, saveRecords } from "./storage";
 
 const installationParams = {
   agentId: params.text({ required: true, label: l10n("external.agent", "Supervisor ID") }),
@@ -148,6 +148,23 @@ const reply = (receipt: SessionSubmissionReceipt, runId: string, audiencePartiti
   target: { ...receipt, audiencePartition },
 });
 
+// A late attempt conflicts with the receipt a newer attempt for this event saved. When this attempt's
+// agent or folder guard has moved on, recover that receipt; otherwise the conflict is genuine.
+const recoverSuperseded = async (
+  ctx: CommandContext,
+  input: TargetRequest,
+  key: string,
+  guards: Array<{ recordId: string; revision: string } | undefined>,
+  conflict: Error,
+) => {
+  const reads = guards.map(
+    async (guard) => guard && (await ctx.storage.records.read(guard.recordId)).revision !== guard.revision,
+  );
+  if (!(await Promise.all(reads)).some(Boolean)) throw conflict;
+  await currentTarget(ctx, input, input.revision);
+  return ctx.sessions.submissions.get({ key });
+};
+
 const submit = async (
   ctx: CommandContext,
   input: TargetRequest,
@@ -173,6 +190,8 @@ const submit = async (
           target,
         })
         .catch(async (error: unknown) => {
+          if (error instanceof Error && error.message === "idempotency_conflict")
+            return recoverSuperseded(ctx, input, scope.key, [precondition, workspace?.guard], error);
           if (!(error instanceof Error) || error.name !== "SessionCreateRefused") throw error;
           const { record: current } = await requireEnabledAgent(ctx, input.agentId);
           if (current.revision !== precondition.revision) {
@@ -276,7 +295,12 @@ const resolveExternal = async (
         expectedRevision: captured.revision,
         replace: { audiencePartition, deviceId: receipt.deviceId, sessionId: receipt.sessionId },
       },
-    ]);
+    ]).catch(async (error: unknown) => {
+      if (!(error instanceof StaleRevision)) throw error;
+      // Another attempt for this thread saved first; it must name the same session.
+      const saved = await ctx.storage.records.read(address);
+      if (saved.deleted || threadSchema.parse(saved.value).sessionId !== receipt.sessionId) throw unavailable();
+    });
   }
   return reply(receipt, key, audiencePartition);
 };

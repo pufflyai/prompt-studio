@@ -241,6 +241,89 @@ test("a folder still being prepared is replaced after an edit", async () => {
   expect(removed).toEqual(["preparing"]);
 });
 
+// Like the host, reuse a saved key only for the same request and refuse a different one.
+const checkFingerprints = (f: Awaited<ReturnType<typeof fixture>>) => {
+  const submit = f.ctx.sessions.submissions.submit;
+  const fingerprint = ({ prompt, target, attachments }: Parameters<typeof submit>[0]) =>
+    JSON.stringify([prompt, target, attachments]);
+  const paused = { entered: Promise.withResolvers<void>(), gate: Promise.withResolvers<void>(), armed: true };
+  f.ctx.sessions.submissions.submit = async (request) => {
+    if (paused.armed) {
+      paused.armed = false;
+      paused.entered.resolve();
+      await paused.gate.promise;
+    }
+    const saved = f.inputs.find(({ key }) => key === request.key);
+    if (saved && fingerprint(saved) !== fingerprint(request)) throw new Error("idempotency_conflict");
+    return submit(request);
+  };
+  return paused;
+};
+
+test("a late superseded start recovers the receipt admitted with current Instructions", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "Late attempt" };
+  const paused = checkFingerprints(f);
+  const older = startExternal.run(f.context(gateway), input);
+  await paused.entered.promise;
+  await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Edited instructions");
+  f.loseResponse();
+  await expect(startExternal.run(f.context(gateway), input)).rejects.toThrow("lost response");
+  paused.gate.resolve();
+
+  expect(await older).toMatchObject({ status: "submitted", target: { sessionId: "s1" } });
+  expect(f.inputs).toHaveLength(1);
+  expect(f.inputs[0]?.target).toMatchObject({ kind: "new", workspaceId: f.workspaces[1] });
+  expect((await readExternal.run(f.context(gateway), input)).target?.sessionId).toBe("s1");
+});
+
+test("a conflicting start for the same event without a newer Supervisor stays a conflict", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "First wording" };
+  const paused = checkFingerprints(f);
+  const older = startExternal.run(f.context(gateway), input);
+  await paused.entered.promise;
+  await startExternal.run(f.context(gateway), { ...input, prompt: "Different wording" });
+  paused.gate.resolve();
+  await expect(older).rejects.toThrow("idempotency_conflict");
+  expect(f.inputs).toHaveLength(1);
+});
+
+test("a folder recovered after a lost create response is replaced after an edit", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "Lost create" };
+  const removed: string[] = [];
+  f.ctx.workspaces.delete = async (id) => {
+    removed.push(id);
+    return { deleted: true } as never;
+  };
+  const lost = {
+    id: "lost-create",
+    providerId: "pstdio.agents.workspace-type.agent-workspace",
+    providerState: "provisioning",
+    initializing: false,
+    rootPath: null,
+  };
+  let discoverable = false;
+  f.ctx.workspaces.query = async () => ({ items: discoverable ? [lost] : [], nextCursor: null }) as never;
+  const create = f.ctx.workspaces.create;
+  f.ctx.workspaces.create = async () => {
+    discoverable = true;
+    throw new Error("lost create response");
+  };
+  await expect(startExternal.run(f.context(gateway), input)).rejects.toThrow("still being prepared");
+  await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Edited instructions");
+  discoverable = false;
+  f.ctx.workspaces.create = create;
+
+  expect(await startExternal.run(f.context(gateway), input)).toMatchObject({ status: "submitted" });
+  expect(f.inputs[0]?.target).toMatchObject({ kind: "new", workspaceId: f.workspaces[0] });
+  expect(removed).toEqual(["lost-create"]);
+});
+
 test("an approval saved with pinned Supervisor revisions keeps working after an upgrade", async () => {
   const f = await fixture();
   const { revision } = await f.approve();

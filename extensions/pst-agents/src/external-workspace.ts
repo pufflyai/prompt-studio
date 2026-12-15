@@ -77,9 +77,10 @@ async function provision(ctx: CommandContext, key: string, snapshot: Snapshot) {
     });
     return { workspace, created: true };
   } catch (error) {
-    const failed = await lookup().catch(() => undefined);
-    if (!failed || pending(failed) || ready(failed)) throw error;
-    return { workspace: failed, created: false };
+    // After a lost create response, bind the folder it made like any other so an edit can retire it.
+    const recovered = await lookup().catch(() => undefined);
+    if (!recovered) throw error;
+    return { workspace: recovered, created: true };
   }
 }
 
