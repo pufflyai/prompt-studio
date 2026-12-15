@@ -121,7 +121,8 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
     ? entries.findIndex((entry) => entry.index === active && entry.id === selectedEntryId)
     : -1;
   const activeEntry = selectedEntry >= 0 ? selectedEntry : entries.findIndex((entry) => entry.index === active);
-  useEffect(() => {
+  // Position a newly opened rail before Tab can transfer focus into it.
+  useLayoutEffect(() => {
     const scroller = viewport.current;
     if (height > 0 && scroller && activeEntry >= 0 && !scroller.contains(scroller.ownerDocument.activeElement))
       virtualizer.scrollToIndex(activeEntry, { align: "auto" });
@@ -194,11 +195,14 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
             event.metaKey
           )
             return;
-          // Tab should enter the visible rows even when earlier turns are mounted for overscan.
+          // Enter the current turn on first open, before ResizeObserver has
+          // reported the new height. After scrolling, enter a visible turn.
+          const opening = height !== scroller.clientHeight;
           const first = Math.min(entries.length - 1, Math.ceil(scroller.scrollTop / pitch));
           const last = Math.floor((scroller.scrollTop + scroller.clientHeight) / pitch) - 1;
           event.preventDefault();
-          scrollAndFocusEntry(activeEntry >= first && activeEntry <= last ? activeEntry : first);
+          const enterActive = activeEntry >= 0 && (opening || (activeEntry >= first && activeEntry <= last));
+          scrollAndFocusEntry(enterActive ? activeEntry : first);
         }}
       >
         <ListIcon />

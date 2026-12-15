@@ -100,6 +100,16 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   await page.keyboard.press("Escape");
   await expect(rail).toBeHidden();
   await expect(outlineButton).toBeFocused();
+  // Tab can arrive in the same frame as activation, before the rail has been measured.
+  await outlineButton.evaluate(async (button) => {
+    (button as HTMLButtonElement).click();
+    await Promise.resolve();
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+  });
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport();
+  await last.press("Escape");
+  await expect(outlineButton).toBeFocused();
   await outlineButton.press("Enter");
   await expect(outlineButton).toHaveAttribute("aria-expanded", "true");
   await expect(rail).toBeVisible();
