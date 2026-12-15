@@ -287,19 +287,7 @@ test("settings save and reset credential-only edits outside extension values", a
       writes.push(values);
     },
   });
-  await act(async () => {
-    tree = create(
-      <ChakraProvider value={psTheme}>
-        <SettingsPageContext value={{ workbench: core, title: "Settings", credentialFields: CredentialFields }}>
-          <WorkbenchControlsView
-            workbench={core}
-            contribution={registry.getControlsRenderer("settings")!}
-            placement={{ instanceId: "one", panelId: "settings", closable: false }}
-          />
-        </SettingsPageContext>
-      </ChakraProvider>,
-    );
-  });
+  await mountSettings(core, CredentialFields);
   const fields = () => tree!.root.findByType(CredentialFields);
   const actions = () => settingsLeaveGuard(core).getActions()!;
   const enter = () =>
@@ -352,4 +340,37 @@ test("settings save and reset credential-only edits outside extension values", a
   labels = {};
   await act(async () => registry.refreshControlsRenderer("settings"));
   expect(tree!.root.findAllByType(CredentialFields)).toHaveLength(0);
+});
+
+const mountSettings = async (core: WorkbenchCore, fields: (props: SettingsCredentialFieldsProps) => null) => {
+  await act(async () => {
+    tree = create(
+      <ChakraProvider value={psTheme}>
+        <SettingsPageContext value={{ workbench: core, title: "Settings", credentialFields: fields }}>
+          <WorkbenchControlsView
+            workbench={core}
+            contribution={getWorkbenchRenderers(core).getControlsRenderer("settings")!}
+            placement={{ instanceId: "one", panelId: "settings", closable: false }}
+          />
+        </SettingsPageContext>
+      </ChakraProvider>,
+    );
+  });
+};
+
+test("a settings command remains available when the panel has no editable fields", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  getWorkbenchRenderers(core).registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    queryScope: { projectId: "project", extensionId: "example" },
+    toolbarActions: [{ id: "connect", label: "Connect", run: () => undefined }],
+    executeQuery: () => ({ groups: [{ id: "connection", title: "Connection", params: [] }], values: {} }),
+  });
+  await mountSettings(core, () => null);
+  const connect = tree!.root.findAllByType("button").find((button) => button.children.includes("Connect"));
+  expect(connect).toBeDefined();
+  expect(connect?.props.disabled).toBeFalsy();
 });
