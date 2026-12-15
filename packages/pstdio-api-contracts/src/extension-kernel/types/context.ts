@@ -149,18 +149,18 @@ export interface ExtensionNotifyApi {
   toast(notice: CommandNotice): Promise<void>;
   /** @deprecated The inbox retires in API 0.7. Publish durable feedback using ctx.activity.publish. */
   action(input: Omit<CreateNotificationInput, "projectId">): Promise<Notification>;
-  /** @deprecated The inbox retires in API 0.7. Publish durable feedback using ctx.activity.publish. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   setStatus(id: string, status: "done" | "dismissed"): Promise<Notification | null>;
-  /** @deprecated The inbox retires in API 0.7. Publish durable feedback using ctx.activity.publish. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   setStatusByKey(key: string, status: "done" | "dismissed"): Promise<Notification[]>;
-  /** @deprecated Publish a follow-up through ctx.activity.publish. The inbox retires in API 0.7. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   resolve(input: {
     id?: string;
     dedupeKey?: string;
-    /** @deprecated Publish a follow-up through ctx.activity.publish. The inbox retires in API 0.7. */
+    /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
     status?: Extract<NotificationStatus, "done" | "dismissed" | "expired">;
   }): Promise<Notification[]>;
-  /** @deprecated Publish a follow-up through ctx.activity.publish. The inbox retires in API 0.7. */
+  /** @deprecated Inbox status changes retire in API 0.7 without a replacement. */
   dismiss(input: { id?: string; dedupeKey?: string }): Promise<Notification[]>;
 }
 
