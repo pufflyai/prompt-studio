@@ -12,11 +12,11 @@ Prompt Studio publishes these tools as extensions. They use the public extension
 | [Notes](../../../extensions/pstdio-notes/README.md) | Markdown notes saved in the project folder | `pstdio.notes` |
 | [Artifacts](../../../extensions/pstdio-artifacts/README.md) | Interactive HTML pages with saved revisions | `pstdio.artifacts` |
 
-New projects start with Home, Onboarding, Sessions, and Prompt Studio Skills. Onboarding offers agent harnesses and optional tools. Choosing Coding also installs Workspaces. Cloud and performance monitoring can be installed later through Extensions.
+New projects start with Home, Sessions, Onboarding, and Prompt Studio Skills. Onboarding offers agent harnesses and optional tools. Choosing Coding also installs Workspaces. Cloud and performance monitoring can be installed later through Extensions.
 
 ## Install from the dashboard
 
-1. Open **Extensions** from the sidebar footer or press Alt+Shift+O (Option+Shift+O on macOS).
+1. Open **Extensions** in the nav panel footer or press Alt+Shift+O (Option+Shift+O on macOS).
 2. Choose **Install extension → Browse PSX** and find the tool.
 3. Choose **Install**.
 
@@ -28,7 +28,7 @@ Use the search field to find a tool by name. **Available** lists extensions you 
 
 ## Install from the terminal
 
-Run `pst extensions add` inside a [linked project](0002-open-a-project.md) with the full PSX ID.
+Run `pst extensions add` with the full PSX ID inside a [linked project](0002-open-a-project.md) or one of its subfolders. Look for `.pstdio/config.json` at the project root. If you have no project yet, run `pst projects create` in the folder first. Your project folder does not need to be a Git repository.
 
 ```sh
 cd ~/my-tools
@@ -42,7 +42,7 @@ pst extensions add ~/extensions/my-extension
 pst extensions add https://github.com/acme/tools --path extensions/bookmarks
 ```
 
-Choose the folder containing the extension’s `package.json`. A path such as `.` installs the current folder. For GitHub, check the selected extension and exact revision before approving it. Only install code you trust. See [folder and GitHub options](../../references/cli/0011-extensions.md#install-from-a-folder-or-github).
+Choose the folder containing the extension’s `package.json`. Use `.` for the current folder, a relative path starting with `./`, `../` or `~/`, or an absolute path. The folder can be outside the project. For GitHub, check the selected extension and exact revision before approving it. The host installs the extension in the scope its manifest declares. Review any existing copy before replacing it. Only install code you trust. See [folder and GitHub options](../../references/cli/0011-extensions.md#install-from-a-folder-or-github).
 
 ## Turn extensions on and off
 

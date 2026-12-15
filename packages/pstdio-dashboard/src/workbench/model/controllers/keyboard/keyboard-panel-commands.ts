@@ -66,7 +66,7 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
       })),
     );
   });
-  register("reposition", "repositionPanel", "R", () => {
+  register("reposition", "repositionPanel", "P", () => {
     core.keyboard.select(
       workbenchText("repositionPanel"),
       visibleKeyboardRegions(core)
