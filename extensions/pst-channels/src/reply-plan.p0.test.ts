@@ -1089,6 +1089,45 @@ test.each([
   expect((await inbound())?.status).toBe("completed");
 });
 
+test("an opening that never reached Slack is not posted as the answer when the agent worked past it", async () => {
+  const { state, posts, transport, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = spoken({ type: "text", text: opening }, { type: "reasoning", text: "" });
+  const post = transport.post;
+  transport.post = async () => ({ kind: "rateLimited", retryAfterMs: 60_000 });
+  await drain(2);
+  transport.post = post;
+  finish("completed", spoken({ type: "text", text: opening }, { type: "reasoning", text: "Checking" }));
+  await drain(4);
+  expect(posts).toEqual([]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "missing_reply" });
+});
+
+test("a stopped note never gets an answer below it when the transcript later shows one", async () => {
+  const { storage, state, posts, transport, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const post = transport.post;
+  transport.post = async ({ text }) => {
+    posts.push(text);
+    return { kind: "uncertain" };
+  };
+  finish("completed", planned);
+  await drain(4);
+  transport.post = post;
+  expect(posts).toEqual([opening, planStoppedNote]);
+  const noteId = planStepIds((await inbound())!, requestId).stoppedNote;
+  expect(await inbound()).toMatchObject({ status: "uncertain", waitingForDeliveryId: noteId });
+  const journal = deliveryJournal(storage);
+  const note = (await journal.read(noteId))!;
+  await resolveDelivery(journal, note.id, note.revision, { kind: "confirm", messageId: "1710000010.000003" });
+  state.messages = answered;
+  await drain(4);
+  expect(posts).toEqual([opening, planStoppedNote]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "missing_reply" });
+});
+
 test("a completed request without an answer notes below its plan that it stopped", async () => {
   const { state, posts, drain, finish, inbound } = await setup();
   await drain(2);

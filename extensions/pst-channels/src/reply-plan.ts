@@ -180,18 +180,33 @@ export const closeEarlyPlan = async (
 export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport, authorize }: FinalReply) => {
   const planId = planStepIds(event, receipt.requestId).plan;
   const record = await ctx.storage.records.read(answerDecision(ctx, planId));
-  const decided = schemaValue<{ schema: 1; answer: string }>(record);
-  if (decided) return decided;
+  // An empty answer means the request was found to end without one. Retries keep that outcome.
+  const decided = schemaValue<{ schema: 1; answer: string; diagnostic?: string }>(record);
+  const stop = async (diagnostic: string) => {
+    if (await noteStoppedRequest(ctx, event, receipt.requestId, running, transport, authorize))
+      await setInboundStatus(ctx, event, "failed", diagnostic);
+  };
+  if (decided?.answer) return decided;
+  if (decided) {
+    await stop(decided.diagnostic ?? "missing_reply");
+    return true;
+  }
   // An answer journaled without a decision began before any plan could show.
   if (await firstReplyDelivery(ctx, event, receipt.requestId)) return;
   const shown = await settleEarlyPlan(ctx, event, receipt.requestId, running);
   if (shown === "pending") return true;
   // A reply drafted with the reply command is the answer, whatever the transcript says.
-  if (!shown || event.customReplyDigest) return;
-  const plan = await deliveryJournal(ctx.storage).read(planId);
-  const planText = plan ? await readDeliveryText(ctx.storage, plan) : "";
+  if (event.customReplyDigest) return;
   const { messages } = await ctx.sessions.getConversation(receipt.sessionId);
   const { sameMessage, worked, planOnly } = await openingShape(ctx, planId, receipt, messages);
+  if (!shown) {
+    // An opening the agent worked past is not an answer, even when Slack never showed it as a plan.
+    if (!(planOnly && worked)) return;
+    await setInboundStatus(ctx, event, "failed", "missing_reply");
+    return true;
+  }
+  const plan = await deliveryJournal(ctx.storage).read(planId);
+  const planText = plan ? await readDeliveryText(ctx.storage, plan) : "";
   const full = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
   if (sameMessage && full && !worked && !withoutPlan(full, planText) && plan?.status === "uncertain") {
     // The plan may or may not be in Slack, and it is the whole answer. Wait until someone confirms or
@@ -212,10 +227,10 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
   const answer = await readFinal(ctx, event, receipt, {
     // Long enough for every reply format, and small enough to save.
     limit: Math.max(maxSlackReplyLength, maxSlackStreamLength),
-    settle: async (status, diagnostic) => {
-      if (status === "completed") return setInboundStatus(ctx, event, status, diagnostic);
-      if (await noteStoppedRequest(ctx, event, receipt.requestId, running, transport, authorize))
-        await setInboundStatus(ctx, event, status, diagnostic);
+    settle: async (status, diagnostic = "missing_reply") => {
+      if (status === "completed") return setInboundStatus(ctx, event, status);
+      // Decide before the note is sent, so a later transcript can never add an answer below it.
+      if (await save(ctx.storage, record, { schema: 1, answer: "", diagnostic })) await stop(diagnostic);
     },
     posted,
     planShown: true,
