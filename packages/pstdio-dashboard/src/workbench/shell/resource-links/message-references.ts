@@ -2,15 +2,16 @@ import { defaultPageResourceCodec, type ResourceRef, resourceKey } from "@pstdio
 import type { ResourceLinksService } from "./resource-links-types";
 
 // Keep code samples and existing Markdown links intact. A URL fragment isn't a mention.
+// Inline code can contain shorter runs of backticks. Only an equal-length run closes the span.
 const tokens =
-  /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`|\[[^\]\n]*\]\([^\n)]*\)|(?:^|(?<=[\s(]))#([\p{L}\p{N}_-]+)/gu;
+  /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[[^\]\n]*\]\([^\n)]*\)|(?:^|(?<=[\s(]))#([\p{L}\p{N}_-]+)/gu;
 
 export const referenceOccurrences = (text: string) => {
   const count = new Map<string, number>();
   return [...text.matchAll(tokens)]
-    .filter((match) => match[1])
+    .filter((match) => match[2])
     .map((match) => {
-      const name = match[1]!.toLowerCase();
+      const name = match[2]!.toLowerCase();
       const ordinal = count.get(name) ?? 0;
       count.set(name, ordinal + 1);
       return { name, key: `${name}:${ordinal}`, offset: match.index };
@@ -42,7 +43,7 @@ export const prepareReferences = async (
   };
   await Promise.all(Array.from({ length: Math.min(names.size, 3) }, resolve));
   const targets = new Map<string, ResourceRef>();
-  const body = text.replace(tokens, (literal, name: string | undefined, offset: number) => {
+  const body = text.replace(tokens, (literal, _ticks: string | undefined, name: string | undefined, offset: number) => {
     const ref = picked.get(offset) ?? (name && resolved.get(name.toLowerCase()));
     if (!ref) return literal;
     targets.set(resourceKey(ref), ref);

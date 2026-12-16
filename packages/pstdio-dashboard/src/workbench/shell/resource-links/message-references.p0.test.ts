@@ -35,3 +35,11 @@ test("existing roles survive repeated references across pages", async () => {
   );
   expect(added).toEqual([report]);
 });
+
+test("code spans close only on matching backtick runs and cannot link a session", async () => {
+  const sample = "Use ``some ` #PS-123 command`` or ``another\n#PS-123 sample``";
+  expect(await prepareReferences(sample, search)).toEqual({ text: sample, targets: [] });
+  const result = await prepareReferences(`${sample} then #PS-123`, search);
+  expect(result.text).toBe(`${sample} then [#PS-123](${defaultPageResourceCodec.toUri(ticket)})`);
+  expect(result.targets).toEqual([ticket]);
+});
