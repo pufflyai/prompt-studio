@@ -15,6 +15,7 @@
     "sound": "Spela ljud",
     "extensions": "Tillägg",
     "trust": "Tillåt bara betrodda tillägg. Deras meddelanden kan visas på låsskärmen.",
+    "noBanner": "Visas ingen banderoll? Kontrollera aviseringsbehörigheter, fokusläge och skärmdelning i systeminställningarna.",
     "blocked": "Prompt Studio kunde inte skicka aviseringen. Kontrollera aviseringsbehörigheterna i systeminställningarna och försök igen.",
     "test": "Skicka en testavisering",
     "unavailable": "Det gick inte att öppna aviseringens mål.",

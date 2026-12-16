@@ -15,6 +15,7 @@
     "sound": "Émettre un son",
     "extensions": "Extensions",
     "trust": "Autorisez uniquement les extensions fiables. Leurs messages peuvent apparaître sur l’écran verrouillé.",
+    "noBanner": "Aucune bannière ? Vérifiez les autorisations de notification, le mode de concentration et le partage d’écran dans les réglages système.",
     "blocked": "Prompt Studio n’a pas pu envoyer la notification. Vérifiez les autorisations de notification dans les réglages système et réessayez.",
     "test": "Envoyer une notification de test",
     "unavailable": "Impossible d’ouvrir la destination de cette notification.",

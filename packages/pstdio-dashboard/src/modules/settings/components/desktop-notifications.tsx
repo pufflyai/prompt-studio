@@ -71,9 +71,13 @@ export const DesktopNotificationSettings = (props: Props) => {
           )}
           <Box my="sm" borderTopWidth="1px" borderColor="border.subtle" />
           {toggle("sound")}
-          {blocked && (
+          {blocked ? (
             <Text mx="sm" textStyle="body/S" role="alert">
               {t("desktopAlerts.blocked")}
+            </Text>
+          ) : (
+            <Text mx="sm" textStyle="body/S" color="fg.muted">
+              {t("desktopAlerts.noBanner")}
             </Text>
           )}
           <Button alignSelf="start" mx="sm" mt="md" size="sm" variant="outline" onClick={test}>

@@ -15,6 +15,7 @@
     "sound": "Play sound",
     "extensions": "Extensions",
     "trust": "Allow only trusted extensions. Their messages may appear on your lock screen.",
+    "noBanner": "No banner? Check system notification permissions, Focus, and screen sharing settings.",
     "blocked": "Prompt Studio couldn’t send the notification. Check notification permissions in system settings and try again.",
     "test": "Send test notification",
     "unavailable": "Could not open this notification’s destination.",

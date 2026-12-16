@@ -15,6 +15,7 @@
     "sound": "Reproducir sonido",
     "extensions": "Extensiones",
     "trust": "Permite solo extensiones de confianza. Sus mensajes pueden aparecer en la pantalla bloqueada.",
+    "noBanner": "¿No aparece el aviso? Revisa los permisos de notificación, el modo de concentración y los ajustes de pantalla compartida del sistema.",
     "blocked": "Prompt Studio no pudo enviar la notificación. Comprueba los permisos de notificación del sistema e inténtalo de nuevo.",
     "test": "Enviar notificación de prueba",
     "unavailable": "No se pudo abrir el destino de la notificación.",
