@@ -5,10 +5,11 @@ import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
 import { limitOpening, openingMessage, readOpening } from "./plan-opening";
 import { dispatchReply, type FinalReply, firstReplyDelivery, replyState } from "./reply-delivery";
-import { finalMessage, finalSlackText } from "./reply-segments";
+import { finalMessage, finalSlackText, maxSlackReplyLength } from "./reply-segments";
+import { maxSlackStreamLength } from "./reply-stream";
 import { type Connection, deliveryJournal, readDeliveryText, save, schemaValue } from "./store";
 import { replyDelivery } from "./task-reply";
-import { isDirected, readFinal, withoutPlan } from "./thread-reply";
+import { readFinal, withoutPlan } from "./thread-reply";
 
 export const planOpening =
   "If you will act on this message, first write one or two sentences saying what you will do, before you use any tools. Prompt Studio posts them to Slack right away, and your final answer follows as a new reply.\n";
@@ -81,7 +82,7 @@ export const sendEarlyPlan = async (
     // The conversation lists prompts waiting in the queue after its history. They have not started yet.
     const queued = `queued-prompt-${receipt.sessionId}-`;
     const started = messages.filter((message) => !message.id.startsWith(queued));
-    const text = await readOpening(ctx, id, receipt, started, await isDirected(ctx, event));
+    const text = await readOpening(ctx, id, receipt, started);
     if (text === null) {
       await save(ctx.storage, skipped, { schema: 1 });
       return;
@@ -182,13 +183,20 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
     await setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", planId);
     return true;
   }
+  // An abandoned plan that was the whole answer may never have reached Slack. Show the problem
+  // instead of sending it again.
+  if (sameMessage && full && !withoutPlan(full, planText) && plan?.status === "abandoned") {
+    await setInboundStatus(ctx, event, "failed", "delivery_abandoned");
+    return true;
+  }
   // A plan Slack showed, or one someone resolved, is never sent again.
   const posted = sameMessage && plan?.status !== "uncertain" ? planText : undefined;
   const answer = await readFinal(
     ctx,
     event,
     receipt,
-    Number.POSITIVE_INFINITY,
+    // Long enough for every reply format, and small enough to save.
+    Math.max(maxSlackReplyLength, maxSlackStreamLength),
     async (status, diagnostic) => {
       if (status === "completed") return setInboundStatus(ctx, event, status, diagnostic);
       if (await noteStoppedRequest(ctx, event, receipt.requestId, running, transport, authorize))

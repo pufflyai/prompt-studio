@@ -20,10 +20,6 @@ export const readInboundText = async (ctx: CommandContext, event: Inbound) => {
   return new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(payload);
 };
 
-/** Whether the message starts a conversation or addresses the bot, so it always deserves a reply. */
-export const isDirected = async (ctx: CommandContext, event: Inbound) =>
-  startsConversation(event) || event.kind === "app_mention" || mentionsBot(event, await readInboundText(ctx, event));
-
 // The file note is appended after the mention check so a file name cannot address the agent.
 export const threadPrompt = (event: Inbound, text: string, fileNote = "") => {
   if (startsConversation(event)) return `${text}${fileNote}`;

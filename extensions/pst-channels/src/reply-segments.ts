@@ -93,5 +93,6 @@ export const finalSlackText = (
     if (length >= limit) break;
   }
   const text = parts.join("").trim();
-  return length > limit ? shorten(text, limit) : text;
+  // The parts were cut at the limit, so mark the cut even though the text now fits.
+  return length > limit ? `${text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
 };

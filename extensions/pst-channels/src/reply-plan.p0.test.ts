@@ -6,10 +6,11 @@ import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writ
 import { drainInbound } from "./inbound-worker";
 import { earlyPlanText } from "./plan-opening";
 import { planOpening, planStepIds, planStoppedNote } from "./reply-plan";
+import { maxSlackReplyLength } from "./reply-segments";
 import type { SlackMessage } from "./slack-ingress";
 import { type Connection, channelIndexes, deliveryJournal, save, stageDeliveryPayload } from "./store";
 import { replyId } from "./task-reply";
-import { isDirected, maxRequestPromptLength, slackRequest } from "./thread-reply";
+import { maxRequestPromptLength, slackRequest } from "./thread-reply";
 
 type Messages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
 
@@ -196,23 +197,23 @@ test("reads only a settled opening that belongs to the request", () => {
   expect(earlyPlanText(requestId, [...planned, prompt("native-session:2")])).toBe(
     "I will check the latest CI run and assign the fix.",
   );
-  // A follow-up nobody addressed to the agent posts a plan only once the agent acts on it.
-  expect(earlyPlanText(requestId, planned, false)).toBe("I will check the latest CI run and assign the fix.");
-  const unaddressed = [prompt(requestId), textOnly, answered[2]!];
-  expect(earlyPlanText(requestId, unaddressed, false)).toBeUndefined();
-  expect(earlyPlanText(requestId, [...unaddressed, prompt("native-session:2")], false)).toBeNull();
+  // A quiet reply is never an opening.
+  const quiet = {
+    ...opening,
+    parts: [{ type: "text" as const, text: "NO_SLACK_REPLY" }, { type: "step-finish" as const }],
+  };
+  expect(earlyPlanText(requestId, [prompt(requestId), quiet])).toBeNull();
   // Codex emits the opening and the tool call as separate assistant messages.
   const separate = [
     prompt(requestId),
     textOnly,
     { id: "tool", role: "assistant" as const, parts: planned[1]!.parts.slice(1) },
   ];
-  expect(earlyPlanText(requestId, separate, false)).toBe("I will look.");
+  expect(earlyPlanText(requestId, separate)).toBe("I will look.");
   // A finished step settles an opening that is still followed by a long silence.
   for (const part of [{ type: "step-finish" as const }, { type: "reasoning" as const, text: "Checking CI" }]) {
     const finished = { ...textOnly, parts: [...textOnly.parts, part] };
     expect(earlyPlanText(requestId, [prompt(requestId), finished])).toBe("I will look.");
-    expect(earlyPlanText(requestId, [prompt(requestId), finished], false)).toBeUndefined();
   }
   const streaming = { ...textOnly, parts: [...textOnly.parts, { type: "loading" as const }] };
   expect(earlyPlanText(requestId, [prompt(requestId), streaming])).toBeUndefined();
@@ -228,19 +229,7 @@ test("reads only a settled opening that belongs to the request", () => {
   expect(earlyPlanText(requestId, [prompt(requestId), progress])).toBe("I will look.");
 });
 
-test.each([
-  { kind: "message" as const, text: "<@U999> please rerun CI", directed: true },
-  { kind: "message" as const, text: "thanks everyone", directed: false },
-  { kind: "app_mention" as const, text: "please rerun CI", directed: true },
-])("treats a thread follow-up as addressed to the agent: $text ($kind)", async ({ kind, text, directed }) => {
-  const { ctx, storage } = await setup();
-  const followUp = { ...root, kind, text, eventId: `Ev-${kind}-${directed}`, messageTs: "1710000005.000001" };
-  await acceptInbound(storage, followUp);
-  const stored = (await readInbound(storage, inboundId(followUp))).value!;
-  expect(await isDirected(ctx, stored)).toBe(directed);
-});
-
-test("a continued thread posts a plan once an unmentioned follow-up acts, and a quiet acknowledgement stays silent", async () => {
+test("an unmentioned follow-up posts its plan before it acts, and a quiet acknowledgement stays silent", async () => {
   const { storage, state, posts, drain, finish } = await setup();
   await drain(2);
   state.messages = planned;
@@ -262,19 +251,20 @@ test("a continued thread posts a plan once an unmentioned follow-up acts, and a 
     prompt(second),
     { id: "rerun", role: "assistant", parts },
   ];
-  // Text alone may still be a quiet reply, so it waits for the agent to act.
+  // A settled opening posts while the agent is still reasoning, before any tool.
   state.messages = rerun([
     { type: "text", text: "I will rerun the flaky test." },
     { type: "reasoning", text: "" },
   ]);
   await drain(3);
-  expect(posts).toHaveLength(2);
+  expect(posts.at(-1)).toBe("I will rerun the flaky test.");
   state.messages = rerun([
     { type: "text", text: "I will rerun the flaky test." },
+    { type: "reasoning", text: "" },
     { type: "tool", tool: "shell" },
   ]);
   await drain(3);
-  expect(posts.at(-1)).toBe("I will rerun the flaky test.");
+  expect(posts).toHaveLength(3);
   state.messages = [
     ...rerun(state.messages.at(-1)!.parts),
     { id: "done", role: "assistant", parts: [{ type: "text", text: "It passed." }] },
@@ -522,9 +512,9 @@ test("an opening settles on waiting for input or on a full-width sentence end", 
     parts: [{ type: "text" as const, text: "Checking CI" }],
   };
   expect(earlyPlanText(requestId, [prompt(requestId), fragment])).toBeUndefined();
-  expect(earlyPlanText(requestId, [prompt(requestId), fragment], true, () => false, true)).toBe("Checking CI");
+  expect(earlyPlanText(requestId, [prompt(requestId), fragment], () => false, true)).toBe("Checking CI");
   const japanese = { ...fragment, parts: [{ type: "text" as const, text: "確認します。" }] };
-  expect(earlyPlanText(requestId, [prompt(requestId), japanese], true, () => true)).toBe("確認します。");
+  expect(earlyPlanText(requestId, [prompt(requestId), japanese], () => true)).toBe("確認します。");
 });
 
 test("posts the plan while the Supervisor runs and the answer as a new reply, without duplicates", async () => {
@@ -749,9 +739,12 @@ test.each([
     decision === "confirm" ? { kind: "confirm", messageId: "1710000010.000002" } : { kind: "abandon" },
   );
   await drain(4);
-  // Either way the plan may be in Slack, so it is never sent again.
+  // Either way the plan may be in Slack, so it is never sent again. After an abandoned plan, the
+  // conversation shows that the answer may not have arrived.
   expect(posts).toEqual([opening]);
-  expect((await inbound())?.status).toBe("completed");
+  expect(await inbound()).toMatchObject(
+    decision === "confirm" ? { status: "completed" } : { status: "failed", diagnostic: "delivery_abandoned" },
+  );
 });
 
 test.each([
@@ -853,6 +846,25 @@ test.each([
   const sent = [...posts, ...actions.flatMap((action) => ("text" in action ? [action.text] : []))];
   expect(sent).toEqual([opening, "The build is green again."]);
   expect((await inbound())?.status).toBe("completed");
+});
+
+test("an answer too long to save whole is shortened to the largest reply format", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup({ replyMode: "multipart" });
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const long = {
+    id: "answer",
+    role: "assistant" as const,
+    parts: [{ type: "text" as const, text: "b".repeat(300_000) }],
+  };
+  finish("completed", [...planned, long]);
+  await drain(4);
+  const planId = planStepIds((await inbound())!, requestId).plan;
+  const saved = await storage.records.read(storage.records.id(`reply-plan-answer/${planId}`));
+  expect(String((saved.value as { answer: string }).answer).length).toBeLessThanOrEqual(maxSlackReplyLength);
+  expect(posts.length).toBeGreaterThan(2);
+  expect(posts.at(-1)?.endsWith("…")).toBe(true);
 });
 
 test("a completed request without an answer notes below its plan that it stopped", async () => {
