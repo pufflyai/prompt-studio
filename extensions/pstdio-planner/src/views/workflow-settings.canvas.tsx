@@ -33,7 +33,7 @@ const controls = workflowSettingsControls({
 const meta: CanvasMeta<typeof ParamEditor> = {
   title: "Extensions/Planner/Workflow settings",
   component: ParamEditor,
-  args: { groups: defaults.groups, defaultValues: defaults.values },
+  args: { variant: "settings", groups: defaults.groups, defaultValues: defaults.values },
 };
 export default meta;
 type Story = CanvasFrame<typeof ParamEditor>;
@@ -42,7 +42,7 @@ export const DefaultStatuses: Story = {
 };
 export const CurrentStatuses: Story = {
   id: "extensions-planner-workflow-settings--current-statuses",
-  args: { groups: controls.groups, defaultValues: controls.values },
+  args: { variant: "settings", groups: controls.groups, defaultValues: controls.values },
 };
 export const EmptyChoices: Story = {
   id: "extensions-planner-workflow-settings--empty-choices",

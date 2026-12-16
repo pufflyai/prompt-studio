@@ -1,4 +1,4 @@
-import { HStack, Stack, Text } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import type {
   TeamAccount,
   TeamInviteCode,
@@ -6,7 +6,7 @@ import type {
   TeamMembershipWrite,
   TeamOwnershipOffer,
 } from "@pstdio/sdk/extensions";
-import { ParamEditor } from "@pstdio/ui/param-editor";
+import { SettingsGroup, SettingsRow } from "@pstdio/ui";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
@@ -42,32 +42,28 @@ export const TeamActions = (props: TeamActionsProps) => {
         />
       )}
       {team.role === "owner" && codes && codes.length > 0 && (
-        <ParamEditor
-          params={codes.map((code) => ({
-            id: code.id,
-            type: "property" as const,
-            name: t("members.code", "Team invite code"),
-            value: (
-              <HStack gap="sm" flexWrap="wrap">
-                <Text color="fg.muted">
-                  {t("members.expires", "Expires {{date}}", { date: new Date(code.expiresAt).toLocaleString() })}
-                </Text>
-                <Button
-                  size="sm"
-                  variant="destructive-ghost"
-                  disabled={busy}
-                  onClick={() => {
-                    void mutate({ op: "cancelInvitation", accountId: team.accountId, invitationId: code.id }).catch(
-                      () => {},
-                    );
-                  }}
-                >
-                  {t("members.revokeCode", "Revoke invite")}
-                </Button>
-              </HStack>
-            ),
-          }))}
-        />
+        <SettingsGroup title={t("members.code", "Team invite code")}>
+          {codes.map((code) => (
+            <SettingsRow
+              key={code.id}
+              wide
+              label={t("members.expires", "Expires {{date}}", { date: new Date(code.expiresAt).toLocaleString() })}
+            >
+              <Button
+                size="sm"
+                variant="destructive-ghost"
+                disabled={busy}
+                onClick={() => {
+                  void mutate({ op: "cancelInvitation", accountId: team.accountId, invitationId: code.id }).catch(
+                    () => {},
+                  );
+                }}
+              >
+                {t("members.revokeCode", "Revoke invite")}
+              </Button>
+            </SettingsRow>
+          ))}
+        </SettingsGroup>
       )}
       {offer !== undefined && members && (
         <TeamOwnership team={team} userId={userId} roster={members} offer={offer} busy={busy} mutate={mutate} />
