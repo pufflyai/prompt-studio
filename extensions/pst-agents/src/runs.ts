@@ -47,6 +47,8 @@ import {
   wakeSchema,
 } from "./run-schema";
 import {
+  AgentBusy,
+  checkCompetingRun,
   checkPendingReply,
   markUnconfirmedReply,
   matchesThread,
@@ -143,10 +145,14 @@ async function saveReceipt(
   return updated;
 }
 
-export class AgentBusy extends Error {}
+export { AgentBusy } from "./run-thread";
 
-async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null, thread?: AgentRun) {
-  let id = activeRunId;
+async function ensureAvailable(ctx: ExtensionContextBase, agent: Agent, thread?: AgentRun) {
+  if ((agent.queuedStopUntil ?? 0) > Date.now()) {
+    if (thread) throw new PendingReply();
+    throw new AgentBusy("This agent is stopping a queued request.");
+  }
+  let id = agent.activeRunId;
   let latest: string | undefined;
   while (id) {
     const pending = admissions.get(flightId(ctx.projectId, id));
@@ -294,14 +300,6 @@ export async function wakeAgent(ctx: CommandContext, input: WakeRequest, trigger
   return send();
 }
 
-async function checkCompetingRun(ctx: CommandContext, agent: Agent, thread?: AgentRun) {
-  const current = await loadAgent(ctx.storage, agent.id);
-  if (!current.agent.activeRunId || current.agent.activeRunId === agent.activeRunId) return;
-  const winner = await readRun(ctx.storage, current.agent.activeRunId);
-  if (matchesThread(winner, thread)) throw new PendingReply();
-  throw new AgentBusy("This agent already has an active request.");
-}
-
 async function submitWake(ctx: CommandContext, request: WakeRequest, trigger: RunTrigger) {
   const prompt = request.prompt;
   const { agent, record } = await loadAgent(ctx.storage, request.agentId);
@@ -320,7 +318,7 @@ async function submitWake(ctx: CommandContext, request: WakeRequest, trigger: Ru
   if (trigger.kind === "scheduled") requireProfileGeneration(trigger.profileGeneration, agent);
   await requireEnabledAgent(ctx, agent.id);
   const thread = request.threadId ? await replyThread(ctx, agent.id, agent.deviceId, request.threadId) : undefined;
-  const history = await ensureAvailable(ctx, agent.activeRunId, trigger.kind === "manual" ? thread : undefined);
+  const history = await ensureAvailable(ctx, agent, trigger.kind === "manual" ? thread : undefined);
   if (!thread) await requireExecutionWorkspace(ctx, agent);
   const asset = await stageMarkdown(ctx.storage, prompt);
   const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash, history);

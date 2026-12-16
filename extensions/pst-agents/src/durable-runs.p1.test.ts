@@ -1199,3 +1199,49 @@ test("cancelled replies stay in submission order when the clock is tied", async 
     setSystemTime();
   }
 });
+
+test("a cancelled middle reply cannot hide a queued root from the stop guard", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  const agentId = agent.id;
+  const first = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+  const threadId = first.id;
+  const submit = async (key: string) => activitySubmit.run(ctx, { agentId, threadId, key, prompt: key });
+  receipts.get(first.admissionKey!)!.status = "queued";
+  const second = await submit("second");
+  receipts.get(second.admissionKey!)!.status = "queued";
+  const third = await submit("third");
+  receipts.get(second.admissionKey!)!.status = "cancelled";
+  receipts.get(third.admissionKey!)!.status = "queued";
+  ctx.sessions.get = async () => ({ status: "queued" }) as never;
+  ctx.sessions.stop = async () => {
+    for (const r of receipts.values()) r.status = "cancelled";
+    return undefined as never;
+  };
+  await expect(runsStop.run(ctx, { runId: third.id })).rejects.toThrow("queued");
+  expect(receipts.get(first.admissionKey!)!.status).toBe("queued");
+});
+
+test("a new Activity reply waits for a queued stop in its thread", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  const agentId = agent.id;
+  const first = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+  const receipt = receipts.get(first.admissionKey!)!;
+  receipt.status = "queued";
+  ctx.sessions.get = async () => ({ status: "queued" }) as never;
+  const stopping = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  ctx.sessions.stop = async () => {
+    stopping.resolve();
+    await release.promise;
+    for (const r of receipts.values()) r.status = "cancelled";
+    return undefined as never;
+  };
+  const stopped = runsStop.run(ctx, { runId: first.id });
+  await stopping.promise;
+  const reply = activitySubmit.run(ctx, { agentId, threadId: first.id, key: "second", prompt: "Second" });
+  await Bun.sleep(30);
+  release.resolve();
+  await stopped;
+  const submitted = await reply;
+  expect(receipts.get(submitted.admissionKey!)!.status).toBe("running");
+});

@@ -51,6 +51,7 @@ export const agentSchema = settingsSchema.extend({
   deviceId: z.string(),
   createdAt: z.string(),
   activeRunId: z.string().nullable(),
+  queuedStopUntil: z.number().optional(),
   deleting: z.literal(true).optional(),
   enabled: z.boolean().default(true),
 });

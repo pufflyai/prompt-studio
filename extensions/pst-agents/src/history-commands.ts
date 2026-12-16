@@ -1,8 +1,10 @@
-import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { changed } from "./events";
 import { loadAgent } from "./profiles";
 import { recallAgent, recallSchema } from "./recall";
 import { isTerminalRequest } from "./run-expiry";
-import { refreshRun } from "./runs";
+import { type AgentRun, refreshRun } from "./runs";
+import { requireSaved } from "./storage";
 
 const runId = params.text({ required: true, label: "Run" });
 const agentId = params.text({ required: true, label: "Supervisor" });
@@ -14,6 +16,51 @@ const runsRefresh = defineCommand({
   params: { runId },
   run: (ctx, input) => refreshRun(ctx, input.runId),
 });
+async function hasEarlierWork(ctx: CommandContext, run: AgentRun) {
+  let id = run.previousRunId;
+  while (id) {
+    const prior = await refreshRun(ctx, id);
+    if (!isTerminalRequest(prior)) return true;
+    id = prior.previousRunId;
+  }
+  return false;
+}
+
+async function stopQueued(ctx: CommandContext, run: AgentRun, sessionId: string) {
+  const { agent, record } = await loadAgent(ctx.storage, run.agentId);
+  if (
+    agent.activeRunId !== run.id ||
+    (agent.queuedStopUntil ?? 0) > Date.now() ||
+    (await hasEarlierWork(ctx, run)) ||
+    (await ctx.sessions.get(sessionId))?.status !== "queued"
+  ) {
+    throw new Error("Cannot stop this queued request separately from other work in the session.");
+  }
+  // The host cancels the entire session. Fence reply publication on the same
+  // profile revision, including other workers. Expire the claim after a crash.
+  const until = Date.now() + 30_000;
+  const setStop = (revision: string, value: number) =>
+    ctx.storage.records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [
+        {
+          recordId: record.recordId,
+          expectedRevision: revision,
+          set: { "/activeRunId": run.id, "/queuedStopUntil": value },
+        },
+      ],
+    });
+  requireSaved(await setStop(record.revision, until));
+  try {
+    await ctx.sessions.stop(sessionId);
+  } finally {
+    const current = await loadAgent(ctx.storage, run.agentId);
+    if (current.agent.activeRunId === run.id && current.agent.queuedStopUntil === until)
+      await setStop(current.record.revision, 0);
+    await changed(ctx, run.agentId).catch(() => undefined);
+  }
+}
+
 export const runsStop = defineCommand({
   id: "runs.stop",
   title: l10n("agents.runsStop", "Stop Supervisor run"),
@@ -27,15 +74,8 @@ export const runsStop = defineCommand({
     if (run.triggerKind === "scheduled") {
       throw new Error("Open the wake's session to stop the active request.");
     }
-    if (run.requestStatus === "queued") {
-      const { agent } = await loadAgent(ctx.storage, run.agentId);
-      const prior = run.previousRunId ? await refreshRun(ctx, run.previousRunId) : null;
-      const session = await ctx.sessions.get(run.sessionId);
-      if (agent.activeRunId !== run.id || (prior && !isTerminalRequest(prior)) || session?.status !== "queued") {
-        throw new Error("Cannot stop this queued request separately from other work in the session.");
-      }
-    }
-    await ctx.sessions.stop(run.sessionId);
+    if (run.requestStatus === "queued") await stopQueued(ctx, run, run.sessionId);
+    else await ctx.sessions.stop(run.sessionId);
     return refreshRun(ctx, input.runId);
   },
 });

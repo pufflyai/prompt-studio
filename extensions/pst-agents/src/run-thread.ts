@@ -1,5 +1,5 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import type { Agent } from "./profiles";
+import { type Agent, loadAgent } from "./profiles";
 import { matchesRoutineSession } from "./routine-store";
 import { type AgentRun, loadRun } from "./run-schema";
 import { saveRecords } from "./storage";
@@ -72,7 +72,22 @@ export function matchesThread(run: AgentRun, thread?: AgentRun) {
   return sessionId ? sessionId === thread.sessionId : run.id === thread.id;
 }
 
+export class AgentBusy extends Error {}
 export class PendingReply extends Error {}
+
+export async function checkCompetingRun(ctx: CommandContext, agent: Agent, thread?: AgentRun) {
+  const current = await loadAgent(ctx.storage, agent.id);
+  if (
+    thread &&
+    current.agent.activeRunId === agent.activeRunId &&
+    current.agent.queuedStopUntil !== agent.queuedStopUntil
+  )
+    throw new PendingReply();
+  if (!current.agent.activeRunId || current.agent.activeRunId === agent.activeRunId) return;
+  const winner = await loadRun(ctx.storage, current.agent.activeRunId);
+  if (winner && matchesThread(winner.run, thread)) throw new PendingReply();
+  throw new AgentBusy("This agent already has an active request.");
+}
 
 const unconfirmed = "Acceptance is unconfirmed. Review this reply or retry it.";
 const admissionGraceMs = 30_000;
