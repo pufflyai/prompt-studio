@@ -1,5 +1,15 @@
 # pstdio-artifacts
 
+## 0.47.4
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+- 3be580f: Keep Alt+Shift+R for reopening tabs, move panel positioning to Alt+Shift+P and update shortcut and settings guides.
+- f825359: Rename Artifacts to Pages in the workbench, extension catalog, and onboarding.
+
 ## 0.47.3
 
 _2026-12-13_
