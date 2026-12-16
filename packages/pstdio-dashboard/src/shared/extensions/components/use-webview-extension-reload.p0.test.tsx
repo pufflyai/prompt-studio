@@ -7,6 +7,7 @@ import { apiClientOptions } from "@/lib/api";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { releaseRuntimeCollections, retainRuntimeCollections } from "@/lib/sync/collections";
+import { getProjectExtensionQueries } from "../project-extension-queries";
 import { useExecuteExtensionCommand } from "../use-project-extensions";
 import { useWebviewExtensionReload } from "./use-webview-extension-reload";
 
@@ -29,12 +30,17 @@ test("the banner reloads the failed dependency and allows retry after a refused 
     updateAvailable: false,
   };
   const calls: string[] = [];
+  const inventory = Promise.withResolvers<void>();
   const firstReloadStarted = Promise.withResolvers<void>();
   const finishFirstReload = Promise.withResolvers<void>();
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
       const path = new URL(request.url).pathname;
+      if (path.endsWith("/extensions")) {
+        await inventory.promise;
+        return Response.json({ extensions: [dependency], marketplace: [] });
+      }
       if (path.endsWith("/execute"))
         return Response.json({
           commandId: "kito.writers.command.runs",
@@ -84,14 +90,15 @@ test("the banner reloads the failed dependency and allows retry after a refused 
   let renderer: ReactTestRenderer | undefined;
   let recovery!: ReturnType<typeof useWebviewExtensionReload>;
   let execute!: ReturnType<typeof useExecuteExtensionCommand>;
-  const Capture = ({ extension }: { extension: ProjectExtensionInstance }) => {
-    recovery = useWebviewExtensionReload(projectId, [extension]);
+  const queries = getProjectExtensionQueries(projectId, { owner });
+  const Capture = () => {
+    recovery = useWebviewExtensionReload(projectId);
     execute = useExecuteExtensionCommand(projectId, () => {}, recovery.requireReload);
     return null;
   };
-  const render = (extension = dependency) => (
+  const render = () => (
     <QueryClientProvider client={client}>
-      <Capture extension={extension} />
+      <Capture />
     </QueryClientProvider>
   );
   const clickReload = async (duringReload?: () => Promise<void>) => {
@@ -122,13 +129,27 @@ test("the banner reloads the failed dependency and allows retry after a refused 
     await act(async () => {
       renderer = create(render());
     });
+    expect(queries.extensions.getSnapshot().fetching).toBe(false);
+    expect(queries.installed.getSnapshot().fetching).toBe(false);
     await act(async () => {
       await execute.mutateAsync({ commandId: "kito.writers.command.runs", body: { params: {} } });
     });
+    expect(queries.installed.getSnapshot().fetching).toBe(true);
+    expect(recovery.notice?.props.detail).toBeUndefined();
+    await act(async () => {
+      inventory.resolve();
+      await Promise.all([queries.extensions.read(), queries.installed.read()]);
+    });
     expect(recovery.notice?.props.title).toBe("Kito Dev needs to be reloaded");
-    await act(async () => renderer!.update(render({ ...dependency, id: "replacement-instance" })));
+    const replace = (extension: ProjectExtensionInstance) =>
+      queries.installed.accept({ ...queries.installed.getSnapshot().data!, extensions: [extension] });
+    await act(() => {
+      replace({ ...dependency, id: "replacement-instance" });
+    });
     expect(recovery.notice?.props.onReload).toBeUndefined();
-    await act(async () => renderer!.update(render()));
+    await act(() => {
+      replace(dependency);
+    });
     await clickReload(async () => {
       await act(() => recovery.requireReload({ extensionId: "another.dependency", instanceId: "another-instance" }));
       expect(recovery.notice?.props.title).toBe("Kito Dev needs to be reloaded");
@@ -145,6 +166,7 @@ test("the banner reloads the failed dependency and allows retry after a refused 
     await act(() => recovery.dismiss());
     expect(recovery.notice).toBeUndefined();
   } finally {
+    inventory.resolve();
     finishFirstReload.resolve();
     await act(async () => renderer?.unmount());
     await releaseRuntimeCollections(connection);
