@@ -197,9 +197,9 @@ const advanceInbound = async (
   if (event.status !== "replying") return setInboundStatus(ctx, correlated, "replying");
   if (!(await allow())) return;
   const reply = { ctx, event, receipt, running, transport, authorize: allowReply, replyMode: binding.replyMode };
-  const posted = binding.agentTarget ? await answerEarlyPlan(reply) : undefined;
-  if (posted === true) return;
-  return sendFinal({ ...reply, posted });
+  const decided = binding.agentTarget ? await answerEarlyPlan(reply) : undefined;
+  if (decided === true) return;
+  return sendFinal({ ...reply, answer: decided?.answer });
 };
 const sessionGone = new Set(["expired_submission_key", "session_not_found"]);
 

@@ -2,7 +2,7 @@ import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/exten
 import { maxSlackMessageLength } from "./gateway-protocol";
 import { setInboundStatus } from "./inbound-status";
 import { type Inbound, type InboundFile, readInbound } from "./inbound-store";
-import { finalSlackText } from "./reply-segments";
+import { finalSlackText, shorten } from "./reply-segments";
 import { slackFilesPrompt } from "./slack-files";
 
 export const quietReply = "NO_SLACK_REPLY";
@@ -66,8 +66,7 @@ export const readFinal = async (
   // Read the whole text when a plan comes first, so the plan never takes space from the answer's limit.
   const max = limit ?? maxSlackMessageLength;
   const full = finalSlackText(receipt, messages, posted ? Number.POSITIVE_INFINITY : max);
-  let text = withoutPlan(full, posted);
-  if (text.length > max) text = `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;
+  const text = shorten(withoutPlan(full, posted), max);
   // An answer that is only the plan text is already in the thread. Short direct answers look like this.
   if (full && !text) await settle("completed");
   else if (!text) await settle("failed", "missing_reply");

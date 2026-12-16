@@ -749,8 +749,8 @@ test.each([
     decision === "confirm" ? { kind: "confirm", messageId: "1710000010.000002" } : { kind: "abandon" },
   );
   await drain(4);
-  // A confirmed plan is the answer. After an abandoned one, the answer posts in full.
-  expect(posts).toEqual(decision === "confirm" ? [opening] : [opening, opening]);
+  // Either way the plan may be in Slack, so it is never sent again.
+  expect(posts).toEqual([opening]);
   expect((await inbound())?.status).toBe("completed");
 });
 
@@ -813,6 +813,46 @@ test.each([
       Bun.CryptoHasher.hash("sha256", JSON.stringify([event.conversationId, requestId, 0]), "hex"),
     ));
   expect(first).toMatchObject({ status: "abandoned", error: "superseded" });
+});
+
+test("an answer in its own message keeps a first sentence that matches the plan", async () => {
+  const { state, posts, drain, finish } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  finish("completed", [
+    ...planned,
+    { id: "answer", role: "assistant", parts: [{ type: "text", text: `${opening} It is assigned to Sam.` }] },
+  ]);
+  await drain(4);
+  expect(posts).toEqual([opening, `${opening} It is assigned to Sam.`]);
+});
+
+test.each([
+  "post",
+  "multipart",
+  "stream",
+] as const)("a retried answer is the one first chosen, even when the transcript later lacks it (%s)", async (mode) => {
+  const replyMode = mode === "post" ? undefined : mode;
+  const { state, posts, actions, transport, hooks, drain, finish, inbound } = await setup({ replyMode });
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const post = transport.post;
+  let limited = true;
+  transport.post = async (input) =>
+    limited && input.text !== opening ? { kind: "rateLimited", retryAfterMs: 1 } : post(input);
+  hooks.stream = async () => (limited ? { kind: "rateLimited", retryAfterMs: 1 } : undefined);
+  finish("completed");
+  await drain(3);
+  limited = false;
+  state.messages = planned;
+  setSystemTime(new Date(Date.now() + 5_000));
+  await drain(4);
+  setSystemTime();
+  const sent = [...posts, ...actions.flatMap((action) => ("text" in action ? [action.text] : []))];
+  expect(sent).toEqual([opening, "The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
 });
 
 test("a completed request without an answer notes below its plan that it stopped", async () => {

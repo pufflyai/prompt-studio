@@ -1,8 +1,9 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
+import { maxSlackMessageLength } from "./gateway-protocol";
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
-import { maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
+import { maxSlackReplyLength, planReplySegments, reconcileReplySegments, shorten } from "./reply-segments";
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
 import { type Connection, deliveryJournal, readDeliveryText } from "./store";
 import { draftReply, replyDelivery, replyId } from "./task-reply";
@@ -55,12 +56,12 @@ export type FinalReply = {
   transport: DeliveryTransport;
   authorize: () => Promise<DeliveryAuthorization>;
   replyMode: Binding["replyMode"];
-  // The early plan Slack shows above the answer, if any.
-  posted?: string;
+  // The answer decided below an early plan, without the plan. Retries reuse it.
+  answer?: string;
 };
 
-const readAnswer = ({ ctx, event, receipt, posted }: FinalReply, limit?: number) =>
-  readFinal(ctx, event, receipt, limit, undefined, posted);
+const readAnswer = ({ ctx, event, receipt, answer }: FinalReply, limit = maxSlackMessageLength) =>
+  answer === undefined ? readFinal(ctx, event, receipt, limit) : shorten(answer, limit);
 
 const sendMultipart = async (reply: FinalReply) => {
   const { ctx, event, receipt, running, transport, authorize } = reply;

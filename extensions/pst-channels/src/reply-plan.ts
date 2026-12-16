@@ -3,9 +3,9 @@ import { resolveAgentRequest } from "./agent-target";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, recoverDelivery } from "./delivery";
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
-import { limitOpening, readOpening } from "./plan-opening";
+import { limitOpening, openingMessage, readOpening } from "./plan-opening";
 import { dispatchReply, type FinalReply, firstReplyDelivery, replyState } from "./reply-delivery";
-import { finalSlackText } from "./reply-segments";
+import { finalMessage, finalSlackText } from "./reply-segments";
 import { type Connection, deliveryJournal, readDeliveryText, save, schemaValue } from "./store";
 import { replyDelivery } from "./task-reply";
 import { isDirected, readFinal, withoutPlan } from "./thread-reply";
@@ -150,53 +150,55 @@ export const closeEarlyPlan = async (
   return noteStoppedRequest(ctx, event, requestId, running, transport, authorize);
 };
 
-// Whether the answer leaves out the plan above it, decided once so every retry sends the same text.
+// The answer below a plan, decided once so every retry sends the same text.
 const answerDecision = (ctx: CommandContext, planId: string) => ctx.storage.records.id(`reply-plan-answer/${planId}`);
 
 /**
  * Settles the early plan before the final answer posts below it. A completed request without an
  * answer gets a stopped note instead. Returns true when the event is handled or must wait, or else
- * the plan text the answer must not repeat.
+ * the answer to send, without the plan Slack already shows.
  */
 export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport, authorize }: FinalReply) => {
   const planId = planStepIds(event, receipt.requestId).plan;
   const record = await ctx.storage.records.read(answerDecision(ctx, planId));
-  const decided = schemaValue<{ schema: 1; posted: string | null }>(record);
-  if (decided) return decided.posted ?? undefined;
+  const decided = schemaValue<{ schema: 1; answer: string }>(record);
+  if (decided) return decided;
   // An answer journaled without a decision began before any plan could show.
   if (await firstReplyDelivery(ctx, event, receipt.requestId)) return;
   const shown = await settleEarlyPlan(ctx, event, receipt.requestId, running);
   if (shown === "pending") return true;
-  if (!shown) return;
-  const plan = await deliveryJournal(ctx.storage).read(planId);
-  const planText = plan ? await readDeliveryText(ctx.storage, plan) : undefined;
-  // An uncertain plan may or may not be in Slack. An answer that repeats it waits until someone resolves it.
-  if (plan?.status === "uncertain" && planText && !event.customReplyDigest) {
-    const { messages } = await ctx.sessions.getConversation(receipt.sessionId);
-    const full = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
-    if (withoutPlan(full, planText) !== full) {
-      await setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", planId);
-      return true;
-    }
-  }
-  // Only a plan Slack confirmed is left out of the answer.
-  const posted = plan?.status === "delivered" ? planText : undefined;
   // A reply drafted with the reply command is the answer, whatever the transcript says.
-  if (!event.customReplyDigest) {
-    const text = await readFinal(
-      ctx,
-      event,
-      receipt,
-      undefined,
-      async (status, diagnostic) => {
-        if (status === "completed") return setInboundStatus(ctx, event, status, diagnostic);
-        if (await noteStoppedRequest(ctx, event, receipt.requestId, running, transport, authorize))
-          await setInboundStatus(ctx, event, status, diagnostic);
-      },
-      posted,
-    );
-    if (!text) return true;
+  if (!shown || event.customReplyDigest) return;
+  const plan = await deliveryJournal(ctx.storage).read(planId);
+  const planText = plan ? await readDeliveryText(ctx.storage, plan) : "";
+  const { messages } = await ctx.sessions.getConversation(receipt.sessionId);
+  const final = finalMessage(receipt, messages);
+  // The plan is part of the final text only when the answer continues the opening's own message.
+  const sameMessage =
+    !!final && final.id === openingMessage(receipt.requestId, messages)?.id && !final.parts.some(isTool);
+  const full = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
+  if (sameMessage && withoutPlan(full, planText) !== full && plan?.status === "uncertain") {
+    // The plan may or may not be in Slack. Wait until someone confirms or abandons it.
+    await setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", planId);
+    return true;
   }
-  if (!(await save(ctx.storage, record, { schema: 1, posted: posted ?? null }))) return true;
-  return posted;
+  // A plan Slack showed, or one someone resolved, is never sent again.
+  const posted = sameMessage && plan?.status !== "uncertain" ? planText : undefined;
+  const answer = await readFinal(
+    ctx,
+    event,
+    receipt,
+    Number.POSITIVE_INFINITY,
+    async (status, diagnostic) => {
+      if (status === "completed") return setInboundStatus(ctx, event, status, diagnostic);
+      if (await noteStoppedRequest(ctx, event, receipt.requestId, running, transport, authorize))
+        await setInboundStatus(ctx, event, status, diagnostic);
+    },
+    posted,
+  );
+  if (!answer) return true;
+  const decision = { schema: 1 as const, answer };
+  return (await save(ctx.storage, record, decision)) ? decision : true;
 };
+
+const isTool = (part: { type: string }) => part.type === "tool";

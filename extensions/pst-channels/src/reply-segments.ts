@@ -54,24 +54,30 @@ export const reconcileReplySegments = async (
 
 type ConversationMessages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
 
+/** Shortens text to one limit, marking the cut. */
+export const shorten = (text: string, limit: number) =>
+  text.length > limit ? `${text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
+
+/** The request's assistant message that holds its final text. */
+export const finalMessage = (receipt: SessionSubmissionReceipt, messages: ConversationMessages) => {
+  const ids = new Set(receipt.assistantMessageIds);
+  const seen = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
+  if (receipt.assistantMessageIds.some((id) => !seen.has(id))) return;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message?.role !== "assistant" || !ids.has(message.id)) continue;
+    // Ignore trailing reasoning, but never fall back past a tool to earlier progress.
+    if (message.parts.some((part) => part.type === "tool" || (part.type === "text" && part.text.trim())))
+      return message;
+  }
+};
+
 export const finalSlackText = (
   receipt: SessionSubmissionReceipt,
   messages: ConversationMessages,
   limit = maxSlackMessageLength,
 ) => {
-  const ids = new Set(receipt.assistantMessageIds);
-  const seen = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
-  if (receipt.assistantMessageIds.some((id) => !seen.has(id))) return "";
-  let last: ConversationMessages[number] | undefined;
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index];
-    if (message?.role !== "assistant" || !ids.has(message.id)) continue;
-    // Ignore trailing reasoning, but never fall back past a tool to earlier progress.
-    if (message.parts.some((part) => part.type === "tool" || (part.type === "text" && part.text.trim()))) {
-      last = message;
-      break;
-    }
-  }
+  const last = finalMessage(receipt, messages);
   if (!last) return "";
   let afterTool = 0;
   for (let index = 0; index < last.parts.length; index++) {
@@ -87,5 +93,5 @@ export const finalSlackText = (
     if (length >= limit) break;
   }
   const text = parts.join("").trim();
-  return length > limit ? `${text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
+  return length > limit ? shorten(text, limit) : text;
 };

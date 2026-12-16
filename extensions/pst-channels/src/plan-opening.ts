@@ -42,6 +42,20 @@ export const earlyPlanText = (
   }
 };
 
+/** The request's first assistant message with text before any tool, which its opening comes from. */
+export const openingMessage = (requestId: string, messages: ConversationMessages) => {
+  const start = messages
+    .map((message) => message.role === "user" && message.sender?.requestId === requestId)
+    .lastIndexOf(true);
+  for (const message of start < 0 ? [] : messages.slice(start + 1)) {
+    if (message.role === "user") return;
+    if (message.role !== "assistant") continue;
+    const { opening, usedTool } = openingOf(message);
+    if (opening) return message;
+    if (usedTool) return;
+  }
+};
+
 const endsSentence = (text: string) => /[.!?:)…。！？：）]["'”’）」』)]*$/u.test(text);
 
 const classifyOpening = (
