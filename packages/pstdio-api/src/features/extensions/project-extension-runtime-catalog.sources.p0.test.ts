@@ -11,9 +11,10 @@ import {
   stopExtensionPreparation,
 } from "pstdio-extensions";
 import { preparedCacheRoot } from "pstdio-extensions/prepared-cache";
-import { acquireFileMutationLock } from "pstdio-paths";
+import { acquireFileMutationLock, isProcessAlive } from "pstdio-paths";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { createExtensionSourceCache } from "./project-extension-runtime-sources";
+import { runWithRuntimeSnapshot } from "./project-runtime-execution";
 
 const tempDirs: string[] = [];
 let previousPstdioHome: string | undefined;
@@ -455,4 +456,106 @@ test("a conflict-gated source cannot fall back to retained code while its folder
       { installedSource: { ...source, last_error_json: { code: "extension_identity_conflict" } } },
     ] as never),
   ).toEqual([]);
+});
+
+test.each(["upgrade", "rollback"])("a deferred project keeps its backend through a shared %s", async (scenario) => {
+  const path = createTempDir();
+  const writeVersion = (version: string) => {
+    writeRuntimeExtension(path, "read");
+    writeFileSync(
+      join(path, "extension.ts"),
+      `export default {
+      commands: [{ id: "read", ref: { kind: "command", id: "read" }, title: "Read",
+        run: () => ({ version: "${version}", pid: process.pid }) }],
+    };`,
+    );
+  };
+  writeVersion("old");
+  let blocked = false;
+  const catalog = createProjectExtensionRuntimeCatalog({
+    extensionService: {
+      listEnabledSourcesForProject: async () => [sourceRow({ id: "hello", extensionId: "pstdio.hello", path })],
+    } as never,
+    projectService: { get: async (id: string) => ({ id, name: "Project", shorthand: "PS" }) } as never,
+    workspaceService: { list: async () => [], getDefault: async () => null } as never,
+    extensionStorageService: {
+      installIndexes: async (entries) => {
+        if (blocked && entries[0]?.owner.workbenchId === "busy") throw new Error("Index replacement deferred");
+      },
+    },
+  });
+  const read = async (id: string) =>
+    runWithRuntimeSnapshot(
+      () => catalog.get(id),
+      {},
+      async ({ runtime }) => {
+        const command = runtime.extensions[0]!.definition.commands![0]!;
+        return (command.run as () => Promise<{ version: string; pid: number }>)();
+      },
+    );
+  try {
+    const original = await prepareExtensionRevision(path);
+    await acceptPreparedRevision(path, original);
+    const old = await read("busy");
+    expect(await read("ready")).toEqual(old);
+    writeVersion("new");
+    const replacement = await prepareExtensionRevision(path);
+    await acceptPreparedRevision(path, replacement);
+    blocked = true;
+    catalog.invalidate({ sourcePath: path, reason: "source_changed" });
+    const upgraded = await read("ready");
+    expect(upgraded.version).toBe("new");
+    expect(upgraded.pid).not.toBe(old.pid);
+    expect((await catalog.get("busy")).stale).not.toBeNull();
+    expect(await read("busy")).toEqual(old);
+    expect(await read("ready")).toEqual(upgraded);
+
+    blocked = false;
+    const deferred = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const pending = runWithRuntimeSnapshot(
+      () => catalog.get("ready"),
+      {},
+      async () => {
+        started.resolve();
+        await deferred.promise;
+        return read("ready");
+      },
+    );
+    try {
+      await started.promise;
+      if (scenario === "rollback") {
+        await acceptPreparedRevision(path, original);
+        catalog.invalidate({ sourcePath: path, reason: "source_changed" });
+        expect(await read("ready")).toEqual(old);
+        expect(await read("busy")).toEqual(old);
+      } else {
+        expect(await read("busy")).toEqual(upgraded);
+      }
+    } finally {
+      deferred.resolve();
+      expect(await pending).toEqual(upgraded);
+    }
+    const current = scenario === "rollback" ? old : upgraded;
+    const replaced = scenario === "rollback" ? upgraded : old;
+    expect(await read("ready")).toEqual(current);
+    for (let attempt = 0; attempt < 150 && isProcessAlive(replaced.pid); attempt++) await Bun.sleep(10);
+    expect(isProcessAlive(replaced.pid)).toBe(false);
+
+    if (scenario === "upgrade") {
+      // Republish a cached revision without invoking it. Its previous process
+      // already stopped, and a second upgrade overtakes the first call.
+      await acceptPreparedRevision(path, original);
+      catalog.invalidate({ sourcePath: path, reason: "source_changed" });
+      expect((await catalog.get("busy")).stale).toBeNull();
+      await acceptPreparedRevision(path, replacement);
+      blocked = true;
+      catalog.invalidate({ sourcePath: path, reason: "source_changed" });
+      expect(await read("ready")).toEqual(upgraded);
+      expect((await read("busy")).version).toBe("old");
+    }
+  } finally {
+    await extensions.closeBackendWorkers();
+    await stopExtensionPreparation();
+  }
 });

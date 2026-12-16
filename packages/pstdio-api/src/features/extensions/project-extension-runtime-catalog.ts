@@ -156,6 +156,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       state.executionRevision += 1;
     const executionRevision = state.executionRevision;
     state.executions.clearDeferral();
+    state.executions.replaceBackends(loaded.retainBackends());
     state.current = snapshot;
     state.staleView = null;
     state.loadedRevision = context.startRevision;
@@ -234,8 +235,10 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     } catch (error) {
       if (isStale(state, context) && !(error instanceof ExtensionRuntimeGenerationStaleError))
         throw discardStaleLoad(context);
-      if (error instanceof ExtensionRuntimeProjectMissingError) states.delete(projectId);
-      else if (!(error instanceof ExtensionRuntimeGenerationStaleError)) logLoadFailure(context, error);
+      if (error instanceof ExtensionRuntimeProjectMissingError) {
+        state.executions.replaceBackends();
+        states.delete(projectId);
+      } else if (!(error instanceof ExtensionRuntimeGenerationStaleError)) logLoadFailure(context, error);
       throw error;
     }
   };

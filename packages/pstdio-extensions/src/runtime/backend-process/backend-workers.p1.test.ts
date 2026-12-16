@@ -122,7 +122,15 @@ test("reloading unchanged source starts it fresh without restarting a worker ano
   const replacement = await loadBackendDefinition(firstPath, await revision("replacement"));
   expect(await next(replacement)).toBe(1);
   await reloadedWorker.exited;
-  expect(await next(second)).toBe(4);
+  // A deferred project republishes the cached definition after its private
+  // worker exited. The other folder must keep its own module state.
+  const release = first.retain!();
+  try {
+    expect(await next(first)).toBe(1);
+    expect(await next(second)).toBe(4);
+  } finally {
+    release();
+  }
 });
 
 test("a shared worker starting during reload cannot answer for the reloaded folder", async () => {
