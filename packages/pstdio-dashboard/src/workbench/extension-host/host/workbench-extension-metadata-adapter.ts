@@ -165,6 +165,7 @@ const controlsRenderers = (
       ? [
           {
             ...view.body,
+            toolbarActions: commandActions(view.body.toolbarActions),
             id: view.id,
             headerViewId: view.header ? contributionRefId(view.header.view) : undefined,
             extensionId: view.extensionId,

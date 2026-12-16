@@ -21,8 +21,10 @@ import {
   isCommandFilesParamValue,
   listCommandParamEntries,
   mergeCommandParamArgs,
+  mergePreparedValues,
   normalizeCommandParamValues,
   resolveCommandResourceParams,
+  visibleCommandParams,
 } from "./command-palette-params";
 import { CommandParamField, type CommandParamFieldRenderer } from "./command-param-field";
 import { useCommandOptions } from "./use-command-options";
@@ -94,7 +96,8 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
   const [unresolved, setUnresolved] = useState<UnresolvedSubmissionError>();
   const [submitting, setSubmitting] = useState(false);
   const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string | undefined>>({});
-  const entries = listCommandParamEntries(request?.record.command.params);
+  const visible = visibleCommandParams(request.record.command.params, values, resolved);
+  const entries = listCommandParamEntries(visible);
   const contentRef = useRef<HTMLDivElement>(null);
   const finalFocusEl = useCommandDialogFocus(props.workbench);
   const rename = request.record.command.resourceMutation;
@@ -109,9 +112,10 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     setValues((current) => ({ ...current, [key]: value }));
   };
 
+  const activeValues = Object.fromEntries(entries.map(({ key }) => [key, values[key]]));
   const options = useCommandOptions(
     request.record.command.params ?? {},
-    values,
+    activeValues,
     executeOptionCommand,
     setValue,
     resolved,
@@ -123,17 +127,24 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     else setError(caught instanceof Error ? caught.message : translate("commandFailed"));
   };
 
+  const validationErrors = () => {
+    const invalid = options.validate(activeValues);
+    for (const { key } of entries) {
+      const fieldError = customFieldErrors[key];
+      if (fieldError) invalid[key] = fieldError;
+    }
+    return invalid;
+  };
   const run = async () => {
     if (submitting || unresolved) return;
-    const invalid = options.validate(values);
-    Object.assign(invalid, Object.fromEntries(Object.entries(customFieldErrors).filter(([, error]) => error)));
+    const invalid = validationErrors();
     setFieldErrors(invalid);
     if (Object.keys(invalid).length > 0) return;
     setSubmitting(true);
     setError(undefined);
     let accepted = false;
     try {
-      const params = normalizeCommandParamValues(request.record.command.params, values);
+      const params = normalizeCommandParamValues(visible, values);
       const args = mergeCommandParamArgs(request.args, { ...resolved, ...params }, request.record.command.params);
       const preparedArgs = prepareArgs
         ? await prepareArgs({
@@ -141,9 +152,10 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
             args,
             context: request.context,
             onArgsChange: (nextArgs) =>
-              setValues(
-                buildCommandParamInitialValues(
-                  request.record.command.params,
+              setValues((current) =>
+                mergePreparedValues(
+                  current,
+                  visible,
                   nextArgs,
                   request.context,
                   request.record.command.resourceMutation,
@@ -176,8 +188,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
   const isValid =
     (!titleParam || String(values[titleParam] ?? "").trim().length > 0) &&
     !unresolved &&
-    Object.keys(options.validate(values)).length === 0 &&
-    !Object.values(customFieldErrors).some(Boolean) &&
+    Object.keys(validationErrors()).length === 0 &&
     entries.every((entry) => !entry.required || isFilled(entry, values[entry.key]));
 
   return (

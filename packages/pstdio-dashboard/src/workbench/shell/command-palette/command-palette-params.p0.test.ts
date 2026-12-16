@@ -5,8 +5,10 @@ import {
   hasCommandParameters,
   listCommandParamEntries,
   mergeCommandParamArgs,
+  mergePreparedValues,
   normalizeCommandParamValues,
   resolveCommandResourceParams,
+  visibleCommandParams,
 } from "./command-palette-params";
 
 describe("command palette params", () => {
@@ -174,4 +176,48 @@ test("cleared optional input values replace static action defaults", () => {
   expect(mergeCommandParamArgs({ source: "toolbar", locale: "de", tags: ["old"] }, normalized, schema)).toEqual({
     source: "toolbar",
   });
+});
+
+test("a conditional harness field is omitted when switching away from a new session", () => {
+  const schema = {
+    target: { type: "select" },
+    configuration: { type: "harness", metadata: { visibleWhen: { key: "target", equals: "new" } } },
+  };
+  expect(visibleCommandParams(schema, { target: "new" })).toEqual(schema);
+  const remote = {
+    ...schema.configuration,
+    type: "select",
+    options: { commandId: "options", valueField: "id", labelField: "name" },
+  };
+  expect(visibleCommandParams({ remote }, { target: "existing" })).toEqual({ remote });
+  expect(visibleCommandParams(schema, { target: "existing" })).toEqual({ target: schema.target });
+});
+
+test("visibility follows the typed controller and keeps numeric zero distinct from empty", () => {
+  const count = { type: "number", defaultValue: 2 };
+  const helper = { type: "text", metadata: { visibleWhen: { key: "count", equals: 2 } } };
+  const schema = { count, helper };
+  expect(visibleCommandParams(schema, buildCommandParamInitialValues(schema, {}))).toEqual(schema);
+  expect(visibleCommandParams(schema, { count: "2.0" })).toEqual(schema);
+  expect(visibleCommandParams({ ...schema, count: { type: "text" } }, { count: "2" })).not.toHaveProperty("helper");
+  const zero = { type: "text", metadata: { visibleWhen: { key: "count", equals: 0 } } };
+  expect(visibleCommandParams({ count, zero }, { count: "" })).not.toHaveProperty("zero");
+  expect(visibleCommandParams({ count, zero }, { count: "0" })).toHaveProperty("zero");
+});
+
+test("resource values control visibility and preparation merges only visible fields", () => {
+  const schema = {
+    mode: { type: "text", resolvedFrom: "resource" as const },
+    title: { type: "text", metadata: { visibleWhen: { key: "mode", equals: "new" } } },
+    files: { type: "files" },
+  };
+  const resolved = resolveCommandResourceParams(schema, { mode: "new" }, undefined);
+  const draft = buildCommandParamInitialValues(schema, { title: "draft" });
+  expect(visibleCommandParams(schema, draft, resolved)).toEqual(schema);
+  const hidden = visibleCommandParams(schema, draft, { mode: "old" });
+  expect(hidden).not.toHaveProperty("title");
+  const prepared = mergePreparedValues(draft, hidden, { files: ["file-ref"] });
+  expect(prepared.title).toBe("draft");
+  expect(prepared.files).toMatchObject({ refs: ["file-ref"] });
+  expect(normalizeCommandParamValues(hidden, prepared)).not.toHaveProperty("title");
 });
