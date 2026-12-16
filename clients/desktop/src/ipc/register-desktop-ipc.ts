@@ -1,5 +1,6 @@
 import { isAbsolute } from "node:path";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
+import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import { isUpdateChannel, type UpdateChannel } from "pstdio-paths";
 import type {
   DesktopProjectTabsState,
@@ -38,6 +39,7 @@ type DesktopIpcOptions = {
   getProjectTabs: (controller: DesktopWindowController) => DesktopProjectTabsState | Promise<DesktopProjectTabsState>;
   setProjectTabs: (controller: DesktopWindowController, state: unknown) => Promise<void>;
   openWindow: (controller: DesktopWindowController, launch: unknown) => Promise<void>;
+  takeResourceLink: (controller: DesktopWindowController) => ResourceRef | undefined;
   takeWindowLaunch: (controller: DesktopWindowController) => DesktopWindowLaunch | null;
   confirmProjectWindow: (controller: DesktopWindowController) => void;
   ipcMain: IpcMain;
@@ -127,6 +129,10 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
     const controller = windowForSender(event, options);
     if (event.sender === controller.window.webContents) throw new Error("Open a window from the workbench");
     return options.openWindow(controller, launch);
+  });
+  options.ipcMain.handle(DESKTOP_CHANNELS.takeResourceLink, (event) => {
+    const controller = windowForSender(event, options);
+    return event.sender === controller.window.webContents ? undefined : options.takeResourceLink(controller);
   });
   options.ipcMain.handle(DESKTOP_CHANNELS.takeWindowLaunch, (event) => {
     const controller = windowForSender(event, options);

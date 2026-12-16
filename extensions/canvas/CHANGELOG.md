@@ -1,5 +1,13 @@
 # canvas
 
+## 0.2.1
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
 ## 0.2.0
 
 _2026-12-13_

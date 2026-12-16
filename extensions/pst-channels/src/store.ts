@@ -23,6 +23,7 @@ export type Health =
 export type Connection = {
   schema: 1;
   teamId: string;
+  teamName?: string;
   inboundAppId?: string;
   deviceId: string;
   workspaceId: string;
@@ -41,6 +42,7 @@ export type Destination = {
   alias: string;
   teamId: string;
   channelId: string;
+  channelName?: string;
   audienceRevision?: string;
 };
 
@@ -53,6 +55,7 @@ export const channelIndexes: StorageRecordIndex[] = [
     orderBy: [{ field: "alias", direction: "asc" }],
     fields: {
       alias: { path: ["alias"], type: "string" },
+      channelName: { path: ["channelName"], type: "string" },
       channelId: { path: ["channelId"], type: "string" },
       teamId: { path: ["teamId"], type: "string" },
     },
@@ -104,14 +107,14 @@ export const save = async (
   storage: ExtensionStorageApi,
   record: StorageRecord,
   next: NonNullable<StorageRecord["value"]>,
-  asset?: AssetReference,
+  asset?: AssetReference | null,
 ) => {
   const operationId = storage.ids.create();
   const edit = {
     recordId: record.recordId,
     expectedRevision: record.revision,
     replace: next,
-    ...(asset ? { asset } : {}),
+    ...(asset !== undefined ? { asset } : {}),
   };
   const outcome = record.exists
     ? await storage.records.commitIfCurrent({ operationId, edits: [edit] })
@@ -134,6 +137,45 @@ export const readDestination = async (storage: ExtensionStorageApi, alias: strin
 
 export const writeDestination = (storage: ExtensionStorageApi, observed: StorageRecord, next: Destination) =>
   save(storage, observed, { ...next, audienceRevision: storage.ids.create() });
+
+// Supervisor can review this audience before approving a source. No delivery grant is created.
+export const registerSourceAudience = async (
+  storage: ExtensionStorageApi,
+  teamId: string,
+  channelId: string,
+  channelName?: string,
+) => {
+  const saved = await storage.records.query({
+    index: "destinations",
+    where: {
+      all: [
+        { field: "teamId", op: "eq", value: teamId },
+        { field: "channelId", op: "eq", value: channelId },
+      ],
+    },
+    limit: 1,
+  });
+  if (saved.records.length) return;
+  const first = await readDestination(storage, "default");
+  let alias = first.value ? `slack-${channelId.toLowerCase()}` : "default";
+  let previous = alias === "default" ? first : await readDestination(storage, alias);
+  // A user may have reassigned the original alias. Leave its audience and grants alone.
+  if (previous.value) {
+    alias = `slack-${Bun.CryptoHasher.hash("sha256", storage.ids.create(), "hex").slice(0, 20)}`;
+    previous = await readDestination(storage, alias);
+  }
+  if (
+    previous.value ||
+    !(await writeDestination(storage, previous.record, {
+      schema: 1,
+      alias,
+      teamId,
+      channelId,
+      ...(channelName ? { channelName } : {}),
+    }))
+  )
+    throw new Error("The Slack destination changed. Check the channel and try again.");
+};
 
 export const listDestinations = (storage: ExtensionStorageApi, cursor?: string) =>
   storage.records.query({ index: "destinations", limit: 50, cursor });

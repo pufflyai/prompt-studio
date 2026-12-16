@@ -115,17 +115,31 @@ const setup = async (resources: Resources, extensions?: string[]) => {
   await synced(first, project.id);
   const enrollment = await Promise.allSettled(
     [second, third].map(async (device) => {
-      await signInCloudAcceptanceDevice(device, fixture.peer.origin);
-      await expect
-        .poll(async () => (await device.client.projects.query()).items.map((row) => row.id))
-        .toContain(project.id);
-      await device.client.projects.chooseFolder(project.id, { path: device.folder, clone: false });
-      await waitForAcceptanceTool(device, project.id);
-      await synced(device, project.id);
+      let step = "sign in";
+      const started = Date.now();
+      try {
+        await signInCloudAcceptanceDevice(device, fixture.peer.origin);
+        step = "discover project";
+        await expect
+          .poll(async () => (await device.client.projects.query()).items.map((row) => row.id))
+          .toContain(project.id);
+        step = "choose folder";
+        await device.client.projects.chooseFolder(project.id, { path: device.folder, clone: false });
+        step = "activate acceptance tool";
+        await waitForAcceptanceTool(device, project.id);
+        step = "sync project";
+        await synced(device, project.id);
+      } catch (cause) {
+        throw new Error(`${device.name} could not ${step} after ${Date.now() - started} ms of enrollment`, { cause });
+      }
     }),
   );
   const failedEnrollment = enrollment.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
-  if (failedEnrollment.length) throw new AggregateError(failedEnrollment, "Could not enroll all acceptance devices");
+  // The hosted execution report retains only the outer message when a later shard replaces the trace.
+  if (failedEnrollment.length) {
+    const details = failedEnrollment.map((error) => error.message).join(", ");
+    throw new AggregateError(failedEnrollment, `Could not enroll all acceptance devices. ${details}`);
+  }
   expect((await first.client.account.devices()).map((device) => device.id).sort()).toEqual(
     devices.map((device) => device.environmentId).sort(),
   );

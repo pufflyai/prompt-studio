@@ -1,4 +1,5 @@
 import { waitForDatabaseWorkersIdle } from "pstdio-db";
+import { drainLogWrites } from "pstdio-logging";
 import { apiLogger } from "./lib/logger";
 
 const FATAL_CLOSE_TIMEOUT_MS = 5_000;
@@ -12,9 +13,9 @@ export const closeBeforeFatalExit = async (close: () => Promise<void>, timeoutMs
   const deadline = new Promise<void>((resolve) => {
     timer = setTimeout(resolve, timeoutMs);
   });
-  const closing = close().catch((err) =>
-    apiLogger.error({ err, event: "api.fatal_close.error" }, "API failed to close before a fatal exit"),
-  );
+  const closing = close()
+    .catch((err) => apiLogger.error({ err, event: "api.fatal_close.error" }, "API failed to close before a fatal exit"))
+    .finally(drainLogWrites);
   await Promise.race([closing, deadline]);
   clearTimeout(timer);
   await waitForDatabaseWorkersIdle(FATAL_STATEMENT_WAIT_MS);

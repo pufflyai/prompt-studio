@@ -75,7 +75,7 @@ export const MachineTokensPanelView = (props: MachineTokensPanelViewProps) => {
           </AlertMessage>
         )}
         <ParamEditor
-          fullWidth
+          variant="settings"
           readOnly={issuing}
           params={[
             {

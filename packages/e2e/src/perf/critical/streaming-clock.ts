@@ -36,29 +36,73 @@ export const installStreamingClock = (page: Page) =>
     const paint = () => {
       if (scheduled || !pending.length) return;
       scheduled = true;
-      requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        scheduled = false;
+        if (!clock.visible) {
+          pending.length = 0;
+          return;
+        }
+        // Freeze this frame's visible updates before waiting for paint. A
+        // mutation between callbacks starts a separate observation interval.
+        const log = [...document.querySelectorAll<HTMLElement>('[role="log"]')].find((element) =>
+          element.checkVisibility({ visibilityProperty: true }),
+        );
+        const text = log?.innerText ?? "";
+        const visible = pending.filter((entry) => text.includes(entry.text.trimEnd()));
+        if (!visible.length) return;
+        for (const entry of visible) pending.splice(pending.indexOf(entry), 1);
         requestAnimationFrame(() => {
-          scheduled = false;
-          const text = document.body.textContent ?? "";
-          for (let index = pending.length - 1; index >= 0; index--) {
-            const entry = pending[index]!;
-            if (text.includes(entry.text)) {
-              clock.paints.push({ ...entry, painted: performance.now() });
-              pending.splice(index, 1);
-            }
-          }
-          if (!clock.visible) pending.length = 0;
-        }),
-      );
+          const painted = performance.now();
+          for (const entry of visible) clock.paints.push({ ...entry, painted });
+        });
+      });
     };
     new MutationObserver(paint).observe(document, { subtree: true, childList: true, characterData: true });
-    const collect = (value: unknown, received: number) => {
-      if (!value || typeof value !== "object") return;
-      if ("text" in value && typeof value.text === "string" && /^Step \d+\./.test(value.text)) {
+    // A watch can start with the first update already in its transcript. Large
+    // chat snapshots arrive as ordered base64 fragments on each subscription.
+    const fragments = new Map<string, { revision: number; parts: string[] }>();
+    const decode = (
+      id: string,
+      frame: { revision: number; fragment?: { index: number; count: number; data: string } },
+    ) => {
+      if (!frame?.fragment) return frame;
+      const { index, count, data } = frame.fragment;
+      if (index === 0) fragments.set(id, { revision: frame.revision, parts: [] });
+      const entry = fragments.get(id);
+      if (!entry || entry.revision !== frame.revision || entry.parts.length !== index) return;
+      entry.parts.push(atob(data));
+      if (entry.parts.length !== count) return;
+      fragments.delete(id);
+      const bytes = Uint8Array.from(entry.parts.join(""), (character) => character.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    };
+    const seen = new Set<string>();
+    const observe = (messages: { parts?: { text?: string }[] }[], received: number) => {
+      for (const message of messages) {
+        const text = message?.parts?.[0]?.text;
+        if (typeof text !== "string" || !/^Step ([1-9]|[12]\d|30)\./.test(text) || seen.has(text)) continue;
+        seen.add(text);
         clock.received++;
-        if (clock.visible) pending.push({ text: value.text, received });
+        if (clock.visible) pending.push({ text, received });
       }
-      for (const item of Object.values(value)) if (item && typeof item === "object") collect(item, received);
+    };
+    const collect = (event: string, received: number) => {
+      const lines = event.split("\n");
+      const kind = lines
+        .find((line) => line.startsWith("event:"))
+        ?.slice(6)
+        .trim();
+      if (kind !== "chunk" && kind !== "patch") return;
+      const data = lines
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5))
+        .join("\n");
+      const envelope = JSON.parse(data);
+      const frame = kind === "chunk" ? decode(envelope.subscription_id, envelope.data) : envelope.data;
+      if (Array.isArray(frame?.snapshot?.messages)) observe(frame.snapshot.messages, received);
+      const patch = kind === "chunk" ? frame?.patch : frame;
+      if (patch?.path === "/messages" && Array.isArray(patch.value)) observe(patch.value, received);
+      if (/^\/messages\/\d+$/.test(patch?.path)) observe([patch.value], received);
     };
     const original = window.fetch.bind(window);
     Reflect.set(window, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -70,19 +114,13 @@ export const installStreamingClock = (page: Page) =>
       const observed = response.body.pipeThrough(
         new TransformStream({
           transform(chunk, controller) {
-            buffered += decoder.decode(chunk, { stream: true }).replaceAll("\r\n", "\n");
+            const received = performance.now();
+            buffered = (buffered + decoder.decode(chunk, { stream: true })).replaceAll("\r\n", "\n");
             let boundary = buffered.indexOf("\n\n");
             while (boundary >= 0) {
               const event = buffered.slice(0, boundary);
               buffered = buffered.slice(boundary + 2);
-              if (event.split("\n").includes("event: patch")) {
-                const data = event
-                  .split("\n")
-                  .filter((line) => line.startsWith("data: "))
-                  .map((line) => line.slice(6))
-                  .join("\n");
-                collect(JSON.parse(data), performance.now());
-              }
+              collect(event, received);
               boundary = buffered.indexOf("\n\n");
             }
             controller.enqueue(chunk);

@@ -8,6 +8,9 @@ export const maxSlackReplySegments = 8;
 export const maxSlackReplyLength = (maxSlackMessageLength - 100) * maxSlackReplySegments;
 const highSurrogate = /[\uD800-\uDBFF]/;
 
+export const replySegmentId = (conversationId: string, requestId: string, ordinal: number) =>
+  Bun.CryptoHasher.hash("sha256", JSON.stringify([conversationId, requestId, ordinal]), "hex");
+
 export const planReplySegments = (conversationId: string, requestId: string, text: string): ReplySegment[] => {
   if (text.length > maxSlackReplyLength) throw new Error("The Slack reply exceeds the supported segment limit.");
   const parts: ReplySegment[] = [];
@@ -24,7 +27,7 @@ export const planReplySegments = (conversationId: string, requestId: string, tex
     const part = text.slice(start, end);
     if (part.trim()) {
       // Keep later delivery IDs stable when a blank segment is omitted.
-      const id = Bun.CryptoHasher.hash("sha256", JSON.stringify([conversationId, requestId, ordinal]), "hex");
+      const id = replySegmentId(conversationId, requestId, ordinal);
       parts.push({ id, text: part });
     }
     ordinal++;
@@ -52,40 +55,41 @@ export const reconcileReplySegments = async (
   return "delivered";
 };
 
-type ConversationMessages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
+export type ConversationMessages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
+
+/** Shortens text to one limit, marking the cut. */
+export const shorten = (text: string, limit: number) =>
+  text.length > limit ? `${text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
+
+/** The request's assistant message that holds its final text. */
+export const finalMessage = (receipt: SessionSubmissionReceipt, messages: ConversationMessages) => {
+  const ids = new Set(receipt.assistantMessageIds);
+  const seen = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
+  if (receipt.assistantMessageIds.some((id) => !seen.has(id))) return;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message?.role !== "assistant" || !ids.has(message.id)) continue;
+    // Ignore trailing reasoning, but never fall back past a tool to earlier progress.
+    if (message.parts.some((part) => part.type === "tool" || (part.type === "text" && part.text.trim())))
+      return message;
+  }
+};
 
 export const finalSlackText = (
   receipt: SessionSubmissionReceipt,
   messages: ConversationMessages,
   limit = maxSlackMessageLength,
 ) => {
-  const ids = new Set(receipt.assistantMessageIds);
-  const seen = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
-  if (receipt.assistantMessageIds.some((id) => !seen.has(id))) return "";
-  let last: ConversationMessages[number] | undefined;
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index];
-    if (message?.role !== "assistant" || !ids.has(message.id)) continue;
-    // Ignore trailing reasoning, but never fall back past a tool to earlier progress.
-    if (message.parts.some((part) => part.type === "tool" || (part.type === "text" && part.text.trim()))) {
-      last = message;
-      break;
-    }
-  }
+  const last = finalMessage(receipt, messages);
   if (!last) return "";
   let afterTool = 0;
   for (let index = 0; index < last.parts.length; index++) {
     if (last.parts[index]?.type === "tool") afterTool = index + 1;
   }
-  const parts: string[] = [];
-  let length = 0;
-  for (const part of last.parts.slice(afterTool)) {
-    if (part.type !== "text") continue;
-    const available = limit - length;
-    parts.push(part.text.slice(0, available));
-    length += part.text.length;
-    if (length >= limit) break;
-  }
-  const text = parts.join("").trim();
-  return length > limit ? `${text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
+  const text = last.parts
+    .slice(afterTool)
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("")
+    .trim();
+  return shorten(text, limit);
 };

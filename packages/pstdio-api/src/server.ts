@@ -1,3 +1,4 @@
+import { drainLogWrites } from "pstdio-logging";
 import { apiWebSocket, assertListenHostAllowed, closeBeforeFatalExit, createApp, resolveAppConfig } from "./app";
 import { disableExtensionPreparationTimeout } from "./features/extensions/extension-request-timeout";
 import { apiLogger } from "./lib/logger";
@@ -19,9 +20,12 @@ const startServer = async () => {
     let shutdownPromise: Promise<void> | null = null;
 
     const shutdown = (code = 0) => {
-      shutdownPromise ??= appHandle.close().finally(() => {
-        process.exit(code);
-      });
+      shutdownPromise ??= appHandle
+        .close()
+        .finally(drainLogWrites)
+        .finally(() => {
+          process.exit(code);
+        });
       return shutdownPromise;
     };
 
@@ -51,7 +55,11 @@ const startServer = async () => {
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
     apiLogger.error({ err, event: "api.startup.error" }, "API process failed to start");
-    await close?.();
+    try {
+      await close?.();
+    } finally {
+      await drainLogWrites();
+    }
     throw error;
   }
 };

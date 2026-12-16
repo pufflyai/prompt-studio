@@ -9,8 +9,8 @@ test("preserves resource ownership when a route is reloaded", () => {
   );
 });
 
-test("keeps existing resource URLs valid", () => {
+test("writes pst links and reads previously saved resource URLs", () => {
   const resource = { type: "workspace", id: "workspace-1" };
-  expect(defaultPageResourceCodec.toUri(resource)).toBe("pstdio://extension-resource/workspace/workspace-1");
+  expect(defaultPageResourceCodec.toUri(resource)).toBe("pst://extension-resource/workspace/workspace-1");
   expect(defaultPageResourceCodec.fromUri("pstdio://extension-resource/workspace/workspace-1")).toEqual(resource);
 });

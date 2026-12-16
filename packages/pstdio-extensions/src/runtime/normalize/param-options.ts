@@ -90,7 +90,8 @@ export const validateParamOptions = (runtime: ExtensionRuntime) => {
   for (const view of runtime.views) {
     const body = view.contribution.body;
     if (body.kind === "kanban" || body.kind === "resourceList") rejectUnsupported(body.createRow?.params, view);
-    if (body.kind !== "dataTable" && body.kind !== "kanban" && body.kind !== "resourceList") continue;
+    if (body.kind !== "controls" && body.kind !== "dataTable" && body.kind !== "kanban" && body.kind !== "resourceList")
+      continue;
     if ((body.toolbarActions?.filter((action) => action.presentation === "primary").length ?? 0) > 1) {
       runtime.diagnostics.push(
         createDiagnostic({

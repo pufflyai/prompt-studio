@@ -1,5 +1,18 @@
 # pstdio-planner
 
+## 0.51.0
+
+_2026-12-16_
+
+### Minor Changes
+
+- ee00e53: Remove the Project Timeline page, its saved views, keyboard shortcut and agent gates. Milestones stay: set them on tickets, filter and group by them, and manage them in Milestones settings.
+
+### Patch Changes
+
+- 320ddf3: Use shared settings controls for Cloud deployment and team preferences. Open Planner workflow settings first and keep fields managed by that editor out of the generated form.
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
 ## 0.50.2
 
 _2026-12-14_

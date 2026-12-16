@@ -98,14 +98,16 @@ Do not return `metadata.resourceParent` or infer a view from a resource type. Re
 
 ## Settings
 
-`settings.properties` declares values that the host stores for one project or for all projects, as set by `scope`. The Settings tab on the extension's page shows a field for each `boolean`, `number`, and `string` setting. Array and object settings need the extension's own view, placed with `settingsPanels`.
+Use the shared settings components for extension preferences (RB 5.A.3). The host renders declared fields and settings views with a `controls` body automatically. In custom webviews, use `SettingsList` from `@pstdio/ui` for groups of fields or compose `SettingsGroup` and `SettingsRow` for custom controls. Spread the row’s control props onto the focusable input so its label and description remain accessible.
 
-Use `workbenchSlots.extensionSettings` for native controls in the owning extension's Settings tab. A `controls` view supplies fields to the shared parameter editor, next to the extension's ordinary settings. It follows normal page flow and shares the settings page's scrollbar. It does not add an entry to project settings navigation. Use `workbenchSlots.projectSettings` for a separate project settings entry, such as a shared status editor. A project settings panel without `section` appears in the host's Project group.
+`settings.properties` declares values that the host stores for one project or for all projects, as set by `scope`. **Settings → Extensions** shows a field for each `boolean`, `number`, and `string` setting. Array and object settings need the extension's own view, placed with `settingsPanels`.
 
-A `string` setting can offer choices in two ways:
+Use `workbenchSlots.extensionSettings` or `workbenchSlots.projectSettings` for project panels. A single page opens directly. Multiple pages appear under the extension in declaration order. List the properties a panel edits with `settingKeys`, for example `settingKeys: ["board.columns"]`. The host omits those keys from the generated form for this extension. Older hosts ignore this optional field.
+
+A string setting can offer two kinds of choices.
 
 - `enum` lists fixed values. The host refuses any other value.
-- `options` loads the choices from a command when the Settings tab opens. It uses the same `ParamOptionSource` as command params: `command`, `valueField`, `labelField`, and optional `params`. The command returns a list of rows. A `{ kind: "param-value", key }` param passes the current value of another setting.
+- `options` loads the choices from a command when the settings page opens. It uses the same `ParamOptionSource` as command params: `command`, `valueField`, `labelField`, and optional `params`. The command returns a list of rows. A `{ kind: "param-value", key }` param passes the current value of another setting.
 
 A setting with `options` shows as a searchable dropdown, with the same loading and error states as command dialogs. Clearing it removes the saved value, so the setting falls back to its `default`. The host does not check saved values against the options, because choices such as remote branches can disappear after a value is saved. The dropdown keeps showing a saved value that the command no longer lists. Check the value where the extension uses it.
 
@@ -127,11 +129,7 @@ Extensions declare metadata and handlers; the host owns installation, project en
 
 ## App-wide settings
 
-On `main` (planned extension API 0.3.0, after 0.45.0), a settings panel can target
-`workbenchSlots.globalSettings`. The host registers it with global scope in every
-project where the extension is enabled. Use `workbenchSlots.projectSettings` for
-project settings and `workbenchSlots.extensionSettings` for the owner's extension
-detail Settings tab. Panel placement does not change a setting's storage scope.
+Use `workbenchSlots.globalSettings` for a global panel in each project where the extension is enabled. Panel placement does not change a setting's storage scope.
 
 ```ts
 const panel = defineSettingsPanel({

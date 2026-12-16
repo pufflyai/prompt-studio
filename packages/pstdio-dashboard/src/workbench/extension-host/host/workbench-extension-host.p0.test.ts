@@ -240,7 +240,7 @@ describe("registerWorkbenchExtensionContributions", () => {
         {
           id: `${extensionId}.settings-section.lab`,
           extensionId,
-          title: "Lab",
+          title: "Advanced",
           order: 30,
         },
       ],
@@ -272,8 +272,6 @@ describe("registerWorkbenchExtensionContributions", () => {
       executeCommand: () => undefined,
       metadata: settingsMetadata,
       projectId: "project-1",
-      settingsSectionId: "project",
-      settingsSectionTitle: "Project",
       workbench,
     });
     const tree = await buildSettingsTreeBody({
@@ -283,7 +281,12 @@ describe("registerWorkbenchExtensionContributions", () => {
     });
     expect(tree.map((section) => ({ label: section.label, nodes: section.nodes.map((node) => node.label) }))).toEqual([
       { label: "Project", nodes: ["Extensions", "Repositories", "Danger zone"] },
-      { label: "Lab", nodes: ["Alpha settings", "Filters", "Zebra settings"] },
+      { label: "Extensions", nodes: ["Lab"] },
+    ]);
+    expect(tree[1].nodes[0].children?.map((node) => node.label)).toEqual([
+      "Filters",
+      "Zebra settings",
+      "Alpha settings",
     ]);
   });
   test("prepares extension command arguments through the host adapter", async () => {

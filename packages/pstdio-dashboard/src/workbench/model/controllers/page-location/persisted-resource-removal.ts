@@ -1,4 +1,5 @@
 import type { PageLocation, ResourceRef } from "@pstdio/sdk/extensions";
+import { pageResourceStorageKey } from "pstdio-api-contracts";
 import type { WorkbenchPageRegistryStoreState, WorkbenchPageResourceCodec } from "../../registries/pages/page-registry";
 import { removePageResource } from "../../registries/pages/page-resource-removal";
 import { workbenchPageRefKey } from "./page-location-normalization";
@@ -15,7 +16,7 @@ export const createPersistedPageResourceRemover =
     if (!resource.projectId) return;
     const saved = input.persistence.load(resource.projectId);
     if (!saved) return;
-    const key = (value: ResourceRef) => input.resources.toUri(input.resources.normalize(value));
+    const key = (value: ResourceRef) => pageResourceStorageKey(input.resources.normalize(value), input.resources);
     const removed = key(resource);
     const references = (location: PageLocation | undefined): boolean =>
       Boolean(location && ((location.resource && key(location.resource) === removed) || references(location.parent)));

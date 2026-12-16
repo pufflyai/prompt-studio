@@ -14,7 +14,7 @@ const resolveRootLogger = () => {
     return existing;
   }
 
-  const created = createLogger({ base: resolveLoggerBase(), service: "pstdio-api", sync: true });
+  const created = createLogger({ base: resolveLoggerBase(), service: "pstdio-api", sync: false });
   rootLoggers.set(logPath, created);
   return created;
 };

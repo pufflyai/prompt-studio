@@ -24,7 +24,7 @@ Most hooks do follow-up work after a change was accepted. Provisioning is differ
 
 ## Schedules and durable work
 
-Use `defineSchedule` to bind a cron schedule to a command. A project's automation toggle overrides the author's enabled default.
+Use `defineSchedule` to bind a cron schedule to a command. Register it in the extension’s `schedules` array. The host lists schedules from enabled extensions in **Settings → Project → Automations** under the extension’s name (RB 5.A.2). No separate settings panel is required. A project's automation toggle overrides the author's enabled default.
 
 In a cloud project, assign each schedule to one device with
 [`pst extensions automations`](../cli/0010-scheduled-automations.md). Only that device

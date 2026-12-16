@@ -1,5 +1,14 @@
 # harness-codex
 
+## 0.48.9
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+- 3be580f: Keep Alt+Shift+R for reopening tabs, move panel positioning to Alt+Shift+P and update shortcut and settings guides.
+
 ## 0.48.8
 
 _2026-12-15_

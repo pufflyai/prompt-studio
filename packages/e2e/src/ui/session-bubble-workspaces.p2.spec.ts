@@ -254,7 +254,7 @@ test.describe("Session bubble workspace selection", () => {
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Appearance", exact: true }).click();
     await expect(page.getByText("Default Side Panel", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Default (New session)", exact: true }).click();
+    await page.getByRole("button", { name: "Default Side Panel Default (New session)", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "Tickets", exact: true }).click();
     await page.keyboard.press("Escape");
     await bubble.click();
@@ -263,7 +263,7 @@ test.describe("Session bubble workspace selection", () => {
     await side.getByRole("button", { name: "Close Side Panel", exact: true }).click();
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Appearance", exact: true }).click();
-    await page.getByRole("button", { name: "Tickets", exact: true }).click();
+    await page.getByRole("button", { name: "Default Side Panel Tickets", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "Default (New session)", exact: true }).click();
     await page.keyboard.press("Escape");
     await bubble.click();
@@ -293,7 +293,7 @@ test.describe("Session bubble workspace selection", () => {
     await expect(page.getByTestId("workbench-side-panel-floating")).toBeHidden();
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Appearance", exact: true }).click();
-    await page.getByRole("button", { name: "Default (New session)", exact: true }).click();
+    await page.getByRole("button", { name: "Default Side Panel Default (New session)", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "Side Panel", exact: true }).click();
     await page.keyboard.press("Escape");
     await page.reload();
@@ -313,7 +313,7 @@ test.describe("Session bubble workspace selection", () => {
     await expect(page.locator("[data-side-panel-bubble-alignment]")).toHaveCount(0);
     await page.locator("label").filter({ has: toggle }).click();
     await expect(toggle).toBeChecked();
-    await page.getByRole("button", { name: "Side Panel", exact: true }).click();
+    await page.getByRole("button", { name: "Default Side Panel Side Panel", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "New session", exact: true }).click();
     await page.keyboard.press("Escape");
     await expect(bubble).toBeVisible();
@@ -339,7 +339,7 @@ test.describe("Session bubble workspace selection", () => {
     await expect(page.getByRole("option", { name: "Sessions", exact: true })).toHaveCount(0);
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Appearance", exact: true }).click();
-    await page.getByRole("button", { name: "Unavailable panel", exact: true }).click();
+    await page.getByRole("button", { name: "Default Side Panel Unavailable panel", exact: true }).click();
     await expect(page.getByRole("menuitemradio", { name: "Default (New session)", exact: true })).toHaveCount(0);
     await expect(page.getByRole("menuitemradio", { name: "New session", exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");

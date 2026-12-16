@@ -34,7 +34,7 @@ import { loadTicketText } from "./text-source";
 import { ticketCreateForm } from "./ticket-create-form";
 import { ticketNavigationStructure } from "./ticket-navigation-structure";
 import { createTicketPages } from "./ticket-pages";
-import { queryWorkflowSettings, saveWorkflowSettings } from "./views/workflow-settings";
+import { queryWorkflowSettings, saveWorkflowSettings, workflowSettingKeys } from "./views/workflow-settings";
 
 export { ticketResourceKind } from "./resource-kinds";
 
@@ -291,14 +291,15 @@ export const createPlannerUi = (baseUrl: string) => {
     settingsSections: [settingsSection],
     settingsPanels: [
       defineSettingsPanel({
-        id: "ticket-status",
-        view: statusSettings.ref,
+        id: "workflow-settings",
+        view: workflowSettings.ref,
+        settingKeys: workflowSettingKeys,
         slot: workbenchSlots.projectSettings,
         section: settingsSection.ref,
       }),
       defineSettingsPanel({
-        id: "workflow-settings",
-        view: workflowSettings.ref,
+        id: "ticket-status",
+        view: statusSettings.ref,
         slot: workbenchSlots.projectSettings,
         section: settingsSection.ref,
       }),

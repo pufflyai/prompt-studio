@@ -67,7 +67,7 @@ const context = async (capture: ScenarioCapture) => {
   const launch = async () => {
     if (capture.id !== "B1" && !profile)
       profile = await prepareMemoryExtensions(join(home, "public-extensions"), signal);
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     app = await launchMemoryDesktop(executable, home, profile?.sources, signal, (pid) => {
       desktopPid = pid;
     });

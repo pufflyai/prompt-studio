@@ -1,4 +1,5 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
+import { pageResourceStorageKey } from "pstdio-api-contracts";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import { canonicalResourceRef } from "../../shared/contributions/resource-identity";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "./page-registry-types";
@@ -21,5 +22,5 @@ export const pageResourceInstanceKey = (
   const normalized = resources.normalize(resource);
   if (page.document && page.resource && resourceMatchesConstraint(page.resource, normalized))
     return pageStateOwnerKey(page, normalized, resources);
-  return resources.toUri(normalized);
+  return pageResourceStorageKey(normalized, resources);
 };

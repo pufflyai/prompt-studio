@@ -8,7 +8,7 @@ test("the reviewer picker accepts the only available harness and its model by ke
   );
   await preview.getByText("Workflow & automation", { exact: true }).click();
 
-  const picker = preview.getByRole("button", { name: "Select model", exact: true });
+  const picker = preview.getByRole("button", { name: "Reviewer model Select model", exact: true });
   await picker.press("ArrowDown");
   const menu = preview
     .getByRole("menu")
@@ -24,5 +24,5 @@ test("the reviewer picker accepts the only available harness and its model by ke
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await expect(menu).toBeHidden();
-  await expect(preview.getByRole("button", { name: model, exact: true })).toBeVisible();
+  await expect(preview.getByRole("button", { name: `Reviewer model ${model}`, exact: true })).toBeVisible();
 });

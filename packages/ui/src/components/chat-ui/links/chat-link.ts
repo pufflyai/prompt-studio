@@ -31,6 +31,7 @@ export interface ChatSourcePosition {
 
 export type ParsedChatLink =
   | { kind: "file"; path: string; position?: ChatSourcePosition }
+  | { kind: "resource"; uri: string }
   | { kind: "page"; href: string }
   | { kind: "external"; href: string }
   | { kind: "invalid"; reason: string };
@@ -122,7 +123,8 @@ export const parseChatLink = (candidate: ChatLinkCandidate, dashboardOrigin?: st
   if (/^(mailto:|sms:|tel:)/i.test(source)) return { kind: "external", href: source };
   if (/^\/projects\//.test(source)) return { kind: "page", href: source };
   if (/^(~\/|\\\\|\/\/)/.test(source)) return invalid("This path has no supported workspace root.");
-  if (/^(javascript|data|vscode|pstdio):/i.test(source)) return invalid("This link scheme is unsupported.");
+  if (/^pst:\/\/extension-resource\//i.test(source)) return { kind: "resource", uri: source };
+  if (/^(javascript|data|vscode|pst|pstdio):/i.test(source)) return invalid("This link scheme is unsupported.");
   const local = localSource(source);
   if (typeof local !== "string") return local;
   const file = filePosition(local);

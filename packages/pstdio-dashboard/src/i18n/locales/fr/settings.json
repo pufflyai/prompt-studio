@@ -56,8 +56,6 @@
     "themeHelper": "S'applique à tous les projets.",
     "language": "Langue",
     "systemLanguage": "Langue du système",
-    "openRelatedResources": "Ouvrir les ressources liées",
-    "openRelatedResourcesHelper": "Ouvrir automatiquement une ressource liée récente de chaque type dans un aperçu non épinglé.",
     "defaultSidePanel": "Panneau latéral par défaut",
     "defaultSidePanelHelper": "S’ouvre lorsque vous cliquez sur la bulle.",
     "defaultPanel": "Par défaut ({{panel}})",

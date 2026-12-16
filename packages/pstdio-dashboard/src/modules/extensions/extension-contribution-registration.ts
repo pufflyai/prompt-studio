@@ -36,6 +36,7 @@ import {
   toWorkbenchWhenExpression,
 } from "@/workbench/public/extensions";
 import type { Disposable, WorkbenchModuleContext } from "@/workbench/public/index";
+import { DeclaredExtensionSettings } from "./components/declared-extension-settings";
 import { ExtensionViewWidget } from "./components/extension-view-widget";
 import { createSharedTableViews } from "./extension-board-views";
 import {
@@ -241,8 +242,8 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
             return registerFlaggedPanel(input.ctx, panel, ["teams_enabled", "managed_extensions_enabled"], owner);
           return input.ctx.settings.registerPanel(panel);
         },
-        settingsSectionId: "project",
-        settingsSectionTitle: "Project",
+        renderDeclaredSettings: (extensionId, keys) =>
+          createElement(DeclaredExtensionSettings, { projectId: input.projectId, extensionId, keys }),
         publishesCommandRefreshEvents: true,
         subscribeRefreshEvents: (listener) => {
           const unsubscribe = subscribeToExtensionEventFeed((event) => {

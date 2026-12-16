@@ -3,7 +3,7 @@ import { z } from "zod";
 import { readBearer } from "../device-http";
 import { type ControllerOptions, createWorkspaceController } from "./controller";
 import { jobFamily } from "./job-template";
-import { jobRequest, submitJob, type WorkspaceJobs } from "./jobs";
+import { jobRequest, lookupJob, submitJob, type WorkspaceJobs } from "./jobs";
 import {
   createWorkspaceMonitoring,
   type MonitoringPath,
@@ -203,6 +203,12 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     return controller.withCredential(identity.accountId, async (request, credentialExpires) => {
       const checkedRequest = async (path: string, init?: RequestInit) =>
         (await stillAuthorized()) ? request(path, init) : reply(401, { error: "Cloud sign-in required" });
+      // A retry can follow the last funded job. Recover its receipt without a new launch.
+      if ("block" in prepared && prepared.block) {
+        const { block, externalId, jobHash } = prepared;
+        const prior = await lookupJob(checkedRequest, signal, externalId, jobHash, block);
+        return prior === block ? block : forwardResponse(prior);
+      }
       if (target.kind === "preview") {
         return forwardResponse(
           await openWorkspacePreview({
