@@ -49,6 +49,15 @@ test.each([
   expect(links().map((node) => node.__candidate)).toEqual([{ source, origin: "text" }]);
 });
 
+test("keeps closing prose delimiters out of resource queries", () => {
+  const { editor, links } = pathEditor();
+  const source = "pst://extension-resource/ticket/t1?extensionId=pstdio.planner&projectId=p";
+  const text = `(see ${source}). [also ${source}] and (${source}).`;
+  editor.update(() => importMarkdownToLexical(text), { discrete: true });
+  expect(links().map((node) => node.__candidate.source)).toEqual([source, source, source]);
+  editor.read(() => expect($getRoot().getTextContent()).toBe(text));
+});
+
 test("preserves punctuation in a resource ID inside prose delimiters", () => {
   const { editor, links } = pathEditor();
   const source = "pst://extension-resource/note/a(b.";

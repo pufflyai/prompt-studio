@@ -9,7 +9,9 @@ const resourceToken = (value: string) => {
   const prefix = /^[([{]*(?=pst:\/\/extension-resource\/)/i.exec(value)?.[0];
   if (prefix === undefined) return;
   let source = value.slice(prefix.length);
-  if (prefix || source.includes("?")) source = source.replace(/[.,;:!?]+$/, "");
+  // URLSearchParams escapes brackets, so a closer can belong to prose that began several words earlier.
+  if (source.includes("?")) return { source: source.replace(/[)\]}.,;:!?]+$/, ""), offset: prefix.length };
+  if (prefix) source = source.replace(/[.,;:!?]+$/, "");
   else source = source.replace(/[,;:]+$/, "");
   for (const wrapper of [...prefix].reverse()) {
     if (!source.endsWith(delimiters[wrapper]!)) return;
