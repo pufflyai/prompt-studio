@@ -1,15 +1,13 @@
 import { LoadingState } from "@pstdio/ui";
-import { createElement, lazy, Suspense } from "react";
+import { createElement, Suspense } from "react";
 import { getWorkbenchRenderers, type WorkbenchCore } from "../../model";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-params-dialog";
 
-const WorkbenchKanbanView = lazy(() =>
-  import("./kanban-view").then((module) => ({ default: module.WorkbenchKanbanView })),
-);
-const WorkbenchResourceListView = lazy(() =>
-  import("../resource-list/install-resource-list-renderer").then((module) => ({
-    default: module.renderWorkbenchResourceList,
-  })),
+import { loadCollectionView } from "./load-collection-view";
+
+const WorkbenchKanbanView = loadCollectionView(async () => (await import("./kanban-view")).WorkbenchKanbanView);
+const WorkbenchResourceListView = loadCollectionView(
+  async () => (await import("../resource-list/install-resource-list-renderer")).renderWorkbenchResourceList,
 );
 
 // Track per-core installation so repeated <Workbench> renders are idempotent.
