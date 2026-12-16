@@ -158,9 +158,14 @@ export const launchMemoryDesktop = async (
   }
 };
 
-export const memoryRequest = async (runtime: RuntimeDescriptor, path: string, body?: object) => {
+export const memoryRequest = async (
+  runtime: RuntimeDescriptor,
+  path: string,
+  body?: object,
+  method: "GET" | "POST" | "PATCH" = body ? "POST" : "GET",
+) => {
   const response = await fetch(`${runtime.origin}/v1${path}`, {
-    method: body ? "POST" : "GET",
+    method,
     headers: { ...runtimeAuthorization(runtime), "content-type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
