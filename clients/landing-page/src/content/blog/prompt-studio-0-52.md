@@ -33,7 +33,9 @@ Supervisor learns from completed tasks by proposing memory changes, and you appr
 
 ## Connect Slack
 
-Install the Supervisor and Channels extensions, then choose **Set up Supervisor** under **Supervisor** in the project navigation panel. Connect your Slack workspace in **Settings → Channels**. Then approve the destination in **Supervisor → Instructions → Channels**, because everyone who can read the thread sees Supervisor’s replies.
+Install the Supervisor and Channels extensions, then choose **Set up Supervisor** under **Supervisor** in the project navigation panel.
+
+Connect your Slack workspace in **Settings → Channels**. Then approve the destination in **Supervisor → Instructions → Channels**, because everyone who can read the thread sees Supervisor’s replies.
 
 Copy the **Supervisor ID**, run **Open Slack tools** from the command palette, and add a binding in **Bindings** with that ID, the channel, and the Slack members allowed to talk to Supervisor.
 
