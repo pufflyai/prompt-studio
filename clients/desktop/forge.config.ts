@@ -32,6 +32,7 @@ const config: ForgeConfig = {
   packagerConfig: {
     // Verify cached Electron archives with the pinned package hashes without another GitHub request.
     download: { checksums },
+    protocols: [{ name: "Prompt Studio", schemes: ["pst"] }],
     appBundleId: "studio.prompt.desktop",
     appCategoryType: "public.app-category.developer-tools",
     asar: true,
@@ -116,6 +117,7 @@ const config: ForgeConfig = {
       platforms: ["linux"],
       config: {
         options: {
+          mimeType: ["x-scheme-handler/pst"],
           bin: desktopPackageName("linux"),
           homepage: "https://prompt.studio",
           icon: join(assetsRoot, "icon.png"),

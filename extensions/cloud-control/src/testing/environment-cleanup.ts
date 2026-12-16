@@ -8,7 +8,7 @@ import {
 import { recoveryApi } from "./cloud-runner";
 import { resumeUnfinishedCollection } from "./collection";
 import { type Api, canRetryControllerRequest, waitForControllerPoll } from "./connection";
-import { ownsEnvironment, readEnvironment, releaseEnvironment, stopEnvironment } from "./environments";
+import { ownsEnvironment, readEnvironment, releaseEnvironment, stopEnvironment, stoppingOrEnded } from "./environments";
 import { changed, notifyRunChange } from "./events";
 import { handoffLegacyRun, recoverLegacyClaims } from "./legacy-claims";
 import { budgetedRecovery, RecoveryBudgetExhausted, recoveryOrder } from "./recovery-budget";
@@ -76,12 +76,11 @@ export async function cleanupRunEnvironment(
     try {
       const environment = await readEnvironment(deps.api, input.environmentId, signal);
       if (!(await stillOwnsCleanup(deps.store, input))) return { stopped: false };
-      if (
-        !["terminating", "preserving", "succeeded", "failed", "canceled", "expired", "preserved"].includes(
-          environment.state,
-        )
-      )
-        await stopEnvironment(deps.api, input.environmentId, signal);
+      if (stoppingOrEnded(environment.state)) break;
+      const observed = await stopEnvironment(deps.api, input.environmentId, signal);
+      // Provisioning can return to the queue during cancellation. Keep
+      // the cleanup intent and ownership for the next recovery sweep.
+      if (!stoppingOrEnded(observed.state)) return { stopped: false, deferred: true };
       break;
     } catch (error) {
       signal?.throwIfAborted();

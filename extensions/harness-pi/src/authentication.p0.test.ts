@@ -1,9 +1,12 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ProjectTrustStore } from "@earendil-works/pi-coding-agent";
 import { runPiAccountWorker } from "./authentication";
+
+// This fixture launches native account workers twice to check saved project trust.
+if (process.platform === "darwin" && process.arch === "x64") setDefaultTimeout(30_000);
 
 const fixture = async () => {
   const root = mkdtempSync(join(tmpdir(), "pi-account-"));

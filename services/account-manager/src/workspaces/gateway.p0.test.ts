@@ -509,3 +509,41 @@ test("replayed launches recover the original job even after the transfer signatu
   expect((await retry.json()).id).toBe(workspaceId);
   expect((await submit("make serve")).status).toBe(409);
 });
+
+test("hard admission blocks stop discovery and uploads but allow recovery of existing results", async () => {
+  let blocked = false;
+  const { call, calls } = fixture("views.fixture.net", true, "ok", false, {
+    ...jobs,
+    budgetBlock: async () => (blocked ? "exhausted" : undefined),
+  });
+  const path = "/v1/workspaces/jobs";
+  const headers = { authorization: "Bearer workspace-grant" };
+  const transfer = (object: string) => call("/v1/workspaces/transfers", launch({ runId: job.runId, object }));
+  expect((await call(path, launch(job))).status).toBe(200);
+  blocked = true;
+  const discovery = await call(path, { headers });
+  expect(discovery.status).toBe(503);
+  expect(await discovery.json()).toMatchObject({
+    error: { code: "runner.admission_paused", message: expect.stringContaining("monthly") },
+  });
+  expect((await transfer("source")).status).toBe(503);
+  expect((await transfer("result")).status).toBe(200);
+  expect((await transfer("log")).status).toBe(200);
+  const retry = await call(path, launch(job));
+  expect((await retry.json()).id).toBe(workspaceId);
+  expect((await call(path, launch({ ...job, command: "different" }))).status).not.toBe(200);
+  expect(calls.filter((c) => c.url.endsWith("/v1/workspaces") && c.body)).toHaveLength(1);
+  blocked = false;
+  expect((await call(path, { headers })).status).toBe(200);
+});
+
+test("no job enters the queue if admission closes after upload", async () => {
+  const { call, calls } = fixture("views.fixture.net", true, "ok", false, {
+    ...jobs,
+    budgetBlock: async () => "overdue",
+  });
+  const response = await call("/v1/workspaces/jobs", launch(job));
+  expect(response.status).toBe(503);
+  expect((await response.json()).error.message).toContain("cleanup");
+  expect(calls.some((c) => c.url.endsWith("/v1/workspaces") && c.body)).toBe(false);
+});

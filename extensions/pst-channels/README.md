@@ -39,6 +39,10 @@ All configuration and inspection commands use the `pst pstdio.channels` namespac
 
 For a custom routine, ask Supervisor to return only a JSON object such as `{"activity":"Check complete","channel":"Review needed"}`. Use a nonempty Activity summary and a channel message of 1–3,000 characters, or `"channel":null` to stay quiet. A plain text reply stays in Activity.
 
+To answer an alert in its original Supervisor session, set up the destination as a Slack source targeting that Supervisor before the alert is sent. Choose **Mentions and follow-ups** to answer in the thread without mentioning the bot. With **Mentions only**, mention the bot in your reply. Allowed users still apply. A sending-only destination cannot receive replies.
+
+New alerts with a confirmed Slack timestamp link back to the routine session. Each reply includes the original alert so Supervisor can tell which question you answered. Several alerts can share a session when a routine reuses it. Changing the source retires that link. Update both Supervisor and Channels for this feature.
+
 The selected routine can send one message per run. Use `pst pstdio.channels deliveries list` to check Slack delivery. For manual configuration, use **Configure Supervisor alerts** with the routine ID and revision from `pst pstdio.agents routines show --routine-id <id>` and the destination from `pst pstdio.channels destinations list`.
 
 ## Delivery and recovery
@@ -94,9 +98,9 @@ Incoming payloads are staged before Slack receives an acknowledgement. Queue pre
 
 ## Use Supervisor
 
-Open **Supervisor → Instructions → Channels**. Choose **Allow access** for a configured destination or **Add channel** to enter an exact app, workspace and channel ID. Review the audience before confirming. Each new Slack thread starts with the current Instructions and project memory. Review both before sharing them with everyone who can see that Slack thread. Private user memory is outside this integration.
+Open **Supervisor → Instructions → Channels**. Choose **Allow access** for a configured destination or **Add channel** to enter an exact app, workspace and channel ID. Review the audience before confirming. Each new Slack conversation starts with the current Instructions and project memory. Replies to routine alerts use the original session’s Instructions and memory. Review both before sharing them with everyone who can see that Slack thread. Private user memory is outside this integration.
 
-In **Settings → Channels → Slack → Add source** or **Edit source**, select **Supervisor**. A thread stays on that agent and its dedicated session. Editing Instructions, memory or configuration keeps the approval and binding. New threads use the current Instructions and memory. Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Supervisor extension stops the route and shows an unavailable target. Harness-only bindings work with Channels installed by itself.
+In **Settings → Channels → Slack → Add source** or **Edit source**, select **Supervisor**. A thread stays on that agent and its original session. Editing Instructions, memory or configuration keeps the approval and binding. New threads use the current Instructions and memory. Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Supervisor extension stops the route and shows an unavailable target. Harness-only bindings work with Channels installed by itself.
 
 When a Slack message reaches a Supervisor thread, Channels posts the Supervisor's opening explanation to the thread as soon as the run produces it: once the Supervisor moves on to reasoning or a tool, waits for an approval, or leaves a complete sentence unchanged for five seconds. A quiet acknowledgement (`NO_SLACK_REPLY`) never posts. The final answer then posts as a new reply below the plan, in the binding's reply format, without repeating it. If the plan was the whole answer, nothing more posts. If the run fails, is cancelled, loses its session, or ends without an answer, Channels adds a reply saying the request stopped and some steps in the plan may not have been done. If Slack refuses that note, the conversation shows the problem so someone can tell the thread.
 

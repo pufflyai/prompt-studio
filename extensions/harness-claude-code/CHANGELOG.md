@@ -1,5 +1,17 @@
 # harness-claude-code
 
+## 0.49.0
+
+_2026-12-16_
+
+### Minor Changes
+
+- 1e11623: Discover Claude Code commands and skills in the selected workspace before the first message.
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
 ## 0.48.5
 
 _2026-12-13_

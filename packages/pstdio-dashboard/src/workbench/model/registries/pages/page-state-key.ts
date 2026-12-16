@@ -1,4 +1,5 @@
 import type { PageLocation, ResourceRef } from "@pstdio/sdk/extensions";
+import { pageResourceStorageKey } from "pstdio-api-contracts";
 import { workbenchPageLocationKey } from "../../controllers/page-location/page-location-normalization";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "./page-registry-types";
 
@@ -9,7 +10,7 @@ export const pageStateOwnerKey = (
 ) =>
   page.resource && resource
     ? `${page.id}|${JSON.stringify([
-        resources.toUri(resources.normalize(resource)),
+        pageResourceStorageKey(resources.normalize(resource), resources),
         page.document ? resource.metadata?.[page.document.metadataKey] : null,
       ])}`
     : page.id;

@@ -1,5 +1,13 @@
 # harness-copilot
 
+## 0.48.3
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
 ## 0.48.2
 
 _2026-11-30_

@@ -1,4 +1,4 @@
-import type { ChildProcess } from "node:child_process";
+import { type ChildProcess, execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -106,11 +106,16 @@ const launchPackaged = async <T>(
   home: string,
   runtimeEnvironment: Record<string, string>,
   waitForStartup: (home: string) => Promise<T>,
+  resourceLink?: string,
 ) => {
   const startedAt = Date.now();
   const child = spawnPackagedProcess(
     packageLayout.executable,
-    ["--remote-debugging-port=0", `--user-data-dir=${join(home, "electron-user-data")}`],
+    [
+      "--remote-debugging-port=0",
+      `--user-data-dir=${join(home, "electron-user-data")}`,
+      ...(resourceLink ? [resourceLink] : []),
+    ],
     {
       cwd: home,
       env: { ...packagedEnvironment(home), ...runtimeEnvironment },
@@ -152,8 +157,17 @@ const launchPackaged = async <T>(
   }
 };
 
-export const launchPackagedWindow = async (home: string, runtimeEnvironment: Record<string, string> = {}) => {
-  const { startup: runtime, ...window } = await launchPackaged(home, runtimeEnvironment, waitForDescriptor);
+export const launchPackagedWindow = async (
+  home: string,
+  runtimeEnvironment: Record<string, string> = {},
+  resourceLink?: string,
+) => {
+  const { startup: runtime, ...window } = await launchPackaged(
+    home,
+    runtimeEnvironment,
+    waitForDescriptor,
+    resourceLink,
+  );
   return { ...window, runtime };
 };
 
@@ -171,8 +185,12 @@ export const launchPackagedRecovery = async (home: string, runtimeEnvironment: R
   return window;
 };
 
-export const launchPackagedApp = async (home: string, runtimeEnvironment: Record<string, string> = {}) => {
-  const app = await launchPackagedWindow(home, runtimeEnvironment);
+export const launchPackagedApp = async (
+  home: string,
+  runtimeEnvironment: Record<string, string> = {},
+  resourceLink?: string,
+) => {
+  const app = await launchPackagedWindow(home, runtimeEnvironment, resourceLink);
   try {
     const page = await waitForWorkbenchPage(app.lifecyclePage, app.runtime.origin);
     const visibleAt = await waitForVisibleElement(page, "#root");
@@ -220,6 +238,35 @@ export const waitForExit = (child: ChildProcess) =>
     expect(child.exitCode).toBe(0);
     expect(child.signalCode).toBeNull();
   });
+
+export const forwardPackagedLink = async (home: string, uri: string) => {
+  if (process.platform === "darwin") {
+    // Check the packaged declaration and deliver the URL via LaunchServices to
+    // this running bundle without changing the developer's default handler.
+    const bundle = resolve(packageLayout.executable, "../../..");
+    const types = execFileSync(
+      "/usr/bin/plutil",
+      ["-extract", "CFBundleURLTypes", "json", "-o", "-", join(bundle, "Contents/Info.plist")],
+      { encoding: "utf8" },
+    );
+    expect(JSON.parse(types)).toContainEqual(expect.objectContaining({ CFBundleURLSchemes: ["pst"] }));
+    const open = spawnPackagedProcess("/usr/bin/open", ["-a", bundle, uri], { stdio: "pipe" });
+    await waitForExit(open);
+    return;
+  }
+  const child = spawnPackagedProcess(
+    packageLayout.executable,
+    [`--user-data-dir=${join(home, "electron-user-data")}`, uri],
+    {
+      cwd: home,
+      env: packagedEnvironment(home),
+      stdio: "pipe",
+    },
+  );
+  child.stdout.resume();
+  child.stderr.resume();
+  await waitForExit(child);
+};
 
 export const runPackagedCli = (home: string, args: string[], runtimeEnvironment: Record<string, string> = {}) =>
   test.step(`Run packaged CLI ${args[0] ?? ""}`, () =>

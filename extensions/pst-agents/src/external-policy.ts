@@ -28,6 +28,10 @@ export const requestSchema = installationSchema.extend({
   threadId: z.string().regex(/^\d{10,}\.\d{6}$/),
   bindingGeneration: z.number().int().positive(),
   eventId: identifier,
+  alertOccurrenceId: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   // Room for a 12,000-character Slack message, its thread instructions and the list of shared files.
   prompt: z.string().max(20_000).optional(),
   // Session attachments Channels uploaded for this message. The host checks that they exist in this project.

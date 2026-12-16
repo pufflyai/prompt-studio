@@ -5,7 +5,7 @@ export { redactSensitiveText };
 import { errorDetails } from "./error-details";
 import { rotatingDestination } from "./retention";
 
-export { logFiles, readLogTail } from "./retention";
+export { drainLogWrites, logFiles, readLogTail } from "./retention";
 export { errorDetails };
 
 import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs";

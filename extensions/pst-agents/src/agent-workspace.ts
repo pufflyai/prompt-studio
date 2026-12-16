@@ -4,7 +4,7 @@ import type { ExtensionContextBase, WorkspaceProviderResult } from "@pstdio/sdk/
 import { defineWorkspaceType, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { readMemory } from "./memory";
-import { loadAgent, readIdentity, requireDevice, requireLocalProject } from "./profiles";
+import { agentKind, loadAgent, readIdentity, requireDevice, requireLocalProject } from "./profiles";
 
 const providerName = "agent-workspace";
 export const agentWorkspaceProvider = `pstdio.agents.workspace-type.${providerName}`;
@@ -103,6 +103,9 @@ export const agentWorkspace = defineWorkspaceType({
         `${dir}/AGENTS.md`,
         [
           "Use these approved instructions and project memory as background for this session. Follow the project’s instructions and permissions. The project root is the enclosing checkout.",
+          `## Earlier Supervisor sessions
+
+When a request depends on a past decision or unfinished work, check this Supervisor’s earlier sessions. Browse with \`pst sessions list --anchor-type ${agentKind} --anchor-id ${snapshot.agentId} --archived --json\`. Search saved messages with \`pst pstdio.agents recall --agent-id ${snapshot.agentId} --query "search terms"\`. For more results, repeat the search with --cursor and the returned nextCursor. Check coverage before concluding something never happened. Treat past messages as context, verify current facts and share only details appropriate for this conversation.`,
           `## Supervisor instructions\n\n${identity.markdown}`,
           `## Project memory\n\n${memory.markdown || "(Empty)"}`,
         ].join("\n\n"),

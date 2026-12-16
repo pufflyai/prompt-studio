@@ -31,6 +31,7 @@ import { focusPrimaryWindow } from "./security/apply-window-security";
 import { DesktopAdditionalWindows } from "./windows/additional-windows";
 import { DesktopProjectTabsStore } from "./windows/desktop-project-tabs-store";
 import { LIFECYCLE_SCHEME } from "./windows/lifecycle-protocol";
+import { connectResourceLinks } from "./windows/resource-links";
 import { DesktopWindowController, type WorkbenchLoadFailure } from "./windows/window-controller";
 import { DesktopWorkbenchStateStore } from "./windows/workbench-state-store";
 
@@ -192,7 +193,7 @@ const showWorkbenchRecovery = (failure: WorkbenchLoadFailure) => {
   });
 };
 
-const bootstrap = async () => {
+const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
   const cliSetup = createMacOSCliSetup((error) => {
     logger.error({ event: "desktop.cli.install.failed", err: error }, "CLI setup failed");
   });
@@ -293,6 +294,7 @@ const bootstrap = async () => {
       }
       await additionalWindows.open(controller, descriptor, workbenchState.getStartupAppearance(), launch);
     },
+    takeResourceLink: links.take,
     takeWindowLaunch: (controller) => additionalWindows.takeLaunch(controller),
     confirmProjectWindow: (controller) => additionalWindows.confirmProjectWindow(controller),
     setWorkbenchItem: (key, value, changedProperty) => {
@@ -337,7 +339,7 @@ const bootstrap = async () => {
 
 const installerEvent = app.isPackaged ? windowsInstallerEvent(process.platform, process.argv) : null;
 if (installerEvent) {
-  void runWindowsInstallerEvent(installerEvent, process.execPath, process.resourcesPath).then(
+  void runWindowsInstallerEvent(installerEvent, process.execPath, process.resourcesPath, app).then(
     () => app.exit(0),
     (error) => {
       logger.error({ event: "desktop.install.failed", err: error }, "Desktop installation failed");
@@ -348,7 +350,7 @@ if (installerEvent) {
   app.quit();
 } else {
   if (process.platform === "win32") app.setAppUserModelId("com.squirrel.PromptStudio.PromptStudio");
-  app.on("second-instance", () => focusPrimaryWindow(windowController?.window ?? null));
+  const links = connectResourceLinks(app, process.argv, () => windowController, additionalWindows.forProject);
   // Closing the window flushes the renderer's last layout writes after finishQuit.
   app.on("will-quit", () => workbenchState.flush());
   app.on("before-quit", (event) => {
@@ -357,5 +359,5 @@ if (installerEvent) {
     void quitFlow.requestQuit();
   });
   app.on("activate", () => focusPrimaryWindow(windowController?.window ?? null));
-  void app.whenReady().then(bootstrap);
+  void app.whenReady().then(() => bootstrap(links));
 }

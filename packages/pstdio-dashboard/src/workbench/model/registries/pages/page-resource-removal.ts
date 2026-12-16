@@ -1,4 +1,5 @@
 import type { PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import { pageResourceStorageKey } from "pstdio-api-contracts";
 import { placementIdentityKey } from "../layout/placement-reconciliation";
 import { removeLocationResources, removeViewContextResources } from "./page-location-resource-removal";
 import { isSingleViewPage, primarySlot } from "./page-main";
@@ -12,7 +13,7 @@ export const removePageResource = <Value>(
   resources: WorkbenchPageResourceCodec,
   retained: readonly PlacementIdentity[],
 ) => {
-  const key = (value: ResourceRef) => resources.toUri(resources.normalize(value));
+  const key = (value: ResourceRef) => pageResourceStorageKey(resources.normalize(value), resources);
   const removedKey = key(resource);
   let referenced = false;
   const matches = (candidate: ResourceRef) => {

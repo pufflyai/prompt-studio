@@ -14,6 +14,7 @@ type TargetLookup = Installation & {
   threadId: string;
   bindingGeneration: number;
   eventId: string;
+  alertOccurrenceId?: string;
   prompt?: string;
   attachments?: { file_id: string }[];
 };
@@ -154,6 +155,7 @@ export const resolveAgentRequest = async (
       threadId: event.threadTs,
       bindingGeneration: event.generation,
       eventId: event.id,
+      ...(operation === "start" && event.alertOccurrenceId ? { alertOccurrenceId: event.alertOccurrenceId } : {}),
       ...(prompt ? { prompt } : {}),
       // Only send the field when needed so messages without files still reach an older Agents extension.
       ...(prompt && attachments.length ? { attachments } : {}),

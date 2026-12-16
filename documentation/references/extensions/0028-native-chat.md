@@ -266,6 +266,11 @@ this opt-in for a provider with its own command semantics.
 Set `nativeLinks: true` and supply `workspaceId` for the host workspace link and
 image resolver. It preserves scoped relative/absolute paths, line positions,
 resource-owned paths, canonical project links, web icons and safe external tabs.
+Chat also opens Prompt Studio resource links such as
+`pst://extension-resource/ticket/123?extensionId=pstdio.planner&projectId=abc`.
+The resource must belong to the conversation project. If the link omits
+`projectId`, the host uses that project. The project's configured resource
+opener determines the destination. These links work without a workspace folder.
 Native file parts reuse authenticated blob URLs for the current project’s session
 attachments and the provider’s own stored files; arbitrary API paths are excluded.
 Draft and queued-edit image attachments use the same scoped authentication adapter

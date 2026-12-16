@@ -464,6 +464,7 @@ const checkDelivery = async (choice: string) => {
     legacy: "Choose a time.",
     short: "Please choose a release window.",
     multibyte: "朝".repeat(1500),
+    "pending link": "Should I prioritize the release?",
   };
   const channel = messages[choice as keyof typeof messages] ?? null;
   const { ctx, agent, receipts } = await routineFixture();
@@ -479,8 +480,13 @@ const checkDelivery = async (choice: string) => {
   const [receipt] = receipts.values();
   receipt!.exitCause = "completed";
   const sent: unknown[] = [];
+  let pendingLink = choice === "pending link";
   let overloaded = choice === "multibyte";
   ctx.commands.execute = (async (_ref, { params }) => {
+    if (pendingLink) {
+      pendingLink = false;
+      return { ok: true, status: "success", value: { queued: false, retry: true } };
+    }
     if (overloaded) {
       overloaded = false;
       return { ok: false, status: "rejected", code: "extension_overloaded", reason: "Retry" };
@@ -638,7 +644,7 @@ const checkDelivery = async (choice: string) => {
 
 // The short case waits 1.65 s for each of two conversation reads before checking delivery.
 test("Activity and delivery respect the model's short choice", () => checkDelivery("short"), 15_000);
-test.each(["multibyte", "quiet", "legacy", "paused", "already paused"])(
+test.each(["pending link", "multibyte", "quiet", "legacy", "paused", "already paused"])(
   "Activity and delivery respect the model's %s choice",
   checkDelivery,
 );

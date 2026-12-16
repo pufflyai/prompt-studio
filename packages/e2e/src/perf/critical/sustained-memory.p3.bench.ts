@@ -21,6 +21,7 @@ await runScenario("B5", (capture) =>
         assert(value !== undefined && Number.isFinite(value), "Renderer heap counter missing");
         return value;
       },
+      context.signal,
     );
     let closed = false;
     try {
@@ -49,20 +50,25 @@ await runScenario("B5", (capture) =>
       assert(performance.now() - started >= workload.durationMs);
       sampler.phase("after");
       await Bun.sleep(workload.sampleIntervalMs);
-      const memory = await sampler.close();
       closed = true;
-      capture.detail("memory", memory);
+      const memory = await sampler.close();
+      capture.detail(memory.samplingError ? "incomplete-memory" : "memory", memory);
+      assert.equal(memory.samplingError, undefined);
       assert.equal(memory.missingSamples, 0);
       assert.equal(memory.missingMs, 0);
       assert(memory.maximumGapMs <= 1_000, "Whole-app samples must cover at least 1 Hz");
       assert(memory.durationMs >= workload.durationMs, "Incomplete ten-minute memory window");
       assert(memory.averageBytes !== null && memory.rssPeakBytes !== null && memory.heapPeakBytes !== null);
+      assert(memory.residentAverageBytes !== null, "Incomplete resident memory coverage");
+      assert(memory.measuredPeakBytes !== null, "Incomplete native memory coverage");
+      assert(memory.maximumProcessCount !== null, "Missing process count");
       assert.equal(memory.cycles.length, workload.cycles);
       assert(memory.cycles.every((cycle) => cycle.retainedBytes !== null));
       const retained = memory.cycles.map((cycle) => cycle.retainedBytes!);
       capture.record("native-average", memory.averageBytes);
       capture.record("native-peak", memory.measuredPeakBytes);
       capture.record("retained-growth", Math.max(...retained) - retained[0]!);
+      capture.record("resident-average", memory.residentAverageBytes);
       capture.record("resident-peak", memory.rssPeakBytes);
       capture.record("js-heap-peak", memory.heapPeakBytes);
       capture.record("processes", memory.maximumProcessCount);

@@ -1,6 +1,7 @@
 import { Box, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage, PopoverHeader, ScrollArea, Tooltip } from "@pstdio/ui";
 import { Check, Copy, Gauge } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 import { extensionName } from "../cpu-sources";
 import { performanceHistory } from "../performance-history";
 import { useTranslations } from "../translations";
@@ -68,10 +69,32 @@ export interface PerformancePopoverContentProps extends CpuSectionProps {
   actionError?: { message: string; source: "metrics" | "render-overlay" };
   onCopy: () => void;
   onDismissActionError: () => void;
+  onContentHeightChange?: (height: number) => void;
 }
 
 export const PerformancePopoverContent = (props: PerformancePopoverContentProps) => {
-  const { copied, copying, actionError, onCopy, onDismissActionError, renderOverlay, ...cpu } = props;
+  const { copied, copying, actionError, onCopy, onDismissActionError, onContentHeightChange, renderOverlay, ...cpu } =
+    props;
+  const header = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const footer = useRef<HTMLDivElement>(null);
+  const hasFooter = renderOverlay !== undefined;
+  useLayoutEffect(() => {
+    if (!onContentHeightChange) return;
+    // Measure the readings independently of the iframe so they can grow behind the scroll area.
+    const sections = [header.current, content.current, hasFooter ? footer.current : null].filter(
+      (section) => section !== null,
+    );
+    const measure = () =>
+      onContentHeightChange(
+        Math.ceil(sections.reduce((height, section) => height + section.getBoundingClientRect().height, 0)),
+      );
+    const observer = new ResizeObserver(measure);
+    for (const section of sections) observer.observe(section);
+    measure();
+    return () => observer.disconnect();
+  }, [hasFooter, onContentHeightChange]);
+
   const { snapshot } = cpu;
   const { t } = useTranslations();
   const buckets = snapshot?.frameRate ?? [];
@@ -92,20 +115,26 @@ export const PerformancePopoverContent = (props: PerformancePopoverContentProps)
   ) : null;
 
   return (
-    <Stack gap="0" minH="0" maxH="100dvh" overflow="hidden" data-testid="performance-popover">
-      <PopoverHeader
-        icon={<Gauge />}
-        title={t("popover.title", "Performance")}
-        flexShrink="0"
-        actions={
-          <Tooltip content={copyLabel}>
-            <IconButton size="2xs" variant="ghost" aria-label={copyLabel} loading={copying} onClick={onCopy}>
-              {copied ? <Check /> : <Copy />}
-            </IconButton>
-          </Tooltip>
-        }
-      />
-      <ScrollArea minH="0" contentProps={{ paddingX: "md", paddingBottom: "sm" }}>
+    <Stack gap="0" minH="0" maxH="100dvh" overflowY="auto" data-testid="performance-popover">
+      <Box ref={header} flexShrink="0">
+        <PopoverHeader
+          icon={<Gauge />}
+          title={t("popover.title", "Performance")}
+          actions={
+            <Tooltip content={copyLabel}>
+              <IconButton size="2xs" variant="ghost" aria-label={copyLabel} loading={copying} onClick={onCopy}>
+                {copied ? <Check /> : <Copy />}
+              </IconButton>
+            </Tooltip>
+          }
+        />
+      </Box>
+      <ScrollArea
+        minH="0"
+        contentRef={content}
+        contentProps={{ paddingX: "md", paddingBottom: "sm" }}
+        viewportProps={{ overscrollBehaviorY: "contain" }}
+      >
         <Stack gap="sm">
           {actionError?.source === "metrics" ? actionAlert : null}
           <FrameRateSection buckets={buckets} />
@@ -129,7 +158,15 @@ export const PerformancePopoverContent = (props: PerformancePopoverContentProps)
         </Stack>
       </ScrollArea>
       {renderOverlay ? (
-        <Stack gap="xs" flexShrink="0" paddingX="md" paddingY="sm" borderTopWidth="1px" borderColor="border.subtle">
+        <Stack
+          ref={footer}
+          gap="xs"
+          flexShrink="0"
+          paddingX="md"
+          paddingY="sm"
+          borderTopWidth="1px"
+          borderColor="border.subtle"
+        >
           {actionError?.source === "render-overlay" ? actionAlert : null}
           <ReactRenderControl {...renderOverlay} />
         </Stack>

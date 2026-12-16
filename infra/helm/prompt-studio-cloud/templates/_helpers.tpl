@@ -62,7 +62,18 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   value: {{ printf "%s/accounts" $origin | quote }}
 - name: WORKSPACES_CONTROLLER_ORIGIN
   value: {{ printf "http://pocketcoder-server-live:%v" .root.Values.pocketcoder.service.port | quote }}
+{{- $sidecars := .root.Values.pocketcoder.sidecars }}
 {{- with .root.Values.workspaces.jobs }}
+{{- range $sidecars }}
+{{- if eq .name "workspace-admission" }}
+{{- range .env }}
+{{- if eq .name "WORKSPACE_JOB_RESERVATIONS" }}
+- name: WORKSPACE_JOB_RESERVATIONS
+  value: {{ .value | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
 - name: WORKSPACES_JOBS
   value: {{ .policy | toJson | quote }}
 - name: WORKSPACES_PREVIEW_VIEW_ORIGIN

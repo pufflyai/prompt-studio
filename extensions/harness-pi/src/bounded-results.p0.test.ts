@@ -1,6 +1,9 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { toolResultBytes } from "@pstdio/sdk/extensions";
 import { normalizePiMessages, retainPiToolResult } from "./messages";
+
+// The 76 MB result case took 29.4 seconds on a loaded Intel macOS release runner.
+if (process.platform === "darwin" && process.arch === "x64") setDefaultTimeout(45_000);
 
 test("Pi failed results share one aggregate allowance across output and error details", () => {
   const text = `HEAD${"x".repeat(76_000_000)}TAIL`;

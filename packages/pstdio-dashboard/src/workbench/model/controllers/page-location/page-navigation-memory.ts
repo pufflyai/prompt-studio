@@ -1,4 +1,5 @@
 import type { PageLocation, ResourceRef } from "@pstdio/sdk/extensions";
+import { pageResourceStorageKey } from "pstdio-api-contracts";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "../../registries/pages/page-registry";
 import { workbenchPageLocationKey, workbenchPageRefKey } from "./page-location-normalization";
 import type { RememberedWorkbenchPageLocation } from "./page-location-types";
@@ -15,7 +16,7 @@ export const createPageNavigationMemory = (input: {
   let project: string | undefined;
   const entries = new Set<MemoryEntry>();
   let references: Map<string, Set<MemoryEntry>> | undefined;
-  const key = (resource: ResourceRef) => input.resources.toUri(input.resources.normalize(resource));
+  const key = (resource: ResourceRef) => pageResourceStorageKey(input.resources.normalize(resource), input.resources);
   const indexEntry = (entry: MemoryEntry, index: Map<string, Set<MemoryEntry>>) => {
     const keys = new Set<string>();
     for (const start of [entry.saved, entry.saved.location]) {
@@ -53,7 +54,7 @@ export const createPageNavigationMemory = (input: {
     JSON.stringify([
       workbenchPageRefKey(context.page),
       declaration(context)?.main.kind === "panels" && context.resource
-        ? input.resources.toUri(input.resources.normalize(context.resource))
+        ? pageResourceStorageKey(input.resources.normalize(context.resource), input.resources)
         : null,
       context.parent ? workbenchPageLocationKey(context.parent, input.resources, input.pages()) : null,
     ]);

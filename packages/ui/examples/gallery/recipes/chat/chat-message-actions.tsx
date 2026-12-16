@@ -96,7 +96,7 @@ const panelProps = {
 export const TurnBoundaries: Story = {
   id: "patterns-chat-message-actions--turn-boundaries",
   description:
-    "User avatars sit at the right edge. Timestamps match, and assistant actions follow the final text in a turn.",
+    "User message actions sit below the bubble, with the avatar at the right edge. Assistant actions follow the final text in a turn.",
   render: () => (
     <HStack alignItems="flex-start" gap="md">
       <Box data-message-action-example="completed" width="480px">

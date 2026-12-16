@@ -4,6 +4,7 @@ import { setInboundStatus } from "./inbound-status";
 import { type Inbound, type InboundFile, readInbound } from "./inbound-store";
 import { type ConversationMessages, finalSlackText, shorten } from "./reply-segments";
 import { slackFilesPrompt } from "./slack-files";
+import { readDeliveryText } from "./store";
 
 export const quietReply = "NO_SLACK_REPLY";
 /** The longest prompt Supervisor's external-start and external-continue accept. */
@@ -22,6 +23,7 @@ export const readInboundText = async (ctx: CommandContext, event: Inbound) => {
 
 // The file note is appended after the mention check so a file name cannot address the agent.
 export const threadPrompt = (event: Inbound, text: string, fileNote = "") => {
+  if (event.alertOccurrenceId) return `External Slack reply from ${event.senderId}:\n\n${text}${fileNote}`;
   if (startsConversation(event)) return `${text}${fileNote}`;
   const instruction = mentionsBot(event, text)
     ? "You were directly mentioned. Reply to this message.\n"
@@ -33,6 +35,11 @@ export const threadPrompt = (event: Inbound, text: string, fileNote = "") => {
 export const slackRequest = async (ctx: CommandContext, event: Inbound, files: InboundFile[], opening = "") => {
   const decoded = await readInboundText(ctx, event);
   const message = decoded.trim() ? decoded : "(No message text.)";
+  // A routine session can contain several alerts. Identify the one this thread is answering.
+  if (event.alertOccurrenceId) {
+    const alert = await readDeliveryText(ctx.storage, { id: `alert-${event.alertOccurrenceId}` });
+    opening += `This Slack thread is about your earlier alert. Answer decisions and requests in plain text for this thread. Keep private Activity details out of Slack. For unrelated discussion, output only ${quietReply}.\nOriginal alert:\n${alert}\n\n`;
+  }
   const budget = maxRequestPromptLength - opening.length - threadPrompt(event, message).length;
   return {
     text: `${opening}${threadPrompt(event, message, slackFilesPrompt(files, event, budget))}`,
@@ -76,7 +83,10 @@ export const readFinal = async (
   // Leave out the plan before the limit, so the plan never takes space from the answer.
   const full = finalSlackText(receipt, transcript, Number.POSITIVE_INFINITY);
   const text = shorten(withoutPlan(full, posted), limit);
-  const quiet = text === quietReply && event.messageTs !== event.threadTs && !event.channelId.startsWith("D");
+  const quiet =
+    text === quietReply &&
+    event.messageTs !== event.threadTs &&
+    (!!event.alertOccurrenceId || !event.channelId.startsWith("D"));
   // An answer that is only the plan text is already in the thread. Short direct answers look like this.
   if (full && !text && planIsAnswer) await settle("completed");
   // A plan followed by no answer, or by a quiet one, promised work the thread never hears about.
