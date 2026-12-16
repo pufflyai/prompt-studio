@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, protocol, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, shell } from "electron";
 import { createLogger, resolveDefaultLogPath } from "pstdio-logging";
 import { resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
 import { createMacOSCliSetup } from "./cli/macos-cli-setup";
@@ -22,6 +22,7 @@ import { recoveryError } from "./lifecycle/recovery-error";
 import { createRecoveryPresentation } from "./lifecycle/recovery-presentation";
 import { createRuntimeRecovery } from "./lifecycle/runtime-recovery";
 import { startWorkbench } from "./lifecycle/start-workbench";
+import { nativeNotificationOptions } from "./notifications/native";
 import { createDesktopPerformanceMonitor } from "./performance/create-desktop-performance-monitor";
 import { createApplicationMenuTemplate, setApplicationCommandsEnabled } from "./release/application-menu";
 import { createDesktopUpdates } from "./release/desktop-updates";
@@ -227,11 +228,7 @@ const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
     void quitFlow.requestQuit();
   });
   registerDesktopIpc({
-    notificationOptions: {
-      runtime: () => runtimeManager.runtime?.descriptor,
-      Native: Notification,
-      path: join(app.getPath("userData"), "desktop-notifications.json"),
-    },
+    notificationOptions: nativeNotificationOptions(() => runtimeManager.runtime?.descriptor),
     saveFile: (controller, input) =>
       createDeviceFileSaver((options) => dialog.showSaveDialog(controller.window, options))(input),
     chooseFolder: async (controller, input) => {

@@ -57,6 +57,7 @@ const desktopPublicMethods = [
   "getWorkbenchState",
   "notifications",
   "onCommand",
+  "onResourceLink",
   "onStartupAppearance",
   "onStartupState",
   "onUpdateNotice",
@@ -78,6 +79,7 @@ const desktopPublicMethods = [
   "setStartupAppearance",
   "setUpdateChannel",
   "setWorkbenchItem",
+  "takeResourceLink",
   "takeUpdateNotice",
   "takeWindowLaunch",
 ];
