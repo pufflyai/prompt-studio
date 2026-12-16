@@ -4,7 +4,7 @@ import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, reco
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
 import { limitOpening, openingMessage, readOpening } from "./plan-opening";
-import { dispatchReply, type FinalReply, firstReplyDelivery, replyState } from "./reply-delivery";
+import { dispatchReply, type FinalReply, finalReplyComplete, firstReplyDelivery, replyState } from "./reply-delivery";
 import { finalMessage, finalSlackText, maxSlackReplyLength } from "./reply-segments";
 import { maxSlackStreamLength } from "./reply-stream";
 import { type Connection, deliveryJournal, readDeliveryText, save, schemaValue } from "./store";
@@ -117,6 +117,9 @@ const noteStoppedRequest = async (
   return false;
 };
 
+// The answer below a plan, decided once so every retry sends the same text.
+const answerDecision = (ctx: CommandContext, planId: string) => ctx.storage.records.id(`reply-plan-answer/${planId}`);
+
 // Withdraws a write that has not reached Slack, so it never arrives later. False if it changed meanwhile.
 const withdraw = async (ctx: CommandContext, delivery: Delivery) =>
   !!(await deliveryJournal(ctx.storage).save(delivery, {
@@ -141,8 +144,11 @@ export const closeEarlyPlan = async (
 ) => {
   const answer = await firstReplyDelivery(ctx, event, requestId);
   const state = replyState(answer);
-  // An answer Slack may show needs no note.
-  if (state === "shown") return true;
+  // A whole answer needs no note. Part of one is followed by the note, since nothing sends the rest.
+  const decided = schemaValue<{ schema: 1; answer: string }>(
+    await ctx.storage.records.read(answerDecision(ctx, planStepIds(event, requestId).plan)),
+  );
+  if (state === "shown" && (await finalReplyComplete(ctx, event, requestId, decided?.answer))) return true;
   // Nothing retries an answer once its session is gone, so it gives way to the note.
   if (answer && state === "waiting" && !(await withdraw(ctx, answer))) return false;
   const shown = await settleEarlyPlan(ctx, event, requestId, running);
@@ -150,9 +156,6 @@ export const closeEarlyPlan = async (
   if (!shown) return true;
   return noteStoppedRequest(ctx, event, requestId, running, transport, authorize);
 };
-
-// The answer below a plan, decided once so every retry sends the same text.
-const answerDecision = (ctx: CommandContext, planId: string) => ctx.storage.records.id(`reply-plan-answer/${planId}`);
 
 /**
  * Settles the early plan before the final answer posts below it. A completed request without an
@@ -191,19 +194,18 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
   }
   // A plan Slack showed, or one someone resolved, is never sent again.
   const posted = sameMessage && plan?.status !== "uncertain" ? planText : undefined;
-  const answer = await readFinal(
-    ctx,
-    event,
-    receipt,
+  const answer = await readFinal(ctx, event, receipt, {
     // Long enough for every reply format, and small enough to save.
-    Math.max(maxSlackReplyLength, maxSlackStreamLength),
-    async (status, diagnostic) => {
+    limit: Math.max(maxSlackReplyLength, maxSlackStreamLength),
+    settle: async (status, diagnostic) => {
       if (status === "completed") return setInboundStatus(ctx, event, status, diagnostic);
       if (await noteStoppedRequest(ctx, event, receipt.requestId, running, transport, authorize))
         await setInboundStatus(ctx, event, status, diagnostic);
     },
     posted,
-  );
+    planShown: true,
+    messages,
+  });
   if (!answer) return true;
   const decision = { schema: 1 as const, answer };
   return (await save(ctx.storage, record, decision)) ? decision : true;

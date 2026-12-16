@@ -17,6 +17,18 @@ export const firstReplyDelivery = async (ctx: CommandContext, event: Inbound, re
   return (await journal.read(replyId(event))) ?? (await journal.read(digestOf([event.conversationId, requestId, 0])));
 };
 
+/** Whether every Slack write of the final answer was delivered, in any reply format. */
+export const finalReplyComplete = async (ctx: CommandContext, event: Inbound, requestId: string, answer?: string) => {
+  const journal = deliveryJournal(ctx.storage);
+  const delivered = async (id: string) => (await journal.read(id))?.status === "delivered";
+  if (await delivered(replyId(event))) return true;
+  if (await delivered(digestOf([event.conversationId, requestId, "stop"]))) return true;
+  if (answer === undefined) return false;
+  const parts = planReplySegments(event.conversationId, requestId, shorten(answer, maxSlackReplyLength));
+  for (const part of parts) if (!(await delivered(part.id))) return false;
+  return true;
+};
+
 /**
  * Where the final answer stands, even if the transcript can no longer show it: "none" before it is
  * journaled, "waiting" while a retry may still send it, "unsent" once it can no longer reach Slack,
@@ -61,7 +73,7 @@ export type FinalReply = {
 };
 
 const readAnswer = ({ ctx, event, receipt, answer }: FinalReply, limit = maxSlackMessageLength) =>
-  answer === undefined ? readFinal(ctx, event, receipt, limit) : shorten(answer, limit);
+  answer === undefined ? readFinal(ctx, event, receipt, { limit }) : shorten(answer, limit);
 
 const sendMultipart = async (reply: FinalReply) => {
   const { ctx, event, receipt, running, transport, authorize } = reply;

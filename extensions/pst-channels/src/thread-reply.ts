@@ -2,7 +2,7 @@ import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/exten
 import { maxSlackMessageLength } from "./gateway-protocol";
 import { setInboundStatus } from "./inbound-status";
 import { type Inbound, type InboundFile, readInbound } from "./inbound-store";
-import { finalSlackText, shorten } from "./reply-segments";
+import { type ConversationMessages, finalSlackText, shorten } from "./reply-segments";
 import { slackFilesPrompt } from "./slack-files";
 
 export const quietReply = "NO_SLACK_REPLY";
@@ -52,21 +52,32 @@ export const readFinal = async (
   ctx: CommandContext,
   event: Inbound,
   receipt: SessionSubmissionReceipt,
-  limit?: number,
-  settle: (status: "failed" | "completed", diagnostic?: string) => Promise<unknown> = (status, diagnostic) =>
-    setInboundStatus(ctx, event, status, diagnostic),
-  // Text already posted as the request's early plan. The answer never repeats it.
-  posted?: string,
+  {
+    limit = maxSlackMessageLength,
+    settle = (status, diagnostic) => setInboundStatus(ctx, event, status, diagnostic),
+    posted,
+    planShown = false,
+    messages,
+  }: {
+    limit?: number;
+    settle?: (status: "failed" | "completed", diagnostic?: string) => Promise<unknown>;
+    // Text already posted as the request's early plan. The answer never repeats it.
+    posted?: string;
+    // Whether an early plan for this request may show in Slack.
+    planShown?: boolean;
+    // A transcript the caller already read, so every decision uses the same snapshot.
+    messages?: ConversationMessages;
+  } = {},
 ) => {
-  const { messages } = await ctx.sessions.getConversation(receipt.sessionId);
-  // Read the whole text when a plan comes first, so the plan never takes space from the answer's limit.
-  const max = limit ?? maxSlackMessageLength;
-  const full = finalSlackText(receipt, messages, posted ? Number.POSITIVE_INFINITY : max);
-  const text = shorten(withoutPlan(full, posted), max);
+  const transcript = messages ?? (await ctx.sessions.getConversation(receipt.sessionId)).messages;
+  // Leave out the plan before the limit, so the plan never takes space from the answer.
+  const full = finalSlackText(receipt, transcript, Number.POSITIVE_INFINITY);
+  const text = shorten(withoutPlan(full, posted), limit);
+  const quiet = text === quietReply && event.messageTs !== event.threadTs && !event.channelId.startsWith("D");
   // An answer that is only the plan text is already in the thread. Short direct answers look like this.
   if (full && !text) await settle("completed");
-  else if (!text) await settle("failed", "missing_reply");
-  else if (text === quietReply && event.messageTs !== event.threadTs && !event.channelId.startsWith("D"))
-    await settle("completed");
+  // A plan followed by no answer, or by a quiet one, promised work the thread never hears about.
+  else if (!text || (quiet && planShown)) await settle("failed", "missing_reply");
+  else if (quiet) await settle("completed");
   else return text;
 };

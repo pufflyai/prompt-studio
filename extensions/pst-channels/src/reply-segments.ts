@@ -52,7 +52,7 @@ export const reconcileReplySegments = async (
   return "delivered";
 };
 
-type ConversationMessages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
+export type ConversationMessages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
 
 /** Shortens text to one limit, marking the cut. */
 export const shorten = (text: string, limit: number) =>
@@ -83,16 +83,10 @@ export const finalSlackText = (
   for (let index = 0; index < last.parts.length; index++) {
     if (last.parts[index]?.type === "tool") afterTool = index + 1;
   }
-  const parts: string[] = [];
-  let length = 0;
-  for (const part of last.parts.slice(afterTool)) {
-    if (part.type !== "text") continue;
-    const available = limit - length;
-    parts.push(part.text.slice(0, available));
-    length += part.text.length;
-    if (length >= limit) break;
-  }
-  const text = parts.join("").trim();
-  // The parts were cut at the limit, so mark the cut even though the text now fits.
-  return length > limit ? `${text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
+  const text = last.parts
+    .slice(afterTool)
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("")
+    .trim();
+  return shorten(text, limit);
 };

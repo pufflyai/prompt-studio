@@ -104,18 +104,20 @@ export const readOpening = async (
   messages: ConversationMessages,
 ) => {
   const record = await ctx.storage.records.read(ctx.storage.records.id(`reply-plan-opening/${id}`));
-  const last = schemaValue<{ schema: 1; text: string; seenAt: number }>(record);
+  // Only a digest is kept, so a long opening still fits in a record.
+  const digestOf = (text: string) => Bun.CryptoHasher.hash("sha256", text, "hex");
+  const last = schemaValue<{ schema: 1; digest?: string; seenAt: number }>(record);
   const observed = { text: "" };
   const text = earlyPlanText(
     receipt.requestId,
     messages,
     (opening) => {
       observed.text = opening;
-      return last?.text === opening && Date.now() - last.seenAt >= openingSettleMs;
+      return last?.digest === digestOf(opening) && Date.now() - last.seenAt >= openingSettleMs;
     },
     receipt.status === "awaiting-input",
   );
-  if (text === undefined && observed.text && last?.text !== observed.text)
-    await save(ctx.storage, record, { schema: 1, text: observed.text, seenAt: Date.now() });
+  if (text === undefined && observed.text && last?.digest !== digestOf(observed.text))
+    await save(ctx.storage, record, { schema: 1, digest: digestOf(observed.text), seenAt: Date.now() });
   return text;
 };

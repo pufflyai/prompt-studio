@@ -56,3 +56,12 @@ test("a final text cut at the limit ends with a marker and never splits a charac
   expect(finalSlackText(receipt, answer("a".repeat(20)), 10)).toBe(`${"a".repeat(9)}…`);
   expect(finalSlackText(receipt, answer("a".repeat(10)), 10)).toBe("a".repeat(10));
 });
+
+test("a final text whose first part exactly fills the limit still marks the cut", () => {
+  const receipt = { assistantMessageIds: ["answer"] } as SessionSubmissionReceipt;
+  const parts = [
+    { type: "text" as const, text: "a".repeat(10) },
+    { type: "text" as const, text: "b" },
+  ];
+  expect(finalSlackText(receipt, [{ id: "answer", role: "assistant", parts }], 10)).toBe(`${"a".repeat(9)}…`);
+});

@@ -89,6 +89,8 @@ const setup = async ({ replyMode }: { replyMode?: Binding["replyMode"] } = {}) =
     prompts: [] as string[],
     // A command error the Supervisor returns instead of a receipt, such as a deleted session.
     refusal: null as string | (() => string) | null,
+    // Transcripts for the next reads in order, to model a conversation that changes between reads.
+    nextReads: [] as Messages[],
   };
   const defaults = makeCommandContext({ storage, params: {} });
   const ctx = makeCommandContext({
@@ -99,7 +101,9 @@ const setup = async ({ replyMode }: { replyMode?: Binding["replyMode"] } = {}) =
       sessions: {
         ...defaults.sessions,
         submissions: { get: async () => null, submit: async () => Promise.reject(new Error("unused")) },
-        getConversation: async () => ({ session: {} as never, messages: state.messages }),
+        getConversation: async () => {
+          return { session: {} as never, messages: state.nextReads.shift() ?? state.messages };
+        },
       },
       commands: {
         ...defaults.commands,
@@ -865,6 +869,103 @@ test("an answer too long to save whole is shortened to the largest reply format"
   expect(String((saved.value as { answer: string }).answer).length).toBeLessThanOrEqual(maxSlackReplyLength);
   expect(posts.length).toBeGreaterThan(2);
   expect(posts.at(-1)?.endsWith("…")).toBe(true);
+});
+
+test.each([
+  "multipart",
+  "stream",
+] as const)("a session lost after part of the answer posted still notes below the plan (%s)", async (replyMode) => {
+  const { state, posts, actions, transport, hooks, drain, finish, inbound } = await setup({ replyMode });
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const post = transport.post;
+  let sent = 0;
+  transport.post = async (input) =>
+    input.text === opening || input.text === planStoppedNote || sent++ === 0
+      ? post(input)
+      : { kind: "rateLimited", retryAfterMs: 60_000 };
+  hooks.stream = async (action) =>
+    action.kind === "start" ? undefined : { kind: "rateLimited", retryAfterMs: 60_000 };
+  const long = `${"a".repeat(2900)}\n\n${"b".repeat(200)}`;
+  finish("completed", [...planned, { id: "answer", role: "assistant", parts: [{ type: "text", text: long }] }]);
+  await drain(3);
+  expect(posts.length + actions.length).toBe(2);
+  state.refusal = "expired_submission_key";
+  await drain(3);
+  expect(posts.at(-1)).toBe(planStoppedNote);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "expired_submission_key" });
+});
+
+test("a quiet answer below a posted plan notes that no answer followed", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  finish("completed");
+  state.messages = answered;
+  await drain(4);
+  const followUp = {
+    ...root,
+    kind: "message" as const,
+    text: "rerun it",
+    eventId: "Ev-quiet",
+    messageTs: "1710000005.000001",
+  };
+  await acceptInbound(storage, followUp);
+  await drain(3);
+  const second = state.receipt!.requestId;
+  const turn = (parts: Messages[number]["parts"]): Messages => [
+    ...answered,
+    prompt(second),
+    { id: "rerun", role: "assistant", parts },
+  ];
+  state.messages = turn([
+    { type: "text", text: "I will rerun it." },
+    { type: "tool", tool: "shell" },
+  ]);
+  await drain(3);
+  expect(posts.at(-1)).toBe("I will rerun it.");
+  state.messages = [
+    ...state.messages,
+    { id: "quiet", role: "assistant", parts: [{ type: "text", text: "NO_SLACK_REPLY" }] },
+  ];
+  state.receipt = { ...state.receipt!, status: "completed", assistantMessageIds: ["rerun", "quiet"] };
+  await drain(4);
+  expect(posts.slice(-2)).toEqual(["I will rerun it.", planStoppedNote]);
+  const stored = (await readInbound(storage, inboundId(followUp))).value;
+  expect(stored).toMatchObject({ status: "failed", diagnostic: "missing_reply" });
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("a long unsettled opening is remembered by digest, so its record stays small", async () => {
+  const { storage, state, drain, inbound } = await setup();
+  await drain(2);
+  state.messages = [
+    prompt(requestId),
+    { id: "opening", role: "assistant", parts: [{ type: "text", text: "a".repeat(300_000) }] },
+  ];
+  await drain(2);
+  const planId = planStepIds((await inbound())!, requestId).plan;
+  const saved = await storage.records.read(storage.records.id(`reply-plan-opening/${planId}`));
+  // Storage refuses a record this large, so the opening could never settle by waiting.
+  expect(saved.exists).toBe(true);
+  expect(JSON.stringify(saved.value).length).toBeLessThan(200);
+});
+
+test("the answer below a plan comes from one transcript read", async () => {
+  const { state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = spoken({ type: "text", text: opening }, { type: "reasoning", text: "" });
+  await drain(2);
+  finish(
+    "completed",
+    spoken({ type: "text", text: opening }, { type: "reasoning", text: "" }, { type: "text", text: "Nothing to fix." }),
+  );
+  await drain(1);
+  // A second read in the same pass would see a transcript without the answer.
+  state.nextReads = [state.messages, planned];
+  await drain(4);
+  expect(posts).toEqual([opening, "Nothing to fix."]);
+  expect((await inbound())?.status).toBe("completed");
 });
 
 test("a completed request without an answer notes below its plan that it stopped", async () => {
