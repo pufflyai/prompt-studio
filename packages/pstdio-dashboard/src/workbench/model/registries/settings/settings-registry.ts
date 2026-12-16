@@ -54,6 +54,7 @@ export interface SchemaSettingsPanel extends SettingsPanelBase {
 export interface ViewSettingsPanel extends SettingsPanelBase {
   extension?: { id: string; title: string };
   kind: "view";
+  submenu?: { id: string; title: string; icon: string };
   viewId: string;
 }
 

@@ -1,5 +1,5 @@
 import { Box, Button, Card, Field, HStack, Input } from "@chakra-ui/react";
-import { MarkdownEditor } from "@pstdio/ui/rich-text";
+import { LazyMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import { ErrorMessage, type Translate } from "./shared";
 
 interface RoutineFields {
@@ -37,7 +37,7 @@ export function RoutineEditor({ t, edit, busy, error, onChange, onSave, onCancel
             p="sm"
             _focusWithin={{ borderColor: "border.accent" }}
           >
-            <MarkdownEditor
+            <LazyMarkdownEditor
               padding="0"
               placeholder={t("routines.promptHint", "What should Supervisor do?")}
               isEditable

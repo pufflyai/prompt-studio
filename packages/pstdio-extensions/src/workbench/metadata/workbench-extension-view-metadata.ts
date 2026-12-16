@@ -119,6 +119,10 @@ const toNativeViewBody = (
   if (body.kind === "controls") {
     return {
       kind: "controls",
+      toolbarActions: commandActions(body.toolbarActions, view.extensionId)?.map((action) => ({
+        ...action,
+        params: action.params ? { ...action.params } : undefined,
+      })),
       ...common,
       queryHandlerId: String(handlers.queryHandlerId),
       valueChangeHandlerId: handlers.valueChangeHandlerId as string | undefined,

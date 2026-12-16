@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { controlValuesSchema } from "./control-declarations";
 import { extensionRendererRecordBaseSchema } from "./renderers";
+import { viewToolbarActionRecordSchema } from "./view-toolbar-action";
 
 export const extensionControlsRendererRecordSchema = extensionRendererRecordBaseSchema.extend({
+  toolbarActions: z.array(viewToolbarActionRecordSchema).optional(),
   queryHandlerId: z.string(),
   valueChangeHandlerId: z.string().optional(),
   applyHandlerId: z.string().optional(),

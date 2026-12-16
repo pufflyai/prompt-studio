@@ -139,8 +139,10 @@ const registerPreferences = (input: InternalRegisterWorkbenchExtensionContributi
   return disposables;
 };
 
-export const registerSettings = (input: InternalRegisterWorkbenchExtensionContributionsInput) => {
-  const disposables: Disposable[] = [];
+const registerSettingsSections = (
+  input: InternalRegisterWorkbenchExtensionContributionsInput,
+  disposables: Disposable[],
+) => {
   const sectionId = input.settingsSectionId ?? settingsSectionIdDefault;
 
   if (!input.workbench.settings.getSection(sectionId)) {
@@ -159,7 +161,17 @@ export const registerSettings = (input: InternalRegisterWorkbenchExtensionContri
       left.extensionId.localeCompare(right.extensionId) ||
       left.id.localeCompare(right.id),
   );
+  const submenus = new Map<string, { id: string; title: string; icon: string; order?: number }>();
   for (const section of sections) {
+    if (section.submenuIcon) {
+      submenus.set(section.id, {
+        id: section.id,
+        title: text(section.title, section.id),
+        icon: section.submenuIcon,
+        order: section.order,
+      });
+      continue;
+    }
     disposables.push(
       input.workbench.settings.registerSection({
         id: section.id,
@@ -170,6 +182,12 @@ export const registerSettings = (input: InternalRegisterWorkbenchExtensionContri
     );
   }
 
+  return { sectionId, submenus, extensionSections: new Set(sections.map((section) => section.id)) };
+};
+
+export const registerSettings = (input: InternalRegisterWorkbenchExtensionContributionsInput) => {
+  const disposables: Disposable[] = [];
+  const { sectionId, submenus, extensionSections } = registerSettingsSections(input, disposables);
   disposables.push(...registerPreferences(input));
   const registerPanel = input.registerSettingsPanel ?? input.workbench.settings.registerPanel;
   const { settingsPanels, settingsDefinitions, extensions } = input.metadata;
@@ -179,18 +197,20 @@ export const registerSettings = (input: InternalRegisterWorkbenchExtensionContri
       { id: extension.id, title: text(extension.displayName, extension.name) },
     ]),
   );
-  const extensionSections = new Set(sections.map((section) => section.id));
   for (const [index, panel] of settingsPanels.entries()) {
-    const hostSection = panel.section && !extensionSections.has(panel.section);
+    const section = panel.section && !extensionSections.has(panel.section) ? panel.section : sectionId;
+    const submenu = submenus.get(panel.section ?? "");
+    const ownerSection = panel.scope === "project" ? "project" : "workbench";
     disposables.push(
       registerPanel({
         id: panel.id,
         title: text(panel.title, panel.id),
         icon: panel.icon ?? "settings",
         kind: "view",
-        order: extensionSettingsOrderBase + index,
-        section: hostSection ? panel.section : sectionId,
+        order: submenu?.order ?? extensionSettingsOrderBase + index,
+        section: submenu ? ownerSection : section,
         extension: owners.get(panel.extensionId),
+        submenu,
         scope: panel.scope,
         parentPanelId: panel.parentPanelId,
         viewId: panel.viewId,

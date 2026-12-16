@@ -1,8 +1,15 @@
-import type { AssetReference, ExtensionContextBase, ExtensionStorageApi, StorageGroup } from "@pstdio/sdk/extensions";
+import type {
+  AssetReference,
+  ExtensionContextBase,
+  ExtensionSession,
+  ExtensionStorageApi,
+  StorageGroup,
+} from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
 import { routinePrompt, routineSchema } from "./routine-config";
+import type { AgentRun } from "./run-schema";
 import { routineKey } from "./stage-routine";
 import { readMarkdown, requireRecord, saveRecords } from "./storage";
 
@@ -58,4 +65,32 @@ export async function updateOccurrence(
   const { routine } = await loadRoutine(ctx, saved.occurrence.routineId);
   await changed(ctx, routine.agentId).catch(() => undefined);
   return updated;
+}
+
+export function matchesRoutineSession(root: AgentRun, session: ExtensionSession | null) {
+  return (
+    session?.status === "completed" &&
+    !session.archived &&
+    session.agent === root.harness &&
+    session.workspaceId === root.contextWorkspaceId &&
+    (!root.model || session.lastSelectedModel === root.model)
+  );
+}
+
+export async function routineAdmissionGuard(ctx: ExtensionContextBase, run: AgentRun) {
+  if (run.triggerKind !== "routine" && !run.routineId) return {};
+  const current = run.routineId ? await loadRoutine(ctx, run.routineId) : null;
+  if (
+    !current?.routine.enabled ||
+    current.routine.revision !== run.routineRevision ||
+    (run.threadId &&
+      (current.agent.identityRevision !== run.identityRevision ||
+        current.agent.configRevision !== run.configRevision ||
+        current.agent.memoryRevision !== run.memoryRevision))
+  ) {
+    const error = new Error("routine_changed: This routine was paused or changed before admission.");
+    error.name = "SessionCreateRefused";
+    throw error;
+  }
+  return { preconditions: [{ recordId: current.record.recordId, revision: current.record.revision }] };
 }

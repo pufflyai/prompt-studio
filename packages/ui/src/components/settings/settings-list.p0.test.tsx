@@ -40,6 +40,7 @@ test("settings controls keep the extension's values, labels and descriptions", (
     render(
       <ParamEditor
         variant="settings"
+        renderGroupFooter={(group) => <button type="button">{group.id} credentials</button>}
         groups={[
           {
             id: "run",
@@ -70,6 +71,7 @@ test("settings controls keep the extension's values, labels and descriptions", (
       />,
     ),
   );
+  expect(all.filter((e) => e.text === "run credentials")).toHaveLength(1);
   expect(all.filter((e) => e.text === "Owner")).toHaveLength(1);
   expect(all.some((e) => e.tag === "input" && e.attributes.value?.includes("Line one"))).toBe(false);
   const spin = find(all, (e) => e.attributes.role === "spinbutton");

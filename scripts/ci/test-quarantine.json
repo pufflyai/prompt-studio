@@ -751,6 +751,21 @@
   {
     "runner": "packaged-bun",
     "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "interruption stops the browser and host while retaining requested evidence",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1527",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49639223951/job/152883580384",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49595380679/job/152724476136",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49642963057"
+    ],
+    "removalCriteria": "Repair the Chromium 1223 launch crash and restore this exact case after a first-attempt Linux x64 packaged run reaches the held webview, interrupts through the terminal, verifies exit 130 and reopens the retained profile. Keep the 30000 ms limit, workload and cleanup. The same test and browser launcher passed in 5234 ms and failed in 3163 ms before Ctrl+C. Missing reports, skipped execution, retries, other crashes, post-interrupt failures and cleanup errors remain blocking.",
+    "failureMessageIncludes": ["Chromium 1223 crashed before interruption: browser-setup SI_KERNEL SIGSEGV (exit 3)"]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
     "name": "packaged extension smoke reports forged-diagnostic outside the checkout",
     "platforms": ["linux"],
     "arch": "x64",

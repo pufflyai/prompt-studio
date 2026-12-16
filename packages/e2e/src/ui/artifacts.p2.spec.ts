@@ -50,7 +50,7 @@ test("starts and opens a creation session from an example", async ({ page, reque
     });
     const libraryUrl = `/projects/${project.id}/extensions/${extensionId}/artifacts`;
     await page.goto(libraryUrl);
-    const frame = page.frameLocator('iframe[title="Artifacts"]:visible').last();
+    const frame = page.frameLocator('iframe[title="Pages"]:visible').last();
     const response = page.waitForResponse(
       (response) =>
         response.url().endsWith(`${extensionId}.command.start-creation/execute`) &&
@@ -109,7 +109,7 @@ test("publishes HTML, isolates its preview, and preserves revisions across live 
     }, project.id);
     const libraryUrl = `/projects/${project.id}/extensions/${extensionId}/artifacts`;
     await page.goto(libraryUrl);
-    const frame = page.frameLocator('iframe[title="Artifacts"]:visible').last();
+    const frame = page.frameLocator('iframe[title="Pages"]:visible').last();
     const artifactMenu = page.locator("[data-workbench-breadcrumb-resource-actions]");
     const versionMenu = frame.getByRole("button", { name: "Versions", exact: true });
     await expect(frame.getByText("Your first artifact starts with an idea", { exact: true })).toBeVisible();
@@ -135,7 +135,7 @@ test("publishes HTML, isolates its preview, and preserves revisions across live 
     await preview.getByRole("button", { name: "Complete task" }).click();
     const breadcrumbs = page.getByRole("navigation", { name: "Breadcrumb" });
     await expect(breadcrumbs.getByText("First page", { exact: true })).toBeVisible();
-    await expect(breadcrumbs.getByText("Artifacts", { exact: true })).toBeVisible();
+    await expect(breadcrumbs.getByText("Pages", { exact: true })).toBeVisible();
     await page.getByRole("option", { name: "Search", exact: true }).click();
     const palette = page.getByRole("dialog");
     await palette.getByRole("textbox").fill("Reference");
@@ -232,7 +232,7 @@ test("publishes HTML, isolates its preview, and preserves revisions across live 
     await page.getByRole("textbox", { name: "Artifact name" }).fill("Launch notes");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(breadcrumbs.getByText("Launch notes", { exact: true })).toBeVisible();
-    await breadcrumbs.getByText("Artifacts", { exact: true }).click();
+    await breadcrumbs.getByText("Pages", { exact: true }).click();
     const card = frame.getByRole("button", { name: "Launch notes", exact: true });
     await expect(card).toBeVisible();
     // Thumbnails load only after their card enters the viewport.

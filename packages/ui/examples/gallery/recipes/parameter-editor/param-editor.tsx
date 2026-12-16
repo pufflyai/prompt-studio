@@ -1,4 +1,4 @@
-import { Button, Container, HStack, Text } from "@chakra-ui/react";
+import { Button, Container, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ParamEditor } from "@/components/param-editor/param-editor";
 import { createExamples } from "../../create-examples";
@@ -942,6 +942,46 @@ const GroupsWithSeparators: Story = {
   },
 };
 
+const ConnectionSettings: Story = {
+  id: "patterns-param-editor-connection-settings",
+  render: () => (
+    <ParamEditor
+      groups={[
+        {
+          id: "slack",
+          title: "Slack",
+          description: "Connected · Replies enabled",
+          collapsible: true,
+          params: [
+            { id: "workspace", name: "Workspace ID", type: "text", singleLine: true, defaultValue: "T01234567" },
+            { id: "channel", name: "Channel ID", type: "text", singleLine: true, defaultValue: "C01234567" },
+            { id: "enabled", type: "boolean", name: "Enabled", defaultValue: true },
+          ],
+        },
+      ]}
+      renderGroupFooter={() => (
+        <Stack gap="sm" p="sm">
+          <Text textStyle="label/S/medium">Credentials</Text>
+          <Input type="password" aria-label="Slack bot token" placeholder="Slack bot token" autoComplete="off" />
+          <Input
+            type="password"
+            aria-label="Socket Mode app token"
+            placeholder="Socket Mode app token"
+            autoComplete="off"
+          />
+          <HStack wrap="wrap" gap="xs">
+            {["Socket Mode", "Thread replies", "Supervisor alerts", "More…"].map((label) => (
+              <Button key={label} size="xs" variant="outline">
+                {label}
+              </Button>
+            ))}
+          </HStack>
+        </Stack>
+      )}
+    />
+  ),
+};
+
 export const ParamEditorExamples = createExamples(meta, {
   Demo,
   PropertyRows,
@@ -955,4 +995,5 @@ export const ParamEditorExamples = createExamples(meta, {
   SelectionsWithIcons,
   FullWidth,
   GroupsWithSeparators,
+  ConnectionSettings,
 });

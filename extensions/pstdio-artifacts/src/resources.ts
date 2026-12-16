@@ -5,7 +5,7 @@ import { artifact } from "./pages";
 
 export const artifactResources = defineCommandPaletteResource({
   id: "artifacts",
-  title: l10n("search.artifacts", "Artifacts"),
+  title: l10n("search.artifacts", "Pages"),
   resourceKind: artifact.ref,
   refreshEvents: [changedEvent],
   async query(ctx, input) {

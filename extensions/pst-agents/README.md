@@ -12,7 +12,7 @@ Expand **Supervisor** in the project navigation panel. Choose **Set up Superviso
 
 In **Activity**, type in **Leave a reply…** below the last message in a conversation. Each conversation keeps its own draft. Use the paperclip on the left to attach files. Send a message from the bottom composer to start a separate conversation. Choose the **Open in Sessions** icon in the top right of a conversation to open its full session. The feed lists the next three scheduled routines in local time above the composer. Choose **Cancel this run** beside a scheduled time and confirm to skip that occurrence and keep future runs scheduled.
 
-Each run starts in its own folder under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/`. The extension writes the approved instructions and memory there and generates an AGENTS.md for that run. The harness reads it through normal instruction discovery. The task is submitted verbatim, and the extension only writes inside its own folder.
+Each new session starts in its own folder under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/`. The extension writes the approved instructions and memory there and generates an AGENTS.md for that run. The harness reads it through normal instruction discovery. The task is submitted verbatim, and the extension only writes inside its own folder.
 
 Use the switch below the Activity composer to turn Supervisor on or off. Existing agents default On.
 Off prevents new manual, scheduled and channel admissions without deleting settings,
@@ -111,9 +111,9 @@ pst pstdio.agents learning show --proposal-id <proposal>
 pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <reflection-key>
 ```
 
-## Project checks every two hours
+## Project checks every four hours
 
-New Supervisors check the project every two hours, starting at midnight UTC. By default, Supervisor tracks engineering work in your project's ticket manager and assigns available agents through linked sessions where supported. It investigates failed checks with the owner and checks for progress before intervening in supervised work. If no ticket is ready, it looks for one small improvement backed by evidence.
+New Supervisors check the project every four hours, starting at midnight UTC. By default, Supervisor delegates implementation and repairs to other agents. If nobody is available, it records the blocker and checks again later. It tracks engineering work in your project's ticket manager and assigns available agents through linked sessions where supported. It investigates failed checks with the owner and checks for progress before intervening in supervised work. If no ticket is ready, it looks for one small improvement backed by evidence.
 
 Updates explain what changed for the milestone, what a wait blocks and what comes next. They link to the sessions, tickets, pull requests and checks they name. Supervisor replies in plain English and covers one topic at a time. A decision reply opens with one bold question and follows with brief reasoning. Supervisor can schedule a separate wake for the next topic. Ask for a comprehensive summary when you need one. Activity keeps automation instructions in the underlying session.
 
@@ -137,7 +137,11 @@ Queued wakes survive a host restart. Supervisor needs to be on and available at 
 
 If scheduling or dispatch is interrupted, look up the wake by its key in `wakes list` and retry using its wake ID. The wake retains its original time, task, and Supervisor profile across attempts. If the task was refused, resolve the reason and schedule a new wake with a new key. If a submission was interrupted and Prompt Studio cannot confirm its receipt, check Sessions for the original task. In Activity, open **Review task** and choose **Stop tracking this wake** when you have verified its outcome. This clears the unresolved wake without starting a second submission.
 
-## Daily routines
+## Routine sessions and schedules
+
+Each routine uses one session for up to eight runs, including the first. The ninth starts a new session. Changes to the routine, instructions, memory or agent configuration start a fresh session. Supervisor also starts fresh after a failed or cancelled run or if the previous session is unavailable. Skipped checks do not count.
+
+Use `--cadence every-four-hours` with `routines create` or `routines configure` for checks at 00:00, 04:00, 08:00, 12:00, 16:00 and 20:00 UTC. Keep the saved time and time zone when editing an interval routine.
 
 Open **Supervisor → Routines → Add routine**. Enter a title and a prompt. New routines run daily at 09:00 in your local time zone. Editing a routine keeps its schedule. Use the CLI to set a different schedule. The prompt is submitted verbatim with the agent’s separately frozen Instructions and approved memory.
 

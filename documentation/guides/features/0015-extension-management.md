@@ -4,7 +4,7 @@ Install, enable, and manage the tools in your workbench.
 
 ## What extension management gives you
 
-Every tool in Prompt Studio is an extension, including the first-party ones such as Planner, Notes, Reports, and Artifacts. You choose which tools each project uses. Installing makes an extension available. Turning it on is a choice per project, and each project keeps its own settings and data for it.
+Every tool in Prompt Studio is an extension, including the first-party ones such as Planner, Notes, Reports, and Pages. You choose which tools each project uses. Installing makes an extension available. Turning it on is a choice per project, and each project keeps its own settings and data for it.
 
 An extension has a scope. A user extension is installed once for your user and can be turned on in any project. A repo extension lives in one project folder, under `.pstdio/extensions/`, and belongs to that repository.
 

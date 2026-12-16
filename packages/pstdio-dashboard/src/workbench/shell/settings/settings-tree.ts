@@ -96,9 +96,28 @@ const extensionOwner = (panel: RegisteredSettingsPanel) =>
 
 const sectionNodes = (panels: RegisteredSettingsPanel[], renderIcon: SettingsHostFields["renderExtensionIcon"]) => {
   const groups = new Map<string, TreeNode>();
+  const submenus = new Map<string, TreeNode[]>();
   const nodes: TreeNode[] = [];
   for (const panel of panels) {
     const node = panelToNode(panel);
+    if (panel.kind === "view" && panel.submenu) {
+      const { id, title, icon } = panel.submenu;
+      let children = submenus.get(id);
+      if (!children) {
+        children = [];
+        submenus.set(id, children);
+        nodes.push({
+          id: `settings-submenu:${panel.section}:${id}`,
+          label: title,
+          icon,
+          iconElement: panel.extension && renderIcon?.(panel.extension.id, "xs"),
+          collapsible: true,
+          children,
+        });
+      }
+      children.push(node);
+      continue;
+    }
     const owner = extensionOwner(panel);
     if (!owner) {
       nodes.push(node);
@@ -182,8 +201,13 @@ export const buildSettingsTreeBody = async (input: BuildSettingsTreeInput): Prom
     if (sectionPanels.length === 0 && !actions) continue;
     const nodes = sectionNodes(sectionPanels, input.renderExtensionIcon);
     for (const panel of sectionPanels) if (panel.kind === "collection") collections.push(panel);
-    // Settings groups are plain labels, not accordions — the whole tree stays visible.
-    result.push({ id: sectionId, label: section?.title, actions, nodes, collapsible: false });
+    result.push({
+      id: sectionId,
+      label: section?.title,
+      actions,
+      nodes,
+      collapsible: false,
+    });
   }
   onProgress?.(result);
   await settleReadBatch(

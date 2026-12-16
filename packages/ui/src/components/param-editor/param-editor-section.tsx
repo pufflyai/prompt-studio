@@ -7,6 +7,7 @@ import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param
 import { ParamEditorRow } from "./param-editor-row";
 
 interface ParamEditorSectionProps {
+  footer?: ReactNode;
   title?: string;
   description?: string;
   params: Param[];
@@ -136,7 +137,12 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
   const contentOpen = canCollapse ? open : true;
 
   if (variant === "settings") {
-    const body = <ParamEditorSectionBody {...props} />;
+    const body = (
+      <>
+        <ParamEditorSectionBody {...props} />
+        {props.footer}
+      </>
+    );
     if (!canCollapse)
       return (
         <SettingsGroup title={title} description={description}>
@@ -185,6 +191,7 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
             isFirst={isFirst}
             variant={variant}
           />
+          {props.footer}
         </Collapsible.Content>
       </Collapsible.Root>
     </Stack>
