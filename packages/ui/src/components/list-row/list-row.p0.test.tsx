@@ -33,6 +33,19 @@ const renderRow = () =>
   );
 
 describe("ListRow", () => {
+  it("announces changing status alongside the description without renaming the option", () => {
+    const html = renderToString(
+      <ChakraProvider value={psTheme}>
+        <ListRow label="Discussions" description="Team" endContent="New activity" endContentAsDescription />
+      </ChakraProvider>,
+    );
+    const label = html.match(/aria-labelledby="([^"]+)"/)?.[1];
+    expect(label).toBeTruthy();
+    expect(label).not.toContain(" ");
+    expect(html).toContain(`aria-describedby="${label}-description ${label}-end"`);
+    expect(html).toContain(`id="${label}-end"`);
+  });
+
   it("renders inline actions without nesting buttons", () => {
     expect(hasNestedButtons(renderRow())).toBe(false);
   });
