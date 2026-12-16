@@ -1,6 +1,7 @@
 export const supportedSessionAttachmentMimeTypes = [
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "image/jpeg",
   "image/png",
   "image/svg+xml",
   "text/csv",
@@ -21,6 +22,8 @@ export const sessionAttachmentMimeTypesByExtension = {
   hpp: "text/plain",
   html: "text/html",
   java: "text/plain",
+  jpeg: "image/jpeg",
+  jpg: "image/jpeg",
   js: "application/javascript",
   jsx: "text/plain",
   json: "application/json",

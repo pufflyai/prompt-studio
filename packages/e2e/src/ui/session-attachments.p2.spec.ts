@@ -83,6 +83,11 @@ test.describe("Session attachments", () => {
     await bypassOnboarding(page, projectId);
     await openSessionsView(page);
 
+    const jpeg = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      return canvas.toDataURL("image/jpeg").split(",")[1]!;
+    });
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Attach files", exact: true }).click();
     await (await chooser).setFiles([
@@ -90,6 +95,11 @@ test.describe("Session attachments", () => {
         name: "diagram.png",
         mimeType: "image/png",
         buffer: imagePng,
+      },
+      {
+        name: "photo.jpg",
+        mimeType: "image/jpeg",
+        buffer: Buffer.from(jpeg, "base64"),
       },
       {
         name: "notes.txt",
@@ -100,6 +110,7 @@ test.describe("Session attachments", () => {
 
     await expect(page.getByText("diagram.png")).toBeVisible();
     await expect(page.getByAltText("diagram.png preview thumbnail")).toBeVisible();
+    await expect(page.getByAltText("photo.jpg preview thumbnail")).toHaveJSProperty("naturalWidth", 1);
     await expect(page.getByText("notes.txt")).toBeVisible();
 
     await page.getByText("diagram.png").click();
@@ -149,7 +160,7 @@ test.describe("Session attachments", () => {
     const createPayload = createResponse.request().postDataJSON() as {
       params: { action: { attachments: Array<{ id: string }> } };
     };
-    expect(createPayload.params.action.attachments).toHaveLength(1);
+    expect(createPayload.params.action.attachments).toHaveLength(2);
     const created = await createResponse.json();
     expect(created.outcome.ok).toBe(true);
     const sessions = created.outcome.navigationRequests
@@ -165,7 +176,7 @@ test.describe("Session attachments", () => {
         const userParts = messages.find((message) => message.role === "user")?.parts ?? [];
         return userParts.filter((part) => part.type === "file").map((part) => part.filename);
       })
-      .toEqual(["diagram.png"]);
+      .toEqual(["diagram.png", "photo.jpg"]);
 
     await expect(page.getByText("diagram.png").first()).toBeVisible();
   });

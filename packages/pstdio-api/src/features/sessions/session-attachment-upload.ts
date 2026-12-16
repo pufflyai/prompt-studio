@@ -31,7 +31,7 @@ export const uploadSessionAttachment = async (
     : Boolean(contentType && (supportedSessionAttachmentMimeTypes as readonly string[]).includes(contentType));
   if (!supported)
     throw new SessionAttachmentUploadError(
-      "Session attachment type is not supported. Supported uploads: PDF, CSV, XLSX, TXT, Markdown, PNG, SVG, and code files.",
+      "Session attachment type is not supported. Supported uploads: PDF, CSV, XLSX, TXT, Markdown, JPEG, PNG, SVG, and code files.",
       415,
     );
   const file = await deps.fileService.upload({

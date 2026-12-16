@@ -81,6 +81,15 @@ describe("session attachments", () => {
       });
       expect(workbookAttachment.name).toBe("planning.xlsx");
 
+      for (const name of ["photo.JPG", "photo.jpeg", "photo"]) {
+        const image = await uploadAttachment(isolated.app, project.id, {
+          name,
+          content: "jpeg attachment",
+          type: "image/jpeg",
+        });
+        expect(image).toMatchObject({ name, mime_type: "image/jpeg" });
+      }
+
       const archiveRes = await isolated.app.request(`/v1/projects/${project.id}/session-attachments`, {
         method: "POST",
         headers: {
@@ -93,7 +102,7 @@ describe("session attachments", () => {
       expect(archiveRes.status).toBe(415);
       expect(await archiveRes.json()).toEqual({
         error:
-          "Session attachment type is not supported. Supported uploads: PDF, CSV, XLSX, TXT, Markdown, PNG, SVG, and code files.",
+          "Session attachment type is not supported. Supported uploads: PDF, CSV, XLSX, TXT, Markdown, JPEG, PNG, SVG, and code files.",
       });
     } finally {
       await isolated.close();
