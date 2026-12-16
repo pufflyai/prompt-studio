@@ -61,6 +61,7 @@ await runScenario("B5", (capture) =>
       assert(memory.averageBytes !== null && memory.rssPeakBytes !== null && memory.heapPeakBytes !== null);
       assert(memory.residentAverageBytes !== null, "Incomplete resident memory coverage");
       assert(memory.measuredPeakBytes !== null, "Incomplete native memory coverage");
+      assert(memory.maximumProcessCount !== null, "Missing process count");
       assert.equal(memory.cycles.length, workload.cycles);
       assert(memory.cycles.every((cycle) => cycle.retainedBytes !== null));
       const retained = memory.cycles.map((cycle) => cycle.retainedBytes!);

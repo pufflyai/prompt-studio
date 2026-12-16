@@ -36,23 +36,26 @@ export const installStreamingClock = (page: Page) =>
     const paint = () => {
       if (scheduled || !pending.length) return;
       scheduled = true;
-      requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        scheduled = false;
+        if (!clock.visible) {
+          pending.length = 0;
+          return;
+        }
+        // Freeze this frame's visible updates before waiting for paint. A
+        // mutation between callbacks starts a separate observation interval.
+        const log = [...document.querySelectorAll<HTMLElement>('[role="log"]')].find((element) =>
+          element.checkVisibility({ visibilityProperty: true }),
+        );
+        const text = log?.innerText ?? "";
+        const visible = pending.filter((entry) => text.includes(entry.text.trimEnd()));
+        if (!visible.length) return;
+        for (const entry of visible) pending.splice(pending.indexOf(entry), 1);
         requestAnimationFrame(() => {
-          scheduled = false;
-          const log = [...document.querySelectorAll<HTMLElement>('[role="log"]')].find((element) =>
-            element.checkVisibility({ visibilityProperty: true }),
-          );
-          const text = log?.innerText ?? "";
-          for (let index = pending.length - 1; index >= 0; index--) {
-            const entry = pending[index]!;
-            if (clock.visible && text.includes(entry.text.trimEnd())) {
-              clock.paints.push({ ...entry, painted: performance.now() });
-              pending.splice(index, 1);
-            }
-          }
-          if (!clock.visible) pending.length = 0;
-        }),
-      );
+          const painted = performance.now();
+          for (const entry of visible) clock.paints.push({ ...entry, painted });
+        });
+      });
     };
     new MutationObserver(paint).observe(document, { subtree: true, childList: true, characterData: true });
     // The session browser forwards each incremental message as a chat command

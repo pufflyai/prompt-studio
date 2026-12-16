@@ -208,6 +208,8 @@ export const sampleDesktopMemory = (
         if (observer.exitCode === null && observer.signalCode === null)
           await new Promise<void>((done) => observer.once("close", () => done()));
       }
+      const startup = samples.filter((sample) => sample.phase === "startup" || sample.phase === "settle");
+      const totals = startup.map((sample) => sample.total).filter((total) => total !== null);
       const measured = samples.filter((sample) => sample.phase === "measure");
       return {
         metric,
@@ -215,12 +217,9 @@ export const sampleDesktopMemory = (
         ...memoryWindow(samples, measuredAt, measuredUntil),
         measuredSamples: measured.length,
         missingSamples: measured.filter((sample) => sample.total === null).length,
-        startupPeakBytes: Math.max(
-          0,
-          ...samples
-            .filter((sample) => sample.phase === "startup" || sample.phase === "settle")
-            .map((sample) => sample.total ?? 0),
-        ),
+        startupSamples: startup.length,
+        missingStartupSamples: startup.length - totals.length,
+        startupPeakBytes: totals.length ? Math.max(...totals) : null,
         finalBytes: measured.at(-1)?.total,
         cycles: [...new Set(measured.map((sample) => sample.cycle))].map((cycle) => ({
           cycle,

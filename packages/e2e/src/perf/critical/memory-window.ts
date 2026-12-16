@@ -55,7 +55,7 @@ export const memoryWindow = (samples: Sample[], start: number, end: number) => {
     missingMs,
     maximumGapMs,
     averageBytes: mean(native),
-    maximumProcessCount,
+    maximumProcessCount: durationMs ? maximumProcessCount : null,
     heapPeakBytes: missingMs || !durationMs ? null : heapPeakBytes,
     measuredPeakBytes: missingMs || !durationMs ? null : measuredPeakBytes,
     rssPeakBytes: missingMs || !durationMs || resident === null ? null : rssPeakBytes,
