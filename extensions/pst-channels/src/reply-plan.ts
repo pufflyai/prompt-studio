@@ -3,7 +3,7 @@ import { resolveAgentRequest } from "./agent-target";
 import { type DeliveryAuthorization, type DeliveryTransport, recoverDelivery } from "./delivery";
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
-import { readOpening } from "./plan-opening";
+import { limitOpening, readOpening } from "./plan-opening";
 import { dispatchReply, type FinalReply, finalReplyStarted } from "./reply-delivery";
 import { type Connection, deliveryJournal, readDeliveryText, save, schemaValue } from "./store";
 import { replyDelivery } from "./task-reply";
@@ -51,6 +51,8 @@ const settleEarlyPlan = async (ctx: CommandContext, event: Inbound, requestId: s
 };
 
 const planSkipped = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-skipped/${id}`);
+// The whole opening, which Slack may show shortened. The answer must not repeat any of it.
+const planOpeningText = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-text/${id}`);
 
 // Posts the agent's opening explanation while its request is still running. Every write rechecks
 // the binding and that the same request is still active, so a finished request never gets a late plan.
@@ -86,7 +88,9 @@ export const sendEarlyPlan = async (
       return;
     }
     if (!text || (await authorize()) !== true) return;
-    plan = await replyDelivery(ctx, event, id, text);
+    const opening = await ctx.storage.records.read(planOpeningText(ctx, id));
+    await save(ctx.storage, opening, { schema: 1, text });
+    plan = await replyDelivery(ctx, event, id, limitOpening(text));
   }
   await dispatchReply(ctx, plan, running, transport, authorize);
 };
@@ -146,8 +150,10 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
   const shown = await settleEarlyPlan(ctx, event, receipt.requestId, running);
   if (shown === "pending") return true;
   if (!shown) return;
-  const plan = await deliveryJournal(ctx.storage).read(planStepIds(event, receipt.requestId).plan);
-  const posted = plan ? await readDeliveryText(ctx.storage, plan) : undefined;
+  const id = planStepIds(event, receipt.requestId).plan;
+  const opening = schemaValue<{ schema: 1; text: string }>(await ctx.storage.records.read(planOpeningText(ctx, id)));
+  const plan = await deliveryJournal(ctx.storage).read(id);
+  const posted = opening?.text ?? (plan ? await readDeliveryText(ctx.storage, plan) : undefined);
   // A reply drafted with the reply command is the answer, whatever the transcript says.
   if (started || event.customReplyDigest) return posted;
   const text = await readFinal(

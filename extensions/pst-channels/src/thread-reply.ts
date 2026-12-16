@@ -55,13 +55,14 @@ export const readFinal = async (
   posted?: string,
 ) => {
   const { messages } = await ctx.sessions.getConversation(receipt.sessionId);
-  // Read past the plan, so it never takes space from the answer's own limit.
+  // Read the whole text when a plan comes first, so the plan never takes space from the answer's limit.
   const max = limit ?? maxSlackMessageLength;
-  const full = finalSlackText(receipt, messages, max + (posted?.length ?? 0));
+  const full = finalSlackText(receipt, messages, posted ? Number.POSITIVE_INFINITY : max);
   let text = posted && full.startsWith(posted) ? full.slice(posted.length).trim() : full;
   if (text.length > max) text = `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;
-  // A plan with nothing after it is not an answer.
-  if (!text) await settle("failed", "missing_reply");
+  // An answer that is only the plan text is already in the thread. Short direct answers look like this.
+  if (full && !text) await settle("completed");
+  else if (!text) await settle("failed", "missing_reply");
   else if (text === quietReply && event.messageTs !== event.threadTs && !event.channelId.startsWith("D"))
     await settle("completed");
   else return text;

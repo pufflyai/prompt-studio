@@ -544,15 +544,34 @@ test.each([
   expect((await inbound())?.status).toBe("completed");
 });
 
-test("a run whose only text was its plan never posts it again and notes that no answer followed", async () => {
+test("a short direct answer that posted early completes without posting it again", async () => {
   const { state, posts, drain, finish, inbound } = await setup();
   await drain(2);
-  state.messages = spoken({ type: "text", text: opening }, { type: "step-finish" });
+  state.messages = spoken({ type: "text", text: "The answer is 42." }, { type: "step-finish" });
   await drain(2);
   finish("completed", state.messages);
   await drain(4);
-  expect(posts).toEqual([opening, planStoppedNote]);
-  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "missing_reply" });
+  expect(posts).toEqual(["The answer is 42."]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test.each([
+  "post",
+  "multipart",
+  "stream",
+] as const)("an opening too long for one Slack message is never repeated in the answer (%s)", async (mode) => {
+  const { state, posts, actions, drain, finish } = await setup({ replyMode: mode === "post" ? undefined : mode });
+  const long = `${"a".repeat(3100)}.`;
+  await drain(2);
+  state.messages = spoken({ type: "text", text: long }, { type: "reasoning", text: "" });
+  await drain(2);
+  finish(
+    "completed",
+    spoken({ type: "text", text: long }, { type: "reasoning", text: "" }, { type: "text", text: "Done." }),
+  );
+  await drain(4);
+  const sent = [...posts, ...actions.flatMap((action) => ("text" in action ? [action.text] : []))];
+  expect(sent).toEqual([`${"a".repeat(2999)}…`, "Done."]);
 });
 
 test("the plan never takes space from a long answer in the same message", async () => {
@@ -560,10 +579,10 @@ test("the plan never takes space from a long answer in the same message", async 
   await drain(2);
   state.messages = spoken({ type: "text", text: opening }, { type: "reasoning", text: "" });
   await drain(2);
-  const long = "a".repeat(2990);
+  const long = "a".repeat(3000);
   finish(
     "completed",
-    spoken({ type: "text", text: opening }, { type: "reasoning", text: "" }, { type: "text", text: long }),
+    spoken({ type: "text", text: opening }, { type: "reasoning", text: "" }, { type: "text", text: `\n\n${long}` }),
   );
   await drain(4);
   expect(posts).toEqual([opening, long]);

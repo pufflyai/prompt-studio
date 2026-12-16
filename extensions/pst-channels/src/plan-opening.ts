@@ -55,14 +55,15 @@ const classifyOpening = (
   const acting = usedTool || rest.some((next) => next.role === "tool" || next.parts.some(isTool));
   // Text is complete once the agent finishes its step or moves on to reasoning, a tool or another message.
   if (!acting && !settled && rest.length === 0 && nextUser < 0) return;
-  if (acting || directed) return limitOpening(opening);
+  if (acting || directed) return opening;
   // An unaddressed follow-up may still end quietly. Its turn is over once another request begins.
   return nextUser >= 0 ? null : undefined;
 };
 
 const isTool = (part: ConversationMessages[number]["parts"][number]) => part.type === "tool";
 
-const limitOpening = (opening: string) => {
+/** Shortens an opening to one Slack message. */
+export const limitOpening = (opening: string) => {
   if (opening.length <= maxSlackMessageLength) return opening;
   return `${opening.slice(0, maxSlackMessageLength - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;
 };
