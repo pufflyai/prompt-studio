@@ -30,8 +30,8 @@ export type SessionServiceDeps = {
   onSessionStatusChanged?: (session: HookSessionRecord) => void;
   onSessionResumed?: (session: HookSessionRecord) => void;
   onCapacityAvailable?: (input: CapacityAvailableInput) => Promise<void>;
-  /** A running session's turn ended while its run stays open, so queued follow-ups can go in. */
   hasQueuedFollowUp?: (id: string) => Promise<boolean>;
+  /** A running session's turn ended while its run stays open, so queued follow-ups can go in. */
   onIdleTurn?: (sessionId: string) => Promise<void>;
 };
 
@@ -284,10 +284,12 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     deps.eventBus.emit("sessions", "set", updated);
     emitStatusChanged(updated);
 
-    if (options.agentOutcome) await alerts.terminal(updated).catch(() => undefined);
+    // Observe queued follow-ups before dispatch. Never delay receipt settlement behind an alert.
+    const notification = options.agentOutcome ? alerts.terminal(updated).catch(() => undefined) : undefined;
     if (releasesCapacity(status) && options.drainCapacity !== false) {
       await deps.onCapacityAvailable?.({ releasedSessionId: id });
     }
+    if (notification) await notification;
     return updated;
   };
 

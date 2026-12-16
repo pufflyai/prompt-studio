@@ -28,8 +28,10 @@ export const targetVisible = (workbench: WorkbenchCore, signal: DesktopSignal) =
     (!ref.projectId || ref.projectId === target.projectId);
   if (regions.overlay.visible && regions.overlay.widgets.length) return false;
   if (regions.main.visible && matches(workbench.pages.store.getState().location?.resource)) return true;
-  return Object.values(regions).some(
-    (region) =>
+  const fullscreen = workbench.fullscreen.store.getState();
+  return Object.entries(regions).some(
+    ([id, region]) =>
+      (!fullscreen.active || id === "main" || (id === "side" && fullscreen.sideOpen)) &&
       region.visible &&
       region.widgets.some((widget) => widget.widgetId === region.activeWidgetId && matches(widget.resource)),
   );
@@ -91,7 +93,7 @@ const resolveDestination = async (signal: DesktopSignal) => {
 };
 
 const verifiedNames = (signal: DesktopSignal) => {
-  if (signal.kind === "extension") return signal;
+  if (signal.kind === "extension" || ("phase" in signal && signal.phase === "start")) return signal;
   const session = submittedLabel("session", signal.sessionId, getCollection("sessions").get(signal.sessionId)?.title);
   const project = submittedLabel("project", signal.projectId, getCollection("projects").get(signal.projectId)?.name);
   if (session && project) return { ...signal, names: { session, project } };
@@ -131,9 +133,11 @@ export const connectDesktopNotifications = (tabs: DesktopProjectTabsController, 
     const active = tabs.getActiveWorkbench();
     const layout = active?.layout.store.subscribe(refresh);
     const pages = active?.pages.store.subscribe(refresh);
+    const fullscreen = active?.fullscreen.store.subscribe(refresh);
     return () => {
       layout?.();
       pages?.();
+      fullscreen?.();
     };
   };
   let release = watch();

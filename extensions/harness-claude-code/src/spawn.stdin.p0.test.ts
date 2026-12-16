@@ -71,13 +71,20 @@ describe("Claude process stdin across turns", () => {
   test("reports a turn that ends with background tasks running as idle, and the next turn as busy", async () => {
     const { child, stdinEnded, emit } = controlledChild();
     const turns: (HarnessBackgroundTask[] | "busy")[] = [];
+    const outcomes: unknown[] = [];
     const session = resumeClaudeCodeSession(
       {
         agentSessionId: "session-abc",
         prompt: "Start the watcher",
         messageOffset: 0,
         events: recordingSink().sink,
-        turns: { idle: ({ backgroundTasks }) => turns.push(backgroundTasks), busy: () => turns.push("busy") },
+        turns: {
+          idle: (turn) => {
+            turns.push(turn.backgroundTasks);
+            outcomes.push(Reflect.get(turn, "outcome"));
+          },
+          busy: () => turns.push("busy"),
+        },
       },
       { spawnProcess: () => child },
     );
@@ -99,9 +106,10 @@ describe("Claude process stdin across turns", () => {
     ]);
 
     emit({ type: "system", subtype: "init", session_id: "session-abc" });
-    emit(assistantText("The checks passed."));
-    emit({ type: "result", usage: {} });
+    emit(assistantText("Partial result"));
+    emit({ type: "result", is_error: true, usage: {} });
     await waitForStreamIo();
+    expect(outcomes).toEqual(["completed", "completed", "failed"]);
     expect(turns.slice(-2)).toEqual([
       "busy",
       [

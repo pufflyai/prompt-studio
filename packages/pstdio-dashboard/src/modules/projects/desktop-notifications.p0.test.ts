@@ -17,11 +17,18 @@ test("only the shown resource in a visible pane or page suppresses an alert", ()
   const side = { visible: true, activeWidgetId: "a", widgets: [{ widgetId: "a", resource }] };
   const main = { visible: true, widgets: [] };
   const page = { location: { resource: undefined as typeof resource | undefined } };
+  const fullscreen = { active: false, sideOpen: false };
   const workbench = {
+    fullscreen: { store: { getState: () => fullscreen } },
     layout: { getLayout: () => ({ regions: { overlay, side, main } }) },
     pages: { store: { getState: () => page } },
   } as unknown as WorkbenchCore;
   expect(targetVisible(workbench, signal)).toBe(true);
+  fullscreen.active = true;
+  expect(targetVisible(workbench, signal)).toBe(false);
+  fullscreen.sideOpen = true;
+  expect(targetVisible(workbench, signal)).toBe(true);
+  fullscreen.active = false;
   side.activeWidgetId = "b";
   expect(targetVisible(workbench, signal)).toBe(false);
   side.activeWidgetId = "a";

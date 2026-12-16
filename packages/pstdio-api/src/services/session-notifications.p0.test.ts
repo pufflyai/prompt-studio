@@ -1,10 +1,27 @@
 import { expect, test } from "bun:test";
-import { desktopSignalTable } from "pstdio-api-contracts";
+import { createHmac } from "node:crypto";
+import { desktopProofInput, desktopSignalSchema, desktopSignalTable } from "pstdio-api-contracts";
 import { createSessionStore } from "../features/sessions/session-store";
 import { inertSessionChannelHooks } from "../features/sessions/session-store.test-utils";
 import { EventBus } from "../features/sync/event-bus";
 import { sessionNotifications } from "./session-notifications";
 import type { SessionServiceDeps } from "./session-service";
+
+test("only live runtime events carry a verifiable proof bound to the exact alert", () => {
+  const eventBus = new EventBus({ desktopKey: "test-key" });
+  const messages: unknown[] = [];
+  eventBus.subscribe(({ data }) => messages.push(data));
+  eventBus.emit(desktopSignalTable, "set", { id: "turn", projectId: "p", sessionId: "s", kind: "success" });
+  const event = desktopSignalSchema.parse(messages[0]);
+  const { issuedAt, mac } = event.proof!;
+  const digest = (kind: "success" | "failure") =>
+    createHmac("sha256", "test-key")
+      .update(desktopProofInput({ id: "turn", projectId: "p", sessionId: "s", kind }, issuedAt))
+      .digest("hex");
+  expect(mac).toBe(digest("success"));
+  expect(mac).not.toBe(digest("failure"));
+  expect(eventBus.getSince(0)).toEqual([]);
+});
 
 const setup = () => {
   const session = {
@@ -60,6 +77,20 @@ test("replacing the active owner cancels its question", async () => {
   store.remove("s");
   await Bun.sleep(25);
   expect(live).toEqual([expect.objectContaining({ kind: "question", phase: "start" })]);
+});
+
+test("a failed idle turn with a partial reply emits one failure through exit", async () => {
+  const { entry, session, alerts, live, queue } = setup();
+  queue.pop();
+  (await entry.conversationReady).push({
+    op: "add",
+    path: "/messages/0",
+    value: { id: "partial", role: "assistant", parts: [{ type: "text", text: "partial" }] },
+  });
+  entry.turns.idle({ backgroundTasks: [], outcome: "failed" });
+  await alerts.idle(session, entry);
+  await alerts.terminal({ ...session, status: "failed" });
+  expect(live).toEqual([expect.objectContaining({ kind: "failure" })]);
 });
 
 test("success waits for the final request and failure excludes cancelled, empty and archived runs", async () => {

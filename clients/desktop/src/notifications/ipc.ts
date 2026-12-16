@@ -9,9 +9,11 @@ import {
 import { DESKTOP_CHANNELS as channels, type DesktopProjectTabsState } from "../desktop-api";
 import { focusPrimaryWindow } from "../security/apply-window-security";
 import type { DesktopWindowController } from "../windows/window-controller";
+import { type AlertRuntime, authenticatedSignal } from "./authenticate";
 import { createNotificationPolicy } from "./policy";
 
 export interface NotificationOptions {
+  runtime: () => AlertRuntime | undefined;
   Native: typeof Notification;
   path: string;
 }
@@ -160,8 +162,10 @@ export const registerNotificationIpc = (options: Options) => {
   ipcMain.handle(channels.notificationSubmit, async (event, value, visible) => {
     const window = controller(event);
     if (!settings || typeof visible !== "boolean") return;
-    const signal = desktopSignalSchema.parse(value);
-    if (!(await contains(window, signal.projectId))) return;
+    const runtime = options.runtime();
+    if (!runtime) return;
+    const signal = await authenticatedSignal(desktopSignalSchema.parse(value), runtime);
+    if (!signal || options.runtime()?.token !== runtime.token || !(await contains(window, signal.projectId))) return;
     const focused = windows().find((w) => !w.window.isDestroyed() && w.window.isFocused() && !w.window.isMinimized());
     // Where two windows have the same project open, trust only the focused view.
     if (focused && focused !== window && (await contains(focused, signal.projectId))) return;

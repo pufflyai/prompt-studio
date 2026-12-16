@@ -85,8 +85,9 @@ export const sessionNotifications = (
   const idle = async (session: Session, entry: ActiveSession) => {
     if (!entry.idleTurn || store.get(session.id) !== entry || !active(session)) return;
     const reply = entry.conversation && latestReply(entry.conversation.getMessages());
-    if (!reply || sameReply(reply, entry.initialReply)) return;
-    await terminal({ ...session, status: "completed" }, entry.idleTurn).catch(() => undefined);
+    const status = entry.idleTurn.outcome ?? "completed";
+    if (status === "completed" && (!reply || sameReply(reply, entry.initialReply))) return;
+    await terminal({ ...session, status }, entry.idleTurn).catch(() => undefined);
   };
   return { request, terminal, idle };
 };

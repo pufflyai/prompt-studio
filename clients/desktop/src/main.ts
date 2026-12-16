@@ -226,7 +226,11 @@ const bootstrap = async () => {
     void quitFlow.requestQuit();
   });
   registerDesktopIpc({
-    notificationOptions: { Native: Notification, path: join(app.getPath("userData"), "desktop-notifications.json") },
+    notificationOptions: {
+      runtime: () => runtimeManager.runtime?.descriptor,
+      Native: Notification,
+      path: join(app.getPath("userData"), "desktop-notifications.json"),
+    },
     saveFile: (controller, input) =>
       createDeviceFileSaver((options) => dialog.showSaveDialog(controller.window, options))(input),
     chooseFolder: async (controller, input) => {

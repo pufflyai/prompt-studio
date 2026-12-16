@@ -15,7 +15,8 @@ export const desktopMessageSchema = z.strictObject({
   target: z.strictObject({ type: text(128), id }),
   dedupeKey: text(200),
 });
-const base = { id, projectId: id };
+const proof = z.strictObject({ issuedAt: z.number().int(), mac: z.string().regex(/^[a-f0-9]{64}$/) });
+const base = { id, projectId: id, proof: proof.optional() };
 const names = z.strictObject({ session: text(90), project: text(90) }).optional();
 const agent = z.enum(["Claude", "Codex"]).optional();
 export const desktopSignalSchema = z.union([
@@ -31,6 +32,18 @@ export const desktopSignalSchema = z.union([
   desktopMessageSchema.extend({ ...base, kind: z.literal("extension"), extensionId: text(200), sourceId: id }),
 ]);
 export type DesktopSignal = z.infer<typeof desktopSignalSchema>;
+// Both ends parse with the same strict schema before signing. Optional user labels
+// are verified separately against live host data and never travel on the event.
+export const desktopProofInput = (event: DesktopSignal, issuedAt: number) => {
+  const { proof: _, ...signal } = desktopSignalSchema.parse(event);
+  if ("names" in signal) delete signal.names;
+  return JSON.stringify(["pstdio.desktop.v1", issuedAt, signal]);
+};
+export const desktopLabel = (label: string) => {
+  const chars = Array.from(label);
+  return chars.length <= 42 ? label : [...chars.slice(0, 22), "…", ...chars.slice(-17)].join("");
+};
+
 export const notificationSettingsSchema = z.strictObject({
   mode: z.enum(["away", "background", "always", "never"]),
   question: z.boolean(),

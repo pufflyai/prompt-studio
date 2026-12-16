@@ -280,7 +280,7 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
       }),
     ).toBeUndefined();
 
-    await expectNativeNotifications(electronApp, window);
+    await expectNativeNotifications(electronApp, window, token);
     expect(await window.evaluate(() => (globalThis as unknown as Window).promptStudioDesktop.getProjectTabs())).toEqual(
       {
         projectIds: ["second", "first"],

@@ -1,7 +1,8 @@
+import { createHmac } from "node:crypto";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { initialNotificationSettings } from "pstdio-api-contracts";
+import { desktopProofInput, initialNotificationSettings } from "pstdio-api-contracts";
 
-export const expectNativeNotifications = (app: ElectronApplication, page: Page) =>
+export const expectNativeNotifications = (app: ElectronApplication, page: Page, token: string) =>
   test.step("sends one native alert and accepts a click once in the owning workbench", async () => {
     await page.evaluate(() =>
       (globalThis as unknown as Window).promptStudioDesktop.setProjectTabs({ projectIds: ["second", "first"] }),
@@ -25,19 +26,31 @@ export const expectNativeNotifications = (app: ElectronApplication, page: Page) 
     await app.evaluate(() => {
       Reflect.set(globalThis, "enabled", true);
     });
+    // The test runtime signs events outside the sandbox, as the API host does.
+    const signed = (projectId: string) => {
+      const issuedAt = Date.now();
+      const signal = { kind: "success" as const, sessionId: "s", projectId, id: "turn" };
+      const mac = createHmac("sha256", token).update(desktopProofInput(signal, issuedAt)).digest("hex");
+      return { ...signal, proof: { issuedAt, mac } };
+    };
     const result = await page.evaluate(
-      async (settings) => {
+      async ({ settings, signal, closed }) => {
         const bridge = (globalThis as unknown as Window).promptStudioDesktop.notifications;
-        const signal = { kind: "success" as const, sessionId: "s", projectId: "first", id: "turn" };
         await bridge.submit(signal, false);
         const before = await bridge.read();
         await bridge.save(settings);
-        await bridge.submit({ ...signal, id: "closed", projectId: "closed" }, false);
+        await bridge.submit(closed, false);
+        await bridge.submit({ ...signal, id: "unsigned", proof: undefined }, false);
+        await bridge.submit({ ...signal, id: "changed", kind: "failure" }, false);
         await bridge.submit(signal, false);
         await bridge.submit(signal, false);
         return { before: before.settings, after: (await bridge.read()).settings };
       },
-      { ...initialNotificationSettings(), mode: "always" as const },
+      {
+        settings: { ...initialNotificationSettings(), mode: "always" as const },
+        signal: signed("first"),
+        closed: signed("closed"),
+      },
     );
     expect(result.before).toBeNull();
     expect(result.after?.mode).toBe("always");
