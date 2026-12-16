@@ -98,30 +98,39 @@ const reportWriteFailure = () => {
   process.stderr.write("Unable to append to the runtime log.\n");
 };
 
-const pending = new Set<Promise<unknown>>();
+// A burst behind another writer needs one waiting claim, not a directory scan
+// for every pair of pending records. Each process drains its own entries in order.
+const pending = new Map<string, { lines: string[]; done: Promise<void> }>();
 
-// Drain the writes admitted before shutdown. Each claim retains its original deadline.
+const appendWhenAvailable = (path: string, line: string) => {
+  const waiting = pending.get(path);
+  if (waiting) {
+    waiting.lines.push(line);
+    return;
+  }
+  const batch = { lines: [line], done: Promise.resolve() };
+  pending.set(path, batch);
+  // An uncontended append still completes inline. While waiting, the host
+  // can process worker exits and reclaim a terminated writer's lock.
+  batch.done = withFileMutationLockAsync(path, () => {
+    pending.delete(path);
+    for (const entry of batch.lines) append(path, entry);
+  }).catch(() => {
+    if (pending.get(path) === batch) pending.delete(path);
+    reportWriteFailure();
+  });
+};
+
 export const drainLogWrites = async () => {
-  await Promise.all([...pending]);
+  await Promise.all(Array.from(pending.values(), (batch) => batch.done));
 };
 
 export const rotatingDestination = (path: string, sync: boolean) => ({
   write(line: string) {
-    const write = () => {
-      append(path, line);
-      return undefined;
-    };
-    // Hosts must process worker exits to reclaim a terminated writer's lock.
-    // The async lock still appends inline when uncontended.
-    if (!sync) {
-      const operation = withFileMutationLockAsync(path, write).catch(reportWriteFailure);
-      pending.add(operation);
-      void operation.finally(() => pending.delete(operation));
-      return;
-    }
+    if (!sync) return appendWhenAvailable(path, line);
     // A CLI command may exit immediately after its final diagnostic.
     try {
-      withFileMutationLock(path, write);
+      withFileMutationLock(path, () => append(path, line));
     } catch {
       reportWriteFailure();
     }

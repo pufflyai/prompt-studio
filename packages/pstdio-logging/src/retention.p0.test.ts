@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { acquireFileMutationLock } from "pstdio-paths";
 import { createLogger, readLogTail } from "./index";
+import { drainLogWrites, rotatingDestination } from "./retention";
 
 test("upgrading a large log keeps complete recent records under the five-file limit", () => {
   const dir = mkdtempSync(join(tmpdir(), "log-retention-"));
@@ -66,3 +67,21 @@ for (const mode of ["sync", "async"]) {
     }
   });
 }
+
+test("host writers preserve a burst in order while another writer owns the log", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "log-burst-"));
+  const path = join(dir, "logs.jsonl");
+  const release = acquireFileMutationLock(path);
+  try {
+    const writers = [rotatingDestination(path, false), rotatingDestination(path, false)];
+    const lines = Array.from({ length: 800 }, (_, n) => `${JSON.stringify({ n })}\n`);
+    for (const [index, line] of lines.entries()) writers[index % writers.length]!.write(line);
+    setImmediate(release);
+    await drainLogWrites();
+    expect(readFileSync(path, "utf8")).toBe(lines.join(""));
+    expect(readdirSync(`${path}.lock`)).toEqual([]);
+  } finally {
+    release();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

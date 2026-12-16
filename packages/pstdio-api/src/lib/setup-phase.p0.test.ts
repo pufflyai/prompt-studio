@@ -1,10 +1,10 @@
 import { afterAll, afterEach, expect, test } from "bun:test";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
-import { registerFileMutationWorker } from "pstdio-paths";
+import { acquireFileMutationLock, registerFileMutationWorker } from "pstdio-paths";
 import { apiLogger } from "./logger";
 import { traceSetupPhase } from "./setup-phase";
 
@@ -82,4 +82,24 @@ afterAll(() => {
   if (previous.level === undefined) delete process.env.PSTDIO_LOG_LEVEL;
   else process.env.PSTDIO_LOG_LEVEL = previous.level;
   rmSync(root, { recursive: true, force: true });
+});
+
+test("startup errors reach a contended log even before the app can close", async () => {
+  const release = acquireFileMutationLock(logPath);
+  const child = Bun.spawn([process.execPath, join(import.meta.dir, "../server.ts")], {
+    env: { ...process.env, PSTDIO_API_HOST: "0.0.0.0", PSTDIO_API_TOKEN: "", PSTDIO_LOG_TARGETS: "file" },
+    stderr: "pipe",
+  });
+  try {
+    const waiting = () => readdirSync(`${logPath}.lock`).some((file) => file.endsWith(".waiting"));
+    for (let i = 0; i < 400 && !waiting() && child.exitCode === null; i++) await Bun.sleep(5);
+    release();
+    expect(await child.exited).toBe(1);
+    expect(await new Response(child.stderr).text()).toContain("Refusing to listen");
+    expect(readFileSync(logPath, "utf8")).toContain("api.startup.error");
+  } finally {
+    release();
+    if (child.exitCode === null) child.kill();
+    await child.exited;
+  }
 });

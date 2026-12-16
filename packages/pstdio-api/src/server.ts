@@ -55,7 +55,11 @@ const startServer = async () => {
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
     apiLogger.error({ err, event: "api.startup.error" }, "API process failed to start");
-    await close?.();
+    try {
+      await close?.();
+    } finally {
+      await drainLogWrites();
+    }
     throw error;
   }
 };
