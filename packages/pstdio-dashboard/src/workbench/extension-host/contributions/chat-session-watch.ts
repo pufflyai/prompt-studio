@@ -150,7 +150,7 @@ export const createChatObservation = (input: {
   watch?: ChatSessionInput["watch"];
   reader: ReturnType<typeof createChatEventReader>;
   fail: WatchFailure;
-  streaming(): boolean;
+  replying(): boolean;
   observe(): void;
   release(): void;
   onIdle?(): void;
@@ -195,7 +195,7 @@ export const createChatObservation = (input: {
       else stop();
     },
     updated() {
-      if (!readers && controller && !input.streaming()) stop();
+      if (!readers && controller && !input.replying()) stop();
     },
     retain() {
       readers++;
@@ -207,7 +207,7 @@ export const createChatObservation = (input: {
         released = true;
         if (--readers) return;
         // Finite reads always follow visibility. Only a connected reply can keep its stream.
-        if (connected && input.streaming()) input.release();
+        if (connected && input.replying()) input.release();
         else stop();
         input.onIdle?.();
       };
