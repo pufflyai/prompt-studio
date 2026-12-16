@@ -1,5 +1,6 @@
 import { Box, Flex } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
+import type { SettingsControlProps } from "../../settings/settings-list";
 import type { SelectionGroup } from "../param-editor.types";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
@@ -14,6 +15,7 @@ interface SelectionInputProps {
   description: string;
   readOnly?: boolean;
   hideLabel?: boolean;
+  controlProps?: SettingsControlProps;
   multiSelect?: boolean;
   tooltipPlacement?: "top" | "right" | "bottom" | "left";
   placeholder?: string;
@@ -36,6 +38,18 @@ const withCustomChoices = (options: SelectionMenuOption[], selectedIds: string[]
     ...options,
     ...selectedIds.filter((id) => !options.some((option) => option.id === id)).map((id) => ({ id, name: id })),
   ];
+};
+
+const selectionLabel = (control?: SettingsControlProps) => {
+  if (!control) return {};
+  const valueId = `${control.id}-value`;
+  return {
+    valueId,
+    triggerProps: {
+      "aria-labelledby": `${control["aria-labelledby"]} ${valueId}`,
+      "aria-describedby": control["aria-describedby"],
+    },
+  };
 };
 
 export const SelectionInput = (props: SelectionInputProps) => {
@@ -138,12 +152,14 @@ export const SelectionInput = (props: SelectionInputProps) => {
     );
   }
 
+  const { valueId, triggerProps } = selectionLabel(props.controlProps);
   const menu = (
     <SelectionMenu
+      triggerProps={triggerProps}
       triggerLabel={
         <>
           {selectionOptionIcon(triggerOption, "14px")}
-          <Box as="span" truncate>
+          <Box as="span" id={valueId} truncate>
             {getDisplayText()}
           </Box>
         </>

@@ -7,6 +7,7 @@ import {
   isManagedEnvironment,
   releaseEnvironment,
   stopEnvironment,
+  stoppingOrEnded,
   workspaceProjectKey,
 } from "./environments";
 import type { JobShape } from "./job-templates";
@@ -18,7 +19,6 @@ const CREATION_LEASE_MS = 2 * 60_000;
 const RECOVERY_REQUEST_TIMEOUT_MS = 5_000;
 const RECOVERY_CONCURRENCY = 4;
 const canCancel = ["queued", "provisioning", "connected", "ready"];
-const stoppingOrEnded = ["terminating", "preserving", "succeeded", "failed", "canceled", "expired", "preserved"];
 
 type Purpose = "remote-testing" | "pstdio-preview";
 type Creation = {
@@ -141,7 +141,7 @@ async function recoverCreation(deps: CreationDeps, candidate: Creation, signal?:
       ? await stopEnvironment(deps.api, environment.id, signal)
       : environment;
     // The controller can requeue a provisioning workspace while handling its cancel.
-    if (!stoppingOrEnded.includes(observed.state)) return false;
+    if (!stoppingOrEnded(observed.state)) return false;
     await releaseEnvironment(deps.store, environment.id, intent.runId);
     return pending.deleteIfValue(intent.externalId, intent);
   }

@@ -56,7 +56,7 @@ test.each([
         headers: {},
         body: {
           id: "env",
-          state: "provisioning",
+          state: request.path.endsWith("/cancel") ? "terminating" : "provisioning",
           change_cursor: 0,
           metadata: {
             purpose: "remote-testing",
@@ -159,11 +159,11 @@ test("failed cleanup retains the owning claim and can resume safely", async () =
   await claimEnvironment(store, "env", "owner");
   const failure = new PocketCoderError(401, "Sign in again");
   let failing = true;
-  const api: Api = async () => {
+  const api: Api = async ({ method }) => {
     expect(await activeRun(store, "env")).toBe("owner");
     expect(await claimEnvironment(store, "env", "competitor")).toBe(false);
     if (failing) throw failure;
-    return {} as never;
+    return { state: method === "POST" ? "terminating" : "ready" } as never;
   };
   const input = { environmentId: "env", runId: "owner", stop: true };
   await expect(cleanupRunEnvironment({ api, store }, input)).rejects.toBe(failure);

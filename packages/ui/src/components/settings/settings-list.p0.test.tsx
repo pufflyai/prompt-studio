@@ -3,6 +3,7 @@ import { ChakraProvider, Input } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { psTheme } from "../../theme";
+import { ParamEditor } from "../param-editor/param-editor";
 import { SettingsGroup, SettingsList, type SettingsListField, SettingsRow } from "./settings-list";
 
 interface Element {
@@ -33,6 +34,69 @@ const labelledBy = (all: Element[], element: Element) =>
     .split(" ")
     .map((id) => byId(all, id).text)
     .join(", ");
+
+test("settings controls keep the extension's values, labels and descriptions", () => {
+  const all = elements(
+    render(
+      <ParamEditor
+        variant="settings"
+        renderGroupFooter={(group) => <button type="button">{group.id} credentials</button>}
+        groups={[
+          {
+            id: "run",
+            title: "Run",
+            params: [
+              { id: "enabled", type: "boolean", name: "Retry", description: "On failure", defaultValue: false },
+              { id: "date", type: "date", name: "Due", description: "Deadline", defaultValue: "2026-01-01" },
+              { id: "owner", type: "resource", name: "Owner", editable: true, options: [], defaultValue: "" },
+              { id: "notes", type: "markdown", name: "Notes", defaultValue: "Line one\nLine two" },
+              { id: "count", type: "number", name: "Attempts", description: "Limit", defaultValue: 3 },
+              { id: "branch", type: "text", name: "Branch", description: "Target", defaultValue: "main" },
+              {
+                id: "stages",
+                type: "selection",
+                name: "Stages",
+                description: "Included",
+                multiSelect: true,
+                defaultValue: ["a", "b"],
+                options: [
+                  { id: "a", name: "One" },
+                  { id: "b", name: "Two" },
+                ],
+              },
+            ],
+          },
+        ]}
+        defaultValues={{ enabled: true }}
+      />,
+    ),
+  );
+  expect(all.filter((e) => e.text === "run credentials")).toHaveLength(1);
+  expect(all.filter((e) => e.text === "Owner")).toHaveLength(1);
+  expect(all.some((e) => e.tag === "input" && e.attributes.value?.includes("Line one"))).toBe(false);
+  const spin = find(all, (e) => e.attributes.role === "spinbutton");
+  const step = find(all, (e) => e.attributes["data-part"] === "increment-trigger");
+  expect(step.attributes["aria-controls"]).toBe(spin.attributes.id);
+  const toggle = find(all, (e) => e.attributes.type === "checkbox");
+  expect(toggle.attributes.checked).toBeDefined();
+  expect(byId(all, toggle.attributes["aria-labelledby"]!).attributes.for).toBe(toggle.attributes.id);
+  for (const [label, detail] of [
+    ["Retry", "On failure"],
+    ["Attempts", "Limit"],
+    ["Due", "Deadline"],
+    ["Branch", "Target"],
+    ["Stages, One, Two", "Included"],
+  ] as const) {
+    const field = find(
+      all,
+      (e) =>
+        Boolean(e.attributes["aria-labelledby"]) &&
+        labelledBy(all, e) === label &&
+        Boolean(e.attributes["aria-describedby"]),
+    );
+    expect(byId(all, field.attributes["aria-describedby"]!).text).toBe(detail);
+  }
+});
 
 const list = (...fields: SettingsListField[]) => <SettingsList groups={[{ id: "group", title: "Group", fields }]} />;
 

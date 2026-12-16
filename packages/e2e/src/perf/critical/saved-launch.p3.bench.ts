@@ -44,7 +44,7 @@ await runScenario("B2", (capture) =>
     try {
       const actions = projectActions(app.runtime, app.page, seeded.fixture);
       await actions.verify();
-      capture.record("usable", Date.now() - app.startedAt);
+      capture.record("usable", performance.now() - app.startedAt);
       await actions.conversation();
       capture.record("first-interaction", await input(app.page));
     } finally {

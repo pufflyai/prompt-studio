@@ -1,5 +1,5 @@
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
-import { ParamEditorRow } from "@pstdio/ui/param-editor";
+import { SettingsField } from "@pstdio/ui";
 import { useTranslation } from "react-i18next";
 import {
   floatingSidePanelPreferences,
@@ -46,49 +46,44 @@ export const SidePanelBubbleSettings = (props: { workbench: WorkbenchCore }) => 
 
   return (
     <>
-      <ParamEditorRow
-        fullWidth
-        param={{
+      <SettingsField
+        field={{
           id: "show-side-panel-bubble",
-          name: t("appearance.showSidePanelBubble"),
+          label: t("appearance.showSidePanelBubble"),
           type: "boolean",
-          defaultValue: visible,
-        }}
-        onChange={(_id, value) => {
-          if (typeof value !== "boolean") return;
-          return workbench.preferences.setValue(sidePanelBubblePreferences.visible, value, { scope: "user" });
+          value: visible,
+          onChange: (value) => {
+            return workbench.preferences.setValue(sidePanelBubblePreferences.visible, value, { scope: "user" });
+          },
         }}
       />
-      <ParamEditorRow
-        fullWidth
-        param={{
+      <SettingsField
+        field={{
           id: "default-side-panel",
-          name: t("appearance.defaultSidePanel"),
+          label: t("appearance.defaultSidePanel"),
           description: t("appearance.defaultSidePanelHelper"),
           type: "selection",
-          defaultValue: shown,
+          value: shown,
           options,
-        }}
-        onChange={(_id, value) => {
-          if (typeof value !== "string") return;
-          return workbench.preferences.setValue(sidePanelBubblePreferences.panel, value, { scope: "user" });
+          onChange: (value) => {
+            return workbench.preferences.setValue(sidePanelBubblePreferences.panel, value, { scope: "user" });
+          },
         }}
       />
-      <ParamEditorRow
-        fullWidth
-        param={{
+      <SettingsField
+        field={{
           id: "floating-side-panel-movement",
-          name: t("appearance.floatingPanelMovement"),
+          label: t("appearance.floatingPanelMovement"),
           type: "selection",
-          defaultValue: movement,
+          value: movement,
           options: [
             { id: "snap", name: t("appearance.snapToAlignment") },
             { id: "free", name: t("appearance.moveFreely") },
           ],
-        }}
-        onChange={(_id, value) => {
-          if (value !== "snap" && value !== "free") return;
-          return workbench.preferences.setValue(floatingSidePanelPreferences.movement, value, { scope: "user" });
+          onChange: (value) => {
+            if (value !== "snap" && value !== "free") return;
+            return workbench.preferences.setValue(floatingSidePanelPreferences.movement, value, { scope: "user" });
+          },
         }}
       />
     </>

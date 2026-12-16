@@ -8,7 +8,7 @@ import type {
   ResourceRef,
 } from "@pstdio/sdk/extensions";
 import { isFileSourcePosition } from "@pstdio/sdk/extensions";
-import { normalizePageParams } from "pstdio-api-contracts";
+import { normalizePageParams, pageResourceStorageKey } from "pstdio-api-contracts";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "../../registries/pages/page-registry";
 import { preserveResourceReopenAuthority } from "../../registries/resources/resource-reopen";
@@ -68,12 +68,13 @@ const sectionKey = (section: FileRendererSectionTarget | undefined) => (section 
 
 const resourceKey = (location: PageLocation, resources: WorkbenchPageResourceCodec) =>
   location.resource
-    ? resources.toUri(
+    ? pageResourceStorageKey(
         resources.normalize(
           location.resource.extensionId
             ? { ...location.resource, extensionId: canonicalExtensionId(location.resource.extensionId) }
             : location.resource,
         ),
+        resources,
       )
     : "";
 

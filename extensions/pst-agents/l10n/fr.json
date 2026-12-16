@@ -183,6 +183,7 @@
   "agents.off": "Désactivé",
   "routines.editorTitle": "Titre",
   "routines.promptHint": "Que doit faire Supervisor ?",
+  "routines.savedVersion": "Version enregistrée",
   "routines.editorPrompt": "Prompt",
   "agents.attach": "Joindre un fichier",
   "agents.removeAttachment": "Retirer le fichier",

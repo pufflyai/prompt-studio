@@ -8,14 +8,14 @@ In a linked local project, install this package with `pst extensions add /absolu
 
 ## Set up Slack
 
-1. Install a bot for a single Slack workspace. For sends, grant `chat:write` and invite the bot to the intended channel.
-2. In **Settings**, expand **Channels** under **Project** and choose **Slack**. Enter the bot token and the app token for incoming messages. Connect and save. Check the workspace name.
+1. Install a bot for a single Slack workspace. Grant `chat:write` and invite the bot to the intended channel. For replies, [configure Socket Mode, read permissions and event subscriptions](#accept-slack-threads) before entering tokens. Use the same app for both tokens.
+2. In **Settings**, expand **Channels** under **Project** and choose **Slack**. Enter the bot token and the Socket Mode app token for incoming messages. Connect and save. Check the workspace name.
 3. Choose **Add source** and paste a Slack channel link or ID. Invite the app to that channel.
 4. In **Allowed users**, enter Slack profile links or member IDs separated by commas. **Leaving this blank allows everyone in the channel to start requests.** Everyone who can see the thread can read replies.
 5. Under **Respond to**, choose **Mentions only** (default) or **Mentions and follow-ups** to continue a thread without another mention.
 6. Choose one **Target**. **New session** starts a session per thread with the provider, model and options you select. An existing session shares context across threads. For **Supervisor**, [approve the audience](#use-supervisor) first. Confirm the source.
 
-Repeat for each Slack channel. **Edit source** loads its current settings. **Remove source** stops incoming requests for that channel. Outbound permissions are separate. To disconnect or replace credentials, turn **Connect to Slack** off and save. Prompt Studio stores tokens in the host credential manager (Keychain on macOS). Blank credential fields keep saved values. Revoke the extension’s environment access to remove access.
+Mention the app from an allowed account and verify its reply in the thread. Repeat for each Slack channel. **Edit source** loads its current settings. **Remove source** stops incoming requests for that channel. Outbound permissions are separate. To disconnect or replace credentials, turn **Connect to Slack** off and save. Prompt Studio stores tokens in the host credential manager (Keychain on macOS). Blank credential fields keep saved values. Revoke the extension’s environment access to remove access.
 
 Slack connections can handle outbound delivery alone or also accept threads through Socket Mode. Stop the connection before changing its Slack workspace or revoking the credentials in Slack. Removing the project extension stops its host-owned gateway. Tokens saved in Settings stay available across verified updates from the same registry in the same folder when the requested names stay the same. Review any changes to those names in **Environment access**. Local edits and changes of origin require a new grant.
 
@@ -32,9 +32,14 @@ All configuration and inspection commands use the `pst pstdio.channels` namespac
 
 ## Supervisor alerts
 
-In the workbench command palette, use **Configure Supervisor alerts** to approve or disable alerts. Recurring alerts require owner approval for the specific routine revision and Slack destination. Check the routine with `pst pstdio.agents routines show --routine-id <id>` and the audience with `pst pstdio.channels destinations list`. Adding a source does not authorize alerts.
+1. Adding a source saves a destination. For sending only, run **Add Slack destination** from the command palette. Verify who can read the channel. Connecting Slack or adding a source leaves alerts off until the owner approves them.
+2. Open **Supervisor → Routines**, choose **Edit** on an enabled routine such as **Check project status**, and review the saved prompt. Note the eight characters beside **Saved version** and close the editor.
+3. Run **Approve Supervisor alerts in Slack** from the command palette. Match the version and routine name. Choose the destination, check the workspace and channel IDs, then confirm. If the version changed, review the updated prompt first. This replaces any previous alert approval for the project.
+4. Reopen **Settings → Channels → Slack** or run `pst pstdio.channels status` to check `supervisorAlerts`. Review again after editing, pausing or resuming the routine or changing its audience. Run **Turn off Supervisor alerts in Slack** to revoke approval.
 
-The selected routine can send one message per run. Supervisor decides when to alert you and what to say. A routine reply with no channel message stays in Activity. Use `pst pstdio.channels deliveries list` to check Slack delivery. Changing the destination audience or editing, pausing or resuming the routine requires fresh approval.
+For a custom routine, ask Supervisor to return only a JSON object such as `{"activity":"Check complete","channel":"Review needed"}`. Use a nonempty Activity summary and a channel message of 1–3,000 characters, or `"channel":null` to stay quiet. A plain text reply stays in Activity.
+
+The selected routine can send one message per run. Use `pst pstdio.channels deliveries list` to check Slack delivery. For manual configuration, use **Configure Supervisor alerts** with the routine ID and revision from `pst pstdio.agents routines show --routine-id <id>` and the destination from `pst pstdio.channels destinations list`.
 
 ## Delivery and recovery
 
@@ -62,6 +67,8 @@ The adapter state stores expiry, subscription, lock and queue metadata in local 
 
 ## Accept Slack threads
 
+Grant the bot `reactions:write` and reauthorize existing Slack apps after adding the scope. Channels requests 👀 on the original message when its audience check passes, before submitting the request to the agent. Queued follow-ups wait for their own check. It clears the reaction when the reply starts or the request is skipped or fails. Messages still work if Slack denies the reaction.
+
 Grant the bot the read scope for each conversation type it can reply to. Use `channels:read` for public channels, `groups:read` for private channels, `im:read` for DMs, and `mpim:read` for group DMs. Channels checks the current audience before every thread reply and withholds the reply if Slack reports an external or pending share, or the audience cannot be verified.
 
 1. Enable Socket Mode and event subscriptions in the Slack app. Give the app token the `connections:write` scope and the bot `users:read` for app lookup.
@@ -72,7 +79,7 @@ Channels keeps a thread’s session across restarts. Earlier Slack history is ne
 
 ### Share files
 
-Members can share files with the agent in an accepted thread, in a message on its own or together with text or a mention. Give the bot the `files:read` scope. For an existing app, add the scope, then reinstall the app to the workspace so Slack grants it. If Slack issues a new bot token, stop the connection in **Settings → Channels** by turning **Enabled** off and saving, enter the new token, then turn **Enabled** on and save. The gateway reads each file from Slack with the bot token and uploads it as a session attachment on the same request. The token and Slack's private file links never leave the gateway.
+Members can share files with the agent in an accepted thread, in a message on its own or together with text or a mention. Give the bot the `files:read` scope. For an existing app, add the scope, then reinstall the app to the workspace so Slack grants it. If Slack issues a new bot token, stop the connection in **Settings → Channels → Slack** by turning **Connect to Slack** off and saving, enter the new token, then turn **Connect to Slack** on and save. The gateway reads each file from Slack with the bot token and uploads it as a session attachment on the same request. The token and Slack's private file links never leave the gateway.
 
 - Channels attaches Slack-hosted uploads and text snippets in the session attachment formats: PDF, CSV, XLSX, text, Markdown, PNG, SVG and code files.
 - A file can be up to 25 MB. A message can attach up to 10 files and 50 MB in total.
@@ -90,6 +97,10 @@ Incoming payloads are staged before Slack receives an acknowledgement. Queue pre
 Open **Supervisor → Instructions → Channels**. Choose **Allow access** for a configured destination or **Add channel** to enter an exact app, workspace and channel ID. Review the audience before confirming. Each new Slack thread starts with the current Instructions and project memory. Review both before sharing them with everyone who can see that Slack thread. Private user memory is outside this integration.
 
 In **Settings → Channels → Slack → Add source** or **Edit source**, select **Supervisor**. A thread stays on that agent and its dedicated session. Editing Instructions, memory or configuration keeps the approval and binding. New threads use the current Instructions and memory. Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Supervisor extension stops the route and shows an unavailable target. Harness-only bindings work with Channels installed by itself.
+
+When a Slack message reaches a Supervisor thread, Channels posts the Supervisor's opening explanation to the thread as soon as the run produces it: once the Supervisor moves on to reasoning or a tool, waits for an approval, or leaves a complete sentence unchanged for five seconds. A quiet acknowledgement (`NO_SLACK_REPLY`) never posts. The final answer then posts as a new reply below the plan, in the binding's reply format, without repeating it. If the plan was the whole answer, nothing more posts. If the run fails, is cancelled, loses its session, or ends without an answer, Channels adds a reply saying the request stopped and some steps in the plan may not have been done. If Slack refuses that note, the conversation shows the problem so someone can tell the thread.
+
+The plan and the note use the same current authorization as a final reply, and the plan also requires the same request to be still active. A revoked or changed binding receives nothing. A plan that has not reached Slack when the run ends is withdrawn so it cannot arrive after the answer. Supervisor messages ask it to open with one or two sentences about what it will do.
 
 The version 1 command contract uses the public Supervisor references `external-policy`, `external-fence-binding`, `external-start`, `external-continue`, and `external-receipt`. A project owner approves the target in Supervisor. When the owner changes a Slack binding, a verified Channels job looks up that approval or retires the previous binding. Session operations require the original Channels supervisor automation on the assigned device. Queued thread replies carry the Slack bot identity verified when the event arrived. A different bot cannot resume delivery. Requests pin the approval revision, Slack installation, channel, thread and binding generation. Approval covers that exact Slack channel in its installation and workspace. Slack controls who can see it. Membership or visibility changes within that channel keep the same approval. Messages and attachments added directly to a Slack-linked Prompt Studio session become context for that channel's replies.
 

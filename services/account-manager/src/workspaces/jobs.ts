@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
+import type { BudgetBlock } from "./admission";
 import { jobPolicy, projectTemplate, runtimeManifest } from "./job-template";
 
 const kind = z.enum(["tests", "preview"]);
@@ -43,11 +44,35 @@ export function workspaceJobs(input: unknown) {
     },
   };
 }
-export type WorkspaceJobs = ReturnType<typeof workspaceJobs>;
+export type WorkspaceJobs = ReturnType<typeof workspaceJobs> & {
+  budgetBlock?: () => Promise<BudgetBlock | undefined>;
+};
 const reply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
 const invalid = () => reply({ error: "Invalid workspace job" }, 400);
 const unavailable = () => reply({ error: "Workspace launch unavailable" }, 503);
+
+const budgetMessages = {
+  exhausted: "The Cloud workspace monthly budget cannot cover another job. Ask the operator to check the allowance.",
+  unfunded: "The Cloud workspace budget is missing for a month this job would use. Ask the operator to fund it.",
+  overdue: "Cloud workspace cleanup is overdue. Ask the operator to check unreleased reservations.",
+};
+async function checkBudget(options: WorkspaceJobs) {
+  const reason = await options.budgetBlock?.();
+  if (reason) return reply({ error: { code: "runner.admission_paused", message: budgetMessages[reason] } }, 503);
+}
+
+async function transferRequest(options: WorkspaceJobs, owner: string, body: unknown, ready: () => Promise<boolean>) {
+  const parsed = transfer.safeParse(body);
+  if (!parsed.success) return invalid();
+  const { runId, object } = parsed.data;
+  if (object === "source") {
+    if (!(await ready())) return unavailable();
+    const block = await checkBudget(options);
+    if (block) return block;
+  }
+  return reply({ url: options.sign(owner, runId, object, object === "source" ? "PUT" : "GET", 600) });
+}
 
 export async function jobRequest(
   options: WorkspaceJobs,
@@ -58,9 +83,12 @@ export async function jobRequest(
   publish: (manifest: NonNullable<ReturnType<typeof runtimeManifest>>) => Promise<boolean>,
 ) {
   const path = new URL(incoming.url).pathname;
-  if (incoming.method === "GET" && path === "/v1/workspaces/jobs")
+  if (incoming.method === "GET" && path === "/v1/workspaces/jobs") {
+    const available = await ready();
+    const block = available && (await checkBudget(options));
+    if (block) return block;
     return reply({
-      available: await ready(),
+      available,
       preview,
       limits: {
         maxCpu: options.policy.maxCpu,
@@ -68,14 +96,9 @@ export async function jobRequest(
         maxDiskGiB: options.policy.maxDiskGiB,
       },
     });
-  const body = await incoming.json().catch(() => null);
-  if (path === "/v1/workspaces/transfers") {
-    const parsed = transfer.safeParse(body);
-    if (!parsed.success) return invalid();
-    const { runId, object } = parsed.data;
-    if (object === "source" && !(await ready())) return unavailable();
-    return reply({ url: options.sign(owner, runId, object, object === "source" ? "PUT" : "GET", 600) });
   }
+  const body = await incoming.json().catch(() => null);
+  if (path === "/v1/workspaces/transfers") return transferRequest(options, owner, body, ready);
   const parsed = job.safeParse(body);
   if (!parsed.success || incoming.headers.get("idempotency-key") !== parsed.data.runId) return invalid();
   const { runId, projectId, template, kind, command, revision, sha256, timeoutSeconds } = parsed.data;
@@ -83,8 +106,12 @@ export async function jobRequest(
   const manifest = runtimeManifest(options.policy, template);
   if (!manifest) return reply({ error: "Requested resources exceed workspace limits" }, 400);
   if ((kind === "preview" && !preview) || !(await ready())) return unavailable();
-  if (!(await publish(manifest))) return unavailable();
   const purpose = kind === "preview" ? "pstdio-preview" : "remote-testing";
+  const externalId = `${purpose}-${runId}`;
+  const jobHash = createHash("sha256").update(JSON.stringify(parsed.data)).digest("hex");
+  const block = await checkBudget(options);
+  if (block) return { block, externalId, jobHash };
+  if (!(await publish(manifest))) return unavailable();
   // The controller erases launch input at readiness. Keep capabilities out of metadata and logs.
   const ttl = timeoutSeconds + 1800;
   return {
@@ -92,12 +119,12 @@ export async function jobRequest(
     signal: incoming.signal,
     headers: { "content-type": "application/json", "idempotency-key": runId },
     body: JSON.stringify({
-      external_id: `${purpose}-${runId}`,
+      external_id: externalId,
       template: { name: manifest.metadata.name, version: manifest.spec.version },
       metadata: {
         purpose,
         project_template: template.name,
-        job_sha256: createHash("sha256").update(JSON.stringify(parsed.data)).digest("hex"),
+        job_sha256: jobHash,
         pstdio_cloud_workspaces_project_id: projectId,
         revision,
         source_sha256: sha256,
@@ -126,8 +153,18 @@ export async function submitJob(launch: RequestInit, request: (path: string, ini
     .catch(() => null);
   if (conflict?.error?.code !== "idempotency.conflict") return result;
   const { external_id, metadata } = JSON.parse(launch.body);
+  return lookupJob(request, launch.signal, external_id, metadata.job_sha256, result);
+}
+
+export async function lookupJob(
+  request: (path: string, init?: RequestInit) => Promise<Response>,
+  signal: RequestInit["signal"],
+  external_id: string,
+  jobHash: string,
+  result: Response,
+) {
   const query = new URLSearchParams({ external_id, limit: "2" });
-  const lookup = await request(`/v1/workspaces?${query}`, { signal: launch.signal });
+  const lookup = await request(`/v1/workspaces?${query}`, { signal });
   if (!lookup.ok) return lookup;
   const page = await lookup.json();
   const previous = page.items?.[0];
@@ -135,7 +172,7 @@ export async function submitJob(launch: RequestInit, request: (path: string, ini
     page.next_cursor ||
     page.items?.length !== 1 ||
     previous?.external_id !== external_id ||
-    previous.metadata?.job_sha256 !== metadata.job_sha256
+    previous.metadata?.job_sha256 !== jobHash
   )
     return result;
   return reply(previous);

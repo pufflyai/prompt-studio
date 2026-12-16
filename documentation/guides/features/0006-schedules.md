@@ -10,7 +10,7 @@ The dashboard calls schedules automations.
 
 ## Use schedules in Prompt Studio
 
-Each automation can be turned on or off per project. Use the automation dropdown in the **Extensions** list, or open the extension's page and find it under automations. Automations are on by default unless the tool ships them turned off, and your choice always wins over that default. The scheduler skips automations that are off.
+Open **Settings → Project → Automations** to turn each schedule on or off for this project. Automations are on by default unless the tool ships them turned off, and your choice always wins over that default. The scheduler skips automations that are off.
 
 ### Cloud projects
 

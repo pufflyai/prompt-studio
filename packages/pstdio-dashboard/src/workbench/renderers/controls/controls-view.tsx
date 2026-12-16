@@ -335,6 +335,7 @@ const ControlsContent = (props: ControlsContentProps) => {
       <>
         <ParamEditor
           changeDelay={contribution.apply ? 0 : undefined}
+          variant={settingsPage ? "settings" : "default"}
           fullWidth={!settingsPage}
           params={state.params}
           groups={state.groups}
@@ -344,6 +345,7 @@ const ControlsContent = (props: ControlsContentProps) => {
           onChange={onChange}
           renderHarnessControl={(param) => (
             <HarnessControl
+              presentation={settingsPage ? "settings" : undefined}
               param={param}
               value={state.values[param.id] ?? param.defaultValue}
               readOnly={readOnly}

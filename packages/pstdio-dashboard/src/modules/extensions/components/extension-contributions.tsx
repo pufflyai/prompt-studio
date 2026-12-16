@@ -1,5 +1,4 @@
 import { Code, HStack, Icon, IconButton, Kbd, Stack, Text } from "@chakra-ui/react";
-import type { WorkbenchExtensionAutomationRecord } from "@pstdio/sdk/api";
 import type { LucideIcon } from "lucide-react";
 import {
   Bot,
@@ -15,7 +14,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   Terminal,
-  Timer,
 } from "lucide-react";
 import { contributionPreviewRows, type PublicContributionRows } from "pstdio-api-contracts";
 import { useState } from "react";
@@ -156,13 +154,10 @@ export interface ExtensionContributionsProps {
   metadata: DashboardExtensionMetadata | undefined;
   preview?: PublicContributionRows;
   extensionId: string;
-  automations: WorkbenchExtensionAutomationRecord[];
 }
 
-// Read-only documentation of everything the extension declares — enablement
-// lives on the Settings tab, never here.
 export const ExtensionContributions = (props: ExtensionContributionsProps) => {
-  const { metadata, extensionId, automations } = props;
+  const { metadata, extensionId } = props;
   const { t } = useTranslation("projects");
   const resolveString = props.resolveString ?? resolveLocalizableString;
   const groups = buildContributionGroups(metadata, extensionId, resolveString, props.preview);
@@ -175,26 +170,6 @@ export const ExtensionContributions = (props: ExtensionContributionsProps) => {
         preview={props.preview}
         extensionId={extensionId}
       />
-      {automations.length > 0 && (
-        <Stack gap="0">
-          <GroupLabel
-            icon={Timer}
-            label={t("projectSettings.extensionsPanel.automations.title")}
-            count={automations.length}
-          />
-          {automations.map((automation) => (
-            <RecordRow
-              key={automation.id}
-              record={{
-                id: automation.commandId,
-                title: resolveString(automation.title, automation.extensionId),
-                meta: t("projectSettings.extensionsPanel.automations.cron", { cron: automation.cron }),
-              }}
-            />
-          ))}
-        </Stack>
-      )}
-
       {groups.map((group) => (
         <Stack key={group.key} gap="0">
           <GroupLabel
@@ -208,7 +183,7 @@ export const ExtensionContributions = (props: ExtensionContributionsProps) => {
         </Stack>
       ))}
 
-      {groups.length === 0 && automations.length === 0 && !props.preview?.shortcuts.length && (
+      {groups.length === 0 && !props.preview?.shortcuts.length && (
         <Text textStyle="label/XS" color="fg.muted" paddingTop="xs">
           {t("projectSettings.extensionsPanel.detail.noContributions")}
         </Text>

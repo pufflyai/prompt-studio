@@ -1,5 +1,13 @@
 # harness-pi
 
+## 0.46.5
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
 ## 0.46.4
 
 _2026-12-14_

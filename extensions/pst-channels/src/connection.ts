@@ -8,10 +8,10 @@ import {
   params,
   projectEvents,
 } from "@pstdio/sdk/extensions";
-import { supportsTaskAuthority } from "./authorization";
 import { reconcileBindingRetirements } from "./binding-approval";
 import { runGateway } from "./gateway-process";
 import { slackTeamId } from "./gateway-protocol";
+import { status } from "./setup-status";
 import {
   type Connection,
   channelsChanged,
@@ -233,16 +233,6 @@ const configureConnection = defineCommand({
     const saved = await needConnection(ctx);
     await connectionChanged(ctx);
     return { ...saved.value, revision: saved.record.revision };
-  },
-});
-
-const status = defineCommand({
-  id: "status",
-  title: l10n("connections.status", "Show Slack connection status"),
-  cli: true,
-  async run(ctx) {
-    const { record, value } = await readConnection(ctx.storage);
-    return value ? { ...value, revision: record.revision, productionSendsAvailable: supportsTaskAuthority(ctx) } : null;
   },
 });
 

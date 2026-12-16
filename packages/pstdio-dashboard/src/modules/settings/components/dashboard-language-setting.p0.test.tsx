@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { EnvironmentProvider } from "@chakra-ui/react";
-import { ParamEditorRow } from "@pstdio/ui/param-editor";
+import { SettingsField } from "@pstdio/ui";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import i18n, { getDashboardLocalePreference, setDashboardLocalePreference } from "@/i18n/config";
 import { DashboardHostPreferences } from "@/shared/workbench/dashboard-host-preferences";
@@ -32,14 +32,12 @@ test("the language setting offers system, English and Swedish and writes to the 
         </EnvironmentProvider>,
       );
     });
-    const row = () => renderer!.root.findByType(ParamEditorRow).props;
-    expect(row().param.options.map(({ id }: { id: string }) => id)).toEqual(
-      expect.arrayContaining(["system", "en", "sv"]),
-    );
-    await act(async () => row().onChange("language", "sv"));
+    const row = () => renderer!.root.findByType(SettingsField).props.field;
+    expect(row().options.map(({ id }: { id: string }) => id)).toEqual(expect.arrayContaining(["system", "en", "sv"]));
+    await act(async () => row().onChange("sv"));
     expect(workbench.preferences.getValue("dashboard.locale")).toBe("sv");
-    expect(row().param.defaultValue).toBe("sv");
-    await act(async () => row().onChange("language", "en"));
+    expect(row().value).toBe("sv");
+    await act(async () => row().onChange("en"));
     expect(i18n.resolvedLanguage).toBe("en");
   } finally {
     await act(async () => {

@@ -1,5 +1,5 @@
-import { Stack } from "@chakra-ui/react";
 import type { ExtensionSettingValueRecord } from "@pstdio/sdk/api";
+import { SettingsGroup } from "@pstdio/ui";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
 import { Fragment } from "react";
 import type { ExtensionStringResolver } from "@/shared/extensions/extension-localization";
@@ -14,6 +14,7 @@ import {
 
 export interface ExtensionSettingsFormProps {
   settings: ExtensionSettingValueRecord[];
+  visibleKeys?: string[];
   resolveString?: ExtensionStringResolver;
   executeOptionCommand: ExecuteOptionCommand;
   /** `undefined` removes the saved value. */
@@ -26,24 +27,24 @@ const keepSavedValue = () => {};
 
 // The option loader reads its sources once, so a reload that changes them needs a new loader.
 export const ExtensionSettingsForm = (props: ExtensionSettingsFormProps) => (
-  <ExtensionSettingsFields key={JSON.stringify(settingsToParamSchema(props.settings))} {...props} />
+  <ExtensionSettingsFields key={JSON.stringify(settingsToParamSchema(props.settings, props.visibleKeys))} {...props} />
 );
 
 const ExtensionSettingsFields = (props: ExtensionSettingsFormProps) => {
   const { settings, executeOptionCommand, onChangeSetting } = props;
-  const schema = settingsToParamSchema(settings);
+  const visible = settings.filter((setting) => !props.visibleKeys || props.visibleKeys.includes(setting.key));
+  const schema = settingsToParamSchema(settings, props.visibleKeys);
   const values = settingsToValues(settings);
   const options = useCommandOptions(schema, settingsToOptionValues(settings), executeOptionCommand, keepSavedValue);
 
-  // Fields carry the param editor's own row padding, like a command dialog.
   return (
-    <Stack gap="0">
-      {settingsToParams(settings, options.states, props.resolveString).map((param) => (
+    <SettingsGroup>
+      {settingsToParams(visible, options.states, props.resolveString).map((param) => (
         <Fragment key={param.id}>
           <ParamEditorRow
+            variant="settings"
             param={param}
             values={values}
-            variant="small"
             onChange={(id, value) => onChangeSetting(id, settingChangeValue(settings, id, value))}
           />
           {settings.some((record) => record.key === param.id && record.options) ? (
@@ -51,6 +52,6 @@ const ExtensionSettingsFields = (props: ExtensionSettingsFormProps) => {
           ) : null}
         </Fragment>
       ))}
-    </Stack>
+    </SettingsGroup>
   );
 };

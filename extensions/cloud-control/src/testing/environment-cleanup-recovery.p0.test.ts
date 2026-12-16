@@ -28,7 +28,7 @@ test.each(["network", "server"])("failed-launch cleanup recovers a temporary sto
           if (failure === "network") throw new Error("Connection reset");
           throw new PocketCoderError(503, "Temporarily unavailable");
         }
-        return {} as never;
+        return { state: "terminating" } as never;
       },
     },
     { environmentId: "env", runId: "owner", stop: true },
@@ -181,7 +181,7 @@ test("cleanup releases ownership when a same-owner record changes during release
         api: async (input) => {
           if (input.method !== "POST") return { id: "env", state: "ready" } as never;
           stops++;
-          return {} as never;
+          return { state: "terminating" } as never;
         },
       },
       { environmentId: "env", runId: "owner", stop: true },

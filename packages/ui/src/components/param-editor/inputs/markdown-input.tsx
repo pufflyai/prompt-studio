@@ -7,6 +7,7 @@ import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
 interface MarkdownInputProps {
   id: string;
   name: string;
+  hideLabel?: boolean;
   description?: string;
   defaultValue: string;
   placeholder?: string;
@@ -51,7 +52,7 @@ export const MarkdownInput = (props: MarkdownInputProps) => {
       />
     </Box>
   );
-  const label = <ParamEditorFieldLabel name={name} description={description} />;
+  const label = props.hideLabel ? null : <ParamEditorFieldLabel name={name} description={description} />;
 
   if (presentation === "horizontal") {
     if (readOnly) {

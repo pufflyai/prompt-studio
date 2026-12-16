@@ -6,9 +6,10 @@ import {
   NumberInputRoot,
   ReadErrorRecovery,
   SettingsContentSkeleton,
-  Switch,
+  SettingsField,
+  SettingsGroup,
+  SettingsRow,
 } from "@pstdio/ui";
-import { ParamEditorRow } from "@pstdio/ui/param-editor";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSettingsChanges } from "@/workbench/public/react";
@@ -59,48 +60,40 @@ export const RuntimeSettingsPanel = (props: { projectId?: string }) => {
           />
         </ActionErrorSlot>
       ) : null}
-      {settings ? (
-        <ParamEditorRow
-          param={{
-            id: "limit-concurrency",
-            name: t("runtimeSettings.maxConcurrentSessions.limit"),
-            description: t("runtimeSettings.maxConcurrentSessions.helper"),
-            type: "property",
-            value: (
-              <Switch
-                aria-label={t("runtimeSettings.maxConcurrentSessions.limit")}
-                checked={value !== null}
-                onCheckedChange={({ checked }) => setDraft(checked ? "1" : null)}
-              />
-            ),
-          }}
-        />
-      ) : null}
-      {settings && value !== null ? (
-        <ParamEditorRow
-          param={{
-            id: "concurrency",
-            name: t("runtimeSettings.maxConcurrentSessions.label"),
-            type: "property",
-            value: (
-              <NumberInputRoot
-                size="sm"
-                width="20"
-                min={1}
-                step={1}
-                value={value}
-                onValueChange={({ value }) => setDraft(value)}
-              >
-                <NumberInputField
-                  aria-label={t("runtimeSettings.maxConcurrentSessions.label")}
-                  aria-invalid={parsed === undefined}
-                  aria-describedby={parsed === undefined ? "concurrency-validation" : undefined}
-                />
-              </NumberInputRoot>
-            ),
-          }}
-        />
-      ) : null}
+      {settings && (
+        <SettingsGroup>
+          <SettingsField
+            field={{
+              id: "limit-concurrency",
+              label: t("runtimeSettings.maxConcurrentSessions.limit"),
+              description: t("runtimeSettings.maxConcurrentSessions.helper"),
+              type: "boolean",
+              value: value !== null,
+              onChange: (checked) => setDraft(checked ? "1" : null),
+            }}
+          />
+          {value !== null && (
+            <SettingsRow label={t("runtimeSettings.maxConcurrentSessions.label")}>
+              {(control) => (
+                <NumberInputRoot
+                  size="sm"
+                  width="20"
+                  min={1}
+                  step={1}
+                  value={value}
+                  onValueChange={({ value }) => setDraft(value)}
+                >
+                  <NumberInputField
+                    aria-labelledby={control["aria-labelledby"]}
+                    aria-invalid={parsed === undefined}
+                    aria-describedby={parsed === undefined ? "concurrency-validation" : undefined}
+                  />
+                </NumberInputRoot>
+              )}
+            </SettingsRow>
+          )}
+        </SettingsGroup>
+      )}
       {parsed === undefined ? (
         <Text id="concurrency-validation" color="fg.error" textStyle="label/S/regular">
           {t("runtimeSettings.maxConcurrentSessions.invalid")}

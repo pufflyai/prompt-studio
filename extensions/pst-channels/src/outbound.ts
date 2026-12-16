@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { deliveryGrantAllows } from "./authorization";
 import { type Delivery, type DeliveryTransport, dispatchDelivery } from "./delivery";
+import type { InboundContext } from "./inbound-status";
 import { drainInbound } from "./inbound-worker";
 import {
   type Connection,
@@ -43,7 +44,7 @@ export const ownsGateway = (current: Connection | undefined, running: Connection
   current.runId === running.runId;
 
 export const outboundWorker = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   running: Connection,
   transport: DeliveryTransport,
   signal: AbortSignal,

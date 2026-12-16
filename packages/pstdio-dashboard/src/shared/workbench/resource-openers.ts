@@ -41,16 +41,21 @@ export const resolveDashboardResourceOpening = async (
   return opening;
 };
 
-export const openDashboardResource = async (ctx: WorkbenchModuleContext, resource: ResourceRef) => {
+export const openDashboardResource = async (
+  ctx: WorkbenchModuleContext,
+  resource: ResourceRef,
+  signal?: AbortSignal,
+) => {
   const projectId = getDashboardSelectedProjectId(ctx);
   if (!projectId || (resource.projectId && resource.projectId !== projectId)) return;
   const request = beginDashboardNavigation(ctx, projectId);
   try {
-    const opening = await resolveDashboardResourceOpening(ctx, resource, request.signal);
-    if (!request.isCurrent()) return;
+    const pending = signal ? AbortSignal.any([signal, request.signal]) : request.signal;
+    const opening = await resolveDashboardResourceOpening(ctx, resource, pending);
+    if (pending.aborted || !request.isCurrent()) return;
     await ctx.navigation.openTarget(toWorkbenchNavigationTarget(opening.target!));
   } catch (error) {
-    if (request.isCurrent()) throw error;
+    if (!signal?.aborted && request.isCurrent()) throw error;
   } finally {
     request.dispose();
   }

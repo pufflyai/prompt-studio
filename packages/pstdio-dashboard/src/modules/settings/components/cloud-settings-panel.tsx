@@ -1,8 +1,15 @@
-import { Button, Field, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus } from "@pstdio/sdk/client";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
-import { AlertMessage, ItemSection, ReadErrorRecovery, SettingsContentSkeleton } from "@pstdio/ui";
+import {
+  AlertMessage,
+  ItemSection,
+  ReadErrorRecovery,
+  SettingsContentSkeleton,
+  SettingsGroup,
+  SettingsRow,
+} from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -38,19 +45,26 @@ const CloudManagerSettings = ({
   return (
     <ItemSection title={t("cloud.advanced", { defaultValue: "Advanced" })} defaultOpen={false}>
       <Stack gap="sm" py="sm">
-        <Field.Root>
-          <Field.Label>{t("cloud.deploymentUrl", { defaultValue: "Deployment URL" })}</Field.Label>
-          <Input
-            value={origin}
-            onChange={(event) => {
-              setConfirmation(undefined);
-              setDraft(event.currentTarget.value);
-            }}
-          />
-          <Field.HelperText>
-            {t("cloud.deploymentDescription", { defaultValue: "Enter the HTTPS origin of your Cloud deployment." })}
-          </Field.HelperText>
-        </Field.Root>
+        <SettingsGroup>
+          <SettingsRow
+            wide
+            label={t("cloud.deploymentUrl", { defaultValue: "Deployment URL" })}
+            description={t("cloud.deploymentDescription", {
+              defaultValue: "Enter the HTTPS origin of your Cloud deployment.",
+            })}
+          >
+            {(control) => (
+              <Input
+                {...control}
+                value={origin}
+                onChange={(event) => {
+                  setConfirmation(undefined);
+                  setDraft(event.currentTarget.value);
+                }}
+              />
+            )}
+          </SettingsRow>
+        </SettingsGroup>
         <HStack>
           <Button
             variant="outline"

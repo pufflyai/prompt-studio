@@ -5,6 +5,8 @@ import {
   defineSettingsPanel,
   defineSettingsSection,
   defineView,
+  type ExtensionContextBase,
+  eventRef,
   l10n,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
@@ -13,6 +15,7 @@ import { changeSlackWorkspace, newSlackConnection, onAssignedDevice, startConnec
 import { slackTokenVariable } from "./gateway-protocol";
 
 import { settingsActions, sourceSettings } from "./settings-actions";
+import { alertStatus } from "./setup-status";
 import { slackAppTokenVariable } from "./slack-ingress";
 import { discoverSlack, type SlackDetails } from "./slack-setup";
 import { type Connection, channelsChanged, type Health, readConnection, writeConnection } from "./store";
@@ -46,9 +49,86 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
       ),
     );
   if (!value) return t(l10n("settings.connect", "Connect a workspace"));
-  if (value.health === "verified" && !value.inboundAppId)
-    return t(l10n("settings.sendOnly", "Sending only. Reconnect with an app token to receive messages."));
+  if (value.health === "verified" && !value.inboundAppId) return t(l10n("settings.sendOnly", "Sending only"));
   return status[value.health];
+};
+
+const setupFields = async (
+  ctx: ExtensionContextBase,
+  t: ReturnType<typeof labels>,
+  value: Connection,
+  sourceCount: number | undefined,
+  supportsCredentials?: boolean,
+) => {
+  if (value.health !== "verified") return [];
+  const supervisorAlerts = await alertStatus(ctx, value);
+  const replyGuidance = () => {
+    if (!value.inboundAppId)
+      return supportsCredentials
+        ? t(
+            l10n(
+              "settings.addAppToken",
+              "To receive messages, disconnect Slack and save. Enter the Socket Mode app token, reconnect and save.",
+            ),
+          )
+        : t(
+            l10n(
+              "settings.sendOnlyLegacy",
+              "To receive messages, set CHANNELS_SLACK_APP_TOKEN before launch and grant access in Extensions. Reconnect Slack.",
+            ),
+          );
+    if (sourceCount === undefined)
+      return t(l10n("settings.sourcesUnavailable", "Cannot load Slack sources. Reopen Slack settings to try again."));
+    if (sourceCount > 0)
+      return t(
+        l10n(
+          "settings.testSource",
+          "Check Slack event subscriptions and channel read permissions. Mention the app from an allowed account to test replies.",
+        ),
+      );
+    return t(
+      l10n(
+        "settings.addSource",
+        "Check Slack event subscriptions and channel read permissions, then choose Add source. For Supervisor, first approve the channel in Supervisor → Instructions → Channels.",
+      ),
+    );
+  };
+  const alerts = {
+    off: t(
+      l10n(
+        "settings.alertsOff",
+        "Supervisor alerts are off. Run “Approve Supervisor alerts in Slack” from the command palette.",
+      ),
+    ),
+    approved: t(l10n("settings.alertsApproved", "Supervisor alerts are approved for one routine.")),
+    needs_review: t(
+      l10n(
+        "settings.alertsReview",
+        "Alerts need review. Check the routine and destination, then run “Approve Supervisor alerts in Slack” again.",
+      ),
+    ),
+    paused: t(
+      l10n("settings.alertsPaused", "Supervisor or its routine is paused. Resume it and review alert approval."),
+    ),
+    unavailable: t(
+      l10n("settings.alertsUnavailable", "Cannot verify alert approval. Check Supervisor on this device."),
+    ),
+  };
+  // Keep each instruction in one wrapping cell. Compact settings truncate separate labels.
+  return [
+    {
+      type: "readOnly" as const,
+      id: "defaultReplies",
+      name: "",
+      value: replyGuidance(),
+    },
+    {
+      type: "readOnly" as const,
+      id: "supervisorAlerts",
+      name: "",
+      value: alerts[supervisorAlerts],
+    },
+  ];
 };
 
 const stale = "Slack settings changed. Reopen Slack and try again.";
@@ -71,7 +151,7 @@ const form = defineView({
   icon: "Slack",
   body: {
     kind: "controls",
-    refreshEvents: [channelsChanged],
+    refreshEvents: [channelsChanged, eventRef({ extensionId: "pstdio.agents", id: "changed" })],
     async query(
       ctx,
       input?: ControlsQueryParams & { supportsCredentialFields?: boolean; locale?: string },
@@ -80,7 +160,7 @@ const form = defineView({
       const t = labels(input?.locale);
       const enabled = value?.desired ?? true;
       const locked = Boolean(value?.desired || value?.runId);
-      const { groups, actionBindings } = await sourceSettings(ctx, value, t);
+      const sources = await sourceSettings(ctx, value, t).catch(() => null);
       return {
         ...(input?.supportsCredentialFields && !locked
           ? {
@@ -90,7 +170,7 @@ const form = defineView({
               },
             }
           : {}),
-        actionBindings,
+        actionBindings: sources?.actionBindings ?? [],
         groups: [
           {
             id: "connection",
@@ -104,10 +184,11 @@ const form = defineView({
                     name: t(l10n("settings.enabled", "Connect to Slack")),
                     defaultValue: enabled,
                   },
+                  ...(await setupFields(ctx, t, value, sources?.groups.length, input?.supportsCredentialFields)),
                 ]
               : [],
           },
-          ...groups,
+          ...(sources?.groups ?? []),
         ],
         values: { revision: record.revision, enabled },
       };

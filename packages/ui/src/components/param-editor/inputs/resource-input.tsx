@@ -10,6 +10,7 @@ import { SelectionMenu, selectionOptionIcon } from "./selection-menu";
 interface ResourceInputProps {
   id: string;
   name: string;
+  hideLabel?: boolean;
   description?: string;
   defaultValue: string | string[];
   options: ResourceOption[];
@@ -136,7 +137,9 @@ export const ResourceInput = (props: ResourceInputProps) => {
   const selectedOptions = resolveOptions(selectedIds, options);
   const interactive = editable && !readOnly;
 
-  const label = <ParamEditorLabel name={name} description={description} compact={presentation === "horizontal"} />;
+  const label = props.hideLabel ? null : (
+    <ParamEditorLabel name={name} description={description} compact={presentation === "horizontal"} />
+  );
 
   if (!interactive) {
     return (

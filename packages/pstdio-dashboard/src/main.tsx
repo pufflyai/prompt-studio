@@ -27,6 +27,7 @@ import { createPerformanceMonitoring } from "@/modules/performance/module";
 import { BrowserAppHeader } from "@/modules/projects/components/browser-app-header";
 import { connectDesktopNotifications } from "@/modules/projects/desktop-notifications";
 import type { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
+import { connectDesktopResourceLinks } from "@/modules/projects/desktop-resource-links";
 import { createProjectSetupHandoff } from "@/modules/projects/setup/project-setup-handoff";
 import { createDesktopUpgrade, DesktopUpgradeConfirmation } from "@/modules/updates/desktop-upgrade";
 import { keepDashboardChatDraftsIn } from "@/shared/app/chat-draft-storage";
@@ -127,6 +128,10 @@ const renderDashboard = async () => {
   const stopDesktopCommands = launch?.tab
     ? undefined
     : connectDesktopCommands(window.promptStudioDesktop, workbenches.getActive);
+  if (projectTabs && !launch?.tab) {
+    const stop = connectDesktopResourceLinks(window.promptStudioDesktop, projectTabs.controller);
+    if (stop) window.addEventListener("pagehide", stop, { once: true });
+  }
   const desktopUpgrade = createDesktopUpgrade(window.promptStudioDesktop);
   const stopDesktopUpdateNotices = connectDesktopUpdateNotices(
     launch ? undefined : window.promptStudioDesktop,

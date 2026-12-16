@@ -15,10 +15,10 @@ await runScenario("B8", (capture) =>
       .find((page) => !page.url().startsWith(seeded.runtime.origin));
     assert(lifecycle, "Missing lifecycle window");
     const feedback = lifecycle.getByRole("heading", { name: "Opening Prompt Studio", exact: true });
-    const started = Date.now();
+    const started = performance.now();
     process.kill(seeded.runtime.pid, process.platform === "win32" ? undefined : "SIGKILL");
     await feedback.waitFor({ state: "visible" });
-    capture.record("feedback", Date.now() - started, desktopBudgets().recoveryMs);
+    capture.record("feedback", performance.now() - started, desktopBudgets().recoveryMs);
     await wait(
       async () => {
         const runtime = context.runtime();
@@ -37,7 +37,7 @@ await runScenario("B8", (capture) =>
     const page = await workbench(seeded.browser, runtime, context.signal);
     const actions = projectActions(runtime, page, seeded.fixture);
     await actions.verify();
-    capture.record("usable", Date.now() - started);
+    capture.record("usable", performance.now() - started);
     await actions.conversation();
     capture.record("first-action", await input(page));
     const conversation = await request(runtime, `/sessions/${seeded.fixture.session.id}/conversation`);

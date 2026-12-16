@@ -1,6 +1,6 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
-import { AlertMessage, DeleteConfirmationModal, SimpleCard, SimpleCardBody } from "@pstdio/ui";
-import { useEffect, useState } from "react";
+import { Button, Stack, Text } from "@chakra-ui/react";
+import { AlertMessage, DeleteConfirmationModal } from "@pstdio/ui";
+import { type ReactNode, useEffect, useState } from "react";
 import { useActionError } from "@/shared/components/use-action-error";
 import { WorkbenchIcon } from "@/workbench/public/react";
 import { CloudProjectDeletionAction } from "../../projects/components/cloud-project-deletion";
@@ -13,6 +13,18 @@ interface ProjectDangerZoneProps {
   projectId?: string;
   onDeleted?: () => void;
 }
+
+interface DeletionAlertProps {
+  title: string;
+  children: ReactNode;
+  action: ReactNode;
+}
+
+const DeletionAlert = ({ title, children, action }: DeletionAlertProps) => (
+  <AlertMessage status="error" dismissible={false} compact size="md" w="full" title={title} endElement={action}>
+    {children}
+  </AlertMessage>
+);
 
 const LocalProjectDangerZone = (props: ProjectDangerZoneProps) => {
   const { projectId, onDeleted } = props;
@@ -53,24 +65,17 @@ const LocalProjectDangerZone = (props: ProjectDangerZoneProps) => {
 
   return (
     <>
-      <SimpleCard variant="destructive" data-testid="project-danger-zone-card">
-        <SimpleCardBody>
-          <HStack gap="md" align="center" justify="space-between" flexWrap="wrap">
-            <Stack gap="xs" flex="1">
-              <Text textStyle="label/M/medium" color="fg.error">
-                Delete project
-              </Text>
-              <Text textStyle="paragraph/S/regular" color="fg.muted">
-                Delete this project and all related data. This action cannot be undone.
-              </Text>
-            </Stack>
-            <Button size="sm" variant="destructive" onClick={handleOpenDelete} disabled={!canDeleteProject}>
-              <WorkbenchIcon name="Trash2" size="1em" />
-              Delete project
-            </Button>
-          </HStack>
-        </SimpleCardBody>
-      </SimpleCard>
+      <DeletionAlert
+        title="Delete project"
+        action={
+          <Button size="sm" onClick={handleOpenDelete} disabled={!canDeleteProject}>
+            <WorkbenchIcon name="Trash2" size="1em" />
+            Delete project
+          </Button>
+        }
+      >
+        Delete this project and all related data. This action cannot be undone.
+      </DeletionAlert>
 
       <DeleteConfirmationModal
         open={isDeleteOpen}
@@ -123,53 +128,43 @@ export const ProjectDangerZone = (props: ProjectDangerZoneProps) => {
     );
 
   return (
-    <SimpleCard variant="destructive" data-testid="project-danger-zone-card">
-      <SimpleCardBody>
-        <Stack gap="md">
-          {entry?.actions.removeLocal && (
-            <HStack gap="md" align="center" justify="space-between" flexWrap="wrap">
-              <Stack gap="xs" flex="1">
-                <Text textStyle="label/M/medium" color="fg.error">
-                  Delete local version
-                </Text>
-                <Text textStyle="paragraph/S/regular" color="fg.muted">
-                  Remove downloaded Prompt Studio data from this device. Cloud and other devices keep their copies.
-                </Text>
-              </Stack>
-              <LocalProjectRemoval
-                key={scope}
-                id={id}
-                name={project.name}
-                account={account}
-                login={cloud.login ?? undefined}
-                onRemoved={props.onDeleted}
-              />
-            </HStack>
-          )}
-          <HStack gap="md" align="center" justify="space-between" flexWrap="wrap">
-            <Stack gap="xs" flex="1">
-              <Text textStyle="label/M/medium" color="fg.error">
-                Delete cloud project
-              </Text>
-              <Text textStyle="paragraph/S/regular" color="fg.muted">
-                Permanently remove Cloud data and history. Downloaded copies stay as local projects.
-              </Text>
-              {entry && !entry.online && <Text color="fg.muted">Connect to Cloud to delete this project.</Text>}
-            </Stack>
-            <CloudProjectDeletionAction
+    <Stack gap="md">
+      {entry?.actions.removeLocal && (
+        <DeletionAlert
+          title="Delete local version"
+          action={
+            <LocalProjectRemoval
               key={scope}
               id={id}
               name={project.name}
               account={account}
               login={cloud.login ?? undefined}
-              canDelete={Boolean(entry?.actions.deleteCloud)}
-              receipt={deletion}
-              onSubmitted={() => account && setObserved({ scope, name: project.name })}
-              onCompleted={() => setCompletedScope(scope)}
+              onRemoved={props.onDeleted}
             />
-          </HStack>
-        </Stack>
-      </SimpleCardBody>
-    </SimpleCard>
+          }
+        >
+          Remove downloaded Prompt Studio data from this device. Cloud and other devices keep their copies.
+        </DeletionAlert>
+      )}
+      <DeletionAlert
+        title="Delete cloud project"
+        action={
+          <CloudProjectDeletionAction
+            key={scope}
+            id={id}
+            name={project.name}
+            account={account}
+            login={cloud.login ?? undefined}
+            canDelete={Boolean(entry?.actions.deleteCloud)}
+            receipt={deletion}
+            onSubmitted={() => account && setObserved({ scope, name: project.name })}
+            onCompleted={() => setCompletedScope(scope)}
+          />
+        }
+      >
+        Permanently remove Cloud data and history. Downloaded copies stay as local projects.
+        {entry && !entry.online && " Connect to Cloud to delete this project."}
+      </DeletionAlert>
+    </Stack>
   );
 };

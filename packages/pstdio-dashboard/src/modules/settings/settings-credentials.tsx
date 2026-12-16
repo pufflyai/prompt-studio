@@ -1,5 +1,5 @@
 import { Button, Input, Stack, Text } from "@chakra-ui/react";
-import { SettingsContentSkeleton } from "@pstdio/ui";
+import { SettingsContentSkeleton, SettingsGroup, SettingsRow } from "@pstdio/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -83,27 +83,28 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
   return (
     <Stack gap="sm" key={identity}>
       {isRefetchError && retry}
-      <Text textStyle="label/S/medium">{t("projectSettings.extensionsPanel.environmentAccess.credentials")}</Text>
-      <Text textStyle="paragraph/XS/regular" color="fg.muted">
-        {t("projectSettings.extensionsPanel.environmentAccess.store", { extension: extensionId })}
-      </Text>
-      {names.map((name) => (
-        <Stack key={name} gap="2xs">
-          <Text textStyle="label/XS/medium">{props.labels[name]}</Text>
-          <Input
-            aria-label={props.labels[name]}
-            type="password"
-            autoComplete="new-password"
-            disabled={disabled}
-            placeholder={permission.storedNames?.includes(name) ? "••••••••" : undefined}
-            ref={(input) => {
-              if (input) fields.current.set(name, input);
-              else fields.current.delete(name);
-            }}
-            onChange={updateDraft}
-          />
-        </Stack>
-      ))}
+      <SettingsGroup
+        title={t("projectSettings.extensionsPanel.environmentAccess.credentials")}
+        description={t("projectSettings.extensionsPanel.environmentAccess.store", { extension: extensionId })}
+      >
+        {names.map((name) => (
+          <SettingsRow key={name} label={props.labels[name]} disabled={disabled} wide>
+            {(control) => (
+              <Input
+                {...control}
+                type="password"
+                autoComplete="new-password"
+                placeholder={permission.storedNames?.includes(name) ? "••••••••" : undefined}
+                ref={(input) => {
+                  if (input) fields.current.set(name, input);
+                  else fields.current.delete(name);
+                }}
+                onChange={updateDraft}
+              />
+            )}
+          </SettingsRow>
+        ))}
+      </SettingsGroup>
     </Stack>
   );
 };

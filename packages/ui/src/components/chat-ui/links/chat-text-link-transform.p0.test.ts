@@ -38,6 +38,41 @@ test("recognizes ordinary file paths in prose without agent link formatting", ()
   editor.read(() => expect($getRoot().getTextContent()).toBe(source));
 });
 
+test.each([
+  "pst://extension-resource/ticket/t1?extensionId=pstdio.planner&projectId=p",
+  "pst://extension-resource/note/O'Reilly?extensionId=example.notes&projectId=other",
+  "pst://extension-resource/note/a(b?extensionId=example.notes&projectId=p",
+  "pst://extension-resource/note/a)b?extensionId=example.notes&projectId=p",
+])("keeps a bare resource link and its owner and project together in prose: %s", (source) => {
+  const { editor, links } = pathEditor();
+  editor.update(() => importMarkdownToLexical(`Review ${source}.`), { discrete: true });
+  expect(links().map((node) => node.__candidate)).toEqual([{ source, origin: "text" }]);
+});
+
+test("keeps closing prose delimiters out of resource queries", () => {
+  const { editor, links } = pathEditor();
+  const source = "pst://extension-resource/ticket/t1?extensionId=pstdio.planner&projectId=p";
+  const text = `(see ${source}). [also ${source}] and (${source}).`;
+  editor.update(() => importMarkdownToLexical(text), { discrete: true });
+  expect(links().map((node) => node.__candidate.source)).toEqual([source, source, source]);
+  editor.read(() => expect($getRoot().getTextContent()).toBe(text));
+});
+
+test("preserves punctuation in a resource ID inside prose delimiters", () => {
+  const { editor, links } = pathEditor();
+  const source = "pst://extension-resource/note/a(b.";
+  editor.update(() => importMarkdownToLexical(`Review (${source}).`), { discrete: true });
+  expect(links().map((node) => node.__candidate)).toEqual([{ source, origin: "text" }]);
+});
+
+test("separates prose punctuation that the codec encodes inside resource IDs", () => {
+  const { editor, links } = pathEditor();
+  const source = "pst://extension-resource/session/s";
+  const text = `See ${source}, then ${source}; finally ${source}: [see ${source}] {also ${source}}`;
+  editor.update(() => importMarkdownToLexical(text), { discrete: true });
+  expect(links().map((node) => node.__candidate.source)).toEqual(Array(5).fill(source));
+});
+
 test("keeps prose, versions, code blocks, and web link labels intact", () => {
   const { editor, links } = pathEditor();
   editor.update(

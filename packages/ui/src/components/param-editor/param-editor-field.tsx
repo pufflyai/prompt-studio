@@ -1,4 +1,5 @@
 import { Box, Flex } from "@chakra-ui/react";
+import type { SettingsControlProps } from "../settings/settings-list";
 import { BooleanInput } from "./inputs/boolean-input";
 import { ColorInput } from "./inputs/color-input";
 import { DateInput } from "./inputs/date-input";
@@ -25,6 +26,8 @@ interface ParamEditorFieldProps {
   changeDelay?: number;
   readOnly?: boolean;
   fullWidth?: boolean;
+  controlProps?: SettingsControlProps;
+  hideLabel?: boolean;
   presentation?: "stacked" | "horizontal";
   size?: "xs" | "sm";
 }
@@ -77,6 +80,7 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
     case "number":
       return (
         <NumberInput
+          controlProps={props.controlProps}
           changeDelay={props.changeDelay}
           {...common}
           disabled={param.enabledBy !== undefined && defaultValues[param.enabledBy] !== true}
@@ -101,7 +105,7 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
         />
       );
     case "text":
-      if (horizontal && param.singleLine !== false) {
+      if (horizontal && !props.controlProps && param.singleLine !== false) {
         return (
           <HorizontalTextInput
             changeDelay={props.changeDelay}
@@ -115,6 +119,8 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
       }
       return (
         <TextInput
+          controlProps={props.controlProps}
+          hideLabel={Boolean(props.controlProps)}
           changeDelay={props.changeDelay}
           {...common}
           name={param.name}
@@ -126,6 +132,7 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
     case "markdown":
       return (
         <MarkdownInput
+          hideLabel={props.hideLabel}
           id={param.id}
           name={param.name}
           description={param.description}
@@ -140,6 +147,7 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
     case "selection":
       return (
         <SelectionInput
+          controlProps={props.controlProps}
           {...common}
           name={param.name}
           description={param.description || ""}
@@ -167,6 +175,7 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
     case "date":
       return (
         <DateInput
+          controlProps={props.controlProps}
           {...common}
           name={param.name}
           description={param.description || ""}
@@ -193,6 +202,7 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
     case "resource":
       return (
         <ResourceInput
+          hideLabel={props.hideLabel}
           {...common}
           name={param.name}
           description={param.description}
@@ -214,6 +224,7 @@ export const ParamEditorField = (props: ParamEditorFieldProps) => {
     case "fileUpload":
       return (
         <ParamEditorAdvancedField
+          hideLabel={props.hideLabel}
           param={param}
           defaultValues={defaultValues}
           onChange={onChange}

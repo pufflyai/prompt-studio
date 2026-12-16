@@ -18,6 +18,7 @@ interface ParamEditorAdvancedFieldProps {
   onChange: (id: string, value: ParamValue) => void;
   readOnly?: boolean;
   fullWidth?: boolean;
+  hideLabel?: boolean;
   presentation: "stacked" | "horizontal";
 }
 
@@ -73,6 +74,7 @@ export const ParamEditorAdvancedField = (props: ParamEditorAdvancedFieldProps) =
       if (presentation === "horizontal") return null;
       return (
         <AnchorGridInput
+          hideLabel={props.hideLabel}
           {...common}
           name={param.name}
           description={param.description}
@@ -82,6 +84,7 @@ export const ParamEditorAdvancedField = (props: ParamEditorAdvancedFieldProps) =
     case "vector":
       return (
         <VectorInput
+          hideLabel={props.hideLabel}
           {...common}
           name={param.name}
           description={param.description}
