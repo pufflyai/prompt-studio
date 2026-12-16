@@ -727,7 +727,7 @@ test("sign-in-required membership does not expose ordinary project deletion", as
         </WorkbenchThemeProvider>
       </QueryClientProvider>,
     );
-    expect(markup.includes('data-testid="project-danger-zone-card"')).toBe(false);
+    expect(markup.includes('role="alert"') && markup.includes("<button")).toBe(false);
   } finally {
     client.clear();
     await owner.dispose();

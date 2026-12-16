@@ -3,7 +3,6 @@ import type {
   ExtensionDiagnostic,
   MarketplaceExtension,
   ProjectExtensionInstance,
-  WorkbenchExtensionAutomationRecord,
   WorkbenchExtensionHarnessRecord,
 } from "@pstdio/sdk/api";
 import { EmptyState } from "@pstdio/ui";
@@ -28,7 +27,6 @@ import { ExtensionsColumnHeader, ExtensionsPanelHeader } from "./extensions-pane
 import { MarketplaceExtensionRow } from "./marketplace-extension-row";
 
 export interface ExtensionsPanelViewProps {
-  projectId?: string;
   header?: ReactNode;
   filters?: ExtensionFilters;
   onFiltersChange?: (filters: ExtensionFilters) => void;
@@ -46,16 +44,9 @@ export interface ExtensionsPanelViewProps {
   marketplaceError?: Error | string;
   onRetryMarketplace?: () => void;
   diagnostics: ExtensionDiagnostic[];
-  automations: WorkbenchExtensionAutomationRecord[];
   harnesses?: WorkbenchExtensionHarnessRecord[];
   agents?: AgentInfo[];
-  togglingAutomation?: boolean | ReadonlySet<string>;
   onToggle?: (extension: ProjectExtensionInstance, enabled: boolean) => void;
-  onToggleAutomation?: (
-    extension: ProjectExtensionInstance,
-    automation: WorkbenchExtensionAutomationRecord,
-    enabled: boolean,
-  ) => Promise<unknown>;
   onUpgrade?: (extension: ProjectExtensionInstance) => void;
   onOpen?: (extension: ProjectExtensionInstance) => void;
   onInstallMarketplace?: (extension: MarketplaceExtension<true>) => void;
@@ -97,12 +88,9 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
     marketplaceError,
     onRetryMarketplace,
     diagnostics,
-    automations,
     harnesses,
     agents,
-    togglingAutomation,
     onToggle,
-    onToggleAutomation,
     onUpgrade,
     onOpen,
     onInstallMarketplace,
@@ -216,24 +204,16 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
               </HStack>,
               ...group.extensions.map((extension) => (
                 <ExtensionListRow
-                  projectId={props.projectId}
                   key={extension.id}
                   rowRef={(node) => props.rowRef?.(`installed:${extension.id}`, node)}
                   extension={extension}
                   diagnostics={diagnosticsByExtensionId.get(extension.extensionId) ?? []}
-                  automations={automations.filter((automation) => automation.extensionInstanceId === extension.id)}
                   unavailableHarnesses={unavailableExtensionHarnesses(extension, harnesses, agents)}
-                  togglingAutomation={
-                    typeof togglingAutomation === "boolean" ? togglingAutomation : togglingAutomation?.has(extension.id)
-                  }
                   action={actionStates[extension.id]}
                   sourceChanging={sourceChangingIds?.has(extension.id)}
                   onDismissAction={(expected) => onDismissAction?.(extension.id, expected)}
                   onRetryAction={() => onRetryAction?.(extension.id)}
                   onToggle={(enabled) => onToggle?.(extension, enabled)}
-                  onToggleAutomation={async (automation, enabled) =>
-                    onToggleAutomation?.(extension, automation, enabled)
-                  }
                   onUpgrade={() => onUpgrade?.(extension)}
                   onOpen={() => onOpen?.(extension)}
                 />

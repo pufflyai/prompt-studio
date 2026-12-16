@@ -68,6 +68,7 @@ const PreferenceFormBody = ({
   return (
     <Stack gap="md" position="relative">
       <ParamEditor
+        variant="settings"
         changeDelay={0}
         key={formKey}
         params={preferenceSchemaToParams(entries)}
@@ -76,7 +77,6 @@ const PreferenceFormBody = ({
           setDismissed({});
           if (byName.has(name)) draft.change(name, value);
         }}
-        fullWidth
       />
       {error ? (
         <ActionErrorSlot>

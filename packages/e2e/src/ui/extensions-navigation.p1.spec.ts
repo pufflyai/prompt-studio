@@ -24,7 +24,12 @@ test("retains extension search and keyboard focus through details and enabled re
       engines: { pstdio: `^${EXTENSION_API_VERSION}` },
     }),
   );
-  writeFileSync(join(source, "extension.ts"), "export default {};\n");
+  writeFileSync(
+    join(source, "extension.ts"),
+    `export default {
+    settings: { properties: { label: { type: "string", scope: "project", title: "Personal label", default: "Initial" } } }
+  };`,
+  );
   const created = await request.post(`${uiOrigin}/v1/projects`, {
     data: folderProjectInput({ name: "Extension authors" }, folder),
   });
@@ -49,6 +54,18 @@ test("retains extension search and keyboard focus through details and enabled re
   await page.keyboard.press("Enter");
   const detail = page.getByTestId("extension-detail");
   await expect(detail).toBeVisible();
+  const configure = detail.getByRole("button", { name: "Configure" });
+  await configure.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("option", { name: "Personal tool", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  const field = dialog.getByRole("textbox").filter({ visible: true }).last();
+  await expect(field).toHaveValue("Initial");
+  await field.fill("Custom");
+  await dialog.getByRole("button", { name: /^Close / }).click();
+  await expect(configure).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(detail.getByRole("checkbox")).toBeFocused();
   await page
@@ -68,4 +85,7 @@ test("retains extension search and keyboard focus through details and enabled re
   await expect(toggle).toBeChecked();
   await expect(panel.getByTestId("extensions-group-enabled")).toBeVisible();
   await expect(toggle).toBeFocused();
+  await page.getByRole("option", { name: "Settings", exact: true }).click();
+  await dialog.getByRole("option", { name: "Personal tool", exact: true }).click();
+  await expect(field).toHaveValue("Custom");
 });

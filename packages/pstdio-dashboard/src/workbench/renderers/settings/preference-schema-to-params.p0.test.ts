@@ -43,13 +43,9 @@ describe("preferenceSchemaToParams", () => {
       {
         id: "appearance.badges",
         name: "Badges",
-        type: "selection",
+        type: "boolean",
         description: undefined,
-        defaultValue: "true",
-        options: [
-          { id: "true", name: "On" },
-          { id: "false", name: "Off" },
-        ],
+        defaultValue: true,
       },
     ]);
   });
@@ -86,8 +82,8 @@ describe("preferenceSchemaToParams", () => {
 
 describe("paramValueToPreference", () => {
   test("coerces param-editor values back to typed preference values", () => {
-    expect(paramValueToPreference(schema({ type: "boolean" }), "true")).toBe(true);
-    expect(paramValueToPreference(schema({ type: "boolean" }), "false")).toBe(false);
+    expect(paramValueToPreference(schema({ type: "boolean" }), true)).toBe(true);
+    expect(paramValueToPreference(schema({ type: "boolean" }), false)).toBe(false);
     expect(paramValueToPreference(schema({ type: "number" }), 12)).toBe(12);
     expect(paramValueToPreference(schema({ type: "string", enum: ["a", "b"] }), "b")).toBe("b");
     expect(paramValueToPreference(schema({ type: "array", enum: ["80", "100"] }), ["80", "100"])).toEqual([

@@ -81,6 +81,13 @@ const implementationFields = [
     type: "text",
   },
 ] as const;
+export const workflowSettingKeys = [
+  "workflow.statuses",
+  maxInProgressSetting,
+  reviewHarnessSetting,
+  ...implementationFields.map((field) => field.id),
+];
+
 export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
   const [workflowStatuses, settings] = await Promise.all([readWorkflowStatuses(ctx), ctx.settings.all()]);
   const workflow = workflowSettingsControls(workflowStatuses);

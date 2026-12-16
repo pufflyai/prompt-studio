@@ -7,7 +7,7 @@ export { CommandParamField } from "@pstdio/ui/command-form";
 export interface CommandParamFieldProps extends FormFieldProps {
   /** Host constraints for a native harness control. */
   harness?: {
-    presentation?: "chat";
+    presentation?: "chat" | "settings";
     lockIdentity?: boolean;
     preserveSettings?: boolean;
     settingsMode?: "overrides" | "resolved";

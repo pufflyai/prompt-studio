@@ -8,6 +8,8 @@ COPY services/relay/package.json ./services/relay/package.json
 COPY services/relay-monitoring/package.json ./services/relay-monitoring/package.json
 COPY services/account-manager/package.json ./services/account-manager/package.json
 COPY packages/pstdio-sync/package.json ./packages/pstdio-sync/package.json
+COPY packages/pstdio-logging/package.json ./packages/pstdio-logging/package.json
+COPY packages/pstdio-paths/package.json ./packages/pstdio-paths/package.json
 COPY packages/pstdio-sync-contracts/package.json ./packages/pstdio-sync-contracts/package.json
 # The relay benchmark's writer is a development dependency; the production install skips it but needs its manifest.
 COPY packages/benchmarks/package.json ./packages/benchmarks/package.json
@@ -19,6 +21,8 @@ COPY services/relay/scripts ./services/relay/scripts
 COPY services/account-manager/src ./services/account-manager/src
 COPY services/telemetry/src ./services/telemetry/src
 COPY packages/pstdio-sync/src ./packages/pstdio-sync/src
+COPY packages/pstdio-logging/src ./packages/pstdio-logging/src
+COPY packages/pstdio-paths/src ./packages/pstdio-paths/src
 COPY packages/pstdio-sync-contracts/src ./packages/pstdio-sync-contracts/src
 COPY services/account-manager/scripts/database-migration.ts ./services/relay/database-migration.ts
 RUN bun build services/relay/database-migration.ts --target bun --outfile dist/database-migration.js

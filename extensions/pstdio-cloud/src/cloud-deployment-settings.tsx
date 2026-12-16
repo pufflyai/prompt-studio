@@ -1,11 +1,10 @@
-import { Field, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { HStack, Input, Stack, Text } from "@chakra-ui/react";
 import { accountEvents } from "@pstdio/sdk/extensions";
-import { AlertMessage, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { AlertMessage, SettingsList } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
-import { CloudIcon } from "./cloud-label";
 
 const hosted = "https://base.prompt.studio";
 
@@ -102,65 +101,75 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
   if (!supported) return null;
 
   return (
-    <SimpleCard>
-      <SimpleCardBody>
-        <Stack gap="sm">
-          <HStack gap="xs">
-            <CloudIcon name="cloud" />
-            <Text textStyle="label/M/medium">{t("deployment.title", "Cloud deployment")}</Text>
-          </HStack>
-          <Field.Root invalid={Boolean(draft && !target)} disabled={disabled || busy || !selection}>
-            <Field.Label>{t("deployment.url", "Deployment URL")}</Field.Label>
-            <Input
-              type="url"
-              size="sm"
-              value={draft}
-              onChange={(event) => {
-                setDraft(event.target.value);
-                setConfirmedSwitch(undefined);
-              }}
-            />
-            <Field.HelperText>
-              {t("deployment.help", "Use the address supplied by your Cloud administrator.")}
-            </Field.HelperText>
-            <Field.ErrorText>
-              {t("deployment.invalid", "Enter an HTTPS origin such as https://cloud.example.org.")}
-            </Field.ErrorText>
-          </Field.Root>
-          {confirm && (
-            <AlertMessage status="warning" title={t("deployment.confirm", "Switch Cloud deployment?")}>
-              {t(
-                "deployment.confirmEffect",
-                "This signs you out on this device. Local project copies stay available. Sign in at {{origin}} to use its Cloud projects and workspaces.",
-                { origin: target ?? "" },
-              )}
-            </AlertMessage>
+    <Stack gap="sm">
+      <SettingsList
+        groups={[
+          {
+            id: "deployment",
+            title: t("deployment.title", "Cloud deployment"),
+            fields: [
+              {
+                id: "origin",
+                type: "custom",
+                label: t("deployment.url", "Deployment URL"),
+                description: t("deployment.help", "Use the address supplied by your Cloud administrator."),
+                disabled: disabled || busy || !selection,
+                wide: true,
+                render: (control) => (
+                  <Input
+                    {...control}
+                    aria-invalid={Boolean(draft && !target)}
+                    type="url"
+                    size="sm"
+                    value={draft}
+                    onChange={(event) => {
+                      setDraft(event.target.value);
+                      setConfirmedSwitch(undefined);
+                    }}
+                  />
+                ),
+              },
+            ],
+          },
+        ]}
+      />
+      {draft && !target && (
+        <Text role="alert" textStyle="label/S/regular" color="fg.error">
+          {t("deployment.invalid", "Enter an HTTPS origin such as https://cloud.example.org.")}
+        </Text>
+      )}
+      {confirm && (
+        <AlertMessage status="warning" title={t("deployment.confirm", "Switch Cloud deployment?")}>
+          {t(
+            "deployment.confirmEffect",
+            "This signs you out on this device. Local project copies stay available. Sign in at {{origin}} to use its Cloud projects and workspaces.",
+            { origin: target ?? "" },
           )}
-          {error && <CloudError inline message={error} />}
-          <HStack flexWrap="wrap">
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={disabled || busy || !canSave}
-              loading={busy}
-              onClick={() => void save()}
-            >
-              {confirm ? t("deployment.switch", "Switch and sign out") : t("deployment.save", "Save deployment")}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={disabled || busy || !selection || (!confirm && draft === hosted)}
-              onClick={() => {
-                if (!confirm) setDraft(hosted);
-                setConfirmedSwitch(undefined);
-              }}
-            >
-              {confirm ? t("actions.cancel", "Cancel") : t("deployment.useHosted", "Use Prompt Studio Cloud URL")}
-            </Button>
-          </HStack>
-        </Stack>
-      </SimpleCardBody>
-    </SimpleCard>
+        </AlertMessage>
+      )}
+      {error && <CloudError inline message={error} />}
+      <HStack flexWrap="wrap">
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={disabled || busy || !canSave}
+          loading={busy}
+          onClick={() => void save()}
+        >
+          {confirm ? t("deployment.switch", "Switch and sign out") : t("deployment.save", "Save deployment")}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={disabled || busy || !selection || (!confirm && draft === hosted)}
+          onClick={() => {
+            if (!confirm) setDraft(hosted);
+            setConfirmedSwitch(undefined);
+          }}
+        >
+          {confirm ? t("actions.cancel", "Cancel") : t("deployment.useHosted", "Use Prompt Studio Cloud URL")}
+        </Button>
+      </HStack>
+    </Stack>
   );
 }

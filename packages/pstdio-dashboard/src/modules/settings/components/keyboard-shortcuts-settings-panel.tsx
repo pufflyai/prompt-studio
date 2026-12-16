@@ -1,4 +1,5 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
+import { SettingsGroup } from "@pstdio/ui";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
 import { normalizeHotkey, parseHotkey } from "@tanstack/hotkeys";
 import { isShortcutInputKey, withNamedKeyCase } from "pstdio-api-contracts";
@@ -71,9 +72,9 @@ export const KeyboardShortcutsSettingsPanel = ({ workbench }: { workbench: Workb
   });
 
   return (
-    <Stack gap="xs">
+    <SettingsGroup>
       <ParamEditorRow
-        fullWidth
+        variant="settings"
         param={{
           id: "action",
           name: t("keyboardShortcuts.action"),
@@ -93,7 +94,7 @@ export const KeyboardShortcutsSettingsPanel = ({ workbench }: { workbench: Workb
       {selected && (
         <>
           <ParamEditorRow
-            fullWidth
+            variant="settings"
             changeDelay={0}
             readOnly={saving}
             param={{
@@ -118,6 +119,6 @@ export const KeyboardShortcutsSettingsPanel = ({ workbench }: { workbench: Workb
         </>
       )}
       {!selected && dirty && <Text role="status">{t("keyboardShortcuts.unavailable")}</Text>}
-    </Stack>
+    </SettingsGroup>
   );
 };

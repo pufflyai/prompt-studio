@@ -1,6 +1,6 @@
 {
   "name": "home",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "displayName": "Home",
   "icon": "house",
   "description": "Project home, recent resources, and setup recovery.",

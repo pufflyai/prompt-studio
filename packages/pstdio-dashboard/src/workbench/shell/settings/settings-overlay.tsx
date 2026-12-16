@@ -41,6 +41,7 @@ export const SettingsOverlay = (props: SettingsOverlayProps) => {
     <Box flex="1" h="full" minH="0" minW="0">
       <SettingsSurfacePanel
         credentialFields={props.credentialFields}
+        renderExtensionIcon={props.renderExtensionIcon}
         key={resourceKey(resource)}
         input={input}
         settings={settings}

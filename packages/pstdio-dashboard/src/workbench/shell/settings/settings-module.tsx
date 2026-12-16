@@ -106,6 +106,7 @@ export const createWorkbenchSettingsModule = (
           getBody: ({ signal, onProgress }) =>
             buildSettingsTreeBody({
               settings: ctx.settings,
+              renderExtensionIcon: options.renderExtensionIcon,
               hasProjectScope: hasProjectScope(),
               matchesWhen: (when) => ctx.context.matches(when),
               signal,
@@ -123,6 +124,7 @@ export const createWorkbenchSettingsModule = (
           render: (input) => (
             <SettingsSurfacePanel
               credentialFields={options.credentialFields}
+              renderExtensionIcon={options.renderExtensionIcon}
               input={input}
               settings={ctx.settings}
               resolveScopeId={options.resolveScopeId}
@@ -139,6 +141,7 @@ export const createWorkbenchSettingsModule = (
           render: (input) => (
             <SettingsOverlay
               credentialFields={options.credentialFields}
+              renderExtensionIcon={options.renderExtensionIcon}
               input={input}
               settings={ctx.settings}
               navTreeId={WORKBENCH_SETTINGS_NAV_WIDGET_ID}

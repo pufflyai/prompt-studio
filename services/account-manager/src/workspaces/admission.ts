@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { createLogger } from "pstdio-logging";
 import { z } from "zod";
 
 export const workspacePolicyConfig = z.strictObject({
@@ -70,31 +71,6 @@ export function workspaceBudgetMonths(start: Date, minutes: number) {
 type JobReservation = PolicyConfig["templates"][string];
 export type BudgetBlock = "overdue" | "unfunded" | "exhausted";
 
-async function monthlyBlock(client: Pool | PoolClient, required: string[], cents: number) {
-  const { rows: months } = await client.query<{ month: string; remaining: number | null }>(
-    `WITH required AS (SELECT unnest($1::date[]) AS month)
-         SELECT required.month::text, (20000 - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
-         FROM required LEFT JOIN ${schema}.months funded ON funded.month = required.month
-         LEFT JOIN ${schema}.charges charge ON charge.month = required.month
-         GROUP BY required.month, funded.fixed_cents`,
-    [required],
-  );
-  if (!months.length || months.some(({ remaining }) => remaining === null)) return "unfunded" as const;
-  if (months.some(({ remaining }) => remaining !== null && remaining < cents)) return "exhausted" as const;
-}
-
-// A read-only hint for new jobs. Temporary slot contention belongs in the
-// controller queue. Only the locked transaction below can authorize a launch.
-export async function workspaceBudgetBlock(pool: Pool, reservation: JobReservation) {
-  const { rows } = await pool.query<{ at: string; overdue: boolean }>(`
-    SELECT statement_timestamp()::text AS at, EXISTS (
-      SELECT 1 FROM ${schema}.reservations
-      WHERE released_at IS NULL AND reserved_until <= statement_timestamp()
-    ) AS overdue`);
-  if (rows[0]!.overdue) return "overdue" as const;
-  return monthlyBlock(pool, workspaceBudgetMonths(new Date(rows[0]!.at), reservation.minutes), reservation.cents);
-}
-
 async function reserveTransaction(pool: Pool, work: (client: PoolClient) => Promise<Response>) {
   const client = await pool.connect();
   let committed = false;
@@ -135,9 +111,91 @@ function hasTerminationProof(request: z.infer<typeof reconcile>, namespace: stri
   );
 }
 
-export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
+const logger = createLogger({
+  service: "manager",
+  component: "workspace-admission",
+  level: "warn",
+  targets: [{ type: "stdout" }],
+});
+
+type BudgetMonth = { month: string; remaining: number | null };
+
+type BudgetWarning = {
+  event: "workspace.budget_unfunded" | "workspace.budget_exhausted";
+  deployment: string;
+  template: string;
+  month: string;
+  remainingCents: number | null;
+  requiredCents: number;
+};
+
+type Warn = (warning: BudgetWarning) => void;
+
+function createBudgetCheck(
+  deployment: string,
+  warn: Warn = (warning) => logger.warn(warning, "Monthly budget blocked workspace admission"),
+) {
+  // The controller retries queued launches. Keep one warning timestamp per configured template.
+  const lastWarning = new Map<string, { event: string; month: string; at: number }>();
+  return async (
+    client: Pool | PoolClient,
+    required: string[],
+    template: string,
+    requiredCents: number,
+  ): Promise<BudgetBlock | undefined> => {
+    const { rows: months } = await client.query<BudgetMonth>(
+      `WITH required AS (SELECT unnest($1::date[]) AS month)
+         SELECT required.month::text, (50000 - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
+         FROM required LEFT JOIN ${schema}.months funded ON funded.month = required.month
+         LEFT JOIN ${schema}.charges charge ON charge.month = required.month
+         GROUP BY required.month, funded.fixed_cents ORDER BY required.month`,
+      [required],
+    );
+    if (!months.length) return "unfunded";
+    const blocked = months.find(({ remaining }) => remaining === null || remaining < requiredCents);
+    if (!blocked) return;
+    const { month, remaining } = blocked;
+    const event = remaining === null ? "workspace.budget_unfunded" : "workspace.budget_exhausted";
+    const last = lastWarning.get(template);
+    const now = performance.now();
+    if (!last || last.event !== event || last.month !== month || now - last.at >= 60_000) {
+      lastWarning.set(template, { event, month, at: now });
+      warn({ event, deployment, template, month, remainingCents: remaining, requiredCents });
+    }
+    return remaining === null ? "unfunded" : "exhausted";
+  };
+}
+
+// A read-only hint for new jobs. Temporary slot contention belongs in the
+// controller queue. Only the locked transaction below can authorize a launch.
+export function createWorkspaceBudgetReader(
+  pool: Pool,
+  deployment: string,
+  template: string,
+  reservation: JobReservation,
+  warn?: Warn,
+) {
+  const checkBudget = createBudgetCheck(deployment, warn);
+  return async () => {
+    const { rows } = await pool.query<{ at: string; overdue: boolean }>(`
+    SELECT statement_timestamp()::text AS at, EXISTS (
+      SELECT 1 FROM ${schema}.reservations
+      WHERE released_at IS NULL AND reserved_until <= statement_timestamp()
+    ) AS overdue`);
+    if (rows[0]!.overdue) return "overdue" as const;
+    return checkBudget(
+      pool,
+      workspaceBudgetMonths(new Date(rows[0]!.at), reservation.minutes),
+      template,
+      reservation.cents,
+    );
+  };
+}
+
+export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig, warn?: Warn) {
   const credential = hash(`Bearer ${config.token}`);
   const { deployment, namespace } = config;
+  const checkBudget = createBudgetCheck(deployment, warn);
 
   async function reserve(input: z.infer<typeof launch>) {
     const { workspace_id, principal_id, template_name } = input;
@@ -166,7 +224,7 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
       }
       // Reserve the entire amount in every touched UTC month. Retain the charge after releasing the slot.
       const months = workspaceBudgetMonths(new Date(at), minutes);
-      if (await monthlyBlock(client, months, cents)) return denied();
+      if (await checkBudget(client, months, template_name, cents)) return denied();
       if (active[0].active >= 12) return capacity();
       await client.query(
         `INSERT INTO ${schema}.reservations (deployment, workspace_id, principal_id, template_name, reserved_until)

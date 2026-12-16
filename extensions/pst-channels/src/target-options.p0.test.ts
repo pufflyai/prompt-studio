@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { destinationChoices } from "./alert-setup";
+import { connectionCommands } from "./connection";
 import { allowsInbound, inboxIndexes, readBinding } from "./inbound-store";
 import { channelSettings } from "./settings";
 import { channelIndexes, readConnection, readDestination, writeConnection, writeDestination } from "./store";
@@ -104,6 +106,14 @@ test("one Slack connection has independent sources with one target each, includi
   await saveSource.run(ctx, first);
   const second = { ...(await action(ctx)), channel: "C456", target: "new", harness, respond: "mentions" };
   await saveSource.run(ctx, second);
+  expect((await destinationChoices.run(ctx, {})).map((item) => item.value).sort()).toEqual([
+    "default@T123/C123",
+    "slack-c456@T123/C456",
+  ]);
+  expect(await connectionCommands.status.run(ctx, {})).toMatchObject({
+    defaultReplies: "bound",
+    supervisorAlerts: "off",
+  });
   const destinations = await storage.records.query({ index: "destinations", limit: 10 });
   expect(destinations.records.map((r) => r.fields.channelId).sort()).toEqual(["C123", "C456"]);
   expect((await storage.records.query({ index: "grants", limit: 10 })).records).toHaveLength(0);
@@ -135,6 +145,10 @@ test("one Slack connection has independent sources with one target each, includi
   expect(secondSource?.senderIds).toEqual(["U777"]);
   const remove = await action(ctx, "remove-source", "C123");
   await removeSource.run(ctx, remove);
+  expect(await connectionCommands.status.run(ctx, {})).toMatchObject({
+    defaultReplies: "needs_binding",
+    supervisorAlerts: "off",
+  });
   const updated = await channelSettings.body.query(ctx);
   expect(updated.groups?.map((g) => g.id)).toEqual(["connection", "C456"]);
   expect((await readBinding(storage, "C456")).value).toEqual(secondSource);

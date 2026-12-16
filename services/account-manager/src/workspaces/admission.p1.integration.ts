@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { Pool } from "pg";
 import { createAuthorityFixture } from "../authority.fixture";
 import * as implementation from "../index";
-import { createWorkspaceAdmission, workspaceBudgetBlock, workspaceBudgetMonths } from "./admission";
+import { createWorkspaceAdmission, createWorkspaceBudgetReader, workspaceBudgetMonths } from "./admission";
 
 const fixture = createAuthorityFixture(implementation);
 const admin = new Pool({ connectionString: process.env.MANAGER_TEST_ADMIN_URL });
@@ -51,9 +51,14 @@ test("a workspace that crosses the UTC month boundary reserves its full cost in 
 
 test("independent deployment controllers share the same effective monthly budget", async () => {
   const token = "local-budget-policy-test-token";
-  const config = { namespace: "workspace-pods", token, templates: { test: { cents: 100, minutes: 120 } } };
-  const endpoints = ["staging", "production"].map((deployment) =>
-    createWorkspaceAdmission(pool, { ...config, deployment }),
+  const config = {
+    namespace: "workspace-pods",
+    token,
+    templates: { test: { cents: 100, minutes: 120 }, large: { cents: 10000, minutes: 120 } },
+  };
+  const warnings: unknown[] = [];
+  const endpoints = ["staging", "production", "other"].map((deployment) =>
+    createWorkspaceAdmission(pool, { ...config, deployment }, (event) => warnings.push(event)),
   );
   const request = (target: number, path: string, body: unknown) =>
     endpoints[target]!(
@@ -69,17 +74,39 @@ test("independent deployment controllers share the same effective monthly budget
     template_name: "test",
   });
   const monthly = workspaceBudgetMonths(new Date(), 120);
-  const preflight = () => workspaceBudgetBlock(reader, config.templates.test);
+  const notices: unknown[] = [];
+  const preflight = createWorkspaceBudgetReader(reader, "gateway", "test", config.templates.test, (event) =>
+    notices.push(event),
+  );
   expect(await preflight()).toBe("unfunded");
   expect((await request(0, "", launch())).status).toBe(403);
-  await owner.query("INSERT INTO pstdio_workspace_budget.months SELECT month, 19700 FROM unnest($1::date[]) AS month", [
+  expect(warnings).toContainEqual({
+    event: "workspace.budget_unfunded",
+    deployment: "staging",
+    template: "test",
+    month: monthly[0],
+    remainingCents: null,
+    requiredCents: 100,
+  });
+  await owner.query("INSERT INTO pstdio_workspace_budget.months SELECT month, 19680 FROM unnest($1::date[]) AS month", [
     monthly,
   ]);
+  // Use 30,000 cents of the shared 50,000 across previously admitted work.
+  // This exceeds the former ceiling while leaving 320 cents after fixed costs.
+  for (let i = 0; i < 3; i++) {
+    expect((await request(2, "", { ...launch(), template_name: "large" })).status).toBe(200);
+  }
+  using clock = spyOn(performance, "now").mockReturnValue(0);
   expect(await preflight()).toBeUndefined();
   const flights = Array.from({ length: 5 }, (_, i) => ({ target: i % 2, input: launch() }));
   const decisions = await Promise.all(flights.map(({ target, input }) => request(target, "", input)));
   expect(decisions.map(({ status }) => status).sort()).toEqual([200, 200, 200, 403, 403]);
   expect(await preflight()).toBe("exhausted");
+  expect(await preflight()).toBe("exhausted");
+  expect(notices).toMatchObject([
+    { event: "workspace.budget_unfunded", deployment: "gateway" },
+    { event: "workspace.budget_exhausted", deployment: "gateway", remainingCents: 20, requiredCents: 100 },
+  ]);
   expect(await (await request(0, "", launch())).json()).toEqual({ allowed: false });
   const replay = flights[decisions.findIndex(({ status }) => status === 200)]!;
   expect((await request(replay.target, "", replay.input)).status).toBe(200);
@@ -96,6 +123,28 @@ test("independent deployment controllers share the same effective monthly budget
   ).toMatchObject({
     released: true,
   });
+  const refusal = await request(1, "", launch());
+  expect(refusal.status).toBe(403);
+  expect(await refusal.json()).toEqual({ allowed: false });
+  expect(warnings).toContainEqual({
+    event: "workspace.budget_exhausted",
+    deployment: "production",
+    template: "test",
+    month: monthly[0],
+    remainingCents: 20,
+    requiredCents: 100,
+  });
+  const count = warnings.length;
+  expect((await request(1, "", launch())).status).toBe(403);
+  expect(warnings).toHaveLength(count);
+  clock.mockReturnValue(60_000);
+  expect((await request(1, "", launch())).status).toBe(403);
+  expect(warnings).toHaveLength(count + 1);
+
+  // The three small launches have charged another 300 cents. Exactly 100 more must fit.
+  await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 19600");
+  expect(await preflight()).toBeUndefined();
+  expect((await request(1, "", launch())).status).toBe(200);
   expect((await request(1, "", launch())).status).toBe(403);
 
   await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 0");

@@ -132,6 +132,7 @@ const expectExtensionSettingsViewsToLoad = async (page: import("@playwright/test
   await page.getByText("Settings", { exact: true }).last().click();
   const settings = page.getByRole("dialog").last();
   await expect(settings.getByRole("option", { name: "Templates", exact: true })).toBeVisible();
+  await settings.getByRole("option", { name: "Project Planner", exact: true }).click();
   await expectSettingsViewToLoad(page, settings, "Ticket tags", "Add tag");
 };
 

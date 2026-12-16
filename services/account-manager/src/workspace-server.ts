@@ -1,7 +1,7 @@
 import { Pool } from "pg";
 import { identitySchema } from "pstdio-sync-contracts";
 import { z } from "zod";
-import { workspaceBudgetBlock, workspacePolicyConfig } from "./workspaces/admission";
+import { createWorkspaceBudgetReader, workspacePolicyConfig } from "./workspaces/admission";
 import { createWorkspaceGateway } from "./workspaces/gateway";
 import { jobFamily } from "./workspaces/job-template";
 import { workspaceJobs } from "./workspaces/jobs";
@@ -73,7 +73,8 @@ function configuredJobs() {
     const templates = workspacePolicyConfig.shape.templates.parse(JSON.parse(config.WORKSPACE_JOB_RESERVATIONS ?? ""));
     const reservation = templates[jobFamily];
     if (!reservation) throw new Error("Missing workspace job reservation");
-    return { ...jobs, budgetBlock: () => workspaceBudgetBlock(budgetReader, reservation) };
+    const deployment = new URL(config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN).hostname;
+    return { ...jobs, budgetBlock: createWorkspaceBudgetReader(budgetReader, deployment, jobFamily, reservation) };
   } catch {
     throw new Error("Invalid workspace job policy or storage configuration");
   }

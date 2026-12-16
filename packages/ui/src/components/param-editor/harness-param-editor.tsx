@@ -11,6 +11,7 @@ interface HarnessParamEditorProps {
   defaults?: HarnessParamValues;
   overrides: HarnessParamValues;
   onOverridesChange: (next: HarnessParamValues) => void;
+  variant?: "settings";
   disabled?: boolean;
   showCommandParams?: boolean;
 }
@@ -69,7 +70,14 @@ export const HarnessParamEditor = (props: HarnessParamEditorProps) => {
   return (
     <>
       {params.map((param) => (
-        <ParamEditorRow key={param.id} param={param} values={values} readOnly={disabled} onChange={handleChange} />
+        <ParamEditorRow
+          variant={props.variant}
+          key={param.id}
+          param={param}
+          values={values}
+          readOnly={disabled}
+          onChange={handleChange}
+        />
       ))}
     </>
   );

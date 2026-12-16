@@ -6,7 +6,6 @@ import { resolveRelatedOpenings } from "./related-resource-resolution";
 import type { WorkbenchResourceLinksOptions } from "./resource-links-module";
 import { createResourcePreviewOpener } from "./resource-preview-opener";
 
-export const openRelatedResourcesPreference = "workbench.openRelatedResources";
 const targetResource = (target: NavigationTarget): ResourceRef | undefined => {
   if (target.kind === "compound") return target.targets.map(targetResource).find(Boolean);
   return target.kind === "page" || target.kind === "panel" ? target.resource : undefined;
@@ -24,9 +23,6 @@ export const registerRelatedResourcePreviews = (
   ctx: WorkbenchModuleContext,
   options: WorkbenchResourceLinksOptions,
 ) => {
-  const schema = ctx.preferences.registerSchema({
-    properties: { [openRelatedResourcesPreference]: { type: "boolean", scope: "user", default: true } },
-  });
   const opener = createResourcePreviewOpener(ctx);
   const canonicalize = (source: ResourceRef) =>
     options.canonicalize(source) ?? (source.projectId && source.extensionId ? source : undefined);
@@ -48,14 +44,12 @@ export const registerRelatedResourcePreviews = (
   let openingPreviews = false;
   let disposed = false;
   const preferences = createRelatedResourcePreferences(ctx, canonicalize);
-  const enabled = () => ctx.preferences.getValue(openRelatedResourcesPreference) !== false;
   const load = async (request: RelatedLookup, present: boolean) => {
     const { resource, owner, controller, removed } = request;
     const pageKey = relatedResourcePageKey(ctx);
     const available = (target: ResourceRef) => !removed.has(resourceKey(target));
     const current = () =>
       !controller.signal.aborted &&
-      enabled() &&
       relatedResourcePageKey(ctx) === pageKey &&
       ctx.resources.getKind(resource.type, resource.extensionId) === owner;
     try {
@@ -99,8 +93,7 @@ export const registerRelatedResourcePreviews = (
     const resource = canonicalize(source);
     const owner = resource && ctx.resources.getKind(resource.type, resource.extensionId);
     cancelOtherSelections(resourceKey(resource));
-    if (!enabled() || !resource || !owner?.relatedOpenings || owner.extensionId !== resource.extensionId) {
-      if (!enabled()) abortAll();
+    if (!resource || !owner?.relatedOpenings || owner.extensionId !== resource.extensionId) {
       return Promise.resolve();
     }
     const key = requestKey(resourceKey(resource));
@@ -176,9 +169,6 @@ export const registerRelatedResourcePreviews = (
     }
     return [];
   });
-  const preference = ctx.preferences.onDidChangeValue((name) => {
-    if (name === openRelatedResourcesPreference && !enabled()) abortAll();
-  });
   const selection = ctx.layout.onDidActivatePanel((panel) => {
     if (openingPreviews) return;
     const routed = ctx.pages.store.getState().location?.resource;
@@ -210,13 +200,11 @@ export const registerRelatedResourcePreviews = (
       project();
       owners();
       removal.dispose();
-      preference.dispose();
       selection.dispose();
       selectionState();
       scope.dispose();
       preferences.dispose();
       opener.dispose();
-      schema.dispose();
     },
   };
 };

@@ -2,7 +2,6 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { defaultThemePreferences, ThemePreferenceProvider } from "@pstdio/ui";
 import { useState } from "react";
 import { createWorkbench } from "@/workbench/public/index";
-import { openRelatedResourcesPreference } from "@/workbench/public/react";
 import { AppearanceSettingsPanel } from "./appearance-settings-panel";
 
 const themePreferences = [
@@ -13,9 +12,6 @@ const themePreferences = [
 const AppearanceExample = () => {
   const [workbench] = useState(() => {
     const instance = createWorkbench();
-    instance.preferences.registerSchema({
-      properties: { [openRelatedResourcesPreference]: { type: "boolean", scope: "user", default: true } },
-    });
     instance.layout.registerPanel({
       id: "appearance.inspector",
       title: "Inspector",
@@ -44,7 +40,4 @@ export const Default: Story = {
   id: "settings-appearance--default",
   description:
     "Choose the default Side Panel, show or hide its bubble, and choose Snap to alignment or Move freely for the floating panel alongside the theme preferences.",
-};
-export const RelatedResourcePreference: Story = {
-  id: "settings-appearance--related-resource-preference",
 };
