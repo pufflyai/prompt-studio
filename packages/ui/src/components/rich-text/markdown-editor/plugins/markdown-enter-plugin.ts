@@ -4,10 +4,12 @@ import { mergeRegister } from "@lexical/utils";
 import {
   $getSelection,
   $isRangeSelection,
+  COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_LOW,
   COMMAND_PRIORITY_NORMAL,
   INSERT_LINE_BREAK_COMMAND,
   INSERT_PARAGRAPH_COMMAND,
+  KEY_ENTER_COMMAND,
   type LexicalEditor,
 } from "lexical";
 import { useEffect } from "react";
@@ -20,6 +22,20 @@ import { $exitListAtSelection } from "./markdown-list-exit";
  */
 export const registerMarkdownSubmit = (editor: LexicalEditor, onSubmit: () => void) =>
   mergeRegister(
+    editor.registerCommand(
+      KEY_ENTER_COMMAND,
+      (event) => {
+        if (!event || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey)
+          return false;
+        const root = editor.getRootElement();
+        const id = root?.getAttribute("aria-controls");
+        if (!id || !root?.ownerDocument.getElementById(id)?.querySelector("[data-reference-complete]")) return false;
+        event.preventDefault();
+        onSubmit();
+        return true;
+      },
+      COMMAND_PRIORITY_CRITICAL,
+    ),
     editor.registerCommand(
       INSERT_PARAGRAPH_COMMAND,
       () => {

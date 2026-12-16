@@ -50,7 +50,8 @@ export const useMarkdownActivity = (
   return {
     references,
     async publish(input: { body: string; key: string; quote: string; anchor: MarkdownSelectionAnchor }) {
-      const prepared = references && input.body.includes("#") ? await references.prepare(input.body) : undefined;
+      const prepared =
+        references && input.body.includes("#") ? await references.prepareActivity(input.body, input.key) : undefined;
       const entry = await activity.api.publish(resource, {
         kind: "comment",
         key: input.key,

@@ -52,6 +52,8 @@ const transferSentAttachments = (
 const hasNewerText = (draft: ChatDraft, sent?: string) =>
   sent !== undefined && draft.text.length > 0 && draft.text.trim() !== sent.trim();
 
+const ownedRevision = (before: number, after: number, submitted = before) => (submitted === before ? after : undefined);
+
 /** The resource owner keeps a single in-flight handoff even while its presentation is closed. */
 export const createChatSubmissionRunner = (input: {
   read(): {
@@ -75,6 +77,7 @@ export const createChatSubmissionRunner = (input: {
     invocation?: Pick<typeof input, "execute" | "changeDraft"> & {
       directSend?: DirectChatSubmission;
       draftText?: string;
+      draftEdits?: number;
     },
   ) => {
     if (submission) return submission;
@@ -107,7 +110,8 @@ export const createChatSubmissionRunner = (input: {
       : before.pending;
     source.publish({ sending: true, pending: [...(kept ?? []), ...(pending ? [pending] : [])] });
     transferSentAttachments(source.read().draft, pending, source.changeDraft);
-    const submittedEdits = source.read().edits;
+    // Attachment transfer is ours. Any edits during lookup belong to a newer draft.
+    const submittedEdits = ownedRevision(before.edits, source.read().edits, invocation?.draftEdits);
     const keepNewerText = hasNewerText(before.draft, invocation?.draftText);
     const failed = { text: invocation?.draftText ?? action.text, attachments: action.attachments };
     // Failed input goes back in the composer, ahead of any newer typing. Returns what the

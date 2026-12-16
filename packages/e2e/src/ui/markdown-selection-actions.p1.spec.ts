@@ -130,6 +130,12 @@ test("selected text opens an editable comment popover and publishes the authored
     await commentInput.press("Enter");
     await expect(activity.getByRole("button", { name: `#${target.shorthand}`, exact: true })).toBeVisible();
 
+    await expect(commentInput).toHaveText("");
+    await commentInput.click();
+    await commentInput.pressSequentially(`Typed #${target.shorthand}`);
+    await expect(page.locator("[data-reference-complete]")).toBeVisible();
+    await commentInput.press("Enter");
+    await expect(activity.getByRole("button", { name: `#${target.shorthand}`, exact: true })).toHaveCount(2);
     await selectPassage();
     const ask = toolbar.getByRole("button", { name: "Ask agent", exact: true });
     await expect(ask).toBeVisible();

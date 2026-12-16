@@ -9,6 +9,7 @@ export const runNativeChatAction = (
   handler: Parameters<ChatSession["run"]>[1],
   editingQueue: boolean,
   draftText?: string,
+  draftEdits?: number,
 ) =>
   session.run(
     action,
@@ -22,6 +23,7 @@ export const runNativeChatAction = (
       : handler,
     undefined,
     draftText,
+    draftEdits,
   );
 
 /** The owner already returned a failed queued input to the composer; the editor must not restore it again. */

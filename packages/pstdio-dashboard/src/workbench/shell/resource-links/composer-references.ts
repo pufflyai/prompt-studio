@@ -43,7 +43,13 @@ export const registerComposerReferences = (ctx: WorkbenchModuleContext, options:
 };
 const retries = new WeakMap<object, Map<string, () => Promise<void>>>();
 
-type DraftSelections = { selected: Map<string, ResourceRef>; counts: Map<string, number> };
+type DraftSelections = {
+  selected: Map<string, ResourceRef>;
+  counts: Map<string, number>;
+  text?: string;
+  inserted?: string;
+  activity?: { key: string; text: string; prepared: ReturnType<typeof prepareReferences> };
+};
 const draftSelections = new WeakMap<object, DraftSelections>();
 
 const insertSelection = (
@@ -65,11 +71,31 @@ const insertSelection = (
   selected.set(`${normalized}:${ordinal}`, resource);
 };
 
+// A typed or pasted duplicate can precede a picked alias. Remap the
+// unchanged suffix by its new ordinals without binding the inserted literal.
+const moveSuffix = (state: DraftSelections, text: string, counts: Map<string, number>) => {
+  const prior = state.text;
+  if (!prior || ![...counts].some(([name, count]) => count > (state.counts.get(name) ?? 0))) return;
+  let same = 0;
+  while (same < Math.min(prior.length, text.length) && prior.at(-1 - same) === text.at(-1 - same)) same++;
+  for (const { key, name, offset } of referenceOccurrences(prior).reverse()) {
+    if (offset < prior.length - same) break;
+    const target = state.selected.get(key);
+    const delta = (counts.get(name) ?? 0) - (state.counts.get(name) ?? 0);
+    if (!target || name === state.inserted || delta <= 0) continue;
+    state.selected.delete(key);
+    state.selected.set(`${name}:${Number(key.split(":")[1]) + delta}`, target);
+  }
+};
+
 const pruneSelections = (state: DraftSelections, text: string) => {
   const { selected, counts } = state;
   if (!selected.size) return;
   const next = new Map<string, number>();
   for (const { name } of referenceOccurrences(text)) next.set(name, (next.get(name) ?? 0) + 1);
+  moveSuffix(state, text, next);
+  state.text = text;
+  state.inserted = undefined;
   // After removing a duplicate we cannot tell which occurrence survived. Resolve the literal again.
   for (const key of selected.keys()) {
     const [name, ordinal] = key.split(":");
@@ -105,7 +131,7 @@ const createReferences = (
         label,
         description: resource.type,
         exact: shorthand?.toLowerCase() === query.toLowerCase(),
-        select(prefix) {
+        select(prefix: string, query?: string) {
           const prior = referenceOccurrences(prefix);
           const base = shorthand ?? title.replace(/[^\p{L}\p{N}_-]+/gu, "-");
           let name = base;
@@ -122,7 +148,9 @@ const createReferences = (
           const normalized = name.toLowerCase();
           const ordinal = prior.filter((item) => item.name === normalized).length;
           if (!selected.size) state.counts.clear();
-          insertSelection(selected, normalized, ordinal, resource);
+          state.inserted = normalized;
+          if (query?.toLowerCase() === `#${normalized}`) selected.set(`${normalized}:${ordinal}`, resource);
+          else insertSelection(selected, normalized, ordinal, resource);
           return `#${name}`;
         },
       };
@@ -131,6 +159,13 @@ const createReferences = (
   const prepare = (text: string) => {
     prune(text);
     return prepareReferences(text, service.search, new Map(selected));
+  };
+  // Activity keys are idempotent only for byte-identical payloads. A lost
+  // response must not trigger a new lookup under the original key.
+  const prepareActivity = (text: string, key: string) => {
+    if (state.activity?.key !== key || state.activity.text !== text)
+      state.activity = { key, text, prepared: prepare(text) };
+    return state.activity.prepared;
   };
   const posted = (targets: ResourceRef[], sessionId?: string) => {
     for (const [name, ref] of selected) if (targets.includes(ref)) selected.delete(name);
@@ -172,7 +207,7 @@ const createReferences = (
   const moveTo = (draft: object) => {
     draftSelections.set(draft, state);
   };
-  return { search, prepare, posted, linkHandler, prune, moveTo };
+  return { search, prepare, prepareActivity, posted, linkHandler, prune, moveTo };
 };
 export type ComposerReferences = ReturnType<typeof createReferences>;
 export const useComposerReferences = (workbench?: WorkbenchCore, resource?: ResourceRef, draft?: object) => {

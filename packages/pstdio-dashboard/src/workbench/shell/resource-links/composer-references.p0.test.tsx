@@ -39,6 +39,7 @@ test("only successful submissions link their own session and a failed link can r
   );
   const activity = createMemoryActivity();
   const posts: string[] = [];
+  let loseResult = false;
   const baseDraft = {};
   let queue!: ReturnType<typeof useNativeQueueEdits>;
   let current!: NonNullable<ReturnType<typeof useComposerReferences>>;
@@ -55,6 +56,7 @@ test("only successful submissions link their own session and a failed link can r
           publish: async (resource, input) => {
             posts.push(input.body);
             const entry = await activity.publish(resource, input);
+            if (loseResult) throw new Error("response lost");
             return posts.length === 1 ? entry : { ...entry, sessionId: "comment-session" };
           },
         },
@@ -103,6 +105,13 @@ test("only successful submissions link their own session and a failed link can r
       report.id,
       sessionRef.id,
     ]);
+    references.prune("");
+    const original = pick.select("original ");
+    references.prune(`original ${original}`);
+    references.prune(`${original} before original ${original}`);
+    const inserted = await references.prepare(`${original} before original ${original}`);
+    expect(inserted.text.startsWith("[#RP-6](pst://extension-resource/report/")).toBe(true);
+    expect(inserted.targets.map((ref) => ref.id)).toEqual([report.id, sessionRef.id]);
     references.prune("");
     const token = pick.select("See #RP-6 and ");
     const combined = await references.prepare(`See #RP-6 and ${token} then ${token}`);
@@ -175,6 +184,33 @@ test("only successful submissions link their own session and a failed link can r
       await Promise.resolve();
       expect(links[count]).toEqual([sessionRef, ticket]);
     }
+    const available = service.search;
+    loseResult = true;
+    service.search = async () => [];
+    await post();
+    const committed = posts.at(-1);
+    loseResult = false;
+    service.search = available;
+    await act(async () => {
+      await composer.publish();
+    });
+    expect(posts.at(-1)).toBe(committed);
+    const waiting = Promise.withResolvers<void>();
+    const originalSearch = service.search;
+    service.search = async (...args) => {
+      await waiting.promise;
+      return originalSearch(...args);
+    };
+    session.changeDraft({ text: "#PS-123" });
+    const sending = handlers.onSubmitMessage("#PS-123", []);
+    session.changeDraft({ text: "" });
+    session.changeDraft({ text: "#PS-123" });
+    waiting.resolve();
+    await sending;
+    expect(session.getSnapshot().draft.text).toBe("#PS-123");
+    const firstSend = handlers.onSubmitMessage("#PS-123", []);
+    await expect(handlers.onSubmitMessage("second", [])).rejects.toThrow("Wait for the current message");
+    await firstSend;
     await session.dispose();
   } finally {
     act(() => root?.unmount());

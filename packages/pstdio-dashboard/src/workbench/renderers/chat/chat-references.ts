@@ -13,29 +13,37 @@ export const recordCreatedSession = (session: ChatSession, text: string, resourc
     receipt.created = resource;
 };
 
+const preparing = new WeakSet<ChatSession>();
 export const sendWithReferences = async (
   session: ChatSession,
   resource: ResourceRef | undefined,
   references: ComposerReferences | undefined,
   text: string,
-  send: (text: string, confirmed?: () => void) => Promise<unknown>,
+  send: (text: string, confirmed?: () => void, draftEdits?: number) => Promise<unknown>,
 ) => {
+  // Reserve the session before asynchronous resolution. The runner coalesces
+  // duplicate submissions, so a shared receipt cannot prove a second send.
+  if (preparing.has(session)) throw new Error("Wait for the current message to finish sending.");
   if (!references || !resource || !text.includes("#")) return send(text);
-  const prepared = await references.prepare(text);
-  if (!prepared.targets.length) return send(text);
-  const receipt: { text: string; created?: ResourceRef } = { text: prepared.text };
-  if (resource.type === "session-draft") pending.set(session, receipt);
+  const draftEdits = session.draftRevision();
+  preparing.add(session);
   try {
+    const prepared = await references.prepare(text);
+    if (session.getSnapshot().sending) throw new Error("Wait for the current message to finish sending.");
+    if (!prepared.targets.length) return await send(text, undefined, draftEdits);
+    const receipt: { text: string; created?: ResourceRef } = { text: prepared.text };
+    if (resource.type === "session-draft") pending.set(session, receipt);
     const confirmed = () => {
       const target = resource.type === "session" ? resource : receipt.created;
       if (target && (!resource.projectId || resource.projectId === target.projectId))
         references.posted(prepared.targets, target.id);
     };
-    const result = await send(prepared.text, confirmed);
+    const result = await send(prepared.text, confirmed, draftEdits);
     if (result !== false) confirmed();
     return result;
   } finally {
-    if (pending.get(session) === receipt) pending.delete(session);
+    preparing.delete(session);
+    pending.delete(session);
   }
 };
 

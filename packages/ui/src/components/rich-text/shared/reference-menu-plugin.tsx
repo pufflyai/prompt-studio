@@ -25,6 +25,7 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
     if (query === null) return;
     const controller = new AbortController();
     const options = new Map<string, ReferenceOption>();
+    const seenPages = new Set<string>();
     let loading = false;
     const fetchPage = async (cursors?: ReadonlyMap<string, string>) => {
       if (loading || controller.signal.aborted) return;
@@ -34,7 +35,10 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
       loading = false;
       if (controller.signal.aborted) return;
       for (const item of items) if (!options.has(item.id)) options.set(item.id, new ReferenceOption(item));
-      setResults({ query, options: [...options.values()], more: next.size ? () => void fetchPage(next) : undefined });
+      const key = JSON.stringify([...next]);
+      const more = next.size && !seenPages.has(key) ? () => void fetchPage(next) : undefined;
+      seenPages.add(key);
+      setResults({ query, options: [...options.values()], more });
     };
     const timer = setTimeout(() => void fetchPage(), 120);
     return () => {
@@ -86,7 +90,7 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
         if (node) {
           const prefix = $referencePrefix(node, readDraft);
           if (prefix === null) return close();
-          node.replace($createTextNode(`${option.suggestion.select(prefix)} `)).selectEnd();
+          node.replace($createTextNode(`${option.suggestion.select(prefix, node.getTextContent())} `)).selectEnd();
         }
         close();
       }}
@@ -100,7 +104,11 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
                   pending,
                   more: pending ? undefined : results?.more,
                   complete:
-                    !pending && (!rows.length || ((selectedIndex ?? 0) === 0 && Boolean(rows[0]?.suggestion.exact))),
+                    !pending &&
+                    ((!rows.length && !results?.more) ||
+                      ((selectedIndex ?? 0) === 0 &&
+                        Boolean(rows[0]?.suggestion.exact) &&
+                        !rows.slice(1).some((row) => row.suggestion.exact))),
                 }}
                 selectedIndex={selectedIndex}
                 onHighlight={setHighlightedIndex}

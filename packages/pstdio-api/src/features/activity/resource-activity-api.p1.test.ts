@@ -366,18 +366,10 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     name: "Work",
     root_path: root,
   });
-  const session = await app.deps.sessionService.create({
-    project_id: project.id,
-    title: "Implementer",
-    agent: "test",
-    status: "completed",
-  });
-  const reviewer = await app.deps.sessionService.create({
-    project_id: project.id,
-    title: "Reviewer",
-    agent: "test",
-    status: "completed",
-  });
+  const createSession = (title: string) =>
+    app.deps.sessionService.create({ project_id: project.id, title, agent: "test", status: "completed" });
+  const session = await createSession("Implementer");
+  const reviewer = await createSession("Reviewer");
   await app.deps.workspaceSessionService.link(workspace.id, session.id);
   await app.deps.workspaceSessionService.link(workspace.id, reviewer.id);
   const revision = { workspaceId: workspace.id, sessionId: session.id, headSha: "a".repeat(40), revision: 1 };
@@ -419,10 +411,12 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
   ).toThrow("exact");
   const mentioned = { ...ref, id: "referenced" };
   const mention = `[#T-2](${defaultPageResourceCodec.toUri(mentioned)})`;
+  const sample = { ...ref, id: "sample" };
+  const code = ["``[#T-3](", defaultPageResourceCodec.toUri(sample), ")``"].join("");
   const handoff = await api.publish(ref, {
     key: "handoff",
     kind: "comment",
-    body: `Continue this work ${mention} ${mention}`,
+    body: `Continue this work ${mention} ${mention} ${code}`,
     target: { harnessId: "example.activity-test.harness.agent", modelId: "model" },
   });
   expect((await app.deps.sessionService.query(project.id, { anchor: ref })).rows).toHaveLength(0);
@@ -431,7 +425,9 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
   ]);
   expect(launches[0]!.sessionId).toBeString();
-  expect((await app.deps.sessionService.get(launches[0]!.sessionId!))?.title).toBe("Continue this work #T-2 #T-2");
+  expect((await app.deps.sessionService.get(launches[0]!.sessionId!))?.title).toBe(
+    "Continue this work #T-2 #T-2 ``#T-3``",
+  );
   expect((await app.deps.sessionService.query(project.id, { anchor: mentioned })).rows.map((row) => row.id)).toEqual([
     launches[0]!.sessionId!,
   ]);
@@ -440,6 +436,10 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
   expect((await reply(handoff.id)).sessionId).toBe(launches[0]!.sessionId);
   expect((await reply(fileOnly.id)).sessionId).toBeUndefined();
   const agent = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: session.id });
+  const request = { key: "agent-reply", kind: "comment" as const, replyToId: handoff.id, body: mention };
+  const agentReply = await agent.publish(ref, request);
+  expect(agentReply.sessionId).toBe(launches[0]!.sessionId);
+  expect((await app.deps.sessionService.query(project.id, { anchor: sample })).rows).toHaveLength(0);
   const discussion = await agent.publish(ref, { key: "discussion", kind: "comment", body: "Check this" });
   expect((await reply(discussion.id)).sessionId).toBe(session.id);
   expect(launches[1]!.sessionId).toBe(launches[0]!.sessionId);
@@ -455,7 +455,7 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     body: JSON.stringify({ resource: ref }),
   });
   expect(response.status).toBe(200);
-  expect((await response.json()).items).toHaveLength(12);
+  expect((await response.json()).items).toHaveLength(13);
   const ready = Promise.withResolvers<void>();
   const updated = Promise.withResolvers<void>();
   let close = () => {};

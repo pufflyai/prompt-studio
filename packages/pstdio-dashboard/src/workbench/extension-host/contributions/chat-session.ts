@@ -117,7 +117,20 @@ const captureChatWatchError = (
   };
 };
 
-type Delivery = [directSend?: DirectChatSubmission, draftText?: string];
+type Delivery = [directSend?: DirectChatSubmission, draftText?: string, draftEdits?: number];
+
+const submissionOrigin = ([directSend, draftText, draftEdits]: Delivery) => ({ directSend, draftText, draftEdits });
+
+const ownsDraft = (
+  action: ChatRendererAction,
+  origin: ReturnType<typeof submissionOrigin>,
+  draft: ChatDraft,
+  edits: number,
+) =>
+  action.type === "submit" &&
+  !action.questionResponse &&
+  (origin.draftText ?? action.text) === draft.text &&
+  (origin.draftEdits ?? edits) === edits;
 
 /** One owner per project/view/resource, shared across page/panel changes. */
 export const createChatSession = (input: ChatSessionInput) => {
@@ -248,20 +261,20 @@ export const createChatSession = (input: ChatSessionInput) => {
     changeDraft: drafts.change,
     fail,
   });
-  const run = (action: ChatRendererAction, handler = input.action, ...[directSend, draftText]: Delivery) => {
+  const run = (action: ChatRendererAction, handler = input.action, ...delivery: Delivery) => {
+    const origin = submissionOrigin(delivery);
     if (retired) return Promise.reject(new Error("Chat authority is closed"));
     const work = input.captureWork?.() ?? (<T>(run: () => Promise<T>) => run());
     const release = pin();
     const capturedSave = input.captureSaveDraft?.();
     const admittedChange = (update: Partial<ChatDraft>) => drafts.change(update, capturedSave);
     const admittedExecute = (action: ChatRendererAction, handler = input.action) => {
-      if (action.type === "submit" && !action.questionResponse && (draftText ?? action.text) === state.draft.text)
-        submittingDraft = state.draft;
+      if (ownsDraft(action, origin, state.draft, drafts.edits())) submittingDraft = state.draft;
       return execute(action, handler, capturedSave);
     };
     const running = work<Awaited<ReturnType<typeof execute>> | undefined>(() =>
       action.type === "submit"
-        ? submit(action, handler, { execute: admittedExecute, changeDraft: admittedChange, directSend, draftText })
+        ? submit(action, handler, { execute: admittedExecute, changeDraft: admittedChange, ...origin })
         : trackChatActionExecution(
             input.actionOperations,
             action,
@@ -296,6 +309,7 @@ export const createChatSession = (input: ChatSessionInput) => {
       if (!retired) drafts.change(update);
     },
     ...createChatSubmissionHandoff(() => state.pending, publish),
+    draftRevision: drafts.edits,
     storedDraft: drafts.storedDraft,
     ...createChatDraftRestoration({ ...input, active: () => !retired, read: readState, publish }, drafts.change),
     run,

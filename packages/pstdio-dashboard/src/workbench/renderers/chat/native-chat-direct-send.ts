@@ -42,37 +42,44 @@ const nativeChatDirectSend = (input: NativeChatSendInput) => {
     run: async (action) => {
       let accepted = false;
       let uncertainId: string | undefined;
-      return sendWithReferences(session, resource, input.references, action.text, async (text, confirmed) => {
-        await session.run(
-          { ...action, text },
-          undefined,
-          async () => {
-            const result = await steer({
-              sessionId: resource.id,
-              runStartedAt,
-              text,
-              attachments: action.attachments,
-            });
-            accepted = result.status === "accepted";
-            if (result.status === "uncertain") uncertainId = result.deliveryId;
-            return result;
-          },
-          action.text,
-        );
-        const id = uncertainId;
-        if (id && confirmed) {
-          const check = () => {
-            const { conversation, pending } = session.getSnapshot();
-            if (hasDeliveredChatMessage(conversation.messages ?? [], id, action.attachments)) {
-              unsubscribe();
-              confirmed();
-            } else if (!pending?.some((item) => item.deliveryId === id)) unsubscribe();
-          };
-          const unsubscribe = session.subscribe(check);
-          check();
-        }
-        return accepted;
-      });
+      return sendWithReferences(
+        session,
+        resource,
+        input.references,
+        action.text,
+        async (text, confirmed, draftEdits) => {
+          await session.run(
+            { ...action, text },
+            undefined,
+            async () => {
+              const result = await steer({
+                sessionId: resource.id,
+                runStartedAt,
+                text,
+                attachments: action.attachments,
+              });
+              accepted = result.status === "accepted";
+              if (result.status === "uncertain") uncertainId = result.deliveryId;
+              return result;
+            },
+            action.text,
+            draftEdits,
+          );
+          const id = uncertainId;
+          if (id && confirmed) {
+            const check = () => {
+              const { conversation, pending } = session.getSnapshot();
+              if (hasDeliveredChatMessage(conversation.messages ?? [], id, action.attachments)) {
+                unsubscribe();
+                confirmed();
+              } else if (!pending?.some((item) => item.deliveryId === id)) unsubscribe();
+            };
+            const unsubscribe = session.subscribe(check);
+            check();
+          }
+          return accepted;
+        },
+      );
     },
   });
 };
@@ -88,8 +95,8 @@ export const nativeChatSendHandlers = (
     run: (action) =>
       action.questionResponse
         ? run(action)
-        : sendWithReferences(session, input.resource, input.references, action.text, (text) =>
-            run({ ...action, text }, undefined, undefined, action.text),
+        : sendWithReferences(session, input.resource, input.references, action.text, (text, _confirmed, draftEdits) =>
+            run({ ...action, text }, undefined, undefined, action.text, draftEdits),
           ),
     restoreFailedDraft,
   });

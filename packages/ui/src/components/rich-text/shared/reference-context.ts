@@ -5,7 +5,7 @@ export interface ReferenceSuggestion {
   label: string;
   description: string;
   exact?: boolean;
-  select(prefix: string): string;
+  select(prefix: string, query?: string): string;
 }
 export type ReferenceSearch = (
   query: string,

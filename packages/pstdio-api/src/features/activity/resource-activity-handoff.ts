@@ -55,9 +55,9 @@ const handoffPrompt = async (
 const handoffReferences = (entry: ResourceActivityEntry) => {
   const refs = new Map<string, ResourceRef>();
   const references =
-    /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`|\[#[-\p{L}\p{N}_]+\]\((pst:\/\/extension-resource\/[^)\s]+)\)/gu;
+    /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[#[-\p{L}\p{N}_]+\]\((pst:\/\/extension-resource\/[^)\s]+)\)/gu;
   for (const match of entry.body.matchAll(references)) {
-    const ref = match[1] ? parseResourceLink(match[1]) : undefined;
+    const ref = match[2] ? parseResourceLink(match[2]) : undefined;
     if (
       ref?.extensionId &&
       ref.projectId === entry.resource.projectId &&

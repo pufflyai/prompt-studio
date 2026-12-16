@@ -64,7 +64,10 @@ export const useResourceActivityComposer = (
   const publish = async () =>
     action(async () => {
       const current = store.get();
-      const prepared = references && current.body.includes("#") ? await references.prepare(current.body) : undefined;
+      const prepared =
+        references && current.body.includes("#")
+          ? await references.prepareActivity(current.body, current.key)
+          : undefined;
       const input: PublishResourceActivity = {
         key: current.key,
         kind: "comment",

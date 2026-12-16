@@ -1,7 +1,7 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { LexicalTypeaheadMenuPlugin, MenuOption } from "@lexical/react/LexicalTypeaheadMenuPlugin";
 import { $createTextNode, $getSelection, $setSelection } from "lexical";
-import { type RefObject, useEffect, useId, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip, tooltipOpenDelay } from "@/components/primitives/tooltip";
@@ -48,6 +48,13 @@ export const CommandMenu = (props: CommandMenuProps) => {
     const timer = setTimeout(() => setDescriptionIndex(selectedIndex), tooltipOpenDelay);
     return () => clearTimeout(timer);
   }, [selectedIndex]);
+  const viewport = useRef<HTMLDivElement>(null);
+  const more = props.reference?.pending ? undefined : props.reference?.more;
+  // A filtered or short page may have a continuation but no scrollbar.
+  useEffect(() => {
+    const element = viewport.current;
+    if (element && element.clientHeight > 0 && element.scrollHeight <= element.clientHeight) more?.();
+  }, [more]);
   const highlighted = options[selectedIndex ?? -1];
   useEffect(() => {
     highlighted?.ref?.current?.scrollIntoView({ block: "nearest" });
@@ -66,12 +73,12 @@ export const CommandMenu = (props: CommandMenuProps) => {
         data-reference-complete={props.reference?.complete || undefined}
       >
         <ScrollArea
+          viewportRef={viewport}
           maxH="var(--composer-menu-height)"
           showHorizontalScrollbar={false}
           viewportProps={{
             onScroll: ({ currentTarget }) => {
-              if (currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 100)
-                props.reference?.more?.();
+              if (currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 100) more?.();
             },
           }}
         >

@@ -142,8 +142,8 @@ const NativeChatConversation = (
   const { conversation, draft, messages, queuedFollowUps, pending, loading, initializing, sending } = state;
   const observation = useNativeChatObservation(props, state);
   const pendingActions = useNativeChatActions(session, conversation);
-  const run: ChatSession["run"] = (action, _handler, _send, draftText) =>
-    runNativeChatAction(session, action, props.action, Boolean(selected), draftText);
+  const run: ChatSession["run"] = (action, _handler, _send, draftText, draftEdits) =>
+    runNativeChatAction(session, action, props.action, Boolean(selected), draftText, draftEdits);
   const [uploading, setUploading] = useState(0);
   const { selected, selectedKey, edits, setEdits, selectEdit, clearSelectedEdit } = useNativeQueueEdits(draft);
   const references = useComposerReferences(
