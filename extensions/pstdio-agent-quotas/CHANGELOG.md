@@ -1,5 +1,13 @@
 # agent-quotas
 
+## 0.3.4
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
 ## 0.3.3
 
 _2026-12-15_
