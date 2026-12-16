@@ -163,7 +163,7 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
     setUploading((count) => count + files.length);
     const target = selectedKey;
     try {
-      await uploadNativeChatAttachments(files, run, (attachment) => {
+      await uploadNativeChatAttachments(files, run, props.extensionId, (attachment) => {
         if (target)
           setEdits((current) => {
             const currentDraft = current[target] ?? { values, attachments: [] };

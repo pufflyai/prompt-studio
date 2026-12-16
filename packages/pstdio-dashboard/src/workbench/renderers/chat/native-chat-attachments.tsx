@@ -1,8 +1,9 @@
 import { Dialog, IconButton, Image } from "@chakra-ui/react";
-import type { ChatAttachment } from "@pstdio/sdk/extensions";
+import { type ChatAttachment, sessionBrowserId } from "@pstdio/sdk/extensions";
 import { ResourceBadge, Tooltip } from "@pstdio/ui";
 import { AttachmentList } from "@pstdio/ui/chat-ui";
 import { Paperclip, X } from "lucide-react";
+import { canPreviewChatImage, maxSessionAttachmentBytes } from "pstdio-api-contracts/session-attachment-types";
 import { useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
@@ -30,9 +31,6 @@ export const NativeChatAttachmentActions = (props: { disabled: boolean; upload(f
   );
 };
 
-const isImage = (attachment: ChatAttachment) =>
-  attachment.mediaType?.startsWith("image/") || /\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(attachment.name);
-
 export const NativeChatAttachmentList = (props: {
   attachments: ChatAttachment[];
   resolvedAttachments?: ChatAttachment[];
@@ -53,13 +51,14 @@ export const NativeChatAttachmentList = (props: {
         attachments={attachments.map((attachment) => attachment.id)}
         renderBadge={({ attachmentId, size, tone }) => {
           const attachment = attachments.find((attachment) => attachment.id === attachmentId)!;
+          const previewable = canPreviewChatImage(attachment.name, attachment.mediaType);
           return (
             <ResourceBadge
               fileName={attachment.name}
               size={size}
               tone={tone}
               icon={
-                isImage(attachment) ? (
+                previewable ? (
                   <Image
                     src={attachment.url}
                     alt={translate("previewThumbnail", { name: attachment.name })}
@@ -69,7 +68,7 @@ export const NativeChatAttachmentList = (props: {
                   />
                 ) : undefined
               }
-              onSelect={isImage(attachment) ? () => setPreviewId(attachment.id) : undefined}
+              onSelect={previewable ? () => setPreviewId(attachment.id) : undefined}
               onRemove={props.disabled ? undefined : () => props.remove(attachment.id)}
             />
           );
@@ -111,20 +110,37 @@ export const NativeChatAttachmentList = (props: {
   );
 };
 
+const readAttachment = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => {
+      const url = String(reader.result);
+      resolve(url.slice(url.indexOf(",") + 1));
+    };
+    reader.readAsDataURL(file);
+  });
+
 export const uploadNativeChatAttachments = async (
   files: File[],
   run: ChatSession["run"],
+  extensionId: string | undefined,
   receive: (attachment: ChatAttachment) => void,
 ) => {
+  const failures: string[] = [];
   for (const file of files) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let binary = "";
-    for (const byte of bytes) binary += String.fromCharCode(byte);
-    const result = await run({ type: "upload", name: file.name, mediaType: file.type, data: btoa(binary) });
-    const attachment = result && "attachment" in result ? result.attachment : undefined;
-    if (!attachment) throw new Error("The attachment was not uploaded.");
-    receive(attachment);
+    try {
+      if (extensionId === sessionBrowserId && file.size > maxSessionAttachmentBytes)
+        throw new Error("Session attachments must be 25 MiB or smaller.");
+      const data = await readAttachment(file);
+      const result = await run({ type: "upload", name: file.name, mediaType: file.type, data });
+      if (!result?.attachment) throw new Error("The attachment was not uploaded.");
+      receive(result.attachment);
+    } catch (error) {
+      failures.push(`${file.name} — ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
+  if (failures.length) throw new Error(failures.join("\n"));
 };
 
 export const nativeChatTextAttachment = (upload: (files: File[]) => Promise<void>) => (text: string) => {
