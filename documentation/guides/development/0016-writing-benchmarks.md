@@ -83,7 +83,7 @@ B1 is first on every desktop host, with a new home and no owned runtime. Native 
 
 Elapsed desktop launch and recovery times use a monotonic clock. B1 startup-window paint compares the Chromium and runner time origins across processes. A system clock adjustment between those origins can skew that one measurement.
 
-B4 version 3 observes incremental chat command chunks and direct session patches on the existing stream. It counts each replay prefix once across both transports, excluding snapshots and redelivery. Paint observations use the visible conversation log after two animation frames.
+B4 version 3 observes chat command chunks and direct session patches on the existing stream. It counts each replay prefix once, including updates already present in an initial snapshot. Redelivery of that prefix adds no sample. Paint observations use the visible conversation log after two animation frames.
 
 B2/B3/B4/B5/B8 share the same 100-message/file/idle-terminal fixture. Restore and check actual conversation contents, file text and usable controls. B3 verifies attachment to the same runtime PID/instance. B8 separates feedback from usable recovery and verifies old-process termination. Repeated crashes and terminal/error screens remain functional tests.
 
