@@ -194,3 +194,97 @@ test("a watch whose command is briefly missing retries at the slowest pace", asy
     await session.dispose();
   }
 });
+
+test("returning to a running reply observes intervening updates without replacing its watch", async () => {
+  const update = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const signals: AbortSignal[] = [];
+  const session = createChatSession({
+    query: async () => ({}),
+    action: async () => undefined,
+    watch: async function* (signal) {
+      signals.push(signal);
+      yield { revision: 0, snapshot: { streaming: true, messages: [message("first")] } };
+      await update.promise;
+      yield { revision: 1, snapshot: { messages: [message("next")] } };
+      await finish.promise;
+      yield { revision: 2, snapshot: { streaming: false, messages: [message("complete")] } };
+      if (!signal.aborted) await untilAborted(signal);
+    },
+  });
+  try {
+    const leave = session.retain();
+    await Bun.sleep(0);
+    leave();
+    update.resolve();
+    await Bun.sleep(0);
+    const leaveAgain = session.retain();
+    expect(session.getSnapshot().messages[0]?.id).toBe("next");
+    expect(signals).toHaveLength(1);
+    leaveAgain();
+    finish.resolve();
+    await Bun.sleep(0);
+    expect(session.getSnapshot().messages[0]?.id).toBe("complete");
+    expect(signals[0].aborted).toBe(true);
+    expect(session.active()).toBe(false);
+  } finally {
+    update.resolve();
+    finish.resolve();
+    await session.dispose();
+  }
+});
+
+test("a dropped watch with no readers releases its resources until the next visit", async () => {
+  const drop = Promise.withResolvers<void>();
+  const signals: AbortSignal[] = [];
+  const session = createChatSession({
+    query: async () => ({}),
+    action: async () => undefined,
+    watch: async function* (signal) {
+      signals.push(signal);
+      yield { revision: 0, snapshot: { streaming: true, messages: [message("first")] } };
+      await drop.promise;
+    },
+  });
+  try {
+    const leave = session.retain();
+    await Bun.sleep(0);
+    leave();
+    expect(signals[0].aborted).toBe(false);
+    drop.resolve();
+    await Bun.sleep(0);
+    expect(signals[0].aborted).toBe(true);
+    const close = session.retain();
+    expect(signals).toHaveLength(2);
+    close();
+    session.suspend();
+    expect(signals[1].aborted).toBe(true);
+  } finally {
+    drop.resolve();
+    await session.dispose();
+  }
+});
+
+test("suspension aborts a live reply retained across a view switch", async () => {
+  const started = Promise.withResolvers<AbortSignal>();
+  const session = createChatSession({
+    query: async () => ({}),
+    action: async () => undefined,
+    watch: async function* (signal) {
+      yield { revision: 0, snapshot: { streaming: true, messages: [message("running")] } };
+      started.resolve(signal);
+      await untilAborted(signal);
+    },
+  });
+  const leave = session.retain();
+  try {
+    const signal = await started.promise;
+    leave();
+    expect(signal.aborted).toBe(false);
+    session.suspend();
+    expect(signal.aborted).toBe(true);
+  } finally {
+    leave();
+    await session.dispose();
+  }
+});

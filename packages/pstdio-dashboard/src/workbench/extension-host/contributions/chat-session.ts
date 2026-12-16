@@ -10,7 +10,7 @@ import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatQueryContext, createChatFiniteRead } from "./chat-finite-read";
 import { createChatSubmissionPresentation } from "./chat-pending-submission";
 import { createChatSessionDraft } from "./chat-session-draft";
-import { watchChatSession } from "./chat-session-watch";
+import { createChatObservation } from "./chat-session-watch";
 import { createChatSnapshot } from "./chat-snapshot";
 import { createChatProjection } from "./chat-stream-paint";
 import { createChatSubmissionRunner, type DirectChatSubmission, type TrackChatSubmission } from "./chat-submission";
@@ -131,10 +131,6 @@ export const createChatSession = (input: ChatSessionInput) => {
   const fail = (error: unknown) => publish({ error: chatErrorMessage(error) });
   const readState = () => state;
   const failWatch = captureChatWatchError(readState, () => errorRevision, publish);
-  let holds = 0;
-  let observing = false;
-  let controller: AbortController | undefined;
-  let generation = 0;
   let clock = 0;
   let hasLoaded = false;
   const snapshots = createChatSnapshot(state.conversation);
@@ -155,6 +151,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     const transcriptOnly = isTranscriptUpdate(hasLoaded, incoming);
     hasLoaded = true;
     publish({ ...merged.state, loading: false }, transcriptOnly);
+    observation.updated();
     // A failed message arrived after all; take its returned text back out of an unchanged composer.
     const delivered = pending?.find(
       (item) =>
@@ -201,23 +198,27 @@ export const createChatSession = (input: ChatSessionInput) => {
     loaded: () => hasLoaded,
     publish: (update) => publish(chatReadUpdate(update, drafts.error())),
   });
-  const start = () => {
-    observing = true;
-    controller?.abort();
-    controller = new AbortController();
-    reader.restart();
-    const current = ++generation;
-    const signal = controller.signal;
-    const active = () => current === generation && !signal.aborted;
-    publish({ loading: !hasLoaded, error: drafts.error(), canRefreshError: Boolean(drafts.error()) });
-    // Control defaults can commit local ownership. Settle initial values before allowing
-    // those effects, while the text composer remains usable during both reads.
-    void Promise.all([finite.observe(), drafts.hydrate()]).then(() => {
-      if (active()) publish({ initializing: false });
-    });
-    if (input.watch) void watchChatSession(input.watch, signal, active, reader, failWatch);
-    drafts.persist();
-  };
+  let observationId = 0;
+  const observation = createChatObservation({
+    reader,
+    watch: input.watch,
+    fail: failWatch,
+    streaming: () => Boolean(state.conversation.streaming),
+    release: () => {
+      observationId++;
+      finite.stop();
+    },
+    onIdle: input.onIdle,
+    observe: () => {
+      const current = ++observationId;
+      publish({ loading: !hasLoaded, error: drafts.error(), canRefreshError: Boolean(drafts.error()) });
+      // Settle control defaults before allowing their effects while keeping the composer usable.
+      void Promise.all([finite.observe(), drafts.hydrate()]).then(() => {
+        if (current === observationId) publish({ initializing: false });
+      });
+      drafts.persist();
+    },
+  });
   const execute = async (
     action: ChatRendererAction,
     handler = input.action,
@@ -270,22 +271,14 @@ export const createChatSession = (input: ChatSessionInput) => {
     );
     return trackChatAction(actions, running, release, input.onIdle);
   };
-  const stop = () => {
-    observing = false;
-    generation++;
-    controller?.abort();
-    reader.reset();
-    finite.stop();
-  };
   return {
     ...createChatViewReaders(() => (retired ? retiredState : state), projection.subscriptions.subscribe),
     query: finite.query,
     actionOperations: input.actionOperations,
-    suspend: stop,
-    rebind: () => {
-      if (holds && observing) start();
-    },
-    active: () => holds > 0 || actions.size > 0 || drafts.saving() || hasUnresolvedChatSubmission(state.pending),
+    suspend: observation.stop,
+    rebind: observation.refresh,
+    active: () =>
+      observation.observed() || actions.size > 0 || drafts.saving() || hasUnresolvedChatSubmission(state.pending),
     ...projection.subscriptions,
     accept: (event: unknown) => {
       if (!retired) reader.accept(event);
@@ -299,32 +292,23 @@ export const createChatSession = (input: ChatSessionInput) => {
     run,
     reconnect() {
       finite.query.invalidate();
-      if (holds && observing) start();
+      observation.refresh();
     },
     reportError: fail,
     dismissError: () => publish({ error: undefined }),
     flushDraft: drafts.flush,
     retain() {
       if (retired) throw new Error("Chat authority is closed");
-      if (holds++ === 0 || !observing) start();
-      let released = false;
-      return () => {
-        if (released) return;
-        released = true;
-        if (--holds === 0) {
-          stop();
-          input.onIdle?.();
-        }
-      };
+      return observation.retain();
     },
     retire() {
       retired = true;
-      stop();
+      observation.stop();
       projection.retire(retiredState);
       return Promise.allSettled([...actions]).then(() => (drafts.saving() ? drafts.flush() : undefined));
     },
     dispose() {
-      stop();
+      observation.stop();
       projection.dispose();
       finite.dispose();
       // Provider hydration remains optional; explicit session disposal can await its final save.
