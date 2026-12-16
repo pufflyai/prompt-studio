@@ -1,6 +1,7 @@
 import type { CommandExecuteRequest, WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { text } from "pstdio-extensions/workbench";
 import type { Disposable, PreferencePropertySchema, PreferenceScope, PreferenceValue } from "../../model";
+import { workbenchText } from "../../model/shared/localization";
 import {
   type CreateBridgeWebviewHostAdapters,
   getBridgeWebviewHostEventPublisher,
@@ -115,13 +116,40 @@ export const registerViewMenus = (input: InternalRegisterWorkbenchExtensionContr
     ),
 ];
 
+const registerPreferences = (input: InternalRegisterWorkbenchExtensionContributionsInput) => {
+  const disposables: Disposable[] = [];
+  // Keep the existing last-definition-wins rule for shared legacy names.
+  const definitions = new Map(input.metadata.settingsDefinitions.map((setting) => [setting.key, setting]));
+  const propertiesByOwner = new Map<string, Record<string, PreferencePropertySchema>>();
+  for (const setting of definitions.values()) {
+    const properties = propertiesByOwner.get(setting.extensionId) ?? Object.create(null);
+    properties[setting.key] = {
+      type: setting.type,
+      scope: preferenceScope(setting.scope),
+      default: asPreferenceValue(setting.default),
+      enum: setting.enum as PreferenceValue[] | undefined,
+      description: text(setting.description),
+    } satisfies PreferencePropertySchema;
+    propertiesByOwner.set(setting.extensionId, properties);
+  }
+  for (const [ownerId, properties] of propertiesByOwner) {
+    disposables.push(input.workbench.preferences.registerSchema({ properties }, { ownerId }));
+  }
+
+  return disposables;
+};
+
 export const registerSettings = (input: InternalRegisterWorkbenchExtensionContributionsInput) => {
   const disposables: Disposable[] = [];
   const sectionId = input.settingsSectionId ?? settingsSectionIdDefault;
 
   if (!input.workbench.settings.getSection(sectionId)) {
     disposables.push(
-      input.workbench.settings.registerSection({ id: sectionId, title: input.settingsSectionTitle ?? "Extensions" }),
+      input.workbench.settings.registerSection({
+        id: sectionId,
+        title: input.settingsSectionTitle ?? workbenchText("extensions"),
+        order: 25,
+      }),
     );
   }
 
@@ -142,38 +170,27 @@ export const registerSettings = (input: InternalRegisterWorkbenchExtensionContri
     );
   }
 
-  // Keep the existing last-definition-wins rule for shared legacy names.
-  const definitions = new Map(input.metadata.settingsDefinitions.map((setting) => [setting.key, setting]));
-  const propertiesByOwner = new Map<string, Record<string, PreferencePropertySchema>>();
-  for (const setting of definitions.values()) {
-    const properties = propertiesByOwner.get(setting.extensionId) ?? Object.create(null);
-    properties[setting.key] = {
-      type: setting.type,
-      scope: preferenceScope(setting.scope),
-      default: asPreferenceValue(setting.default),
-      enum: setting.enum as PreferenceValue[] | undefined,
-      description: text(setting.description),
-    } satisfies PreferencePropertySchema;
-    propertiesByOwner.set(setting.extensionId, properties);
-  }
-  for (const [ownerId, properties] of propertiesByOwner) {
-    disposables.push(input.workbench.preferences.registerSchema({ properties }, { ownerId }));
-  }
-
+  disposables.push(...registerPreferences(input));
   const registerPanel = input.registerSettingsPanel ?? input.workbench.settings.registerPanel;
-  const panels = [...input.metadata.settingsPanels].sort(
-    (left, right) => left.extensionId.localeCompare(right.extensionId) || left.id.localeCompare(right.id),
+  const { settingsPanels, settingsDefinitions, extensions } = input.metadata;
+  const owners = new Map(
+    extensions.map((extension) => [
+      extension.id,
+      { id: extension.id, title: text(extension.displayName, extension.name) },
+    ]),
   );
-  for (const [index, panel] of panels.entries()) {
-    if (panel.slotId === "extension.settings") continue;
+  const extensionSections = new Set(sections.map((section) => section.id));
+  for (const [index, panel] of settingsPanels.entries()) {
+    const hostSection = panel.section && !extensionSections.has(panel.section);
     disposables.push(
       registerPanel({
         id: panel.id,
         title: text(panel.title, panel.id),
-        icon: panel.icon,
+        icon: panel.icon ?? "settings",
         kind: "view",
         order: extensionSettingsOrderBase + index,
-        section: panel.section ?? sectionId,
+        section: hostSection ? panel.section : sectionId,
+        extension: owners.get(panel.extensionId),
         scope: panel.scope,
         parentPanelId: panel.parentPanelId,
         viewId: panel.viewId,
@@ -181,5 +198,42 @@ export const registerSettings = (input: InternalRegisterWorkbenchExtensionContri
     );
   }
 
+  const render = input.renderDeclaredSettings;
+  if (!render) return disposables;
+  for (const extension of owners.values()) {
+    const editors = settingsPanels.filter((panel) => panel.extensionId === extension.id);
+    const claimed = new Set(editors.flatMap((panel) => panel.settingKeys ?? []));
+    const keys = settingsDefinitions
+      .filter(
+        (setting) =>
+          setting.extensionId === extension.id &&
+          !claimed.has(setting.key) &&
+          ["string", "boolean", "number"].includes(setting.type),
+      )
+      .map((setting) => setting.key);
+    if (!keys.length) continue;
+    const id = `${extension.id}.declared-settings`;
+    const title = editors.length ? workbenchText("general") : extension.title;
+    disposables.push(
+      input.workbench.views.registerView({
+        id,
+        title,
+        body: { kind: "react", render: () => render(extension.id, keys) },
+      }),
+    );
+    disposables.push(
+      registerPanel({
+        id,
+        title,
+        extension,
+        viewId: id,
+        section: sectionId,
+        icon: "settings",
+        kind: "view",
+        scope: "project",
+        order: extensionSettingsOrderBase + settingsPanels.length,
+      }),
+    );
+  }
   return disposables;
 };

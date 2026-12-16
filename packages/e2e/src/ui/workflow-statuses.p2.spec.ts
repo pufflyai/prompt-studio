@@ -53,6 +53,7 @@ test("editing Planner statuses updates its board", async ({ page, request }) => 
   await page.getByRole("option", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("dialog");
   await expect(settings).toBeVisible({ timeout: 30_000 });
+  await settings.getByRole("option", { name: "Project Planner", exact: true }).click();
   await settings.getByRole("option", { name: "Ticket status", exact: true }).click();
   const ticketStatuses = settings.frameLocator('iframe[title="Ticket status"]');
   await ticketStatuses.getByText("Backlog", { exact: true }).first().click();
@@ -99,6 +100,7 @@ test("state commands in the status editor control the matching column", async ({
   await page.getByRole("option", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("dialog");
   await expect(settings).toBeVisible({ timeout: 30_000 });
+  await settings.getByRole("option", { name: "Project Planner", exact: true }).click();
   await settings.getByRole("option", { name: "Ticket status", exact: true }).click();
 
   const ticketStatuses = settings.frameLocator('iframe[title="Ticket status"]');

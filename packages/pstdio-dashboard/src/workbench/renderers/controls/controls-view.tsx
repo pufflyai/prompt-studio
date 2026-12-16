@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Box, Stack, Text } from "@chakra-ui/react";
 import type { ControlsQueryResult, ControlValueMap } from "@pstdio/sdk/extensions";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage, ScrollArea, SettingsContentSkeleton } from "@pstdio/ui";
@@ -10,7 +10,7 @@ import {
   resolveParamEditorValues,
 } from "@pstdio/ui/param-editor";
 import { controlValueSchema, controlValuesSchema } from "pstdio-api-contracts";
-import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {
   type RegisteredControlsRendererContribution,
@@ -28,7 +28,7 @@ import { collectionReadIdentity, useCollectionOperations } from "../use-collecti
 import { usePageParams } from "../use-page-params";
 import { useRendererRead } from "../use-renderer-read";
 import { mergeControlDraft } from "./control-draft";
-import { ControlsFooter, type ControlsFooterProps } from "./controls-footer";
+import { ControlsFooter, SettingsControlsReset } from "./controls-footer";
 import { HarnessControl } from "./harness-control";
 import { useSettingsCredentials } from "./use-settings-credentials";
 
@@ -313,28 +313,6 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   );
 };
 
-const SettingsControlsReset = (props: Omit<ControlsFooterProps, "visible"> & { error: ReactNode; dirty: boolean }) => {
-  const { t: translate } = useWorkbenchTranslation();
-  // Once a source change clears the credential draft the Save footer disappears.
-  if (props.contribution.apply) return props.dirty ? null : props.error;
-  if (!props.contribution.reset) return null;
-  return (
-    <Flex gap="xs">
-      <Box position="relative" flex="1" minW="0">
-        {props.error && <ActionErrorSlot edge="top">{props.error}</ActionErrorSlot>}
-      </Box>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={props.pending}
-        onClick={() => void props.submit(true).catch(() => undefined)}
-      >
-        {translate("resetDefaults")}
-      </Button>
-    </Flex>
-  );
-};
-
 interface ControlsContentProps {
   hasCredentials?: boolean;
   state: ControlsViewState;
@@ -352,6 +330,7 @@ const ControlsContent = (props: ControlsContentProps) => {
     return (
       <ParamEditor
         changeDelay={contribution.apply ? 0 : undefined}
+        variant={settingsPage ? "settings" : "default"}
         fullWidth={!settingsPage}
         params={state.params}
         groups={state.groups}
@@ -360,6 +339,7 @@ const ControlsContent = (props: ControlsContentProps) => {
         onChange={onChange}
         renderHarnessControl={(param) => (
           <HarnessControl
+            presentation={settingsPage ? "settings" : undefined}
             param={param}
             value={state.values[param.id] ?? param.defaultValue}
             readOnly={readOnly}

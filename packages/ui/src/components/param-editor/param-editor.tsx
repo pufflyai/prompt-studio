@@ -17,7 +17,7 @@ export interface ParamEditorProps {
   changeDelay?: number;
   readOnly?: boolean;
   fullWidth?: boolean;
-  variant?: "default" | "small";
+  variant?: "default" | "small" | "settings";
 }
 
 export const ParamEditor = (props: ParamEditorProps) => {
@@ -34,7 +34,7 @@ export const ParamEditor = (props: ParamEditorProps) => {
   const { values, onChange: handleChange } = useParamEditorValues(params, groups, defaultValues, onChange);
 
   return (
-    <Stack flex="1" minW="0" maxW="full" gap="0">
+    <Stack flex="1" minW="0" maxW="full" gap={variant === "settings" ? "2xl" : "0"}>
       {params.length > 0 ? (
         <ParamEditorSection
           params={params}

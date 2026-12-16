@@ -62,7 +62,7 @@ One command can return several targets. Workspace's owner returns its latest ses
 
 Targets use their normal resource-owner resolver. A source does not need to know the target extension's view implementation. Resource and command references without an extension ID use the defining owner; omitted project IDs use the current project.
 
-An explicit resource open or selection evaluates its owner's command once when **Open related resources** is enabled in Appearance settings. The setting is on by default. Automatic targets do not run their own related-opening commands, so openings do not recurse.
+An explicit resource open or selection evaluates its owner's command once. Automatic targets do not run their own related-opening commands, so openings do not recurse.
 
 Side and Bottom use the same selection rules. Automatic openings keep the source route. An open populated panel keeps its selected tab and keyboard focus, including when the page remembers another related resource. Revealing a closed or empty panel selects the related tab; its view may focus its input normally. Tab selection means the content shown in that panel.
 
@@ -105,7 +105,7 @@ Only destinations in the current owner's automatic results have resource-page ch
 
 If a page has no automatic opening for Bottom, manually opening a terminal there does not give it a Bottom preference. Open a terminal on Workspace, leave for Tickets, close Bottom, and return: Bottom stays closed. Workspace returns only its latest session in Side. Terminals open manually. Old saved choices for destinations no longer returned by the owner are ignored.
 
-Choices use existing user preference storage and belong to the qualified resource page, including project and owner. They survive reloads. **Reset layout** clears the current page's choices. **Open related resources** disables automatic placement without deleting choices. There is no customization editor or new extension API.
+Choices use existing user preference storage and belong to the qualified resource page, including project and owner. They survive reloads. **Reset layout** clears the current page's choices. There is no customization editor or new extension API.
 
 Automatic placement, reveal, cleanup, metadata refresh and extension teardown do not create manual preferences. When edits happen during a pending owner lookup, only edits for its returned automatic destinations become page choices. Navigation, project changes, disablement and owner removal invalidate stale results. Layout reconciliation and ordinary tab selection do not cancel a valid page-entry placement.
 

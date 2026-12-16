@@ -299,6 +299,9 @@ export const createWorkbenchExtensionMetadata = (
     extensionId: panel.extensionId,
     view: normalizedRef(panel.contribution.view, panel.extensionId),
     slot: panel.contribution.slot,
+    settingKeys: Array.isArray(panel.contribution.settingKeys)
+      ? panel.contribution.settingKeys.filter((key) => typeof key === "string")
+      : undefined,
     section: panel.contribution.section ? normalizedRef(panel.contribution.section, panel.extensionId) : undefined,
   })),
   commandPaletteResources: compact(input.runtime.commandPaletteResources.map(toCommandPaletteResource)),

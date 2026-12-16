@@ -1050,7 +1050,7 @@ test.each([true, false])("while sign-in is required, ordinary deletion follows l
         </WorkbenchThemeProvider>
       </QueryClientProvider>,
     );
-    expect(markup.includes('data-testid="project-danger-zone-card"')).toBe(local);
+    expect(markup.includes('role="alert"') && markup.includes("<button")).toBe(local);
   } finally {
     client.clear();
     await owner.dispose();

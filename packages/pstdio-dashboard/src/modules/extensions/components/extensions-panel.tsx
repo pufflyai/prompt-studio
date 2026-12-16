@@ -6,13 +6,11 @@ import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 import { useAgents } from "@/shared/agents/use-agents";
 import { dashboardExtensionDetailPage, dashboardExtensionsPage } from "@/shared/app/resources";
-import { useProjectedAutomationPreferences } from "@/shared/extensions/automation-preferences";
 import { usePendingExtensionSourceChanges } from "@/shared/extensions/use-extension-mutation";
 import {
   useMarketplaceExtensionContributions,
   useProjectExtensionMetadata,
   useProjectExtensions,
-  useSetExtensionAutomationEnabled,
 } from "@/shared/extensions/use-project-extensions";
 import type { WorkbenchPanelRenderInput } from "@/workbench/public/index";
 import { useWorkbenchReadNotice } from "@/workbench/public/react";
@@ -105,8 +103,6 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
   const metadataQuery = useProjectExtensionMetadata(projectId);
   const agentsQuery = useAgents(projectId);
   const agents = projectId && agentsQuery.isSuccess ? agentsQuery.data : undefined;
-  const setAutomationEnabled = useSetExtensionAutomationEnabled(projectId);
-  const automationPreferences = useProjectedAutomationPreferences(projectId, metadataQuery.data?.automations);
   const actions = useExtensionPanelActions(projectId, extensionsQuery.data?.upgradeConcurrency);
   const { filters, setFilters } = actions;
   const installer = useInstaller(projectId, settingsInput.visible, actions);
@@ -277,7 +273,6 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
     <>
       {replacementDialog}
       <ExtensionsPanelView
-        projectId={projectId}
         header={null}
         filters={filters}
         onFiltersChange={setFilters}
@@ -289,7 +284,6 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
         marketplaceError={extensionsQuery.marketplaceError}
         onRetryMarketplace={extensionsQuery.retryMarketplace}
         diagnostics={metadataQuery.data?.diagnostics ?? []}
-        automations={automationPreferences.rows}
         harnesses={metadataQuery.isSuccess ? metadataQuery.data?.harnesses : undefined}
         agents={agents}
         actionStates={actions.actions}
@@ -298,11 +292,7 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
         onDismissBatch={actions.dismissBatch}
         onRetryAction={(id) => retryOrReview(id)}
         batch={actions.batch}
-        togglingAutomation={automationPreferences.instances}
         onToggle={(extension, enabled) => void actions.handleToggle(extension, enabled)}
-        onToggleAutomation={(extension, automation, enabled) =>
-          setAutomationEnabled.mutateAsync({ instanceId: extension.id, automationId: automation.id, enabled })
-        }
         onUpgrade={(extension) => retryOrReview(extension.id, true)}
         onOpen={(extension) => openDetail(`installed:${extension.id}`, extension.displayName)}
         onInstallMarketplace={(extension) => void actions.handleInstall(extension)}

@@ -14,7 +14,7 @@ const formatPrimitive = (value: string | number | boolean | null) => {
   return String(value);
 };
 
-const ReadOnlyContent = (props: Pick<ParamEditorReadOnlyFieldProps["param"], "value">) => {
+export const ReadOnlyContent = (props: Pick<ParamEditorReadOnlyFieldProps["param"], "value">) => {
   const { value } = props;
 
   if (Array.isArray(value)) {

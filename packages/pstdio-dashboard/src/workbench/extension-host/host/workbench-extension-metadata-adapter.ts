@@ -273,6 +273,7 @@ export const toInternalWorkbenchExtensionMetadata = (
           viewId: view.id,
           extensionId: panel.extensionId,
           slotId: panel.slot.id,
+          settingKeys: panel.settingKeys,
           scope: ["global.settings", "global.settingsPanels", "developer.settings"].includes(panel.slot.id)
             ? ("global" as const)
             : ("project" as const),

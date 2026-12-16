@@ -65,35 +65,38 @@ export async function verifyPackagedNativeSettings(page: Page, input: NativeSett
   await page.reload();
   const entry = page.getByTestId("extension-entry").filter({ has: page.getByText("Native settings", { exact: true }) });
   await entry.click();
-  const detail = page.getByRole("textbox", { name: "Detail 0", exact: true });
+  const configure = page.getByRole("button", { name: "Configure", exact: true });
+  await configure.click();
+  const dialog = page.getByRole("dialog");
+  const immediate = dialog.getByRole("option", { name: "Immediate choices", exact: true });
+  const detail = dialog.getByRole("textbox", { name: "Detail 0", exact: true });
   await detail.fill("invalid");
-  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Choose valid details" })).toBeVisible();
   await expect(detail).toHaveValue("invalid");
   await page.getByRole("button", { name: "Reset", exact: true }).click();
   await expect(detail).toHaveValue("");
   await detail.fill("Native controls persist their values");
-  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(detail).toHaveValue("Native controls persist their values");
-  await expect(page.getByRole("button", { name: "Todo", exact: true })).toBeVisible();
-  const scrolls = await page
-    .getByRole("main")
-    .evaluate(
-      (page) =>
-        Array.from(page.querySelectorAll("*")).filter(
-          (element) =>
-            element.clientHeight > 0 &&
-            element.scrollHeight > element.clientHeight + 2 &&
-            /auto|scroll/.test(getComputedStyle(element).overflowY),
-        ).length,
-    );
+  await expect(page.getByRole("button", { name: "Status Todo", exact: true })).toBeVisible();
+  const scrolls = await detail.evaluate((field) => {
+    let count = 0;
+    for (
+      let parent = field.parentElement;
+      parent && parent.getAttribute("role") !== "dialog";
+      parent = parent.parentElement
+    ) {
+      if (parent.scrollHeight > parent.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(parent).overflowY))
+        count++;
+    }
+    return count;
+  });
   expect(scrolls).toBe(1);
-  await page
-    .getByRole("navigation", { name: "breadcrumb" })
-    .getByRole("button", { name: "Extensions", exact: true })
-    .click();
-  await entry.click();
+  await dialog.getByRole("button", { name: /^Close / }).click();
+  await configure.click();
   await expect(detail).toHaveValue("Native controls persist their values");
+  await immediate.click();
   const first = page.getByRole("textbox", { name: "First choice", exact: true });
   const second = page.getByRole("textbox", { name: "Second choice", exact: true });
   const execute = async (command: string) => {
@@ -116,11 +119,10 @@ export async function verifyPackagedNativeSettings(page: Page, input: NativeSett
   await expect
     .poll(async () => (await execute("read-instant-values")).values)
     .toEqual({ first: "First saved choice", second: "Second saved choice" });
-  await page
-    .getByRole("navigation", { name: "breadcrumb" })
-    .getByRole("button", { name: "Extensions", exact: true })
-    .click();
-  await entry.click();
+  await dialog.getByRole("button", { name: /^Close / }).click();
+  await configure.click();
+  await immediate.click();
   await expect(first).toHaveValue("First saved choice");
   await expect(second).toHaveValue("Second saved choice");
+  await dialog.getByRole("button", { name: /^Close / }).click();
 }

@@ -257,6 +257,7 @@ const workbenchExtensionSettingsPanelRecordSchema = z.object({
   view: viewRefSchema,
   slot: z.object({ id: z.string() }),
   section: settingsSectionRefSchema.optional(),
+  settingKeys: z.array(z.string()).optional(),
 });
 
 const workbenchExtensionStatusBarItemRecordSchema = z.object({
