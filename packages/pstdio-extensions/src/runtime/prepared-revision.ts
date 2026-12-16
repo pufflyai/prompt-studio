@@ -106,18 +106,23 @@ export const canRebuildAdoptedSource = (revision: PreparedExtensionRevision | nu
     revision.host === preparationHostIdentity()
   )
     return false;
-  const [format, layout, api, executable, platform, arch, extra] = revision.host.split(":");
+  // Through 0.50 the snapshot layout was implicit. Both layouts store the
+  // absolute package path, so the new worker can read either as source.
+  const fields = revision.host.split(":");
+  const legacy = fields.length === 5;
+  if (legacy) fields.splice(1, 0, "");
+  const [format, layout, api, executable, platform, arch, extra] = fields;
   const declared = revision.manifest?.enginesPstdio;
   return (
     format === String(PREPARATION_FORMAT) &&
-    layout === String(SNAPSHOT_FORMAT) &&
+    (legacy || layout === String(SNAPSHOT_FORMAT)) &&
     !!api &&
+    /^0\.6\.\d+$/.test(api) &&
     !!executable &&
     platform === process.platform &&
     arch === process.arch &&
     extra === undefined &&
     typeof declared === "string" &&
-    Bun.semver.satisfies(api, "^0.6.0") &&
     Bun.semver.satisfies(EXTENSION_API_VERSION, "^0.7.0") &&
     supportsExtensionApiVersion(declared, api) &&
     canLoadExtensionOnHost(declared, EXTENSION_API_VERSION)
@@ -134,7 +139,13 @@ export const rebuildAdoptedSource = async (sourcePath: string, previous: Prepare
   });
   if (unchanged && prepared.contentKey !== previous.contentKey)
     throw new Error("Extension changed while rebuilding its adopted revision.");
-  const revision = { ...prepared, sourceHash: previous.sourceHash, webviews: previous.webviews };
+  // Never publish a partial set. Missing outputs go through initial webview completion.
+  const files = Object.values(previous.webviews ?? {}).map((view) => access(join(view.distDir, "module.js")));
+  const webviews = await Promise.all(files).then(
+    () => previous.webviews,
+    () => undefined,
+  );
+  const revision = { ...prepared, sourceHash: previous.sourceHash, webviews };
   await acceptPreparedRevision(sourcePath, revision, { expectedState: preparedRevisionState(previous) });
   return revision;
 };

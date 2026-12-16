@@ -25,6 +25,7 @@ import {
   acceptPreparedRevision,
   inspectExtensionLoadKey,
   preparedCacheRoot,
+  preparedRevisionState,
   prepareExtensionRevision,
   readAcceptedRevision,
 } from "./prepared-revision";
@@ -93,21 +94,33 @@ test("a host rebuild preserves install provenance of the same preparation inputs
   expect((await readAcceptedRevision(source))?.verifiedInstall).toEqual(verifiedInstall);
 });
 
-const adoptOnPreviousHost = async () => {
-  const source = fixture("^0.6.6");
+const adoptOnPreviousHost = async (version = "0.6.6") => {
+  const source = fixture(`^${version}`);
   const previous = await prepareExtensionRevision(source);
   const host = previous.host.split(":");
-  host[2] = "0.6.6";
+  host[2] = version;
   host[3] = "previous-executable";
+  if (version === "0.6.3") host.splice(1, 1);
+  // There is no reusable current-host descriptor on the upgrading machine.
+  rmSync(join(preparedCacheRoot(), "revisions", previous.id, "revision.json"));
   const verifiedInstall = { sourcePath: source, ref: "catalog-release" };
   await acceptPreparedRevision(source, previous);
-  const inherited = { ...previous, id: "inherited", host: host.join(":"), verifiedInstall };
+  const inherited = {
+    ...previous,
+    id: "inherited",
+    host: host.join(":"),
+    verifiedInstall,
+    webviews: { missing: { id: "missing", distDir: join(source, "evicted") } },
+  };
   writeFileSync(acceptedRevisionPath(source), JSON.stringify(inherited));
   return { source, previous, inherited };
 };
 
-test("0.7 rebuilds the adopted 0.6 snapshot without activating an offline draft", async () => {
-  const { source, previous, inherited } = await adoptOnPreviousHost();
+test.each([
+  "0.6.6",
+  "0.6.3",
+])("0.7 rebuilds an adopted %s snapshot without activating an offline draft", async (version) => {
+  const { source, previous, inherited } = await adoptOnPreviousHost(version);
   writeFileSync(join(source, "value.txt"), "draft");
   writeFileSync(join(source, "extension.ts"), "throw new Error('unadopted');");
   const accepted = await readAcceptedRevision(source);
@@ -115,9 +128,11 @@ test("0.7 rebuilds the adopted 0.6 snapshot without activating an offline draft"
   const diagnostics: never[] = [];
   const loaded = await loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: accepted! });
   expect(diagnostics).toEqual([]);
+  rmSync(previous.packagePath, { recursive: true, force: true });
   expect(await loaded!.definition.commands![0].run({} as never, {})).toBe("first");
   const active = await readAcceptedRevision(source);
   expect(active?.host).toBe(previous.host);
+  expect(active?.webviews).toBeUndefined();
   expect(active?.sourceHash).toBe(previous.sourceHash);
   expect(readFileSync(join(source, "value.txt"), "utf8")).toBe("draft");
   writeFileSync(join(source, "extension.ts"), "export default {};");
@@ -132,6 +147,15 @@ test("rebundling unchanged 0.6 inputs keeps their verified install origin", asyn
   await loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: inherited });
   expect(diagnostics).toEqual([]);
   expect((await readAcceptedRevision(source))?.verifiedInstall).toEqual(inherited.verifiedInstall);
+});
+
+test("a failed reload can restore the adopted snapshot before its first rebuild", async () => {
+  const { source, inherited } = await adoptOnPreviousHost();
+  writeFileSync(join(source, "extension.ts"), "export default {};");
+  const updated = await prepareExtensionRevision(source);
+  await acceptPreparedRevision(source, updated, { expectedState: preparedRevisionState(inherited) });
+  await acceptPreparedRevision(source, inherited, { expectedState: preparedRevisionState(updated) });
+  expect((await readAcceptedRevision(source))?.id).toBe(inherited.id);
 });
 
 test("accepted artifacts survive worker restart and offline source edits", async () => {

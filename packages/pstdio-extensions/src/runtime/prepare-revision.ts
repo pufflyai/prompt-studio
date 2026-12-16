@@ -168,7 +168,9 @@ export const acceptRevision = (
   expectedId?: string | null,
   expectedState?: string | null,
 ) => {
-  if (!runsOnThisHost(revision) || !existsSync(revision.entryPath))
+  // A failed reload may need to restore a still-unbuilt inherited pointer.
+  const restoring = typeof expectedState === "string" && canRebuildAdoptedSource(revision);
+  if ((!runsOnThisHost(revision) && !restoring) || !existsSync(revision.entryPath))
     throw new Error("Prepared extension revision is unavailable or incompatible.");
   const path = acceptedRevisionPath(sourcePath);
   mkdirSync(dirname(path), { recursive: true });
