@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { extname } from "node:path";
-import { withFileMutationLockAsync } from "pstdio-paths";
+import { withFileMutationLock, withFileMutationLockAsync } from "pstdio-paths";
 
 const limit = 10_000_000;
 export const logFiles = (path: string) => {
@@ -93,21 +93,28 @@ const append = (path: string, line: string) => {
   if (size + Buffer.byteLength(line) > limit) rotate(path, size, Buffer.byteLength(line));
   appendFileSync(path, line, { mode: 0o600 });
 };
+const reportWriteFailure = () => {
+  // Disk-full or permission errors must not turn a recoverable failure into a crash.
+  process.stderr.write("Unable to append to the runtime log.\n");
+};
+
 export const rotatingDestination = (path: string, sync: boolean) => ({
   write(line: string) {
-    // An uncontended append still completes inline. On contention the host must
-    // process worker exits before it can reclaim a terminated writer's lock.
-    const emit = async () => {
-      try {
-        await withFileMutationLockAsync(path, () => {
-          append(path, line);
-        });
-      } catch {
-        // Disk-full or permission errors must not turn a recoverable failure into a crash.
-        process.stderr.write("Unable to append to the runtime log.\n");
-      }
+    const write = () => {
+      append(path, line);
+      return undefined;
     };
-    if (sync) void emit();
-    else queueMicrotask(emit);
+    // Hosts must process worker exits to reclaim a terminated writer's lock.
+    // The async lock still appends inline when uncontended.
+    if (!sync) {
+      void withFileMutationLockAsync(path, write).catch(reportWriteFailure);
+      return;
+    }
+    // A CLI command may exit immediately after its final diagnostic.
+    try {
+      withFileMutationLock(path, write);
+    } catch {
+      reportWriteFailure();
+    }
   },
 });

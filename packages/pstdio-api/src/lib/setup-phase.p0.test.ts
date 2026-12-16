@@ -1,7 +1,11 @@
 import { afterAll, afterEach, expect, test } from "bun:test";
+import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Worker } from "node:worker_threads";
+import { registerFileMutationWorker } from "pstdio-paths";
+import { apiLogger } from "./logger";
 import { traceSetupPhase } from "./setup-phase";
 
 const previous = { path: process.env.PSTDIO_LOG_PATH, level: process.env.PSTDIO_LOG_LEVEL };
@@ -52,6 +56,24 @@ test("a failed setup operation records failure and preserves the original error"
   expect(caught).toBe(failure);
   const [start, finish] = entries();
   expect(finish).toMatchObject({ span_id: start!.span_id, state: "failed", duration_ms: expect.any(Number) });
+});
+
+test("host logs survive a worker being terminated during an append", async () => {
+  const worker = new Worker(new URL("./log-writer.fixture.ts", import.meta.url));
+  const release = registerFileMutationWorker(worker);
+  try {
+    const locked = once(worker, "message");
+    worker.postMessage(logPath);
+    await locked;
+    const exiting = worker.terminate();
+    apiLogger.error({ event: "relay.live.disconnected" }, "disconnected");
+    await exiting;
+    for (let i = 0; i < 100 && !readFileSync(logPath, "utf8"); i++) await Bun.sleep(5);
+    expect(readFileSync(logPath, "utf8")).toContain("disconnected");
+  } finally {
+    await worker.terminate();
+    release();
+  }
 });
 
 afterAll(() => {
