@@ -131,21 +131,26 @@ describe("session attachment uploads", () => {
     }
   });
 
-  test("preserves UTF-16 patch bytes in either byte order", async () => {
+  test("preserves patch bytes for byte order marks and declared text encodings", async () => {
     const isolated = await createIsolatedApp();
     try {
       const project = await createProject(isolated.app, "Unicode attachments");
       const path = `/v1/projects/${project.id}/session-attachments`;
       const patch = Buffer.from("\uFEFF+Résumé\n", "utf16le");
-      for (const body of [patch, Buffer.from(patch).swap16()]) {
+      for (const [body, type] of [
+        [patch, "application/octet-stream"],
+        [Buffer.from(patch).swap16(), "application/octet-stream"],
+        [patch.subarray(2), "text/plain; charset=utf-16le"],
+        [Buffer.from("+Café\n", "latin1"), "text/plain; charset=windows-1252"],
+      ] as const) {
         const uploaded = await isolated.app.request(path, {
           method: "POST",
-          headers: { "x-file-name": "unicode.patch", "content-type": "application/octet-stream" },
+          headers: { "x-file-name": "unicode.patch", "content-type": type },
           body,
         });
         expect(uploaded.status).toBe(201);
         const attachment = (await uploaded.json()) as { file_id: string; mime_type: string };
-        expect(attachment.mime_type).toBe("text/plain");
+        expect(attachment.mime_type).toBe(type === "application/octet-stream" ? "text/plain" : type);
         const response = await isolated.app.request(`${path}/${attachment.file_id}/content`);
         expect(Buffer.from(await response.arrayBuffer())).toEqual(body);
       }
