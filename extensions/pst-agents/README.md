@@ -139,7 +139,7 @@ If scheduling or dispatch is interrupted, look up the wake by its key in `wakes 
 
 ## Routine sessions and schedules
 
-Each routine uses one session for up to eight runs, including the first. The ninth starts a new session. Changes to the routine, instructions, memory or agent configuration start a fresh session. Supervisor also starts fresh after a failed or cancelled run or if the previous session is unavailable. Skipped checks do not count.
+Each routine uses one session for up to eight runs, including the first. The ninth starts a new session. Replies to new Slack alerts on a matching Supervisor source continue that session, even after later runs start a new one. Several alert threads can share the same session. Changes to the routine, instructions, memory or agent configuration start a fresh session. Supervisor also starts fresh after a failed or cancelled run or if the previous session is unavailable. Skipped checks do not count.
 
 Use `--cadence every-four-hours` with `routines create` or `routines configure` for checks at 00:00, 04:00, 08:00, 12:00, 16:00 and 20:00 UTC. Keep the saved time and time zone when editing an interval routine.
 
@@ -156,6 +156,17 @@ pst pstdio.agents routines history --routine-id <routine>
 
 Earlier saved prompts, configuration revisions and occurrence payloads remain readable. Legacy executable checks are no longer invoked. Already accepted work still recovers from its original receipt and frozen prompt.
 An earlier unaccepted routine intent without a verifiable frozen routine revision is refused; the next eligible occurrence can run. Pausing or changing a routine before admission also refuses its pending intent.
+
+## Browse previous Supervisor sessions
+
+Ask Supervisor to find an earlier decision or pick up unfinished work. New sessions include instructions for looking up previous conversations, including Slack threads and archived sessions. Existing profiles keep their saved instructions.
+
+```sh
+pst sessions list --anchor-type persistent-agent --anchor-id project-agent --archived --json
+pst pstdio.agents recall --agent-id project-agent --query "release decision"
+```
+
+For an older profile, use its ID from `pst pstdio.agents list`.
 
 ## Recall and release qualification
 

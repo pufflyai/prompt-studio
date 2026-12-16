@@ -77,7 +77,7 @@ export const channelIndexes: StorageRecordIndex[] = [
     name: "deliveries",
     keyPrefix: "delivery/",
     orderBy: [{ field: "createdAt", direction: "desc" }],
-    equality: ["status", "id"],
+    equality: ["status", "id", "receipt", "alertSource"],
     alternateOrders: [[{ field: "createdAt", direction: "asc" }]],
     fields: {
       id: { path: ["id"], type: "string" },
@@ -85,6 +85,7 @@ export const channelIndexes: StorageRecordIndex[] = [
       revision: { path: ["revision"], type: "number" },
       status: { path: ["status"], type: "string" },
       grantRevision: { path: ["grantRevision"], type: "string" },
+      alertSource: { path: ["alertSource"], type: "string" },
       receipt: { path: ["receipt"], type: "string" },
       streamAction: { path: ["streamAction"], type: "string" },
       error: { path: ["error"], type: "string" },
@@ -243,7 +244,7 @@ export const stageDeliveryPayload = async (storage: ExtensionStorageApi, text: s
   return payload;
 };
 
-export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: Delivery) => {
+export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) => {
   const { record, value } = await readDelivery(storage, delivery.id);
   if (!value || !record.asset) throw new Error("The delivery payload is unavailable.");
   const source = await storage.assets.read(record.asset);

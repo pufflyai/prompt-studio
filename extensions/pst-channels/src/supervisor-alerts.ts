@@ -7,8 +7,10 @@ import {
   l10n,
   params,
 } from "@pstdio/sdk/extensions";
+import { alertSource } from "./alert-thread";
 import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
+import { readBinding } from "./inbound-store";
 import {
   type Connection,
   channelsChanged,
@@ -25,6 +27,7 @@ type Route = {
   projectId: string;
   deviceId: string;
   routineId: string;
+  agentId?: string;
   routineRevision: string;
   destination: string;
   teamId: string;
@@ -34,7 +37,7 @@ type Route = {
 
 const showRoutine = commandRef<
   { routineId: string },
-  { id: string; revision: string; deviceId: string; enabled: boolean; agentEnabled: boolean }
+  { id: string; agentId: string; revision: string; deviceId: string; enabled: boolean; agentEnabled: boolean }
 >({ extensionId: "pstdio.agents", id: "routines.show" });
 
 const routeRecord = (storage: ExtensionStorageApi) => storage.records.read(storage.records.id("supervisor-alerts"));
@@ -115,6 +118,7 @@ export const configureAlerts = defineCommand({
         projectId: ctx.projectId,
         deviceId: authority.deviceId,
         routineId,
+        ...(current.value.agentId ? { agentId: current.value.agentId } : {}),
         routineRevision,
         destination: alias,
         teamId: target.teamId,
@@ -151,7 +155,7 @@ async function currentRoute(storage: ExtensionStorageApi, projectId: string) {
   if (!saved) return;
   const { value: connection } = await readConnection(storage);
   if (!connection?.desired || !connection.runId || !(await matchesAudience(storage, saved.route, connection))) return;
-  return { ...saved, generation: connectionDeliveryGeneration(connection) };
+  return { ...saved, appId: connection.inboundAppId, generation: connectionDeliveryGeneration(connection) };
 }
 
 export async function supervisorAlertStatus(ctx: ExtensionContextBase, connection: Connection) {
@@ -194,6 +198,23 @@ export async function alertAllowed(ctx: CommandContext, delivery: Delivery) {
   );
 }
 
+async function matchingSource(ctx: CommandContext, route: Route, appId?: string) {
+  if (!appId) return;
+  const { value: source } = await readBinding(ctx.storage, route.channelId);
+  if (!source?.agentTarget || source.teamId !== route.teamId || source.appId !== appId) return;
+  let agentId = route.agentId;
+  // Earlier approvals pin the routine and its revision but omit the profile.
+  if (!agentId) {
+    const result = await ctx.commands
+      .execute(showRoutine, { params: { routineId: route.routineId } })
+      .catch(() => null);
+    if (!result?.ok || !result.value?.agentId) return "pending";
+    if (result.value.id !== route.routineId || result.value.revision !== route.routineRevision) return;
+    agentId = result.value.agentId;
+  }
+  if (source.agentTarget.agentId === agentId) return alertSource(source);
+}
+
 const workers = new Set(["pstdio.agents.command.routines.dispatch", "pstdio.agents.command.routines.dispatch-batch"]);
 
 export const queueAlert = defineCommand({
@@ -225,6 +246,8 @@ export const queueAlert = defineCommand({
     )
       return { queued: false };
     const { route, revision, generation } = current;
+    const origin = await matchingSource(ctx, route, current.appId);
+    if (origin === "pending") return { queued: false, retry: true };
     await stageDelivery(
       ctx.storage,
       {
@@ -232,6 +255,7 @@ export const queueAlert = defineCommand({
         destination: route.destination,
         revision: 1,
         grantId: routineId,
+        ...(origin ? { alertSource: origin } : {}),
         grantRevision: revision,
         grantSubject: subject,
         target: { teamId: route.teamId, channelId: route.channelId, generation },
