@@ -96,7 +96,10 @@ test("stream updates leave completed message content mounted without rendering i
   const reply = (id: string, message: string): SessionMessage => ({
     id,
     role: "assistant",
-    parts: [{ type: "text", text: message }],
+    parts: [
+      { type: "text", text: message },
+      { type: "reasoning", text: "Thinking" },
+    ],
   });
   const earlier = reply("earlier", "Previous");
   const measureElement = () => {};
