@@ -18,20 +18,31 @@ const utf16ByteOrder = (data: Buffer) => {
   if (data[0] === 0xfe && data[1] === 0xff) return "utf-16be";
 };
 
-const textAttachmentType = (data: Buffer, mimeType?: string | null) => {
-  const declaredText = mimeType?.trim().toLowerCase().startsWith("text/");
-  if (!data.length && !declaredText) return;
-  if (!data.includes(0) && isUtf8(data)) return "text/plain";
-  const bom = utf16ByteOrder(data);
+const isTextType = (type: string) =>
+  type.startsWith("text/") || type === "application/json" || type === "application/javascript";
+
+const attachmentType = (name: string, data: Buffer, mimeType?: string | null) => {
+  const known = sessionAttachmentMimeType(name, mimeType);
+  if (known && (!isTextType(known) || !mimeType?.includes(";"))) return known;
+  const hint = mimeType?.split(";")[0]?.trim().toLowerCase();
+  const declaredText = hint && isTextType(hint);
+  if (!data.length && !declaredText) return known;
+
+  // Preserve a validated charset even when the file is ASCII or has a known suffix.
   try {
-    const encoding = bom ?? (declaredText && mimeType ? new MIMEType(mimeType).params.get("charset") : null);
-    if (!encoding) return;
-    const decoder = new TextDecoder(encoding, { fatal: true });
-    if (decoder.decode(data).includes("\0")) return;
-    return bom ? "text/plain" : `text/plain; charset=${decoder.encoding}`;
+    const charset = declaredText && mimeType ? new MIMEType(mimeType).params.get("charset") : null;
+    const encoding = utf16ByteOrder(data) ?? charset;
+    if (encoding) {
+      const decoder = new TextDecoder(encoding, { fatal: true });
+      if (decoder.decode(data).includes("\0")) return known;
+      const type = known ?? "text/plain";
+      return charset ? `${type}; charset=${decoder.encoding}` : type;
+    }
   } catch {
-    return;
+    // Unknown or invalid encoding hints do not override the filename or valid UTF-8 bytes.
   }
+  if (known) return known;
+  if (!data.includes(0) && isUtf8(data)) return "text/plain";
 };
 
 export const uploadSessionAttachment = async (
@@ -42,7 +53,7 @@ export const uploadSessionAttachment = async (
   if (input.data.byteLength > maxSessionAttachmentBytes)
     throw new SessionAttachmentUploadError("Session attachments must be 25 MiB or smaller.", 413);
   const data = Buffer.from(input.data instanceof ArrayBuffer ? new Uint8Array(input.data) : input.data);
-  const mimeType = sessionAttachmentMimeType(input.name, input.mimeType) ?? textAttachmentType(data, input.mimeType);
+  const mimeType = attachmentType(input.name, data, input.mimeType);
   if (!mimeType)
     throw new SessionAttachmentUploadError(
       "Unsupported attachment. Choose a text file, image, PDF, or XLSX workbook.",

@@ -131,27 +131,33 @@ describe("session attachment uploads", () => {
     }
   });
 
-  test("preserves patch bytes for byte order marks and declared text encodings", async () => {
+  test("preserves original bytes and declared encodings for recognized and custom text formats", async () => {
     const isolated = await createIsolatedApp();
     try {
       const project = await createProject(isolated.app, "Unicode attachments");
       const path = `/v1/projects/${project.id}/session-attachments`;
       const patch = Buffer.from("\uFEFF+Résumé\n", "utf16le");
-      for (const [body, type] of [
-        [patch, "application/octet-stream"],
-        [Buffer.from(patch).swap16(), "application/octet-stream"],
-        [patch.subarray(2), "text/plain; charset=utf-16le"],
-        [Buffer.from("+Café\n", "latin1"), "text/plain; charset=windows-1252"],
+      const latin = Buffer.from("+Café\n", "latin1");
+      for (const [name, body, type, expected] of [
+        ["unicode.patch", patch, "application/octet-stream", "text/plain"],
+        ["unicode.patch", Buffer.from(patch).swap16(), "application/octet-stream", "text/plain"],
+        ["unicode.patch", patch.subarray(2), "text/plain; charset=utf-16le", "text/plain; charset=utf-16le"],
+        ["title.patch", latin, "text/plain; charset=windows-1252", "text/plain; charset=windows-1252"],
+        ["notes.txt", latin, "text/plain; charset=windows-1252", "text/plain; charset=windows-1252"],
+        ["notes.md", patch.subarray(2), "text/plain; charset=UTF-16LE", "text/markdown; charset=utf-16le"],
+        ["table.csv", Buffer.from("item"), "text/csv; charset=windows-1252", "text/csv; charset=windows-1252"],
+        ["code.ts", Buffer.from("hello"), "text/plain; charset=bogus", "text/plain"],
       ] as const) {
         const uploaded = await isolated.app.request(path, {
           method: "POST",
-          headers: { "x-file-name": "unicode.patch", "content-type": type },
+          headers: { "x-file-name": name, "content-type": type },
           body,
         });
         expect(uploaded.status).toBe(201);
         const attachment = (await uploaded.json()) as { file_id: string; mime_type: string };
-        expect(attachment.mime_type).toBe(type === "application/octet-stream" ? "text/plain" : type);
+        expect(attachment.mime_type).toBe(expected);
         const response = await isolated.app.request(`${path}/${attachment.file_id}/content`);
+        expect(response.headers.get("content-type")).toBe(expected);
         expect(Buffer.from(await response.arrayBuffer())).toEqual(body);
       }
     } finally {
