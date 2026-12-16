@@ -44,7 +44,11 @@ export const withDmgDeviceCleanup = async <T>(hdiutil: DmgAttachmentCallbacks, m
       callback(new Error(`The DMG builder does not own an attachment at ${mountPath}`));
       return;
     }
+    const started = performance.now();
     originalDetach(device, (error) => {
+      // appdmg retries a busy device after 1, 2, 4... seconds; the duration shows how many retries cleanup needed.
+      const exitCode = (error as { exitCode?: number } | null)?.exitCode;
+      console.info("DMG detach", JSON.stringify({ device, ms: Math.round(performance.now() - started), exitCode }));
       if (!error) devices.delete(mountPath);
       callback(error);
     });
