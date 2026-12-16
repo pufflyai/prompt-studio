@@ -92,7 +92,7 @@ test("saved ticket document links survive copy, reload, history and rename", asy
       "Exact unsaved draft bytes",
     );
     const [workspace] = await (await request.get(`${apiBase}/v1/workspaces?project_id=${project.id}`)).json();
-    const ticketUri = `pstdio://extension-resource/ticket/${ticket.id}?extensionId=pstdio.planner&projectId=${project.id}`;
+    const ticketUri = `pst://extension-resource/ticket/${ticket.id}?extensionId=pstdio.planner&projectId=${project.id}`;
     const session = await (
       await request.post(`${apiBase}/v1/sessions`, {
         data: {
@@ -105,7 +105,7 @@ test("saved ticket document links survive copy, reload, history and rename", asy
       })
     ).json();
     await page.goto(
-      `/projects/${project.id}/session?resource=${encodeURIComponent(`pstdio://extension-resource/session/${session.id}`)}`,
+      `/projects/${project.id}/session?resource=${encodeURIComponent(`pst://extension-resource/session/${session.id}`)}`,
     );
     const ticketLink = page.getByRole("button", { name: "Ticket", exact: true }).last();
     await ticketLink.press("Enter");

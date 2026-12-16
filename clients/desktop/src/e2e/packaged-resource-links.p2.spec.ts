@@ -54,7 +54,7 @@ const createSessionLink = async (app: PackagedApp, projectId: string) => {
   }, projectId);
   expect(id).toBeTruthy();
   return {
-    uri: `pstdio://extension-resource/session/${id}?extensionId=pstdio&projectId=${projectId}`,
+    uri: `pst://extension-resource/session/${id}?extensionId=pstdio&projectId=${projectId}`,
     matches: (url: URL) =>
       url.pathname.startsWith(`/projects/${projectId}/`) &&
       defaultPageResourceCodec.fromUri(url.searchParams.get("resource") ?? "")?.id === id,

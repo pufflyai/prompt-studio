@@ -31,9 +31,9 @@ test("recognizes inline file intent without linking code lookalikes", () => {
 });
 
 test("reads Prompt Studio resource links without treating them as external URLs", () => {
-  const source = "pstdio://extension-resource/ticket/a%2Fb?extensionId=pstdio.planner&projectId=p";
+  const source = "pst://extension-resource/ticket/a%2Fb?extensionId=pstdio.planner&projectId=p";
   expect(parseChatLink({ source, origin: "markdown" })).toEqual({ kind: "resource", uri: source });
-  const uri = "pstdio://extension-resource/session/s";
+  const uri = "pst://extension-resource/session/s";
   expect(parseChatLink({ source: uri, origin: "inline-code" })).toEqual({ kind: "resource", uri });
 });
 
@@ -44,7 +44,8 @@ test("keeps canonical and external links distinct and blocks unsafe schemes", ()
     "javascript:alert(1)",
     "vscode://file/a",
     "pstdio://lifecycle/index.html",
-    "pstdio://user@extension-resource/ticket/a",
+    "pst://lifecycle/index.html",
+    "pst://user@extension-resource/ticket/a",
     "file://server/share/a.ts",
     "\\\\server\\a.ts",
     "~/a.ts",

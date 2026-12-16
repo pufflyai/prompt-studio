@@ -39,10 +39,10 @@ test("recognizes ordinary file paths in prose without agent link formatting", ()
 });
 
 test.each([
-  "pstdio://extension-resource/ticket/t1?extensionId=pstdio.planner&projectId=p",
-  "pstdio://extension-resource/note/O'Reilly?extensionId=example.notes&projectId=other",
-  "pstdio://extension-resource/note/a(b?extensionId=example.notes&projectId=p",
-  "pstdio://extension-resource/note/a)b?extensionId=example.notes&projectId=p",
+  "pst://extension-resource/ticket/t1?extensionId=pstdio.planner&projectId=p",
+  "pst://extension-resource/note/O'Reilly?extensionId=example.notes&projectId=other",
+  "pst://extension-resource/note/a(b?extensionId=example.notes&projectId=p",
+  "pst://extension-resource/note/a)b?extensionId=example.notes&projectId=p",
 ])("keeps a bare resource link and its owner and project together in prose: %s", (source) => {
   const { editor, links } = pathEditor();
   editor.update(() => importMarkdownToLexical(`Review ${source}.`), { discrete: true });
@@ -51,14 +51,14 @@ test.each([
 
 test("preserves punctuation in a resource ID inside prose delimiters", () => {
   const { editor, links } = pathEditor();
-  const source = "pstdio://extension-resource/note/a(b.";
+  const source = "pst://extension-resource/note/a(b.";
   editor.update(() => importMarkdownToLexical(`Review (${source}).`), { discrete: true });
   expect(links().map((node) => node.__candidate)).toEqual([{ source, origin: "text" }]);
 });
 
 test("separates prose punctuation that the codec encodes inside resource IDs", () => {
   const { editor, links } = pathEditor();
-  const source = "pstdio://extension-resource/session/s";
+  const source = "pst://extension-resource/session/s";
   editor.update(() => importMarkdownToLexical(`See ${source}, then ${source}; finally ${source}:`), { discrete: true });
   expect(links().map((node) => node.__candidate.source)).toEqual([source, source, source]);
 });

@@ -4,7 +4,7 @@ import type { App } from "electron";
 import { connectResourceLinks } from "./resource-links";
 import type { DesktopWindowController } from "./window-controller";
 
-const link = "pstdio://extension-resource/ticket/one%2Ftwo?extensionId=pstdio.planner&projectId=project";
+const link = "pst://extension-resource/ticket/one%2Ftwo?extensionId=pstdio.planner&projectId=project";
 const resource = { type: "ticket", id: "one/two", extensionId: "pstdio.planner", projectId: "project" };
 const controller = () => {
   const events: string[] = [];
@@ -70,6 +70,8 @@ test("external inputs cannot supply lifecycle pages, unscoped resources or extra
   const primary = controller();
   for (const uri of [
     "pstdio://lifecycle/index.html",
+    "pst://lifecycle/index.html",
+    link.replace("pst:", "pstdio:"),
     "https://example.com",
     link.split("?")[0]!,
     link.replace("one", "%00"),

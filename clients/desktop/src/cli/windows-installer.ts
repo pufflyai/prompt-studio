@@ -30,9 +30,9 @@ export const runWindowsInstallerEvent = async (
 ) => {
   if (event === "obsolete") return;
   if (event === "uninstall") {
-    if (app.isDefaultProtocolClient("pstdio")) app.removeAsDefaultProtocolClient("pstdio");
+    if (app.isDefaultProtocolClient("pst")) app.removeAsDefaultProtocolClient("pst");
   } else {
-    app.setAsDefaultProtocolClient("pstdio");
+    app.setAsDefaultProtocolClient("pst");
   }
   const installRoot = dirname(dirname(executable));
   const installation = new WindowsCliInstallation({

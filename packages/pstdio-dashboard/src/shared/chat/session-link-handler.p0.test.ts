@@ -75,7 +75,7 @@ test("Prompt Studio links preview the configured resource without a workspace an
     origin: "http://local",
     onError: (message) => errors.push(message),
   });
-  const source = "pstdio://extension-resource/workspace/linked?extensionId=pstdio&projectId=";
+  const source = "pst://extension-resource/workspace/linked?extensionId=pstdio&projectId=";
   const candidate = { source: source + projectId, origin: "markdown" as const };
   const resource = { type: "workspace", id: "linked", extensionId: "pstdio", projectId };
   try {
@@ -91,9 +91,9 @@ test("Prompt Studio links preview the configured resource without a workspace an
     for (const uri of [
       `${source}other`,
       `${candidate.source}&projectId=other`,
-      "pstdio://extension-resource/ticket",
-      "pstdio://extension-resource/ticket/%ZZ",
-      `pstdio://extension-resource/extra/../workspace/linked?projectId=${projectId}`,
+      "pst://extension-resource/ticket",
+      "pst://extension-resource/ticket/%ZZ",
+      `pst://extension-resource/extra/../workspace/linked?projectId=${projectId}`,
     ]) {
       const invalid = { ...candidate, source: uri };
       expect(await handler.resolveResource!(invalid)).toBeNull();
