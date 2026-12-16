@@ -10,6 +10,7 @@ const resourceToken = (value: string) => {
   if (prefix === undefined) return;
   let source = value.slice(prefix.length);
   if (prefix || source.includes("?")) source = source.replace(/[.,;:!?]+$/, "");
+  else source = source.replace(/[,;:]+$/, "");
   for (const wrapper of [...prefix].reverse()) {
     if (!source.endsWith(delimiters[wrapper]!)) return;
     source = source.slice(0, -1);

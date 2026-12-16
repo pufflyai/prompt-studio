@@ -56,6 +56,13 @@ test("preserves punctuation in a resource ID inside prose delimiters", () => {
   expect(links().map((node) => node.__candidate)).toEqual([{ source, origin: "text" }]);
 });
 
+test("separates prose punctuation that the codec encodes inside resource IDs", () => {
+  const { editor, links } = pathEditor();
+  const source = "pstdio://extension-resource/session/s";
+  editor.update(() => importMarkdownToLexical(`See ${source}, then ${source}; finally ${source}:`), { discrete: true });
+  expect(links().map((node) => node.__candidate.source)).toEqual([source, source, source]);
+});
+
 test("keeps prose, versions, code blocks, and web link labels intact", () => {
   const { editor, links } = pathEditor();
   editor.update(

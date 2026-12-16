@@ -1,4 +1,5 @@
 import { isInitialCollectionsSyncComplete, subscribeCollections } from "@/lib/sync/collections";
+import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import {
   getDashboardExtensionsRegisteredProjectId,
   subscribeDashboardExtensionsRegisteredProject,
@@ -74,6 +75,32 @@ const openLink = (tabs: DesktopProjectTabsController, resource: ResourceRef) => 
   return stop;
 };
 
+// The project picker, unlike a project tab, is disposed when a project opens.
+// Wait for its creation form to close so an incoming link cannot discard a draft.
+const openAfterDraft = (tabs: DesktopProjectTabsController, resource: ResourceRef) => {
+  const active = tabs.getState().active;
+  const picker = active?.workbench;
+  const creating = () =>
+    picker?.layout
+      .getLayout()
+      .regions.overlay.widgets.some((entry) => entry.viewId === dashboardWidgetIds.createProject);
+  if (active?.projectId || !picker || !creating()) return openLink(tabs, resource);
+  let stop: (() => void) | undefined;
+  let cancelled = false;
+  const unsubscribe = picker.layout.store.subscribeSelector(creating, (open) => {
+    if (open) return;
+    unsubscribe();
+    queueMicrotask(() => {
+      if (!cancelled && tabs.getActiveWorkbench() === picker) stop = openLink(tabs, resource);
+    });
+  });
+  return () => {
+    cancelled = true;
+    unsubscribe();
+    stop?.();
+  };
+};
+
 export const connectDesktopResourceLinks = (bridge: unknown, tabs: DesktopProjectTabsController) => {
   if (!hasResourceLinks(bridge)) return;
   let disposed = false;
@@ -84,7 +111,7 @@ export const connectDesktopResourceLinks = (bridge: unknown, tabs: DesktopProjec
       const resource = await bridge.takeResourceLink();
       if (disposed || !resource) return;
       cancel?.();
-      cancel = openLink(tabs, resource);
+      cancel = openAfterDraft(tabs, resource);
     } catch {
       if (!disposed)
         tabs.getActiveWorkbench()?.notifications.show({ level: "error", title: "Could not open the link." });

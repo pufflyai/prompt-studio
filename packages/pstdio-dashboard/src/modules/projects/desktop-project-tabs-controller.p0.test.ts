@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getApiClient } from "@/lib/api";
 import { getWriter, markInitialCollectionsSyncComplete } from "@/lib/sync/collections";
-import { createWorkspacesModule } from "@/modules/workspaces/module";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
@@ -381,7 +380,7 @@ test("a newer page wins while a link waits for project tools, and registered too
   const first = tabs.getActiveWorkbench()!;
   first.pageLocations.setProject("first");
   registerWorkspaceProviderViews(first);
-  first.registerModule(createWorkspacesModule());
+  first.modes.registerMode({ id: "project", activate: () => undefined });
   const resource = { projectId: "first", extensionId: "pstdio", type: "workspace", id: "linked" };
   const lookup = spyOn(getApiClient().projects, "resolveResourceOpenings").mockResolvedValue([]);
   let notify: (() => void) | undefined;
@@ -444,5 +443,27 @@ test("opening an external link preserves a project creation draft and yields to 
     pending.resolve([]);
     disconnect!();
     lookup.mockRestore();
+  }
+});
+
+test("the project picker keeps an unfinished creation form until the user closes it", async () => {
+  const { tabs } = setup({});
+  const picker = tabs.getActiveWorkbench()!;
+  const draft = picker.overlays.openOverlay(dashboardWidgetIds.createProject, { title: "Create project" });
+  const disconnect = connectDesktopResourceLinks(
+    {
+      onResourceLink: () => () => {},
+      takeResourceLink: async () => ({ projectId: "first", extensionId: "pstdio", type: "workspace", id: "linked" }),
+    },
+    tabs,
+  );
+  try {
+    await Promise.resolve();
+    expect(tabs.getActiveWorkbench() === picker).toBe(true);
+    picker.overlays.closeOverlay(draft);
+    await Promise.resolve();
+    expect(tabs.getState().active?.projectId).toBe("first");
+  } finally {
+    disconnect!();
   }
 });
