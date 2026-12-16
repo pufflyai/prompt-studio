@@ -3,6 +3,20 @@ import { parseChatLink } from "./chat-link";
 
 const delimiters: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 
+// The URI codec leaves parentheses, periods and apostrophes in IDs. Only strip
+// surrounding prose, never try to balance delimiters within the resource itself.
+const resourceToken = (value: string) => {
+  const prefix = /^[([{]*(?=pstdio:\/\/extension-resource\/)/i.exec(value)?.[0];
+  if (prefix === undefined) return;
+  let source = value.slice(prefix.length);
+  if (prefix || source.includes("?")) source = source.replace(/[.,;:!?]+$/, "");
+  for (const wrapper of [...prefix].reverse()) {
+    if (!source.endsWith(delimiters[wrapper]!)) return;
+    source = source.slice(0, -1);
+  }
+  return { source, offset: prefix.length };
+};
+
 const pathToken = (value: string) => {
   let start = 0;
   let end = value.replace(/[.,;:!?]+$/, "").length;
@@ -36,7 +50,7 @@ export const findChatTextPaths = (text: string) => {
   // Resource IDs can contain apostrophes. Splitting there would discard the owner and project query.
   for (const token of text.matchAll(/[([{]*pstdio:\/\/[^\s`"<>]+|[^\s`"'<>]+/gi)) {
     const value = text[token.index - 1] === "'" ? token[0].replace(/'(?=[.,;:!?]*$)/, "") : token[0];
-    const path = pathToken(value);
+    const path = resourceToken(value) ?? pathToken(value);
     if (!path) continue;
     const { source, offset } = path;
     const parsed = parseChatLink({ source, origin: "text" });

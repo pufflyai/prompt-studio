@@ -107,8 +107,7 @@ test("saved ticket document links survive copy, reload, history and rename", asy
     await page.goto(
       `/projects/${project.id}/session?resource=${encodeURIComponent(`pstdio://extension-resource/session/${session.id}`)}`,
     );
-    const ticketLink = page.getByRole("link", { name: new RegExp(ticket.shorthand) }).last();
-    await expect(ticketLink).toHaveAttribute("href", new RegExp(`^/projects/${project.id}/`));
+    const ticketLink = page.getByRole("button", { name: "Ticket", exact: true }).last();
     await ticketLink.press("Enter");
     const side = page.locator('[data-workbench-panel="side"]');
     await expect(side.getByText("Saved body bytes", { exact: false }).first()).toBeVisible();

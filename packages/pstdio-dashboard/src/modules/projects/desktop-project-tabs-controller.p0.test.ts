@@ -1,12 +1,15 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { getApiClient } from "@/lib/api";
 import { getWriter, markInitialCollectionsSyncComplete } from "@/lib/sync/collections";
+import { createWorkspacesModule } from "@/modules/workspaces/module";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
-import { setDashboardExtensionsReadyProject } from "@/shared/extensions/extension-readiness";
+import { setDashboardExtensionsRegisteredProject } from "@/shared/extensions/extension-readiness";
 import { createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
+import { registerWorkspaceProviderViews, workspacePages } from "@/workspaces-provider.test-support";
 import { openProjectTabSettings } from "./components/desktop-project-tabs";
 import { DesktopProjectTabsController } from "./desktop-project-tabs-controller";
 import { connectDesktopResourceLinks } from "./desktop-resource-links";
@@ -363,11 +366,49 @@ test("desktop resource links select only available projects and yield to newer t
   const notices: string[] = [];
   const subscription = second.notifications.subscribe((event) => notices.push(event.type));
   tabs.select("first");
-  setDashboardExtensionsReadyProject(second, projectId);
+  setDashboardExtensionsRegisteredProject(second, projectId);
   await Promise.resolve();
   expect(tabs.getActiveWorkbench()).toBe(workbenchOf("first"));
   expect(notices).toEqual([]);
   subscription.dispose();
   disconnect!();
   expect(notify).toBeUndefined();
+});
+
+test("a newer page wins while a link waits for project tools, and registered tools handle the next link", async () => {
+  const { tabs } = setup({ selected: "first" });
+  const first = tabs.getActiveWorkbench()!;
+  first.pageLocations.setProject("first");
+  registerWorkspaceProviderViews(first);
+  first.registerModule(createWorkspacesModule());
+  const resource = { projectId: "first", extensionId: "pstdio", type: "workspace", id: "linked" };
+  const lookup = spyOn(getApiClient().projects, "resolveResourceOpenings").mockResolvedValue([]);
+  let notify: (() => void) | undefined;
+  const disconnect = connectDesktopResourceLinks(
+    {
+      onResourceLink(listener: () => void) {
+        notify = listener;
+        return () => {
+          notify = undefined;
+        };
+      },
+      takeResourceLink: async () => resource,
+    },
+    tabs,
+  );
+  try {
+    await Promise.resolve();
+    expect(first.pageLocations.navigate({ kind: "page", page: workspacePages.list }).ok).toBe(true);
+    setDashboardExtensionsRegisteredProject(first, "first");
+    await Promise.resolve();
+    expect(lookup).not.toHaveBeenCalled();
+    notify!();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(lookup.mock.calls[0]?.[1]).toEqual([resource]);
+  } finally {
+    disconnect!();
+    lookup.mockRestore();
+  }
 });

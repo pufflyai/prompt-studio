@@ -81,10 +81,8 @@ test("Prompt Studio links preview the configured resource without a workspace an
   try {
     workbench.pageLocations.navigate({ kind: "page", page: workspacePages.list });
     const presentation = await handler.resolveResource!(candidate);
-    expect(presentation).toMatchObject({ label: "Linked workspace", icon: "folder-git-2" });
-    expect(
-      parsePageUrl({ url: presentation!.href!, projectId, pages: workbench.pages.listPages() })?.resource,
-    ).toMatchObject(resource);
+    expect(requested).toEqual([]);
+    expect(presentation).toMatchObject({ icon: "folder-git-2", href: null });
     await handler.open(candidate);
     expect(errors).toEqual([]);
     expect(workbench.layout.getActivePanel("side")?.resource).toMatchObject(resource);

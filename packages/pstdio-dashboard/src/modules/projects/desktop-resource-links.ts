@@ -1,7 +1,7 @@
 import { isInitialCollectionsSyncComplete, subscribeCollections } from "@/lib/sync/collections";
 import {
-  getDashboardExtensionsReadyProjectId,
-  subscribeDashboardExtensionsReadyProject,
+  getDashboardExtensionsRegisteredProjectId,
+  subscribeDashboardExtensionsRegisteredProject,
 } from "@/shared/extensions/extension-readiness";
 import { openDashboardResource } from "@/shared/workbench/resource-openers";
 import type { ResourceRef } from "@/workbench/public/index";
@@ -40,14 +40,18 @@ const openLink = (tabs: DesktopProjectTabsController, resource: ResourceRef) => 
     controller.abort();
     unsubscribe();
     stopWatchingTab();
+    pageChange.dispose();
+    targetChange.dispose();
   };
   const openWhenReady = () => {
-    if (getDashboardExtensionsReadyProjectId(workbench) !== projectId) return;
+    if (getDashboardExtensionsRegisteredProjectId(workbench) !== projectId) return;
     unsubscribe();
     // Let project bootstrap finish restoring its initial page first.
     queueMicrotask(async () => {
       if (controller.signal.aborted) return;
       try {
+        pageChange.dispose();
+        targetChange.dispose();
         closeProjectSelectionOverlays(workbench);
         await openDashboardResource(workbench, resource, controller.signal);
       } catch {
@@ -61,7 +65,9 @@ const openLink = (tabs: DesktopProjectTabsController, resource: ResourceRef) => 
   const stopWatchingTab = tabs.subscribeState(() => {
     if (tabs.getActiveWorkbench() !== workbench) stop();
   });
-  const unsubscribe = subscribeDashboardExtensionsReadyProject(workbench, openWhenReady);
+  const pageChange = workbench.pageLocations.onDidNavigate(stop);
+  const targetChange = workbench.navigation.onDidOpenTarget(stop);
+  const unsubscribe = subscribeDashboardExtensionsRegisteredProject(workbench, openWhenReady);
   openWhenReady();
   return stop;
 };

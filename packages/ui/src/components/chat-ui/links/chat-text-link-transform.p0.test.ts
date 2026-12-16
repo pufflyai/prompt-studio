@@ -41,9 +41,18 @@ test("recognizes ordinary file paths in prose without agent link formatting", ()
 test.each([
   "pstdio://extension-resource/ticket/t1?extensionId=pstdio.planner&projectId=p",
   "pstdio://extension-resource/note/O'Reilly?extensionId=example.notes&projectId=other",
+  "pstdio://extension-resource/note/a(b?extensionId=example.notes&projectId=p",
+  "pstdio://extension-resource/note/a)b?extensionId=example.notes&projectId=p",
 ])("keeps a bare resource link and its owner and project together in prose: %s", (source) => {
   const { editor, links } = pathEditor();
   editor.update(() => importMarkdownToLexical(`Review ${source}.`), { discrete: true });
+  expect(links().map((node) => node.__candidate)).toEqual([{ source, origin: "text" }]);
+});
+
+test("preserves punctuation in a resource ID inside prose delimiters", () => {
+  const { editor, links } = pathEditor();
+  const source = "pstdio://extension-resource/note/a(b.";
+  editor.update(() => importMarkdownToLexical(`Review (${source}).`), { discrete: true });
   expect(links().map((node) => node.__candidate)).toEqual([{ source, origin: "text" }]);
 });
 
