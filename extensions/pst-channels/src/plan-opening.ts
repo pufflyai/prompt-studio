@@ -40,6 +40,22 @@ export const earlyPlanText = (
   }
 };
 
+/** Whether the agent reasoned or used a tool after the request's opening, so the opening was not its answer. */
+export const workedAfterOpening = (requestId: string, messages: ConversationMessages) => {
+  const opener = openingMessage(requestId, messages);
+  if (!opener) return false;
+  const later = messages.slice(messages.indexOf(opener) + 1);
+  const nextUser = later.findIndex((next) => next.role === "user");
+  const turn = (nextUser < 0 ? later : later.slice(0, nextUser)).filter(
+    (next) => next.role === "assistant" || next.role === "tool",
+  );
+  const parts = [
+    ...opener.parts.slice(opener.parts.findIndex((part) => part.type === "text") + 1),
+    ...turn.flatMap((next) => next.parts),
+  ];
+  return parts.some((part) => part.type === "reasoning" || part.type === "tool");
+};
+
 /** The request's first assistant message with text before any tool, which its opening comes from. */
 export const openingMessage = (requestId: string, messages: ConversationMessages) => {
   const start = messages
@@ -61,8 +77,10 @@ const classifyOpening = ({ opening, usedTool, settled }: ReturnType<typeof openi
   const rest = nextUser < 0 ? later : later.slice(0, nextUser);
   // Harnesses may put the opening and its first tool call in separate messages.
   const acting = usedTool || rest.some((next) => next.role === "tool" || next.parts.some(isTool));
-  // Text is complete once the agent finishes its step or moves on to reasoning, a tool or another message.
-  if (!acting && !settled && rest.length === 0 && nextUser < 0) return;
+  // Text is complete once the agent finishes its step or moves on to reasoning, a tool, another message of
+  // its own, or the next request. A system message, such as a failed turn's error, says nothing about it.
+  const continued = rest.some((next) => next.role === "assistant" || next.role === "tool");
+  if (!acting && !settled && !continued && nextUser < 0) return;
   return opening;
 };
 

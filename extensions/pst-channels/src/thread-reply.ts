@@ -57,6 +57,7 @@ export const readFinal = async (
     settle = (status, diagnostic) => setInboundStatus(ctx, event, status, diagnostic),
     posted,
     planShown = false,
+    planIsAnswer = true,
     messages,
   }: {
     limit?: number;
@@ -65,6 +66,8 @@ export const readFinal = async (
     posted?: string;
     // Whether an early plan for this request may show in Slack.
     planShown?: boolean;
+    // Whether text equal to the plan answers the request. False once the agent kept working after it.
+    planIsAnswer?: boolean;
     // A transcript the caller already read, so every decision uses the same snapshot.
     messages?: ConversationMessages;
   } = {},
@@ -75,7 +78,7 @@ export const readFinal = async (
   const text = shorten(withoutPlan(full, posted), limit);
   const quiet = text === quietReply && event.messageTs !== event.threadTs && !event.channelId.startsWith("D");
   // An answer that is only the plan text is already in the thread. Short direct answers look like this.
-  if (full && !text) await settle("completed");
+  if (full && !text && planIsAnswer) await settle("completed");
   // A plan followed by no answer, or by a quiet one, promised work the thread never hears about.
   else if (!text || (quiet && planShown)) await settle("failed", "missing_reply");
   else if (quiet) await settle("completed");

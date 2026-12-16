@@ -5,7 +5,7 @@ import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
 import { maxSlackReplyLength, planReplySegments, reconcileReplySegments, shorten } from "./reply-segments";
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
-import { type Connection, deliveryJournal, readDeliveryText } from "./store";
+import { type Connection, deliveryJournal, readDelivery, readDeliveryText } from "./store";
 import { draftReply, replyDelivery, replyId } from "./task-reply";
 import { readFinal } from "./thread-reply";
 
@@ -22,7 +22,11 @@ export const finalReplyComplete = async (ctx: CommandContext, event: Inbound, re
   const journal = deliveryJournal(ctx.storage);
   const delivered = async (id: string) => (await journal.read(id))?.status === "delivered";
   if (await delivered(replyId(event))) return true;
-  if (await delivered(digestOf([event.conversationId, requestId, "stop"]))) return true;
+  // Stream and multipart replies share segment ids. A stream is whole only once Slack accepted its stop.
+  const first = digestOf([event.conversationId, requestId, 0]);
+  const stored = (await readDelivery(ctx.storage, first)).value as { streamAction?: string } | undefined;
+  const legacy = await ctx.storage.records.read(ctx.storage.records.id(`reply-stream/${first}`));
+  if (stored?.streamAction || legacy.exists) return delivered(digestOf([event.conversationId, requestId, "stop"]));
   if (answer === undefined) return false;
   const parts = planReplySegments(event.conversationId, requestId, shorten(answer, maxSlackReplyLength));
   for (const part of parts) if (!(await delivered(part.id))) return false;

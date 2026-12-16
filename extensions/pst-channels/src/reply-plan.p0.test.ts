@@ -231,6 +231,10 @@ test("reads only a settled opening that belongs to the request", () => {
     ],
   };
   expect(earlyPlanText(requestId, [prompt(requestId), progress])).toBe("I will look.");
+  // A failed turn's system error never completes a fragment.
+  const fragment = { ...textOnly, parts: [{ type: "text" as const, text: "I will investigate the" }] };
+  const failure = { id: "error", role: "system" as const, parts: [{ type: "text" as const, text: "Turn failed." }] };
+  expect(earlyPlanText(requestId, [prompt(requestId), fragment, failure])).toBeUndefined();
 });
 
 test("an unmentioned follow-up posts its plan before it acts, and a quiet acknowledgement stays silent", async () => {
@@ -966,6 +970,42 @@ test("the answer below a plan comes from one transcript read", async () => {
   await drain(4);
   expect(posts).toEqual([opening, "Nothing to fix."]);
   expect((await inbound())?.status).toBe("completed");
+});
+
+test.each([
+  "same message",
+  "separate message",
+] as const)("a plan followed by reasoning and no answer notes that no answer followed (%s)", async (shape) => {
+  const { state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  const plan: Messages[number]["parts"] = [{ type: "text", text: opening }, { type: "step-finish" }];
+  state.messages = spoken(...plan);
+  await drain(2);
+  const thinking = { type: "reasoning" as const, text: "Checking the build" };
+  finish(
+    "completed",
+    shape === "same message"
+      ? spoken({ type: "text", text: opening }, thinking)
+      : [...spoken(...plan), { id: "think", role: "assistant", parts: [thinking] }],
+  );
+  await drain(4);
+  expect(posts).toEqual([opening, planStoppedNote]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "missing_reply" });
+});
+
+test("a session lost before a stream's stop is accepted notes below the plan", async () => {
+  const { state, posts, actions, hooks, drain, finish, inbound } = await setup({ replyMode: "stream" });
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  hooks.stream = async (action) => (action.kind === "stop" ? { kind: "rateLimited", retryAfterMs: 60_000 } : undefined);
+  finish("completed");
+  await drain(3);
+  expect(actions.map(({ kind }) => kind)).toEqual(["start"]);
+  state.refusal = "expired_submission_key";
+  await drain(3);
+  expect(posts).toEqual([opening, planStoppedNote]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "expired_submission_key" });
 });
 
 test("a completed request without an answer notes below its plan that it stopped", async () => {

@@ -3,7 +3,7 @@ import { resolveAgentRequest } from "./agent-target";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, recoverDelivery } from "./delivery";
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
-import { limitOpening, openingMessage, readOpening } from "./plan-opening";
+import { limitOpening, openingMessage, readOpening, workedAfterOpening } from "./plan-opening";
 import { dispatchReply, type FinalReply, finalReplyComplete, firstReplyDelivery, replyState } from "./reply-delivery";
 import { finalMessage, finalSlackText, maxSlackReplyLength } from "./reply-segments";
 import { maxSlackStreamLength } from "./reply-stream";
@@ -204,6 +204,7 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
     },
     posted,
     planShown: true,
+    planIsAnswer: !workedAfterOpening(receipt.requestId, messages),
     messages,
   });
   if (!answer) return true;
