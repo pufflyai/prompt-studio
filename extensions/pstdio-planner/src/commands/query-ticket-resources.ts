@@ -15,6 +15,9 @@ import { activeTicket } from "../data/ticket-view-state";
 
 const contains = (field: string, value: string) => ({ field, op: "textContains" as const, value });
 
+const activeMatches = (predicate?: StoragePredicate): StoragePredicate =>
+  predicate ? { all: [activeTicket, predicate] } : activeTicket;
+
 export const queryTicketResources: CommandPaletteResourceContribution["query"] = async (ctx, input) => {
   const query = (input.query ?? "").trim().toLowerCase();
   const limit = Math.min(input.limit ?? 100, 100);
@@ -28,7 +31,7 @@ export const queryTicketResources: CommandPaletteResourceContribution["query"] =
 
   // Search the same active index as the board, without computing card badges and linked resources per keystroke.
   const selected = new Map<string, TicketSummary>();
-  const collect = async (predicate: StoragePredicate, exact: boolean) => {
+  const collect = async (predicate: StoragePredicate | undefined, exact: boolean) => {
     let cursor: string | undefined, revision: string | undefined;
     while (selected.size < limit) {
       const page = await ctx.storage.records.query({
@@ -37,7 +40,7 @@ export const queryTicketResources: CommandPaletteResourceContribution["query"] =
         limit,
         cursor,
         revision,
-        where: { all: [activeTicket, predicate] },
+        where: activeMatches(predicate),
         orderBy: [{ field: "position", direction: "asc" }],
       });
       for (const { fields } of page.records) {
@@ -62,7 +65,7 @@ export const queryTicketResources: CommandPaletteResourceContribution["query"] =
       true,
     );
   }
-  await collect({ any }, false);
+  await collect(query ? { any } : undefined, false);
   const parents = await readTicketParentLookup(ctx, selected);
   const extensionId = plannerOwnerFor(ctx);
   const items = [...selected.values()].map((ticket) => {
