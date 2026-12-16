@@ -441,3 +441,76 @@ test("pagination and row updates share pending replies for retained turns", asyn
   expect(await Promise.all(next)).toEqual(["a", "b", "c"]);
   expect(await Promise.all(patched)).toEqual(["a", "b", "c"]);
 });
+
+test("Activity reconciles events with incoming refresh and pagination rows", async () => {
+  const handlers = new Map<
+    Parameters<WebviewEventsClient["subscribe"]>[0],
+    Parameters<WebviewEventsClient["subscribe"]>[1]
+  >();
+  const events: WebviewEventsClient = {
+    subscribe(event, listener) {
+      handlers.set(event, listener);
+      return () => handlers.delete(event);
+    },
+  };
+  const rows = [{ id: "a", sessionId: "s1" }];
+  const patches: string[][] = [];
+  const gate = Promise.withResolvers<typeof rows>();
+  let reads = 0;
+  const loader = createLoader(
+    async () => (++reads === 1 ? rows : gate.promise),
+    (refresh, current) => subscribeAgentData(events, refresh, true, current),
+    async (data, ids) => {
+      patches.push(ids);
+      return data;
+    },
+  );
+  const stop = loader.start();
+  await Bun.sleep(0);
+  const change = (id: string) =>
+    handlers.get(viewDataEvents.sessionsChanged)?.({
+      type: "changed",
+      id: viewDataEvents.sessionsChanged.id,
+      resourceIds: [id],
+    });
+  const request = loader.refresh();
+  change("s2");
+  const refreshed = [...rows, { id: "b", sessionId: "s2" }];
+  gate.resolve(refreshed);
+  await request;
+  await Bun.sleep(0);
+  expect(patches).toEqual([["b"]]);
+  const finish = loader.beginPage();
+  change("s3");
+  loader.replaceData([...refreshed, { id: "c", sessionId: "s3" }]);
+  finish();
+  expect(patches).toEqual([["b"], ["c"]]);
+  stop();
+});
+
+test("intent and acceptance events plus the send acknowledgement schedule one trailing read", async () => {
+  let reads = 0;
+  const gate = Promise.withResolvers<number>();
+  let notify = () => {};
+  const loader = createLoader(
+    async () => (++reads === 2 ? gate.promise : reads),
+    (refresh) => {
+      notify = refresh;
+      return () => {};
+    },
+  );
+  const stop = loader.start();
+  await Bun.sleep(0);
+  const submit = createTaskSender(async () => {
+    notify();
+    notify();
+    return { requestId: "accepted" };
+  }, loader.invalidate);
+  await submit("prompt", true);
+  expect(reads).toBe(2);
+  gate.resolve(2);
+  await Bun.sleep(0);
+  expect(reads).toBe(3);
+  expect(loader.get().data).toBe(3);
+  stop();
+});

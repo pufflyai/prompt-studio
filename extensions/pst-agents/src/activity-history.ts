@@ -33,14 +33,19 @@ function scanItems(page: HistoryPage, ids: string[], candidate?: Hit) {
 async function lookup(read: Read, ids: string[]) {
   let cursor: string | undefined;
   let candidate: Hit | undefined;
+  let ambiguous: { page: HistoryPage; cursor?: string } | undefined;
   for (let index = 0; index < 32; index++) {
     const page = await read(cursor);
     const result = scanItems(page, ids, candidate);
+    if (result.candidate !== candidate) ambiguous = undefined;
     candidate = result.candidate;
     if (candidate && candidate.messageId === ids.at(-1)) return candidate;
-    if (candidate && page.coverage !== "complete")
-      return (await completeAfter(read, cursor, page, candidate)) ? candidate : null;
-    if (result.boundary || !page.nextCursor) return candidate;
+    if (candidate && page.coverage !== "complete") ambiguous = { cursor, page };
+    if (result.boundary || !page.nextCursor) {
+      if (candidate && ambiguous && !(await completeAfter(read, ambiguous.cursor, ambiguous.page, candidate)))
+        return null;
+      return candidate;
+    }
     cursor = page.nextCursor;
   }
   return null;

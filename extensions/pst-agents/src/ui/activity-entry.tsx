@@ -95,7 +95,7 @@ export function AgentActivity(props: ScreenProps) {
     }))
     .reverse();
   const [sendTask] = useState(() =>
-    createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input }), query.refresh),
+    createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input }), query.invalidate),
   );
   const [sendReflection] = useState(() =>
     createReflectionSender(async (input) => {

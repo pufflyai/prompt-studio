@@ -78,16 +78,11 @@ export function createLoader<T>(
     for (const listener of listeners) listener();
   };
   let loaded: (() => void) | undefined;
-  const queued = new Set<string>();
+  let queued = false;
+  let paging = false;
   const current = (request: number) => !stopped && request === generation;
   const refresh = async (ids?: string[]) => {
-    if (ids && state.loading) {
-      ids.forEach((id) => {
-        queued.add(id);
-      });
-      return;
-    }
-    queued.clear();
+    queued = false;
     const request = ++generation;
     state = { ...state, loading: true, error: undefined };
     publish();
@@ -99,11 +94,26 @@ export function createLoader<T>(
     }
     if (current(request)) {
       publish();
-      if (queued.size) void refresh([...queued]);
-      loaded?.();
+      if (queued) void refresh();
+      else loaded?.();
     }
   };
+  const invalidate = async (ids?: string[]) => {
+    if (state.loading && state.data) {
+      queued = true;
+      return;
+    }
+    await refresh(ids);
+  };
   return {
+    invalidate,
+    beginPage() {
+      paging = true;
+      return () => {
+        paging = false;
+        if (!stopped && !state.loading) loaded?.();
+      };
+    },
     get: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -115,9 +125,9 @@ export function createLoader<T>(
       stopped = false;
       const stop = subscribe(
         (ids) => {
-          void refresh(ids);
+          void invalidate(ids);
         },
-        () => state.data,
+        () => (state.loading || paging ? undefined : state.data),
       );
       loaded = stop.loaded;
       void refresh();

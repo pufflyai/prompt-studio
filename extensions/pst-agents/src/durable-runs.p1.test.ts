@@ -851,3 +851,79 @@ test.each([true, false])("Activity isolates oversized history from the answer (s
   };
   expect((await activityList.run(ctx, { agentId: agent.id })).items[0].answer?.text).toBe("Result");
 });
+
+test("Activity keeps searching after partial progress for the final answer", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const run = await activitySubmit.run(ctx, { agentId: agent.id, key: "partial", prompt: "check" });
+  const receipt = receipts.get(run.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["progress", "answer"];
+  ctx.sessions.history.read = async ({ sessionId, cursor }) => ({
+    items: [
+      {
+        sessionId,
+        messageId: cursor ? "answer" : "progress",
+        role: "assistant",
+        excerpt: cursor ? "Done" : "Working",
+        truncated: false,
+      },
+    ],
+    nextCursor: cursor ? null : "after",
+    coverage: cursor ? "complete" : "partial",
+    unavailable: [],
+    scannedBytes: 1000,
+  });
+  expect((await activityList.run(ctx, { agentId: agent.id })).items[0].answer?.text).toBe("Done");
+});
+
+test("Activity shares a long conversation across batches and validates its checkpoint after metadata edits", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const ids: string[] = [];
+  for (let index = 0; index < 13; index++) {
+    const run = await activitySubmit.run(ctx, {
+      agentId: agent.id,
+      key: `batch-${index}`,
+      prompt: "check",
+      threadId: ids[0],
+    });
+    ids.push(run.id);
+    const receipt = receipts.get(run.admissionKey!)!;
+    receipt.status = "completed";
+    receipt.assistantMessageIds = [run.id];
+  }
+  const session = { ...(await ctx.sessions.get("s1"))!, id: "s1", updatedAt: "2026-12-16T11:00:00Z" };
+  ctx.sessions.get = async () => session;
+  let reads = 0;
+  let revision = "first";
+  ctx.sessions.history.read = async ({ cursor }) => {
+    if (cursor && cursor !== revision) throw Error("stale_history_cursor");
+    return { items: [], coverage: "complete", nextCursor: revision, scannedBytes: 100, unavailable: [] };
+  };
+  const gate = Promise.withResolvers<void>();
+  ctx.sessions.getConversation = async () => {
+    reads++;
+    await gate.promise;
+    return {
+      session,
+      messages: [
+        { id: "old", role: "user", parts: [{ type: "text", text: "x".repeat(1400000) }] },
+        ...ids.map((id) => ({ id, role: "assistant" as const, parts: [{ type: "text" as const, text: revision }] })),
+      ],
+    };
+  };
+  const batch = (ids: string[]) => activityAnswers.run(ctx, { agentId: agent.id, ids });
+  const pending = Promise.all([batch(ids.slice(0, 12)), batch(ids.slice(12))]);
+  await Bun.sleep(30);
+  gate.resolve();
+  expect((await pending).flat().every((item) => item.answer?.text === "first")).toBe(true);
+  expect(reads).toBe(1);
+  session.updatedAt = "2026-12-16T11:01:00Z";
+  expect((await batch([ids[0]]))[0].answer?.text).toBe("first");
+  expect(reads).toBe(1);
+  revision = "changed";
+  session.updatedAt = "2026-12-16T11:02:00Z";
+  expect((await batch([ids[0]]))[0].answer?.text).toBe("changed");
+  expect(reads).toBe(2);
+});

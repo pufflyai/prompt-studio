@@ -85,6 +85,8 @@ export function useRead<T>(
   return {
     ...useSyncExternalStore(loader.subscribe, loader.get, loader.get),
     refresh: loader.refresh,
+    invalidate: loader.invalidate,
+    beginPage: loader.beginPage,
     snapshot: loader.get,
     replaceData: loader.replaceData,
   };
@@ -132,6 +134,7 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
     const nextCursor = before.data?.nextCursor;
     if (inFlight.current || !nextCursor) return;
     inFlight.current = true;
+    const finish = query.beginPage();
     setLoadingMore(true);
     try {
       const next = await read(nextCursor);
@@ -146,6 +149,7 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
     } catch (cause) {
       if (query.snapshot() === before) setError(String(cause));
     } finally {
+      finish();
       inFlight.current = false;
       setLoadingMore(false);
     }

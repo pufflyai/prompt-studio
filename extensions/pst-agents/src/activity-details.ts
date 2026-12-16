@@ -1,4 +1,12 @@
 import type { ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import {
+  checkpointReader,
+  previewIdentity,
+  provisionalReply,
+  savedPreview,
+  sharePreview,
+  storePreview,
+} from "./activity-cache";
 import { activityHistory } from "./activity-history";
 import { activityExcerpt, routineReport, visibleRoutineReply } from "./routine-reply";
 import { isExpired, isTerminalRequest } from "./run-expiry";
@@ -126,48 +134,24 @@ export async function confirmedReply(ctx: ExtensionContextBase, receipt: Session
 }
 
 type Session = Awaited<ReturnType<ExtensionContextBase["sessions"]["get"]>>;
-type Preview = NonNullable<AgentRun["routineReply"]>;
-
-interface CachedReply {
-  answer: Preview | null;
-  confirmed: boolean;
-  version: string;
-  retryAt: number;
-}
-const previews = new Map<string, CachedReply>();
-const pending = new Map<string, Promise<Preview | null>>();
-
-function previewIdentity(
-  ctx: ExtensionContextBase,
-  run: AgentRun,
-  receipt: SessionSubmissionReceipt,
-  session: Session | undefined,
-) {
-  if (!session?.updatedAt) return;
-  const key = JSON.stringify([
-    ctx.projectId,
-    run.agentId,
-    run.id,
-    receipt.sessionId,
-    receipt.requestId,
-    receipt.assistantMessageIds,
-  ]);
-  // The text digest alone misses tool placement and edits to older turns.
-  const version = JSON.stringify([session.updatedAt, session.changePositions, session.lastRequestEnded]);
-  const cached = previews.get(key);
-  return { key, version, saved: cached?.version === version ? cached : undefined };
-}
+const inFlight = new Map<string, Promise<ReturnType<typeof indexConversation> | null>>();
 
 export function readActivityAnswers(ctx: ExtensionContextBase) {
   const history = activityHistory(ctx);
-  const conversations = new Map<string, Promise<ReturnType<typeof indexConversation>>>();
-  function readConversation(sessionId: string) {
-    const reading =
-      conversations.get(sessionId) ??
-      Promise.resolve()
-        .then(() => ctx.sessions.getConversation(sessionId))
-        .then(indexConversation);
-    conversations.set(sessionId, reading);
+  const check = checkpointReader(ctx);
+  const conversations = new Map<string, Promise<ReturnType<typeof indexConversation> | null>>();
+  function readConversation(sessionId: string, version: string | undefined, routine: boolean) {
+    const key = JSON.stringify([ctx.projectId, sessionId, version, routine]);
+    const existing = conversations.get(key) ?? inFlight.get(key);
+    if (existing) return existing;
+    const source = Promise.resolve()
+      .then(() => ctx.sessions.getConversation(sessionId))
+      .then(indexConversation);
+    const reading = activityConversation(source, routine ? 4000 : 1500).finally(() => {
+      inFlight.delete(key);
+    });
+    conversations.set(key, reading);
+    if (version) inFlight.set(key, reading);
     return reading;
   }
   async function resolveReply(
@@ -176,17 +160,16 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     identity: ReturnType<typeof previewIdentity>,
   ) {
     const routine = run.triggerKind === "routine";
-    const conversation = await activityConversation(readConversation(receipt.sessionId), routine ? 4000 : 1500);
+    const conversation = await readConversation(receipt.sessionId, identity?.version, routine);
     const structured = conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
     let answer = structured ?? null;
     if (routine && answer) answer = visibleRoutineReply(answer);
     if (structured === undefined && !routine && run.triggerKind !== "scheduled") {
-      answer = identity?.saved?.answer ?? (await history(receipt).catch(() => null));
+      answer = provisionalReply(identity) ?? (await history(receipt).catch(() => null));
     }
     if (identity && (structured !== undefined || answer)) {
-      const { key, version } = identity;
-      previews.set(key, { answer, version, retryAt: Date.now() + 30_000, confirmed: structured !== undefined });
-      if (previews.size > 256) previews.delete(previews.keys().next().value!);
+      const checkpoint = structured !== undefined ? await check(receipt.sessionId) : null;
+      storePreview(identity, answer, structured !== undefined, checkpoint?.cursor);
     }
     return answer;
   }
@@ -196,18 +179,11 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     if (preview) return preview;
     const identity = previewIdentity(ctx, run, receipt, session);
     // Recheck provisional excerpts on a later refresh after the provider has had time to recover.
-    const cached = identity?.saved;
+    const cached = identity && (await savedPreview(identity, check));
     if (cached && (cached.confirmed || Date.now() < cached.retryAt)) return cached.answer;
     if (defer) return undefined;
     if (!identity) return resolveReply(receipt, run, identity);
-    const key = JSON.stringify([identity.key, identity.version]);
-    const reading =
-      pending.get(key) ??
-      resolveReply(receipt, run, identity).finally(() => {
-        pending.delete(key);
-      });
-    pending.set(key, reading);
-    return reading;
+    return sharePreview(identity, () => resolveReply(receipt, run, identity));
   };
 }
 
