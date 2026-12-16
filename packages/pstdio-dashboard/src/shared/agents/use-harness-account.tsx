@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 import { type LoadedAgent, UNCONFIRMED_AVAILABILITY_GRACE_MS } from "@/shared/agents/use-agents";
 import { useBrowserHarnessAccount } from "@/shared/agents/use-browser-harness-account";
-import { createHarnessAccountCommandHandler } from "@/shared/chat/harness-account-command";
+import { accountMenuActions, createHarnessAccountCommandHandler } from "@/shared/chat/harness-account-command";
 import { HarnessAuthenticationRefreshError, refreshHarnessAuthentication } from "./harness-authentication-refresh";
 
 /** Account replies use a dedicated channel, outside commands and conversation history. */
@@ -56,7 +56,7 @@ export const useHarnessAccount = (
   });
   const commands =
     agent?.availability.type === "INSTALLED"
-      ? (["login", "logout"] as const).map((action) => ({
+      ? accountMenuActions(authentication).map((action) => ({
           name: `/${action}`,
           description: t(`harnessAccount.${action}`),
           onSelect: () => start(action),

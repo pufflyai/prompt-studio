@@ -17,6 +17,7 @@ export interface NativeChatHostServices {
     text: string;
     attachments: ChatAttachment[];
   }) => Promise<QueuedSteeringResult>;
+  skillCommands?: NonNullable<ComponentProps<typeof ChatPanel>["chatInputCommands"]>;
   account?: {
     commands: NonNullable<ComponentProps<typeof ChatPanel>["chatInputCommands"]>;
     blocked: boolean;

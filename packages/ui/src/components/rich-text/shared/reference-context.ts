@@ -4,6 +4,7 @@ export interface ReferenceSuggestion {
   id: string;
   label: string;
   description: string;
+  exact?: boolean;
   select(prefix: string): string;
 }
 export type ReferenceSearch = (query: string, signal: AbortSignal) => Promise<ReferenceSuggestion[]>;

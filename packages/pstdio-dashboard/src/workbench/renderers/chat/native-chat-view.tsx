@@ -262,7 +262,7 @@ const NativeChatConversation = (
             chatInputCommands={
               availability.composerRequestsDisabled || unresolved
                 ? []
-                : nativeChatCommands(conversation, host.account, run, values)
+                : nativeChatCommands(conversation, host.account, run, values, host.skillCommands)
             }
             composerDecision={nativeChatDecision(
               conversation,

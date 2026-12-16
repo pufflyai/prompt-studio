@@ -101,6 +101,10 @@ test("only successful submissions link their own session and a failed link can r
     expect(combined.text.endsWith(` then ${token}`)).toBe(true);
     references.prune("");
     expect((await references.prepare(token)).targets).toEqual([]);
+    const first = pick.select("");
+    references.prune(`${first} and #RP-6`);
+    references.prune("#RP-6");
+    expect((await references.prepare("#RP-6")).targets).toEqual([report]);
     reject = true;
     await post();
     const retry = workbench.notifications.listNotifications()[0]!.actions![0]!;

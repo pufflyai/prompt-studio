@@ -1,11 +1,14 @@
 import { sessionBrowserId } from "@pstdio/sdk/extensions";
+import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
+import { getApiClient } from "@/lib/api";
 import { useApiFileParts, useApiFileUrls } from "@/lib/api-file-url";
 import { useNativeHarnessAccount } from "@/shared/agents/use-native-harness-account";
 import type { NativeChatHostProps } from "@/workbench/public/extensions";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { nativeChatFileAllowed } from "./native-chat-files";
 import { steerNativeChat } from "./native-chat-steering";
+import { skillCommands } from "./skill-commands";
 import { useSessionLinks } from "./use-session-links";
 
 interface DashboardChatHostProps extends NativeChatHostProps {
@@ -51,7 +54,20 @@ const DashboardChatHost = ({
     binding: conversation.nativeHarnessAccount,
     value: conversation.nativeHarnessAccount ? values[conversation.nativeHarnessAccount.controlId] : undefined,
   });
+  const showSkills = Boolean(
+    projectId &&
+      conversation.nativeHarnessAccount &&
+      !conversation.nativeHarnessAccount.remote &&
+      !conversation.readOnly,
+  );
+  const skills = useQuery({
+    queryKey: ["chat-skills", projectId],
+    enabled: showSkills,
+    queryFn: async () => skillCommands((await getApiClient().skills.query(projectId!, { limit: 100 })).items),
+    staleTime: 30_000,
+  });
   return children({
+    skillCommands: showSkills ? skills.data : undefined,
     messages,
     attachments: attachments.map((attachment) => ({
       ...attachment,

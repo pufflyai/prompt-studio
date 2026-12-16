@@ -1,6 +1,5 @@
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { LexicalTypeaheadMenuPlugin, MenuOption } from "@lexical/react/LexicalTypeaheadMenuPlugin";
-import { $createTextNode, $getRoot, $getSelection, $setSelection, COMMAND_PRIORITY_HIGH } from "lexical";
+import { $createTextNode, $getRoot, COMMAND_PRIORITY_HIGH } from "lexical";
 import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CommandMenu } from "../prompt-input/plugins/command-menu-plugin";
@@ -17,7 +16,6 @@ class ReferenceOption extends MenuOption {
 }
 
 const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
-  const [editor] = useLexicalComposerContext();
   const [query, setQuery] = useState<string | null>(null);
   const [results, setResults] = useState<{ query: string; options: ReferenceOption[] }>();
   useEffect(() => {
@@ -32,24 +30,22 @@ const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
       controller.abort();
     };
   }, [query, search]);
-  // The menu must not take Enter from the composer while a search is pending or empty.
-  useEffect(() => {
-    const root = editor.getRootElement();
-    if (!results || !root?.contains(root.ownerDocument.activeElement)) return;
-    editor.update(() => {
-      const selection = $getSelection();
-      if (selection) $setSelection(selection.clone());
-    });
-  }, [editor, results]);
+  // Keep the last rows mounted, but never let Enter or Tab select a stale result.
+  // An exact shorthand is already complete and Enter should send it.
+  const pending = results?.query !== query;
+  const rows = results?.options ?? [];
   return (
     <LexicalTypeaheadMenuPlugin<ReferenceOption>
-      options={results?.options ?? []}
+      options={pending ? [] : rows}
       commandPriority={COMMAND_PRIORITY_HIGH}
-      onQueryChange={() => {}}
+      onQueryChange={setQuery}
+      onClose={() => {
+        setQuery(null);
+        setResults(undefined);
+      }}
       triggerFn={(text) => {
         const token = /(?:^|[\s(])#([\p{L}\p{N}_-]*)$/u.exec(text)?.[1];
-        setQuery(token ?? null);
-        if (token === undefined || token !== results?.query || !results.options.length) return null;
+        if (token === undefined) return null;
         return { leadOffset: text.length - token.length - 1, matchingString: token, replaceableString: `#${token}` };
       }}
       onSelectOption={(option, node, close) => {
@@ -66,15 +62,20 @@ const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
         }
         close();
       }}
-      menuRenderFn={(anchor, { options, selectedIndex, setHighlightedIndex, selectOptionAndCleanUp }) =>
+      menuRenderFn={(anchor, { selectedIndex, setHighlightedIndex, selectOptionAndCleanUp }) =>
         anchor.current
           ? createPortal(
               <CommandMenu
                 anchor={anchor}
-                options={options}
+                options={rows}
+                reference={{
+                  pending,
+                  complete:
+                    pending || !rows.length || ((selectedIndex ?? 0) === 0 && Boolean(rows[0]?.suggestion.exact)),
+                }}
                 selectedIndex={selectedIndex}
                 onHighlight={setHighlightedIndex}
-                onSelect={(_, index) => selectOptionAndCleanUp(options[index]!)}
+                onSelect={(_, index) => selectOptionAndCleanUp(rows[index]!)}
               />,
               anchor.current,
             )

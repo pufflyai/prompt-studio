@@ -15,12 +15,42 @@ test("choosing a # reference keeps chat focus and links only after send", async 
       additions.push([resource.id, ...anchors.map((target: { id: string }) => target.id)]);
     }
   });
-  await editor.pressSequentially("Compare #Sess");
+  await editor.fill("A long draft ".repeat(170));
+  await editor.press("ControlOrMeta+End");
+  await editor.pressSequentially(" #Session");
+  const longMenu = page.locator("[data-reference-menu]");
+  await expect(longMenu).toContainText("Session A");
+  const field = await side.locator(".ps-chat-composer__input").last().boundingBox();
+  const bounds = await longMenu.boundingBox();
+  expect(bounds!.height).toBeGreaterThan(30);
+  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(field!.y);
+  await editor.press("Escape");
+  await editor.press("ControlOrMeta+a");
+  await editor.press("Backspace");
+  await editor.pressSequentially("Compare #Se");
+  const suggestion = page.getByRole("option", { name: "Session A", exact: true });
+  await expect(suggestion).toBeVisible();
+  const menu = page.locator("[data-reference-menu]");
+  await expect(menu).toBeVisible();
+  const clearOfEditor = () =>
+    menu.evaluate((popup) => {
+      const field = document.activeElement!.getBoundingClientRect();
+      const bounds = popup.getBoundingClientRect();
+      return bounds.bottom <= field.top || bounds.top >= field.bottom;
+    });
+  expect(await clearOfEditor()).toBe(true);
+  const original = await menu.elementHandle();
+  await editor.pressSequentially("ss");
+  await expect(suggestion).toBeEnabled();
+  expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
+  expect(await clearOfEditor()).toBe(true);
   await page.getByRole("option", { name: "Session A", exact: true }).click();
   await expect(editor).toBeFocused();
   await expect(editor).toContainText("#Session-A");
   expect(additions).toEqual([]);
-  await editor.pressSequentially(` and #${ticket.shorthand}.`);
+  await editor.pressSequentially(` and #${ticket.shorthand}`);
+  await expect(menu).toContainText("Restore keyboard focus");
+  expect(await clearOfEditor()).toBe(true);
   await editor.press("Enter");
   await expect.poll(() => additions).toEqual([[sessions[1]!.id, sessions[0]!.id, ticket.id]]);
   await expect(side.getByRole("button", { name: `#${ticket.shorthand}`, exact: true }).first()).toBeVisible();

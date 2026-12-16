@@ -5,6 +5,7 @@ import { type RefObject, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip, tooltipOpenDelay } from "@/components/primitives/tooltip";
+import { useComposerMenuPosition } from "../../shared/use-composer-menu-position";
 import { useTypeaheadScope } from "../../shared/use-typeahead-scope";
 import { matchCommandQuery } from "./command-query";
 
@@ -12,6 +13,8 @@ export interface PromptCommand {
   name: string;
   description: string;
   argumentHelp?: string;
+  /** Optional editable expansion for a shortcut. */
+  insertText?: string;
   disabledReason?: string;
   /** Select local draft intent without inserting native command text. */
   onSelect?: () => void;
@@ -28,12 +31,14 @@ class CommandOption extends MenuOption {
 interface CommandMenuProps {
   anchor: RefObject<HTMLElement | null>;
   options: CommandOption[];
+  reference?: { pending: boolean; complete: boolean };
   selectedIndex: number | null;
   onSelect: (option: CommandOption, index: number) => void;
   onHighlight: (index: number) => void;
 }
 
 export const CommandMenu = (props: CommandMenuProps) => {
+  const menu = useComposerMenuPosition();
   const active = useTypeaheadScope(props.anchor);
   const menuId = useId();
   const { options, selectedIndex, onSelect, onHighlight } = props;
@@ -47,48 +52,65 @@ export const CommandMenu = (props: CommandMenuProps) => {
     options[selectedIndex ?? -1]?.ref?.current?.scrollIntoView({ block: "nearest" });
   }, [options, selectedIndex]);
   return (
-    <Box css={styles.content} position="absolute" bottom="100%" mb="2xs" zIndex="popover">
-      <ScrollArea maxH="xs" showHorizontalScrollbar={false}>
-        {options.map((option, index) => (
-          <Tooltip
-            key={option.key}
-            content={option.command.disabledReason ?? option.command.description}
-            open={descriptionIndex === index && selectedIndex === index}
-          >
-            <chakra.button
-              id={active ? `typeahead-item-${index}` : `${menuId}-typeahead-item-${index}`}
-              ref={option.setRefElement}
-              role="option"
-              type="button"
-              aria-label={option.command.name}
-              aria-describedby={`${menuId}-description-${index}`}
-              aria-disabled={Boolean(option.command.disabledReason)}
-              tabIndex={-1}
-              css={styles.item}
-              disabled={Boolean(option.command.disabledReason)}
-              aria-selected={selectedIndex === index}
-              data-highlighted={selectedIndex === index ? "" : undefined}
-              onMouseDown={(event) => event.preventDefault()}
-              onPointerMove={() => onHighlight(index)}
-              onClick={() => onSelect(option, index)}
+    <div>
+      <Box
+        ref={menu}
+        css={styles.content}
+        position="fixed"
+        minW="0"
+        maxW="none"
+        zIndex="popover"
+        data-reference-menu={props.reference ? "" : undefined}
+        aria-busy={props.reference?.pending}
+        data-reference-complete={props.reference?.complete || undefined}
+      >
+        <ScrollArea maxH="var(--composer-menu-height)" showHorizontalScrollbar={false}>
+          {props.reference && !options.length && (
+            <Text role="status" px="sm" py="xs" color="fg.muted">
+              {props.reference.pending ? "Searching…" : "No matching resources"}
+            </Text>
+          )}
+          {options.map((option, index) => (
+            <Tooltip
+              key={option.key}
+              content={option.command.disabledReason ?? option.command.description}
+              open={!props.reference && descriptionIndex === index && selectedIndex === index}
             >
-              <Text as="span" css={styles.itemText} truncate>
-                {option.command.name}
-              </Text>
-              <Text
-                as="span"
-                id={`${menuId}-description-${index}`}
-                css={styles.itemCommand}
-                data-command-description
-                truncate
+              <chakra.button
+                id={active ? `typeahead-item-${index}` : `${menuId}-typeahead-item-${index}`}
+                ref={option.setRefElement}
+                role="option"
+                type="button"
+                aria-label={option.command.name}
+                aria-describedby={`${menuId}-description-${index}`}
+                aria-disabled={props.reference?.pending || Boolean(option.command.disabledReason)}
+                tabIndex={-1}
+                css={styles.item}
+                disabled={Boolean(option.command.disabledReason)}
+                aria-selected={selectedIndex === index}
+                data-highlighted={selectedIndex === index ? "" : undefined}
+                onMouseDown={(event) => event.preventDefault()}
+                onPointerMove={() => !props.reference?.pending && onHighlight(index)}
+                onClick={() => !props.reference?.pending && onSelect(option, index)}
               >
-                {option.command.disabledReason ?? option.command.description}
-              </Text>
-            </chakra.button>
-          </Tooltip>
-        ))}
-      </ScrollArea>
-    </Box>
+                <Text as="span" css={styles.itemText} truncate>
+                  {option.command.name}
+                </Text>
+                <Text
+                  as="span"
+                  id={`${menuId}-description-${index}`}
+                  css={styles.itemCommand}
+                  data-command-description
+                  truncate
+                >
+                  {option.command.disabledReason ?? option.command.description}
+                </Text>
+              </chakra.button>
+            </Tooltip>
+          ))}
+        </ScrollArea>
+      </Box>
+    </div>
   );
 };
 
@@ -119,7 +141,11 @@ export const CommandMenuPlugin = (props: { commands: PromptCommand[] }) => {
       onSelectOption={(option, node, closeMenu) => {
         if (option.command.disabledReason) return;
         editor.update(() => {
-          node?.replace($createTextNode(option.command.onSelect ? "" : `${option.command.name} `)).selectEnd();
+          node
+            ?.replace(
+              $createTextNode(option.command.onSelect ? "" : `${option.command.insertText ?? option.command.name} `),
+            )
+            .selectEnd();
           closeMenu();
         });
         option.command.onSelect?.();

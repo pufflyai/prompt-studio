@@ -43,7 +43,22 @@ export const registerComposerReferences = (ctx: WorkbenchModuleContext, options:
 };
 const retries = new WeakMap<object, Map<string, () => Promise<void>>>();
 
-const draftSelections = new WeakMap<object, Map<string, ResourceRef>>();
+type DraftSelections = { selected: Map<string, ResourceRef>; counts: Map<string, number> };
+const draftSelections = new WeakMap<object, DraftSelections>();
+
+const pruneSelections = (state: DraftSelections, text: string) => {
+  const { selected, counts } = state;
+  if (!selected.size) return;
+  const next = new Map<string, number>();
+  for (const { name } of referenceOccurrences(text)) next.set(name, (next.get(name) ?? 0) + 1);
+  // After removing a duplicate we cannot tell which occurrence survived. Resolve the literal again.
+  for (const key of selected.keys()) {
+    const [name, ordinal] = key.split(":");
+    const count = next.get(name!) ?? 0;
+    if (Number(ordinal) >= count || count < (counts.get(name!) ?? 0)) selected.delete(key);
+  }
+  state.counts = next;
+};
 const createReferences = (
   workbench: WorkbenchCore,
   service: ResourceLinksService,
@@ -51,21 +66,18 @@ const createReferences = (
   draft?: object,
 ) => {
   const projectId = source.projectId!;
-  const selected = (draft && draftSelections.get(draft)) ?? new Map<string, ResourceRef>();
-  if (draft) draftSelections.set(draft, selected);
-  const prune = (text: string) => {
-    if (!selected.size) return;
-    const names = new Set(referenceOccurrences(text).map(({ key }) => key));
-    for (const name of selected.keys()) if (!names.has(name)) selected.delete(name);
-  };
+  const state: DraftSelections = (draft && draftSelections.get(draft)) ?? { selected: new Map(), counts: new Map() };
+  if (draft) draftSelections.set(draft, state);
+  const { selected } = state;
+  const prune = (text: string) => pruneSelections(state, text);
   const search: ReferenceSearch = async (query, signal) => {
     const candidates = await service.search(query, signal);
     const matches = candidates.filter(
       ({ resource }) => resource.projectId === projectId && resourceKey(source) !== resourceKey(resource),
     );
-    if (matches.filter(({ resource }) => resource.shorthand?.toLowerCase() === query.toLowerCase()).length === 1)
-      return [];
-    return matches.slice(0, 20).map(({ resource }) => {
+    const exact = matches.filter(({ resource }) => resource.shorthand?.toLowerCase() === query.toLowerCase());
+    const suggestions = [...exact, ...matches.filter((match) => !exact.includes(match))].slice(0, 20);
+    return suggestions.map(({ resource }) => {
       const title = resource.label ?? resource.shorthand ?? resource.id;
       const shorthand = resource.shorthand;
       const label = shorthand && !title.startsWith(shorthand) ? `${shorthand} · ${title}` : title;
@@ -73,6 +85,7 @@ const createReferences = (
         id: resourceKey(resource),
         label,
         description: resource.type,
+        exact: shorthand?.toLowerCase() === query.toLowerCase(),
         select(prefix) {
           const prior = referenceOccurrences(prefix);
           const base = shorthand ?? title.replace(/[^\p{L}\p{N}_-]+/gu, "-");
@@ -89,6 +102,7 @@ const createReferences = (
             name = `${base}-${++i}`;
           const normalized = name.toLowerCase();
           const ordinal = prior.filter((item) => item.name === normalized).length;
+          if (!selected.size) state.counts.clear();
           selected.set(`${normalized}:${ordinal}`, resource);
           return `#${name}`;
         },
@@ -137,7 +151,7 @@ const createReferences = (
     },
   };
   const moveTo = (draft: object) => {
-    draftSelections.set(draft, selected);
+    draftSelections.set(draft, state);
   };
   return { search, prepare, posted, linkHandler, prune, moveTo };
 };
