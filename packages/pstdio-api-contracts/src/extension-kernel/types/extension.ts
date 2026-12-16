@@ -203,6 +203,8 @@ export type ScheduleExpression = string;
 export interface ScheduleContribution<TParams extends Struct = Struct> extends ContributionDefinition<"schedule"> {
   title: Localizable<string>;
   schedule: ScheduleExpression;
+  /** Without a host assignment, follow the deviceId on this extension's project record. */
+  deviceRecordKey?: string;
   command: CommandRef<TParams, unknown>;
   params?: TParams;
   workspaceId?: string;

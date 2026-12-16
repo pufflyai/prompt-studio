@@ -77,7 +77,7 @@ const describe = (projectId: string, source: CheckedSource, saved?: ProcessEnvir
 };
 
 const grantHint = (extensionId: string) =>
-  `Allow them in the extension's details, or run \`pst extensions permissions show ${extensionId}\` and then \`pst extensions permissions grant\`.`;
+  `Allow them in Settings → Project → Environment access, or run \`pst extensions permissions show ${extensionId}\` and then \`pst extensions permissions grant\`.`;
 
 interface SourceChecks {
   releaseRegistry?: string;

@@ -144,6 +144,7 @@
         "oauthAuthorizationFailed": "登入未完成。請嘗試重新連線。"
       },
       "environmentAccess": {
+        "empty": "此擴充功能未要求任何環境變數。",
         "credentials": "認證資料",
         "store": "值會儲存在執行所連接的 Prompt Studio 伺服器的電腦上的認證管理員中，{{extension}} 可在此專案中使用這些值。留空即可保留現有值。",
         "title": "環境存取",
