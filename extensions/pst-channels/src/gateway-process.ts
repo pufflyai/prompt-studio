@@ -55,9 +55,7 @@ export const runGateway = async (
   };
   const reactions = gatewayReactions(address, (frame) => child.write(frame), controller.signal);
   const activeGateway = async () =>
-    ownsGateway((await readConnection(ctx.storage)).value, running) &&
-    (await ctx.account.projectSyncStatus()).state === "local" &&
-    !controller.signal.aborted;
+    ownsGateway((await readConnection(ctx.storage)).value, running) && !controller.signal.aborted;
   const transport = gatewayRequests(address, (frame) => child.write(frame), requestStop);
   ctx.signal.addEventListener("abort", requestStop, { once: true });
   const timeout = setTimeout(requestStop, inboundAppId ? 25_000 : 15_000);

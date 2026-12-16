@@ -3,14 +3,7 @@ import { z } from "zod";
 import { wakePrompt } from "./commands";
 import { changed } from "./events";
 import { scheduledWakeIndex } from "./indexes";
-import {
-  loadAgent,
-  profileGeneration,
-  projectAgents,
-  requireDevice,
-  requireLocalProject,
-  requireProfileGeneration,
-} from "./profiles";
+import { loadAgent, profileGeneration, projectAgents, requireDevice, requireProfileGeneration } from "./profiles";
 import {
   expiredRunReason,
   isExpired,
@@ -66,6 +59,7 @@ export const dispatchScheduledWake = defineCommand({
     const { wake, record } = await readScheduledWake(ctx.storage, wakeId);
     if (record.deleted) return { wakeId, status: "cancelled" as const };
     if (!wake) throw new Error("Scheduled wake not found.");
+    await requireDevice(ctx, wake);
     const runRecord = await ctx.storage.records.read(ctx.storage.records.id(runKey(wakeId)));
     if (runRecord.deleted || (await readWakeOwner(ctx.storage, wake)).deleted) {
       return { wakeId, status: "cancelled" as const };
@@ -178,7 +172,6 @@ export const scheduleWake = defineCommand({
   },
   async run(ctx, input) {
     requireWakeHost(ctx);
-    await requireLocalProject(ctx);
     let agentId = input.agentId;
     if (!agentId) {
       const agents = await projectAgents(ctx.storage);
@@ -242,7 +235,6 @@ export const retryScheduledWake = defineCommand({
   params: { wakeId: wakeIdParam },
   async run(ctx, input) {
     requireWakeHost(ctx);
-    await requireLocalProject(ctx);
     const wakeId = wakeIdSchema.parse(input.wakeId);
     const { wake } = await readScheduledWake(ctx.storage, wakeId);
     if (!wake) throw new Error("Scheduled wake not found.");
@@ -269,7 +261,6 @@ export const listScheduledWakes = defineCommand({
   cli: true,
   params: { cursor: params.text({ label: l10n("agents.cursor", "Page cursor") }) },
   async run(ctx, { cursor }) {
-    await requireLocalProject(ctx);
     const { deviceId } = await ctx.workspaces.getDevice();
     const page = await ctx.storage.records.query({
       index: scheduledWakeIndex.name,
@@ -331,7 +322,6 @@ export const cancelScheduledWake = defineCommand({
   cli: true,
   params: { wakeId: wakeIdParam },
   async run(ctx, input) {
-    await requireLocalProject(ctx);
     const wakeId = wakeIdSchema.parse(input.wakeId);
     const wake = await cancelScheduledWakeRecord(ctx, wakeId);
     await cancelWakeJobs(ctx, wake);

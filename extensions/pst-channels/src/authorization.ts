@@ -82,7 +82,8 @@ const readGrant = async (storage: ExtensionStorageApi, id: string) => {
 };
 const deliveryId = (grantId: string, slot: number) => `${grantId}.${slot + 1}`;
 const activeGrant = (grant: OutboundGrant, now: number) => grant.revokedAt === null && grant.expiresAt > now;
-const commitSucceeded = (outcome: { state: string } | null) => outcome?.state === "saved-locally";
+const commitSucceeded = (outcome: { state: string } | null) =>
+  outcome?.state === "saved-locally" || outcome?.state === "synced";
 const compare = ({ recordId, revision }: StorageRecord) => ({ recordId, expectedRevision: revision });
 
 export const issueOutboundGrant = async (
@@ -285,6 +286,7 @@ export const deliveryGrantAllows = async (
   storage: ExtensionStorageApi,
   delivery: Delivery,
   projectId: string,
+  deviceId: string,
   fixedTime?: number,
 ) => {
   if (!delivery.grantSubject || !delivery.grantRevision) return false;
@@ -294,6 +296,7 @@ export const deliveryGrantAllows = async (
     !destination ||
     !grant ||
     grant.projectId !== projectId ||
+    grant.deviceId !== deviceId ||
     !subjectMatches(grant.subject, delivery.grantSubject) ||
     grant.destination !== delivery.destination ||
     grant.teamId !== delivery.target.teamId ||
@@ -313,7 +316,7 @@ export const requireDeliverySubject = async (
   if (
     !delivery?.grantSubject ||
     !subjectMatches(delivery.grantSubject, authority.subject) ||
-    !(await deliveryGrantAllows(storage, delivery, authority.projectId))
+    !(await deliveryGrantAllows(storage, delivery, authority.projectId, authority.deviceId))
   )
     throw denied();
 };

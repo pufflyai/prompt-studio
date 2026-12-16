@@ -75,9 +75,10 @@ test("wrong task, project and destination cannot make a delivery and revocation 
   await expect(admit({ destination: "ungranted" })).rejects.toMatchObject({ code: "access_denied" });
   expect((await listDeliveries(storage)).records).toHaveLength(0);
   const pending = await admit();
-  expect(await deliveryGrantAllows(storage, pending, "project-a", now)).toBe(true);
+  expect(await deliveryGrantAllows(storage, pending, "project-a", owner.deviceId, now)).toBe(true);
+  expect(await deliveryGrantAllows(storage, pending, "project-a", "other-device", now)).toBe(false);
   await revokeOutboundGrant(storage, owner, grant.id, now);
-  expect(await deliveryGrantAllows(storage, pending, "project-a", now)).toBe(false);
+  expect(await deliveryGrantAllows(storage, pending, "project-a", owner.deviceId, now)).toBe(false);
   expect(await admit()).toEqual(pending);
 });
 
@@ -88,7 +89,7 @@ test("an alias edit cannot redirect an existing grant, including when the alias 
   await writeDestination(storage, previous.record, { ...previous.value!, channelId: "C999" });
   const edited = await readDestination(storage, "daily");
   await writeDestination(storage, edited.record, previous.value!);
-  expect(await deliveryGrantAllows(storage, pending, "project-a", now)).toBe(false);
+  expect(await deliveryGrantAllows(storage, pending, "project-a", owner.deviceId, now)).toBe(false);
 });
 
 test("the owning local worker consumes authorized deliveries and no other task can read a file for a send", async () => {
@@ -108,7 +109,7 @@ test("the owning local worker consumes authorized deliveries and no other task c
     params: {},
     overrides: {
       projectId: "project-a",
-      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) },
       events: {
         emit: async () => {
           controller.abort();
@@ -146,7 +147,7 @@ async function alertFixture() {
     projectId: owner.projectId,
     params: {},
     overrides: {
-      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) },
     },
   });
   let revision = "approved";
@@ -235,6 +236,9 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
   changeRevision("approved");
   expect(commands.alertParams.routineId.required).not.toBe(true);
+  const other = { ...human, invocation: { ...human.invocation, authority: { ...owner, deviceId: "other" } } };
+  await expect(commands.configureAlerts.run(other, { destination: "" })).rejects.toThrow();
+  expect(await commands.alertAllowed(ctx, queued!)).toBe(true);
   await commands.configureAlerts.run(human, { destination: "" });
   expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
 });
@@ -386,7 +390,7 @@ test("Slack owners can select an enabled routine and exact audience and see when
     storage,
     projectId: owner.projectId,
     params: {},
-    overrides: { account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) } },
+    overrides: { account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) } },
   });
   const human = { ...ctx, invocation: { ...ctx.invocation, authority: owner } };
   const routine = {
@@ -455,7 +459,7 @@ test("the short send form finds only the caller's grant and retries the same mes
       params: {},
       overrides: {
         projectId: encoded.projectId,
-        account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+        account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) },
         invocation: {
           ...makeCommandContext({ storage, params: {} }).invocation,
           authority: { ...encoded, subject: { ...subject, requestId } },
@@ -476,7 +480,7 @@ test("explicit Slack names resolve separately from aliases, including names with
     params: {},
     overrides: {
       projectId: encoded.projectId,
-      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) },
       invocation: { ...makeCommandContext({ storage, params: {} }).invocation, authority: encoded },
     },
   });

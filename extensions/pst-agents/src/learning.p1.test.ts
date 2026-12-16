@@ -261,6 +261,25 @@ async function fixture() {
 }
 
 describe("ordinary session review", () => {
+  test("sync and account outages block private reviews without hiding Supervisor activity", async () => {
+    const f = await fixture();
+    await f.enable();
+    const queued = await admitLearning(f.ctx, "foreground");
+    expect(queued?.state).toBe("queued");
+    f.ctx.account.projectSyncStatus = async () => ({ state: "synced", offlineReady: true });
+    expect(await readPolicy(f.ctx, f.agent.id)).toMatchObject({ enabled: false, available: false });
+    expect(await admitLearning(f.ctx, "foreground", { mode: "reflect", key: "shared" })).toBeNull();
+    await expect(f.enable()).rejects.toThrow("local single-owner");
+    await expect(processLearning(f.ctx, queued!.id)).rejects.toThrow("local single-owner");
+    f.ctx.account.projectSyncStatus = async () => {
+      throw new Error("account unavailable");
+    };
+    expect(await admitLearning(f.ctx, "foreground")).toBeNull();
+    expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(false);
+    expect(await activityList.run(f.ctx, { agentId: f.agent.id })).toBeDefined();
+    expect(f.submissions).toHaveLength(0);
+  });
+
   test("uses Supervisor's configured model in a new session and submits only the completed request", async () => {
     const f = await fixture();
     const policy = await f.enable();

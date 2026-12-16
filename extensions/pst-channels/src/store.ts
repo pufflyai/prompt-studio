@@ -123,8 +123,10 @@ export const save = async (
   return outcome !== null && outcome.state !== "refused" && outcome.state !== "needs-attention";
 };
 
+export const connectionKey = "slack-connection";
+
 export const readConnection = async (storage: ExtensionStorageApi) => {
-  const record = await storage.records.read(storage.records.id("slack-connection"));
+  const record = await storage.records.read(storage.records.id(connectionKey));
   return { record, value: schemaValue<Connection>(record) };
 };
 

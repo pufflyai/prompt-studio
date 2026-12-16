@@ -8,6 +8,7 @@ import {
   cancelLearning,
   checkReviewReceipt,
   type LearningReview,
+  learningAvailable,
   policyRecord,
   readLearning,
   reviewExpired,
@@ -15,7 +16,7 @@ import {
   saveLearningAdmission,
   updateReview,
 } from "./learning-storage";
-import { requireExecutionWorkspace } from "./profiles";
+import { requireExecutionWorkspace, requireLocalProject } from "./profiles";
 import { type AgentRunV1, agentCommands } from "./public";
 import { requireSaved, StaleRevision, stageMarkdown } from "./storage";
 
@@ -55,6 +56,7 @@ export async function admitLearning(
   runId: string,
   request = { mode: "automatic" as "automatic" | "reflect", key: "terminal" },
 ) {
+  if (!(await learningAvailable(ctx))) return null;
   if (!request.key.trim() || request.key.length > 160)
     throw new Error("Choose a reflection key of at most 160 characters.");
   const outcome = await ctx.commands.execute(agentCommands.runsRefresh, { params: { runId } });
@@ -204,6 +206,7 @@ async function prepareReviewSource(ctx: ExtensionContextBase, saved: Awaited<Ret
   const observed = await currentPolicy(ctx, saved.review);
   if (!observed) return false;
   const asset = await stageMarkdown(ctx.storage, JSON.stringify(source));
+  await requireLocalProject(ctx);
   requireSaved(
     await ctx.storage.records.commitIfCurrent({
       operationId: crypto.randomUUID(),
