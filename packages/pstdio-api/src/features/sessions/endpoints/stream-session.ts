@@ -90,7 +90,7 @@ const streamEntry = async (
     });
     if (deps.sessionService.store.get(id) !== entry) return "replaced";
     if (!conversation) continue;
-    const current = conversation.snapshotAndSubscribe();
+    const current = conversation.snapshotAndSubscribe({ preferPatches: true });
     const iterator = current.stream[Symbol.asyncIterator]();
     try {
       if (queue) await queue.snapshot(current.messages);

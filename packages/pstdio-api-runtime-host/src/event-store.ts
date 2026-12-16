@@ -2,6 +2,8 @@ import { EventEmitter } from "node:events";
 import type { EventStore, EventSubscriptionOptions, JsonPatch } from "pstdio-api-contracts";
 
 const DEFAULT_MAX_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
+// Limit catch-up work for a stalled transport. The history byte cap still applies independently.
+const MAX_CATCH_UP_EVENTS = 32;
 const PATCH_EVENT = "patch";
 const CLOSE_EVENT = "close";
 
@@ -58,7 +60,8 @@ export const createEventStore = (options?: EventStoreOptions) => {
     [Symbol.asyncIterator]: () => {
       const queue: StoredPatch[] = [];
       let queuedBytes = 0;
-      let conversationChanged = false;
+      // Distance from the tail, including interleaved controls. A cursor cannot pin evicted payloads.
+      let pending = 0;
       let activityPending = false;
       let controlsBeforeSnapshot = 0;
       let resolve: ((value: IteratorResult<JsonPatch>) => void) | null = null;
@@ -71,18 +74,23 @@ export const createEventStore = (options?: EventStoreOptions) => {
         ready({ value: patch, done: false });
         return true;
       };
+      const trackConversation = (entry: StoredPatch) => {
+        if (!options?.conversationSnapshot) return false;
+        const message = /^\/messages(?:\/|$)/.test(entry.patch.path);
+        if (pending) pending++;
+        else if (message) {
+          controlsBeforeSnapshot = queue.length;
+          pending = 1;
+        }
+        return message;
+      };
       const onPatch = (entry: StoredPatch) => {
         if (options?.activityOnly) {
           activityPending = !deliver({ op: "replace", path: "/activity" });
           return;
         }
         if (deliver(entry.patch)) return;
-        if (options?.conversationSnapshot && /^\/messages(?:\/|$)/.test(entry.patch.path)) {
-          // Keep the owner reference in options, never a snapshot per producer update.
-          if (!conversationChanged) controlsBeforeSnapshot = queue.length;
-          conversationChanged = true;
-          return;
-        }
+        if (trackConversation(entry)) return;
         queue.push(entry);
         queuedBytes += entry.size;
       };
@@ -110,7 +118,20 @@ export const createEventStore = (options?: EventStoreOptions) => {
         const entry = queue.shift();
         if (!entry) return;
         queuedBytes -= entry.size;
-        if (conversationChanged) controlsBeforeSnapshot--;
+        if (controlsBeforeSnapshot) controlsBeforeSnapshot--;
+        return entry.patch;
+      };
+
+      const catchUp = () => {
+        const entry = options?.preferPatches && pending <= MAX_CATCH_UP_EVENTS && history.at(-pending);
+        if (!entry) {
+          pending = 0;
+          return options!.conversationSnapshot!();
+        }
+        pending--;
+        // Controls are also retained independently so history eviction cannot lose an approval.
+        if (entry === queue[0]) takeQueued();
+        if (pending === queue.length) pending = 0;
         return entry.patch;
       };
 
@@ -120,9 +141,8 @@ export const createEventStore = (options?: EventStoreOptions) => {
             activityPending = false;
             return Promise.resolve({ value: { op: "replace" as const, path: "/activity" }, done: false });
           }
-          if (conversationChanged && controlsBeforeSnapshot === 0) {
-            conversationChanged = false;
-            return Promise.resolve({ value: options!.conversationSnapshot!(), done: false });
+          if (pending && controlsBeforeSnapshot === 0) {
+            return Promise.resolve({ value: catchUp(), done: false });
           }
           const queued = takeQueued();
           if (queued) return Promise.resolve({ value: queued, done: false });
@@ -137,7 +157,7 @@ export const createEventStore = (options?: EventStoreOptions) => {
         },
 
         return: () => {
-          conversationChanged = false;
+          pending = 0;
           activityPending = false;
           queue.length = 0;
           queuedBytes = 0;
