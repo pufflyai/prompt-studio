@@ -49,6 +49,66 @@ const projectWorkbench = () => {
   return workbench;
 };
 
+test("Prompt Studio links preview the configured resource without a workspace and stay in the conversation project", async () => {
+  const runtime = globalThis as typeof globalThis & { __PSTDIO_CONFIG__?: { apiBaseUrl?: string } };
+  const previous = runtime.__PSTDIO_CONFIG__;
+  const requested: ResourceRef[] = [];
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      const { resources } = (await request.json()) as { resources: ResourceRef[] };
+      requested.push(...resources);
+      return Response.json(
+        resources.map((resource) => ({
+          resource: { ...resource, label: "Linked workspace" },
+          target: { kind: "page", page: workspacePages.overview, resource },
+        })),
+      );
+    },
+  });
+  runtime.__PSTDIO_CONFIG__ = { apiBaseUrl: server.url.origin };
+  const workbench = projectWorkbench();
+  const errors: string[] = [];
+  const handler = createSessionLinkHandler({
+    workbench,
+    projectId,
+    origin: "http://local",
+    onError: (message) => errors.push(message),
+  });
+  const source = "pstdio://extension-resource/workspace/linked?extensionId=pstdio&projectId=";
+  const candidate = { source: source + projectId, origin: "markdown" as const };
+  const resource = { type: "workspace", id: "linked", extensionId: "pstdio", projectId };
+  try {
+    workbench.pageLocations.navigate({ kind: "page", page: workspacePages.list });
+    const presentation = await handler.resolveResource!(candidate);
+    expect(presentation).toMatchObject({ label: "Linked workspace", icon: "folder-git-2" });
+    expect(
+      parsePageUrl({ url: presentation!.href!, projectId, pages: workbench.pages.listPages() })?.resource,
+    ).toMatchObject(resource);
+    await handler.open(candidate);
+    expect(errors).toEqual([]);
+    expect(workbench.layout.getActivePanel("side")?.resource).toMatchObject(resource);
+    expect(requested.at(-1)).toEqual(resource);
+    requested.length = 0;
+    for (const uri of [
+      `${source}other`,
+      `${candidate.source}&projectId=other`,
+      "pstdio://extension-resource/ticket",
+      "pstdio://extension-resource/ticket/%ZZ",
+    ]) {
+      const invalid = { ...candidate, source: uri };
+      expect(await handler.resolveResource!(invalid)).toBeNull();
+      await handler.open(invalid);
+    }
+    expect(requested).toEqual([]);
+    expect(errors).toHaveLength(4);
+  } finally {
+    await workbench.dispose();
+    runtime.__PSTDIO_CONFIG__ = previous;
+    await server.stop(true);
+  }
+});
+
 test("absolute chat file links outside a local workspace reveal the file on this device", async () => {
   const workbench = projectWorkbench();
   const revealed: string[] = [];

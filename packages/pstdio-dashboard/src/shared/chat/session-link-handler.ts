@@ -104,10 +104,26 @@ const hasWorkspaceFile = async (input: SessionLinkHandlerInput, linkPath: string
   );
 };
 
+const resolveResourceUri = async (workbench: WorkbenchCore, projectId: string, uri: string, signal?: AbortSignal) => {
+  const resource = defaultPageResourceCodec.fromUri(uri);
+  if (!resource || uri.includes("#")) throw new Error("This Prompt Studio resource link is invalid.");
+  const params = new URL(uri).searchParams;
+  for (const [key, value] of params) {
+    if ((key !== "extensionId" && key !== "projectId") || !value.trim() || params.getAll(key).length > 1)
+      throw new Error("This Prompt Studio resource link has invalid parameters.");
+  }
+  if (resource.projectId && resource.projectId !== projectId)
+    throw new Error("This resource belongs to another project.");
+  const opening = await resolveDashboardResourceOpening(workbench, { ...resource, projectId }, signal);
+  return { resource: opening.resource, target: opening.target! };
+};
+
 export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLinkHandler => {
-  const resolveOwnedPath = async (candidate: ChatLinkCandidate, signal?: AbortSignal) => {
+  const resolveLinkedResource = async (candidate: ChatLinkCandidate, signal?: AbortSignal) => {
     const parsed = parseChatLink(candidate, input.origin);
-    if (parsed?.kind !== "file" || !input.projectId) return null;
+    if (!input.projectId) return null;
+    if (parsed?.kind === "resource") return resolveResourceUri(input.workbench, input.projectId, parsed.uri, signal);
+    if (parsed?.kind !== "file") return null;
     const workspace = sessionWorkspace(input);
     const path = workspaceLinkPath(parsed.path, workspace.workspacePath);
     return resolveResourcePath({
@@ -177,7 +193,7 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
   const resolveDestination = async (candidate: ChatLinkCandidate, signal: AbortSignal) => {
     const fileManager = fileManagerDestination(input, candidate);
     if (fileManager) return fileManager;
-    const owned = await resolveOwnedPath(candidate, signal);
+    const owned = await resolveLinkedResource(candidate, signal);
     if (owned) return { kind: "navigation" as const, target: owned.target, href: null };
     return resolve(candidate) ?? (await resolveFile(candidate, signal));
   };
@@ -244,11 +260,13 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
     async resolveResource(candidate) {
       try {
         if (fileManagerDestination(input, candidate)) return { href: null };
-        const owned = await resolveOwnedPath(candidate);
+        const owned = await resolveLinkedResource(candidate);
         if (owned)
           return {
             label: owned.resource.label ?? owned.resource.shorthand ?? owned.resource.id,
-            icon: owned.resource.icon,
+            icon:
+              owned.resource.icon ??
+              input.workbench.resources.getKind(owned.resource.type, owned.resource.extensionId)?.icon,
             href:
               owned.target.kind === "page"
                 ? serializeWorkbenchPageUrl({
@@ -311,20 +329,14 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
       }
     },
     open: (candidate) => openDestination(candidate.source, (signal) => resolveDestination(candidate, signal)),
-    openSession: (sessionId) => {
-      const invocation = input.workbench.viewers.captureContext(input.sourcePlacement);
-      return openDestination(
-        "Sending session",
-        async (signal) => {
-          const opening = await resolveDashboardResourceOpening(
-            input.workbench,
-            { type: "session", extensionId: "pstdio", id: sessionId, projectId: input.projectId },
-            signal,
-          );
-          return { kind: "navigation", target: opening.target!, href: null };
-        },
-        invocation,
-      );
-    },
+    openSession: (sessionId) =>
+      openDestination("Sending session", async (signal) => {
+        const opening = await resolveDashboardResourceOpening(
+          input.workbench,
+          { type: "session", extensionId: "pstdio", id: sessionId, projectId: input.projectId },
+          signal,
+        );
+        return { kind: "navigation", target: opening.target!, href: null };
+      }),
   };
 };

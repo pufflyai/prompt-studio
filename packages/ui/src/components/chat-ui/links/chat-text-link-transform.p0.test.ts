@@ -38,6 +38,15 @@ test("recognizes ordinary file paths in prose without agent link formatting", ()
   editor.read(() => expect($getRoot().getTextContent()).toBe(source));
 });
 
+test.each([
+  "pstdio://extension-resource/ticket/t1?extensionId=pstdio.planner&projectId=p",
+  "pstdio://extension-resource/note/O'Reilly?extensionId=example.notes&projectId=other",
+])("keeps a bare resource link and its owner and project together in prose: %s", (source) => {
+  const { editor, links } = pathEditor();
+  editor.update(() => importMarkdownToLexical(`Review ${source}.`), { discrete: true });
+  expect(links().map((node) => node.__candidate)).toEqual([{ source, origin: "text" }]);
+});
+
 test("keeps prose, versions, code blocks, and web link labels intact", () => {
   const { editor, links } = pathEditor();
   editor.update(

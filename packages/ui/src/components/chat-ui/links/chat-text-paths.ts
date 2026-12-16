@@ -33,16 +33,22 @@ const pathToken = (value: string) => {
 
 export const findChatTextPaths = (text: string) => {
   const paths: { source: string; start: number; end: number }[] = [];
-  for (const token of text.matchAll(/[^\s`"'<>]+/g)) {
-    const path = pathToken(token[0]);
+  // Resource IDs can contain apostrophes. Splitting there would discard the owner and project query.
+  for (const token of text.matchAll(/[([{]*pstdio:\/\/[^\s`"<>]+|[^\s`"'<>]+/gi)) {
+    const value = text[token.index - 1] === "'" ? token[0].replace(/'(?=[.,;:!?]*$)/, "") : token[0];
+    const path = pathToken(value);
     if (!path) continue;
     const { source, offset } = path;
     const parsed = parseChatLink({ source, origin: "text" });
+    const start = token.index + offset;
+    if (parsed?.kind === "resource") {
+      paths.push({ source, start, end: start + source.length });
+      continue;
+    }
     if (parsed?.kind !== "file") continue;
     const explicit = /^(?:\.\.?[/\\]|\/|[a-z]:[/\\]|file:|\$PROJECT\/)/i.test(source);
     const fileName = /(?:^|[/\\])[^/\\]+\.[a-z][\w-]*$/i.test(parsed.path);
     if (!explicit && (!fileName || /^(?:@|v\d|e\.g$|i\.e$)/i.test(source))) continue;
-    const start = token.index + offset;
     paths.push({ source, start, end: start + source.length });
   }
   return paths;

@@ -92,6 +92,7 @@ test("saved ticket document links survive copy, reload, history and rename", asy
       "Exact unsaved draft bytes",
     );
     const [workspace] = await (await request.get(`${apiBase}/v1/workspaces?project_id=${project.id}`)).json();
+    const ticketUri = `pstdio://extension-resource/ticket/${ticket.id}?extensionId=pstdio.planner&projectId=${project.id}`;
     const session = await (
       await request.post(`${apiBase}/v1/sessions`, {
         data: {
@@ -99,13 +100,19 @@ test("saved ticket document links survive copy, reload, history and rename", asy
           workspace_id: workspace.id,
           title: "Draft and saved links",
           agent: "pstdio.workbench-fixture.harness.fake",
-          prompt: `[Draft](.pstdio/extension-storage/pstdio.planner/tickets/${ticket.shorthand}/draft.md) and [Saved](${bodyLink.href})`,
+          prompt: `[Ticket](${ticketUri}), [Draft](.pstdio/extension-storage/pstdio.planner/tickets/${ticket.shorthand}/draft.md) and [Saved](${bodyLink.href})`,
         },
       })
     ).json();
     await page.goto(
       `/projects/${project.id}/session?resource=${encodeURIComponent(`pstdio://extension-resource/session/${session.id}`)}`,
     );
+    const ticketLink = page.getByRole("link", { name: new RegExp(ticket.shorthand) }).last();
+    await expect(ticketLink).toHaveAttribute("href", new RegExp(`^/projects/${project.id}/`));
+    await ticketLink.press("Enter");
+    const side = page.locator('[data-workbench-panel="side"]');
+    await expect(side.getByText("Saved body bytes", { exact: false }).first()).toBeVisible();
+    await expect(page).toHaveURL(isSessionUrl(project.id, session.id));
     await page.getByRole("link", { name: "Draft", exact: true }).last().click();
     await expect(page.locator(".monaco-editor .view-lines:visible")).toContainText(/Exact\s+unsaved\s+draft\s+bytes/);
     // Chat links preview beside the conversation, so it stays open for the next link.
