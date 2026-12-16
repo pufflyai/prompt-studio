@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { extname } from "node:path";
-import { withFileMutationLock } from "pstdio-paths";
+import { withFileMutationLockAsync } from "pstdio-paths";
 
 const limit = 10_000_000;
 export const logFiles = (path: string) => {
@@ -95,15 +95,19 @@ const append = (path: string, line: string) => {
 };
 export const rotatingDestination = (path: string, sync: boolean) => ({
   write(line: string) {
-    const emit = () => {
+    // An uncontended append still completes inline. On contention the host must
+    // process worker exits before it can reclaim a terminated writer's lock.
+    const emit = async () => {
       try {
-        withFileMutationLock(path, () => append(path, line));
+        await withFileMutationLockAsync(path, () => {
+          append(path, line);
+        });
       } catch {
         // Disk-full or permission errors must not turn a recoverable failure into a crash.
         process.stderr.write("Unable to append to the runtime log.\n");
       }
     };
-    if (sync) emit();
+    if (sync) void emit();
     else queueMicrotask(emit);
   },
 });
