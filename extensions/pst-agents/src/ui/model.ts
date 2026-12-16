@@ -74,7 +74,14 @@ export function createReflectionSender(submit: (request: { runId: string; key: s
   };
 }
 
-export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () => void) => () => void) {
+export function createLoader<T>(
+  read: () => Promise<T>,
+  subscribe: (
+    refresh: (ids?: string[]) => void,
+    current: () => T | undefined,
+  ) => (() => void) & { loaded?: () => void },
+  patch?: (data: T, ids: string[]) => Promise<T>,
+) {
   let state: { data?: T; error?: string; loading: boolean } = { loading: true };
   let generation = 0;
   let stopped = false;
@@ -82,19 +89,43 @@ export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () 
   const publish = () => {
     for (const listener of listeners) listener();
   };
-  const refresh = async () => {
+  let loaded: (() => void) | undefined;
+  let queued = false;
+  let paging = false;
+  const current = (request: number) => !stopped && request === generation;
+  const refresh = async (ids?: string[]) => {
+    queued = false;
     const request = ++generation;
     state = { ...state, loading: true, error: undefined };
     publish();
     try {
-      const data = await read();
-      if (!stopped && request === generation) state = { data, loading: false };
+      const data = await (ids && state.data && patch ? patch(state.data, ids) : read());
+      if (current(request)) state = { data, loading: false };
     } catch (error) {
-      if (!stopped && request === generation) state = { ...state, error: String(error), loading: false };
+      if (current(request)) state = { ...state, error: String(error), loading: false };
     }
-    if (!stopped && request === generation) publish();
+    if (current(request)) {
+      publish();
+      if (queued) void refresh();
+      else loaded?.();
+    }
+  };
+  const invalidate = async (ids?: string[]) => {
+    if (state.loading && state.data) {
+      queued = true;
+      return;
+    }
+    await refresh(ids);
   };
   return {
+    invalidate,
+    beginPage() {
+      paging = true;
+      return () => {
+        paging = false;
+        if (!stopped && !state.loading) loaded?.();
+      };
+    },
     get: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -104,9 +135,13 @@ export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () 
     },
     start() {
       stopped = false;
-      const stop = subscribe(() => {
-        void refresh();
-      });
+      const stop = subscribe(
+        (ids) => {
+          void invalidate(ids);
+        },
+        () => (state.loading || paging ? undefined : state.data),
+      );
+      loaded = stop.loaded;
       void refresh();
       return () => {
         stopped = true;
@@ -114,7 +149,7 @@ export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () 
         stop();
       };
     },
-    refresh,
+    refresh: () => refresh(),
     replaceData(data: T) {
       if (stopped) return;
       generation++;
@@ -139,14 +174,62 @@ export async function readPages<T extends { items: { id: string }[]; nextCursor:
   return { ...first, items, nextCursor };
 }
 
-export function subscribeAgentData(events: WebviewEventsClient, refresh: () => void, activity: boolean) {
-  const stops = [
-    agentsChanged,
-    ...(activity ? [viewDataEvents.sessionsChanged, viewDataEvents.workspacesChanged] : []),
-  ].map((event) => events.subscribe(event, refresh));
-  return () => {
-    for (const stop of stops) stop();
+export async function refreshRows<T extends { items: { id: string }[] }>(
+  data: T,
+  ids: string[],
+  read: (ids: string[]) => Promise<T["items"]>,
+) {
+  const updates = new Map<string, T["items"][number]>();
+  for (let offset = 0; offset < ids.length; offset += 12) {
+    for (const row of await read(ids.slice(offset, offset + 12))) updates.set(row.id, row);
+  }
+  return { ...data, items: data.items.map((row) => updates.get(row.id) ?? row) };
+}
+
+export interface ActivityScope {
+  id: string;
+  sessionId?: string | null;
+  workspaceId?: string | null;
+}
+export function subscribeAgentData(
+  events: WebviewEventsClient,
+  refresh: (ids?: string[]) => void,
+  activity: boolean,
+  current?: () => ActivityScope[] | undefined,
+) {
+  const stops = [events.subscribe(agentsChanged, () => refresh())];
+  const pending = { sessionId: new Set<string>(), workspaceId: new Set<string>() };
+  const loaded = () => {
+    const items = current?.();
+    if (!items || !(pending.sessionId.size || pending.workspaceId.size)) return;
+    const matches = items.filter(
+      (item) =>
+        (item.sessionId && pending.sessionId.has(item.sessionId)) ||
+        (item.workspaceId && pending.workspaceId.has(item.workspaceId)),
+    );
+    pending.sessionId.clear();
+    pending.workspaceId.clear();
+    if (matches.length) refresh(matches.map((item) => item.id));
   };
+  if (activity) {
+    const watch = (event: typeof viewDataEvents.sessionsChanged, field: keyof typeof pending) =>
+      events.subscribe(event, (change) => {
+        const ids = change?.type === "changed" && change.resourceIds;
+        if (!ids || !current) return refresh();
+        for (const id of ids) pending[field].add(id);
+        loaded();
+      });
+    stops.push(
+      watch(viewDataEvents.sessionsChanged, "sessionId"),
+      watch(viewDataEvents.workspacesChanged, "workspaceId"),
+    );
+  }
+  return Object.assign(
+    () => {
+      for (const stop of stops) stop();
+    },
+    { loaded },
+  );
 }
 
 export function acknowledgeDraft<T extends object>(current: T | undefined, submitted: T, saved: Partial<T>) {
@@ -163,4 +246,31 @@ export function groupThreads<T extends { threadId: string }>(items: readonly T[]
     threads.set(item.threadId, turns);
   }
   return [...threads.values()];
+}
+
+// A scoped refresh or pagination retains unchanged row objects. Keep their
+// requests, including pending ones, until those rows leave the loaded window.
+export function createReplyLoader<Row extends { id: string }, Answer>(
+  read: (ids: string[]) => Promise<{ answer: Answer }[]>,
+) {
+  const replies = new WeakMap<Row, Promise<Answer>>();
+  return (rows: Row[]) => {
+    const missing = rows.filter((row) => !replies.has(row));
+    for (let i = 0; i < missing.length; i += 12) {
+      const batch = missing.slice(i, i + 12);
+      const request = read(batch.map((row) => row.id));
+      batch.forEach((row, index) => {
+        replies.set(
+          row,
+          request
+            .then((result) => result[index].answer)
+            .catch((error) => {
+              replies.delete(row);
+              throw error;
+            }),
+        );
+      });
+    }
+    return rows.map((row) => replies.get(row)!);
+  };
 }

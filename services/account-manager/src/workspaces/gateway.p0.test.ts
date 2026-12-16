@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createWorkspaceGateway } from "./gateway";
+import { openWorkspacePreview } from "./preview";
 
 const managerOrigin = "https://accounts.fixture.test/accounts";
 const controllerOrigin = "http://controller.fixture.test";
@@ -127,17 +128,17 @@ test("serves Cloud monitoring through an approved device sign-in", async () => {
   expect((await call(query, "operator-grant")).status).toBe(502);
 });
 
-function workspaceResponse(url: URL, previewOrigin?: string) {
+function workspaceResponse(url: URL, deadline: string, previewOrigin?: string) {
   if (url.pathname.endsWith("/preview-grants")) return Response.json({}, { status: 201 });
   if (url.pathname.endsWith("/previews/web"))
     return Response.json({
       url: `https://${workspaceId.replaceAll("-", "")}-web.${previewOrigin}/.pc/open?token=fixture-only`,
-      expires_at: new Date(Date.now() + 70_000).toISOString(),
+      expires_at: new Date(Date.now() + 10_800_000).toISOString(),
     });
   return Response.json({
     id: workspaceId,
     external_id: `pstdio-preview-${job.runId}`,
-    deadline_at: new Date(Date.now() + 90_000).toISOString(),
+    deadline_at: deadline,
   });
 }
 
@@ -152,9 +153,15 @@ function principalResponse(url: URL, init: RequestInit | undefined, onKey: () =>
   }
   if (url.pathname === `/v1/principals/${principalId}/keys`) {
     onKey();
+    if (JSON.parse(String(init?.body)).scopes.join() === "previews:open")
+      return Response.json({ token: "preview-key" }, { status: 201 });
     return Response.json({ token: "scoped-controller-key" }, { status: 201 });
   }
 }
+
+// Only preview grants and invitations use the preview-only key.
+const controllerKey = (url: URL) =>
+  /\/(preview-grants|previews\/web)$/.test(url.pathname) ? "preview-key" : "scoped-controller-key";
 
 function publishedRuntime(body: string, versions: Set<string>) {
   const { manifest } = JSON.parse(body);
@@ -174,6 +181,7 @@ function fixture(
   revokeOnKey = false,
   jobs?: Parameters<typeof createWorkspaceGateway>[0]["jobs"],
 ) {
+  const deadline = new Date(Date.now() + 7_200_000).toISOString();
   let revoked = false;
   const versions = new Set<string>();
   const launches = new Map<string, object>();
@@ -198,7 +206,7 @@ function fixture(
       return Response.json({
         accountId: "fixture-account",
         deviceId: "fixture-device",
-        expiresAt: new Date(Date.now() + 120_000).toISOString(),
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
       });
     }
     if (url.pathname === "/readyz") return Response.json({ checks: { "policy-reconciliation": policyStatus } });
@@ -210,13 +218,13 @@ function fixture(
       expect(token).toBe("Bearer fixture-operator-key");
       return publishedRuntime(String(init.body), versions);
     }
-    expect(token).toBe("Bearer scoped-controller-key");
+    expect(token).toBe(`Bearer ${controllerKey(url)}`);
     if (url.pathname === "/v1/templates")
       return Response.json({
         items: [{ name: "web-preview" }, ...[...versions].map((version) => ({ name: "workspace-job", version }))],
         next_cursor: "next",
       });
-    return handleLaunch(url, init) ?? workspaceResponse(url, previewOrigin);
+    return handleLaunch(url, init) ?? workspaceResponse(url, deadline, previewOrigin);
   }) as typeof fetch;
   const gateway = createWorkspaceGateway(
     {
@@ -238,6 +246,7 @@ function fixture(
   return {
     call,
     calls,
+    deadline,
     revoke: () => {
       revoked = true;
     },
@@ -291,7 +300,7 @@ test("rejects unknown templates and controller action injection before issuing a
 });
 
 test("opens a one-use invitation on the deployment view host with a bounded grant", async () => {
-  const { call, calls } = fixture("views.fixture.net");
+  const { call, calls, deadline } = fixture("views.fixture.net");
   const now = Date.now();
   const response = await call(`/v1/workspaces/${workspaceId}/previews/web`, {
     method: "POST",
@@ -302,9 +311,15 @@ test("opens a one-use invitation on the deployment view host with a bounded gran
   expect(response.headers.get("cache-control")).toBe("no-store");
   const body = await response.json();
   expect(new URL(body.url).hostname).toBe(`${workspaceId.replaceAll("-", "")}-web.views.fixture.net`);
-  expect(Date.parse(body.expires_at) - now).toBeLessThan(61_000);
+  const keys = calls.filter(({ url }) => url.endsWith("/keys")).map(({ body }) => JSON.parse(body!));
+  expect(keys).toHaveLength(2);
+  expect(Date.parse(keys[0].expires_at)).toBeLessThanOrEqual(now + 301_000);
+  expect(keys[1]).toMatchObject({ scopes: ["previews:open"], expires_at: deadline });
+  expect(body.expires_at).toBe(deadline);
   const grant = JSON.parse(calls.find(({ url }) => url.endsWith("/preview-grants"))!.body!);
+  expect(grant.lifetime).toBe("ceiling");
   expect(grant.previews).toEqual(["web"]);
+  expect(grant.ceilingAt).toBe(body.expires_at);
   expect(JSON.parse(calls.at(-1)!.body!)).toEqual({ session: { mode: "top_level" }, grantId: grant.id });
   expect(calls.find(({ url }) => url.endsWith("/preview-grants"))?.token).toBe(calls.at(-1)?.token);
 });
@@ -508,6 +523,45 @@ test("replayed launches recover the original job even after the transfer signatu
   expect(retry.status).toBe(200);
   expect((await retry.json()).id).toBe(workspaceId);
   expect((await submit("make serve")).status).toBe(409);
+});
+
+test.each(["workspace", "invitation", "expired workspace"])("bounds preview access by the %s", async (limit) => {
+  const deadline = Date.now() + (limit === "expired workspace" ? -1 : 7_200_000);
+  const invitation = limit === "invitation" ? Date.now() + 600_000 : deadline + 60_000;
+  const keys: number[] = [];
+  let grant: { ceilingAt?: string; lifetime?: string } = {};
+  const controller = async (path: string, init?: RequestInit) => {
+    if (path.endsWith("/preview-grants")) {
+      grant = JSON.parse(String(init?.body));
+      return Response.json({}, { status: 201 });
+    }
+    if (path.endsWith("/previews/web"))
+      return Response.json({
+        url: `https://${workspaceId.replaceAll("-", "")}-web.views.fixture.net/.pc/open?token=fixture-only`,
+        expires_at: new Date(invitation).toISOString(),
+      });
+    return Response.json({ deadline_at: new Date(deadline).toISOString() });
+  };
+  const response = await openWorkspacePreview({
+    origins: { api: new URL(managerOrigin), views: new URL("https://views.fixture.net") },
+    identity: { accountId: "account", deviceId: "device" },
+    workspaceId,
+    name: "web",
+    signal: new AbortController().signal,
+    request: controller,
+    async previewRequest(expires) {
+      keys.push(expires);
+      return controller;
+    },
+  });
+  if (limit === "expired workspace") {
+    expect(response.status).toBe(409);
+    expect(keys).toEqual([]);
+    return;
+  }
+  expect(keys).toEqual([deadline]);
+  expect(grant).toMatchObject({ ceilingAt: new Date(deadline).toISOString(), lifetime: "ceiling" });
+  expect(Date.parse((await response.json()).expires_at)).toBe(Math.min(deadline, invitation));
 });
 
 test("hard admission blocks stop discovery and uploads but allow recovery of existing results", async () => {
