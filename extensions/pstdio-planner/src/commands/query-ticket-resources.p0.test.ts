@@ -40,3 +40,20 @@ test("an exact shorthand precedes title matches even on a one-result page", asyn
   });
   expect(result.items.map((item) => item.label)).toEqual(["T-2 Referenced ticket"]);
 });
+
+test("suggestions preserve the parent path without reading board badges", async () => {
+  const storage = createMemoryStorage();
+  const parent = await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Parent" } }));
+  await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Child", parentId: parent.id } }));
+  const ctx = makeCommandContext({ storage, params: {} });
+  const result = await queryTicketResources(ctx, {
+    query: "child",
+    providerId: "tickets",
+    limit: 25,
+    renderer: { rendererId: "tickets" },
+  });
+  expect(result.items[0]?.target).toMatchObject({
+    resource: { shorthand: "T-2", label: "T-2 Child", projectId: ctx.projectId },
+    parent: { resource: { id: parent.id, shorthand: "T-1" } },
+  });
+});

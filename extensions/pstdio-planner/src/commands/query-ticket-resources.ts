@@ -1,69 +1,83 @@
 import type { CommandPaletteResourceContribution, StoragePredicate } from "@pstdio/sdk/extensions";
 import { TICKET_RESOURCE_ICON } from "../data/mappers";
-import { readTicketViewPage } from "../data/query-ticket-page";
+import { ensureTicketStorage } from "../data/read-migrated-tickets";
+import { boardTicketIndex } from "../data/storage-indexes";
 import { ticketPageTarget } from "../data/ticket-page-target";
+import { ticketQuerySummary } from "../data/ticket-query-summary";
+import {
+  plannerOwnerFor,
+  readTicketParentLookup,
+  ticketDisplayTitle,
+  ticketResourceReference,
+} from "../data/ticket-resource-hierarchy";
+import type { TicketSummary } from "../data/ticket-summary";
 import { activeTicket } from "../data/ticket-view-state";
 
 const contains = (field: string, value: string) => ({ field, op: "textContains" as const, value });
 
-const exactTickets = async (
-  ctx: Parameters<CommandPaletteResourceContribution["query"]>[0],
-  query: string,
-  matchedIds: string[],
-  limit: number,
-) => {
-  const exact: StoragePredicate = {
-    any: [
-      { field: "id", op: "in", value: matchedIds },
-      { field: "shorthand", op: "eq", value: query.toUpperCase() },
-    ],
-  };
-  const first =
-    query && (matchedIds.length || /-\d+$/.test(query))
-      ? await readTicketViewPage(
-          ctx,
-          { page: { limit, offset: 0, search: "", fields: ["title", "id"] } },
-          { where: { all: [activeTicket, exact] } },
-          ["title", "id"],
-        )
-      : undefined;
-  return (first?.result.rows ?? []).map((row) => ({
-    id: row.id,
-    label: `${row.resource.shorthand ?? ""} ${row.title}`.trim(),
-    icon: TICKET_RESOURCE_ICON,
-    target: ticketPageTarget(row.resource),
-  }));
-};
-
 export const queryTicketResources: CommandPaletteResourceContribution["query"] = async (ctx, input) => {
   const query = (input.query ?? "").trim().toLowerCase();
+  const limit = Math.min(input.limit ?? 100, 100);
+  await ensureTicketStorage(ctx);
+  const index = await boardTicketIndex(ctx.storage);
   const matches = query ? await ctx.resources.findByShorthand({ kind: "ticket", shorthand: query.toUpperCase() }) : [];
   const matchedIds = matches.map(({ id }) => id);
   const [prefix, suffix] = query.split(/ (.*)/s);
-  const any: StoragePredicate[] = [
-    contains("title", query),
-    contains("shorthand", query),
-    { field: "id", op: "in", value: matchedIds },
-  ];
+  const any: StoragePredicate[] = [contains("title", query), contains("shorthand", query)];
   if (suffix !== undefined) any.push({ all: [contains("shorthand", prefix), contains("title", suffix)] });
-  const limit = Math.min(input.limit ?? 100, 100);
-  const items = await exactTickets(ctx, query, matchedIds, limit);
-  const seen = new Set(items.map((item) => item.id));
-  let cursor: string | undefined, revision: string | undefined;
-  while (items.length < limit) {
-    const page = { limit, offset: 0, cursor, revision, search: "", fields: ["title", "id"] };
-    const { result } = await readTicketViewPage(ctx, { page }, { where: { all: [activeTicket, { any }] } });
-    // Candidate pages stay bounded; the exact displayed-label match precedes the output limit.
-    for (const row of result.rows) {
-      if (seen.has(row.id)) continue;
-      const label = `${row.resource.shorthand ?? ""} ${row.title}`.trim();
-      if (!matchedIds.includes(row.id) && !label.toLowerCase().includes(query)) continue;
-      items.push({ id: row.id, label, icon: TICKET_RESOURCE_ICON, target: ticketPageTarget(row.resource) });
-      if (items.length === limit) break;
+
+  // Search the same active index as the board, without computing card badges and linked resources per keystroke.
+  const selected = new Map<string, TicketSummary>();
+  const collect = async (predicate: StoragePredicate, exact: boolean) => {
+    let cursor: string | undefined, revision: string | undefined;
+    while (selected.size < limit) {
+      const page = await ctx.storage.records.query({
+        index,
+        fields: ["id", "shorthand", "title", "parentId"],
+        limit,
+        cursor,
+        revision,
+        where: { all: [activeTicket, predicate] },
+        orderBy: [{ field: "position", direction: "asc" }],
+      });
+      for (const { fields } of page.records) {
+        const ticket = ticketQuerySummary(fields);
+        if (!ticket || (!exact && !ticketDisplayTitle(ticket).toLowerCase().includes(query))) continue;
+        selected.set(ticket.id, ticket);
+        if (selected.size === limit) break;
+      }
+      if (!page.cursor) break;
+      cursor = page.cursor;
+      revision = page.revision;
     }
-    if (!result.page.cursor) break;
-    cursor = result.page.cursor;
-    revision = result.page.revision;
+  };
+  if (query && (matchedIds.length || /-\d+$/.test(query))) {
+    await collect(
+      {
+        any: [
+          { field: "id", op: "in", value: matchedIds },
+          { field: "shorthand", op: "eq", value: query.toUpperCase() },
+        ],
+      },
+      true,
+    );
   }
+  await collect({ any }, false);
+  const parents = await readTicketParentLookup(ctx, selected);
+  const extensionId = plannerOwnerFor(ctx);
+  const items = [...selected.values()].map((ticket) => {
+    const resource = {
+      ...ticketResourceReference(ticket, parents, extensionId),
+      projectId: ctx.projectId,
+      extensionId,
+      icon: TICKET_RESOURCE_ICON,
+    };
+    return {
+      id: ticket.id,
+      label: ticketDisplayTitle(ticket),
+      icon: TICKET_RESOURCE_ICON,
+      target: ticketPageTarget(resource),
+    };
+  });
   return { items };
 };
