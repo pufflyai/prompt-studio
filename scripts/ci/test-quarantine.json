@@ -732,7 +732,7 @@
     "name": "packaged queued requests > editor cancellation with steering",
     "platforms": ["darwin"],
     "arch": "arm64",
-    "owner": "PS-1517",
+    "owner": "PS-1530",
     "evidence": [
       "https://github.com/pufflyai/prompt-studio/pull/3106",
       "https://github.com/pufflyai/prompt-studio/pull/2928"
