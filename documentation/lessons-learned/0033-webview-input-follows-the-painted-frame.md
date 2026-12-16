@@ -21,7 +21,7 @@
 - After showing a container that holds a webview, wait until the host has painted it before clicking inside it.
   A trial click on the host iframe (`iframe.click({ trial: true })`) waits for the iframe to stay in place across
   painted host frames. See `openPerformanceDetails` in
-  [packaged-performance-helpers.ts](../../clients/desktop/src/e2e/packaged-performance-helpers.ts).
+  [packaged-performance-helpers.ts](https://github.com/pufflyai/prompt-studio/blob/70972f07dbeca6aafae7b170788e32aa2186e9d5/clients/desktop/src/e2e/packaged-performance-helpers.ts#L75-L78).
 - Waiting for state inside the webview, such as `toBeChecked()`, does not prove that the host has painted.
 
 ## Evidence
