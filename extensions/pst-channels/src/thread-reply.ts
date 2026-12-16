@@ -44,6 +44,14 @@ export const slackRequest = async (ctx: CommandContext, event: Inbound, files: I
   };
 };
 
+// Leaves out the plan Slack already shows. A shortened plan leaves the rest of its text to the answer.
+const withoutPlan = (full: string, posted?: string) => {
+  if (!posted) return full;
+  if (full.startsWith(posted)) return full.slice(posted.length).trim();
+  const shown = posted.slice(0, -1);
+  return posted.endsWith("…") && full.startsWith(shown) ? `…${full.slice(shown.length)}` : full;
+};
+
 export const readFinal = async (
   ctx: CommandContext,
   event: Inbound,
@@ -58,7 +66,7 @@ export const readFinal = async (
   // Read the whole text when a plan comes first, so the plan never takes space from the answer's limit.
   const max = limit ?? maxSlackMessageLength;
   const full = finalSlackText(receipt, messages, posted ? Number.POSITIVE_INFINITY : max);
-  let text = posted && full.startsWith(posted) ? full.slice(posted.length).trim() : full;
+  let text = withoutPlan(full, posted);
   if (text.length > max) text = `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;
   // An answer that is only the plan text is already in the thread. Short direct answers look like this.
   if (full && !text) await settle("completed");

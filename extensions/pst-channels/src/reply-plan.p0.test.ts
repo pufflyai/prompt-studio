@@ -8,6 +8,7 @@ import { earlyPlanText } from "./plan-opening";
 import { planOpening, planStepIds, planStoppedNote } from "./reply-plan";
 import type { SlackMessage } from "./slack-ingress";
 import { type Connection, channelIndexes, deliveryJournal, save, stageDeliveryPayload } from "./store";
+import { replyId } from "./task-reply";
 import { isDirected, maxRequestPromptLength, slackRequest } from "./thread-reply";
 
 type Messages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
@@ -82,6 +83,8 @@ const setup = async ({ replyMode }: { replyMode?: Binding["replyMode"] } = {}) =
   const state = {
     messages: [prompt(requestId)] as Messages,
     receipt: null as (SessionSubmissionReceipt & { audiencePartition: string }) | null,
+    // The Slack event whose request the receipt belongs to.
+    receiptEvent: "",
     prompts: [] as string[],
     // A command error the Supervisor returns instead of a receipt, such as a deleted session.
     refusal: null as string | (() => string) | null,
@@ -105,12 +108,14 @@ const setup = async ({ replyMode }: { replyMode?: Binding["replyMode"] } = {}) =
             const status = refusal === "target_unavailable" ? "rejected" : "failed";
             return { ok: false, status, code: refusal, reason: refusal };
           }
-          if (command.id === "external-start") {
+          const { eventId } = input.params as { eventId: string };
+          if (command.id === "external-start" || command.id === "external-continue") {
             state.prompts.push(String((input.params as { prompt: string }).prompt));
+            state.receiptEvent = eventId;
             state.receipt = {
               key: "external-key",
               sessionId: "native-session",
-              requestId,
+              requestId: command.id === "external-start" ? requestId : `native-session:${state.prompts.length}`,
               projectId: "project-a",
               deviceId: "device-a",
               status: "running",
@@ -124,8 +129,8 @@ const setup = async ({ replyMode }: { replyMode?: Binding["replyMode"] } = {}) =
             value: {
               contractVersion: 1,
               runId: "external-key",
-              status: state.receipt ? "submitted" : "queued",
-              target: state.receipt,
+              status: state.receipt && state.receiptEvent === eventId ? "submitted" : "queued",
+              target: state.receiptEvent === eventId ? state.receipt : null,
             },
           };
         }) as CommandContext["commands"]["execute"],
@@ -233,6 +238,64 @@ test.each([
   await acceptInbound(storage, followUp);
   const stored = (await readInbound(storage, inboundId(followUp))).value!;
   expect(await isDirected(ctx, stored)).toBe(directed);
+});
+
+test("a continued thread posts a plan once an unmentioned follow-up acts, and a quiet acknowledgement stays silent", async () => {
+  const { storage, state, posts, drain, finish } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  finish("completed");
+  await drain(4);
+  expect(posts).toEqual([opening, "The build is green again."]);
+  const followUp = async (eventId: string, text: string, ts: string) => {
+    const message = { ...root, kind: "message" as const, text, eventId, messageTs: ts };
+    await acceptInbound(storage, message);
+    await drain(3);
+    return state.receipt!.requestId;
+  };
+  const second = await followUp("Ev-rerun", "can you also rerun the flaky test", "1710000005.000001");
+  expect(second).toBe("native-session:2");
+  expect(state.prompts[1]).toContain("write one or two sentences saying what you will do");
+  const rerun = (parts: Messages[number]["parts"]): Messages => [
+    ...answered,
+    prompt(second),
+    { id: "rerun", role: "assistant", parts },
+  ];
+  // Text alone may still be a quiet reply, so it waits for the agent to act.
+  state.messages = rerun([
+    { type: "text", text: "I will rerun the flaky test." },
+    { type: "reasoning", text: "" },
+  ]);
+  await drain(3);
+  expect(posts).toHaveLength(2);
+  state.messages = rerun([
+    { type: "text", text: "I will rerun the flaky test." },
+    { type: "tool", tool: "shell" },
+  ]);
+  await drain(3);
+  expect(posts.at(-1)).toBe("I will rerun the flaky test.");
+  state.messages = [
+    ...rerun(state.messages.at(-1)!.parts),
+    { id: "done", role: "assistant", parts: [{ type: "text", text: "It passed." }] },
+  ];
+  state.receipt = { ...state.receipt!, status: "completed", assistantMessageIds: ["rerun", "done"] };
+  await drain(4);
+  expect(posts.slice(2)).toEqual(["I will rerun the flaky test.", "It passed."]);
+  const third = await followUp("Ev-thanks", "thanks", "1710000006.000001");
+  state.messages = [
+    ...state.messages,
+    prompt(third),
+    { id: "quiet", role: "assistant", parts: [{ type: "text", text: "NO_SLACK_REPLY" }] },
+  ];
+  await drain(3);
+  state.receipt = { ...state.receipt!, status: "completed", assistantMessageIds: ["quiet"] };
+  await drain(4);
+  expect(posts).toHaveLength(4);
+  const statusOf = async (messageTs: string) =>
+    (await readInbound(storage, inboundId({ ...root, messageTs }))).value?.status;
+  expect(await statusOf("1710000005.000001")).toBe("completed");
+  expect(await statusOf("1710000006.000001")).toBe("completed");
 });
 
 test("a plan waiting on an approval still posts", async () => {
@@ -571,7 +634,8 @@ test.each([
   );
   await drain(4);
   const sent = [...posts, ...actions.flatMap((action) => ("text" in action ? [action.text] : []))];
-  expect(sent).toEqual([`${"a".repeat(2999)}…`, "Done."]);
+  // Slack shows the opening shortened, so the answer carries on where it stopped.
+  expect(sent).toEqual([`${"a".repeat(2999)}…`, `…${"a".repeat(101)}.Done.`]);
 });
 
 test("the plan never takes space from a long answer in the same message", async () => {
@@ -654,6 +718,48 @@ test("an uncertain plan never holds back the answer", async () => {
   await drain(4);
   expect(posts).toEqual(["The build is green again."]);
   expect((await inbound())?.status).toBe("completed");
+});
+
+test("an uncertain plan that matches the answer never stands in for it", async () => {
+  const { state, posts, transport, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = spoken({ type: "text", text: opening }, { type: "step-finish" });
+  const post = transport.post;
+  transport.post = async () => ({ kind: "uncertain" });
+  await drain(2);
+  transport.post = post;
+  finish("completed", state.messages);
+  await drain(4);
+  expect(posts).toEqual([opening]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("a session lost while its answer waits to retry notes below the plan only once the answer cannot be sent", async () => {
+  const { storage, state, posts, transport, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const post = transport.post;
+  transport.post = async () => ({ kind: "rateLimited", retryAfterMs: 60_000 });
+  finish("completed");
+  await drain(3);
+  transport.post = post;
+  state.refusal = "expired_submission_key";
+  // The outbound loop may still send the answer, so no note yet.
+  await drain(3);
+  expect(posts).toEqual([opening]);
+  expect((await inbound())?.status).toBe("replying");
+  const journal = deliveryJournal(storage);
+  const answer = (await journal.read(replyId((await inbound())!)))!;
+  await journal.save(answer, {
+    ...answer,
+    revision: answer.revision + 1,
+    retryAt: null,
+    error: "retry_window_expired",
+  });
+  await drain(3);
+  expect(posts).toEqual([opening, planStoppedNote]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "expired_submission_key" });
 });
 
 test("a completed request without an answer notes below its plan that it stopped", async () => {

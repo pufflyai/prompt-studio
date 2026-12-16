@@ -4,7 +4,7 @@ import { type DeliveryAuthorization, type DeliveryTransport, recoverDelivery } f
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
 import { limitOpening, readOpening } from "./plan-opening";
-import { dispatchReply, type FinalReply, finalReplyStarted } from "./reply-delivery";
+import { dispatchReply, type FinalReply, finalReplyState } from "./reply-delivery";
 import { type Connection, deliveryJournal, readDeliveryText, save, schemaValue } from "./store";
 import { replyDelivery } from "./task-reply";
 import { isDirected, readFinal } from "./thread-reply";
@@ -51,8 +51,6 @@ const settleEarlyPlan = async (ctx: CommandContext, event: Inbound, requestId: s
 };
 
 const planSkipped = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-skipped/${id}`);
-// The whole opening, which Slack may show shortened. The answer must not repeat any of it.
-const planOpeningText = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-text/${id}`);
 
 // Posts the agent's opening explanation while its request is still running. Every write rechecks
 // the binding and that the same request is still active, so a finished request never gets a late plan.
@@ -88,8 +86,6 @@ export const sendEarlyPlan = async (
       return;
     }
     if (!text || (await authorize()) !== true) return;
-    const opening = await ctx.storage.records.read(planOpeningText(ctx, id));
-    await save(ctx.storage, opening, { schema: 1, text });
     plan = await replyDelivery(ctx, event, id, limitOpening(text));
   }
   await dispatchReply(ctx, plan, running, transport, authorize);
@@ -131,8 +127,10 @@ export const closeEarlyPlan = async (
   transport: DeliveryTransport,
   authorize: () => Promise<DeliveryAuthorization>,
 ) => {
-  // An answer already on its way needs no note.
-  if (await finalReplyStarted(ctx, event, requestId)) return true;
+  // An answer Slack may show needs no note. One the outbound loop may still send is waited for.
+  const answer = await finalReplyState(ctx, event, requestId);
+  if (answer === "shown") return true;
+  if (answer === "waiting") return false;
   const shown = await settleEarlyPlan(ctx, event, requestId, running);
   if (shown === "pending") return false;
   if (!shown) return true;
@@ -146,14 +144,13 @@ export const closeEarlyPlan = async (
  */
 export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport, authorize }: FinalReply) => {
   // A retry must strip the same plan text, so the answer it reads matches the one it started.
-  const started = await finalReplyStarted(ctx, event, receipt.requestId);
+  const started = (await finalReplyState(ctx, event, receipt.requestId)) !== "none";
   const shown = await settleEarlyPlan(ctx, event, receipt.requestId, running);
   if (shown === "pending") return true;
   if (!shown) return;
-  const id = planStepIds(event, receipt.requestId).plan;
-  const opening = schemaValue<{ schema: 1; text: string }>(await ctx.storage.records.read(planOpeningText(ctx, id)));
-  const plan = await deliveryJournal(ctx.storage).read(id);
-  const posted = opening?.text ?? (plan ? await readDeliveryText(ctx.storage, plan) : undefined);
+  // Only a plan Slack confirmed is left out of the answer. An uncertain one may never have arrived.
+  const plan = await deliveryJournal(ctx.storage).read(planStepIds(event, receipt.requestId).plan);
+  const posted = plan?.status === "delivered" ? await readDeliveryText(ctx.storage, plan) : undefined;
   // A reply drafted with the reply command is the answer, whatever the transcript says.
   if (started || event.customReplyDigest) return posted;
   const text = await readFinal(
