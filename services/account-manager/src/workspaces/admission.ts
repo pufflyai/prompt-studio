@@ -67,6 +67,34 @@ export function workspaceBudgetMonths(start: Date, minutes: number) {
   return beginning === end ? [`${beginning}-01`] : [`${beginning}-01`, `${end}-01`];
 }
 
+type JobReservation = PolicyConfig["templates"][string];
+export type BudgetBlock = "overdue" | "unfunded" | "exhausted";
+
+async function monthlyBlock(client: Pool | PoolClient, required: string[], cents: number) {
+  const { rows: months } = await client.query<{ month: string; remaining: number | null }>(
+    `WITH required AS (SELECT unnest($1::date[]) AS month)
+         SELECT required.month::text, (20000 - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
+         FROM required LEFT JOIN ${schema}.months funded ON funded.month = required.month
+         LEFT JOIN ${schema}.charges charge ON charge.month = required.month
+         GROUP BY required.month, funded.fixed_cents`,
+    [required],
+  );
+  if (!months.length || months.some(({ remaining }) => remaining === null)) return "unfunded" as const;
+  if (months.some(({ remaining }) => remaining !== null && remaining < cents)) return "exhausted" as const;
+}
+
+// A read-only hint for new jobs. Temporary slot contention belongs in the
+// controller queue. Only the locked transaction below can authorize a launch.
+export async function workspaceBudgetBlock(pool: Pool, reservation: JobReservation) {
+  const { rows } = await pool.query<{ at: string; overdue: boolean }>(`
+    SELECT statement_timestamp()::text AS at, EXISTS (
+      SELECT 1 FROM ${schema}.reservations
+      WHERE released_at IS NULL AND reserved_until <= statement_timestamp()
+    ) AS overdue`);
+  if (rows[0]!.overdue) return "overdue" as const;
+  return monthlyBlock(pool, workspaceBudgetMonths(new Date(rows[0]!.at), reservation.minutes), reservation.cents);
+}
+
 async function reserveTransaction(pool: Pool, work: (client: PoolClient) => Promise<Response>) {
   const client = await pool.connect();
   let committed = false;
@@ -125,7 +153,7 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
          FROM ${schema}.reservations WHERE released_at IS NULL`,
         [deployment, at],
       );
-      if (!active[0] || active[0].overdue) return capacity();
+      if (!active[0] || active[0].overdue) return denied();
       const { rows: prior } = await client.query<Reservation>(
         `SELECT principal_id, template_name, released_at, reserved_until <= $3::timestamptz AS expired
          FROM ${schema}.reservations WHERE deployment = $1 AND workspace_id = $2`,
@@ -138,15 +166,8 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
       }
       if (active[0].active >= 12) return capacity();
       // Reserve the entire amount in every touched UTC month. Retain the charge after releasing the slot.
-      const { rows: months } = await client.query<{ month: string; remaining: number | null }>(
-        `WITH required AS (SELECT unnest($1::date[]) AS month)
-         SELECT required.month::text, (20000 - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
-         FROM required LEFT JOIN ${schema}.months funded ON funded.month = required.month
-         LEFT JOIN ${schema}.charges charge ON charge.month = required.month
-         GROUP BY required.month, funded.fixed_cents`,
-        [workspaceBudgetMonths(new Date(at), minutes)],
-      );
-      if (!months.length || months.some(({ remaining }) => remaining === null || remaining < cents)) return capacity();
+      const months = workspaceBudgetMonths(new Date(at), minutes);
+      if (await monthlyBlock(client, months, cents)) return denied();
       await client.query(
         `INSERT INTO ${schema}.reservations (deployment, workspace_id, principal_id, template_name, reserved_until)
          VALUES ($1, $2, $3, $4, $6::timestamptz + $5::int * interval '1 minute')`,
@@ -155,7 +176,7 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
       await client.query(
         `INSERT INTO ${schema}.charges (deployment, workspace_id, month, cents)
          SELECT $1, $2, month, $3 FROM unnest($4::date[]) AS month`,
-        [deployment, workspace_id, cents, months.map(({ month }) => month)],
+        [deployment, workspace_id, cents, months],
       );
       return accepted(workspace_id);
     });
