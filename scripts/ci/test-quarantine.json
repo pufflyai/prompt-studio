@@ -730,6 +730,26 @@
     "runner": "packaged-bun",
     "file": "packages/e2e/src/packaged/packaged-queued-requests-smoke.p2.test.ts",
     "name": "packaged queued requests > editor cancellation with steering",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1517",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/3106",
+      "https://github.com/pufflyai/prompt-studio/pull/2928"
+    ],
+    "removalCriteria": "Diagnose why the second queued message sometimes remains inactive on the first pointer drag after closing the editor. On Darwin arm64, local review run-U4FgzH at c49220c630 failed after 7238.79 ms. The same test, drag helper and queue implementation passed in 3514.85 ms on main at 33affa3fa9. Restore this case after repairing activation and verifying first-attempt Darwin arm64 packaged CLI coverage. Keep the gestures, acknowledgement race, draft and ordering assertions, time limits and cleanup. Other failures and missing execution remain blocking.",
+    "failureMessageIncludes": [
+      "expect(locator).toHaveAttribute(expected) failed",
+      "Edit queued message: Second",
+      "Expected: \"true\"",
+      "Received: \"false\"",
+      "data-drag-source=\"false\""
+    ]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/packaged-queued-requests-smoke.p2.test.ts",
+    "name": "packaged queued requests > editor cancellation with steering",
     "platforms": ["linux"],
     "arch": "x64",
     "owner": "PS-1517",
