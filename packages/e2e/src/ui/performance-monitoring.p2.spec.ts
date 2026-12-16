@@ -55,15 +55,6 @@ test("measures while the Performance Monitoring extension is loaded and shows it
   expect(await observations()).toHaveLength(0);
   await page.locator("footer").getByRole("button", { name: "Performance", exact: true }).click();
   await expect(preparedFrame).toHaveCount(1);
-  // The guest scrolls within a bounded viewport even as readings grow.
-  await expect
-    .poll(() =>
-      preparedFrame.evaluate((frame) => {
-        const height = frame.getBoundingClientRect().height;
-        return height > 0 && height <= Math.ceil(window.innerHeight * 0.7);
-      }),
-    )
-    .toBe(true);
   await expect.poll(() => details.evaluate(() => document.visibilityState)).toBe("visible");
   await expect.poll(observations).toHaveLength(1);
   const [firstObservation] = await observations();
@@ -92,6 +83,76 @@ test("measures while the Performance Monitoring extension is loaded and shows it
   await expect(highlighting).toBeChecked();
   await details.getByText("Highlight React renders", { exact: true }).click();
   await expect(page.locator("canvas[data-react-scan]")).toBeHidden();
+});
+
+test("performance details resize to late content and scroll at the window edge", async ({ page, request }) => {
+  const response = await request.post(`${apiBase}/v1/projects`, {
+    data: folderProjectInput({ name: "Performance popover sizing" }),
+  });
+  const project = await response.json();
+  try {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
+    await page.goto(`/projects/${project.id}/`);
+    await page.locator("footer").getByRole("button", { name: "Performance", exact: true }).click();
+
+    const frame = page.locator('iframe[title="Performance details"]');
+    const details = frame.contentFrame().getByTestId("performance-popover");
+    const viewport = details.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+    const metrics = viewport.locator(':scope > [data-part="content"]');
+    const highlighting = details.getByRole("checkbox", { name: "Highlight React renders" });
+    const highlightLabel = details.getByText("Highlight React renders", { exact: true });
+    const copy = details.getByRole("button", { name: "Copy performance snapshot" });
+    const popover = page.getByRole("dialog", { name: "Performance details" });
+    await expect(details.getByText("CPU is measured in the desktop app")).toBeVisible();
+    await expect(highlighting).toBeEnabled();
+    const frameHeight = () => frame.evaluate((element) => element.clientHeight);
+    await expect.poll(frameHeight).toBeGreaterThan(0);
+    await expect.poll(frameHeight).toBeLessThan(700);
+    const shortHeight = await frameHeight();
+    // Simulate metrics arriving after the workbench has measured the compact view.
+    await metrics.evaluate((content, height) => {
+      const lateReading = document.createElement("div");
+      lateReading.id = "late-reading";
+      lateReading.style.height = `${height}px`;
+      content.append(lateReading);
+    }, 740 - shortHeight);
+
+    await expect.poll(frameHeight).toBeGreaterThan(700);
+    await expect.poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+    await expect(highlightLabel).toBeInViewport();
+
+    const lateReading = metrics.locator("#late-reading");
+    await lateReading.evaluate((reading) => {
+      reading.style.height = "960px";
+    });
+    await expect
+      .poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight))
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() =>
+        popover.evaluate((element) => {
+          const bounds = element.getBoundingClientRect();
+          return bounds.top >= 0 && bounds.bottom <= innerHeight;
+        }),
+      )
+      .toBe(true);
+    await lateReading.hover({ position: { x: 30, y: 30 } });
+    const scrollTop = () => viewport.evaluate((element) => element.scrollTop);
+    const beforeWheel = await scrollTop();
+    await page.mouse.wheel(0, 200);
+    await expect.poll(scrollTop).toBeGreaterThan(beforeWheel);
+    await expect(copy).toBeInViewport();
+    await expect(highlightLabel).toBeInViewport();
+    await highlightLabel.click();
+    await expect(highlighting).toBeChecked();
+
+    await lateReading.evaluate((reading) => reading.remove());
+    await expect.poll(frameHeight).toBe(shortHeight);
+    await expect(highlightLabel).toBeInViewport();
+  } finally {
+    await request.delete(`${apiBase}/v1/projects/${project.id}`);
+  }
 });
 
 test("short status popovers keep fixed bottom actions reachable", async ({ page, request }) => {
