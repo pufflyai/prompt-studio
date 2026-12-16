@@ -853,3 +853,35 @@ test("a competing worker can wait for an intent published before its admission s
     release.resolve();
   }
 });
+
+test("interrupting a saved reply leaves recovery available without replaying it on the next send", async () => {
+  const { ctx, agent, inputs } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const agentId = agent.id;
+  const root = await activitySubmit.run(ctx, { agentId, key: "start", prompt: "Start" });
+  const threadId = root.id;
+  const controller = new AbortController();
+  const interrupted = {
+    ...ctx,
+    signal: controller.signal,
+    events: {
+      ...ctx.events,
+      emit: async () => {
+        controller.abort(new Error("Interrupted"));
+        return undefined as never;
+      },
+    },
+  };
+  await expect(
+    activitySubmit.run(interrupted, { agentId, threadId, key: "interrupted", prompt: "First reply" }),
+  ).rejects.toThrow("Interrupted");
+  const later = { ...ctx, signal: AbortSignal.timeout(1000) };
+  await expect(activitySubmit.run(later, { agentId, threadId, key: "later", prompt: "Next reply" })).rejects.toThrow(
+    "unconfirmed",
+  );
+  expect(inputs.map((i) => i.prompt)).toEqual(["Start"]);
+  const { items } = await activityList.run(ctx, { agentId, threadId });
+  const reply = items.find((item) => item.needsResolution)!;
+  expect(await retrySavedRun(ctx, reply.id, "manual")).toMatchObject({ sessionId: root.sessionId, requestId: "r2" });
+  expect(inputs.map((i) => i.prompt)).toEqual(["Start", "First reply"]);
+});

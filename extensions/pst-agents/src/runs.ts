@@ -39,13 +39,22 @@ import {
   checkRepeatedWake,
   createRunIntent,
   isMatchingRunReceipt,
+  loadRun,
   loadTask,
   type RunTrigger,
   runSchema,
   type WakeRequest,
   wakeSchema,
 } from "./run-schema";
-import { markUnconfirmedReply, matchesThread, PendingReply, replyTarget, replyThread, retryReply } from "./run-thread";
+import {
+  checkPendingReply,
+  markUnconfirmedReply,
+  matchesThread,
+  PendingReply,
+  replyTarget,
+  replyThread,
+  retryReply,
+} from "./run-thread";
 import { bindRunWorkspace } from "./run-workspace";
 import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
@@ -53,7 +62,7 @@ export const runKind = "persistent-agent-run";
 const admissions = new Map<string, Promise<AgentRun>>();
 const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
 
-export { type AgentRun, loadTask } from "./run-schema";
+export { type AgentRun, loadRun, loadTask } from "./run-schema";
 
 export { hash } from "./storage";
 
@@ -68,12 +77,6 @@ export function projectRunStatus<T extends string>(projectId: string, id: string
 
 function runState(run: AgentRun): AgentRun {
   return { ...run, status: projectRunStatus(run.projectId, run.id, run.status) };
-}
-
-export async function loadRun(storage: ExtensionStorageApi, id: string) {
-  const record = await storage.records.read(storage.records.id(runKey(id)));
-  if (!record.exists || record.deleted) return null;
-  return { record, run: runSchema.parse(record.value) };
 }
 
 export async function readRun(storage: ExtensionStorageApi, id: string) {
@@ -168,8 +171,7 @@ async function checkActiveRun(
 ) {
   const sameThread = matchesThread(active, thread);
   if (sameThread && active.status === "uncertain" && active.targetSessionId) {
-    if (active.reason) throw new AgentBusy(active.reason);
-    throw new PendingReply();
+    checkPendingReply(active);
   }
   if (active.admissionKey) {
     if (!receipt && (await hasFinishedScheduledSession(ctx, active))) return;
@@ -199,7 +201,11 @@ function admitSavedRun(ctx: CommandContext, saved: NonNullable<Awaited<ReturnTyp
   const flight = flightId(ctx.projectId, saved.run.id);
   const existing = admissions.get(flight);
   if (existing) return existing;
-  const pending = performAdmission(ctx, saved);
+  const pending = performAdmission(ctx, saved).catch(async (error) => {
+    // Preflight can fail after publication but before the host submission starts.
+    await markUnconfirmedReply(ctx, saved).catch(() => undefined);
+    throw error;
+  });
   admissions.set(flight, pending);
   const release = () => {
     if (admissions.get(flight) === pending) admissions.delete(flight);

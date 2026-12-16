@@ -1,7 +1,7 @@
 import type { ExtensionStorageApi, SessionSubmissionReceipt, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { type Agent, supervisorName } from "./profiles";
-import { hash, readMarkdown } from "./storage";
+import { hash, readMarkdown, runKey } from "./storage";
 
 export const taskFiles = z
   .array(z.strictObject({ fileId: z.string().min(1).max(128), name: z.string().min(1).max(512) }))
@@ -49,6 +49,12 @@ export const runSchema = z.strictObject({
   reason: z.string().optional(),
 });
 export type AgentRun = z.infer<typeof runSchema>;
+
+export async function loadRun(storage: ExtensionStorageApi, id: string) {
+  const record = await storage.records.read(storage.records.id(runKey(id)));
+  if (!record.exists || record.deleted) return null;
+  return { record, run: runSchema.parse(record.value) };
+}
 
 export const wakeSchema = z.strictObject({
   agentId: z.string().min(1).max(100),

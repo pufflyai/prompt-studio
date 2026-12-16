@@ -1,7 +1,7 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import type { Agent } from "./profiles";
 import { matchesRoutineSession } from "./routine-store";
-import { type AgentRun, loadRun } from "./runs";
+import { type AgentRun, loadRun } from "./run-schema";
 import { saveRecords } from "./storage";
 
 const replies = new Map<string, Promise<AgentRun>>();
@@ -74,6 +74,18 @@ export function matchesThread(run: AgentRun, thread?: AgentRun) {
 
 export class PendingReply extends Error {}
 
+const unconfirmed = "Acceptance is unconfirmed. Review this reply or retry it.";
+const admissionGraceMs = 30_000;
+
+export function checkPendingReply(run: AgentRun) {
+  // A worker that exits abruptly cannot mark its intent. After the grace period
+  // require explicit recovery with the original key, never a new submission.
+  if (run.reason || Date.now() - Date.parse(run.createdAt) >= admissionGraceMs) {
+    throw new Error(run.reason ?? unconfirmed);
+  }
+  throw new PendingReply();
+}
+
 export async function markUnconfirmedReply(
   ctx: CommandContext,
   saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
@@ -84,7 +96,7 @@ export async function markUnconfirmedReply(
     {
       recordId: record.recordId,
       expectedRevision: record.revision,
-      set: { "/reason": "Acceptance is unconfirmed. Review this reply or retry it." },
+      set: { "/reason": unconfirmed },
     },
   ]);
 }
