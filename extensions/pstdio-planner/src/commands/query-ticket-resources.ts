@@ -18,7 +18,9 @@ const contains = (field: string, value: string) => ({ field, op: "textContains" 
 const activeMatches = (predicate?: StoragePredicate): StoragePredicate =>
   predicate ? { all: [activeTicket, predicate] } : activeTicket;
 
-export const queryTicketResources: CommandPaletteResourceContribution["query"] = async (ctx, input) => {
+type QueryArgs = Parameters<CommandPaletteResourceContribution["query"]>;
+
+export const queryTicketResources = async (ctx: QueryArgs[0], input: QueryArgs[1] & { cursor?: string }) => {
   const query = (input.query ?? "").trim().toLowerCase();
   const limit = Math.min(input.limit ?? 100, 100);
   await ensureTicketStorage(ctx);
@@ -31,13 +33,14 @@ export const queryTicketResources: CommandPaletteResourceContribution["query"] =
 
   // Search the same active index as the board, without computing card badges and linked resources per keystroke.
   const selected = new Map<string, TicketSummary>();
-  const collect = async (predicate: StoragePredicate | undefined, exact: boolean) => {
-    let cursor: string | undefined, revision: string | undefined;
+  const collect = async (predicate: StoragePredicate | undefined, exact: boolean, start?: string) => {
+    let cursor = start,
+      revision: string | undefined;
     while (selected.size < limit) {
       const page = await ctx.storage.records.query({
         index,
         fields: ["id", "shorthand", "title", "parentId"],
-        limit,
+        limit: limit - selected.size,
         cursor,
         revision,
         where: activeMatches(predicate),
@@ -49,12 +52,13 @@ export const queryTicketResources: CommandPaletteResourceContribution["query"] =
         selected.set(ticket.id, ticket);
         if (selected.size === limit) break;
       }
-      if (!page.cursor) break;
+      if (!page.cursor) return undefined;
       cursor = page.cursor;
       revision = page.revision;
     }
+    return cursor;
   };
-  if (query && (matchedIds.length || /-\d+$/.test(query))) {
+  if (!input.cursor && query && (matchedIds.length || /-\d+$/.test(query))) {
     await collect(
       {
         any: [
@@ -65,7 +69,7 @@ export const queryTicketResources: CommandPaletteResourceContribution["query"] =
       true,
     );
   }
-  await collect(query ? { any } : undefined, false);
+  const nextCursor = await collect(query ? { any } : undefined, false, input.cursor);
   const parents = await readTicketParentLookup(ctx, selected);
   const extensionId = plannerOwnerFor(ctx);
   const items = [...selected.values()].map((ticket) => {
@@ -82,5 +86,5 @@ export const queryTicketResources: CommandPaletteResourceContribution["query"] =
       target: ticketPageTarget(resource),
     };
   });
-  return { items };
+  return nextCursor ? { items, nextCursor } : { items };
 };

@@ -57,3 +57,17 @@ test("suggestions preserve the parent path without reading board badges", async 
     parent: { resource: { id: parent.id, shorthand: "T-1" } },
   });
 });
+
+test("a later bounded page continues the list without repeating the previous matches", async () => {
+  const storage = createMemoryStorage();
+  for (const title of ["Plan first", "Plan second", "Plan third"])
+    await createTicketCommand.run(...makeCommandArgs({ storage, params: { title } }));
+  const ctx = makeCommandContext({ storage, params: {} });
+  const input = { query: "Plan", providerId: "tickets", limit: 2, renderer: { rendererId: "tickets" } };
+  const page = await queryTicketResources(ctx, input);
+  expect(page.items).toHaveLength(2);
+  expect(page.nextCursor).toBeString();
+  const last = await queryTicketResources(ctx, { ...input, cursor: page.nextCursor });
+  expect(last.items.map((item) => item.label)).toEqual(["T-3 Plan third"]);
+  expect(last.nextCursor).toBeUndefined();
+});
