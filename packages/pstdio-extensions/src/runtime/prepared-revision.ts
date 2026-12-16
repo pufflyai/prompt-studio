@@ -96,11 +96,55 @@ export const runsOnThisHost = (revision: PreparedExtensionRevision | null) => {
   }
 };
 
-// This is deliberately the entire foreground cache check. Freshness is checked later in the
-// worker; source hashing here would put the same scan back on the startup critical path.
+// A new executable must rebundle local code. Use the last adopted copy, because
+// the editable folder can contain changes the user has not reloaded.
+export const canRebuildAdoptedSource = (revision: PreparedExtensionRevision | null) => {
+  if (
+    !revision ||
+    revision.prebuiltRelease ||
+    typeof revision.host !== "string" ||
+    revision.host === preparationHostIdentity()
+  )
+    return false;
+  const [format, layout, api, executable, platform, arch, extra] = revision.host.split(":");
+  const declared = revision.manifest?.enginesPstdio;
+  return (
+    format === String(PREPARATION_FORMAT) &&
+    layout === String(SNAPSHOT_FORMAT) &&
+    !!api &&
+    !!executable &&
+    platform === process.platform &&
+    arch === process.arch &&
+    extra === undefined &&
+    typeof declared === "string" &&
+    Bun.semver.satisfies(api, "^0.6.0") &&
+    Bun.semver.satisfies(EXTENSION_API_VERSION, "^0.7.0") &&
+    supportsExtensionApiVersion(declared, api) &&
+    canLoadExtensionOnHost(declared, EXTENSION_API_VERSION)
+  );
+};
+
+export const rebuildAdoptedSource = async (sourcePath: string, previous: PreparedExtensionRevision) => {
+  // An unchanged installation can retain its verified origin. Check the original
+  // inputs again after preparation so an edit during the build cannot be adopted.
+  const key = previous.contentKey && revisionId(`${previous.contentKey}:${preparationHostIdentity()}`);
+  const unchanged = key && (await inspectExtensionLoadKey(sourcePath)) === key;
+  const prepared = await prepareExtensionRevision(unchanged ? sourcePath : previous.packagePath, {
+    priority: "requested",
+  });
+  if (unchanged && prepared.contentKey !== previous.contentKey)
+    throw new Error("Extension changed while rebuilding its adopted revision.");
+  const revision = { ...prepared, sourceHash: previous.sourceHash, webviews: previous.webviews };
+  await acceptPreparedRevision(sourcePath, revision, { expectedState: preparedRevisionState(previous) });
+  return revision;
+};
+
+// Inspecting an adopted source must not start a build or import disabled code.
+// The loader rebuilds an inherited snapshot when it actually needs its callbacks.
 export const readAcceptedRevision = async (sourcePath: string) => {
   try {
     const revision: PreparedExtensionRevision = JSON.parse(await readFile(acceptedRevisionPath(sourcePath), "utf8"));
+    if (canRebuildAdoptedSource(revision)) return revision;
     if (!runsOnThisHost(revision)) return null;
     await Promise.all([
       access(revision.entryPath),

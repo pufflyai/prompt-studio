@@ -7,6 +7,7 @@ import { type ExtensionApiProvider, readPackageManifest, unavailableManifestLoad
 import { PreparedEntryUnavailableError, retainPreparedRevision } from "./prepared-cache";
 import {
   acceptedRevisionPath,
+  canRebuildAdoptedSource,
   type PreparedExtensionRevision,
   preparationHostIdentity,
   preparedCacheRoot,
@@ -181,11 +182,9 @@ export const acceptRevision = (
     const verifiedInstall =
       revision.verifiedInstall ??
       (revision.contentKey && current?.contentKey === revision.contentKey ? current.verifiedInstall : undefined);
-    // Reads treat a revision this executable cannot run as absent: an earlier host/format, or a
-    // prebuilt release for another bundle host. An inherited release that still runs here stays
-    // current. Its replacement uses that same guard; a compatible revision accepted in the
-    // meantime still participates in the CAS below.
-    if (!runsOnThisHost(current)) current = null;
+    // Keep the same guard as readAcceptedRevision. Rebuilding an adopted snapshot
+    // must not overwrite a concurrent reload or a change to its webviews.
+    if (!runsOnThisHost(current) && !canRebuildAdoptedSource(current)) current = null;
     if (
       expectedState !== undefined &&
       preparedRevisionState(current) !== expectedState &&
