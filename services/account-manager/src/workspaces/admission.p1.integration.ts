@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { Pool } from "pg";
 import { createAuthorityFixture } from "../authority.fixture";
 import * as implementation from "../index";
@@ -71,6 +71,7 @@ test("independent deployment controllers share the same effective monthly budget
   await owner.query("INSERT INTO pstdio_workspace_budget.months SELECT month, 19680 FROM unnest($1::date[]) AS month", [
     monthly,
   ]);
+  using clock = spyOn(performance, "now").mockReturnValue(0);
   const flights = Array.from({ length: 5 }, (_, i) => ({ target: i % 2, input: launch() }));
   const decisions = await Promise.all(flights.map(({ target, input }) => request(target, "", input)));
   expect(decisions.map(({ status }) => status).sort()).toEqual([200, 200, 200, 403, 403]);
@@ -103,6 +104,14 @@ test("independent deployment controllers share the same effective monthly budget
   const count = warnings.length;
   expect((await request(1, "", launch())).status).toBe(403);
   expect(warnings).toHaveLength(count);
+  clock.mockReturnValue(60_000);
+  expect((await request(1, "", launch())).status).toBe(403);
+  expect(warnings).toHaveLength(count + 1);
+
+  // The three admitted launches have charged 300 cents. Exactly 100 more must fit.
+  await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 19600");
+  expect((await request(1, "", launch())).status).toBe(200);
+  expect((await request(1, "", launch())).status).toBe(403);
 
   await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 0");
   await Promise.all(Array.from({ length: 15 }, () => request(0, "", launch())));
