@@ -1,4 +1,8 @@
 import { defineRecipe } from "@chakra-ui/react";
+import { chatWorkspaceBackground } from "./chat-composer";
+
+// The virtualizer and the narrow rail share the same vertical spacing in pixels.
+export const outlineEntryPitch = { min: 4, max: 8, touch: 24 };
 
 export const chatOutlineRecipe = defineRecipe({
   base: {
@@ -6,86 +10,47 @@ export const chatOutlineRecipe = defineRecipe({
       position: "absolute",
       insetInlineStart: "0",
       insetBlock: "0",
+      display: "flex",
+      alignItems: "center",
       pointerEvents: "none",
       width: "9",
       zIndex: 2,
+      "--chat-outline-pitch": String(outlineEntryPitch.max),
+      "@media (pointer: coarse)": { "--chat-outline-pitch": String(outlineEntryPitch.touch) },
     },
     "& [data-chat-transcript]": { px: "xs" },
-    // Reserve room only for the closed trigger. The open outline can float over the transcript.
-    "&[data-has-outline=true] [data-chat-transcript]": {
-      paddingInlineStart: "9",
+    "@container (width < 52rem)": {
+      "& [data-outline-rail]": {
+        // Keep the entire hit area inside the transcript padding until the rail expands.
+        width: "{spacing.xs}",
+        height: "min(45%, {sizes.60}, calc(var(--chat-outline-height) + 2 * {spacing.xs}))",
+        py: "xs",
+        pointerEvents: "auto",
+        "&:not(:hover, :has(:focus-visible))": {
+          // A native scrollbar can be wider than the resting strip in beveled themes.
+          "--chakra-pstdio-scrollbar-size": "0px",
+          "& [data-part=scrollbar]": { visibility: "hidden" },
+          "& [data-outline-mark]": { width: "50%" },
+          "& [aria-current] [data-outline-mark]": { width: "75%" },
+        },
+        "&:is(:hover, :has(:focus-visible))": {
+          width: "full",
+          bg: chatWorkspaceBackground,
+          borderEndRadius: "xs",
+          transition: "width {durations.panel-close} {easings.enter}",
+          _motionReduce: { transition: "none" },
+        },
+      },
     },
-    "& [data-chat-outline]": {
-      position: "relative",
+    "& [data-outline-entry]": {
       display: "flex",
       alignItems: "center",
-      height: "full",
-      "--chat-outline-bubble-height": "min(100%, {sizes.60}, calc(var(--chat-outline-height) + 2px))",
-    },
-    // Make the gutter beside the open bubble hoverable so the pointer can travel diagonally to any row.
-    "& [data-outline-open]::before": {
-      content: '""',
-      position: "absolute",
-      insetInline: "0",
-      insetBlockStart: "50%",
-      transform: "translateY(-50%)",
-      height: "var(--chat-outline-bubble-height)",
+      width: "full",
+      cursor: "pointer",
       pointerEvents: "auto",
+      focusVisibleRing: "inside",
     },
-    "& [data-outline-trigger]": {
-      position: "relative",
-      boxSize: "9",
-      insetInlineStart: "calc(-1 * {spacing.xs})",
-      transition: "inset-inline-start {durations.panel-close} {easings.enter}",
-      _motionReduce: { transition: "none" },
-      shadow: "sm",
-      borderRadius: "full",
-      bg: "bg",
-      pointerEvents: "auto",
-    },
-    "& [data-outline-open] [data-outline-trigger], & [data-outline-trigger]:focus-visible": { insetInlineStart: "0" },
-    "& [data-outline-rail]": {
-      position: "absolute",
-      insetInlineStart: "100%",
-      width: "min({sizes.60}, calc(100cqw - {sizes.9} - 2 * {spacing.xs}))",
-      height: "var(--chat-outline-bubble-height)",
-      borderWidth: "1px",
-      borderRadius: "xs",
-      bg: "bg",
-      shadow: "md",
-      visibility: "hidden",
-    },
-    "& [data-outline-open] [data-outline-rail]": { visibility: "visible", pointerEvents: "auto" },
-    // The reading column is 46rem wide. The inline outline fits when each side has a 3rem gutter.
-    "@container (min-width: 52rem)": {
-      "& [data-chat-outline-host]": { insetInlineStart: "xs" },
-      "&[data-has-outline=true] [data-chat-transcript]": { paddingInlineStart: "xs" },
-      "& [data-outline-trigger], & [data-outline-open]::before": { display: "none" },
-      "& [data-outline-rail]": {
-        position: "static",
-        width: "full",
-        height: "full",
-        borderWidth: "0",
-        bg: "transparent",
-        shadow: "none",
-        visibility: "visible",
-      },
-      "& [data-outline-open] [data-outline-rail]": { pointerEvents: "none" },
-    },
-    // The inline rail leaves the space between buttons transparent to pointer input.
-    "& [data-outline-entry]": { display: "flex", alignItems: "center", width: "full", px: "xs", pointerEvents: "auto" },
-    "& [data-outline-label]": {
-      minWidth: "0",
-      overflow: "hidden",
-      textOverflow: "ellipsis",
-      whiteSpace: "nowrap",
-      textStyle: "label/S/regular",
-      textAlign: "start",
-      marginInlineStart: "xs",
-    },
-    "& [data-outline-entry]:has([data-outline-label]):is(:hover, :focus-visible, [aria-current])": { bg: "bg.subtle" },
     "& [data-outline-mark]": {
-      flexShrink: "0",
       width: "2",
       h: "0.5",
       bg: "fg.muted",
@@ -93,7 +58,14 @@ export const chatOutlineRecipe = defineRecipe({
         "width {durations.panel-close} {easings.enter}, background-color {durations.panel-close} {easings.enter}",
       _motionReduce: { transition: "none" },
     },
-    "& [data-outline-entry][aria-current] [data-outline-mark]": { bg: "fg" },
+    "& [data-outline-entry][aria-current] [data-outline-mark]": { width: "3", bg: "fg" },
     "& [data-outline-entry]:is(:hover, :focus-visible) [data-outline-mark]": { width: "5", bg: "fg" },
+    // The inline rail fits beside the 46rem reading column when each side has a 3rem gutter.
+    "@container (min-width: 52rem)": {
+      "& [data-chat-outline-host]": { insetInlineStart: "xs", "--chat-outline-pitch": "0" },
+      "& [data-outline-rail]": { width: "full", height: "full" },
+      "& [data-outline-entry]": { px: "xs" },
+      "& [data-outline-entry][aria-current]:not(:hover, :focus-visible) [data-outline-mark]": { width: "2" },
+    },
   },
 });

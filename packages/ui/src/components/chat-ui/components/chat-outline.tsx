@@ -1,21 +1,13 @@
-import { Box, chakra, IconButton, Stack, Text } from "@chakra-ui/react";
-import { ListIcon } from "lucide-react";
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  PureComponent,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { Box, chakra, Stack, Text } from "@chakra-ui/react";
+import { defaultRangeExtractor } from "@tanstack/react-virtual";
+import { type CSSProperties, type KeyboardEvent, PureComponent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
+import { outlineEntryPitch } from "@/theme/recipes/chat-outline";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import type { ChatMessageRow } from "./chat-message-rows";
-import { getOutlineEntries, hasOutlineEntries } from "./chat-outline-entries";
+import { getOutlineEntries } from "./chat-outline-entries";
 
 export const ChatOutlineHost = ({
   enabled,
@@ -32,9 +24,6 @@ interface ChatOutlineProps {
   onJump: (index: number) => void;
 }
 
-// The wide rail compresses long histories to fit more turns at a glance.
-const outlineEntryPitch = { max: 16, min: 4 };
-
 const outlineButtonIndex = (target: EventTarget | null) => {
   const button = target instanceof Element ? target.closest<HTMLButtonElement>("[data-outline-entry]") : null;
   if (button) return Number(button.dataset.outlineEntry);
@@ -42,38 +31,27 @@ const outlineButtonIndex = (target: EventTarget | null) => {
 
 export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) => {
   const [selectedEntryId, setSelectedEntryId] = useState<string>();
-  const [openedBy, setOpenedBy] = useState<"hover" | "activation" | null>(null);
-  const open = openedBy !== null;
-  const [{ height, compactPitch }, setLayout] = useState({ height: 0, compactPitch: 0 });
-  const compact = compactPitch > 0;
-  const closed = compact && !open;
-  const entries = closed ? [] : getOutlineEntries(rows);
-  const hasEntries = closed ? hasOutlineEntries(rows) : entries.length > 0;
-  const outlineId = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const outline = useRef<HTMLDivElement>(null);
+  const [focusedIndex, setFocusedIndex] = useState<number>();
+  const entries = getOutlineEntries(rows);
+  const hasEntries = entries.length > 0;
   const viewport = useRef<HTMLDivElement>(null);
+  const [{ height, compactPitch }, setLayout] = useState({ height: 0, compactPitch: 0 });
   useLayoutEffect(() => {
     const element = viewport.current;
-    const button = trigger.current;
-    if (!hasEntries || !element || !button) {
-      setOpenedBy(null);
-      return;
-    }
+    if (!hasEntries || !element) return;
     const update = () => {
       const height = element.clientHeight;
-      const compactPitch = button.offsetHeight;
-      if (!compactPitch) setOpenedBy(null);
+      const compactPitch = Number(getComputedStyle(host).getPropertyValue("--chat-outline-pitch"));
       setLayout((layout) =>
         layout.height === height && layout.compactPitch === compactPitch ? layout : { height, compactPitch },
       );
     };
     const observer = new ResizeObserver(update);
     observer.observe(element);
-    observer.observe(button);
     update();
     return () => observer.disconnect();
-  }, [hasEntries]);
+  }, [host, hasEntries]);
+  // The wide rail compresses long histories to fit more turns at a glance.
   const pitch =
     compactPitch ||
     Math.max(outlineEntryPitch.min, Math.min(outlineEntryPitch.max, Math.floor(height / Math.max(1, entries.length))));
@@ -83,6 +61,16 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
     getItemKey: (index) => entries[index].id,
     estimateSize: () => pitch,
     overscan: 4,
+    // Resizing changes both row height and the visible range before scrollToIndex can run.
+    // Keep the focused button mounted across that intermediate frame.
+    rangeExtractor: (range) => {
+      const indexes = defaultRangeExtractor(range);
+      if (focusedIndex !== undefined && focusedIndex < range.count && !indexes.includes(focusedIndex)) {
+        if (focusedIndex < range.startIndex) indexes.unshift(focusedIndex);
+        else indexes.push(focusedIndex);
+      }
+      return indexes;
+    },
   });
   useLayoutEffect(() => {
     void pitch;
@@ -121,134 +109,63 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
     ? entries.findIndex((entry) => entry.index === active && entry.id === selectedEntryId)
     : -1;
   const activeEntry = selectedEntry >= 0 ? selectedEntry : entries.findIndex((entry) => entry.index === active);
-  // Position a newly opened rail before Tab can transfer focus into it.
+  const visibleEntry = focusedIndex ?? activeEntry;
   useLayoutEffect(() => {
-    const scroller = viewport.current;
-    if (height > 0 && scroller && activeEntry >= 0 && !scroller.contains(scroller.ownerDocument.activeElement))
-      virtualizer.scrollToIndex(activeEntry, { align: "auto" });
-  }, [activeEntry, height, virtualizer]);
-
-  useEffect(() => {
-    const element = outline.current;
-    if (!element || !open || !compact) return;
-    const document = element.ownerDocument;
-    const dismissOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing) return;
-      setOpenedBy(null);
-      if (!element.contains(event.target as Node | null)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      trigger.current?.focus({ preventScroll: true });
-    };
-    const dismissOnOutsidePointer = (event: PointerEvent) => {
-      if (!element.contains(event.target as Node | null)) setOpenedBy(null);
-    };
-    // An open entry tooltip consumes Escape during document capture, before React sees it.
-    document.addEventListener("keydown", dismissOnEscape, true);
-    document.addEventListener("pointerdown", dismissOnOutsidePointer);
-    return () => {
-      document.removeEventListener("keydown", dismissOnEscape, true);
-      document.removeEventListener("pointerdown", dismissOnOutsidePointer);
-    };
-  }, [open, compact]);
+    void pitch;
+    if (height > 0 && visibleEntry >= 0 && visibleEntry < entries.length)
+      virtualizer.scrollToIndex(visibleEntry, { align: "auto" });
+  }, [visibleEntry, entries.length, height, pitch, virtualizer]);
 
   if (!hasEntries) return null;
   return createPortal(
     <Box
-      ref={outline}
-      data-chat-outline=""
-      data-outline-open={open ? "" : undefined}
+      as="nav"
       style={{ "--chat-outline-height": `${entries.length * pitch}px` } as CSSProperties}
-      onPointerLeave={(event) => {
-        // Escape can leave the trigger focused on the next hover. A focused entry,
-        // however, owns keyboard navigation even if the pointer first opened the list.
-        const focus = openedBy === "hover" ? "[data-outline-entry]:focus-visible" : ":focus-visible";
-        if (event.pointerType === "mouse" && !event.currentTarget.querySelector(focus)) setOpenedBy(null);
+      data-outline-rail=""
+      aria-label="Conversation outline"
+      aria-live="off"
+      onFocus={(event) => setFocusedIndex(outlineButtonIndex(event.target))}
+      onBlur={() => setFocusedIndex(undefined)}
+      onKeyDown={moveFocus}
+      onPointerOverCapture={(event) => {
+        // Keyboard scrolling can move another mark under a stationary mouse. Let only real
+        // pointer movement replace the focused turn's preview.
+        if (pendingFocus.current !== null || event.currentTarget.querySelector(":focus-visible"))
+          event.preventDefault();
       }}
-      onBlur={(event) => {
-        // Scrollbar drags can clear the focused entry. Outside pointer presses are handled separately.
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpenedBy(null);
+      onClick={(event) => {
+        const index = outlineButtonIndex(event.target);
+        if (index === undefined) return;
+        const entry = entries[index];
+        setSelectedEntryId(entry.id);
+        onJump(entry.index);
       }}
     >
-      <IconButton
-        ref={trigger}
-        type="button"
-        data-outline-trigger=""
-        size="xs"
-        variant="outline"
-        aria-label="Show conversation outline"
-        aria-controls={outlineId}
-        aria-expanded={open}
-        onPointerEnter={(event) => {
-          if (event.pointerType === "mouse") setOpenedBy((current) => current ?? "hover");
-        }}
-        onClick={() => setOpenedBy((current) => (current === "activation" ? null : "activation"))}
-        onKeyDown={(event) => {
-          const scroller = viewport.current;
-          if (
-            !open ||
-            !scroller ||
-            event.key !== "Tab" ||
-            event.shiftKey ||
-            event.altKey ||
-            event.ctrlKey ||
-            event.metaKey
-          )
-            return;
-          // Enter the current turn on first open, before ResizeObserver has
-          // reported the new height. After scrolling, enter a visible turn.
-          const opening = height !== scroller.clientHeight;
-          const first = Math.min(entries.length - 1, Math.ceil(scroller.scrollTop / pitch));
-          const last = Math.floor((scroller.scrollTop + scroller.clientHeight) / pitch) - 1;
-          event.preventDefault();
-          const enterActive = activeEntry >= 0 && (opening || (activeEntry >= first && activeEntry <= last));
-          scrollAndFocusEntry(enterActive ? activeEntry : first);
-        }}
+      <ScrollArea
+        viewportRef={viewport}
+        w="full"
+        h="full"
+        minH="0"
+        showVerticalScrollbar={compactPitch > 0}
+        showHorizontalScrollbar={false}
       >
-        <ListIcon />
-      </IconButton>
-      <Box
-        as="nav"
-        id={outlineId}
-        data-outline-rail=""
-        aria-label="Conversation outline"
-        aria-live="off"
-        onKeyDown={moveFocus}
-        onClick={(event) => {
-          const index = outlineButtonIndex(event.target);
-          if (index === undefined) return;
-          const entry = entries[index];
-          setSelectedEntryId(entry.id);
-          onJump(entry.index);
-        }}
-      >
-        <ScrollArea
-          viewportRef={viewport}
-          w="full"
-          h="full"
-          minH="0"
-          showVerticalScrollbar={compact}
-          showHorizontalScrollbar={false}
-        >
-          <Box position="relative" style={{ height: totalSize, marginTop: Math.max(0, (height - totalSize) / 2) }}>
-            {virtualItems.map((item) => {
-              const entry = entries[item.index];
-              return (
-                <ChatOutlineItem
-                  key={item.key}
-                  start={item.start}
-                  index={item.index}
-                  prompt={entry.prompt}
-                  reply={entry.reply}
-                  pitch={pitch}
-                  showLabel={compact}
-                  active={activeEntry === item.index}
-                />
-              );
-            })}
-          </Box>
-        </ScrollArea>
-      </Box>
+        <Box position="relative" style={{ height: totalSize, marginTop: Math.max(0, (height - totalSize) / 2) }}>
+          {virtualItems.map((item) => {
+            const entry = entries[item.index];
+            return (
+              <ChatOutlineItem
+                key={item.key}
+                start={item.start}
+                index={item.index}
+                prompt={entry.prompt}
+                reply={entry.reply}
+                pitch={pitch}
+                active={activeEntry === item.index}
+              />
+            );
+          })}
+        </Box>
+      </ScrollArea>
     </Box>,
     host,
   );
@@ -259,7 +176,6 @@ interface ChatOutlineButtonProps {
   prompt: string;
   reply?: string;
   pitch: number;
-  showLabel: boolean;
   active: boolean;
 }
 
@@ -276,7 +192,7 @@ class ChatOutlineItem extends PureComponent<ChatOutlineButtonProps & { start: nu
 }
 
 const ChatOutlineButton = (props: ChatOutlineButtonProps) => {
-  const { index, prompt, reply, pitch, showLabel, active } = props;
+  const { index, prompt, reply, pitch, active } = props;
   return (
     <Tooltip
       closeDelay={0}
@@ -296,11 +212,6 @@ const ChatOutlineButton = (props: ChatOutlineButtonProps) => {
         style={{ height: pitch }}
       >
         <Box as="span" data-outline-mark="" aria-hidden="true" />
-        {showLabel && (
-          <Box as="span" data-outline-label="">
-            {prompt}
-          </Box>
-        )}
       </chakra.button>
     </Tooltip>
   );

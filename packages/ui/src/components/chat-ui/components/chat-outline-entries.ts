@@ -8,8 +8,8 @@ const excerpt = (message: SessionMessage) => {
   return file?.filename ?? "";
 };
 
-// A closed compact outline only needs to know whether to show the trigger.
-export const hasOutlineEntries = (rows: ChatMessageRow[]) => {
+// Check visibility without constructing prompt and reply excerpts.
+const hasOutlineEntries = (rows: ChatMessageRow[]) => {
   let messages = 0;
   let hasPrompt = false;
   for (const row of rows) {
