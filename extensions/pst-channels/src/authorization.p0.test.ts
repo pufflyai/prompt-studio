@@ -10,7 +10,10 @@ import {
   deliveryJournal,
   listDeliveries,
   readConnection,
+  readDelivery,
   readDestination,
+  reconcileInterruptedDeliveries,
+  save,
   writeConnection,
   writeDestination,
 } from "./store";
@@ -191,6 +194,33 @@ test("the owning worker keeps running when a delivered status fails to save, and
     error: "delivery_uncertain",
     workerId: "run-a",
   });
+});
+
+test("one pass recovers every interrupted delivery of the worker, past the first page", async () => {
+  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const journal = deliveryJournal(storage);
+  const ids = Array.from({ length: 51 }, (_, index) => `delivery-${index}`);
+  for (const [index, id] of ids.entries()) {
+    const { record } = await readDelivery(storage, id);
+    await save(storage, record, {
+      schema: 1,
+      id,
+      revision: 1,
+      destination: "daily",
+      target: { teamId: "T123", channelId: "C123", generation: 1 },
+      grantId: "grant-a",
+      workerId: index === 50 ? "run-b" : "run-a",
+      status: "sending",
+      attempts: 1,
+      receipt: null,
+      error: null,
+      retryAt: null,
+      createdAt: index,
+    });
+  }
+  expect(await reconcileInterruptedDeliveries(storage, async (workerId) => workerId !== "run-a")).toBe(true);
+  const statuses = await Promise.all(ids.map(async (id) => (await journal.read(id))?.status));
+  expect(statuses).toEqual([...ids.slice(0, 50).map(() => "uncertain" as const), "sending"]);
 });
 
 async function alertFixture() {
