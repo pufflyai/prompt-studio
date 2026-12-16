@@ -6,7 +6,7 @@ import { chromium } from "@playwright/test";
 import type { TerminalWebSocketServerMessage } from "pstdio-api-contracts";
 import { logTestPhase } from "../scripts/log-test-phase";
 import { runTestCommand } from "../scripts/run-test-command";
-import { runSmokeCommand } from "./extension-smoke-command";
+import { earlySmokeExit, runSmokeCommand } from "./extension-smoke-command";
 import { writeSmokeExtension } from "./extension-smoke-fixtures";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
 import { buildBinary, PACKAGED_BINARY_PATH } from "./packaged-helpers";
@@ -181,12 +181,31 @@ test("interruption stops the browser and host while retaining requested evidence
     terminal.onerror = () => exited.reject(new Error("Extension smoke terminal failed"));
     terminal.onclose = () => exited.reject(new Error("Extension smoke terminal closed before process exit"));
     try {
-      await Promise.race([
-        held.promise,
-        exited.promise.then(() => {
-          throw new Error(`Smoke process exited before reaching the held webview: ${output}`);
-        }),
-      ]);
+      const earlyExit = await Promise.race([held.promise, exited.promise]);
+      if (earlyExit) {
+        const { code, signal } = earlyExit;
+        // Keep diagnostics separate from the failure signature. Raw terminal output can contain browser data.
+        const phase = [...output.matchAll(/Extension smoke: ([a-z-]{1,48})/g)].at(-1)?.[1];
+        const causes = [
+          "error while loading shared libraries",
+          "Executable doesn't exist",
+          "ENOENT",
+          "EACCES",
+          "SIGSEGV",
+          "SIGABRT",
+          "SIGKILL",
+          '"phase":"cleanup"',
+        ].filter((text) => output.includes(text));
+        logTestPhase(
+          `Unexpected extension exit ${code} (${signal}) during ${phase ?? "startup"}: ${causes.join(", ")}`,
+        );
+        if (code !== 3 || signal) throw new Error(`Smoke process exited before the held webview (${code}, ${signal})`);
+        const retained = readdirSync(root).filter((name) => name.startsWith("pstdio-extension-test-"));
+        expect(retained).toHaveLength(1);
+        const directory = join(root, retained[0]!);
+        expect(existsSync(join(directory, "home/runtime.json"))).toBe(false);
+        throw earlySmokeExit(readFileSync(join(directory, "result.json"), "utf8"), directory);
+      }
       logTestPhase(`interrupt held extension webview via terminal Ctrl+C (${process.platform}/${process.arch})`);
       const retained = join(root, readdirSync(root).find((name) => name.startsWith("pstdio-extension-test-"))!);
       const descriptor = JSON.parse(readFileSync(join(retained, "home/runtime.json"), "utf8"));
