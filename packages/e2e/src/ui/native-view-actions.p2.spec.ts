@@ -172,12 +172,15 @@ test("native view actions load dependent options and submit explicit values", as
     await testInfo.attach(`${view}-action`, { body: await page.screenshot(), contentType: "image/png" });
   }
   await page.getByRole("option", { name: "Settings", exact: true }).click();
-  const heading = page.getByText("Experiments", { exact: true }).last();
+  const submenu = page.getByRole("region", { name: "Settings navigation" }).getByText("Experiments", { exact: true });
   const panel = page.getByRole("option", { name: "Experiment settings", exact: true });
-  await expect(panel).toBeVisible();
-  await heading.click();
+  await expect(submenu).toBeVisible();
   await expect(panel).toBeHidden();
-  await heading.click();
+  await submenu.click();
+  await expect(panel).toBeVisible();
+  await submenu.click();
+  await expect(panel).toBeHidden();
+  await submenu.click();
   await panel.click();
   const provider = page.getByRole("button", { name: "Experiment provider" });
   await expect(provider).toHaveAttribute("aria-expanded", "false");

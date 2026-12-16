@@ -90,6 +90,31 @@ const panelToNode = (panel: RegisteredSettingsPanel): TreeNode => {
     },
   };
 };
+const sectionNodes = (sectionId: string, panels: RegisteredSettingsPanel[]) => {
+  const nodes: TreeNode[] = [];
+  const submenus = new Map<string, TreeNode[]>();
+  for (const panel of panels) {
+    const submenu = panel.kind === "view" && panel.submenu;
+    if (!submenu) {
+      nodes.push(panelToNode(panel));
+      continue;
+    }
+    let children = submenus.get(submenu.id);
+    if (!children) {
+      children = [];
+      submenus.set(submenu.id, children);
+      nodes.push({
+        id: `settings-submenu:${sectionId}:${submenu.id}`,
+        label: submenu.title,
+        icon: submenu.icon,
+        collapsible: true,
+        children,
+      });
+    }
+    children.push(panelToNode(panel));
+  }
+  return nodes;
+};
 export interface BuildSettingsTreeInput {
   settings: SettingsRegistry;
   hasProjectScope: boolean;
@@ -132,14 +157,14 @@ export const buildSettingsTreeBody = async (input: BuildSettingsTreeInput): Prom
     const sectionPanels = bySection.get(sectionId) ?? [];
     const actions = toTreeActions(section?.actions);
     if (sectionPanels.length === 0 && !actions) continue;
-    const nodes = sectionPanels.map(panelToNode);
+    const nodes = sectionNodes(sectionId, sectionPanels);
     for (const panel of sectionPanels) if (panel.kind === "collection") collections.push(panel);
     result.push({
       id: sectionId,
       label: section?.title,
       actions,
       nodes,
-      collapsible: Boolean(section?.collapsible),
+      collapsible: false,
     });
   }
   onProgress?.(result);
