@@ -34,7 +34,7 @@ Set `manager.image`, `relay.image`, and `workspaces.image` to digest-pinned imag
 The `workspaces.image` uses the Account Manager image from the same release and
 runs its workspace API entry point as a separate Deployment.
 Set `pocketcoder.image.repository` and `pocketcoder.image.digest` to the
-controller image built from `948c3051a89e0cb8d41748d969f69698c5c2e375`. This revision
+controller image built from `8beed18eac15363676655cd068eddfb343407163`. This revision
 supports preview grants that last until the workspace deadline. Deploy this
 controller before updating the Workspaces API. Older controllers reject the
 new grant lifetime field. When rolling back, restore the previous Workspaces
