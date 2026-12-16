@@ -30,7 +30,6 @@ In `pst extensions check --json`, `versions.extensionApi` is always the API vers
 | `ctx.extensionFiles` root | API 0.1: `.pstdio/ext/<publisher>.<name>/`. API 0.2 (0.44, 0.45): `.pstdio/extension-storage/<package-name>/.publishers/<publisher>/`. From 0.46: `.pstdio/extension-storage/<publisher>.<name>/`. | Use relative paths only; the methods are the same. |
 | `statuses` contributions (`defineStatuses`) | Deprecated from API 0.1.3. Removed on `main`, so the release after 0.43.x no longer has it. | Do not add new ones. Return enum attributes from the query instead. |
 | Setting `options` loaded from a command | API 0.1.2 and newer. | Use fixed `enum` choices. |
-| `boardLanes` | API 0.6.7 or a compatible later host with board lane support. | Keep the ordinary board. |
 | `CollectionBadgeItem.action` | Planned for API 0.3.0 (Prompt Studio 0.46). | Use the page-only `target`, deprecated when `action` becomes available. |
 
 [API versioning](https://prompt.studio/docs/references/extensions/api-versioning/) explains ranges and breaking changes. [Scoped checks and versions](https://prompt.studio/docs/references/extensions/manifest-and-installation/#scoped-checks-and-versions) explains what each check compares.
@@ -39,7 +38,6 @@ In `pst extensions check --json`, `versions.extensionApi` is always the API vers
 
 | Decision | Public contract | Bundled help |
 | --- | --- | --- |
-| Supply a companion lane on a kanban view | [Board lanes](https://prompt.studio/docs/references/extensions/contribution-api/#extension-lane-example) | [Board lanes](#board-lanes) |
 | Build a first working extension | [Write an extension](https://prompt.studio/docs/guides/extensions/authoring/) | [Examples](examples.md) |
 | Package fields, IDs, and `engines.pstdio` | [Package manifest](https://prompt.studio/docs/references/extensions/manifest-and-installation/#package-manifest), [IDs and scopes](https://prompt.studio/docs/references/extensions/manifest-and-installation/#ids-and-scopes) | This page |
 | Where the source lives, user or repo scope, installing | [Installing and updating](https://prompt.studio/docs/references/extensions/manifest-and-installation/#installing-and-updating), [Developing a repo-scoped extension](https://prompt.studio/docs/references/extensions/manifest-and-installation/#developing-a-repo-scoped-extension) | [Scope and source](scope.md) |
@@ -124,7 +122,3 @@ pst <name> list --project-id <second-project-id> --json
 ```
 
 Use a scope from `ctx.storage.scope(...)` only for data owned by a resource or another named group inside the same project.
-
-### Board lanes
-
-For a compact row, use `boardLanes` with a qualified view target and a dedicated `readOnly: true` query command. Use a separate read-only command for optional disclosure. Neither handler may mutate data, stream, request confirmation, copy to the clipboard or expose CLI, menu, palette or automation entry points. Honor the supplied column keys, page size and cursor. For a row lookup, return only the eligible requested row or an empty page, with `nextCursor: null`. The user enables **Extension lane** per view.
