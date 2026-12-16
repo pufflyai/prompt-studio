@@ -8,7 +8,7 @@ import { withTicketTagIds } from "../data/ticket-tags";
 import { queueTicketWrite } from "../data/ticket-write-queue";
 import type { StoredTicket, Ticket } from "../data/types";
 import { emitPlannerTicketsChanged } from "../events";
-import { moveTicketInPlan } from "../timeline/commands/move-ticket";
+import { assignMilestone } from "../milestones/assign-milestone";
 
 export const setTicketAttribute = async (
   ctx: Pick<ExtensionContextBase, "storage" | "events" | "projectId" | "extensionId" | "settings" | "resources"> &
@@ -16,7 +16,7 @@ export const setTicketAttribute = async (
   input: { rowId: string; attributeId: string; value?: unknown; expectedTagType?: string },
 ) => {
   if (input.attributeId === "milestone") {
-    await moveTicketInPlan(ctx, {
+    await assignMilestone(ctx, {
       ticket: input.rowId,
       deadline: typeof input.value === "string" && input.value ? input.value : "none",
     });

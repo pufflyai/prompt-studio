@@ -46,7 +46,7 @@ test("sign-in-required local projects can be deleted from settings", async ({ pa
   await expect(page.getByRole("button", { name: "Delete project", exact: true })).toHaveCount(0);
 
   await openDangerZone(local);
-  await page.getByRole("button", { name: "Delete project", exact: true }).click();
+  await page.getByRole("alert").getByRole("button", { name: "Delete project", exact: true }).click();
   const confirmation = page.getByRole("dialog", { name: "Delete project?" });
   const deleted = page.waitForResponse(
     (response) =>
@@ -173,7 +173,7 @@ for (const loseDownloadResponse of [false, true]) {
       await page.goto(`/projects/${id}/`);
       await page.getByRole("option", { name: "Settings", exact: true }).click();
       await page.getByText("Danger zone", { exact: true }).click();
-      const danger = page.getByTestId("project-danger-zone-card");
+      const danger = page.getByRole("alert");
       const removeLocal = danger.getByRole("button", { name: "Delete local version", exact: true });
       await expect(removeLocal).toBeVisible();
       await removeLocal.click();

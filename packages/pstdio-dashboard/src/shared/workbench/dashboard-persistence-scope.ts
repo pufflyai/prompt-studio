@@ -1,5 +1,5 @@
+import { pageResourceStorageKey } from "pstdio-api-contracts";
 import type { WorkbenchPagePersistenceScopeInput } from "@/workbench/public/index";
-import { defaultPageResourceCodec } from "@/workbench/public/index";
 
 const modeOwnedRegions = [
   "nav",
@@ -23,7 +23,7 @@ export const resolveDashboardPersistenceScope = (input: WorkbenchPagePersistence
   if (!projectId) return { scope: undefined };
   const scope =
     modeId && pageId
-      ? `project/${projectId}/mode/${modeId}/${resource ? `resource/${defaultPageResourceCodec.toUri(resource)}` : `page/${pageId}`}`
+      ? `project/${projectId}/mode/${modeId}/${resource ? `resource/${pageResourceStorageKey(resource)}` : `page/${pageId}`}`
       : `project/${projectId}`;
   const current = pageScopeMatch(currentScope);
   const carryRegions = current?.[1] === projectId && current?.[2] === modeId ? modeOwnedRegions : [];

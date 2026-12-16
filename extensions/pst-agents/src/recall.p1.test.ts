@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { setAgentEnabled, showAgentState } from "./agent-state";
+import { agentWorkspace } from "./agent-workspace";
 import { recallAgent } from "./recall";
 import { routineFixture } from "./routine.test-fixture";
 
@@ -54,4 +55,21 @@ test("recall reports unsupported host capability without reading whole conversat
     items: [],
     nextCursor: null,
   });
+});
+
+test("every new Supervisor workspace explains how to browse and search its own history without changing saved instructions", async () => {
+  const { ctx, agent } = await routineFixture();
+  ctx.workspaces.getDefault = async () => ({ id: "workspace", projectId: ctx.projectId, rootPath: process.cwd() });
+  const workspaceId = crypto.randomUUID();
+  await agentWorkspace.create(ctx, {
+    projectId: ctx.projectId,
+    operationId: crypto.randomUUID(),
+    workspaceId,
+    params: { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision: agent.memoryRevision },
+  });
+  const dir = `agent-workspaces/${agent.id}/${workspaceId}`;
+  const guide = await ctx.extensionFiles!.readText(`${dir}/AGENTS.md`);
+  expect(guide).toContain(`pst sessions list --anchor-type persistent-agent --anchor-id ${agent.id} --archived --json`);
+  expect(guide).toContain(`pst pstdio.agents recall --agent-id ${agent.id} --query`);
+  expect(await ctx.extensionFiles!.readText(`${dir}/INSTRUCTIONS.md`)).toBe("Stay precise");
 });

@@ -57,8 +57,6 @@
     "language": "Språk",
     "languageHelper": "Gäller Prompt Studio och tillägg som stöder språket.",
     "systemLanguage": "Följ systemet",
-    "openRelatedResources": "Öppna relaterade resurser",
-    "openRelatedResourcesHelper": "Öppna automatiskt den senaste relaterade resursen av varje typ som en förhandsvisning.",
     "defaultSidePanel": "Förvald sidopanel",
     "defaultSidePanelHelper": "Öppnas när du klickar på knappen.",
     "defaultPanel": "Förvald ({{panel}})",

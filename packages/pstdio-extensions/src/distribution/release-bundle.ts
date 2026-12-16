@@ -2,7 +2,7 @@ import { copyFile, link } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { z } from "zod";
-import { releaseBundleHost, releaseBundleManifest } from "../runtime/prepared-revision";
+import { compatibleReleaseHost, releaseBundleHost, releaseBundleManifest } from "../runtime/prepared-revision";
 import { extractEntries, extractFiles } from "./extract-files";
 import { MAX_EXTENSION_PACKAGE_BYTES, packageSha256 } from "./package";
 import { createPackageArchive } from "./package-archive";
@@ -143,7 +143,7 @@ export const unpackExtensionReleaseBundle = async (
   destination: string,
 ) => {
   extensionReleaseBundleSchema.parse(descriptor);
-  if (descriptor.host !== releaseBundleHost()) throw new Error("Extension runtime bundle is for a different host.");
+  if (!compatibleReleaseHost(descriptor.host)) throw new Error("Extension runtime bundle is for a different host.");
   const { files, manifest } = await readReleaseBundle(bytes, descriptor);
   if (
     manifest.extensionId !== extension.id ||

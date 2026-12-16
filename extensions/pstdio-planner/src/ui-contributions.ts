@@ -25,18 +25,16 @@ import { updateTicketProperty } from "./commands/ticket-properties/update";
 import { buildTicketAttributes, TICKET_ARCHIVE_STATE_ACTIVE, TICKET_ARCHIVE_STATE_ATTRIBUTE_ID } from "./data/mappers";
 import { resourceLinkTarget } from "./data/resource-link-target";
 import { REVIEW_REQUEST_ICON } from "./data/review-request-summary";
-import { DEFAULT_TIMELINE_DISPLAY_PROPERTIES, ticketBoard, timelineBoard } from "./data/ticket-board";
+import { ticketBoard } from "./data/ticket-board";
 import { ticketPageTarget } from "./data/ticket-page-target";
 import { plannerSchemaChanged, plannerTicketsChanged } from "./events";
+import { ticketPlanningAttributes } from "./milestones/attributes";
+import { milestonesChanged } from "./milestones/contracts";
 import { loadTicketText } from "./text-source";
 import { ticketCreateForm } from "./ticket-create-form";
 import { ticketNavigationStructure } from "./ticket-navigation-structure";
 import { createTicketPages } from "./ticket-pages";
-import { timelineViewSchema } from "./timeline/commands/view-schema";
-import { planChanged } from "./timeline/contracts";
-import { timelineTicketAttributes } from "./timeline/model/ticket-properties";
-import { timelinePage } from "./timeline/pages";
-import { queryWorkflowSettings, saveWorkflowSettings } from "./views/workflow-settings";
+import { queryWorkflowSettings, saveWorkflowSettings, workflowSettingKeys } from "./views/workflow-settings";
 
 export { ticketResourceKind } from "./resource-kinds";
 
@@ -51,14 +49,14 @@ const createTagSettingsView = (baseUrl: string) =>
       capabilities: ["commands.execute", "editing.session"],
     },
   });
-const createTimelineSettingsView = (baseUrl: string) =>
+const createMilestonesSettingsView = (baseUrl: string) =>
   defineView({
     id: "timeline-settings",
     title: l10n("settingsPanels.timeline.title", "Milestones"),
-    icon: "chart-no-axes-gantt",
+    icon: "calendar",
     body: {
       kind: "webview",
-      entry: packageAsset("./src/views/timeline-settings-panel.tsx", baseUrl),
+      entry: packageAsset("./src/views/milestones-settings-panel.tsx", baseUrl),
       capabilities: ["commands.execute", "commands.query"],
     },
   });
@@ -113,13 +111,6 @@ const createPlanningNavigation = (ticketsPage: PageRef) =>
               icon: "square-kanban",
               target: { kind: "page", page: ticketsPage },
             },
-            {
-              id: "timeline",
-              label: timelinePage.title,
-              icon: timelinePage.icon,
-              target: { kind: "page", page: timelinePage.ref },
-              hiddenByDefault: true,
-            },
           ],
         },
       ],
@@ -150,7 +141,7 @@ export const createPlannerUi = (baseUrl: string) => {
       refreshEvents: [plannerTicketsChanged],
     },
   });
-  const timelineSettings = createTimelineSettingsView(baseUrl);
+  const milestonesSettings = createMilestonesSettingsView(baseUrl);
   const requests = defineView({
     id: "ticket-requests",
     title: l10n("requests.view.title", "Needs attention"),
@@ -169,12 +160,12 @@ export const createPlannerUi = (baseUrl: string) => {
       kind: "kanban",
       queryMode: "paged",
       initialPageSize: 50,
-      attributes: [...buildTicketAttributes([]), ...timelineTicketAttributes([])],
+      attributes: [...buildTicketAttributes([]), ...ticketPlanningAttributes([])],
       query: queryTicketRenderer,
       schemaRefreshEvents: [plannerSchemaChanged],
       refreshEvents: [
         plannerTicketsChanged,
-        planChanged,
+        milestonesChanged,
         viewDataEvents.sessionsChanged,
         viewDataEvents.workspacesChanged,
         viewDataEvents.resourceAnchorsChanged,
@@ -222,18 +213,6 @@ export const createPlannerUi = (baseUrl: string) => {
       ),
     },
   });
-  const timelineTickets = defineView({
-    id: timelineBoard.id,
-    title: l10n("timeline.page.title", "Project Timeline"),
-    icon: "chart-no-axes-gantt",
-    body: {
-      ...tickets.body,
-      queryMode: "static",
-      maxRows: 1,
-      query: timelineViewSchema,
-      defaultSettings: { ...tickets.body.defaultSettings, displayProperties: DEFAULT_TIMELINE_DISPLAY_PROPERTIES },
-    },
-  });
   const editor = defineView({
     id: "ticket-editor",
     title: l10n("panels.ticketEditor.title", "Ticket"),
@@ -254,7 +233,7 @@ export const createPlannerUi = (baseUrl: string) => {
       kind: "controls",
       query: (ctx, input) => queryTicketProperties(ctx, input.renderer.resource),
       onValueChange: (ctx, input) => updateTicketProperty(ctx, input.renderer.resource, input),
-      refreshEvents: [plannerTicketsChanged, planChanged],
+      refreshEvents: [plannerTicketsChanged, milestonesChanged],
       emptyTitle: l10n("controls.ticketProperties.emptyTitle", "No ticket selected"),
     },
   });
@@ -268,14 +247,13 @@ export const createPlannerUi = (baseUrl: string) => {
     views: [
       statusSettings,
       { ...tickets, body: { ...tickets.body, supportsFieldsOnly: true } },
-      timelineTickets,
       editor,
       files,
       properties,
       tagSettings,
       requests,
       workflowSettings,
-      timelineSettings,
+      milestonesSettings,
       planningNavigation,
     ],
     pages: [ticketsPage, ticketDetailPage, requestsPage],
@@ -313,14 +291,15 @@ export const createPlannerUi = (baseUrl: string) => {
     settingsSections: [settingsSection],
     settingsPanels: [
       defineSettingsPanel({
-        id: "ticket-status",
-        view: statusSettings.ref,
+        id: "workflow-settings",
+        view: workflowSettings.ref,
+        settingKeys: workflowSettingKeys,
         slot: workbenchSlots.projectSettings,
         section: settingsSection.ref,
       }),
       defineSettingsPanel({
-        id: "workflow-settings",
-        view: workflowSettings.ref,
+        id: "ticket-status",
+        view: statusSettings.ref,
         slot: workbenchSlots.projectSettings,
         section: settingsSection.ref,
       }),
@@ -332,7 +311,7 @@ export const createPlannerUi = (baseUrl: string) => {
       }),
       defineSettingsPanel({
         id: "timeline",
-        view: timelineSettings.ref,
+        view: milestonesSettings.ref,
         slot: workbenchSlots.projectSettings,
         section: settingsSection.ref,
       }),

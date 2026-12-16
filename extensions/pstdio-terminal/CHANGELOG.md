@@ -1,5 +1,13 @@
 # pstdio-terminal
 
+## 0.2.3
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
 ## 0.2.2
 
 _2026-12-13_

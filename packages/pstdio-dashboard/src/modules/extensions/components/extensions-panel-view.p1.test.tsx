@@ -1,9 +1,5 @@
 import { expect, test } from "bun:test";
-import type {
-  MarketplaceExtension,
-  ProjectExtensionInstance,
-  WorkbenchExtensionAutomationRecord,
-} from "@pstdio/sdk/api";
+import type { MarketplaceExtension, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ExtensionActionButton } from "./extension-action-button";
@@ -38,7 +34,6 @@ test("installed extensions expose author and scope independently", () => {
         extensions={[extension]}
         marketplace={[]}
         diagnostics={[]}
-        automations={[]}
         filters={{ search: "" }}
         onFiltersChange={() => {}}
       />
@@ -49,44 +44,6 @@ test("installed extensions expose author and scope independently", () => {
   expect(markup.indexOf('data-testid="extensions-group-enabled"')).toBeLessThan(
     markup.indexOf('data-testid="extension-entry"'),
   );
-});
-
-test("automation controls belong to their installed extension instance", () => {
-  const active: ProjectExtensionInstance = {
-    id: "active-instance",
-    projectId: "project-1",
-    extensionId: "example.tool",
-    installedExtensionId: "installed-tool",
-    installName: "tool",
-    name: "tool",
-    displayName: "Example tool",
-    sourcePath: "/extensions/tool",
-    scope: "global",
-    status: "loaded",
-    enabled: true,
-    config: {},
-    canUpgrade: false,
-    updateAvailable: false,
-  };
-  const automation: WorkbenchExtensionAutomationRecord = {
-    id: "example.tool.schedule.daily",
-    localId: "daily",
-    extensionId: active.extensionId,
-    extensionInstanceId: active.id,
-    title: "Daily task",
-    cron: "0 6 * * *",
-    commandId: "example.tool.command.run",
-    enabled: true,
-  };
-  const hasAutomationControls = (extension: ProjectExtensionInstance) =>
-    renderToStaticMarkup(
-      <ChakraProvider value={psTheme}>
-        <ExtensionsPanelView extensions={[extension]} marketplace={[]} diagnostics={[]} automations={[automation]} />
-      </ChakraProvider>,
-    ).includes('data-testid="extension-automations-trigger"');
-
-  expect(hasAutomationControls(active)).toBe(true);
-  expect(hasAutomationControls({ ...active, id: "other-instance", scope: "repo", enabled: false })).toBe(false);
 });
 
 test("installed and available extensions are listed alphabetically by display name", () => {
@@ -128,7 +85,6 @@ test("installed and available extensions are listed alphabetically by display na
           availableExtension("marketplace-banana", "banana marketplace"),
         ]}
         diagnostics={[]}
-        automations={[]}
       />
     </ChakraProvider>,
   );
@@ -181,7 +137,7 @@ test("team requirements disable the project switch while a shared source preserv
   };
   const markup = renderToStaticMarkup(
     <ChakraProvider value={psTheme}>
-      <ExtensionsPanelView extensions={[required, personal]} marketplace={[]} diagnostics={[]} automations={[]} />
+      <ExtensionsPanelView extensions={[required, personal]} marketplace={[]} diagnostics={[]} />
     </ChakraProvider>,
   );
   const switches = [...markup.matchAll(/<input\b[^>]*type="checkbox"[^>]*>/g)].map(([tag]) => tag);
@@ -231,7 +187,6 @@ test.each([
         batch={batch}
         marketplace={[]}
         diagnostics={[]}
-        automations={[]}
       />
     </ChakraProvider>,
   );
@@ -251,7 +206,6 @@ test.each(["running", "queued"] as const)("does not count an individual %s updat
         actionStates={{ one: { status, label: "Upgrading" } }}
         marketplace={[]}
         diagnostics={[]}
-        automations={[]}
       />
     </ChakraProvider>,
   );
@@ -272,7 +226,6 @@ test("groups enabled before other installed extensions and searches across autho
           extensions={extensions}
           marketplace={[]}
           diagnostics={[]}
-          automations={[]}
           filters={{ search }}
           onFiltersChange={() => {}}
         />
@@ -335,7 +288,6 @@ test("hides packs from installed and available rows, search and bulk upgrades", 
           ]}
           marketplace={[available, { ...available, installName: "kit", displayName: "Available kit", extensionPack }]}
           diagnostics={[]}
-          automations={[]}
           filters={{ search }}
         />
       </ChakraProvider>,

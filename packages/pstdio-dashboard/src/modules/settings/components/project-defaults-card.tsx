@@ -1,10 +1,6 @@
 import { Box, Stack } from "@chakra-ui/react";
-import {
-  filterHarnessParamValues,
-  HarnessParamEditor,
-  type HarnessParamValues,
-  ParamEditorRow,
-} from "@pstdio/ui/param-editor";
+import { SettingsGroup, SettingsRow } from "@pstdio/ui";
+import { filterHarnessParamValues, HarnessParamEditor, type HarnessParamValues } from "@pstdio/ui/param-editor";
 import { findAgentModel } from "pstdio-api-contracts/agent-model-params";
 import { useTranslation } from "react-i18next";
 import { useHarnessParamPresentation } from "@/shared/agents/harness-param-presentation";
@@ -116,45 +112,43 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
   return (
     <Stack position="relative" gap="sm" data-testid="project-defaults-card">
       {errorNotice}
-      <ParamEditorRow
-        param={{
-          id: "agent-model",
-          name: t("agentRow.defaultsLabel"),
-          type: "property",
-          value: (
-            <WorkspaceAgentMenu
-              agentOptions={harnessOptions}
-              selectedAgent={selectedHarnessId}
-              onSelectAgent={handleSelectHarness}
-              modelOptions={modelOptions}
-              selectedModel={selectedModelId}
-              onSelectModel={handleSelectModel}
-              offersModels={selectedHarness?.supportsModels ?? true}
-              isDisabled={updateProjectDefaults.isPending}
-              isAgentsLoading={isAgentsLoading}
-              isModelsLoading={isModelsLoading}
-              labels={{
-                agentSelect: t("agentRow.defaultHarnessSelect"),
-                agentUnknown: t("agentRow.defaultHarnessNone"),
-                agentLoading: t("agentRow.harnessLoading"),
-                modelSelect: t("agentRow.defaultModelSelect"),
-                modelNone: t("agentRow.defaultModelNone"),
-                modelNoneAvailable: t("agentRow.modelNoneAvailable"),
-                modelLoading: t("agentRow.modelLoading"),
-                modelSearchPlaceholder: t("agentRow.modelSearch"),
-              }}
-            />
-          ),
-        }}
-      />
-      <Box opacity={paramDefaults.isLoading ? 0.5 : 1} data-testid="project-run-defaults">
-        <HarnessParamEditor
-          schema={Object.fromEntries(Object.entries(paramSchema ?? {}).filter(([key]) => key !== "collaboration_mode"))}
-          overrides={paramValues}
-          onOverridesChange={handleParamsChange}
-          disabled={paramDefaults.isLoading || updateParamDefaults.isPending}
-        />
-      </Box>
+      <SettingsGroup>
+        <SettingsRow label={t("agentRow.defaultsLabel")} wide>
+          <WorkspaceAgentMenu
+            agentOptions={harnessOptions}
+            selectedAgent={selectedHarnessId}
+            onSelectAgent={handleSelectHarness}
+            modelOptions={modelOptions}
+            selectedModel={selectedModelId}
+            onSelectModel={handleSelectModel}
+            offersModels={selectedHarness?.supportsModels ?? true}
+            isDisabled={updateProjectDefaults.isPending}
+            isAgentsLoading={isAgentsLoading}
+            isModelsLoading={isModelsLoading}
+            labels={{
+              agentSelect: t("agentRow.defaultHarnessSelect"),
+              agentUnknown: t("agentRow.defaultHarnessNone"),
+              agentLoading: t("agentRow.harnessLoading"),
+              modelSelect: t("agentRow.defaultModelSelect"),
+              modelNone: t("agentRow.defaultModelNone"),
+              modelNoneAvailable: t("agentRow.modelNoneAvailable"),
+              modelLoading: t("agentRow.modelLoading"),
+              modelSearchPlaceholder: t("agentRow.modelSearch"),
+            }}
+          />
+        </SettingsRow>
+        <Box opacity={paramDefaults.isLoading ? 0.5 : 1} data-testid="project-run-defaults">
+          <HarnessParamEditor
+            variant="settings"
+            schema={Object.fromEntries(
+              Object.entries(paramSchema ?? {}).filter(([key]) => key !== "collaboration_mode"),
+            )}
+            overrides={paramValues}
+            onOverridesChange={handleParamsChange}
+            disabled={paramDefaults.isLoading || updateParamDefaults.isPending}
+          />
+        </Box>
+      </SettingsGroup>
     </Stack>
   );
 };

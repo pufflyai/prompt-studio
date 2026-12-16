@@ -1,9 +1,10 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
-import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
-import { setInboundStatus } from "./inbound-status";
+import type { DeliveryAuthorization, DeliveryTransport } from "./delivery";
+import { type InboundContext, replyContext, setInboundStatus } from "./inbound-status";
 import {
   allowsInbound,
+  type Binding,
   type Inbound,
   inboundId,
   pendingInbound,
@@ -14,14 +15,14 @@ import {
   threadRoot,
   writeThread,
 } from "./inbound-store";
-import { maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
-import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
+import { sendFinal } from "./reply-delivery";
+import { answerEarlyPlan, closeEarlyPlan, planOpening, sendEarlyPlan } from "./reply-plan";
+import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
-import { type Connection, deliveryJournal, readDeliveryText, save, stageDelivery } from "./store";
-import { readFinal, slackRequest } from "./thread-reply";
+import { type Connection, save } from "./store";
+import { slackRequest } from "./thread-reply";
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
-const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.generation}`;
 const matchingBinding = async (ctx: CommandContext, event: Inbound) => {
   const { record, value } = await readBinding(ctx.storage, event.channelId);
   if (!value || value.generation !== event.generation || !allowsInbound(value, event)) return;
@@ -76,9 +77,10 @@ const associateThread = async (ctx: CommandContext, event: Inbound, receipt: Ses
 };
 
 const getAdmission = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   event: Inbound,
   { binding, precondition }: MatchedBinding,
+  deviceId: string,
   allow: () => Promise<boolean>,
   // Confirms the audience, then prepares the shared files. Null leaves the request for a later pass.
   prepare: () => ReturnType<typeof prepareSlackFiles>,
@@ -92,11 +94,29 @@ const getAdmission = async (
   const files = await prepare();
   if (!files) return null;
   const existing = (await readThread(ctx.storage, event.conversationId)).value;
-  const { text, attachments } = await slackRequest(ctx, event, files);
+  // Supervisor is asked to open with its plan so Channels can post it while the run continues.
+  const { text, attachments } = await slackRequest(ctx, event, files, binding.agentTarget ? planOpening : "");
   if (!(await allow())) return null;
+  // Receipt recovery, Slack audience verification and the live binding
+  // guard all passed. Dispatch before submission without awaiting any reaction I/O.
+  if (!event.files?.length) ctx.addReaction?.(event);
   if (binding.agentTarget)
     return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments);
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
+  if (binding.sessionId) {
+    if (existing && existing.sessionId !== binding.sessionId)
+      throw Object.assign(new Error("Session changed."), { code: "target_unavailable" });
+    await requireSession(ctx, { workspaceId: binding.workspaceId, deviceId }, binding.sessionId);
+    return ctx.sessions.submissions
+      .submit({
+        key,
+        precondition,
+        target: { kind: "existing", sessionId: binding.sessionId },
+        prompt,
+        ...(attachments.length ? { attachments } : {}),
+      })
+      .catch((error: unknown) => recordRefusedAdmission(ctx, event, precondition, error));
+  }
   if (!binding.harness)
     throw Object.assign(new Error("This binding has no available target."), { code: "target_unavailable" });
   return ctx.sessions.submissions
@@ -117,145 +137,14 @@ const getAdmission = async (
     .catch((error: unknown) => recordRefusedAdmission(ctx, event, precondition, error));
 };
 
-const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, text: string): Promise<Delivery> =>
-  stageDelivery(
-    ctx.storage,
-    {
-      id,
-      revision: 1,
-      destination: event.channelId,
-      target: {
-        teamId: event.teamId,
-        channelId: event.channelId,
-        threadTs: event.threadTs,
-        botUserId: event.botUserId,
-        generation: event.generation,
-      },
-      grantId: `slack-binding:${event.channelId}:${event.generation}`,
-      status: "queued",
-      attempts: 0,
-      receipt: null,
-      error: null,
-      retryAt: null,
-      createdAt: Date.now(),
-    },
-    text,
-  );
-
-const dispatchReply = (
-  ctx: CommandContext,
-  reply: Delivery,
-  running: Connection,
-  transport: DeliveryTransport,
-  authorize: () => Promise<DeliveryAuthorization>,
-) =>
-  dispatchDelivery({
-    id: reply.id,
-    journal: deliveryJournal(ctx.storage),
-    transport: {
-      post: ({ target, text, authorize }) =>
-        transport.post({ target: { ...target, generation: running.generation }, text, authorize }),
-    },
-    workerId: running.runId ?? undefined,
-    authorize,
-    loadText: (pending) => readDeliveryText(ctx.storage, pending),
-  });
-
-const sendMultipart = async (
-  ctx: CommandContext,
-  event: Inbound,
-  receipt: SessionSubmissionReceipt,
-  running: Connection,
-  transport: DeliveryTransport,
-  authorize: () => Promise<DeliveryAuthorization>,
-) => {
-  const text = await readFinal(ctx, event, receipt, maxSlackReplyLength);
-  if (!text) return;
-  const plan = planReplySegments(event.conversationId, receipt.requestId, text);
-  const journal = deliveryJournal(ctx.storage);
-  let failed: Delivery | undefined;
-  let waitingForDeliveryId: string | undefined;
-  const readStatus = (delivery: Delivery | undefined) => {
-    if (delivery?.status === "sending" || delivery?.status === "uncertain") waitingForDeliveryId = delivery.id;
-    return delivery?.status;
-  };
-  const status = await reconcileReplySegments(plan, {
-    async read(id) {
-      return readStatus(await journal.read(id));
-    },
-    async send(part) {
-      const permission = await authorize();
-      if (permission === "pending") return "queued";
-      if (!permission) return "abandoned";
-      const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text));
-      const result = await dispatchReply(ctx, pending, running, transport, authorize);
-      if (result?.status === "failed") failed = result;
-      return readStatus(result) ?? "queued";
-    },
-  });
-  if (status === "delivered") return setInboundStatus(ctx, event, "completed");
-  if (status === "uncertain" || status === "sending") {
-    return setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", waitingForDeliveryId);
-  }
-  if (status === "abandoned") return setInboundStatus(ctx, event, "failed", "delivery_abandoned");
-  if (failed?.retryAt === null) return setInboundStatus(ctx, event, "failed", failed.error ?? "delivery_failed");
-};
-
-const sendReply = async (
-  ctx: CommandContext,
-  event: Inbound,
-  receipt: SessionSubmissionReceipt,
-  running: Connection,
-  transport: DeliveryTransport,
-  authorize: () => Promise<DeliveryAuthorization>,
-) => {
-  const journal = deliveryJournal(ctx.storage);
-  let reply = await journal.read(replyId(event));
-  if (!reply) {
-    const text = await readFinal(ctx, event, receipt);
-    if (!text) return;
-    reply = await replyDelivery(ctx, event, replyId(event), text);
-  }
-  const result = await dispatchReply(ctx, reply, running, transport, authorize);
-  if (!result) return;
-  if (result.status === "delivered") return setInboundStatus(ctx, event, "completed");
-  if (result.status === "uncertain") {
-    return setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", result.id);
-  }
-  if (result.status === "abandoned") return setInboundStatus(ctx, event, "failed", "delivery_abandoned");
-  if (result.status === "failed" && result.retryAt === null) {
-    return setInboundStatus(ctx, event, "failed", result.error ?? "delivery_failed");
-  }
-};
-
-const sendStreamReply = async (
-  ctx: CommandContext,
-  event: Inbound,
-  receipt: SessionSubmissionReceipt,
-  running: Connection,
-  stream: NonNullable<DeliveryTransport["stream"]>,
-  authorize: () => Promise<DeliveryAuthorization>,
-) => {
-  const text = await readFinal(ctx, event, receipt, maxSlackStreamLength);
-  if (!text) return;
-  const { status, waitingForDeliveryId } = await streamSlackReply({
-    ctx,
-    event,
-    requestId: receipt.requestId,
-    running,
-    stream,
-    authorize,
-    text,
-  });
-  if (status === "delivered") return setInboundStatus(ctx, event, "completed");
-  if (status === "uncertain")
-    return setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", waitingForDeliveryId);
-  if (status === "abandoned") return setInboundStatus(ctx, event, "failed", "delivery_abandoned");
-  if (status === "failed") return setInboundStatus(ctx, event, "failed", "delivery_failed");
-};
+// Losing the gateway hands the event to the next worker. Only a changed binding denies a write.
+const gatewayPermit =
+  (ctx: CommandContext, event: Inbound, localGateway: () => Promise<boolean>) =>
+  async (): Promise<DeliveryAuthorization> =>
+    (await localGateway()) ? !!(await matchingBinding(ctx, event)) : "pending";
 
 const advanceInbound = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   event: Inbound,
   matched: MatchedBinding,
   running: Connection,
@@ -273,10 +162,16 @@ const advanceInbound = async (
     botUserId: event.botUserId,
     generation: running.generation,
   };
-  const receipt = await getAdmission(ctx, event, matched, allow, async () => {
+  const receipt = await getAdmission(ctx, event, matched, running.deviceId, allow, async () => {
     const audience = transport.audience ? await transport.audience(target) : true;
     if (audience === false) await setInboundStatus(ctx, event, "skipped", "audience_unavailable");
     if (audience !== true) return null;
+    // Authorize file access before potentially long downloads. Use the same
+    // fresh audience for eyes, then recheck the binding before submission.
+    if (event.files?.length) {
+      if (!(await allow())) return null;
+      ctx.addReaction?.(event);
+    }
     return prepareSlackFiles(ctx, event, target, transport.slackFile?.bind(transport));
   });
   if (!receipt) return;
@@ -290,37 +185,79 @@ const advanceInbound = async (
     requestId: receipt.requestId,
     ...(thread.priorSessionId ? { priorSessionId: thread.priorSessionId } : {}),
   };
+  const permit = gatewayPermit(ctx, event, localGateway);
+  const allowReply = async (): Promise<DeliveryAuthorization> => {
+    const allowed = await permit();
+    if (allowed !== true || !binding.agentTarget) return allowed;
+    const current = await resolveAgentRequest(ctx, event, binding, "read");
+    if (!current) return "pending";
+    return current.requestId === receipt.requestId ? permit() : false;
+  };
   if (receipt.status === "failed" || receipt.status === "cancelled") {
+    // Only agent targets post early plans, so other bindings find none here.
+    if (!(await closeEarlyPlan(ctx, correlated, receipt.requestId, running, transport, allowReply))) return;
     return setInboundStatus(ctx, correlated, "failed", "request_failed");
   }
   if (receipt.status !== "completed") {
     if (event.status !== "submitted") return setInboundStatus(ctx, correlated, "submitted");
+    if (binding.agentTarget) await sendEarlyPlan(ctx, event, binding, receipt, running, transport, permit);
     return;
   }
   if (event.status !== "replying") return setInboundStatus(ctx, correlated, "replying");
   if (!(await allow())) return;
-  const allowReply = async (): Promise<DeliveryAuthorization> => {
-    if (!(await allow())) return false;
-    if (!binding.agentTarget) return true;
-    const current = await resolveAgentRequest(ctx, event, binding, "read");
-    if (!current) return "pending";
-    return current.requestId === receipt.requestId && (await allow());
+  const reply = {
+    ctx: replyContext(ctx),
+    event,
+    receipt,
+    running,
+    transport,
+    authorize: allowReply,
+    replyMode: binding.replyMode,
   };
-  const stream = transport.stream;
-  if (binding.replyMode === "stream" && stream)
-    return sendStreamReply(ctx, event, receipt, running, stream, allowReply);
-  if (binding.replyMode === "multipart") return sendMultipart(ctx, event, receipt, running, transport, allowReply);
-  return sendReply(ctx, event, receipt, running, transport, allowReply);
+  const decided = binding.agentTarget ? await answerEarlyPlan(reply) : undefined;
+  if (decided === true) return;
+  return sendFinal({ ...reply, answer: decided?.answer });
 };
+const sessionGone = new Set(["expired_submission_key", "session_not_found"]);
 
-const recordAdmissionError = async (ctx: CommandContext, event: Inbound, error: unknown) => {
+const recordAdmissionError = async (
+  ctx: CommandContext,
+  event: Inbound,
+  binding: Binding | undefined,
+  error: unknown,
+  running: Connection,
+  transport: DeliveryTransport,
+  localGateway: () => Promise<boolean>,
+) => {
   const code = admissionErrorCode(error);
-  if (code === "agent_off") await setInboundStatus(ctx, event, "skipped", code);
-  else if (code) await setInboundStatus(ctx, event, "failed", code);
+  if (code === "agent_off") return setInboundStatus(ctx, event, "skipped", code);
+  if (!code) return;
+  // A deleted session can no longer confirm its request, but a plan it posted still gets a stopped note.
+  // Agents checks approval before it looks up the session, so only a missing session proves the
+  // approval is current. Any other refusal fails closed.
+  if (event.requestId && binding?.agentTarget && sessionGone.has(code)) {
+    const allowed = gatewayPermit(ctx, event, localGateway);
+    const permit = async (): Promise<DeliveryAuthorization> => {
+      const gateway = await allowed();
+      if (gateway !== true) return gateway;
+      // A lookup that fails without a refusal code may succeed later, so it waits.
+      const lookup = await resolveAgentRequest(ctx, event, binding, "read").then(
+        () => "pending" as const,
+        (reason: unknown) => {
+          const refusal = admissionErrorCode(reason);
+          return refusal ? sessionGone.has(refusal) : ("pending" as const);
+        },
+      );
+      return lookup === true ? allowed() : lookup;
+    };
+    const closed = closeEarlyPlan(ctx, event, event.requestId, running, transport, permit);
+    if (!(await closed.catch(() => false))) return;
+  }
+  await setInboundStatus(ctx, event, "failed", code);
 };
 
 export const drainInbound = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   running: Connection,
   transport: DeliveryTransport,
   localGateway: () => Promise<boolean>,
@@ -339,8 +276,10 @@ export const drainInbound = async (
     if (!(await localGateway())) return;
     const { value } = await readInbound(ctx.storage, fields.id);
     if (!value) continue;
+    let binding: Binding | undefined;
     try {
       const matched = await matchingBinding(ctx, value);
+      binding = matched?.binding;
       if (!matched || running.teamId !== value.teamId || running.inboundAppId !== value.appId) {
         await setInboundStatus(ctx, value, "skipped", "binding_changed");
         continue;
@@ -348,7 +287,7 @@ export const drainInbound = async (
       handled.add(fields.conversationId);
       await advanceInbound(ctx, value, matched, running, transport, localGateway);
     } catch (error) {
-      await recordAdmissionError(ctx, value, error);
+      await recordAdmissionError(ctx, value, binding, error, running, transport, localGateway);
     }
   }
 };

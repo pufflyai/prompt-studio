@@ -98,14 +98,16 @@ Do not return `metadata.resourceParent` or infer a view from a resource type. Re
 
 ## Settings
 
-`settings.properties` declares values that the host stores for one project or for all projects, as set by `scope`. The Settings tab on the extension's page shows a field for each `boolean`, `number`, and `string` setting. Array and object settings need the extension's own view, placed with `settingsPanels`.
+Use the shared settings components for extension preferences (RB 5.A.3). The host renders declared fields and settings views with a `controls` body automatically. In custom webviews, use `SettingsList` from `@pstdio/ui` for groups of fields or compose `SettingsGroup` and `SettingsRow` for custom controls. Spread the row’s control props onto the focusable input so its label and description remain accessible.
 
-Use `workbenchSlots.extensionSettings` for native controls in the owning extension's Settings tab. A `controls` view supplies fields to the shared parameter editor, next to the extension's ordinary settings. It follows normal page flow and shares the settings page's scrollbar. It does not add an entry to project settings navigation. Use `workbenchSlots.projectSettings` for a separate project settings entry, such as a shared status editor. A project settings panel without `section` appears in the host's Project group.
+`settings.properties` declares values that the host stores for one project or for all projects, as set by `scope`. **Settings → Extensions** shows a field for each `boolean`, `number`, and `string` setting. Array and object settings need the extension's own view, placed with `settingsPanels`.
 
-A `string` setting can offer choices in two ways:
+Use `workbenchSlots.extensionSettings` or `workbenchSlots.projectSettings` for project panels. A single page opens directly. Multiple pages appear under the extension in declaration order. List the properties a panel edits with `settingKeys`, for example `settingKeys: ["board.columns"]`. The host omits those keys from the generated form for this extension. Older hosts ignore this optional field.
+
+A string setting can offer two kinds of choices.
 
 - `enum` lists fixed values. The host refuses any other value.
-- `options` loads the choices from a command when the Settings tab opens. It uses the same `ParamOptionSource` as command params: `command`, `valueField`, `labelField`, and optional `params`. The command returns a list of rows. A `{ kind: "param-value", key }` param passes the current value of another setting.
+- `options` loads the choices from a command when the settings page opens. It uses the same `ParamOptionSource` as command params: `command`, `valueField`, `labelField`, and optional `params`. The command returns a list of rows. A `{ kind: "param-value", key }` param passes the current value of another setting.
 
 A setting with `options` shows as a searchable dropdown, with the same loading and error states as command dialogs. Clearing it removes the saved value, so the setting falls back to its `default`. The host does not check saved values against the options, because choices such as remote branches can disappear after a value is saved. The dropdown keeps showing a saved value that the command no longer lists. Check the value where the extension uses it.
 
@@ -127,11 +129,7 @@ Extensions declare metadata and handlers; the host owns installation, project en
 
 ## App-wide settings
 
-On `main` (planned extension API 0.3.0, after 0.45.0), a settings panel can target
-`workbenchSlots.globalSettings`. The host registers it with global scope in every
-project where the extension is enabled. Use `workbenchSlots.projectSettings` for
-project settings and `workbenchSlots.extensionSettings` for the owner's extension
-detail Settings tab. Panel placement does not change a setting's storage scope.
+Use `workbenchSlots.globalSettings` for a global panel in each project where the extension is enabled. Panel placement does not change a setting's storage scope.
 
 ```ts
 const panel = defineSettingsPanel({
@@ -173,7 +171,7 @@ Help → Keyboard shortcuts lists assigned actions. Change direct shortcuts in S
 
 Layered bindings add `layer` (`view`, `go`, `create`, `current`, or `settings`; `extensions` and `help` are deprecated and join `current`) and `targetScope` (`project`, `resource`, or `panel`). Their keys are letters or numbers relative to the group. Shared keys open an action or target chooser. Completed actions exit shortcut mode; tab navigation remains active until Enter or Escape. The deprecated `sticky` field is accepted for older declarations but no longer retains mode after completion. Existing direct bindings can declare `allowInInputs`; use it only for explicit workbench chords that must be consumed before editors. It applies only to chords that hold Alt, Ctrl, or Cmd; plain keys always reach the editor. See [Keyboard shortcuts](../workbench/0006-keyboard.md) for navigation, target rules, preferences, and nested webviews.
 
-Press Alt+Shift+Space to enter shortcut mode. Enabled extensions contribute destinations under Go (G) and creation actions under Create (C). For example, G then N opens Notes and C then N creates a note. Planner uses C then T for a ticket and Artifacts uses C then A for an artifact. Alt+Shift+S toggles the navigation panel, Alt+Shift+O opens Extensions, Mod+Alt+S starts a new session and Mod+, opens Settings. See the [extension shortcut reference](../workbench/0007-extension-shortcuts.md) for shared keys and destinations.
+Press Alt+Shift+Space to enter shortcut mode. Enabled extensions contribute destinations under Go (G) and creation actions under Create (C). For example, G then N opens Notes and C then N creates a note. Planner uses C then T for a ticket and Pages uses C then A for an artifact. Alt+Shift+S toggles the navigation panel, Alt+Shift+O opens Extensions, Mod+Alt+S starts a new session and Mod+, opens Settings. See the [extension shortcut reference](../workbench/0007-extension-shortcuts.md) for shared keys and destinations.
 
 Prefer `Mod+...` so the chord maps to `Cmd` on macOS and `Ctrl` on Windows/Linux without an override. Avoid chords already claimed by browsers, OSes, or developer tooling (`Mod+T`, `Mod+W`, `Mod+R`, `Mod+P`, `Mod+S`, `Mod+Shift+P`, `Mod+Shift+I`, `F5`, `F11`, `F12`, …); the extension runtime emits a `reserved_keybinding_chord` warning when a contribution hits a reserved chord on any platform. Reach for multi-step chords like `mod+k mod+t` if no single chord is safe.
 

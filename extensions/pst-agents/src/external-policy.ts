@@ -13,11 +13,11 @@ export const installationSchema = z.strictObject({
   channelId: z.string().regex(/^[CDG][A-Z0-9]{2,40}$/),
 });
 
-export const policySchema = installationSchema.extend({
+// Approval covers the exact installation, not a Supervisor revision. A plain object drops the
+// config, identity and memory revisions that older approvals still store.
+export const policySchema = z.object({
+  ...installationSchema.shape,
   revision: z.string(),
-  configRevision: z.string(),
-  identityRevision: z.string(),
-  memoryRevision: z.string(),
   deviceId: z.string(),
   enabled: z.boolean(),
   minimumBindingGeneration: z.number().int().nonnegative().optional(),
@@ -28,6 +28,10 @@ export const requestSchema = installationSchema.extend({
   threadId: z.string().regex(/^\d{10,}\.\d{6}$/),
   bindingGeneration: z.number().int().positive(),
   eventId: identifier,
+  alertOccurrenceId: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   // Room for a 12,000-character Slack message, its thread instructions and the list of shared files.
   prompt: z.string().max(20_000).optional(),
   // Session attachments Channels uploaded for this message. The host checks that they exist in this project.
@@ -73,9 +77,6 @@ export const currentTarget = async (
     !policy?.enabled ||
     (revision && policy.revision !== revision) ||
     (input.bindingGeneration !== undefined && input.bindingGeneration < (policy.minimumBindingGeneration ?? 0)) ||
-    policy.configRevision !== agent.configRevision ||
-    policy.identityRevision !== agent.identityRevision ||
-    policy.memoryRevision !== agent.memoryRevision ||
     policy.deviceId !== agent.deviceId
   )
     throw unavailable();

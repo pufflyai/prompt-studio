@@ -62,7 +62,7 @@ One command can return several targets. Workspace's owner returns its latest ses
 
 Targets use their normal resource-owner resolver. A source does not need to know the target extension's view implementation. Resource and command references without an extension ID use the defining owner; omitted project IDs use the current project.
 
-An explicit resource open or selection evaluates its owner's command once when **Open related resources** is enabled in Appearance settings. The setting is on by default. Automatic targets do not run their own related-opening commands, so openings do not recurse.
+An explicit resource open or selection evaluates its owner's command once. Automatic targets do not run their own related-opening commands, so openings do not recurse.
 
 Side and Bottom use the same selection rules. Automatic openings keep the source route. An open populated panel keeps its selected tab and keyboard focus, including when the page remembers another related resource. Revealing a closed or empty panel selects the related tab; its view may focus its input normally. Tab selection means the content shown in that panel.
 
@@ -80,7 +80,7 @@ New previews replace the eligible preview in their requested tray and stay leftm
 
 Dragging and dropping an unpinned tab pins it, including a reorder within the same tray or a drop into an empty tray. The destination's existing preview stays open and leftmost. The moved tab uses the requested insertion position among pinned tabs. Moving through a tab's menu follows the same rule. Feedback shows the insertion marker and rounded tray outline. Cancelling a drag leaves the tab unpinned. A moved automatic preview is now a kept pinned tab, so source-page cleanup does not close it.
 
-The actual tray controls every tab's lifetime, including page-created tabs: Side and Bottom are shared within the mode, while Main belongs to the current page. Moving Tickets to Side keeps it visible when opening Project Timeline. Moving a tab into Main on Start or another supported page keeps it there for that page. It hides when leaving, even when pinned, and restores on revisit. Moving it back to Side or Bottom makes it shared again. Closing or changing a shared tab's pin state preserves the current route, even when another page created the tab.
+The actual tray controls every tab's lifetime, including page-created tabs: Side and Bottom are shared within the mode, while Main belongs to the current page. Moving Tickets to Side keeps it visible when opening a ticket. Moving a tab into Main on Start or another supported page keeps it there for that page. It hides when leaving, even when pinned, and restores on revisit. Moving it back to Side or Bottom makes it shared again. Closing or changing a shared tab's pin state preserves the current route, even when another page created the tab.
 
 ## Panel policy and remembered choices
 
@@ -105,7 +105,7 @@ Only destinations in the current owner's automatic results have resource-page ch
 
 If a page has no automatic opening for Bottom, manually opening a terminal there does not give it a Bottom preference. Open a terminal on Workspace, leave for Tickets, close Bottom, and return: Bottom stays closed. Workspace returns only its latest session in Side. Terminals open manually. Old saved choices for destinations no longer returned by the owner are ignored.
 
-Choices use existing user preference storage and belong to the qualified resource page, including project and owner. They survive reloads. **Reset layout** clears the current page's choices. **Open related resources** disables automatic placement without deleting choices. There is no customization editor or new extension API.
+Choices use existing user preference storage and belong to the qualified resource page, including project and owner. They survive reloads. **Reset layout** clears the current page's choices. There is no customization editor or new extension API.
 
 Automatic placement, reveal, cleanup, metadata refresh and extension teardown do not create manual preferences. When edits happen during a pending owner lookup, only edits for its returned automatic destinations become page choices. Navigation, project changes, disablement and owner removal invalidate stale results. Layout reconciliation and ordinary tab selection do not cancel a valid page-entry placement.
 

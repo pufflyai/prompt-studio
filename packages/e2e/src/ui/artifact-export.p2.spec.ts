@@ -50,7 +50,7 @@ test("exports the displayed saved version as an interactive offline HTML file an
       localStorage.setItem("dashboard-wb2:selected-project:global", id);
     }, project.id);
     await page.goto(first.url);
-    const frame = page.frameLocator('iframe[title="Artifacts"]:visible').last();
+    const frame = page.frameLocator('iframe[title="Pages"]:visible').last();
     await frame.getByRole("button", { name: "Versions", exact: true }).click();
     await frame.getByRole("menuitemradio", { name: /^First/ }).click();
     const preview = frame.frameLocator('iframe[title^="Preview: "]').frameLocator("iframe");

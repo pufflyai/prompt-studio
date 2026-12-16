@@ -38,7 +38,7 @@ export default defineExtension({
   navigationItems: [
     defineNavigationItem({
       id: "artifacts",
-      label: l10n("navigation.artifacts", "Artifacts"),
+      label: l10n("navigation.artifacts", "Pages"),
       icon: "file-code",
       owner: workbenchModes.project,
       action: libraryTarget,

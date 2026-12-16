@@ -2,7 +2,7 @@
 
 Proposed: 2026-10-16
 
-Status: Accepted.
+Status: Superseded by PS-1518 on 2026-12-15. Planner no longer has a Project Timeline, so the hidden saved-view registration and its schema adapter were removed.
 
 ## Intended design
 

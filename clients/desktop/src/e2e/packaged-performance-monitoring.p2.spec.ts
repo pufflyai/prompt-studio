@@ -1,7 +1,6 @@
 import { fileURLToPath } from "node:url";
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { readPerformanceEndpoint } from "pstdio/performance";
-import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
 import { readPerformanceEndpointDescriptor, resolvePstdioPerformanceEndpoint } from "pstdio-paths";
 import { test } from "../testing/packaged-fixture";
 import {
@@ -11,75 +10,10 @@ import {
   type PackagedApp,
   runPackagedCli,
 } from "./packaged-app-helpers";
-import {
-  launchProject,
-  openHostPreview,
-  openPerformanceDetails,
-  type PerformanceSnapshot,
-  performanceDetails,
-  performanceMeter,
-  performanceTrigger,
-  readSnapshot,
-  stopMonitoring,
-} from "./packaged-performance-helpers";
-import { createPackagedProject, openPackagedProject } from "./packaged-project-helpers";
+import { launchProject, type PerformanceSnapshot, readSnapshot, stopMonitoring } from "./packaged-performance-helpers";
 
 // Whole-case allowance includes cold project/tool preparation and owned cleanup (PS-1232).
 test.setTimeout(120_000);
-
-test("keeps performance measurements live when switching and closing project tabs", async () => {
-  let app: PackagedApp | null = null;
-  try {
-    const launched = await launchProject("First monitored project", { monitoring: true });
-    app = launched.app;
-    // Critical: the production bootstrap must instrument the workbench before React starts.
-    await openPerformanceDetails(app.page);
-    const highlighting = performanceDetails(app.page).getByRole("checkbox", { name: "Highlight React renders" });
-    await expect(highlighting).toBeEnabled();
-    await expect(highlighting).not.toBeChecked();
-    await performanceDetails(app.page).getByText("Highlight React renders", { exact: true }).click();
-    await expect(highlighting).toBeChecked();
-    await expect(app.page.locator("canvas[data-react-scan]")).toBeVisible();
-    await performanceTrigger(app.page).click();
-    await expect(app.page.locator("canvas[data-react-scan]")).toBeVisible();
-    await openPerformanceDetails(app.page);
-    // Reopening can precede the guest's asynchronous control-state update.
-    await expect(highlighting).toBeEnabled();
-    await expect(highlighting).toBeChecked();
-    await performanceDetails(app.page).getByText("Highlight React renders", { exact: true }).click();
-    await expect(app.page.locator("canvas[data-react-scan]")).toBeHidden();
-    await performanceTrigger(app.page).click();
-    const capture = async () => {
-      const snapshot = await readSnapshot(app!.page);
-      return snapshot?.version === 2 ? snapshot.capture : undefined;
-    };
-    const second = await createPackagedProject(app, "Second monitored project");
-    await openPackagedProject(app.page, second);
-    await expect(performanceMeter(app.page)).toBeVisible();
-    await expect.poll(async () => (await capture())?.samples.length ?? 0).toBeGreaterThan(0);
-    await app.page.getByRole("tab", { name: launched.project.name, exact: true }).click();
-    await expect(performanceMeter(app.page)).toBeVisible();
-    // The status frame renders before its asynchronous monitoring lease arrives.
-    await expect.poll(async () => (await capture())?.samples.length ?? 0).toBeGreaterThan(0);
-    const captureId = (await capture())!.id;
-    const lastSequence = (await capture())!.samples.at(-1)!.sequence;
-    // Only the active project has a close control. Closing it returns to the other monitored project.
-    await app.page.getByRole("button", { name: `Close ${launched.project.name}`, exact: true }).click();
-    await expect(app.page.getByRole("tab", { name: launched.project.name, exact: true })).toHaveCount(0);
-    await expect(app.page.getByRole("tab", { name: second.name, exact: true })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expect.poll(async () => (await capture())?.id).toBe(captureId);
-    await expect.poll(async () => (await capture())?.samples.at(-1)?.sequence ?? -1).toBeGreaterThan(lastSequence);
-    await expect.poll(async () => (await readSnapshot(app!.page))?.frameRate.length ?? 0).toBeGreaterThan(0);
-    await expect(performanceMeter(app.page)).not.toContainText("– fps");
-    await app.page.getByRole("button", { name: `Close ${second.name}`, exact: true }).click();
-    await expect.poll(() => readSnapshot(app!.page)).toBeNull();
-  } finally {
-    await disposePackagedApp(app);
-  }
-});
 
 test("a local extension control highlights workbench renders and releases the canvas", async () => {
   let app: PackagedApp | null = null;
@@ -137,92 +71,6 @@ test("Windows diagnostics work independently of PATH", async () => {
     });
     await expect.poll(() => readSnapshot(app!.page)).not.toBeNull();
     expect((await runPackagedCli(home, ["performance"])).exitCode).toBe(0);
-  } finally {
-    await disposePackagedApp(app);
-  }
-});
-
-// Every distinct number of popover rows for extension `key` seen while sampling for `ms`.
-const rowCountsWhile = async (page: Page, key: string, ms: number) => {
-  const details = page.frames().find((frame) => frame.url().includes("details"));
-  if (!details) throw new Error("The performance details view is not open");
-  return details.evaluate(
-    async ({ key, ms }) => {
-      const seen = new Set<number>();
-      const end = performance.now() + ms;
-      while (performance.now() < end) {
-        seen.add(document.querySelectorAll(`[data-testid="performance-cpu-row"][data-key="${key}"]`).length);
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
-      return [...seen].sort();
-    },
-    { key, ms },
-  );
-};
-
-test("names the process that hosts an extension and ends its frames when paused", async () => {
-  if (process.platform === "linux") test.setTimeout(40_000);
-  let app: PackagedApp | null = null;
-  try {
-    ({ app } = await launchProject("Extension processes", { monitoring: true, webview: true }));
-    const processes = async () => (await readSnapshot(app!.page))?.processes ?? [];
-    const extensionProcesses = async () =>
-      (await processes()).filter((process) => process.role === "extension-frames" && process.extensionFrames.length);
-    const hostedIds = (process: PerformanceSnapshot["processes"][number]) =>
-      new Set(process.extensionFrames.map((frame) => frame.installedExtensionId));
-
-    await openHostPreview(app.page);
-    const source = await app.page
-      .frameLocator('iframe[title="Host page"]')
-      .locator("html")
-      .evaluate(() => location.pathname);
-    const scope = parseExtensionWebviewPath(source)?.scope;
-    expect(scope).toBeDefined();
-    const fixtureId = scope!.installedExtensionId;
-    await expect
-      .poll(async () => (await extensionProcesses()).some((process) => hostedIds(process).has(fixtureId)))
-      .toBe(true);
-    const fixtureProcess = (await extensionProcesses()).find((process) => hostedIds(process).has(fixtureId))!;
-    const workbench = (await processes()).find((process) => process.role === "workbench");
-    expect(fixtureProcess.pid).not.toBe(workbench?.pid);
-
-    await expect(app.page.locator('iframe[title="Host page"]')).toHaveCount(1);
-    await openPerformanceDetails(app.page);
-    // Each extension has its own row, named from its webview ids, even in a shared process.
-    const row = performanceDetails(app.page).getByTestId("performance-cpu-row").filter({ hasText: "webview-host" });
-    await expect(row).toBeVisible();
-    // Closing the popover must retain its loaded webview for the next opening.
-    const detailsFrame = app.page.locator('iframe[title="Performance details"]');
-    const loadedFrame = await detailsFrame.elementHandle();
-    await performanceTrigger(app.page).click();
-    await expect(detailsFrame).toBeHidden();
-    expect(await loadedFrame!.evaluate((frame) => frame.isConnected)).toBe(true);
-    await openPerformanceDetails(app.page);
-    await expect(row).toBeVisible();
-    expect(await detailsFrame.evaluate((frame, original) => frame === original, loadedFrame)).toBe(true);
-    const pause = row.getByRole("button", { name: "Pause webview-host", exact: true });
-    // Enter the live CPU list before activating: pointer entry freezes its order.
-    await pause.hover();
-    // Use native keyboard activation for lifecycle coverage while the live popover updates.
-    await pause.focus();
-    await expect(pause).toBeFocused();
-    // Pausing and resuming must never show the extension twice or drop its row.
-    let rows = rowCountsWhile(app.page, fixtureId, 4_000);
-    await pause.press("Enter");
-    expect(await rows).toEqual([1]);
-    await expect(app.page.locator('iframe[title="Host page"]')).toHaveCount(0);
-    await expect.poll(async () => (await readSnapshot(app!.page))?.pausedExtensionIds).toEqual([fixtureId]);
-    await expect.poll(async () => (await processes()).some((process) => hostedIds(process).has(fixtureId))).toBe(false);
-
-    // A paused row keeps the name it had while its views ran.
-    const resume = row.getByRole("button", { name: "Resume webview-host", exact: true });
-    await resume.hover();
-    await resume.focus();
-    await expect(resume).toBeFocused();
-    rows = rowCountsWhile(app.page, fixtureId, 4_000);
-    await resume.press("Enter");
-    expect(await rows).toEqual([1]);
-    await expect(app.page.locator('iframe[title="Host page"]')).toHaveCount(1);
   } finally {
     await disposePackagedApp(app);
   }

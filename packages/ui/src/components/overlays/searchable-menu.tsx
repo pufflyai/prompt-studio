@@ -259,10 +259,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     }
 
     previousListIdRef.current = config.listId;
-  }, [isOpen, config.listId]);
-
-  useEffect(() => {
-    if (!isOpen || (!config.showSearch && !hasParentList)) {
+    if (!config.showSearch && !hasParentList) {
       return;
     }
 
@@ -271,7 +268,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
       target?.focus({ preventScroll: true });
     }, 0);
     return () => clearTimeout(timeout);
-  }, [isOpen, config.showSearch, hasParentList]);
+  }, [isOpen, config.listId, config.showSearch, hasParentList]);
 
   const handleOpenChange: NonNullable<MenuRootProps["onOpenChange"]> = (details) => {
     if (open === undefined) {
@@ -287,21 +284,27 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     onOpenChange?.(details);
   };
 
+  const switchList = (next: "child" | "parent") => {
+    // Keep focus inside the menu while the active list replaces its header and search input.
+    contentRef.current?.focus({ preventScroll: true });
+    setActiveList(next);
+  };
+
   const handleMenuItemSelect = (details: { value: string }) => {
     if (!isShowingParent || !parentList) return;
 
     const item = parentList.items.find((i) => i.id === details.value);
     if (!item) return;
 
+    switchList("child");
     parentList.onSelect?.(item);
-    setActiveList("child");
   };
 
   const resolvedHeader = parentList ? (
     <SearchableMenuGroupHeader
       parentList={parentList}
       searchable={config.showSearch}
-      switchList={() => setActiveList((current) => (current === "child" ? "parent" : "child"))}
+      switchList={() => switchList(isShowingParent ? "child" : "parent")}
     />
   ) : (
     header

@@ -17,6 +17,7 @@ import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { settingsLeaveGuard } from "./settings-leave-guard";
 import { SettingsHeaderContext, type SettingsHostFields, SettingsPageContext } from "./settings-page-context";
 import { getSettingsResourceTitle } from "./settings-resources";
+import { singlePanelExtension } from "./settings-tree";
 export interface SettingsSurfacePanelProps extends SettingsHostFields {
   input: WorkbenchPanelRenderInput;
   settings: SettingsRegistry;
@@ -165,6 +166,14 @@ export const SettingsSurfacePanel = (props: SettingsSurfacePanelProps) => {
   const changes = draft
     ? { dirty: draft.dirty, saving: draft.saving, disabled: draft.disabled, onSave: draft.save, onReset: draft.reset }
     : undefined;
+  const extension =
+    panel &&
+    singlePanelExtension(panel, {
+      settings,
+      hasProjectScope: props.resolveScopeId?.("project") !== undefined,
+      matchesWhen: (when) => input.workbench.context.matches(when),
+    });
+  const extensionIcon = extension && props.renderExtensionIcon?.(extension.id, "sm");
   const title =
     getSettingsResourceTitle(settings, input.instance.resource) ??
     input.instance.resource?.label ??
@@ -180,7 +189,7 @@ export const SettingsSurfacePanel = (props: SettingsSurfacePanelProps) => {
       <SettingsPageContext value={binding}>
         <SettingsPage
           title={title}
-          icon={<WorkbenchIcon name={panel?.icon ?? "settings"} size="1em" />}
+          icon={extensionIcon ?? <WorkbenchIcon name={panel?.icon ?? "settings"} size="1em" />}
           changes={changes}
           headerActions={<HStack ref={setActions} gap="sm" _empty={{ display: "none" }} />}
           description={

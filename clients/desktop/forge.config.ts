@@ -32,6 +32,7 @@ const config: ForgeConfig = {
   packagerConfig: {
     // Verify cached Electron archives with the pinned package hashes without another GitHub request.
     download: { checksums },
+    protocols: [{ name: "Prompt Studio", schemes: ["pst"] }],
     appBundleId: "studio.prompt.desktop",
     appCategoryType: "public.app-category.developer-tools",
     asar: true,
@@ -56,7 +57,11 @@ const config: ForgeConfig = {
       ...signing.osxSign,
       // The runtime is already signed before its manifest is generated. The signer follows the pst link
       // to the runtime too, so it must skip the whole folder.
-      ignore: (filePath) => filePath.includes("/Contents/Resources/bin/"),
+      // Electron's framework signature seals locale data. Signing each pack separately requests
+      // hundreds of unnecessary trusted timestamps during packaging.
+      ignore: (filePath) =>
+        filePath.includes("/Contents/Resources/bin/") ||
+        /\/Electron Framework\.framework\/(?:Versions\/[^/]+\/)?Resources\/[^/]+\.lproj\/locale\.pak$/.test(filePath),
     },
     windowsSign: signing.windowsSign,
   },
@@ -112,6 +117,7 @@ const config: ForgeConfig = {
       platforms: ["linux"],
       config: {
         options: {
+          mimeType: ["x-scheme-handler/pst"],
           bin: desktopPackageName("linux"),
           homepage: "https://prompt.studio",
           icon: join(assetsRoot, "icon.png"),

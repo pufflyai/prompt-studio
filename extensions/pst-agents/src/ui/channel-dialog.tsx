@@ -45,19 +45,19 @@ export function ChannelDialog({ t, disabled, children }: DialogProps & { childre
 interface ChannelListProps extends DialogProps {
   data: ChannelData;
   agentId: string;
-  onSave(channel: ChannelRow, enabled: boolean, context: string): Promise<void>;
+  onSave(channel: ChannelRow, enabled: boolean): Promise<void>;
 }
 export function ChannelList({ t, dirty, data, agentId, onSave }: ChannelListProps) {
   const [adding, setAdding] = useState(false);
-  const [choice, setChoice] = useState<{ channel: ChannelRow; enabled: boolean; context: string }>();
+  const [choice, setChoice] = useState<{ channel: ChannelRow; enabled: boolean }>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const choose = (channel: ChannelRow, enabled: boolean) => {
     setError(undefined);
-    setChoice({ channel, enabled, context: data.context });
+    setChoice({ channel, enabled });
   };
   if (choice) {
-    const { channel, enabled, context } = choice;
+    const { channel, enabled } = choice;
     return (
       <Stack gap="md">
         <Stack gap="xs">
@@ -99,7 +99,7 @@ export function ChannelList({ t, dirty, data, agentId, onSave }: ChannelListProp
             onClick={async () => {
               setBusy(true);
               try {
-                await onSave(channel, enabled, context);
+                await onSave(channel, enabled);
                 setChoice(undefined);
                 setAdding(false);
               } catch (cause) {
@@ -122,7 +122,7 @@ export function ChannelList({ t, dirty, data, agentId, onSave }: ChannelListProp
       <Text textStyle="paragraph/S/regular" color="fg.muted">
         {t(
           "channels.description",
-          "Choose which channels can use Supervisor. Connect Slack in Settings → Channels. For incoming messages and bindings, run “Open Slack tools” from the command palette.",
+          "Choose which Slack sources can use Supervisor. Manage sources in Settings → Channels → Slack.",
         )}
       </Text>
       <Text textStyle="label/S/regular" overflowWrap="anywhere">
@@ -248,7 +248,7 @@ export function ConnectedChannels({ client, agentId, t, dirty }: ScreenProps & D
       dirty={dirty}
       agentId={agentId}
       data={query.data}
-      onSave={async (channel, enabled, expectedContext) => {
+      onSave={async (channel, enabled) => {
         const { appId, teamId, channelId, revision } = channel;
         try {
           await client.commands["external-approve"]({
@@ -257,7 +257,6 @@ export function ConnectedChannels({ client, agentId, t, dirty }: ScreenProps & D
             teamId,
             channelId,
             enabled,
-            expectedContext,
             expectedRevision: revision,
           });
         } finally {

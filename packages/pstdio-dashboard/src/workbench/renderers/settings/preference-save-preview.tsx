@@ -17,6 +17,7 @@ export const PreferenceSavePreview = () => {
         Change accepted value elsewhere
       </Button>
       <ParamEditor
+        variant="settings"
         params={[{ id: "size", name: "Size", type: "number", defaultValue: accepted }]}
         defaultValues={draft === undefined ? {} : { size: draft }}
         onChange={(_name, value) => setDraft(Number(value))}

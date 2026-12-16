@@ -13,6 +13,7 @@ export interface SettingsCredentialFieldsProps {
   onDraft: (draft?: { save: () => Promise<void> }) => void;
 }
 export interface SettingsHostFields {
+  renderExtensionIcon?: (extensionId: string, size: "xs" | "sm") => ReactNode;
   credentialFields?: ComponentType<SettingsCredentialFieldsProps>;
 }
 export const SettingsPageContext = createContext<

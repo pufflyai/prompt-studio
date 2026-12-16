@@ -11,9 +11,9 @@ await runScenario("B3", (capture) =>
     const app = await context.launch();
     assert.equal(app.runtime.instanceId, owned.instanceId, "Warm launch replaced the owned runtime");
     assert.equal(app.runtime.pid, owned.pid);
-    capture.record("attachment", Date.now() - app.startedAt);
+    capture.record("attachment", performance.now() - app.startedAt);
     await projectActions(app.runtime, app.page, seeded.fixture).verify();
-    capture.record("usable", Date.now() - app.startedAt);
+    capture.record("usable", performance.now() - app.startedAt);
     await projectActions(app.runtime, app.page, seeded.fixture).conversation();
     capture.record("first-interaction", await input(app.page));
   }),

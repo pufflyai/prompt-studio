@@ -29,6 +29,11 @@ const settings = {
         label: "Every two hours",
         localizedLabel: l10n("routines.twoHours", "Every two hours"),
       },
+      {
+        value: "every-four-hours",
+        label: "Every four hours",
+        localizedLabel: l10n("routines.fourHours", "Every four hours"),
+      },
     ],
   }),
   name: params.text({ label: "Name" }),

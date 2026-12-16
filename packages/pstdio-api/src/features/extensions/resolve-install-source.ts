@@ -1,6 +1,6 @@
 import { homedir as osHomedir } from "node:os";
 import { join, resolve } from "node:path";
-import { registrySourceRef, releaseBundleHost, unpackExtension } from "pstdio-extensions/distribution";
+import { registrySourceRef, selectReleaseBundle, unpackExtension } from "pstdio-extensions/distribution";
 import { expandHomePath } from "pstdio-paths";
 import { isLocalExtensionSource } from "./extension-install-paths";
 import { hashExtensionSourceAsync } from "./extension-preparation";
@@ -25,9 +25,7 @@ export const resolveRegistrySource = async (
   const { EXTENSION_API_VERSION } = await import("pstdio-api-contracts/extension-kernel");
   const client = createRegistryClient(source.url);
   const release = source.release ?? (await client.latest(source.id, EXTENSION_API_VERSION, input.signal));
-  const descriptor =
-    !input.skipRuntimeBundle &&
-    release.bundles?.find((bundle) => bundle.host === releaseBundleHost() && bundle.sourceSha256 === release.sha256);
+  const descriptor = !input.skipRuntimeBundle && selectReleaseBundle(release);
   const warmed = descriptor && (await readWarmedExtensionRelease(descriptor, release, input.signal, purpose));
   input.signal?.throwIfAborted();
   if (warmed) {

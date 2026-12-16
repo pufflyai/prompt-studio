@@ -1,6 +1,6 @@
 import { Box, Button, Text } from "@chakra-ui/react";
 import { createSerializedPromptState } from "../utils/editor-state";
-import { ChatInput } from "./chat-input";
+import { ChatInputEditor } from "./chat-input";
 import type { ChatPanelComposerProps } from "./chat-panel-composer";
 
 interface QueuedComposerInputProps extends ChatPanelComposerProps {
@@ -58,8 +58,9 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
         queuedComposer.discard();
       }}
     >
-      <ChatInput
+      <ChatInputEditor
         key={`${conversationKey ?? ""}:${queuedComposer.editorKey}`}
+        replaceDraft={queuedComposer.replaceDraft}
         recentUserMessages={recentUserMessages}
         placeholder={placeholder}
         defaultState={queuedComposer.editorState ?? createSerializedPromptState(queuedComposer.inputValue)}

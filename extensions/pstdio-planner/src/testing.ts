@@ -2,8 +2,5 @@
 
 export { publishRequestChange } from "./data/review-request-service";
 export { plannerTicketsChanged } from "./events";
-export { RelationshipWindow } from "./timeline/view/relation-links";
-export { RequestWindowControls } from "./timeline/view/request-window";
-export { type PlanClient, usePlan } from "./timeline/view/use-plan";
-export { usePlanActions } from "./timeline/view/use-plan-actions";
+export { RequestWindowControls } from "./views/review-requests/request-window";
 export { type TicketRequestsClient, useTicketRequests } from "./views/use-ticket-review-requests";

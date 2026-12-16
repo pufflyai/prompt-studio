@@ -4,7 +4,7 @@ Install, enable, and manage the tools in your workbench.
 
 ## What extension management gives you
 
-Every tool in Prompt Studio is an extension, including the first-party ones such as Planner, Notes, Reports, and Artifacts. You choose which tools each project uses. Installing makes an extension available. Turning it on is a choice per project, and each project keeps its own settings and data for it.
+Every tool in Prompt Studio is an extension, including the first-party ones such as Planner, Notes, Reports, and Pages. You choose which tools each project uses. Installing makes an extension available. Turning it on is a choice per project, and each project keeps its own settings and data for it.
 
 An extension has a scope. A user extension is installed once for your user and can be turned on in any project. A repo extension lives in one project folder, under `.pstdio/extensions/`, and belongs to that repository.
 
@@ -22,7 +22,7 @@ Open **Extensions** from the footer of the sidebar, press **Alt+Shift+O** (Optio
 - **Link folder**, offered after **Install from folder…**, keeps following a folder someone else edits, such as one shared through OneDrive. Prompt Studio runs its own copy, and the folder's later changes appear as **Upgrade** on the row, which shows **Shared folder**. **Install** adds a copy that does not follow the folder.
 - Choose **Install extension → Install from GitHub…** and paste an HTTPS repository URL. Only the URL is required. Leave the revision and folder blank to search the entire default branch. Select **Find extensions**, then choose the package by its ID and path. Review the commit, destination and any copy being replaced. Approve only code you trust. GitHub installs stay at that commit through **Upgrade all**. To change revisions, repeat the install.
 
-Choose an extension to open its page. For an available extension, the Contributions tab shows published preview data when the compatible release includes it. If the preview is unavailable, you can still read the catalog description and install the extension. The **Settings** tab holds its settings and connections, and **Contributions** lists what it adds, such as commands, views, and skills. **Delete extension** removes its files.
+Choose an extension to open its page. For an available extension, the Contributions tab shows published preview data when the compatible release includes it. If the preview is unavailable, you can still read the catalog description and install the extension. For an enabled tool, **Configure** opens its page in **Settings → Extensions** when it has settings. **Management** shows available connections and permissions. To manage schedules across extensions, open **Settings → Project → Automations**. **Contributions** lists what the tool adds, such as commands, views and skills. **Delete extension** removes its files.
 
 From the terminal, run these inside a linked project folder:
 

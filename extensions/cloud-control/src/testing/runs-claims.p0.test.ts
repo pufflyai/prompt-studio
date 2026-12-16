@@ -395,7 +395,7 @@ test.each([true, false])("losing login during URL signing releases setup ownersh
     requests.push(path);
     return {
       id: "env",
-      state: "ready",
+      state: path.endsWith("/cancel") ? "terminating" : "ready",
       metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
     } as never;
   }, store);

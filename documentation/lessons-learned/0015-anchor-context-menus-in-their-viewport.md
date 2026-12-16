@@ -18,5 +18,5 @@
 
 ## 4. Evidence
 
-- [Planner background menu](../../extensions/pstdio-planner/src/timeline/view/background-menu.tsx)
-- [Canvas examples](../../extensions/pstdio-planner/src/timeline/view/background-menu.canvas.tsx)
+- [Planner background menu](https://github.com/pufflyai/prompt-studio/blob/607cc293f8ac223fc18a95f75de32832e789b588/extensions/pstdio-planner/src/timeline/view/background-menu.tsx) (removed with the Project Timeline in PS-1518)
+- [Canvas examples](https://github.com/pufflyai/prompt-studio/blob/607cc293f8ac223fc18a95f75de32832e789b588/extensions/pstdio-planner/src/timeline/view/background-menu.canvas.tsx)

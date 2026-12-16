@@ -1,5 +1,30 @@
 # agents
 
+## 0.4.0
+
+_2026-12-16_
+
+### Minor Changes
+
+- e7de2f9: Continue Slack alert threads in the Supervisor session that sent the alert and show Supervisor how to find earlier conversations.
+
+## 0.3.0
+
+_2026-12-16_
+
+### Minor Changes
+
+- de0104e: Lead Supervisor replies with one clear decision and schedule one-time wakes for follow-up topics.
+- 8a9d439: Pass files shared in Slack to Supervisor along with the message.
+
+### Patch Changes
+
+- 167bafc: New Supervisors open replies to channel messages with a short plan before they start working.
+- cd23000: Support the Prompt Studio 0.7 extension API.
+- 2324d95: Show Slack reply and alert setup separately and let owners approve Supervisor alerts by choosing a routine and destination.
+- cfa2ed8: Keep approved Slack channels working after you edit Supervisor Instructions, memory or configuration. Earlier approvals start working again without renewal, and new Slack threads use the current Instructions and memory.
+- 3186116: Supervisor delegates implementation, checks the project every four hours on new setups and keeps up to eight runs of each routine in one session.
+
 ## 0.2.3
 
 _2026-12-15_

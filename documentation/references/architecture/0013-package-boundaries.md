@@ -270,7 +270,8 @@ See [service diagnostics](../../guides/development/0010-service-diagnostics.md).
 ## Account authority
 
 The private `pstdio-account-manager` workspace lives under `services/account-manager/`.
-It consumes the shared diagnostic adapter and the merged `pstdio-sync-contracts` identity and canonical JSON
+The admission service uses `pstdio-logging` with stdout for container diagnostics.
+The manager consumes the shared diagnostic adapter and the merged `pstdio-sync-contracts` identity and canonical JSON
 contracts. It owns a separate private PostgreSQL database/role and imports no
 relay content implementation, local API host, SDK, UI, client or extension code.
 It is not part of the CLI bundle. Its authenticated HTTP service and the relay's

@@ -23,7 +23,7 @@ The sidebar keeps your notes within reach while Main shows the note's body. This
 - Choose **New note** next to **Notes**, or next to a folder, to start writing immediately. The note starts empty and is called **New note**.
 - **New note** in the command palette also creates and opens an empty note immediately.
 - On the Notes page, open **Page actions → New note** to create a note with an optional title and folder ID.
-- Selecting a note opens it in Main. In a tabbed page such as Artifacts, it opens as a tab there. Otherwise, it opens as a dedicated page with breadcrumbs and a resource actions menu.
+- Selecting a note opens it in Main. In a tabbed page, it opens as a tab there. Otherwise, it opens as a dedicated page with breadcrumbs and a resource actions menu.
 - Drag the current breadcrumb or page header into Side, Bottom, or an existing tab strip to keep the note beside another page. Opening the same note again moves its existing view into Main using that destination's presentation.
 - The first nonempty save gives an untitled note a title from the beginning of its content, up to 80 characters. That title is saved in Markdown front matter and stays unchanged through later edits or clearing the body. A title you choose prevents the automatic rename.
 - Right-click a note and choose **Rename note** to change its title. The sidebar, breadcrumbs, and any open tab update. The body stays the same.

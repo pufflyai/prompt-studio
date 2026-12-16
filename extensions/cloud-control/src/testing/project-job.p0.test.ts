@@ -44,14 +44,15 @@ test("project commands and selected templates come from the requested revision",
 
 import { makeCommandContext } from "@pstdio/sdk/testing";
 import { runDeps } from "./context";
+import { cleanupRunEnvironment, hasEnvironmentCleanup } from "./environment-cleanup";
 import { activeRun, workspaceProjectKey } from "./environments";
 import { createRunStorage } from "./run-storage-fixture";
 import { cancelRun, checkRun, startRun } from "./runs";
 import { recoverWorkspaceCreations } from "./workspace-creation";
 
-for (const scenario of ["tests", "preview", "interrupted"] as const)
+for (const scenario of ["tests", "preview", "interrupted", "denied"] as const)
   test(`signed-in workspace lifecycle: ${scenario}`, async () => {
-    const kind = scenario === "interrupted" ? "tests" : scenario;
+    const kind = scenario === "preview" ? "preview" : "tests";
     const root = await mkdtemp(join(tmpdir(), "project-run-"));
     const ctx = makeCommandContext({ storage: createRunStorage(), projectId: "my-project", params: {} });
     const id = crypto.randomUUID();
@@ -59,6 +60,8 @@ for (const scenario of ["tests", "preview", "interrupted"] as const)
       state = "ready",
       uploaded = false,
       valid = false;
+    let reason: string | null = null;
+    let stops = 0;
     const purpose = kind === "preview" ? "pstdio-preview" : "remote-testing";
     const command = kind === "preview" ? "make serve" : "make test";
     const template = templates[kind];
@@ -81,8 +84,9 @@ for (const scenario of ["tests", "preview", "interrupted"] as const)
           projectId: "my-project",
           template,
         });
-      } else if (input.path === `/v1/workspaces/${id}/cancel`) state = "canceled";
-      else if (input.path.startsWith("/v1/workspaces?"))
+      } else if (input.path === `/v1/workspaces/${id}/cancel`) {
+        state = scenario === "denied" && ++stops === 1 ? "queued" : "canceled";
+      } else if (input.path.startsWith("/v1/workspaces?"))
         return {
           status: 200,
           body: {
@@ -104,6 +108,7 @@ for (const scenario of ["tests", "preview", "interrupted"] as const)
           id,
           external_id: `${purpose}-${runId}`,
           state,
+          reason_code: reason,
           metadata: { purpose, [workspaceProjectKey]: "my-project" },
         },
       };
@@ -141,6 +146,29 @@ for (const scenario of ["tests", "preview", "interrupted"] as const)
         return;
       }
       const { record } = await startRun(deps, { kind, root, ref: "HEAD" });
+      if (scenario === "denied") {
+        state = "queued";
+        reason = "admission_policy_global_capacity";
+        expect(await checkRun(deps, record)).toBeNull();
+        expect(await activeRun(deps.store, id)).toBe(runId);
+        reason = "admission_denied";
+        const cleanup = { environmentId: id, runId, stop: true };
+        deps.cleanupEnvironment = async () => {
+          throw new Error("queue unavailable");
+        };
+        const summary = await checkRun(deps, record);
+        expect(summary).toMatchObject({ status: "error", error: expect.stringContaining("admission") });
+        expect(await hasEnvironmentCleanup(deps.store, cleanup)).toBe(true);
+        expect(await activeRun(deps.store, id)).toBe(runId);
+        expect(await cleanupRunEnvironment(deps, cleanup)).toMatchObject({ stopped: false, deferred: true });
+        expect(await activeRun(deps.store, id)).toBe(runId);
+        expect(await hasEnvironmentCleanup(deps.store, cleanup)).toBe(true);
+        await cleanupRunEnvironment(deps, cleanup);
+        expect(state).toBe("canceled");
+        expect(await activeRun(deps.store, id)).toBeFalsy();
+        expect(await checkRun(deps, record)).toEqual(summary);
+        return;
+      }
       expect(await checkRun(deps, record)).toBeNull();
       if (kind === "preview") {
         expect(await cancelRun(deps, record)).toBe(true);

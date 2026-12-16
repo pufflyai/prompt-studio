@@ -23,7 +23,7 @@ test("an edited direct shortcut opens Help after reload and can be restored", as
   const editHelp = async () => {
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Keyboard shortcuts", exact: true }).click();
-    await page.getByRole("button", { name: "Choose an action", exact: true }).click();
+    await page.getByRole("button", { name: "Action Choose an action", exact: true }).click();
     await page.getByPlaceholder("Find an action…").fill("Keyboard shortcuts");
     await page.getByRole("menuitem", { name: "Keyboard shortcuts", exact: true }).click();
   };

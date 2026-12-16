@@ -9,6 +9,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
+import { alertSession } from "./alert-session";
 import { changed } from "./events";
 import {
   currentTarget,
@@ -20,7 +21,7 @@ import {
   type TargetRequest,
   unavailable,
 } from "./external-policy";
-import { externalWorkspace, retireExternalWorkspace } from "./external-workspace";
+import { externalWorkspace, retireExternalWorkspace, SnapshotChanged } from "./external-workspace";
 import {
   agentRef,
   agentSchema,
@@ -30,7 +31,7 @@ import {
   supportsSupervisorHarness,
 } from "./profiles";
 import { hash } from "./runs";
-import { agentKey, saveRecords } from "./storage";
+import { agentKey, StaleRevision, saveRecords } from "./storage";
 
 const installationParams = {
   agentId: params.text({ required: true, label: l10n("external.agent", "Supervisor ID") }),
@@ -62,9 +63,6 @@ const savePolicy = (
     },
   ]);
 
-export const channelContext = (agent: { configRevision: string; identityRevision: string; memoryRevision: string }) =>
-  [agent.configRevision, agent.identityRevision, agent.memoryRevision].join(":");
-
 export const approveExternal = defineCommand({
   id: "external-approve",
   requiresOwnerConfirmation: true,
@@ -72,10 +70,9 @@ export const approveExternal = defineCommand({
   params: {
     ...externalApprovalParams,
     expectedRevision: params.text(),
-    expectedContext: params.text(),
     agentId: params.text({ required: true, resolvedFrom: "resource", label: l10n("external.agent", "Supervisor ID") }),
   },
-  async run(ctx, { enabled, expectedRevision, expectedContext, ...fields }) {
+  async run(ctx, { enabled, expectedRevision, ...fields }) {
     const owner = requireCaller(ctx, "owner");
     const input = installationSchema.parse(fields);
     const { agent, record: savedAgent } = await loadAgent(ctx.storage, input.agentId);
@@ -86,13 +83,8 @@ export const approveExternal = defineCommand({
     const previous = current.exists && !current.deleted ? policySchema.parse(current.value) : undefined;
     if (expectedRevision !== undefined && expectedRevision !== (previous?.revision ?? "new"))
       throw new Error("Channel access changed. Review it again.");
-    if (enabled && expectedContext && expectedContext !== channelContext(agent))
-      throw new Error("The saved instructions, memory or configuration changed. Review them again.");
     const policy = {
       ...input,
-      configRevision: agent.configRevision,
-      identityRevision: agent.identityRevision,
-      memoryRevision: agent.memoryRevision,
       deviceId: agent.deviceId,
       revision: crypto.randomUUID(),
       enabled: enabled === true,
@@ -157,6 +149,23 @@ const reply = (receipt: SessionSubmissionReceipt, runId: string, audiencePartiti
   target: { ...receipt, audiencePartition },
 });
 
+// A late attempt conflicts with the receipt a newer attempt for this event saved. When this attempt's
+// agent or folder guard has moved on, recover that receipt; otherwise the conflict is genuine.
+const recoverSuperseded = async (
+  ctx: CommandContext,
+  input: TargetRequest,
+  key: string,
+  guards: Array<{ recordId: string; revision: string } | undefined>,
+  conflict: Error,
+) => {
+  const reads = guards.map(
+    async (guard) => guard && (await ctx.storage.records.read(guard.recordId)).revision !== guard.revision,
+  );
+  if (!(await Promise.all(reads)).some(Boolean)) throw conflict;
+  await currentTarget(ctx, input, input.revision);
+  return ctx.sessions.submissions.get({ key });
+};
+
 const submit = async (
   ctx: CommandContext,
   input: TargetRequest,
@@ -165,8 +174,8 @@ const submit = async (
   if (input.operation === "read" || !input.prompt) return null;
   const prompt = input.prompt;
   if (!prompt.trim() || prompt.includes("\0") || /[\uD800-\uDFFF]/u.test(prompt)) throw unavailable();
-  return withEnabledAgent(ctx, input.agentId, async ({ record }) => {
-    const { agent, policy } = await currentTarget(ctx, input, input.revision);
+  return withEnabledAgent(ctx, input.agentId, async ({ agent: saved, record }) => {
+    const { agent } = await currentTarget(ctx, input, input.revision);
     const precondition = { recordId: record.recordId, revision: record.revision };
     const admit = (
       target: SessionSubmissionInput["target"],
@@ -182,6 +191,8 @@ const submit = async (
           target,
         })
         .catch(async (error: unknown) => {
+          if (error instanceof Error && error.message === "idempotency_conflict")
+            return recoverSuperseded(ctx, input, scope.key, [precondition, workspace?.guard], error);
           if (!(error instanceof Error) || error.name !== "SessionCreateRefused") throw error;
           const { record: current } = await requireEnabledAgent(ctx, input.agentId);
           if (current.revision !== precondition.revision) {
@@ -197,13 +208,24 @@ const submit = async (
       return admit({ kind: "existing", sessionId: scope.thread.sessionId });
     }
     if (scope.thread) throw unavailable();
+    if (input.alertOccurrenceId) {
+      const sessionId = await alertSession(ctx, agent.id, input.alertOccurrenceId, agent.deviceId);
+      return admit({ kind: "existing", sessionId });
+    }
     if (!supportsSupervisorHarness(agent.harness.harnessId)) throw unavailable();
     await requireExecutionWorkspace(ctx, agent);
-    const workspace = await externalWorkspace(ctx, scope.key, {
-      agentId: agent.id,
-      identityRevision: policy.identityRevision,
-      memoryRevision: policy.memoryRevision,
+    // A new thread starts from the instructions and memory of the agent record that guards admission.
+    const workspace = await externalWorkspace(
+      ctx,
+      scope.key,
+      { agentId: saved.id, identityRevision: saved.identityRevision, memoryRevision: saved.memoryRevision },
+      precondition,
+    ).catch((error: unknown) => {
+      // A newer attempt owns the folder; this event stays queued for retry.
+      if (error instanceof SnapshotChanged) return null;
+      throw error;
     });
+    if (!workspace) return null;
     try {
       await currentTarget(ctx, input, input.revision);
       return await admit(
@@ -278,7 +300,12 @@ const resolveExternal = async (
         expectedRevision: captured.revision,
         replace: { audiencePartition, deviceId: receipt.deviceId, sessionId: receipt.sessionId },
       },
-    ]);
+    ]).catch(async (error: unknown) => {
+      if (!(error instanceof StaleRevision)) throw error;
+      // Another attempt for this thread saved first; it must name the same session.
+      const saved = await ctx.storage.records.read(address);
+      if (saved.deleted || threadSchema.parse(saved.value).sessionId !== receipt.sessionId) throw unavailable();
+    });
   }
   return reply(receipt, key, audiencePartition);
 };
@@ -292,7 +319,7 @@ const submissionParams = {
 export const startExternal = defineCommand({
   id: "external-start",
   title: l10n("external.start", "Start an approved external Supervisor session"),
-  params: submissionParams,
+  params: { ...submissionParams, alertOccurrenceId: params.text() },
   run: (ctx, fields) => resolveExternal(ctx, fields, "start"),
 });
 

@@ -4,8 +4,8 @@ import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
-import { dashboardCommandIds } from "@/shared/app/commands";
 import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@/workbench/public/index";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { createProjectExtensionCache } from "./project-extension-cache";
 import { extensionInventorySubject } from "./use-extension-mutation";
 
@@ -30,15 +30,25 @@ export const getAutomationPreferences = createRuntimeState((owner) => {
     async update(projectId: string, preference: AutomationPreference, assertCurrent: () => void) {
       const { instanceId, automationId, enabled } = preference;
       const subject = automationSubject(projectId, preference);
-      if (operations.getSnapshot().pending.some((entry) => entry.subjects.includes(subject)))
-        throw new Error("This automation already has a pending change. Check System activity for recovery.");
+      // The workbench serializes writes per instance. Only an uncertain outcome needs recovery before another edit.
+      const inventory = extensionInventorySubject(projectId, instanceId);
+      if (
+        operations
+          .getSnapshot()
+          .pending.some(
+            (entry) =>
+              entry.subjects.includes(inventory) && (entry.status === "unknown" || entry.status === "unconfirmed"),
+          )
+      )
+        throw new Error("This extension has an unconfirmed change. Check System activity for recovery.");
       return operations.submit({
         domain,
         projectId,
-        subjects: [extensionInventorySubject(projectId, instanceId), subject],
+        subjects: [inventory, subject],
         title: "Update automation",
-        sourceCommand: { id: dashboardCommandIds.openExtensions },
+        sourceCommand: { id: WORKBENCH_SETTINGS_OPEN_COMMAND_ID, args: { panelId: "automations" } },
         draft: preference,
+        releaseOnDiscard: true,
         intent: preference,
         classify: classifyApiWrite,
         write(signal) {
@@ -74,20 +84,12 @@ export const useProjectedAutomationPreferences = (
   const preferences = getAutomationPreferences();
   const { pending } = useSyncExternalStore(preferences.subscribe, preferences.snapshot, preferences.snapshot);
   const active = pending.filter((entry) => entry.projectId === projectId && entry.domain === domain);
-  const subjects = new Set(active.flatMap((entry) => entry.subjects));
-  const intents = active.flatMap((entry) => (entry.intent ? [entry.intent as AutomationPreference] : []));
-  const instances = new Set(
-    automations.flatMap(({ extensionInstanceId }) =>
-      projectId && extensionInstanceId && subjects.has(extensionInventorySubject(projectId, extensionInstanceId))
-        ? [extensionInstanceId]
-        : [],
-    ),
-  );
-  const rows = automations.map((row) => {
+  // Project the latest choice even while the preceding write is in flight.
+  const intents = active.reverse().flatMap((entry) => (entry.intent ? [entry.intent as AutomationPreference] : []));
+  return automations.map((row) => {
     const intent = intents.find(
       ({ instanceId, automationId }) => row.extensionInstanceId === instanceId && row.id === automationId,
     );
     return intent ? { ...row, enabled: intent.enabled } : row;
   });
-  return { rows, instances };
 };

@@ -1,11 +1,5 @@
-import type { ParamEditorProps } from "@pstdio/ui/param-editor";
-import { workbenchText } from "@/workbench/model/shared/localization";
+import type { Param, ParamValue } from "@pstdio/ui/param-editor";
 import type { PreferencePropertySchema, PreferenceValue } from "../../model";
-
-// `@pstdio/ui` does not export the Param union by name, so derive it from the
-// editor props — this keeps the mapper honest about what the editor accepts.
-type Param = NonNullable<ParamEditorProps["params"]>[number];
-type ParamValue = Parameters<NonNullable<ParamEditorProps["onChange"]>>[1];
 
 export interface PreferenceParamEntry {
   name: string;
@@ -14,13 +8,6 @@ export interface PreferenceParamEntry {
   /** Current value; falls back to the schema default when omitted. */
   value?: PreferenceValue;
 }
-
-// Booleans have no dedicated param-editor control, so they render as a two-option
-// selection. Array/object schemas without an enum have no editor at all and are skipped.
-const booleanOptions = () => [
-  { id: "true", name: workbenchText("on") },
-  { id: "false", name: workbenchText("off") },
-];
 
 const humanize = (value: string) => {
   const segment = value.split(".").at(-1) ?? value;
@@ -43,7 +30,7 @@ const toParam = (entry: PreferenceParamEntry): Param | undefined => {
   }
 
   if (schema.type === "boolean") {
-    return { ...base, type: "selection", defaultValue: String(Boolean(current)), options: booleanOptions() };
+    return { ...base, type: "boolean", defaultValue: Boolean(current) };
   }
 
   if (schema.type === "string") {
@@ -65,7 +52,7 @@ export const preferenceSchemaToParams = (entries: PreferenceParamEntry[]) =>
   entries.map(toParam).filter((param): param is Param => param !== undefined);
 
 export const paramValueToPreference = (schema: PreferencePropertySchema, value: ParamValue): PreferenceValue => {
-  if (schema.type === "boolean") return value === "true";
+  if (schema.type === "boolean") return value === true;
   if (schema.type === "number") return Number(value);
   if (schema.type === "array") return Array.isArray(value) ? value.map(String) : [];
   return String(value);

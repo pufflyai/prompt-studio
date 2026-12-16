@@ -15,7 +15,7 @@ export interface WorkbenchExtensionKanbanRendererAdapter {
   ) => AttributeDescriptor;
   /**
    * Translate a row's transport-shaped resource (`{ type, id }`) into a workbench
-   * `ResourceRef`. Defaults to the workbench `pstdio://extension-resource/...`
+   * `ResourceRef`. Defaults to the workbench `pst://extension-resource/...`
    * scheme — dashboard supplies its own. Returns `undefined` for rows that do not
    * carry an explicit resource.
    */
@@ -25,7 +25,7 @@ export interface WorkbenchExtensionKanbanRendererAdapter {
   ) => ResourceRef | undefined;
   /**
    * Synthesize a `ResourceRef` for row-action execution context when the row does
-   * not carry an explicit resource. Defaults to a `pstdio://extension-resource/`
+   * not carry an explicit resource. Defaults to a `pst://extension-resource/`
    * fallback built from `record.resourceKind` and `row.id`.
    */
   resolveRowActionResource?: (
