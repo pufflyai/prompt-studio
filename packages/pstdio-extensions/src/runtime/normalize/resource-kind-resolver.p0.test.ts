@@ -4,6 +4,7 @@ import {
   defineCommand,
   defineExtension,
   defineResourceKind,
+  defineView,
   viewDataEvents,
   workbenchResourceKinds,
 } from "@pstdio/sdk/extensions";
@@ -142,4 +143,143 @@ test("qualifies related opening commands and accepts only the defining owner's c
     "extension_resource_kind_resolver_invalid",
     "extension_resource_kind_resolver_invalid",
   ]);
+});
+
+test("companion lane handlers require the authorized project and enabled target board", async () => {
+  const runs: string[] = [];
+  const query = defineCommand({
+    id: "rows",
+    title: "Rows",
+    readOnly: true,
+    run: async () => {
+      runs.push("rows");
+      return {
+        rows: [
+          { id: "a", title: "Label", columnKey: "open", rule: { attributeId: "parent", condition: "is", value: "a" } },
+        ],
+        nextCursor: null,
+      };
+    },
+  });
+  const disclosure = defineCommand({
+    id: "details",
+    title: "Details",
+    readOnly: true,
+    run: async () => {
+      runs.push("details");
+      return { fields: [] };
+    },
+  });
+  const boards = ["one", "two"].map((id) =>
+    defineView({ id, title: id, body: { kind: "kanban", query: async () => ({ rows: [] }) } }),
+  );
+  const companion = source(
+    "labels",
+    defineExtension({
+      commands: [query, disclosure],
+      boardLanes: [
+        {
+          target: { extensionId: "pstdio.notes", kind: "view", id: "one" },
+          query: query.ref,
+          disclosure: disclosure.ref,
+        },
+      ],
+    }),
+  );
+  const isolated = normalizeExtensionSources([companion], [], { isolatedSource: true });
+  expect(isolated.diagnostics.filter((item) => item.code === "invalid_board_lane")).toEqual([]);
+  expect(isolated.boardLanes).toHaveLength(0);
+  expect(normalizeExtensionSources([companion]).diagnostics.some((item) => item.code === "invalid_board_lane")).toBe(
+    true,
+  );
+  const runtime = normalizeExtensionSources([companion, source("notes", defineExtension({ views: boards }))]);
+  const { createCommandRunner } = await import("../runner/runner");
+  const { makeStorage, stubEnvironment } = await import("../runner/runner.test-fixture");
+  const runner = createCommandRunner(runtime, { buildEnvironment: () => stubEnvironment(makeStorage().api) });
+  expect(runtime.boardLanes).toHaveLength(1);
+  const lane = runtime.boardLanes![0]!;
+  const withoutView = createCommandRunner(normalizeExtensionSources([companion]), {
+    buildEnvironment: () => stubEnvironment(makeStorage().api),
+  });
+  const denied = await withoutView.execute({
+    commandId: lane.queryHandlerId,
+    projectId: "p",
+    params: { viewId: lane.viewId, projectId: "p", columnKeys: ["open"], limit: 1 },
+  });
+  expect(denied).toMatchObject({ ok: false, status: "rejected" });
+  expect(runs).toEqual([]);
+  for (const commandId of [lane.queryHandlerId, lane.disclosureHandlerId!]) {
+    const params = { viewId: lane.viewId, projectId: "p", columnKeys: ["open"], limit: 1, rowId: "a" };
+    expect((await runner.execute({ commandId, projectId: "other", params })).ok).toBe(false);
+    expect(
+      (await runner.execute({ commandId, projectId: "p", params: { ...params, viewId: runtime.views[1]!.id } })).ok,
+    ).toBe(false);
+    expect((await runner.execute({ commandId, projectId: "p", params })).ok).toBe(true);
+  }
+  expect(runs).toEqual(["rows", "details"]);
+  const ordinaryCommand = defineCommand({ id: "ordinary", title: "Ordinary", cli: true, run: () => "available" });
+  const invalidClaim = source(
+    "labels",
+    defineExtension({
+      commands: [ordinaryCommand],
+      boardLanes: [
+        {
+          target: { extensionId: "pstdio.notes", kind: "view", id: "one" },
+          query: ordinaryCommand.ref,
+        },
+      ],
+    }),
+  );
+  const withOrdinary = normalizeExtensionSources([invalidClaim, source("notes", defineExtension({ views: boards }))]);
+  const ordinary = createCommandRunner(withOrdinary, { buildEnvironment: () => stubEnvironment(makeStorage().api) });
+  expect(withOrdinary.boardLanes).toHaveLength(0);
+  expect(withOrdinary.diagnostics.some((entry) => entry.code === "invalid_board_lane")).toBe(true);
+  expect(await ordinary.execute({ commandId: "pstdio.labels.command.ordinary", projectId: "p" })).toMatchObject({
+    ok: true,
+    value: "available",
+  });
+  const wrongColumns = await runner.execute({
+    commandId: lane.queryHandlerId,
+    projectId: "p",
+    params: { viewId: lane.viewId, projectId: "p", columnKeys: ["closed"], limit: 1 },
+  });
+  expect(wrongColumns.ok).toBe(false);
+  const validLane = companion.definition.boardLanes![0]!;
+  for (const flags of [
+    {},
+    { readOnly: true, requiresOwnerConfirmation: true },
+    { readOnly: true, confirmation: { kind: "delete", confirmedParam: "confirmed" } },
+    { readOnly: true, resourceMutation: { kind: "remove", resourceType: "note", idParam: "id" } },
+    { readOnly: true, copyResultToClipboard: true },
+  ] as const) {
+    const unsuitable = defineCommand({ id: "action", title: "Action", run: () => null, ...flags });
+    const sourceWithAction = source(
+      "labels",
+      defineExtension({ commands: [unsuitable], boardLanes: [{ target: validLane.target, query: unsuitable.ref }] }),
+    );
+    const checked = normalizeExtensionSources([sourceWithAction], [], { isolatedSource: true });
+    expect(checked.diagnostics.some((entry) => entry.code === "invalid_board_lane")).toBe(true);
+    expect(checked.boardLaneCommands?.has("pstdio.labels.command.action")).toBe(false);
+  }
+  for (const boardLanes of [
+    {},
+    [null],
+    [{ ...validLane, refreshEvents: "notes.changed" }],
+    [{ ...validLane, refreshEvents: [null] }],
+    [{ ...validLane, columnGrouping: 42 }],
+  ]) {
+    const malformed = source("broken", defineExtension({ boardLanes: boardLanes as never }));
+    expect(
+      normalizeExtensionSources([malformed], [], { isolatedSource: true }).diagnostics.some(
+        (entry) => entry.code === "invalid_board_lane",
+      ),
+    ).toBe(true);
+    const recovered = normalizeExtensionSources([
+      malformed,
+      companion,
+      source("notes", defineExtension({ views: boards })),
+    ]);
+    expect(recovered.boardLanes).toHaveLength(1);
+    expect(recovered.diagnostics.some((entry) => entry.code === "invalid_board_lane")).toBe(true);
+  }
 });

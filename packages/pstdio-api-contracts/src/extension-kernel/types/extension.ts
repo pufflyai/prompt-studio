@@ -353,6 +353,14 @@ export interface PackageManifest {
 
 /** UI surface contributions: views, typed references, and placements. */
 export interface UiContributions {
+  boardLanes?: readonly {
+    target: ViewRef & { extensionId: string };
+    /** Limit the lane to one column grouping on that board. */
+    columnGrouping?: string;
+    query: CommandRef;
+    disclosure?: CommandRef;
+    refreshEvents?: readonly import("./renderer-base").RendererEventReference[];
+  }[];
   views?: readonly ViewContribution[];
   viewMenus?: readonly ViewMenuContribution[];
   placements?: readonly PlacementContribution[];

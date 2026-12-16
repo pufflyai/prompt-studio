@@ -8,6 +8,7 @@ import type {
 import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
 import type { RuntimeCommandRecord, RuntimeMiddlewareRecord } from "../../types/runtime";
 import { ExtensionDefinitionMismatchError } from "../backend-process/protocol";
+import { boardLaneResult, validateExtensionInvocation } from "./board-lane-invocation";
 import { validateCollectionQueryRequest, validateCollectionQueryResult } from "./collection-query";
 import { readCommandRejection } from "./command-rejection";
 import { createCommandStreamWriter } from "./command-stream";
@@ -20,13 +21,13 @@ import {
   asExtension,
   holdsAdmission,
   overloadedOutcome,
+  ownerConfirmationRejection,
   runAuthorizedInvocation,
   withAdmission,
 } from "./invocation-admission";
 import { changedInvocationRejection, type MiddlewareChainResult, runMiddlewareChain } from "./middleware";
 import { createInvocationScope, type InvocationScope } from "./scope";
 import type { CommandRunnerEnvironment, InternalExecuteInput } from "./types";
-import { validateCommandParams } from "./validate-params";
 
 const streamCancelled = (input: InternalExecuteInput, scope: InvocationScope) =>
   Boolean(input.onChunk && scope.signal.aborted);
@@ -85,21 +86,6 @@ export const executeExtensionCommand = async (
     await scope.close();
     admission?.release();
   }
-};
-
-const ownerConfirmationRejection = (
-  record: RuntimeCommandRecord,
-  input: InternalExecuteInput,
-  env: CommandRunnerEnvironment,
-): CommandOutcome | undefined => {
-  if (!record.requiresOwnerConfirmation || (input.depth === 0 && env.invocationAuthority?.subject?.kind === "human"))
-    return;
-  return {
-    ok: false,
-    status: "rejected",
-    code: "owner_confirmation_required",
-    reason: "Confirm this action in the signed-in owner's workbench.",
-  };
 };
 
 const runExtensionCommand = async (
@@ -219,7 +205,7 @@ const runExtensionCommand = async (
 
   const finalInvocation = middlewareResult.invocation;
 
-  const validation = validateCommandParams(record.params, finalInvocation.params);
+  const validation = validateExtensionInvocation(state.runtime, record, input.projectId, finalInvocation);
   if (!validation.ok) {
     const rejectedPayload = {
       ...requestedPayload,
@@ -243,10 +229,11 @@ const runExtensionCommand = async (
   try {
     if (input.signal?.aborted) throw input.signal.reason;
     const ctx = { ...buildCommandCtx(finalInvocation), stream: writer };
-    const value = await runAuthorizedInvocation(state.deps.authorizeInvocation, record.extensionId, () => {
+    const raw = await runAuthorizedInvocation(state.deps.authorizeInvocation, record.extensionId, () => {
       scope.signal.throwIfAborted();
       return asExtension(record.extensionId, record.id, input.projectId, () => record.run(ctx, finalInvocation.params));
     });
+    const value = boardLaneResult(state.runtime, record.id, finalInvocation.params, raw);
     if (streamCancelled(input, scope)) throw scope.signal.reason;
     const elapsedMs = Date.now() - start;
     await state.dispatcher.dispatch(

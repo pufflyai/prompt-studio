@@ -34,6 +34,7 @@ import {
   toCreateFields,
 } from "./kanban-renderer-contribution-helpers";
 import { toCreateRowHandler } from "./kanban-renderer-creation";
+import { createBoardLane } from "./kanban-renderer-lane";
 import { createKanbanRendererQuery } from "./kanban-renderer-query";
 import { createKanbanQueryPresentation } from "./kanban-renderer-query-result";
 import { mapViewToolbarActions } from "./view-toolbar-actions";
@@ -222,6 +223,7 @@ export const registerWorkbenchExtensionKanbanRenderers = (
       ) => runMutation(target, commandId, params, resource, feedback);
       const onRowActivate = toRowClick(context, record, adapter, resolveRowResource, query.original);
       return {
+        lane: createBoardLane(context, record, resource),
         attributes: attributes.source,
         getBoardColumnConfig: (groupKey: string) => toWorkbenchBoardColumnConfig(columnConfigs?.[groupKey], localize),
         onRowActivate,

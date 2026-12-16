@@ -1,5 +1,5 @@
 import { Stack, useSlotRecipe } from "@chakra-ui/react";
-import { type ComponentProps, type ComponentType, type DragEvent, useState } from "react";
+import { type ComponentProps, type ComponentType, type DragEvent, type ReactNode, useState } from "react";
 
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -50,7 +50,10 @@ export interface KanbanRendererBoardColumn {
   actions: KanbanRendererBoardColumnAction[];
 }
 
+export type RenderBoardLane = (columns: KanbanRendererBoardColumn[]) => ReactNode;
+
 interface KanbanRendererBoardProps {
+  renderLane?: RenderBoardLane;
   onLoadMore?: () => void;
   loadingMore?: boolean;
   pageCursor?: string | null;
@@ -142,66 +145,81 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
       showVerticalScrollbar={false}
       viewportRef={dragScroll.viewportRef}
       viewportProps={panViewportProps}
-      contentProps={{ display: "flex", alignItems: "stretch", gap: "xs", padding: "xs", minH: "100%" }}
+      contentProps={
+        props.renderLane
+          ? {
+              display: "flex",
+              flexDirection: "column",
+              padding: "xs",
+              minH: "100%",
+              height: "100%",
+              minW: "100%",
+              width: "max-content",
+            }
+          : { display: "flex", alignItems: "stretch", gap: "xs", padding: "xs", minH: "100%" }
+      }
     >
-      {columns.map((column) => (
-        <Stack
-          key={column.id}
-          data-testid={`board-column-${column.id}`}
-          gap="xs"
-          css={columnStyles.root}
-          borderWidth="1px"
-          borderColor="border.subtle"
-          borderRadius="sm"
-          background={activeColumn === column.id ? "bg.active" : "bg.subtle"}
-          transition="background 150ms ease"
-          height="100%"
-          minH="240px"
-          overflow="hidden"
-          minW="260px"
-          flex="1 0 260px"
-          onDragOver={handleDragOver(column.id)}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop(column.id)}
-        >
-          <ColumnHeader column={column} onCreateStart={onCreateStart} onColumnAction={onColumnAction} />
-          {props.pendingCreations
-            ?.filter((creation) => creation.columnId === column.id)
-            .map((creation) => (
-              <Stack key={String(creation.key)} px="xs" role="status" data-testid="pending-board-creation">
-                <KanbanRendererCard
-                  title={creation.title}
-                  eyebrow={creation.unconfirmed ? "Creation unconfirmed" : "Creating…"}
-                />
-              </Stack>
-            ))}
+      {props.renderLane?.(columns)}
+      <Stack display={props.renderLane ? "flex" : "contents"} direction="row" gap="xs" flex="1" minH="0">
+        {columns.map((column) => (
+          <Stack
+            key={column.id}
+            data-testid={`board-column-${column.id}`}
+            gap="xs"
+            css={columnStyles.root}
+            borderWidth="1px"
+            borderColor="border.subtle"
+            borderRadius="sm"
+            background={activeColumn === column.id ? "bg.active" : "bg.subtle"}
+            transition="background 150ms ease"
+            height="100%"
+            minH="240px"
+            overflow="hidden"
+            minW="260px"
+            flex="1 0 260px"
+            onDragOver={handleDragOver(column.id)}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop(column.id)}
+          >
+            <ColumnHeader column={column} onCreateStart={onCreateStart} onColumnAction={onColumnAction} />
+            {props.pendingCreations
+              ?.filter((creation) => creation.columnId === column.id)
+              .map((creation) => (
+                <Stack key={String(creation.key)} px="xs" role="status" data-testid="pending-board-creation">
+                  <KanbanRendererCard
+                    title={creation.title}
+                    eyebrow={creation.unconfirmed ? "Creation unconfirmed" : "Creating…"}
+                  />
+                </Stack>
+              ))}
 
-          <BoardColumnCards
-            onLoadMore={props.onLoadMore}
-            loadingMore={props.loadingMore}
-            loadedPage={loadedPage}
-            column={column}
-            selectedItemId={selectedItemId}
-            draggedKey={draggedKey}
-            revealedItemId={revealedItemId}
-            onDragStart={handleDragStart}
-            onDragEnd={handleDragEnd}
-            onDragTarget={() => setActiveColumn(column.id)}
-            onLeaveColumn={(direction) => focusColumn(column.id, direction)}
-            onDrop={(event, beforeItemId, targetGroupKey) => {
-              event.preventDefault();
-              event.stopPropagation();
-              setActiveColumn(null);
-              setDraggedKey(null);
-              const itemId = event.dataTransfer.getData("text/plain");
-              if (!itemId || itemId === beforeItemId) return;
-              setRevealedItemId(itemId);
-              if (onMoveItem) onMoveItem(itemId, column.id, { beforeItemId, targetGroupKey });
-              else if (targetGroupKey) onMoveToGroup?.(itemId, targetGroupKey, { beforeItemId });
-            }}
-          />
-        </Stack>
-      ))}
+            <BoardColumnCards
+              onLoadMore={props.onLoadMore}
+              loadingMore={props.loadingMore}
+              loadedPage={loadedPage}
+              column={column}
+              selectedItemId={selectedItemId}
+              draggedKey={draggedKey}
+              revealedItemId={revealedItemId}
+              onDragStart={handleDragStart}
+              onDragEnd={handleDragEnd}
+              onDragTarget={() => setActiveColumn(column.id)}
+              onLeaveColumn={(direction) => focusColumn(column.id, direction)}
+              onDrop={(event, beforeItemId, targetGroupKey) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setActiveColumn(null);
+                setDraggedKey(null);
+                const itemId = event.dataTransfer.getData("text/plain");
+                if (!itemId || itemId === beforeItemId) return;
+                setRevealedItemId(itemId);
+                if (onMoveItem) onMoveItem(itemId, column.id, { beforeItemId, targetGroupKey });
+                else if (targetGroupKey) onMoveToGroup?.(itemId, targetGroupKey, { beforeItemId });
+              }}
+            />
+          </Stack>
+        ))}
+      </Stack>
     </ScrollArea>
   );
 };

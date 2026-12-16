@@ -257,7 +257,7 @@ export const checkExtensionSource = async (
 
   try {
     const loaded = toLoadedExtension(source, diagnostics);
-    const runtime = normalizeExtensionSources([source]);
+    const runtime = normalizeExtensionSources([source], [], { isolatedSource: true });
     populateCheckFromRuntime(check, runtime, options);
     for (const extension of check.extensions)
       extension.sourcePath = join(sourcePath, relative(source.packagePath, source.sourcePath));

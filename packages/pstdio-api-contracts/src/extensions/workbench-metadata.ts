@@ -19,7 +19,11 @@ import {
 import { workbenchExtensionConnectionRecordSchema } from "./connections";
 import { extensionControlsRendererRecordSchema } from "./controls-renderer";
 import { extensionDataTableRendererRecordSchema } from "./data-table-renderer";
-import { extensionCommandPaletteResourceRecordSchema, extensionKanbanRendererRecordSchema } from "./kanban-renderer";
+import {
+  extensionCommandPaletteResourceRecordSchema,
+  extensionKanbanRendererRecordSchema,
+  kanbanLaneRecordSchema,
+} from "./kanban-renderer";
 import { extensionKeybindingRecordSchema } from "./keybindings";
 import { navigationTargetSchema } from "./navigation-target-metadata";
 import { workbenchExtensionPageRecordSchema } from "./page-metadata";
@@ -27,7 +31,7 @@ import { regionSettingsSchema, workbenchPlacementPresentationSchema } from "./pl
 import { workbenchHarnessRecordSchema, workbenchWorkspaceTypeRecordSchema } from "./provider-metadata";
 import { extensionFileRendererRecordSchema, extensionTreeRendererRecordSchema } from "./renderers";
 import { placementItemSchema } from "./resource-binding-metadata";
-import { resourcePresentationRecordSchema } from "./resource-presentation";
+import { resourceHierarchyProviderMetadataSchema, resourcePresentationRecordSchema } from "./resource-presentation";
 import { extensionSettingDefinitionRecordSchema, extensionSettingsSectionRecordSchema } from "./settings";
 import { viewToolbarActionSchema } from "./view-toolbar-action";
 import { resourceChangeProviderMetadataSchema } from "./workbench-resource-changes";
@@ -285,10 +289,9 @@ export const workbenchExtensionMetadataSchema = z.object({
   placements: z.array(workbenchExtensionPlacementRecordSchema),
   resourceChangeProviders: z.array(resourceChangeProviderMetadataSchema).optional(),
   resourceKinds: z.array(workbenchExtensionResourceKindRecordSchema),
+  boardLanes: z.array(kanbanLaneRecordSchema).optional(),
   resourcePresentations: z.array(resourcePresentationRecordSchema).optional(),
-  resourceHierarchyProviders: z
-    .array(z.object({ id: z.string(), extensionId: z.string(), resourceKind: resourceKindRefSchema }))
-    .optional(),
+  resourceHierarchyProviders: z.array(resourceHierarchyProviderMetadataSchema).optional(),
   navigationItems: z.array(workbenchExtensionNavigationItemRecordSchema),
   navigationTrees: z.array(workbenchExtensionNavigationTreeRecordSchema),
   statusBarItems: z.array(workbenchExtensionStatusBarItemRecordSchema),

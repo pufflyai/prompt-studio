@@ -71,9 +71,20 @@ const kanbanRenderers = (metadata: WorkbenchExtensionMetadata): InternalWorkbenc
   metadata.views.flatMap((view) => {
     const body = view.body;
     if (body.kind !== "kanban" && body.kind !== "resourceList") return [];
+    const lane = metadata.boardLanes?.find((lane) => lane.viewId === view.id);
     return [
       {
         ...body,
+        lane,
+        ...(lane && {
+          refreshEventIds: [
+            ...new Set([
+              ...(body.refreshEventIds ?? []),
+              ...(body.schemaRefreshEventIds ?? []),
+              ...(lane.refreshEventIds ?? []),
+            ]),
+          ],
+        }),
         id: view.id,
         headerViewId: view.header ? contributionRefId(view.header.view) : undefined,
         extensionId: view.extensionId,
