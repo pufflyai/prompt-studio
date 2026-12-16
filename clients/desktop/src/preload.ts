@@ -69,9 +69,17 @@ if (process.platform !== "darwin") {
 
 const notifications: PromptStudioDesktopApi["notifications"] = {
   read: () => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationRead),
-  save: (settings) => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationSave, settings),
+  save: (settings, previous) => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationSave, settings, previous),
   test: () => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationTest),
-  submit: (signal, visible) => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationSubmit, signal, visible),
+  submit: async (signal, visible) => {
+    const key = await ipcRenderer.invoke(DESKTOP_CHANNELS.notificationSubmit, signal);
+    if (key) await ipcRenderer.invoke(DESKTOP_CHANNELS.notificationDecision, key, visible());
+  },
+  onUnavailable: (listener) => {
+    const changed = () => listener();
+    ipcRenderer.on(DESKTOP_CHANNELS.notificationUnavailable, changed);
+    return () => ipcRenderer.off(DESKTOP_CHANNELS.notificationUnavailable, changed);
+  },
   activate: (token) => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationActivate, token),
   onChange: (listener) => {
     const changed = () => listener();

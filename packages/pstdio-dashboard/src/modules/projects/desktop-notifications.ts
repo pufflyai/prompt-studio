@@ -103,12 +103,16 @@ const verifiedNames = (signal: DesktopSignal) => {
 export const connectDesktopNotifications = (tabs: DesktopProjectTabsController, bridge: DesktopNotificationBridge) => {
   const pending = new Map<string, DesktopSignal>();
   const submit = (signal: DesktopSignal) => {
-    const active = tabs.getState().active;
-    const visible =
-      !document.hidden &&
-      active?.projectId === signal.projectId &&
-      !!active.workbench &&
-      targetVisible(active.workbench, signal);
+    const visible = () => {
+      if (!eligible(tabs, signal)) return undefined;
+      const active = tabs.getState().active;
+      return (
+        !document.hidden &&
+        active?.projectId === signal.projectId &&
+        !!active.workbench &&
+        targetVisible(active.workbench, signal)
+      );
+    };
     void bridge.submit(verifiedNames(signal), visible).catch(() => undefined);
   };
   const stop = subscribeDesktopSignals(getRuntimeCollections(), (signal) => {
@@ -159,16 +163,18 @@ export const connectDesktopNotifications = (tabs: DesktopProjectTabsController, 
     if (!available() || tabs.getActiveWorkbench() !== active.workbench) return;
     await navigate(active.workbench);
   };
+  const unavailable = () =>
+    tabs.getActiveWorkbench()?.notifications.show({
+      id: "desktop.alert.unavailable",
+      level: "error",
+      title: i18n.t("desktopAlerts.unavailable", { ns: "settings" }),
+    });
+  const stopUnavailable = bridge.onUnavailable?.(unavailable);
   const off = bridge.onOpen((signal, token) => {
-    void open(signal, token).catch(() =>
-      tabs.getActiveWorkbench()?.notifications.show({
-        id: "desktop.alert.unavailable",
-        level: "error",
-        title: i18n.t("desktopAlerts.unavailable", { ns: "settings" }),
-      }),
-    );
+    void open(signal, token).catch(unavailable);
   });
   return () => {
+    stopUnavailable?.();
     stop();
     off();
     release();

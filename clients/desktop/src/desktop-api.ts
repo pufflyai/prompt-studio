@@ -110,6 +110,8 @@ export const DESKTOP_CHANNELS = {
   notificationTest: "pstdio:desktop:notification-test",
   notificationSubmit: "pstdio:desktop:notification-submit",
   notificationActivate: "pstdio:desktop:notification-activate",
+  notificationDecision: "pstdio:desktop:notification-decision",
+  notificationUnavailable: "pstdio:desktop:notification-unavailable",
   notificationOpen: "pstdio:desktop:notification-open",
   notificationChange: "pstdio:desktop:notification-change",
   saveFile: "pstdio:desktop:save-file",

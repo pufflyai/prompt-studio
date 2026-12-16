@@ -85,8 +85,11 @@ test("opens a waiting question from another project and preserves the draft", as
                 open = undefined;
               };
             },
-            submit: async (signal: { kind: string; sessionId: string; phase: string }, visible: boolean) => {
-              if (visible || signal.kind !== "question" || signal.phase !== "confirm") return;
+            submit: async (
+              signal: { kind: string; sessionId: string; phase: string },
+              visible: () => boolean | undefined,
+            ) => {
+              if (visible() !== false || signal.kind !== "question" || signal.phase !== "confirm") return;
               document.body.dataset.alert = signal.sessionId;
               window.addEventListener("fixture-click", () => open?.(signal, "token"), { once: true });
             },

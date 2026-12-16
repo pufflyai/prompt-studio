@@ -1,5 +1,5 @@
 import { desktopMessageSchema, desktopSignalTable } from "pstdio-api-contracts";
-import type { ExtensionContextBase, ResourceRef } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionContextBase, NavigationTargetPage, ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import type { ExtensionsRouteDeps } from "../deps";
 import { resolveResourceRecords } from "./resource-resolution";
 import type { EnabledSource } from "./types";
@@ -17,6 +17,41 @@ const admit = (host: object, id: string) => {
 };
 const declared = (manifest: unknown) =>
   (manifest as { pstdio?: { desktopNotifications?: unknown } } | null)?.pstdio?.desktopNotifications === true;
+
+const authorizedHierarchy = async (
+  deps: ExtensionsRouteDeps,
+  target: NavigationTargetPage,
+  projectId: string,
+  extensionId: string,
+  signal?: AbortSignal,
+) => {
+  // Preserve the owner's document selection and page hierarchy. A parent
+  // cannot switch projects or extensions, or navigate to another device.
+  for (let page: typeof target | undefined = target; page; page = page.parent) {
+    const ref = page.resource;
+    if (page.page.extensionId !== extensionId || page.intent === "restore") return false;
+    if (ref && (ref.device || ref.projectId !== projectId || ref.extensionId !== extensionId)) return false;
+    if (page !== target && ref) {
+      const parent = await resolveResourceRecords(
+        deps,
+        { projectId, extensionId, signal, requireReadOnly: true, resourceLinksReadOnly: true },
+        [{ type: ref.type, id: ref.id, projectId, extensionId }],
+      );
+      const match = parent.resolved[0]?.target;
+      if (
+        match?.kind !== "page" ||
+        match.page.extensionId !== extensionId ||
+        match.page.id !== page.page.id ||
+        match.resource?.type !== ref.type ||
+        match.resource.id !== ref.id ||
+        match.resource.projectId !== projectId ||
+        match.resource.extensionId !== extensionId
+      )
+        return false;
+    }
+  }
+  return true;
+};
 
 export const resolveDesktopDestination = async (
   deps: ExtensionsRouteDeps,
@@ -45,16 +80,11 @@ export const resolveDesktopDestination = async (
   const target = resolved[0]?.target;
   if (target?.kind !== "page" || target.page.extensionId !== extensionId) return;
   const dest = target.resource;
-  if (
-    !dest ||
-    dest.id !== id ||
-    dest.type !== type ||
-    dest.extensionId !== extensionId ||
-    dest.projectId !== projectId ||
-    !(await enabled())
-  )
+  if (!dest || dest.id !== id || dest.type !== type || dest.extensionId !== extensionId || dest.projectId !== projectId)
     return;
-  return { resource, target: { kind: "page" as const, page: target.page, resource } };
+  if (!(await authorizedHierarchy(deps, target, projectId, extensionId, signal))) return;
+  if (!(await enabled())) return;
+  return { resource: resolved[0]!.resource, target };
 };
 
 export const createDesktopApi = (

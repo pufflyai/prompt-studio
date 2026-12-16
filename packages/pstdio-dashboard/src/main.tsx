@@ -36,6 +36,7 @@ import { createDashboardProjectSelectionPersistence } from "@/shared/app/project
 import { BrowserSignInRequired } from "@/shared/components/browser-sign-in-required";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
 import { WebviewErrorContext } from "@/workbench/public/extensions";
+import { keepSubmittedLabelsIn } from "@/workbench/public/index";
 import { WorkbenchThemeProvider } from "@/workbench/public/react";
 import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import { DesktopProjectWorkbenches } from "./desktop-project-workbenches";
@@ -117,6 +118,7 @@ const renderDashboard = async () => {
       : sharedStorage;
   if (sharedStorage) await restoreDashboardLocalePreference(sharedStorage);
   keepDashboardChatDraftsIn(storage);
+  keepSubmittedLabelsIn(sharedStorage);
   const desktopLifecycle = resolveDesktopLifecycleBridge(window.promptStudioDesktop);
   const desktopWorkbenches = projectTabs
     ? startDesktopProjectWorkbenches(projectTabs.controller, storage, launch)

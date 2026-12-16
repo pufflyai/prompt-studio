@@ -18,11 +18,13 @@ const Panel = (props: { bridge: DesktopNotificationBridge }) => {
     const refresh = () => void bridge.read().then(setAccess, () => setError(true));
     const off = bridge.onChange(refresh);
     refresh();
+    window.addEventListener("focus", refresh);
     const stop = subscribeCollections((change) => {
       if (!change || change.table === "extension_instances" || change.table === "installed_extension_sources")
         setSources(desktopSources());
     });
     return () => {
+      window.removeEventListener("focus", refresh);
       stop();
       off();
     };
@@ -42,7 +44,7 @@ const Panel = (props: { bridge: DesktopNotificationBridge }) => {
           save={(settings) => {
             setError(false);
             setAccess({ ...access, settings });
-            void bridge.save(settings).catch(() => {
+            void bridge.save(settings, access.settings).catch(() => {
               setAccess(access);
               setError(true);
             });

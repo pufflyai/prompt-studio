@@ -42,7 +42,7 @@ export type ActiveSession = {
   /** Ordered durable publications while a provider remains open between turns. */
   contentPublications: Promise<unknown>;
   /** Set while the provider's turn has ended but its run stays open for background tasks. */
-  idleTurn: { backgroundTasks: HarnessBackgroundTask[]; outcome?: "completed" | "failed" } | null;
+  idleTurn: { backgroundTasks: HarnessBackgroundTask[] } | null;
   turns: HarnessTurnChannel;
   /** Queued follow-ups go into an idle turn one at a time, in queue order. */
   idleDelivery: Promise<void>;
@@ -111,10 +111,10 @@ export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) =
       idleDelivery: Promise.resolve(),
       idleTurnSkipped: null,
       turns: {
-        idle: ({ backgroundTasks, outcome }) => {
+        idle: ({ backgroundTasks }) => {
           const reply = entry.conversation && latestReply(entry.conversation.getMessages());
           if (reply && !sameReply(reply, entry.initialReply)) hooks.onIdleReply?.(reply);
-          entry.idleTurn = outcome ? { backgroundTasks, outcome } : { backgroundTasks };
+          entry.idleTurn = { backgroundTasks };
           entry.idleTurnSkipped = null;
           publishIdleTurn();
           options.onIdleTurn?.(sessionId);

@@ -755,10 +755,10 @@ Extensions using these features require `engines.pstdio` of `^0.6.7` or later. O
 
 Use a desktop alert when someone may want to return to a specific resource now. For example, a review tool can let a person know a proposal is ready. Save durable feedback with `ctx.activity.publish`.
 
-Declare `"pstdio": { "desktopNotifications": true }` in package.json, use a supporting SDK and require `engines.pstdio` of `^0.6.7` or later. A backend command can request delivery after saving its resource.
+Declare `"pstdio": { "desktopNotifications": true }` in package.json and use an SDK with desktop notification support. Check the method at runtime before requesting delivery. Hosts with the same API version may lack this optional capability, including builds before or after inbox retirement. A backend command can request delivery after saving its resource.
 
 ```ts
-await ctx.notifications.desktop({
+await ctx.notifications?.desktop?.({
   title: "Proposal ready for review",
   body: "Open the proposal to review it.",
   target: { type: "proposal", id: proposal.id },

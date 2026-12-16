@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { rememberSubmittedLabel, submittedLabel, type WorkbenchCore } from "@/workbench/public/index";
+import {
+  keepSubmittedLabelsIn,
+  rememberSubmittedLabel,
+  submittedLabel,
+  type WorkbenchCore,
+} from "@/workbench/public/index";
 import { targetVisible } from "./desktop-notifications";
 
 test("unknown, changed and invalid labels are excluded from desktop copy", () => {
@@ -9,6 +14,22 @@ test("unknown, changed and invalid labels are excluded from desktop copy", () =>
   expect(submittedLabel("session", "s", "Changed")).toBeUndefined();
   rememberSubmittedLabel("project", "p", "first\nsecond");
   expect(submittedLabel("project", "p", "first\nsecond")).toBeUndefined();
+});
+test("verified labels survive a new window without storing their text", () => {
+  let saved: string | null = null;
+  const store = {
+    getItem: () => saved,
+    setItem: (_key: string, value: string) => {
+      saved = value;
+    },
+  };
+  keepSubmittedLabelsIn(store);
+  rememberSubmittedLabel("session", "other", "My label");
+  expect(saved).not.toContain("My label");
+  keepSubmittedLabelsIn({ ...store });
+  expect(submittedLabel("session", "other", "My label")).toBe("My label");
+  expect(submittedLabel("session", "other", "Changed")).toBeUndefined();
+  keepSubmittedLabelsIn(undefined);
 });
 test("only the shown resource in a visible pane or page suppresses an alert", () => {
   const signal = { kind: "success" as const, id: "e", sessionId: "s", projectId: "p" };

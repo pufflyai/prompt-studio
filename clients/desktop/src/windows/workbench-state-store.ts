@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { desktopLabelStorage } from "pstdio-api-contracts";
 import type { DesktopStartupAppearance, DesktopWorkbenchState } from "../desktop-api";
 
 // The renderer sends a burst of keys for each layout save; one disk write covers the burst.
@@ -97,10 +98,12 @@ export class DesktopWorkbenchStateStore {
     if (value !== null && changedProperty !== undefined) {
       const incoming = parseRecord(value);
       if (!Object.hasOwn(incoming, changedProperty)) throw new Error("Missing workbench preference value");
-      value = JSON.stringify({
-        ...parseRecord(this.#values[key]),
-        [changedProperty]: incoming[changedProperty],
-      });
+      const current = parseRecord(this.#values[key]);
+      if (key === desktopLabelStorage) {
+        delete current[changedProperty];
+        for (const id of Object.keys(current).slice(0, -511)) delete current[id];
+      }
+      value = JSON.stringify({ ...current, [changedProperty]: incoming[changedProperty] });
     }
     if (value === null) delete this.#values[key];
     else this.#values[key] = value;

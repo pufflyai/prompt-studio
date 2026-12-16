@@ -10,10 +10,9 @@ const deliverHead = async (deps: SessionsRouteDeps, sessionId: string, entry: Ac
   const [head] = await deps.sessionQueueEntriesService.listUndispatchedBySession(sessionId);
   const session = await deps.sessionService.get(sessionId);
   if (!current() || !session?.last_request_started) return;
-  if (!head) {
-    await deps.sessionService.notifyIdleReply(session, entry);
-    return;
-  }
+  // A queued request suppresses success only. Observe failures before steering.
+  await deps.sessionService.notifyIdleReply(session, entry);
+  if (!head || !current()) return;
   if (head.steering_delivery_json) return;
   if (await deps.sessionQueueEntriesService.isSubmission(sessionId, head.queue_position)) return;
   // A request that could not go in is retried after it changes or the next turn ends, not in a loop.

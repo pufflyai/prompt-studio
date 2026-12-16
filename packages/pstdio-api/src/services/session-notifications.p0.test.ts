@@ -70,6 +70,20 @@ test("a single unresolved approval survives the delay without disclosing command
   entry.approvalService.dispose();
 });
 
+test("a question followed by an approval for the same request confirms only the approval", async () => {
+  const { entry, session, alerts, live } = setup();
+  const id = "shared";
+  void entry.questionService.ask({ id, toolUseId: id, questions: [] }).catch(() => undefined);
+  alerts.request(session, "question", id);
+  void entry.approvalService.requestApproval({ id, toolUseId: id, toolName: "tool", toolInput: "" });
+  alerts.request(session, "approval", id);
+  await Bun.sleep(25);
+  expect(live).toHaveLength(3);
+  expect(live[2]).toMatchObject({ kind: "approval", phase: "confirm" });
+  entry.approvalService.dispose();
+  entry.questionService.dispose();
+});
+
 test("replacing the active owner cancels its question", async () => {
   const { entry, session, live, alerts, store } = setup();
   void entry.questionService.ask({ id: "q", toolUseId: "q", questions: [] }).catch(() => undefined);
@@ -79,7 +93,10 @@ test("replacing the active owner cancels its question", async () => {
   expect(live).toEqual([expect.objectContaining({ kind: "question", phase: "start" })]);
 });
 
-test("a failed idle turn with a partial reply emits one failure through exit", async () => {
+test.each([
+  "early",
+  "late",
+])("a partial Claude reply waits for the %s error result and emits one failure", async (order) => {
   const { entry, session, alerts, live, queue } = setup();
   queue.pop();
   (await entry.conversationReady).push({
@@ -87,10 +104,53 @@ test("a failed idle turn with a partial reply emits one failure through exit", a
     path: "/messages/0",
     value: { id: "partial", role: "assistant", parts: [{ type: "text", text: "partial" }] },
   });
-  entry.turns.idle({ backgroundTasks: [], outcome: "failed" });
+  session.agent = "claude-code";
+  const result = () =>
+    entry.conversation!.push({
+      op: "add",
+      path: "/messages/1",
+      value: {
+        id: "result",
+        role: "system",
+        parts: [
+          { type: "error", errorType: "other", message: "failed" },
+          { type: "token_usage", inputTokens: 2, outputTokens: 1 },
+        ],
+      },
+    });
+  entry.turns.idle({ backgroundTasks: [] });
+  if (order === "early") result();
   await alerts.idle(session, entry);
+  if (order === "late") {
+    expect(live).toHaveLength(0);
+    result();
+    await Bun.sleep(0);
+  }
+  expect(live).toEqual([expect.objectContaining({ kind: "failure" })]);
   await alerts.terminal({ ...session, status: "failed" });
   expect(live).toEqual([expect.objectContaining({ kind: "failure" })]);
+});
+
+test("a successful Claude result after idle completes the reply once", async () => {
+  const { entry, session, alerts, live, queue } = setup();
+  queue.pop();
+  const conversation = await entry.conversationReady;
+  conversation.push({
+    op: "add",
+    path: "/messages/0",
+    value: { id: "reply", role: "assistant", parts: [{ type: "text", text: "done" }] },
+  });
+  entry.turns.idle({ backgroundTasks: [] });
+  session.agent = "claude-code";
+  await alerts.idle(session, entry);
+  expect(live).toHaveLength(0);
+  conversation.push({
+    op: "add",
+    path: "/messages/1",
+    value: { id: "result", role: "system", parts: [{ type: "token_usage", inputTokens: 1, outputTokens: 1 }] },
+  });
+  await Bun.sleep(0);
+  expect(live).toEqual([expect.objectContaining({ kind: "success" })]);
 });
 
 test("success waits for the final request and failure excludes cancelled, empty and archived runs", async () => {

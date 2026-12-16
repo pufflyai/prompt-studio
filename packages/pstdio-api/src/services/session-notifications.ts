@@ -35,14 +35,16 @@ export const sessionNotifications = (
         ? owner.approvalService.pendingRequests().some((r) => r.id === requestId)
         : owner.questionService.hasPending(requestId));
     const seen = timers.get(owner) ?? new Set<string>();
-    if (seen.has(requestId) || !pending()) return;
-    seen.add(requestId);
+    const requestKey = JSON.stringify([kind, requestId]);
+    if (seen.has(requestKey) || !pending()) return;
+    seen.add(requestKey);
     timers.set(owner, seen);
     const change = { agent: label(session), id: crypto.randomUUID(), projectId, sessionId, kind };
     emit({ ...change, phase: "start" });
     const confirm = async () => {
       if (!pending()) return;
       const current = await deps.sessionsDb.get(sessionId);
+      if (kind === "question" && owner.approvalService.pendingRequests().some((r) => r.id === requestId)) return;
       if (current && current.project_id === projectId && active(current) && pending())
         emit({ ...change, phase: "confirm" });
     };
@@ -82,14 +84,51 @@ export const sessionNotifications = (
       kind: status === "completed" ? "success" : "failure",
     });
   };
+  // A provider can report idle just before publishing its normalized result.
+  // Never infer success from partial text while the result is still in flight.
+  const pendingResults = new WeakMap<
+    ActiveSession,
+    { started: Session["last_request_started"]; turn: ActiveSession["idleTurn"] }
+  >();
+  store.watch((sessionId) => {
+    const entry = store.get(sessionId);
+    const pending = entry && pendingResults.get(entry);
+    if (!entry || !pending) return;
+    if (pending.turn !== entry.idleTurn) return void pendingResults.delete(entry);
+    if (!resultStatus(entry)) return;
+    pendingResults.delete(entry);
+    void deps.sessionsDb
+      .get(sessionId)
+      .then((current) => {
+        if (current && pending.turn === entry.idleTurn && current.last_request_started === pending.started)
+          return idle(current, entry);
+      })
+      .catch(() => undefined);
+  });
   const idle = async (session: Session, entry: ActiveSession) => {
     if (!entry.idleTurn || store.get(session.id) !== entry || !active(session)) return;
     const reply = entry.conversation && latestReply(entry.conversation.getMessages());
-    const status = entry.idleTurn.outcome ?? "completed";
+    const status = resultStatus(entry) ?? (label(session) === "Claude" ? undefined : "completed");
+    if (!status) {
+      pendingResults.set(entry, { started: session.last_request_started, turn: entry.idleTurn });
+      return;
+    }
     if (status === "completed" && (!reply || sameReply(reply, entry.initialReply))) return;
     await terminal({ ...session, status }, entry.idleTurn).catch(() => undefined);
   };
   return { request, terminal, idle };
+};
+
+// Claude's result has a token usage part even when the turn failed. Never
+// read past text from a newer reply or the start of the current request.
+const resultStatus = (entry: ActiveSession) => {
+  const messages = entry.conversation?.getMessages() ?? [];
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]!;
+    if (message.role === "user" || message.role === "assistant") break;
+    if (message.parts.some((part) => part.type === "token_usage"))
+      return message.parts.some((part) => part.type === "error") ? "failed" : "completed";
+  }
 };
 
 const turnId = (owner: ActiveSession | null, sessionId: string, started: string) => {

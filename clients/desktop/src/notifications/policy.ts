@@ -1,5 +1,24 @@
 import type { DesktopSignal, NotificationSettings } from "pstdio-api-contracts";
 
+// Apply only the changes made in this window. A stale copy must not restore a revoked grant.
+export const mergeNotificationSettings = (
+  current: NotificationSettings | null,
+  previous: NotificationSettings | null,
+  next: NotificationSettings,
+) => {
+  if (!current) return next;
+  if (!previous) return current;
+  const merged = { ...current };
+  for (const key of ["question", "approval", "failure", "success", "sound"] as const)
+    if (previous[key] !== next[key]) merged[key] = next[key];
+  if (previous.mode !== next.mode) merged.mode = next.mode;
+  const grants = new Set(current.extensions);
+  for (const id of previous.extensions) if (!next.extensions.includes(id)) grants.delete(id);
+  for (const id of next.extensions) if (!previous.extensions.includes(id)) grants.add(id);
+  merged.extensions = [...grants];
+  return merged;
+};
+
 const remember = (map: Map<string, number>, key: string, time: number) => {
   map.delete(key);
   map.set(key, time);

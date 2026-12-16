@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createResultHash } from "./result-hash";
 
 export const desktopSignalTable = "desktop_signals";
 const id = z.string().min(1).max(512);
@@ -39,6 +40,9 @@ export const desktopProofInput = (event: DesktopSignal, issuedAt: number) => {
   if ("names" in signal) delete signal.names;
   return JSON.stringify(["pstdio.desktop.v1", issuedAt, signal]);
 };
+export const desktopLabelStorage = "pstdio.desktop-labels";
+export const desktopLabelDigest = (type: "session" | "project", id: string, value: string) =>
+  createResultHash().digest(JSON.stringify([type, id, value]));
 export const desktopLabel = (label: string) => {
   const chars = Array.from(label);
   return chars.length <= 42 ? label : [...chars.slice(0, 22), "…", ...chars.slice(-17)].join("");
@@ -70,9 +74,10 @@ export interface NotificationAccess {
 }
 export interface DesktopNotificationBridge {
   read: () => Promise<NotificationAccess>;
-  save: (settings: NotificationSettings) => Promise<void>;
+  save: (settings: NotificationSettings, previous?: NotificationSettings | null) => Promise<void>;
   test: () => Promise<void>;
-  submit: (signal: DesktopSignal, visible: boolean) => Promise<void>;
+  submit: (signal: DesktopSignal, visible: () => boolean | undefined) => Promise<void>;
+  onUnavailable?: (listener: () => void) => () => void;
   onOpen: (listener: (signal: DesktopSignal, token: string) => void) => () => void;
   activate: (token: string) => Promise<boolean>;
   onChange: (listener: () => void) => () => void;

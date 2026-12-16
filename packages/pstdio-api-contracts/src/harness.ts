@@ -111,7 +111,7 @@ export type HarnessBackgroundTask = {
  */
 export type HarnessTurnChannel = {
   /** The turn ended but the run stays open for these tasks. Call again when the list changes. */
-  idle(input: { backgroundTasks: HarnessBackgroundTask[]; outcome?: "completed" | "failed" }): void;
+  idle(input: { backgroundTasks: HarnessBackgroundTask[] }): void;
   /** A new turn started, either from delivered input or from a finished task waking the provider. */
   busy(): void;
 };

@@ -49,7 +49,9 @@ const writeCommandExtension = (root: string) => {
           async run(ctx,params){
            const [resource]=params.resources;
            if(!await ctx.storage.get(resource.id))return [];
-           return [{resource,target:{kind:"page",page:{kind:"page",id:"item"},resource}}];
+           return [{resource,target:{kind:"page",page:{kind:"page",id:"item"},
+             resource:{...resource,metadata:{document:"review"}},
+             parent:{kind:"page",page:{kind:"page",id:"items"}}}}];
           }
         },{
           id:"alert",ref:{kind:"command",id:"alert"},title:"Notify",
@@ -233,7 +235,15 @@ describe("extension command execution routes", () => {
         desktopSourceId: (live[0] as { sourceId: string }).sourceId,
         resources: [{ type: "item", id, projectId, extensionId: "pstdio.lab" }],
       });
-    expect(await open("i1")).toMatchObject([{ target: { kind: "page", resource: { id: "i1" } } }]);
+    expect(await open("i1")).toMatchObject([
+      {
+        target: {
+          kind: "page",
+          resource: { id: "i1", metadata: { document: "review" } },
+          parent: { kind: "page", page: { id: "items" } },
+        },
+      },
+    ]);
     expect(await open("missing")).toEqual([]);
   });
 

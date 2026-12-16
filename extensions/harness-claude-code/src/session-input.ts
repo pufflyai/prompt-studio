@@ -67,11 +67,6 @@ export const createSessionInput = (stdin: Writable, turns?: HarnessTurnChannel) 
   const pending = new Map<string, PendingInput>();
   let backgroundTasks: HarnessBackgroundTask[] = [];
   let idle = false;
-  let outcome: "completed" | "failed" = "completed";
-  const publishIdle = () => {
-    const turn = { backgroundTasks, outcome };
-    turns?.idle(turn);
-  };
   let closed = false;
   const acceptsInput = () => !closed && stdin.writable && !stdin.destroyed;
   const uncertain = (reason: string) => {
@@ -85,7 +80,7 @@ export const createSessionInput = (stdin: Writable, turns?: HarnessTurnChannel) 
     if (parsed.type === "system" && parsed.subtype === "background_tasks_changed") {
       backgroundTasks = Array.isArray(parsed.tasks) ? parsed.tasks.map(backgroundTask) : [];
       // With no task left, Claude wakes for the last notification and that turn ends the run.
-      if (idle && backgroundTasks.length > 0) publishIdle();
+      if (idle && backgroundTasks.length > 0) turns?.idle({ backgroundTasks });
     }
     if (idle && startsTurn(parsed)) {
       idle = false;
@@ -116,8 +111,7 @@ export const createSessionInput = (stdin: Writable, turns?: HarnessTurnChannel) 
           stdin.end();
         } else {
           idle = true;
-          outcome = parsed.is_error === true || String(parsed.subtype).startsWith("error") ? "failed" : "completed";
-          publishIdle();
+          turns?.idle({ backgroundTasks });
         }
       }
       if (parsed.type === "user" && parsed.isReplay === true && typeof parsed.uuid === "string") {

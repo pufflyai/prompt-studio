@@ -1,9 +1,20 @@
 import { expect, test } from "bun:test";
 import { initialNotificationSettings } from "pstdio-api-contracts";
-import { createNotificationPolicy } from "./policy";
+import { createNotificationPolicy, mergeNotificationSettings } from "./policy";
 
 const event = { id: "one", projectId: "project", sessionId: "s", kind: "success" as const };
 const settings = initialNotificationSettings();
+test("concurrent saves in another window cannot undo revocations", () => {
+  const snapshot = { ...settings, extensions: ["revoked"] };
+  const current = { ...settings, failure: false, extensions: ["granted"] };
+  const next = { ...snapshot, sound: true, extensions: ["revoked", "extra"] };
+  expect(mergeNotificationSettings(current, snapshot, next)).toEqual({
+    ...current,
+    sound: true,
+    extensions: ["granted", "extra"],
+  });
+});
+
 const away = { focused: true, visible: false };
 test("notifications require opt-in and respect preferences, focus and repeated delivery", () => {
   const allow = createNotificationPolicy();

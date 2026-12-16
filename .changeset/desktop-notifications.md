@@ -1,6 +1,5 @@
 ---
 "pstdio": patch
-"harness-claude-code": patch
 "@pstdio/ui": patch
 "@pstdio/sdk": patch
 "@pstdio/desktop": patch

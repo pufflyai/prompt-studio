@@ -10,7 +10,7 @@ import { DESKTOP_CHANNELS as channels, type DesktopProjectTabsState } from "../d
 import { focusPrimaryWindow } from "../security/apply-window-security";
 import type { DesktopWindowController } from "../windows/window-controller";
 import { type AlertRuntime, authenticatedSignal } from "./authenticate";
-import { createNotificationPolicy } from "./policy";
+import { createNotificationPolicy, mergeNotificationSettings } from "./policy";
 
 export interface NotificationOptions {
   runtime: () => AlertRuntime | undefined;
@@ -95,6 +95,10 @@ export const registerNotificationIpc = (options: Options) => {
       return;
     }
     forget(key);
+    for (const window of ordered) {
+      const sender = window.webContents().find((c) => c !== window.window.webContents && !c.isDestroyed());
+      if (sender) return sender.send(channels.notificationUnavailable);
+    }
   };
   const show = (sender: WebContents, signal?: DesktopSignal) => {
     if (!settings || settings.mode === "never" || !Native.isSupported() || sender.isDestroyed()) return;
@@ -134,9 +138,12 @@ export const registerNotificationIpc = (options: Options) => {
     controller(event);
     return { settings, supported: !settings || Native.isSupported(), blocked };
   });
-  ipcMain.handle(channels.notificationSave, (event, value) => {
+  ipcMain.handle(channels.notificationSave, (event, value, previous) => {
     controller(event);
-    const next = notificationSettingsSchema.parse(value);
+    const before = previous == null ? null : notificationSettingsSchema.parse(previous);
+    const next = notificationSettingsSchema.parse(
+      mergeNotificationSettings(settings, before, notificationSettingsSchema.parse(value)),
+    );
     const first = !settings;
     writeFileSync(`${path}.tmp`, JSON.stringify(next), { mode: 0o600 });
     renameSync(`${path}.tmp`, path);
@@ -159,16 +166,39 @@ export const registerNotificationIpc = (options: Options) => {
     controller(event);
     show(event.sender);
   });
-  ipcMain.handle(channels.notificationSubmit, async (event, value, visible) => {
+  // Ask the same sandbox for visibility only after any slow host and tab reads.
+  const decisions = new Map<
+    string,
+    { sender: WebContents; signal: DesktopSignal; expires: number; owners: Set<DesktopWindowController> }
+  >();
+  ipcMain.handle(channels.notificationSubmit, async (event, value) => {
     const window = controller(event);
-    if (!settings || typeof visible !== "boolean") return;
+    if (!settings) return;
     const runtime = options.runtime();
     if (!runtime) return;
     const signal = await authenticatedSignal(desktopSignalSchema.parse(value), runtime);
     if (!signal || options.runtime()?.token !== runtime.token || !(await contains(window, signal.projectId))) return;
+    const owners = new Set<DesktopWindowController>([window]);
+    await Promise.all(
+      windows().map(async (other) => {
+        if (other !== window && (await contains(other, signal.projectId))) owners.add(other);
+      }),
+    );
+    const key = crypto.randomUUID();
+    if (decisions.size >= 128) decisions.delete(decisions.keys().next().value!);
+    decisions.set(key, { sender: event.sender, signal, expires: Date.now() + 2000, owners });
+    return key;
+  });
+  ipcMain.handle(channels.notificationDecision, (event, key, visible) => {
+    const window = controller(event);
+    const decision = decisions.get(key);
+    if (!decision || decision.sender !== event.sender) return;
+    decisions.delete(key);
+    if (typeof visible !== "boolean" || Date.now() > decision.expires) return;
+    const { signal, owners } = decision;
     const focused = windows().find((w) => !w.window.isDestroyed() && w.window.isFocused() && !w.window.isMinimized());
     // Where two windows have the same project open, trust only the focused view.
-    if (focused && focused !== window && (await contains(focused, signal.projectId))) return;
+    if (focused && focused !== window && owners.has(focused)) return;
     if (allow(signal, settings, { focused: !!focused, visible: focused === window && visible }))
       show(event.sender, signal);
   });
