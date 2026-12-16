@@ -1,7 +1,8 @@
 import { ChatSkeleton } from "@pstdio/ui/chat-skeleton";
 import { loadWorkbenchView } from "../load-workbench-view";
 
-export const NativeChatView = loadWorkbenchView(
-  async () => (await import("./native-chat-view")).NativeChatView,
-  ChatSkeleton,
-);
+const loadChat = async () => (await import("./native-chat-view")).NativeChatView;
+
+// Static rendering never runs mount effects. Resolve the real host and composer before rendering there.
+const server = import.meta.env?.SSR ?? typeof document === "undefined";
+export const NativeChatView = server ? await loadChat() : loadWorkbenchView(loadChat, ChatSkeleton);
