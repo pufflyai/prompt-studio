@@ -76,7 +76,7 @@ test("previews note and artifact paths from chat beside the conversation", async
     await expectConversationInMain();
     const preview = page
       .locator('[data-workbench-region="side"]')
-      .frameLocator('iframe[title="Artifacts"]:visible')
+      .frameLocator('iframe[title="Pages"]:visible')
       .last()
       .frameLocator('iframe[title^="Preview: "]')
       .frameLocator("iframe");

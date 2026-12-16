@@ -28,12 +28,12 @@ When a command needs you to pick a resource, such as a workspace or a ticket, it
 
 ## Add your tool to search
 
-A tool adds commands to search with the `palette` option on `defineCommand`. It lists its own items with `defineCommandPaletteResource` in the `commandPaletteResources` contribution. This excerpt comes from the Artifacts extension:
+A tool adds commands to search with the `palette` option on `defineCommand`. It lists its own items with `defineCommandPaletteResource` in the `commandPaletteResources` contribution. This excerpt comes from the Pages extension:
 
 ```ts
 export const artifactResources = defineCommandPaletteResource({
   id: "artifacts",
-  title: "Artifacts",
+  title: "Pages",
   resourceKind: artifact.ref,
   refreshEvents: [changedEvent],
   async query(ctx, input) {

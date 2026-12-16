@@ -268,7 +268,7 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
       expect(outcome.status, outcome.reason).toBe("success");
       await page.goto(`${started.baseUrl}${outcome.value.url}`);
       const artifact = page
-        .frameLocator('iframe[title="Artifacts"]:visible')
+        .frameLocator('iframe[title="Pages"]:visible')
         .last()
         .frameLocator('iframe[title^="Preview: "]')
         .frameLocator("iframe");
