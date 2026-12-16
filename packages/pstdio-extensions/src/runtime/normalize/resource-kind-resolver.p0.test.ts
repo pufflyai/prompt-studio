@@ -3,6 +3,7 @@ import {
   commandRef,
   defineCommand,
   defineExtension,
+  defineMiddleware,
   defineResourceKind,
   defineView,
   viewDataEvents,
@@ -178,6 +179,15 @@ test("companion lane handlers require the authorized project and enabled target 
     "labels",
     defineExtension({
       commands: [query, disclosure],
+      middlewares: [
+        defineMiddleware({
+          id: "observeRows",
+          command: query.ref,
+          run: async () => {
+            runs.push("middleware");
+          },
+        }),
+      ],
       boardLanes: [
         {
           target: { extensionId: "pstdio.notes", kind: "view", id: "one" },
@@ -206,6 +216,7 @@ test("companion lane handlers require the authorized project and enabled target 
     "warning",
   ]);
   const runtime = normalizeExtensionSources([companion, source("notes", defineExtension({ views: boards }))]);
+  expect(runtime.middlewares).toHaveLength(1);
   const { createCommandRunner } = await import("../runner/runner");
   const { makeStorage, stubEnvironment } = await import("../runner/runner.test-fixture");
   const events: string[] = [];

@@ -1,8 +1,10 @@
 import { defineSlotRecipe } from "@chakra-ui/react";
 
 export const kanbanLaneRowSlotRecipe = defineSlotRecipe({
-  slots: ["row", "handle", "grip", "swatch", "add"],
+  slots: ["row", "handle", "grip", "swatch", "add", "header", "title"],
   base: {
+    header: { alignSelf: "stretch", justifyContent: "flex-start", px: "xs", bg: "bg.subtle" },
+    title: { textStyle: "label/S/medium" },
     row: {
       alignItems: "center",
       gap: "2xs",

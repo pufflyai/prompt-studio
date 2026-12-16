@@ -38,16 +38,18 @@ export const extensionDiagnosticsHandler =
     if (!workspace) return c.json({ error: "Project not found." }, 404);
     const projectFolder = workspace.execution_kind === "local" ? workspace.root_path : null;
     if (scope === "repo" && !projectFolder) return c.json({ error: "This project has no local folder." }, 409);
-    // Scope selects which reports to return. A companion may target a board in the other root.
-    const paths = [join(resolvePstdioHome({ env: process.env }), "extensions")];
-    if (projectFolder) paths.push(join(projectFolder, ".pstdio", "extensions"));
-    const checks = await checkExtensionRoots(paths);
-    const roots = checks
-      .map((check, index) => ({
-        scope: index === 0 ? ("user" as const) : ("repo" as const),
-        path: check.extensionsRoot,
-        check,
-      }))
-      .filter((root) => !scope || scope === root.scope);
+    const paths = [];
+    if (scope !== "repo") paths.push(join(resolvePstdioHome({ env: process.env }), "extensions"));
+    if (scope !== "user" && projectFolder) paths.push(join(projectFolder, ".pstdio", "extensions"));
+    // A scoped check cannot evaluate packages in the other root. Defer those references to a full check.
+    const checks = await checkExtensionRoots(paths, {
+      projectFolder: projectFolder ?? undefined,
+      isolatedSource: Boolean(scope && projectFolder),
+    });
+    const roots = checks.map((check, index) => ({
+      scope: scope ?? (index === 0 ? ("user" as const) : ("repo" as const)),
+      path: check.extensionsRoot,
+      check,
+    }));
     return c.json({ roots }, 200);
   };

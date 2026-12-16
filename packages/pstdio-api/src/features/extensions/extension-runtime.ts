@@ -1,7 +1,7 @@
 import { runExtensionPreparation } from "./extension-preparation";
 import "./extension-preparation";
 import { existsSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type { ExtensionDiagnostic, ExtensionHostCapabilities, ExtensionsCheckResponse } from "pstdio-api-contracts";
 import { canonicalExtensionId, canonicalInstallName } from "pstdio-api-contracts/extension-host";
 import {
@@ -316,7 +316,10 @@ const collectFallbackMetadata = (sourcePath: string) => {
 export const checkExtensionsRoot = async (path: string, options?: CheckExtensionHostOptions) =>
   (await checkExtensionRoots([path], options))[0]!;
 
-export const checkExtensionRoots = async (paths: string[], options: CheckExtensionHostOptions = {}) => {
+export const checkExtensionRoots = async (
+  paths: string[],
+  options: CheckExtensionHostOptions & { projectFolder?: string; isolatedSource?: boolean } = {},
+) => {
   if (isPreparationHost)
     return runExtensionPreparation<ExtensionsCheckResponse[]>("source.check-roots", { paths, options });
   const checks = paths.map((path) => emptyCheck(path, existsSync(path), options.hostCapabilities));
@@ -334,14 +337,17 @@ export const checkExtensionRoots = async (paths: string[], options: CheckExtensi
   }
 
   if (!sources.some((source) => source.definition?.boardLanes !== undefined)) return checks;
-  const combined = normalizeExtensionSources(sources);
-  // Attribute each lane and its installed configuration errors to its provider.
+  const combined = normalizeExtensionSources(sources, [], options);
+  // Only the effective provider owns the lane when the repo overrides a user install.
+  const owners = new Map(
+    combined.extensions.map((ext) => [ext.id, dirname(ext.originalPackagePath ?? ext.packagePath)]),
+  );
   for (const check of checks) {
-    const ids = new Set(check.extensions.map((extension) => extension.id));
-    check.boardLanes = combined.boardLanes?.filter((lane) => ids.has(lane.extensionId));
+    const owns = (id: string) => owners.get(id) === check.extensionsRoot;
+    check.boardLanes = combined.boardLanes?.filter((lane) => owns(lane.extensionId));
     for (const diagnostic of combined.diagnostics) {
       if (diagnostic.code !== "invalid_board_lane" || diagnostic.severity !== "warning") continue;
-      if (diagnostic.extensionId && ids.has(diagnostic.extensionId))
+      if (diagnostic.extensionId && owns(diagnostic.extensionId))
         addRuntimeDiagnostics(check, [{ ...diagnostic, severity: "error" }]);
     }
   }

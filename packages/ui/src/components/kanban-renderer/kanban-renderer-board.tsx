@@ -82,6 +82,7 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
   const loadedPage = props.pageCursor ?? columns.reduce((count, column) => count + column.items.length, 0);
   const columnRecipe = useSlotRecipe({ key: "kanbanBoardColumn" });
   const columnStyles = columnRecipe();
+  const laneStyles = useSlotRecipe({ key: "kanbanLaneRow" })();
 
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [target, setTarget] = useState<BoardDropTarget>();
@@ -203,20 +204,11 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
             }
           >
             {lane && (
-              <Button
-                variant="ghost"
-                size="xs"
-                alignSelf="stretch"
-                justifyContent="flex-start"
-                px="xs"
-                bg="bg.subtle"
-                aria-expanded={!closed}
-                onClick={toggle}
-              >
+              <Button variant="ghost" size="xs" css={laneStyles.header} aria-expanded={!closed} onClick={toggle}>
                 <HStack gap="xs" position="sticky" insetInlineStart="xs" colorPalette={lane.color ?? "gray"}>
-                  <Icon as={closed ? ChevronRight : ChevronDown} color="fg.muted" boxSize="0.875rem" />
-                  <Box bg="colorPalette.solid" boxSize="2" borderRadius="xs" />
-                  <Text textStyle="label/S/medium">{lane.label}</Text>
+                  <Icon as={closed ? ChevronRight : ChevronDown} css={laneStyles.grip} />
+                  <Box css={laneStyles.swatch} />
+                  <Text css={laneStyles.title}>{lane.label}</Text>
                   <Badge variant="number" size="xs" colorPalette="gray">
                     {lane.count}
                     {props.pageCursor ? "+" : ""}
