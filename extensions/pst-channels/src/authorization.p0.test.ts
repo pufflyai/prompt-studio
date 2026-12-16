@@ -214,6 +214,73 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
 });
 
+test("Slack owners can select an enabled routine and exact audience and see when approval needs renewal", async () => {
+  const { storage } = await setup();
+  const ctx = makeCommandContext({
+    storage,
+    projectId: owner.projectId,
+    params: {},
+    overrides: { account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) } },
+  });
+  const human = { ...ctx, invocation: { ...ctx.invocation, authority: owner } };
+  const routine = {
+    id: "routine",
+    name: "Check project status",
+    revision: "ed172b41-ce93-4ff5-b04e-57ee2adfa294",
+    deviceId: owner.deviceId,
+    enabled: true,
+    agentEnabled: true,
+  };
+  ctx.commands.execute = (async (ref: { id: string }, input: { params: { agentId?: string } }) => {
+    const profile = { id: "original-supervisor", enabled: true, deviceId: owner.deviceId };
+    if (ref.id === "list") return { ok: true, status: "success", value: { items: [profile], nextCursor: null } };
+    if (ref.id === "routines.list") {
+      if (input.params.agentId !== profile.id) throw new Error("Unknown Supervisor.");
+      return {
+        ok: true,
+        status: "success",
+        value: { items: [routine, { ...routine, enabled: false, id: "paused" }], nextCursor: null },
+      };
+    }
+    return { ok: true, status: "success", value: routine };
+  }) as typeof ctx.commands.execute;
+  const { status } = (await import("./connection")).connectionCommands;
+  const { routineChoices, destinationChoices, approveAlerts, disableAlerts } = await import("./alert-setup");
+  const { channelSettings } = await import("./settings");
+  const alertField = async () =>
+    (await channelSettings.body.query(ctx)).groups?.[0]?.params.find((item) => item.id === "supervisorAlerts");
+  const routines = await routineChoices.run(ctx, {});
+  const destinations = await destinationChoices.run(ctx, {});
+  expect(routines).toHaveLength(1);
+  expect(routines[0].label).toContain(routine.name);
+  expect(routines[0].label).toContain(routine.revision.slice(0, 8));
+  expect(destinations[0].label).toContain("T123/C123");
+  const selection = { routine: routines[0].value, destination: destinations[0].value };
+  await expect(approveAlerts.run(ctx, selection)).rejects.toThrow();
+  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "off" });
+  await approveAlerts.run(human, selection);
+  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "approved" });
+  expect((await listDeliveries(storage)).records).toHaveLength(0);
+  const approved = await alertField();
+  expect(approved).toBeDefined();
+  routine.enabled = false;
+  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "paused" });
+  expect(await alertField()).not.toEqual(approved);
+  routine.enabled = true;
+  routine.revision = "v2";
+  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "needs_review" });
+  await expect(approveAlerts.run(human, selection)).rejects.toThrow();
+  selection.routine = (await routineChoices.run(ctx, {}))[0].value;
+  await approveAlerts.run(human, selection);
+  const target = await readDestination(storage, "daily");
+  await writeDestination(storage, target.record, { ...target.value!, channelId: "C456" });
+  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "needs_review" });
+  await expect(approveAlerts.run(human, selection)).rejects.toThrow();
+  await expect(disableAlerts.run(ctx, {})).rejects.toThrow();
+  await disableAlerts.run(human, {});
+  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "off" });
+});
+
 test("the short send form finds only the caller's grant and retries the same message once", async () => {
   const { storage } = await setup(Date.now());
   const caller = (requestId: string) =>

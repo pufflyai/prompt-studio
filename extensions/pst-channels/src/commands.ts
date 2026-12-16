@@ -43,6 +43,7 @@ export const destinationParams = {
 
 const createDestination = defineCommand({
   id: "destinations-create",
+  palette: [{ group: "Slack" }],
   title: l10n("destinations.create", "Add Slack destination"),
   cli: { path: ["destinations", "create"] },
   params: destinationParams,
