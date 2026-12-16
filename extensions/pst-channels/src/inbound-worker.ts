@@ -1,7 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
-import { type InboundContext, replyContext, setInboundStatus } from "./inbound-status";
+import { type InboundContext, replyContext, replyJournal, setInboundStatus } from "./inbound-status";
 import {
   allowsInbound,
   type Inbound,
@@ -147,14 +147,10 @@ const dispatchReply = (
 ) =>
   dispatchDelivery({
     id: reply.id,
-    journal: deliveryJournal(ctx.storage),
+    journal: replyJournal(ctx, event),
     transport: {
-      async post({ target, text, authorize }) {
-        const result = await transport.post({ target: { ...target, generation: running.generation }, text, authorize });
-        // Slack has replied even if saving the receipt fails.
-        if (result.kind === "delivered") ctx.clearReaction?.(event);
-        return result;
-      },
+      post: ({ target, text, authorize }) =>
+        transport.post({ target: { ...target, generation: running.generation }, text, authorize }),
     },
     workerId: running.runId ?? undefined,
     authorize,
@@ -243,11 +239,7 @@ const sendStreamReply = async (
     event,
     requestId: receipt.requestId,
     running,
-    async stream(input) {
-      const result = await stream(input);
-      if (input.action.kind === "start" && result.kind === "delivered") ctx.clearReaction?.(event);
-      return result;
-    },
+    stream,
     authorize,
     text,
   });

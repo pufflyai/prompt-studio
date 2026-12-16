@@ -1022,31 +1022,48 @@ test("terminal cleanup retries a failed gateway frame", async () => {
   }
 });
 
-test.each([
-  "ordinary",
-  "multipart",
-])("a confirmed %s post clears eyes even if saving its receipt fails", async (mode) => {
-  const { storage, ctx, transport, finish, posts } = await setup();
-  if (mode === "multipart") await writeBinding(storage, { ...binding, replyMode: "multipart" });
-  const calls: string[] = [];
-  const worker = { ...ctx, addReaction: () => calls.push("add"), clearReaction: () => calls.push("remove") };
-  const drain = () => drainInbound(worker, running, transport, async () => true);
-  await acceptInbound(storage, root);
-  await drain();
-  await drain();
-  finish(0);
-  await drain();
-  const commit = storage.records.commitIfCurrent.bind(storage.records);
-  storage.records.commitIfCurrent = async (input) => {
-    if (input.edits.some((edit) => (edit.replace as { status?: string })?.status === "delivered")) {
-      storage.records.commitIfCurrent = commit;
-      calls.push("receipt");
-      throw new Error("temporary receipt failure");
+for (const mode of ["ordinary", "multipart", "stream"] as const) {
+  test.each([
+    "delivered",
+    "rejected",
+    "accessDenied",
+    "uncertain",
+    "exception",
+    "rateLimited",
+    "authorizationPending",
+  ] as const)(`${mode} handles %s before saving its receipt`, async (kind) => {
+    const { storage, ctx, transport, finish } = await setup();
+    if (mode !== "ordinary") await writeBinding(storage, { ...binding, replyMode: mode });
+    const calls: string[] = [];
+    const worker = { ...ctx, addReaction: () => calls.push("add"), clearReaction: () => calls.push("remove") };
+    const drain = () => drainInbound(worker, running, transport, async () => true);
+    await acceptInbound(storage, root);
+    await drain();
+    await drain();
+    finish(0);
+    await drain();
+    const retryable = kind === "rateLimited" || kind === "authorizationPending";
+    const send = async () => {
+      calls.push("post");
+      if (kind === "exception") throw new Error("transport interrupted");
+      return { kind, messageId: "1710000010.123456", retryAfterMs: 2000 };
+    };
+    if (mode === "stream") transport.stream = send;
+    else transport.post = send;
+    const commit = storage.records.commitIfCurrent.bind(storage.records);
+    storage.records.commitIfCurrent = async (input) => {
+      if (calls.includes("post")) {
+        storage.records.commitIfCurrent = commit;
+        calls.push("receipt");
+        if (!retryable) throw new Error("temporary receipt failure");
+      }
+      return commit(input);
+    };
+    await drain();
+    expect(calls).toEqual(["add", "post", ...(retryable ? [] : ["remove"]), "receipt"]);
+    if (!retryable) {
+      await drain();
+      expect(calls.filter((call) => call === "post")).toHaveLength(1);
     }
-    return commit(input);
-  };
-  await drain();
-  expect(calls).toEqual(["add", "remove", "receipt"]);
-  await drain();
-  expect(posts).toHaveLength(1);
-});
+  });
+}

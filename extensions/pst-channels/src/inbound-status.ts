@@ -1,7 +1,8 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
+import type { DeliveryJournal } from "./delivery";
 import { type Inbound, readInbound } from "./inbound-store";
 import { hasSkippedFiles, removeQueuedFiles, saveWithCleanup, unsubmittedFiles } from "./slack-files";
-import { channelsChanged } from "./store";
+import { channelsChanged, deliveryJournal } from "./store";
 
 export type InboundContext = CommandContext & {
   addReaction?: (event: Inbound) => void;
@@ -17,6 +18,24 @@ export const replyContext = (ctx: InboundContext): InboundContext => {
     clearReaction(event) {
       if (!cleared) ctx.clearReaction?.(event);
       cleared = true;
+    },
+  };
+};
+
+// A terminal receipt can fail to persist after Slack has already responded.
+// Clear before saving, keeping eyes on requests scheduled for another attempt.
+export const replyJournal = (ctx: InboundContext, event: Inbound): DeliveryJournal => {
+  const journal = deliveryJournal(ctx.storage);
+  return {
+    read: journal.read,
+    save(previous, next) {
+      if (
+        next.status === "delivered" ||
+        next.status === "uncertain" ||
+        (next.status === "failed" && next.retryAt === null)
+      )
+        ctx.clearReaction?.(event);
+      return journal.save(previous, next);
     },
   };
 };
