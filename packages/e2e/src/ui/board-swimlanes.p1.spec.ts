@@ -57,6 +57,8 @@ test("moving across saved swimlanes updates the destination tag, status and nest
     };
     const sourceCard = lane("Web").getByTestId("renderer-card").filter({ hasText: "Keep low" });
     await expect(sourceCard).toBeVisible();
+    // Keep the open space below the group away from the board's auto-scroll edge.
+    await lane("Web").evaluate((element) => element.scrollIntoView({ block: "start" }));
     await sourceCard.hover({ position: { x: 40, y: 18 } });
     await page.mouse.down();
     await moveTo(high);
