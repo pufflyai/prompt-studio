@@ -38,7 +38,9 @@ const createSessionLink = async (app: PackagedApp, projectId: string) => {
       authorization: `Bearer ${localStorage.getItem("pstdio.browserSession")}`,
       "content-type": "application/json",
     };
-    const [workspace] = await (await fetch(`/v1/workspaces?project_id=${project_id}`, { headers })).json();
+    const workspaces = await fetch(`/v1/projects/${project_id}/workspaces`, { headers });
+    if (!workspaces.ok) throw new Error(`Workspace lookup failed with ${workspaces.status}`);
+    const [workspace] = (await workspaces.json()).items;
     const response = await fetch("/v1/sessions", {
       method: "POST",
       headers,
