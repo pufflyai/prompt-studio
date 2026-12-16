@@ -58,7 +58,7 @@ test("macOS URLs and forwarded launches restore the window that owns the project
   expect(prevented).toBe(true);
   expect(links.take(primary)).toBeUndefined();
   expect(links.take(other)).toEqual(resource);
-  app.emit("second-instance", {}, ["app", "--flag", link]);
+  app.emit("second-instance", {}, ["app", "--flag", link.replace("pst:", "PST:")]);
   expect(links.take(other)).toEqual(resource);
   expect(other.events).toEqual(["restore", "show", "focus", "link", "restore", "show", "focus", "link"]);
   expect(primary.events).toEqual([]);
