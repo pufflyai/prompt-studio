@@ -53,7 +53,7 @@ export const runGateway = async (
     transport.close();
     void child.kill().catch(() => undefined);
   };
-  const reactions = gatewayReactions(address, (frame) => child.write(frame));
+  const reactions = gatewayReactions(address, (frame) => child.write(frame), controller.signal);
   const activeGateway = async () =>
     ownsGateway((await readConnection(ctx.storage)).value, running) &&
     (await ctx.account.projectSyncStatus()).state === "local" &&

@@ -8,7 +8,7 @@ import {
   slackTeamId,
   slackTokenVariable,
 } from "./gateway-protocol";
-import { receiveReactions } from "./gateway-reactions";
+import { receiveReactions, retryCleanup } from "./gateway-reactions";
 import { gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
 import { slackAppId, slackAppTokenVariable } from "./slack-ingress";
 import { openSlackOutbound, SlackConnectionError } from "./slack-outbound";
@@ -51,6 +51,7 @@ export const runGatewayProgram = async (args: string[]) => {
     const ingress = gatewayIngress(address, write);
     const writePermissions = gatewayWritePermissions(address, write);
     let closeInbound: (() => Promise<void>) | undefined;
+    const cleanup = new AbortController();
     let posting: Promise<void> | undefined;
     try {
       if (appId) {
@@ -65,20 +66,23 @@ export const runGatewayProgram = async (args: string[]) => {
       }
       report("verified");
       if (appId)
-        void transport
-          .recoverReactions((channelId, messageTs) => {
-            write(
-              encodeGatewayFrame({
-                version: 1,
-                ...address,
-                kind: "checkReaction",
-                botUserId: transport.botUserId,
-                channelId,
-                messageTs,
-              }),
-            );
-          })
-          .catch(() => write(encodeGatewayFrame({ version: 1, ...address, kind: "reactionFailed", action: "remove" })));
+        void retryCleanup(
+          () =>
+            transport.recoverReactions((channelId, messageTs) => {
+              write(
+                encodeGatewayFrame({
+                  version: 1,
+                  ...address,
+                  kind: "checkReaction",
+                  botUserId: transport.botUserId,
+                  channelId,
+                  messageTs,
+                }),
+              );
+            }),
+          cleanup.signal,
+          () => write(encodeGatewayFrame({ version: 1, ...address, kind: "reactionFailed", action: "remove" })),
+        );
       for await (const chunk of process.stdin) {
         for (const frame of read(chunk)) {
           if (reaction(frame) || ingress.receive(frame) || writePermissions.receive(frame)) continue;
@@ -101,6 +105,7 @@ export const runGatewayProgram = async (args: string[]) => {
         }
       }
     } finally {
+      cleanup.abort();
       ingress.close();
       writePermissions.close();
       await closeInbound?.();

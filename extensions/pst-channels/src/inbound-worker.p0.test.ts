@@ -997,3 +997,27 @@ test.each(["recover", "shutdown"])("reaction recovery handles a transient inbox 
   expect(attempts).toBe(mode === "recover" ? 2 : 1);
   expect(removed).toEqual(mode === "recover" ? [inboundId(root)] : []);
 });
+
+test("terminal cleanup retries a failed gateway frame", async () => {
+  const { storage } = await setup();
+  await acceptInbound(storage, root);
+  const event = (await readInbound(storage, inboundId(root))).value!;
+  const sent = Promise.withResolvers<void>();
+  let writes = 0;
+  const controller = new AbortController();
+  const reactions = gatewayReactions(
+    running,
+    async () => {
+      if (++writes === 1) throw new Error("temporary failure");
+      sent.resolve();
+    },
+    controller.signal,
+  );
+  try {
+    reactions.remove(event);
+    await sent.promise;
+    expect(writes).toBe(2);
+  } finally {
+    controller.abort();
+  }
+});

@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebClient } from "@slack/web-api";
 import { gatewayIngress, readGatewayIngress } from "./gateway-ingress";
 import { gatewayStream } from "./gateway-protocol";
-import { reactionWarning, receiveReactions } from "./gateway-reactions";
+import { reactionWarning, receiveReactions, retryCleanup } from "./gateway-reactions";
 import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
 import { reactionMarkers } from "./reaction-markers";
 import { openSlackOutbound, removeEyes } from "./slack-outbound";
@@ -661,6 +661,35 @@ test("failed marker storage still permits cleanup in the current gateway", async
     await markers.forget(...target);
     expect(await markers.owns(...target)).toBe(false);
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("restart retries an unavailable marker directory", async () => {
+  const root = mkdtempSync(join(tmpdir(), "channels-scan-"));
+  const directory = join(root, "gateway");
+  const markers = reactionMarkers(directory, "T123", "U123");
+  const controller = new AbortController();
+  const recovered: string[] = [];
+  let warnings = 0;
+  try {
+    const ready = Promise.withResolvers<void>();
+    const scan = retryCleanup(
+      () => markers.recover((channel, ts) => recovered.push(channel, ts)),
+      controller.signal,
+      () => {
+        warnings++;
+        ready.resolve();
+      },
+    );
+    await ready.promise;
+    mkdirSync(directory);
+    await markers.remember("C123", "1710000001.000002");
+    await scan;
+    expect(warnings).toBe(1);
+    expect(recovered).toEqual(["C123", "1710000001.000002"]);
+  } finally {
+    controller.abort();
     rmSync(root, { recursive: true, force: true });
   }
 });

@@ -14,7 +14,11 @@ export type Reaction = (
   warn?: () => void,
 ) => Promise<void>;
 
-export const gatewayReactions = (address: GatewayAddress, write: (frame: Uint8Array) => Promise<unknown>) => {
+export const gatewayReactions = (
+  address: GatewayAddress,
+  write: (frame: Uint8Array) => Promise<unknown>,
+  signal = new AbortController().signal,
+) => {
   // Only new submissions reach add. The durable inbox retains queued messages
   // over restarts. Suppress repeated admission attempts until terminal cleanup.
   const attempted = new Set<string>();
@@ -31,7 +35,11 @@ export const gatewayReactions = (address: GatewayAddress, write: (frame: Uint8Ar
     },
     remove(event: Inbound) {
       attempted.delete(event.id);
-      void send("remove", event).catch(() => console.warn("Could not request Slack reaction cleanup."));
+      void retryCleanup(
+        () => send("remove", event),
+        signal,
+        () => console.warn("Could not request Slack reaction cleanup."),
+      );
     },
   };
 };
@@ -85,7 +93,7 @@ export const recoverReaction = async (
   appId: string,
   frame: unknown,
   remove: (event: Inbound) => void,
-  signal?: AbortSignal,
+  signal = new AbortController().signal,
   warn?: () => void,
 ) => {
   if (!matchesGateway(frame, address) || frame.kind !== "checkReaction") return;
@@ -98,16 +106,25 @@ export const recoverReaction = async (
   )
     return;
   const id = inboundId({ appId, teamId: address.teamId, channelId, messageTs });
+  await retryCleanup(
+    async () => {
+      const event = await completedReaction(storage, id, botUserId);
+      if (event && !signal.aborted) remove(event);
+    },
+    signal,
+    warn,
+  );
+};
+
+export const retryCleanup = async (run: () => Promise<unknown>, signal: AbortSignal, warn?: () => void) => {
   // Terminal requests have no later worker pass. Keep the restart check
   // independent of ingress and stop retrying when this gateway closes.
   let delay = 1000;
-  while (!signal?.aborted) {
+  while (!signal.aborted) {
     try {
-      const event = await completedReaction(storage, id, botUserId);
-      if (event && !signal?.aborted) remove(event);
+      await run();
       return;
-    } catch (error) {
-      if (!signal) throw error;
+    } catch {
       if (delay === 1000) warn?.();
       await sleep(delay, undefined, { signal }).catch(() => undefined);
       delay = Math.min(delay * 2, 300_000);
