@@ -1,6 +1,5 @@
 import { Box, Button, Card, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { resolveIconComponent, Tooltip } from "@pstdio/ui";
-import { RichMessage } from "@pstdio/ui/rich-text";
+import { LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import type { Translate } from "./shared";
 
 const Plus = resolveIconComponent("plus");
@@ -30,7 +29,7 @@ export function RoutineCard({
   t,
 }: {
   routine: {
-    cadence?: "hourly" | "every-two-hours" | "daily";
+    cadence?: "hourly" | "every-two-hours" | "every-four-hours" | "daily";
     name: string;
     time: string;
     timezone: string;
@@ -49,6 +48,7 @@ export function RoutineCard({
   const schedules = {
     hourly: t("routines.hourly", "Every hour"),
     "every-two-hours": t("routines.twoHours", "Every two hours"),
+    "every-four-hours": t("routines.fourHours", "Every four hours"),
     daily: `${t("routines.daily", "Daily")} · ${routine.time} · ${routine.timezone}`,
   };
   const schedule = schedules[routine.cadence ?? "daily"];
@@ -93,7 +93,7 @@ export function RoutineCard({
             )}
           </HStack>
         </HStack>
-        <RichMessage key={routine.promptPreview} defaultState={routine.promptPreview} fullWidth />
+        <LazyRichMessage key={routine.promptPreview} defaultState={routine.promptPreview} fullWidth />
       </Card.Body>
     </Card.Root>
   );

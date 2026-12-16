@@ -13,7 +13,7 @@ test("legacy hourly checks advance one hour on the boundary and across a date ch
   expect(nextOccurrence("00:00", "UTC", new Date("2026-12-31T23:59:59Z"), "hourly")).toBe("2027-01-01T00:00:00.000Z");
 });
 
-test("new Supervisor gets a two-hour project check and skips survive edits and pause", async () => {
+test("new Supervisor gets a four-hour project check and skips survive edits and pause", async () => {
   const { ctx, agent } = await routineFixture();
   await ctx.storage.records.defineIndexes([routineIndex, occurrenceIndex]);
   const { records } = await ctx.storage.records.query({ index: routineIndex.name, fields: ["id"] });
@@ -21,14 +21,14 @@ test("new Supervisor gets a two-hour project check and skips survive edits and p
   const { routine, record } = await loadRoutine(ctx, String(records[0]!.fields.id));
   expect(routine).toMatchObject({
     name: projectStatusCheck.name,
-    cadence: "every-two-hours",
+    cadence: "every-four-hours",
     enabled: true,
     overlap: "skip",
     agentId: agent.id,
   });
   expect(await readRoutinePrompt(ctx.storage, record.asset)).toBe(projectStatusCheck.prompt);
   const { nextDueAt } = await cancelUpcoming(ctx, agent.id, routine.id, routine.nextDueAt);
-  expect(Date.parse(nextDueAt) - Date.parse(routine.nextDueAt)).toBe(7200000);
+  expect(Date.parse(nextDueAt) - Date.parse(routine.nextDueAt)).toBe(14400000);
   await expect(
     configureRoutine(ctx, routine.id, routine.revision, {
       agentId: agent.id,
@@ -43,10 +43,10 @@ test("new Supervisor gets a two-hour project check and skips survive edits and p
     timezone: routine.timezone,
     prompt: "Triage blockers",
   });
-  expect(edited).toMatchObject({ cadence: "every-two-hours", nextDueAt });
+  expect(edited).toMatchObject({ cadence: "every-four-hours", nextDueAt });
   const paused = await pauseRoutine(ctx, routine.id, edited.revision, false);
   const resumed = await pauseRoutine(ctx, routine.id, paused.revision, true);
-  expect(resumed).toMatchObject({ cadence: "every-two-hours", enabled: true, nextDueAt });
+  expect(resumed).toMatchObject({ cadence: "every-four-hours", enabled: true, nextDueAt });
 });
 
 test("one tick schedules all due pages and leaves the future scheduled check alone", async () => {
@@ -76,7 +76,7 @@ test("one tick schedules all due pages and leaves the future scheduled check alo
   expect(enqueued.sort()).toEqual(ids.sort());
 });
 
-test("an existing hourly check switches to the next two-hour boundary without a duplicate", async () => {
+test("an existing hourly check switches to the next four-hour boundary without a duplicate", async () => {
   const { ctx, agent } = await routineFixture();
   const previous = await createRoutine(ctx, { ...projectStatusCheck, agentId: agent.id, cadence: "hourly" });
   const first = await cancelUpcoming(ctx, agent.id, previous.id, previous.nextDueAt);
@@ -87,8 +87,8 @@ test("an existing hourly check switches to the next two-hour boundary without a 
   });
   expect(changed.nextDueAt >= second.nextDueAt).toBe(true);
   expect(changed.id).toBe(previous.id);
-  expect(changed.cadence).toBe("every-two-hours");
-  expect(Date.parse(changed.nextDueAt) % 7200000).toBe(0);
+  expect(changed.cadence).toBe("every-four-hours");
+  expect(Date.parse(changed.nextDueAt) % 14400000).toBe(0);
   expect(nextOccurrence("00:00", "UTC", new Date("2026-12-31T22:00:00Z"), changed.cadence)).toBe(
     "2027-01-01T00:00:00.000Z",
   );

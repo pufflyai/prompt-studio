@@ -122,7 +122,7 @@ export function ChannelList({ t, dirty, data, agentId, onSave }: ChannelListProp
       <Text textStyle="paragraph/S/regular" color="fg.muted">
         {t(
           "channels.description",
-          "Choose which channels can use Supervisor. Connect Slack in Settings → Channels. For incoming messages and bindings, run “Open Slack tools” from the command palette.",
+          "Choose which Slack sources can use Supervisor. Manage sources in Settings → Channels → Slack.",
         )}
       </Text>
       <Text textStyle="label/S/regular" overflowWrap="anywhere">

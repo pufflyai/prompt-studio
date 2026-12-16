@@ -16,12 +16,14 @@ import {
 } from "./inbound-store";
 import { maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
+import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
-import { type Connection, deliveryJournal, readDeliveryText, save, stageDelivery } from "./store";
+import { type Connection, deliveryJournal, readDeliveryText, save } from "./store";
+import { draftReply, replyDelivery, replyId } from "./task-reply";
 import { readFinal, slackRequest } from "./thread-reply";
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
-const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.generation}`;
+
 const matchingBinding = async (ctx: CommandContext, event: Inbound) => {
   const { record, value } = await readBinding(ctx.storage, event.channelId);
   if (!value || value.generation !== event.generation || !allowsInbound(value, event)) return;
@@ -79,6 +81,7 @@ const getAdmission = async (
   ctx: CommandContext,
   event: Inbound,
   { binding, precondition }: MatchedBinding,
+  deviceId: string,
   allow: () => Promise<boolean>,
   // Confirms the audience, then prepares the shared files. Null leaves the request for a later pass.
   prepare: () => ReturnType<typeof prepareSlackFiles>,
@@ -97,6 +100,20 @@ const getAdmission = async (
   if (binding.agentTarget)
     return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments);
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
+  if (binding.sessionId) {
+    if (existing && existing.sessionId !== binding.sessionId)
+      throw Object.assign(new Error("Session changed."), { code: "target_unavailable" });
+    await requireSession(ctx, { workspaceId: binding.workspaceId, deviceId }, binding.sessionId);
+    return ctx.sessions.submissions
+      .submit({
+        key,
+        precondition,
+        target: { kind: "existing", sessionId: binding.sessionId },
+        prompt,
+        ...(attachments.length ? { attachments } : {}),
+      })
+      .catch((error: unknown) => recordRefusedAdmission(ctx, event, precondition, error));
+  }
   if (!binding.harness)
     throw Object.assign(new Error("This binding has no available target."), { code: "target_unavailable" });
   return ctx.sessions.submissions
@@ -116,31 +133,6 @@ const getAdmission = async (
     })
     .catch((error: unknown) => recordRefusedAdmission(ctx, event, precondition, error));
 };
-
-const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, text: string): Promise<Delivery> =>
-  stageDelivery(
-    ctx.storage,
-    {
-      id,
-      revision: 1,
-      destination: event.channelId,
-      target: {
-        teamId: event.teamId,
-        channelId: event.channelId,
-        threadTs: event.threadTs,
-        botUserId: event.botUserId,
-        generation: event.generation,
-      },
-      grantId: `slack-binding:${event.channelId}:${event.generation}`,
-      status: "queued",
-      attempts: 0,
-      receipt: null,
-      error: null,
-      retryAt: null,
-      createdAt: Date.now(),
-    },
-    text,
-  );
 
 const dispatchReply = (
   ctx: CommandContext,
@@ -212,7 +204,7 @@ const sendReply = async (
   const journal = deliveryJournal(ctx.storage);
   let reply = await journal.read(replyId(event));
   if (!reply) {
-    const text = await readFinal(ctx, event, receipt);
+    const text = event.customReplyDigest ? await draftReply(ctx, event) : await readFinal(ctx, event, receipt);
     if (!text) return;
     reply = await replyDelivery(ctx, event, replyId(event), text);
   }
@@ -273,7 +265,7 @@ const advanceInbound = async (
     botUserId: event.botUserId,
     generation: running.generation,
   };
-  const receipt = await getAdmission(ctx, event, matched, allow, async () => {
+  const receipt = await getAdmission(ctx, event, matched, running.deviceId, allow, async () => {
     const audience = transport.audience ? await transport.audience(target) : true;
     if (audience === false) await setInboundStatus(ctx, event, "skipped", "audience_unavailable");
     if (audience !== true) return null;
