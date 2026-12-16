@@ -1,4 +1,5 @@
 import type { ChatDraft, ChatRendererAction, ChatRendererSnapshot, ControlValueMap } from "@pstdio/sdk/extensions";
+import { resolveActiveQuestionPrompt } from "@pstdio/ui/chat-ui";
 import { type ChatActionOperations, executeChatAction, trackChatActionExecution } from "./chat-action-operations";
 import {
   createChatDraftRestoration,
@@ -194,7 +195,17 @@ export const createChatSession = (input: ChatSessionInput) => {
     context: input.queryContext,
     read: (signal) => input.query(signal, state.draft.values),
     issue: () => ++clock,
-    merge,
+    merge: (snapshot, issued) => {
+      merge(snapshot, issued);
+      // A newer query can advance beyond buffered positional edits. There is no common
+      // revision across providers, so renew only the watch if that transcript won.
+      if (
+        snapshot.messages &&
+        state.conversation.messages === snapshot.messages &&
+        reader.conflictsWith(snapshot.messages)
+      )
+        observation.realign();
+    },
     loaded: () => hasLoaded,
     publish: (update) => publish(chatReadUpdate(update, drafts.error())),
   });
@@ -205,7 +216,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     fail: failWatch,
     replying: () => {
       const { streaming, turnIdle, approval, decision } = state.conversation;
-      return Boolean(streaming && !turnIdle && !approval && !decision);
+      return Boolean(streaming && !turnIdle && !approval && !decision && !resolveActiveQuestionPrompt(state.messages));
     },
     release: () => {
       observationId++;

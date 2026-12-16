@@ -300,8 +300,8 @@ test("returning to a running reply cannot insert the same message from both a qu
       yield { revision: 0, snapshot: { streaming: true, messages: [message("a")] } };
       started.resolve();
       await patch.promise;
-      yield { revision: 1, patch: { op: "add", path: "/messages/1", value: message("b") } };
       delivered.resolve();
+      yield { revision: 1, patch: { op: "add", path: "/messages/1", value: message("b") } };
       if (!signal.aborted) await untilAborted(signal);
     },
   });
@@ -315,6 +315,7 @@ test("returning to a running reply cannot insert the same message from both a qu
     expect(session.getSnapshot().conversation.notice).toBe("refreshed");
     patch.resolve();
     await delivered.promise;
+    await Bun.sleep(0);
     expect(session.getSnapshot().messages.map((item) => item.id)).toEqual(["a", "b"]);
     close();
   } finally {
@@ -349,6 +350,86 @@ for (const state of [{ turnIdle: true }, { approval: { id: "request", title: "Co
       expect(signal.aborted).toBe(true);
     } finally {
       block.resolve();
+      leave();
+      await session.dispose();
+    }
+  });
+}
+
+test("late replacements on a retained stream cannot roll back a newer full transcript", async () => {
+  const started = Promise.withResolvers<void>();
+  const delayed = Promise.withResolvers<void>();
+  const delivered = Promise.withResolvers<void>();
+  const current = [{ ...message("final"), id: "a" }, message("b")];
+  let watches = 0;
+  let refreshed = false;
+  const session = createChatSession({
+    query: async () => (refreshed ? { messages: current } : {}),
+    action: async () => undefined,
+    watch: async function* (signal) {
+      if (++watches === 1) {
+        yield { revision: 0, snapshot: { streaming: true, messages: [message("a")] } };
+        started.resolve();
+        await delayed.promise;
+        delivered.resolve();
+        yield { revision: 1, patch: { op: "replace", path: "/messages/0", value: { ...message("middle"), id: "a" } } };
+      } else {
+        yield { revision: 0, snapshot: { streaming: true, messages: current } };
+        yield { revision: 1, patch: { op: "add", path: "/messages/2", value: message("c") } };
+      }
+      if (!signal.aborted) await untilAborted(signal);
+    },
+  });
+  const leave = session.retain();
+  try {
+    await started.promise;
+    leave();
+    refreshed = true;
+    session.query.invalidate();
+    const close = session.retain();
+    await Bun.sleep(0);
+    delayed.resolve();
+    await delivered.promise;
+    await Bun.sleep(0);
+    expect(session.getSnapshot().conversation.messages).toEqual([...current, message("c")]);
+    close();
+  } finally {
+    delayed.resolve();
+    leave();
+    await session.dispose();
+  }
+});
+
+for (const delivery of ["blocking", "async"]) {
+  test(`hidden replies keep asynchronous questions and release blocking questions (${delivery})`, async () => {
+    const started = Promise.withResolvers<AbortSignal>();
+    const question = {
+      type: "tool",
+      tool: "question",
+      callId: "question",
+      status: "running",
+      state: {
+        input: {
+          ...(delivery === "async" ? { delivery } : {}),
+          questions: [{ question: "Continue?", options: ["Yes", "No"] }],
+        },
+      },
+    };
+    const session = createChatSession({
+      query: async () => ({}),
+      action: async () => undefined,
+      watch: async function* (signal) {
+        yield { revision: 0, snapshot: { streaming: true, messages: [{ ...message("a"), parts: [question] }] } };
+        started.resolve(signal);
+        if (!signal.aborted) await untilAborted(signal);
+      },
+    });
+    const leave = session.retain();
+    try {
+      const signal = await started.promise;
+      leave();
+      expect(signal.aborted).toBe(delivery !== "async");
+    } finally {
       leave();
       await session.dispose();
     }

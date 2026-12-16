@@ -36,6 +36,9 @@ export const createChatEventReader = (input: {
   });
   return {
     ...reader,
+    conflictsWith(messages: NonNullable<ChatRendererSnapshot["messages"]>) {
+      return transcript !== undefined && replaceEqualDeep(transcript, messages) !== transcript;
+    },
     reset: () => {
       transcript = undefined;
       reader.reset();
