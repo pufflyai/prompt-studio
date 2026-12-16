@@ -203,7 +203,10 @@ export const createChatSession = (input: ChatSessionInput) => {
     reader,
     watch: input.watch,
     fail: failWatch,
-    streaming: () => Boolean(state.conversation.streaming),
+    replying: () => {
+      const { streaming, turnIdle, approval, decision } = state.conversation;
+      return Boolean(streaming && !turnIdle && !approval && !decision);
+    },
     release: () => {
       observationId++;
       finite.stop();

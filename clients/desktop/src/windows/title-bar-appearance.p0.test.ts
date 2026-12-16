@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { renderedTitleBar } from "./observe-title-bar-appearance";
 import { titleBarOverlayOptions } from "./title-bar-appearance";
 
 describe("native title bar appearance", () => {
@@ -17,4 +18,15 @@ describe("native title bar appearance", () => {
       expect(() => titleBarOverlayOptions(value)).toThrow("Invalid title bar appearance");
     }
   });
+});
+
+test("project switches take the title bar height from the visible workbench", () => {
+  const first = { clientHeight: 44 };
+  const second = { clientHeight: 0 };
+  const bars = [first, second];
+  expect(renderedTitleBar(bars)).toBe(first);
+  first.clientHeight = 0;
+  expect(renderedTitleBar(bars)).toBeUndefined();
+  second.clientHeight = 46;
+  expect(renderedTitleBar(bars)).toBe(second);
 });

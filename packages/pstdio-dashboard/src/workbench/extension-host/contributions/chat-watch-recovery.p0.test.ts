@@ -288,3 +288,69 @@ test("suspension aborts a live reply retained across a view switch", async () =>
     await session.dispose();
   }
 });
+
+test("returning to a running reply cannot insert the same message from both a query and a patch", async () => {
+  const started = Promise.withResolvers<void>();
+  const patch = Promise.withResolvers<void>();
+  const delivered = Promise.withResolvers<void>();
+  const session = createChatSession({
+    query: async () => ({ messages: [message("a"), message("b")], notice: "refreshed" }),
+    action: async () => undefined,
+    watch: async function* (signal) {
+      yield { revision: 0, snapshot: { streaming: true, messages: [message("a")] } };
+      started.resolve();
+      await patch.promise;
+      yield { revision: 1, patch: { op: "add", path: "/messages/1", value: message("b") } };
+      delivered.resolve();
+      if (!signal.aborted) await untilAborted(signal);
+    },
+  });
+  const leave = session.retain();
+  try {
+    await started.promise;
+    leave();
+    session.query.invalidate();
+    const close = session.retain();
+    await Bun.sleep(0);
+    expect(session.getSnapshot().conversation.notice).toBe("refreshed");
+    patch.resolve();
+    await delivered.promise;
+    expect(session.getSnapshot().messages.map((item) => item.id)).toEqual(["a", "b"]);
+    close();
+  } finally {
+    patch.resolve();
+    leave();
+    await session.dispose();
+  }
+});
+
+for (const state of [{ turnIdle: true }, { approval: { id: "request", title: "Continue?", choices: [] } }]) {
+  test(`a hidden reply releases its watch on ${Object.keys(state)[0]} even while streaming`, async () => {
+    const started = Promise.withResolvers<AbortSignal>();
+    const block = Promise.withResolvers<void>();
+    const session = createChatSession({
+      query: async () => ({}),
+      action: async () => undefined,
+      watch: async function* (signal) {
+        yield { revision: 0, snapshot: { streaming: true, messages: [message("running")] } };
+        started.resolve(signal);
+        await block.promise;
+        yield { revision: 1, snapshot: state };
+        if (!signal.aborted) await untilAborted(signal);
+      },
+    });
+    const leave = session.retain();
+    try {
+      const signal = await started.promise;
+      leave();
+      expect(signal.aborted).toBe(false);
+      block.resolve();
+      await Bun.sleep(0);
+      expect(signal.aborted).toBe(true);
+    } finally {
+      block.resolve();
+      leave();
+      await session.dispose();
+    }
+  });
+}
