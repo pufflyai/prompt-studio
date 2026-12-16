@@ -164,10 +164,10 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
         const same = existing.principal_id === principal_id && existing.template_name === template_name;
         return same && !existing.released_at && !existing.expired ? accepted(workspace_id) : denied();
       }
-      if (active[0].active >= 12) return capacity();
       // Reserve the entire amount in every touched UTC month. Retain the charge after releasing the slot.
       const months = workspaceBudgetMonths(new Date(at), minutes);
       if (await monthlyBlock(client, months, cents)) return denied();
+      if (active[0].active >= 12) return capacity();
       await client.query(
         `INSERT INTO ${schema}.reservations (deployment, workspace_id, principal_id, template_name, reserved_until)
          VALUES ($1, $2, $3, $4, $6::timestamptz + $5::int * interval '1 minute')`,

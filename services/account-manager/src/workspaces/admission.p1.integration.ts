@@ -110,6 +110,9 @@ test("independent deployment controllers share the same effective monthly budget
     reason: "active-capacity",
     scope: "global",
   });
+  await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 19700");
+  expect(await (await request(0, "", launch())).json()).toEqual({ allowed: false });
+  await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 0");
   const newProduction = launch();
   expect((await request(1, "", newProduction)).status).toBe(200);
   const reducedReceipt = {

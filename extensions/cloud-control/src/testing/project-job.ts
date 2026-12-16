@@ -5,6 +5,7 @@ import type { ExtensionProcessApi } from "@pstdio/sdk/extensions";
 import type { BranchKind } from "./branch-templates";
 import type { RunnerBinding } from "./cloud-runner";
 import type { Api } from "./connection";
+import { hasEnvironmentCleanup } from "./environment-cleanup";
 import { claimEnvironment, readManagedEnvironment, stopEnvironment } from "./environments";
 import { notifyRunChange } from "./events";
 import { type JobLimits, jobFile, parseJob } from "./job-templates";
@@ -161,12 +162,41 @@ export async function startProjectJob(
   );
 }
 
+function parseJobReceipt(result: Uint8Array, runId: string) {
+  const receipt = JSON.parse(new TextDecoder().decode(result));
+  if (
+    (receipt?.error !== undefined && typeof receipt.error !== "string") ||
+    receipt?.runId !== runId ||
+    !Number.isFinite(receipt.durationMs) ||
+    typeof receipt.timedOut !== "boolean" ||
+    !(Number.isInteger(receipt.exitCode) || receipt.exitCode === null)
+  )
+    throw new Error("Invalid workspace result.");
+  return receipt;
+}
+
+// The controller retries policy denials until queue expiry. Persist the
+// reason and cleanup together so a restart cannot strand the queued job.
+async function rejectProjectJob(deps: RunCollectionDeps, record: RunRecord, signal?: AbortSignal) {
+  const rejected = {
+    ...timeoutSummary(record),
+    status: "error" as const,
+    error: "Cloud denied workspace admission. Ask the operator to check the launch policy, budget and overdue cleanup.",
+  };
+  const summary = await persistResult(deps, record, rejected, false, signal, { stop: true });
+  const cleanup = { environmentId: record.environmentId, runId: record.runId, stop: true };
+  if (await hasEnvironmentCleanup(deps.store, cleanup)) await deps.cleanupEnvironment?.(cleanup).catch(() => {});
+  return summary;
+}
+
 export async function collectProjectJob(deps: RunCollectionDeps, record: RunRecord, signal?: AbortSignal) {
   const workspace = await readManagedEnvironment(deps.api, record.environmentId, record.projectId!, signal);
   if (workspace.external_id !== `${workspace.metadata.purpose}-${record.runId}`)
     throw new Error("Workspace does not match the saved run.");
   const { error: _, ...base } = timeoutSummary(record);
   const save = (summary: RunSummary) => persistResult(deps, record, summary, true, signal);
+  if (workspace.state === "queued" && workspace.reason_code === "admission_denied")
+    return rejectProjectJob(deps, record, signal);
   if (workspace.state === "canceled") return save({ ...base, status: "canceled" });
   if (workspace.state === "expired") return save(timeoutSummary(record));
   if (!["succeeded", "failed", "preserved"].includes(workspace.state)) {
@@ -177,15 +207,7 @@ export async function collectProjectJob(deps: RunCollectionDeps, record: RunReco
   const result = await deps.storage.download(`results/${record.runId}.json`, { signal });
   if (!result)
     return save({ ...base, status: "error", error: workspace.reason_code || "Workspace ended without a result." });
-  const receipt = JSON.parse(new TextDecoder().decode(result));
-  if (
-    (receipt?.error !== undefined && typeof receipt.error !== "string") ||
-    receipt?.runId !== record.runId ||
-    !Number.isFinite(receipt.durationMs) ||
-    typeof receipt.timedOut !== "boolean" ||
-    !(Number.isInteger(receipt.exitCode) || receipt.exitCode === null)
-  )
-    throw new Error("Invalid workspace result.");
+  const receipt = parseJobReceipt(result, record.runId);
   const log = await collectLog(deps, record.runId, signal);
   let status: RunSummary["status"] = "failed";
   if (receipt.error || !log.logPath) status = "error";
