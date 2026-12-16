@@ -197,8 +197,11 @@ runtime, boot, node scale-down, storage, transfer and applicable taxes in the
 reservation calculation. Keep warm capacity outside the dynamic worker pools
 unless its maximum cost is already included in the monthly fixed allocation.
 
-A single shared transaction checks the monthly ceiling of 20,000 cents for
-both deployments and reserves the full maximum before allowing a workspace.
+A single shared transaction checks the monthly ceiling of 50,000 cents ($500) for
+all deployments and reserves the full maximum before allowing a workspace.
+The ceiling applies to every UTC month. Upgrading the admission sidecar keeps
+all recorded charges and needs no ledger reset. The separate 20,000-cent
+limits on fixed allocations and individual reservations still apply.
 An unconfigured month or an overdue unresolved reservation closes admission.
 Terminal workspaces free their slot after the controller supplies termination
 evidence. The full charge remains reserved against that month's allowance.
@@ -209,6 +212,28 @@ Before enabling public launch, verify template lifetimes, pool limits,
 scale-down and bounds on every billable resource on both deployments. The
 ledger controls amounts admitted under those bounds. Provider alerts and the
 ledger do not change provider billing or remove orphaned infrastructure.
+
+### Diagnose queued launches with idle nodes
+
+If launches expire with `queue_timeout` before a Pod appears, check the
+`workspace-admission` container logs. The controller receives the same global
+`active-capacity` refusal for a full pool and a budget refusal. Alert on either
+of these structured events even when no workspaces are running.
+
+- `workspace.budget_exhausted` means the shared `remainingCents` for the
+  reported UTC `month` is below the template's `requiredCents`. Wait for the
+  next funded month or obtain explicit approval for a budget change.
+- `workspace.budget_unfunded` means the month has no allocation. Check the
+  next month too when a reservation spans midnight on the last day.
+
+Each admission process logs the first refusal and repeats it at most once
+per minute per template while the event and month stay the same. A failed
+or canceled workspace keeps its full charge if admitted, even if it never
+became ready. A request that never passed admission adds no charge. Check
+all deployments together. Do not delete charges or release slots to reclaim
+monthly budget.
+
+### Recover unresolved reservations
 
 The pinned controller can report a terminal failure with launch attempts and no
 provider reference, even if its driver proved that submission never began. Its
