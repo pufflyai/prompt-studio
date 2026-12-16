@@ -39,7 +39,7 @@ In `pst extensions check --json`, `versions.extensionApi` is always the API vers
 
 | Decision | Public contract | Bundled help |
 | --- | --- | --- |
-| Supply a companion lane on a kanban view | [Board lanes](https://prompt.studio/docs/references/extensions/contribution-api/#extension-lane-example) | [Board lanes](#board-lanes) |
+| Supply a companion lane on a kanban view | [Contribution API](https://prompt.studio/docs/references/extensions/contribution-api/) | [Board lanes](#board-lanes) |
 | Build a first working extension | [Write an extension](https://prompt.studio/docs/guides/extensions/authoring/) | [Examples](examples.md) |
 | Package fields, IDs, and `engines.pstdio` | [Package manifest](https://prompt.studio/docs/references/extensions/manifest-and-installation/#package-manifest), [IDs and scopes](https://prompt.studio/docs/references/extensions/manifest-and-installation/#ids-and-scopes) | This page |
 | Where the source lives, user or repo scope, installing | [Installing and updating](https://prompt.studio/docs/references/extensions/manifest-and-installation/#installing-and-updating), [Developing a repo-scoped extension](https://prompt.studio/docs/references/extensions/manifest-and-installation/#developing-a-repo-scoped-extension) | [Scope and source](scope.md) |
