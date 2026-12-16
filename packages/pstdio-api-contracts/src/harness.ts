@@ -9,7 +9,12 @@ import type { SessionMessage } from "./session-messages";
 
 export type { HarnessEventSink, JsonPatch } from "./conversation-events";
 
-export type EventSubscriptionOptions = { conversationSnapshot?: () => JsonPatch; activityOnly?: boolean };
+export type EventSubscriptionOptions = {
+  conversationSnapshot?: () => JsonPatch;
+  /** Serve short bursts from retained history before falling back to the current snapshot. */
+  preferPatches?: boolean;
+  activityOnly?: boolean;
+};
 
 export type EventStore = {
   push(patch: JsonPatch): void;
