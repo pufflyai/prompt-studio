@@ -107,6 +107,8 @@ function hasTerminationProof(request: z.infer<typeof reconcile>, namespace: stri
   );
 }
 
+type BudgetMonth = { month: string; remaining: number | null };
+
 type BudgetWarning = {
   event: "workspace.budget_unfunded" | "workspace.budget_exhausted";
   deployment: string;
@@ -125,6 +127,21 @@ export function createWorkspaceAdmission(
   const lastWarning = new Map<string, { event: string; month: string; at: number }>();
   const credential = hash(`Bearer ${config.token}`);
   const { deployment, namespace } = config;
+
+  function hasBudget(months: BudgetMonth[], template: string, requiredCents: number) {
+    if (!months.length) return false;
+    const blocked = months.find(({ remaining }) => remaining === null || remaining < requiredCents);
+    if (!blocked) return true;
+    const { month, remaining } = blocked;
+    const event = remaining === null ? "workspace.budget_unfunded" : "workspace.budget_exhausted";
+    const last = lastWarning.get(template);
+    const now = performance.now();
+    if (!last || last.event !== event || last.month !== month || now - last.at >= 60_000) {
+      lastWarning.set(template, { event, month, at: now });
+      warn({ event, deployment, template, month, remainingCents: remaining, requiredCents });
+    }
+    return false;
+  }
 
   async function reserve(input: z.infer<typeof launch>) {
     const { workspace_id, principal_id, template_name } = input;
@@ -153,7 +170,7 @@ export function createWorkspaceAdmission(
       }
       if (active[0].active >= 12) return capacity();
       // Reserve the entire amount in every touched UTC month. Retain the charge after releasing the slot.
-      const { rows: months } = await client.query<{ month: string; remaining: number | null }>(
+      const { rows: months } = await client.query<BudgetMonth>(
         `WITH required AS (SELECT unnest($1::date[]) AS month)
          SELECT required.month::text, (20000 - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
          FROM required LEFT JOIN ${schema}.months funded ON funded.month = required.month
@@ -161,19 +178,7 @@ export function createWorkspaceAdmission(
          GROUP BY required.month, funded.fixed_cents ORDER BY required.month`,
         [workspaceBudgetMonths(new Date(at), minutes)],
       );
-      if (!months.length) return capacity();
-      const blocked = months.find(({ remaining }) => remaining === null || remaining < cents);
-      if (blocked) {
-        const { month, remaining } = blocked;
-        const event = remaining === null ? "workspace.budget_unfunded" : "workspace.budget_exhausted";
-        const last = lastWarning.get(template_name);
-        const now = Date.parse(at);
-        if (!last || last.event !== event || last.month !== month || now - last.at >= 60_000) {
-          lastWarning.set(template_name, { event, month, at: now });
-          warn({ event, deployment, template: template_name, month, remainingCents: remaining, requiredCents: cents });
-        }
-        return capacity();
-      }
+      if (!hasBudget(months, template_name, cents)) return capacity();
       await client.query(
         `INSERT INTO ${schema}.reservations (deployment, workspace_id, principal_id, template_name, reserved_until)
          VALUES ($1, $2, $3, $4, $6::timestamptz + $5::int * interval '1 minute')`,
