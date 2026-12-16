@@ -156,6 +156,8 @@ export const getSessionAttachmentContentHandler = (
     try {
       return c.body(await readFile(file.storage_path), 200, {
         "content-type": file.mime_type ?? "application/octet-stream",
+        "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.file_name).replaceAll("'", "%27")}`,
+        "x-content-type-options": "nosniff",
         ...(file.hash ? { etag: file.hash } : {}),
       });
     } catch (error) {

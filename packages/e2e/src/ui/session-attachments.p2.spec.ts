@@ -102,6 +102,11 @@ test.describe("Session attachments", () => {
         buffer: Buffer.from(jpeg, "base64"),
       },
       {
+        name: "title.patch",
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from("--- a/title\n+++ b/title\n@@ -1 +1 @@\n-Cafe\n+Café\n"),
+      },
+      {
         name: "notes.txt",
         mimeType: "text/plain",
         buffer: Buffer.from("agent-visible text context"),
@@ -111,6 +116,7 @@ test.describe("Session attachments", () => {
     await expect(page.getByText("diagram.png")).toBeVisible();
     await expect(page.getByAltText("diagram.png preview thumbnail")).toBeVisible();
     await expect(page.getByAltText("photo.jpg preview thumbnail")).toHaveJSProperty("naturalWidth", 1);
+    await expect(page.getByText("title.patch", { exact: true })).toBeVisible();
     await expect(page.getByText("notes.txt")).toBeVisible();
 
     await page.getByText("diagram.png").click();
@@ -160,7 +166,7 @@ test.describe("Session attachments", () => {
     const createPayload = createResponse.request().postDataJSON() as {
       params: { action: { attachments: Array<{ id: string }> } };
     };
-    expect(createPayload.params.action.attachments).toHaveLength(2);
+    expect(createPayload.params.action.attachments).toHaveLength(3);
     const created = await createResponse.json();
     expect(created.outcome.ok).toBe(true);
     const sessions = created.outcome.navigationRequests
@@ -176,8 +182,23 @@ test.describe("Session attachments", () => {
         const userParts = messages.find((message) => message.role === "user")?.parts ?? [];
         return userParts.filter((part) => part.type === "file").map((part) => part.filename);
       })
-      .toEqual(["diagram.png", "photo.jpg"]);
+      .toEqual(["diagram.png", "photo.jpg", "title.patch"]);
 
     await expect(page.getByText("diagram.png").first()).toBeVisible();
+  });
+
+  test("keeps later files when one attachment in the selection fails", async ({ page }) => {
+    await bypassOnboarding(page, projectId);
+    await openSessionsView(page);
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Attach files", exact: true }).click();
+    await (await chooser).setFiles([
+      { name: "archive.zip", mimeType: "application/zip", buffer: Buffer.from([80, 75, 3, 4, 0]) },
+      { name: "Makefile", mimeType: "application/octet-stream", buffer: Buffer.from("build:\n\techo hello") },
+    ]);
+
+    await expect(page.getByRole("button", { name: "Remove Makefile" })).toBeVisible();
+    await expect(page.getByText(/archive\.zip/).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove archive.zip" })).toHaveCount(0);
   });
 });
