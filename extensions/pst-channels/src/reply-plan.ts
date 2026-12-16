@@ -193,8 +193,9 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
   const { messages } = await ctx.sessions.getConversation(receipt.sessionId);
   const { sameMessage, worked, planOnly } = await openingShape(ctx, planId, receipt, messages);
   const full = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
-  if (sameMessage && withoutPlan(full, planText) !== full && plan?.status === "uncertain") {
-    // The plan may or may not be in Slack. Wait until someone confirms or abandons it.
+  if (sameMessage && full && !worked && !withoutPlan(full, planText) && plan?.status === "uncertain") {
+    // The plan may or may not be in Slack, and it is the whole answer. Wait until someone confirms or
+    // abandons it. An answer with more text posts that text without the plan.
     await setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", planId);
     return true;
   }
@@ -204,10 +205,10 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
     await setInboundStatus(ctx, event, "failed", "delivery_abandoned");
     return true;
   }
-  // A plan Slack showed, or one someone resolved, is never sent again. When the agent kept working but
+  // A plan Slack may show is never sent again. When the agent kept working but
   // wrote nothing past its opening, even an opening Slack showed shortened is not an answer.
   const covered = planOnly && worked ? full : planText;
-  const posted = sameMessage && plan?.status !== "uncertain" ? covered : undefined;
+  const posted = sameMessage ? covered : undefined;
   const answer = await readFinal(ctx, event, receipt, {
     // Long enough for every reply format, and small enough to save.
     limit: Math.max(maxSlackReplyLength, maxSlackStreamLength),

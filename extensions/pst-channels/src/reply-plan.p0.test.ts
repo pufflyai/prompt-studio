@@ -443,12 +443,18 @@ test("text that is still streaming never settles by waiting", async () => {
   try {
     setSystemTime(new Date("2026-12-15T12:00:00Z"));
     await drain(2);
-    const parts = [{ type: "text" as const, text: "I will" }, { type: "loading" as const }];
-    state.messages = [prompt(requestId), { id: "opening", role: "assistant", parts }];
+    // A complete sentence that is still streaming waits, however long it stays unchanged.
+    const text = { type: "text" as const, text: "I will look." };
+    state.messages = [prompt(requestId), { id: "opening", role: "assistant", parts: [text, { type: "loading" }] }];
     await drain(2);
     setSystemTime(new Date("2026-12-15T12:01:00Z"));
     await drain(2);
     expect(posts).toEqual([]);
+    state.messages = [prompt(requestId), { id: "opening", role: "assistant", parts: [text] }];
+    await drain(2);
+    setSystemTime(new Date("2026-12-15T12:02:00Z"));
+    await drain(2);
+    expect(posts).toEqual(["I will look."]);
   } finally {
     setSystemTime();
   }
@@ -1054,6 +1060,33 @@ test("a shortened plan the agent kept working past, with no answer, never posts 
   await drain(4);
   expect(posts).toEqual([`${"a".repeat(2999)}…`, planStoppedNote]);
   expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "missing_reply" });
+});
+
+test.each([
+  "post",
+  "multipart",
+  "stream",
+] as const)("an uncertain plan never holds back the rest of an answer written in the same message (%s)", async (mode) => {
+  const { state, posts, actions, transport, drain, finish, inbound } = await setup({
+    replyMode: mode === "post" ? undefined : mode,
+  });
+  await drain(2);
+  state.messages = spoken({ type: "text", text: opening }, { type: "reasoning", text: "" });
+  const post = transport.post;
+  transport.post = async ({ text }) => {
+    posts.push(text);
+    return { kind: "uncertain" };
+  };
+  await drain(2);
+  transport.post = post;
+  finish(
+    "completed",
+    spoken({ type: "text", text: opening }, { type: "reasoning", text: "" }, { type: "text", text: "Nothing to fix." }),
+  );
+  await drain(4);
+  const sent = [...posts, ...actions.flatMap((action) => ("text" in action ? [action.text] : []))];
+  expect(sent).toEqual([opening, "Nothing to fix."]);
+  expect((await inbound())?.status).toBe("completed");
 });
 
 test("a completed request without an answer notes below its plan that it stopped", async () => {
