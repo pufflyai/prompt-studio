@@ -60,7 +60,13 @@ export const sessionNotifications = (
     });
   };
   const previous = new WeakMap<ActiveSession, string>();
-  const terminal = async (session: Session, idleTurn?: ActiveSession["idleTurn"]) => {
+  const duplicate = (owner: ActiveSession | null, id: string) => {
+    if (!owner) return false;
+    if (previous.get(owner) === id) return true;
+    previous.set(owner, id);
+    return false;
+  };
+  const terminal = async (session: Session, idleTurn?: ActiveSession["idleTurn"], failedTurnId?: string) => {
     const { id: sessionId, project_id: projectId, last_request_started: started, status } = session;
     if (!projectId || !started || session.archived || !["completed", "failed"].includes(status)) return;
     const owner = store.get(sessionId);
@@ -73,9 +79,8 @@ export const sessionNotifications = (
     )
       return;
     if (store.get(sessionId) !== owner || (idleTurn && idleTurn !== owner?.idleTurn)) return;
-    const id = turnId(owner, sessionId, started);
-    if (owner && previous.get(owner) === id) return;
-    if (owner) previous.set(owner, id);
+    const id = failedTurnId ?? turnId(owner, sessionId, started);
+    if (duplicate(owner, id)) return;
     emit({
       agent: label(session),
       id,
@@ -86,22 +91,29 @@ export const sessionNotifications = (
   };
   // A provider can report idle just before publishing its normalized result.
   // Never infer success from partial text while the result is still in flight.
-  const pendingResults = new WeakMap<
-    ActiveSession,
-    { started: Session["last_request_started"]; turn: ActiveSession["idleTurn"] }
-  >();
+  const pendingResults = new WeakMap<ActiveSession, { started: string; turn: ActiveSession["idleTurn"]; id: string }>();
   store.watch((sessionId) => {
     const entry = store.get(sessionId);
     const pending = entry && pendingResults.get(entry);
     if (!entry || !pending) return;
-    if (pending.turn !== entry.idleTurn) return void pendingResults.delete(entry);
-    if (!resultStatus(entry)) return;
+    // Steering can mark the provider busy on either side of the result patch.
+    // Bind that result to the original user message before the async session read.
+    if (turnId(entry, sessionId, pending.started) !== pending.id) return void pendingResults.delete(entry);
+    const status = resultStatus(entry);
+    if (!status) return;
     pendingResults.delete(entry);
     void deps.sessionsDb
       .get(sessionId)
       .then((current) => {
-        if (current && pending.turn === entry.idleTurn && current.last_request_started === pending.started)
-          return idle(current, entry);
+        if (
+          !current ||
+          !active(current) ||
+          store.get(sessionId) !== entry ||
+          current.last_request_started !== pending.started
+        )
+          return;
+        if (status === "failed") return terminal({ ...current, status }, undefined, pending.id);
+        if (pending.turn === entry.idleTurn) return idle(current, entry);
       })
       .catch(() => undefined);
   });
@@ -110,7 +122,8 @@ export const sessionNotifications = (
     const reply = entry.conversation && latestReply(entry.conversation.getMessages());
     const status = resultStatus(entry) ?? (label(session) === "Claude" ? undefined : "completed");
     if (!status) {
-      pendingResults.set(entry, { started: session.last_request_started, turn: entry.idleTurn });
+      const started = session.last_request_started;
+      if (started) pendingResults.set(entry, { started, turn: entry.idleTurn, id: turnId(entry, session.id, started) });
       return;
     }
     if (status === "completed" && (!reply || sameReply(reply, entry.initialReply))) return;

@@ -131,6 +131,69 @@ test.each([
   expect(live).toEqual([expect.objectContaining({ kind: "failure" })]);
 });
 
+test.each([
+  "before",
+  "after",
+])("a queued turn going busy %s a late failure preserves its original request", async (order) => {
+  const { entry, session, alerts, live } = setup();
+  const conversation = await entry.conversationReady;
+  session.agent = "claude-code";
+  const user = (id: string) =>
+    conversation.push({
+      op: "add",
+      path: `/messages/${conversation.getMessages().length}`,
+      value: { id, role: "user", parts: [{ type: "text", text: "private" }] },
+    });
+  user("original");
+  entry.turns.idle({ backgroundTasks: [] });
+  await alerts.idle(session, entry);
+  if (order === "before") entry.turns.busy();
+  conversation.push({
+    op: "add",
+    path: "/messages/1",
+    value: {
+      id: "result",
+      role: "system",
+      parts: [
+        { type: "error", errorType: "other", message: "failed" },
+        { type: "token_usage", inputTokens: 2, outputTokens: 1 },
+      ],
+    },
+  });
+  if (order === "after") entry.turns.busy();
+  user("follow");
+  await Bun.sleep(0);
+  expect(live).toEqual([expect.objectContaining({ kind: "failure", id: JSON.stringify(["s", "t", "original"]) })]);
+});
+
+test("an abandoned idle result cannot claim a later user request", async () => {
+  const { entry, session, alerts, live } = setup();
+  const conversation = await entry.conversationReady;
+  session.agent = "claude-code";
+  entry.turns.idle({ backgroundTasks: [] });
+  await alerts.idle(session, entry);
+  entry.turns.busy();
+  conversation.push({
+    op: "add",
+    path: "/messages/0",
+    value: { id: "next", role: "user", parts: [{ type: "text", text: "next" }] },
+  });
+  conversation.push({
+    op: "add",
+    path: "/messages/1",
+    value: {
+      id: "result",
+      role: "system",
+      parts: [
+        { type: "error", errorType: "other", message: "failed" },
+        { type: "token_usage", inputTokens: 2, outputTokens: 1 },
+      ],
+    },
+  });
+  await Bun.sleep(0);
+  expect(live).toHaveLength(0);
+});
+
 test("a successful Claude result after idle completes the reply once", async () => {
   const { entry, session, alerts, live, queue } = setup();
   queue.pop();
