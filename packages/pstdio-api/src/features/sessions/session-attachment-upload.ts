@@ -1,4 +1,3 @@
-import { isUtf8 } from "node:buffer";
 import { MIMEType } from "node:util";
 import { maxSessionAttachmentBytes, sessionAttachmentMimeType } from "pstdio-api-contracts/session-attachment-types";
 import type { SessionsRouteDeps } from "./deps";
@@ -18,6 +17,26 @@ const utf16ByteOrder = (data: Buffer) => {
   if (data[0] === 0xfe && data[1] === 0xff) return "utf-16be";
 };
 
+// Browser file pickers often provide no charset. A run of alternating zero
+// bytes at the start of an unmarked patch indicates UTF-16 line content.
+const unmarkedUtf16 = (data: Buffer) => {
+  if (data.length < 8 || data.length % 2 !== 0) return;
+  const high = data[0] === 0 ? 0 : 1;
+  for (let i = 0; i < 8; i += 2) {
+    if (data[i + high] !== 0 || data[i + 1 - high] === 0) return;
+  }
+  return high === 0 ? "utf-16be" : "utf-16le";
+};
+
+// MIME sniffing's binary data bytes exclude whitespace and terminal escapes.
+// Check the bytes directly so single-byte text needs no guessed code page.
+const hasBinaryBytes = (data: Buffer) => {
+  for (const byte of data) {
+    if (byte < 9 || byte === 11 || (byte > 13 && byte < 32 && byte !== 27)) return true;
+  }
+  return false;
+};
+
 const isTextType = (type: string) =>
   type.startsWith("text/") || type === "application/json" || type === "application/javascript";
 
@@ -28,21 +47,21 @@ const attachmentType = (name: string, data: Buffer, mimeType?: string | null) =>
   const declaredText = hint && isTextType(hint);
   if (!data.length && !declaredText) return known;
 
-  // Preserve a validated charset even when the file is ASCII or has a known suffix.
+  const marked = utf16ByteOrder(data);
   try {
     const charset = declaredText && mimeType ? new MIMEType(mimeType).params.get("charset") : null;
-    const encoding = utf16ByteOrder(data) ?? charset;
+    const encoding = marked ?? charset ?? unmarkedUtf16(data);
     if (encoding) {
       const decoder = new TextDecoder(encoding, { fatal: true });
       if (decoder.decode(data).includes("\0")) return known;
       const type = known ?? "text/plain";
-      return charset ? `${type}; charset=${decoder.encoding}` : type;
+      return marked && !charset ? type : `${type}; charset=${decoder.encoding}`;
     }
   } catch {
-    // Unknown or invalid encoding hints do not override the filename or valid UTF-8 bytes.
+    // An invalid charset hint cannot establish the file type.
   }
   if (known) return known;
-  if (!data.includes(0) && isUtf8(data)) return "text/plain";
+  if (!marked && !hasBinaryBytes(data)) return "text/plain";
 };
 
 export const uploadSessionAttachment = async (

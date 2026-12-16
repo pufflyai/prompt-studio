@@ -195,9 +195,11 @@ test.describe("Session attachments", () => {
     await (await chooser).setFiles([
       { name: "archive.zip", mimeType: "application/zip", buffer: Buffer.from([80, 75, 3, 4, 0]) },
       { name: "Makefile", mimeType: "application/octet-stream", buffer: Buffer.from("build:\n\techo hello") },
+      { name: "legacy.patch", mimeType: "application/octet-stream", buffer: Buffer.from("+Café\n", "latin1") },
     ]);
 
     await expect(page.getByRole("button", { name: "Remove Makefile" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove legacy.patch" })).toBeVisible();
     await expect(page.getByText(/archive\.zip/).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove archive.zip" })).toHaveCount(0);
   });

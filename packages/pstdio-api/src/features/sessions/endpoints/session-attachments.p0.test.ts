@@ -121,7 +121,7 @@ describe("session attachment uploads", () => {
           "content-type": "application/zip",
           "x-file-name": encodeURIComponent("archive.zip"),
         },
-        body: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00]),
+        body: new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
       });
 
       expect(archiveRes.status).toBe(415);
@@ -147,6 +147,14 @@ describe("session attachment uploads", () => {
         ["notes.md", patch.subarray(2), "text/plain; charset=UTF-16LE", "text/markdown; charset=utf-16le"],
         ["table.csv", Buffer.from("item"), "text/csv; charset=windows-1252", "text/csv; charset=windows-1252"],
         ["code.ts", Buffer.from("hello"), "text/plain; charset=bogus", "text/plain"],
+        ["title.patch", latin, "application/octet-stream", "text/plain"],
+        ["title.patch", patch.subarray(2), "application/octet-stream", "text/plain; charset=utf-16le"],
+        [
+          "title.diff",
+          Buffer.from(patch.subarray(2)).swap16(),
+          "application/octet-stream",
+          "text/plain; charset=utf-16be",
+        ],
       ] as const) {
         const uploaded = await isolated.app.request(path, {
           method: "POST",
