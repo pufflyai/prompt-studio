@@ -3,7 +3,14 @@ import { resolveAgentRequest } from "./agent-target";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, recoverDelivery } from "./delivery";
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
-import { limitOpening, openingMessage, readOpening, workedAfterOpening } from "./plan-opening";
+import {
+  type ConversationMessages,
+  limitOpening,
+  openingMessage,
+  openingText,
+  readOpening,
+  workedAfterOpening,
+} from "./plan-opening";
 import { dispatchReply, type FinalReply, finalReplyComplete, firstReplyDelivery, replyState } from "./reply-delivery";
 import { finalMessage, finalSlackText, maxSlackReplyLength } from "./reply-segments";
 import { maxSlackStreamLength } from "./reply-stream";
@@ -53,6 +60,8 @@ const settleEarlyPlan = async (ctx: CommandContext, event: Inbound, requestId: s
 };
 
 const planSkipped = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-skipped/${id}`);
+// The message the plan came from, so a later transcript without request metadata still finds it.
+const planMessage = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-message/${id}`);
 
 // Posts the agent's opening explanation while its request is still running. Every write rechecks
 // the binding and that the same request is still active, so a finished request never gets a late plan.
@@ -88,6 +97,12 @@ export const sendEarlyPlan = async (
       return;
     }
     if (!text || (await authorize()) !== true) return;
+    const opener = openingMessage(receipt.requestId, started);
+    if (opener)
+      await save(ctx.storage, await ctx.storage.records.read(planMessage(ctx, id)), {
+        schema: 1,
+        messageId: opener.id,
+      });
     plan = await replyDelivery(ctx, event, id, limitOpening(text));
   }
   await dispatchReply(ctx, plan, running, transport, authorize);
@@ -176,10 +191,7 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
   const plan = await deliveryJournal(ctx.storage).read(planId);
   const planText = plan ? await readDeliveryText(ctx.storage, plan) : "";
   const { messages } = await ctx.sessions.getConversation(receipt.sessionId);
-  const final = finalMessage(receipt, messages);
-  // The plan is part of the final text only when the answer continues the opening's own message.
-  const sameMessage =
-    !!final && final.id === openingMessage(receipt.requestId, messages)?.id && !final.parts.some(isTool);
+  const { sameMessage, worked, planOnly } = await openingShape(ctx, planId, receipt, messages);
   const full = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
   if (sameMessage && withoutPlan(full, planText) !== full && plan?.status === "uncertain") {
     // The plan may or may not be in Slack. Wait until someone confirms or abandons it.
@@ -188,12 +200,14 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
   }
   // An abandoned plan that was the whole answer may never have reached Slack. Show the problem
   // instead of sending it again.
-  if (sameMessage && full && !withoutPlan(full, planText) && plan?.status === "abandoned") {
+  if (sameMessage && full && !worked && !withoutPlan(full, planText) && plan?.status === "abandoned") {
     await setInboundStatus(ctx, event, "failed", "delivery_abandoned");
     return true;
   }
-  // A plan Slack showed, or one someone resolved, is never sent again.
-  const posted = sameMessage && plan?.status !== "uncertain" ? planText : undefined;
+  // A plan Slack showed, or one someone resolved, is never sent again. When the agent kept working but
+  // wrote nothing past its opening, even an opening Slack showed shortened is not an answer.
+  const covered = planOnly && worked ? full : planText;
+  const posted = sameMessage && plan?.status !== "uncertain" ? covered : undefined;
   const answer = await readFinal(ctx, event, receipt, {
     // Long enough for every reply format, and small enough to save.
     limit: Math.max(maxSlackReplyLength, maxSlackStreamLength),
@@ -204,7 +218,7 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
     },
     posted,
     planShown: true,
-    planIsAnswer: !workedAfterOpening(receipt.requestId, messages),
+    planIsAnswer: !worked,
     messages,
   });
   if (!answer) return true;
@@ -213,3 +227,24 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
 };
 
 const isTool = (part: { type: string }) => part.type === "tool";
+
+// How the request's final text relates to its opening: whether the answer continues the opening's
+// own message, whether the agent reasoned or acted after the opening, and whether the final text is
+// only the opening.
+const openingShape = async (
+  ctx: CommandContext,
+  planId: string,
+  receipt: SessionSubmissionReceipt,
+  messages: ConversationMessages,
+) => {
+  const saved = schemaValue<{ schema: 1; messageId: string }>(await ctx.storage.records.read(planMessage(ctx, planId)));
+  const opener =
+    messages.find((message) => message.id === saved?.messageId) ?? openingMessage(receipt.requestId, messages);
+  const final = finalMessage(receipt, messages);
+  const sameMessage = !!opener && final?.id === opener.id && !final.parts.some(isTool);
+  return {
+    sameMessage,
+    worked: !!opener && workedAfterOpening(opener, messages),
+    planOnly: sameMessage && finalSlackText(receipt, messages, Number.POSITIVE_INFINITY) === openingText(opener),
+  };
+};

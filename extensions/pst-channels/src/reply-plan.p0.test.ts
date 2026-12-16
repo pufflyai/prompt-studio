@@ -1008,6 +1008,54 @@ test("a session lost before a stream's stop is accepted notes below the plan", a
   expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "expired_submission_key" });
 });
 
+test("a transcript that lost its request metadata still never repeats the plan", async () => {
+  const { state, posts, drain, finish } = await setup();
+  await drain(2);
+  state.messages = spoken({ type: "text", text: opening }, { type: "reasoning", text: "" });
+  await drain(2);
+  const [, ...rest] = spoken(
+    { type: "text", text: opening },
+    { type: "reasoning", text: "" },
+    { type: "text", text: "Nothing to fix." },
+  );
+  finish("completed", [{ ...prompt(requestId), sender: undefined }, ...rest]);
+  await drain(4);
+  expect(posts).toEqual([opening, "Nothing to fix."]);
+});
+
+test("an abandoned plan the agent kept working past, with no answer, gets the stopped note", async () => {
+  const { storage, state, posts, transport, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = spoken({ type: "text", text: opening }, { type: "reasoning", text: "" });
+  const post = transport.post;
+  transport.post = async ({ text }) => {
+    posts.push(text);
+    return { kind: "uncertain" };
+  };
+  await drain(2);
+  transport.post = post;
+  finish("completed", spoken({ type: "text", text: opening }, { type: "reasoning", text: "Checking" }));
+  await drain(4);
+  const journal = deliveryJournal(storage);
+  const plan = (await journal.read(planStepIds((await inbound())!, requestId).plan))!;
+  await resolveDelivery(journal, plan.id, plan.revision, { kind: "abandon" });
+  await drain(4);
+  expect(posts).toEqual([opening, planStoppedNote]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "missing_reply" });
+});
+
+test("a shortened plan the agent kept working past, with no answer, never posts its rest as the answer", async () => {
+  const { state, posts, drain, finish, inbound } = await setup();
+  const long = `${"a".repeat(3100)}.`;
+  await drain(2);
+  state.messages = spoken({ type: "text", text: long }, { type: "reasoning", text: "" });
+  await drain(2);
+  finish("completed", spoken({ type: "text", text: long }, { type: "reasoning", text: "Checking" }));
+  await drain(4);
+  expect(posts).toEqual([`${"a".repeat(2999)}…`, planStoppedNote]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "missing_reply" });
+});
+
 test("a completed request without an answer notes below its plan that it stopped", async () => {
   const { state, posts, drain, finish, inbound } = await setup();
   await drain(2);

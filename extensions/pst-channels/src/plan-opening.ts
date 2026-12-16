@@ -41,9 +41,7 @@ export const earlyPlanText = (
 };
 
 /** Whether the agent reasoned or used a tool after the request's opening, so the opening was not its answer. */
-export const workedAfterOpening = (requestId: string, messages: ConversationMessages) => {
-  const opener = openingMessage(requestId, messages);
-  if (!opener) return false;
+export const workedAfterOpening = (opener: ConversationMessages[number], messages: ConversationMessages) => {
   const later = messages.slice(messages.indexOf(opener) + 1);
   const nextUser = later.findIndex((next) => next.role === "user");
   const turn = (nextUser < 0 ? later : later.slice(0, nextUser)).filter(
@@ -55,6 +53,9 @@ export const workedAfterOpening = (requestId: string, messages: ConversationMess
   ];
   return parts.some((part) => part.type === "reasoning" || part.type === "tool");
 };
+
+/** The complete opening of a message, before Slack shortens it. */
+export const openingText = (message: ConversationMessages[number]) => openingOf(message).opening;
 
 /** The request's first assistant message with text before any tool, which its opening comes from. */
 export const openingMessage = (requestId: string, messages: ConversationMessages) => {
