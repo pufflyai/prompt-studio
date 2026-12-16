@@ -141,6 +141,8 @@ test("stream updates leave completed message content mounted without rendering i
     await act(() => {
       tree = create(view("First"));
     });
+    // The transcript owns vertical scrolling, including while its tail is growing.
+    expect(tree.root.findAllByProps({ "data-scope": "scroll-area", "data-part": "viewport" })).toHaveLength(0);
     const [before] = content();
     await act(() => tree.update(view("Second")));
     expect(content()[1].message.parts[0].text).toBe("Second");

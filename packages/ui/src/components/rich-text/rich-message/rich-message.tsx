@@ -41,6 +41,8 @@ export interface RichMessageProps extends ChatLinkProps {
   debug?: boolean;
   defaultState: string;
   fullWidth?: boolean;
+  /** Let a parent transcript measure and scroll the entire message. */
+  scrollable?: boolean;
   isEditable?: boolean;
   streaming?: boolean;
   resolveMarkdownUrl?: MarkdownUrlResolver;
@@ -65,6 +67,7 @@ function RichMessageContent(props: RichMessageProps) {
     debug = false,
     defaultState = "",
     fullWidth = false,
+    scrollable = true,
     isEditable = false,
     streaming = false,
     resolveMarkdownUrl,
@@ -104,6 +107,7 @@ function RichMessageContent(props: RichMessageProps) {
       position="relative"
       direction="column"
       overflow="hidden"
+      overflowX={scrollable ? undefined : "auto"}
     >
       <MarkdownUrlProvider resolver={resolveMarkdownUrl}>
         <MarkdownTableSettingsContext value={CHAT_TABLE_SETTINGS}>
@@ -126,7 +130,7 @@ function RichMessageContent(props: RichMessageProps) {
             {isEditable ? <ImportCodeBlocksPlugin /> : null}
             <EquationPlugin />
             <RichTextPlugin
-              contentEditable={<ContentEditable fullWidth={fullWidth} isRichMessage />}
+              contentEditable={<ContentEditable fullWidth={fullWidth} isRichMessage scrollable={scrollable} />}
               ErrorBoundary={LexicalErrorBoundary}
             />
             {shouldTrackChanges ? (

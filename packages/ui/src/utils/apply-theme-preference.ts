@@ -59,35 +59,20 @@ const resolveThemeTokens = (tokens: ThemePreferenceTokens) => ({
   ...tokens,
 });
 
-const removeThemeTokens = (el: HTMLElement, theme?: ThemePreferenceOption) => {
-  if (!theme?.tokens) return;
-
-  for (const tokenPath of Object.keys(theme.tokens)) {
-    el.style.removeProperty(getThemePreferenceCssVariableName(tokenPath));
-  }
-};
-
-const removeTrackedThemeTokens = (el: HTMLElement) => {
-  const tokenPaths = el.getAttribute(THEME_TOKEN_PATHS_ATTRIBUTE)?.split("\n").filter(Boolean) ?? [];
-
-  for (const tokenPath of tokenPaths) {
-    el.style.removeProperty(getThemePreferenceCssVariableName(tokenPath));
-  }
-
-  el.setAttribute(THEME_TOKEN_PATHS_ATTRIBUTE, "");
-};
-
+// Extension registration can publish a fresh list with the same active theme. Removing and
+// restoring its inherited variables forces the whole workbench to resolve them again.
 const applyThemeTokens = (el: HTMLElement, theme: ThemePreferenceOption) => {
-  if (!theme.tokens) {
-    el.setAttribute(THEME_TOKEN_PATHS_ATTRIBUTE, "");
-    return;
+  const tokens: ThemePreferenceTokens = theme.tokens ? resolveThemeTokens(theme.tokens) : {};
+  const previous = el.getAttribute(THEME_TOKEN_PATHS_ATTRIBUTE) ?? "";
+  for (const path of previous.split("\n")) {
+    if (path && !Object.hasOwn(tokens, path)) el.style.removeProperty(getThemePreferenceCssVariableName(path));
   }
-
-  const tokens = resolveThemeTokens(theme.tokens);
-  for (const [tokenPath, value] of Object.entries(tokens)) {
-    el.style.setProperty(getThemePreferenceCssVariableName(tokenPath), value);
+  for (const [path, value] of Object.entries(tokens)) {
+    const name = getThemePreferenceCssVariableName(path);
+    if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
   }
-  el.setAttribute(THEME_TOKEN_PATHS_ATTRIBUTE, Object.keys(tokens).join("\n"));
+  const paths = Object.keys(tokens).join("\n");
+  if (paths !== previous) el.setAttribute(THEME_TOKEN_PATHS_ATTRIBUTE, paths);
 };
 
 export const applyThemePreferenceToElement = (
@@ -98,16 +83,15 @@ export const applyThemePreferenceToElement = (
   const preference = themePreferences.find((option) => option.id === theme) ?? { id: theme, mode: "light" };
   const mode = getThemePreferenceMode(theme, themePreferences);
   const previousTheme = el.getAttribute("data-theme");
-  const previousPreference = themePreferences.find((option) => option.id === previousTheme);
-  el.classList.remove("light", "dark");
-  if (previousTheme) el.classList.remove(getThemePreferenceClassName(previousTheme));
-  removeTrackedThemeTokens(el);
-  removeThemeTokens(el, previousPreference);
+  if (previousTheme !== theme || el.getAttribute("data-color-mode") !== mode) {
+    el.classList.remove("light", "dark");
+    if (previousTheme) el.classList.remove(getThemePreferenceClassName(previousTheme));
+    el.classList.add(...getThemePreferenceClassNames(theme, mode));
+    el.setAttribute("data-theme", theme);
+    el.setAttribute("data-color-mode", mode);
+    el.style.colorScheme = mode;
+  }
   applyThemeTokens(el, preference);
-  el.classList.add(...getThemePreferenceClassNames(theme, mode));
-  el.setAttribute("data-theme", theme);
-  el.setAttribute("data-color-mode", mode);
-  el.style.colorScheme = mode;
 };
 
 export const applyThemePreference = (
