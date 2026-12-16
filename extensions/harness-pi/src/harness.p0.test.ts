@@ -1,9 +1,14 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { ProjectTrustStore, SessionManager } from "@earendil-works/pi-coding-agent";
 import { resolvePiCommand } from "./cli";
 import { piFixture } from "./cli.test-helpers";
 import { detectPi } from "./detection";
 import { createPiHarness } from "./harness";
+
+// Native worker startup on loaded Intel macOS runners exceeded the five-second
+// default and the ten-second allowance for the multi-process fork case.
+const intelMac = process.platform === "darwin" && process.arch === "x64";
+if (intelMac) setDefaultTimeout(30_000);
 
 let fixture: Awaited<ReturnType<typeof piFixture>>;
 afterEach(async () => {
@@ -69,7 +74,7 @@ test(
       await fixture.harness.getMessages(fixture.context, { agentSessionId: source.agentSessionId!, cwd: fixture.root }),
     ).toEqual(fullHistory);
   },
-  process.platform === "darwin" && process.arch === "x64" ? 30_000 : 10_000,
+  intelMac ? 30_000 : 10_000,
 );
 
 test.each(["start", "resume", "getMessages"] as const)("refuses vulnerable Pi during %s", async (action) => {
