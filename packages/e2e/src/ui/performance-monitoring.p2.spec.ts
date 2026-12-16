@@ -98,9 +98,8 @@ test("performance details resize to late content and scroll at the window edge",
 
     const frame = page.locator('iframe[title="Performance details"]');
     const details = frame.contentFrame().getByTestId("performance-popover");
-    const metrics = details.locator(
-      ':scope > [data-scope="scroll-area"] > [data-part="viewport"] > [data-part="content"]',
-    );
+    const viewport = details.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+    const metrics = viewport.locator(':scope > [data-part="content"]');
     const highlighting = details.getByRole("checkbox", { name: "Highlight React renders" });
     const highlightLabel = details.getByText("Highlight React renders", { exact: true });
     const copy = details.getByRole("button", { name: "Copy performance snapshot" });
@@ -109,6 +108,7 @@ test("performance details resize to late content and scroll at the window edge",
     await expect(highlighting).toBeEnabled();
     const frameHeight = () => frame.evaluate((element) => element.clientHeight);
     await expect.poll(frameHeight).toBeGreaterThan(0);
+    await expect.poll(frameHeight).toBeLessThan(700);
     const shortHeight = await frameHeight();
     // Simulate metrics arriving after the workbench has measured the compact view.
     await metrics.evaluate((content, height) => {
@@ -119,13 +119,16 @@ test("performance details resize to late content and scroll at the window edge",
     }, 740 - shortHeight);
 
     await expect.poll(frameHeight).toBeGreaterThan(700);
+    await expect.poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
     await expect(highlightLabel).toBeInViewport();
 
     const lateReading = metrics.locator("#late-reading");
     await lateReading.evaluate((reading) => {
       reading.style.height = "960px";
     });
-    await expect.poll(() => details.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
+    await expect
+      .poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight))
+      .toBeGreaterThan(0);
     await expect
       .poll(() =>
         popover.evaluate((element) => {
@@ -135,8 +138,10 @@ test("performance details resize to late content and scroll at the window edge",
       )
       .toBe(true);
     await lateReading.hover({ position: { x: 30, y: 30 } });
+    const scrollTop = () => viewport.evaluate((element) => element.scrollTop);
+    const beforeWheel = await scrollTop();
     await page.mouse.wheel(0, 200);
-    await expect.poll(() => details.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await expect.poll(scrollTop).toBeGreaterThan(beforeWheel);
     await expect(copy).toBeInViewport();
     await expect(highlightLabel).toBeInViewport();
     await highlightLabel.click();

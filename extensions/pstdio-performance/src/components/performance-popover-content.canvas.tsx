@@ -116,7 +116,7 @@ export const ShortViewport: Story = {
   },
   decorators: [
     (Story) => (
-      <Box maxH="xs" overflowY="auto">
+      <Box maxH="xs" overflow="hidden" css={{ "& [data-testid='performance-popover']": { maxH: "xs" } }}>
         <Story />
       </Box>
     ),
