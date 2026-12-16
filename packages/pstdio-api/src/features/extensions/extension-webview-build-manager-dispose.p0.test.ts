@@ -101,14 +101,14 @@ describe("createExtensionWebviewBuildManager dispose", () => {
     const loading = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     let runCount = 0;
-    let inspected = false;
+    let inspectedCleanly = false;
 
     const manager = createExtensionWebviewBuildManager({
       inspectSource: async (path) => {
         const source = inspectWebviewSource(path);
         loading.resolve();
         const [loaded] = await Promise.all([source, release.promise]);
-        inspected = true;
+        inspectedCleanly = !loaded.diagnostics.some((diagnostic) => diagnostic.severity === "error");
         return loaded;
       },
       listInstalledSources: async () => [
@@ -141,7 +141,7 @@ describe("createExtensionWebviewBuildManager dispose", () => {
       release.resolve();
       await refresh;
 
-      expect(inspected).toBe(true);
+      expect(inspectedCleanly).toBe(true);
       expect(runCount).toBe(0);
     } finally {
       release.resolve();
