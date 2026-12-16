@@ -1,5 +1,5 @@
 import type { ChatDraft, ChatRendererAction, ChatRendererSnapshot, ControlValueMap } from "@pstdio/sdk/extensions";
-import { resolveActiveQuestionPrompt } from "@pstdio/ui/chat-ui";
+import { resolveActiveQuestionPrompt } from "@pstdio/ui/chat-model";
 import { type ChatActionOperations, executeChatAction, trackChatActionExecution } from "./chat-action-operations";
 import {
   createChatDraftRestoration,

@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { loadCollectionView } from "./load-collection-view";
+import { loadWorkbenchView } from "./load-workbench-view";
 
 test("a delayed collection loads once and uses the latest placement when it arrives", async () => {
   const view = ({ title }: { title: string }) => <output>{title}</output>;
   const pending = Promise.withResolvers<typeof view>();
   let reads = 0;
-  const Collection = loadCollectionView(() => {
+  const Collection = loadWorkbenchView(() => {
     reads++;
     return pending.promise;
   });

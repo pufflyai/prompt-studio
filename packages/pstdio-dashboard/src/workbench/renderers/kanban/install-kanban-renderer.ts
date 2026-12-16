@@ -3,10 +3,10 @@ import { createElement, Suspense } from "react";
 import { getWorkbenchRenderers, type WorkbenchCore } from "../../model";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-params-dialog";
 
-import { loadCollectionView } from "./load-collection-view";
+import { loadWorkbenchView } from "../load-workbench-view";
 
-const WorkbenchKanbanView = loadCollectionView(async () => (await import("./kanban-view")).WorkbenchKanbanView);
-const WorkbenchResourceListView = loadCollectionView(
+const WorkbenchKanbanView = loadWorkbenchView(async () => (await import("./kanban-view")).WorkbenchKanbanView);
+const WorkbenchResourceListView = loadWorkbenchView(
   async () => (await import("../resource-list/install-resource-list-renderer")).renderWorkbenchResourceList,
 );
 

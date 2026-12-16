@@ -2,12 +2,15 @@ import { LoadingState } from "@pstdio/ui";
 import { type ComponentType, createElement, useEffect, useState } from "react";
 
 // A suspended import can wait behind a stream of unrelated updates before even starting
-// the collection query. Keep the split bundle, but publish its arrival as a normal update.
-export const loadCollectionView = <Props extends object>(load: () => Promise<ComponentType<Props>>) => {
+// the view query. Keep the split bundle, but publish its arrival as a normal update.
+export const loadWorkbenchView = <Props extends object>(
+  load: () => Promise<ComponentType<Props>>,
+  Fallback: ComponentType = LoadingState,
+) => {
   type Result = { View: ComponentType<Props> } | { error: unknown };
   let loaded: Result | undefined;
   let pending: Promise<Result> | undefined;
-  return function CollectionView(props: Props) {
+  return function WorkbenchView(props: Props) {
     const [result, setResult] = useState(loaded);
     useEffect(() => {
       if (result) return;
@@ -26,7 +29,7 @@ export const loadCollectionView = <Props extends object>(load: () => Promise<Com
         active = false;
       };
     }, [result]);
-    if (!result) return createElement(LoadingState);
+    if (!result) return createElement(Fallback);
     if ("error" in result) throw result.error;
     return createElement(result.View, props);
   };
