@@ -1,6 +1,6 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { sortedBySortOrder } from "../utils/sort";
-import { putStatus, putTag } from "./collections";
+import { putStatus, tagsCollection } from "./collections";
 import { readStatusDefinitions, readTagDefinitions } from "./definition-query";
 import type { StoredStatus, StoredTag, StoredTagOption } from "./types";
 
@@ -170,7 +170,7 @@ export const seedDefaultTags = async (storage: ExtensionStorageApi) => {
 
     const existingIds = new Set(existing.map((tag) => tag.id));
     const missing = DEFAULT_TAGS.map((seed) => seed()).filter((tag) => !existingIds.has(tag.id));
-    await Promise.all(missing.map((tag) => putTag(storage, tag)));
+    await Promise.all(missing.map((tag) => tagsCollection(storage).createIfAbsent(tag.id, tag)));
     await storage.set(TAG_SEED_MARKER, true);
     return sortedBySortOrder(await readTagDefinitions(storage));
   })();

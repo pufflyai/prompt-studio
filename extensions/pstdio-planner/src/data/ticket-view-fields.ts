@@ -43,6 +43,12 @@ export const ticketViewFields = (
       : { type: "array", expression: selected };
   }
   const fields: Record<string, CollectionQueryField> = { title: { field: "title", kind: "string" } };
+  fields.parentId = {
+    field: "parentId",
+    kind: "string",
+    filter: ({ condition, value }) =>
+      condition === "is" && typeof value === "string" ? { field: "parentId", op: "eq", value } : undefined,
+  };
   for (const attribute of attributes) {
     if (attribute.id === "workspace") continue;
     const kind = attribute.type.kind;

@@ -17,6 +17,7 @@ import { listTicketTemplatesCommand } from "./list-ticket-templates";
 import { listTicketsCommand } from "./list-tickets";
 import { openTicketsCommand } from "./open-tickets";
 import { pullTicketCommand } from "./pull-ticket";
+import { queryEpicRowsCommand, readEpicDetailsCommand } from "./query-epic-rows";
 import { queryTicketsCommand } from "./query-tickets";
 import { readTicketAttachmentCommand } from "./read-ticket-attachment";
 import { readTicketsCommand } from "./read-tickets";
@@ -77,6 +78,7 @@ import {
   deleteTagOptionCommand,
   deleteTicketTagCommand,
   readTicketTagsCommand,
+  resolveEpicTypeCommand,
   setTicketTagsCommand,
   updateTagOptionCommand,
   updateTicketTagCommand,
@@ -128,6 +130,8 @@ export const plannerCommands = [
   proposalRefinedCommand,
   approveProposalCommand,
   breakIntoSubTicketsCommand,
+  queryEpicRowsCommand,
+  readEpicDetailsCommand,
   queryTicketsCommand,
   readTicketsCommand,
   listTicketsCommand,
@@ -176,6 +180,7 @@ export const plannerCommands = [
   updateTicketTagCommand,
   deleteTicketTagCommand,
   createTagOptionCommand,
+  resolveEpicTypeCommand,
   updateTagOptionCommand,
   deleteTagOptionCommand,
   applyTicketTagDraftCommand,

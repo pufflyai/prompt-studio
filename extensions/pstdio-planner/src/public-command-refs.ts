@@ -1,4 +1,4 @@
-import { commandRef } from "@pstdio/sdk/extensions";
+import { commandRef, type KanbanRendererQueryParams } from "@pstdio/sdk/extensions";
 
 export interface PlannerTicket {
   id: string;
@@ -19,6 +19,11 @@ export interface PlannerStatus {
   icon?: string | null;
   color?: string | null;
 }
+
+export type EpicTypeBinding =
+  | { status: "resolved"; tagId: string; optionId: string }
+  | { status: "select-tag"; candidates: { id: string; name: string }[] }
+  | { status: "select-option"; tagId: string; candidates: { id: string; name: string }[] };
 
 export interface PlannerTagOption {
   id: string;
@@ -45,12 +50,42 @@ const plannerCommand = commandRef.forExtension({ publisher: "pstdio", name: "pla
 
 // This module owns the planner's public command contract. Consumers import these
 // references instead of repeating the planner identity or command ids.
+export interface EpicQueryScope {
+  typeTagId?: string;
+  /** The Epic option ID in Planner's Type tag. Project comes from the command context. */
+  epicOptionId: string;
+  /** Board status keys, with the localized unassigned key last when present. */
+  columnKeys?: string[];
+  /** Each scope defaults to false. Use "all" to include both states. */
+  archived?: boolean | "all" | "none";
+  draft?: boolean | "all";
+}
+
 export const planner = {
+  /** Page by board position, or read one eligible row by ID. Pass the cursor and revision to continue. */
+  queryEpicRows: plannerCommand<
+    EpicQueryScope & {
+      sorts?: KanbanRendererQueryParams["sorts"];
+      rowId?: string;
+      limit?: number;
+      cursor?: string;
+      revision?: string;
+    },
+    { rows: { id: string; title: string; columnKey: string }[]; nextCursor: string | null; revision: string }
+  >("query-epic-rows"),
+  /** Details use stable option IDs. The count includes direct non-epic children across statuses before card filters. */
+  readEpicDetails: plannerCommand<
+    EpicQueryScope & { id: string },
+    { shorthand: string; type: string; priority: string[]; linkedTicketCount: number } | null
+  >("read-epic-details"),
   readTickets: plannerCommand<
     { limit?: number; cursor?: string },
     { tickets: PlannerTicket[]; total: number; cursor: string | null; revision: string }
   >("read-tickets"),
   readStatuses: plannerCommand<Record<string, never>, { statuses: PlannerStatus[] }>("ticket-status.read"),
+  resolveEpicType: plannerCommand<{ tagId?: string; optionId?: string }, EpicTypeBinding>(
+    "ticket-tag.resolve-epic-type",
+  ),
   readTags: plannerCommand<Record<string, never>, { tags: PlannerTag[] }>("ticket-tag.read"),
   // An old ticket number shared by several tickets after an offline merge returns every match.
   getTicket: plannerCommand<{ id: string }, PlannerTicket | PlannerTicket[] | null>("get-ticket"),

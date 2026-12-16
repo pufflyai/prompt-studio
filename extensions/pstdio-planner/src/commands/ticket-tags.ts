@@ -1,6 +1,7 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
 import { migratePlannerStorage } from "../data/migrate-storage";
 import { resolveTagId } from "../data/resolve";
+import { resolveEpicType } from "../data/resolve-epic-type";
 import {
   applyTagDraft,
   createTagOption,
@@ -24,6 +25,25 @@ export const readTicketTagsCommand = defineCommand({
   async run(ctx, _commandParams) {
     await migratePlannerStorage(ctx);
     return readTicketTags(ctx.storage);
+  },
+});
+
+export const resolveEpicTypeCommand = defineCommand({
+  id: "ticket-tag.resolve-epic-type",
+  cli: true,
+  mutating: true,
+  title: "Resolve the project Epic type",
+  params: {
+    tagId: params.text({ label: "Type tag ID", required: false }),
+    optionId: params.text({ label: "Epic option ID", required: false }),
+  },
+  async run(ctx, input) {
+    const binding = await resolveEpicType(ctx.storage, input);
+    if (binding.status === "resolved") {
+      await ctx.events.emit(plannerTicketsChanged, {});
+      await ctx.events.emit(plannerSchemaChanged, {});
+    }
+    return binding;
   },
 });
 
