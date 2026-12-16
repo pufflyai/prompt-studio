@@ -71,8 +71,8 @@ test("ticket workspace totals stay live without rereading the tree command", asy
     // Let the initial finite reads and Darwin's bounded watch reconciliation finish before the external edit.
     await page.waitForTimeout(500);
     const commandsBeforeEdit = [...treeCommands];
-    const workspaceUrl = `${uiOrigin}/v1/workspaces?project_id=${projectId}`;
-    const workspaceBeforeEdit = await (await request.get(workspaceUrl)).json();
+    const workspaceUrl = `${uiOrigin}/v1/projects/${projectId}/workspaces`;
+    const workspaceBeforeEdit = (await (await request.get(workspaceUrl)).json()).items;
     writeFileSync(join(workspace.root_path, "external.txt"), "first\nsecond\n");
     await expect(row.getByText("+2", { exact: true })).toBeVisible();
     await page.route(summaryRoute, (route) =>
@@ -88,7 +88,7 @@ test("ticket workspace totals stay live without rereading the tree command", asy
     await expect(retry).toHaveCount(0);
     expect(page.url()).toBe(resourceUrl);
     expect(treeCommands).toEqual(commandsBeforeEdit);
-    expect(await (await request.get(workspaceUrl)).json()).toEqual(workspaceBeforeEdit);
+    expect((await (await request.get(workspaceUrl)).json()).items).toEqual(workspaceBeforeEdit);
   } finally {
     releaseRetry.resolve();
     if (projectId) await request.delete(`${uiOrigin}/v1/projects/${projectId}`);

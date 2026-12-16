@@ -64,7 +64,7 @@ describe("sessions list", () => {
     expect(listSessions).toHaveBeenCalledWith(
       expect.any(String),
       "proj-1",
-      expect.objectContaining({ status: "in_progress", workspaceId: "workspace-1" }),
+      expect.objectContaining({ details: true, status: "in_progress", workspaceId: "workspace-1" }),
     );
   });
 

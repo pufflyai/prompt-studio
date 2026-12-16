@@ -325,11 +325,12 @@ const createWorktree = async (api: StackApi, project: string) => {
   return workspace.id;
 };
 
-const workspaces = (api: StackApi, project: string) => api.get<Workspace[]>(`/workspaces?project_id=${project}`);
+const workspaces = (api: StackApi, project: string) =>
+  api.get<{ items: Workspace[] }>(`/projects/${project}/workspaces`).then((page) => page.items);
 
 const plannerViewsPath = async (api: StackApi, project: string) => {
   const prefix = `/projects/${project}/boards`;
-  const boards = await api.get<{ id: string }[]>(prefix);
+  const { items: boards } = await api.get<{ items: { id: string }[] }>(prefix + "/query");
   const board = boards.find(({ id }) => /^pstdio\.(pstdio-)?planner\.view\.tickets$/.test(id));
   assert(board, "Planner ticket board is unavailable");
   return `${prefix}/${board.id}/views`;
@@ -342,7 +343,9 @@ const readyWorktrees = async (api: StackApi, project: string, ids: string[]) => 
     const saved = rows.filter(({ id }) => ids.includes(id));
     assert.equal(saved.length, ids.length, "The project did not retain every Git worktree");
     // Runtime readiness can precede reconciliation of the stored workspace projections.
-    const providers = await api.get<{ id: string }[]>(`/projects/${project}/workspace-providers`);
+    const { items: providers } = await api.get<{ items: { id: string }[] }>(
+      `/projects/${project}/workspace-providers/query`,
+    );
     const providerAvailable = providers.some(({ id }) => id === "pstdio.worktree");
     if (providerAvailable && saved.every(({ provider_state }) => provider_state === "ready")) return rows;
     assert(
@@ -542,8 +545,8 @@ const files = async (api: StackApi, seed: Seed, originalProjectFiles?: Record<st
   const { folder } = seed;
   // The harness writes the enabled catalog skills into the project. A release can change their
   // bundled contents. Compare every other byte, including customized copies inside this directory.
-  const skills = await api.get<{ name: string; files: { path: string; content: string }[] }[]>(
-    `/projects/${seed.id}/skills`,
+  const { items: skills } = await api.get<{ items: { name: string; files: { path: string; content: string }[] }[] }>(
+    `/projects/${seed.id}/skills/query`,
   );
   const mirrors = skills.flatMap((skill) =>
     skill.files.map((file) => ({ path: join(".agents/skills", skill.name, file.path), digest: sha256(file.content) })),
@@ -582,9 +585,14 @@ const files = async (api: StackApi, seed: Seed, originalProjectFiles?: Record<st
   return digests;
 };
 
-export const readUpgradeProject = async (api: StackApi, seed: Seed, originalProjectFiles?: Record<string, string>) => {
+export const readUpgradeProject = async (
+  api: StackApi,
+  seed: Seed,
+  stage: "baseline" | "candidate",
+  originalProjectFiles?: Record<string, string>,
+) => {
   const prefix = `/projects/${seed.id}`;
-  const projects = await api.get<{ id: string; name: string }[]>("/projects");
+  const { items: projects } = await api.get<{ items: { id: string; name: string }[] }>("/projects/query");
   assert.equal(projects.find(({ id }) => id === seed.id)?.name, seed.name, "Original project is missing");
   const commands = await planner(api, seed.id);
   const rows = await readUpgradeTickets((params) => commands.execute("read-tickets", params));
@@ -638,7 +646,7 @@ export const readUpgradeProject = async (api: StackApi, seed: Seed, originalProj
   );
   const worktreeFile = await readFile(join(worktreeRoot, "large-project/area-00/module-00/notes-00000.md"));
   const links = await api.post<{ items: { target: { id: string; type: string; role?: string } }[] }>(
-    `${prefix}/resource-anchors/query`,
+    `${prefix}/resource-anchors/query-page`,
     { resource: { type: "ticket", id: seed.firstTicket }, direction: "outgoing" },
   );
   assert(
@@ -658,7 +666,13 @@ export const readUpgradeProject = async (api: StackApi, seed: Seed, originalProj
     sessions.push({ id, title: session.title, archived: session.archived, messages: transcriptDigest(messages) });
   });
   const view = await api.get<BoardView>(`${prefix}/board-views/${seed.viewId}`);
-  const { defaultViewId } = await api.get<{ defaultViewId: string }>(await plannerViewsPath(api, seed.id));
+  const views = await plannerViewsPath(api, seed.id);
+  const page = await api.get<{ defaultViewId?: string }>(views + "/query");
+  // Published baselines before API 0.7 only return the default on the unpaged route.
+  const defaultViewId =
+    stage === "baseline" && !("defaultViewId" in page)
+      ? (await api.get<{ defaultViewId: string }>(views)).defaultViewId
+      : page.defaultViewId;
   assert.equal(defaultViewId, seed.viewId, "Planner's default saved view changed");
   const tree = await files(api, seed, originalProjectFiles);
   assert(Object.keys(tree).length >= sizes.files, "Project files are missing");

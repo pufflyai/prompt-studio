@@ -23,7 +23,7 @@ await runScenario("B1", (capture) =>
     const budgets = desktopBudgets();
     capture.record("window", painted - (performance.timeOrigin + app.startedAt), budgets.startupWindowMs);
     capture.record("shell", performance.now() - app.startedAt, budgets.coldStartMs);
-    const projects = await request(app.runtime, "/projects");
+    const { items: projects } = await request(app.runtime, "/projects/query");
     assert.equal(projects.length, 0, "First launch must begin with an empty home");
     const folder = join(context.home, "first-project");
     mkdirSync(folder);

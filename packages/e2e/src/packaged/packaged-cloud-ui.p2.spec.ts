@@ -60,10 +60,10 @@ test.use({ ignoreHTTPSErrors: true, launchOptions: PACKAGED_DASHBOARD_BROWSER })
 test.beforeAll(() => buildBinary());
 
 const toolsReady = async (device: CloudAcceptanceDevice, projectId: string) => {
-  const response = await fetch(`${device.host.baseUrl}/v1/workspaces?project_id=${projectId}`, {
+  const response = await fetch(`${device.host.baseUrl}/v1/projects/${projectId}/workspaces`, {
     headers: runtimeAuthorization(device.host.descriptor),
   });
-  const workspaces = (await response.json()) as Array<{
+  const workspaces = (await response.json()).items as Array<{
     is_default: boolean;
     provider_params_json: { toolSetupPending?: unknown; toolSetupError?: string };
   }>;

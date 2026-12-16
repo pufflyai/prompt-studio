@@ -30,7 +30,7 @@ test("opens chat workspace files and restores selected documents through history
   expect(created.ok()).toBe(true);
   const project = await created.json();
   try {
-    const workspaces = await (await request.get(`${apiBase}/v1/workspaces?project_id=${project.id}`)).json();
+    const workspaces = (await (await request.get(`${apiBase}/v1/projects/${project.id}/workspaces`)).json()).items;
     const response = await request.post(`${apiBase}/v1/sessions`, {
       data: {
         project_id: project.id,
@@ -140,7 +140,7 @@ test("retains Side chat and the editor draft during repeated file-position navig
     await request.post(`${apiBase}/v1/projects`, { data: folderProjectInput({ name: "Retained chat" }, root) })
   ).json();
   try {
-    const [workspace] = await (await request.get(`${apiBase}/v1/workspaces?project_id=${project.id}`)).json();
+    const [workspace] = (await (await request.get(`${apiBase}/v1/projects/${project.id}/workspaces`)).json()).items;
     const session = await (
       await request.post(`${apiBase}/v1/sessions`, {
         data: {
@@ -272,7 +272,8 @@ test("opens a same-origin canonical document in another project and returns to i
     }
     if (creationFailures.length) throw new AggregateError(creationFailures, "Cross-project fixture creation failed");
     const [source, destination] = projects;
-    const [workspace] = await (await request.get(`${apiBase}/v1/workspaces?project_id=${destination!.id}`)).json();
+    const [workspace] = (await (await request.get(`${apiBase}/v1/projects/${destination!.id}/workspaces`)).json())
+      .items;
     const destinationHref = `/projects/${destination!.id}/extensions/pstdio.workspaces/files?resource=${encodeURIComponent(`pstdio://extension-resource/workspace/${workspace.id}`)}&document=README.md`;
     const session = await (
       await request.post(`${apiBase}/v1/sessions`, {

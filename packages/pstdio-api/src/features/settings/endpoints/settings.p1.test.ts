@@ -57,85 +57,13 @@ describe("/v1/settings", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      max_concurrent_sessions: null,
-      notifications_enabled: false,
-      machine_tokens_enabled: false,
-      teams_enabled: false,
-      managed_extensions_enabled: false,
-    });
-  });
-
-  test("updates max concurrent sessions", async () => {
-    const response = await context.app.request("/v1/settings", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ max_concurrent_sessions: 1 }),
-    });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      max_concurrent_sessions: 1,
-      notifications_enabled: false,
-      machine_tokens_enabled: false,
-      teams_enabled: false,
-      managed_extensions_enabled: false,
-    });
-  });
-
-  test("accepts unlimited max concurrent sessions", async () => {
-    await context.app.request("/v1/settings", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ max_concurrent_sessions: 1 }),
-    });
-
-    const response = await context.app.request("/v1/settings", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ max_concurrent_sessions: null }),
-    });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      max_concurrent_sessions: null,
-      notifications_enabled: false,
-      machine_tokens_enabled: false,
       teams_enabled: false,
       managed_extensions_enabled: false,
     });
   });
 });
 
-test("validates and synchronizes notification opt-in without changing capacity", async () => {
-  const patch = (body: unknown) =>
-    context.app.request("/v1/settings", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  const invalid = await patch({ notifications_enabled: "true" });
-  expect(invalid.status).toBe(400);
-  await patch({ max_concurrent_sessions: 3 });
-  const response = await patch({ notifications_enabled: true });
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({
-    max_concurrent_sessions: 3,
-    notifications_enabled: true,
-    machine_tokens_enabled: false,
-    teams_enabled: false,
-    managed_extensions_enabled: false,
-  });
-  const current = await context.app.request("/v1/settings");
-  expect(await current.json()).toEqual({
-    max_concurrent_sessions: 3,
-    notifications_enabled: true,
-    machine_tokens_enabled: false,
-    teams_enabled: false,
-    managed_extensions_enabled: false,
-  });
-});
-
-for (const flag of ["managed_extensions_enabled", "teams_enabled", "machine_tokens_enabled"])
+for (const flag of ["managed_extensions_enabled", "teams_enabled"])
   test(`keeps ${flag} independent of other settings`, async () => {
     const patch = (body: unknown) =>
       context.app.request("/v1/settings", {

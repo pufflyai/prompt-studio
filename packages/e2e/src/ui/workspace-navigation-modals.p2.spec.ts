@@ -1,4 +1,5 @@
 import { rmSync } from "node:fs";
+import { hostname } from "node:os";
 import type { ListProjectExtensionsResponse } from "pstdio-api-contracts";
 import { folderProjectInput } from "../helpers/folder-project";
 import { expect, test } from "../scripts/session-test";
@@ -13,7 +14,6 @@ test("Files opens without Home and workspace creation stays in a keyboard-access
   page,
   request,
 }) => {
-  const capacity = await (await request.get(`${uiOrigin}/v1/workspaces/capacity`)).json();
   const root = createGitRepo("pstdio-workspace-modal-", "Workspace modal example");
   const response = await request.post(`${uiOrigin}/v1/projects`, {
     data: folderProjectInput({ name: "Workspace modal" }, root),
@@ -46,9 +46,9 @@ test("Files opens without Home and workspace creation stays in a keyboard-access
     await (await getSidenavEntry(page, "Workspaces")).click();
     await page.getByRole("tab", { name: "Compact", exact: true }).click();
     await expect(page.getByRole("tab", { name: "Compact", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByText(capacity.deviceName, { exact: true }).filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByText(hostname(), { exact: true }).filter({ visible: true })).toHaveCount(0);
     await page.getByRole("tab", { name: "By device", exact: true }).click();
-    const device = page.getByText(capacity.deviceName, { exact: true }).filter({ visible: true });
+    const device = page.getByText(hostname(), { exact: true }).filter({ visible: true });
     const openCreate = async () => {
       await device.click({ button: "right" });
       await page.getByRole("menuitem", { name: "Create workspace", exact: true }).click();

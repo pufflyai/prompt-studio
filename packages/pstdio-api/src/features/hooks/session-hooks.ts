@@ -53,7 +53,6 @@ export type SessionHookDeps = Pick<
   | "storagePositions"
   | "fileService"
   | "harnessRegistry"
-  | "notificationService"
   | "projectService"
   | "workspaceService"
   | "sessionQueueEntriesService"
@@ -62,7 +61,6 @@ export type SessionHookDeps = Pick<
   | "skillService"
   | "settingsService"
   | "localDevice"
-  | "workspaceCapacityService"
   | "workspaceSessionService"
 >;
 

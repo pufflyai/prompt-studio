@@ -71,26 +71,26 @@ const jsonResponse = (body: unknown, status = 200) => {
 
 const getSkillResponse = (path: string) => {
   const skillMatch = path.match(/\/v1\/projects\/[^/]+\/skills\/(.+)/);
-  if (!skillMatch) return null;
+  if (path.endsWith("/skills/query") || !skillMatch) return null;
 
   const skill = SKILL_FIXTURES.find((fixture) => fixture.name === skillMatch[1]);
   return skill ? jsonResponse(toApiSkill(skill)) : jsonResponse({ error: "not found" }, 404);
 };
 
 const getSkillsListResponse = (path: string) => {
-  if (!path.match(/\/v1\/projects\/[^/]+\/skills$/)) {
+  if (!path.match(/\/v1\/projects\/[^/]+\/skills\/query$/)) {
     return null;
   }
 
-  return jsonResponse(SKILL_FIXTURES.map(toApiSkill));
+  return jsonResponse({ items: SKILL_FIXTURES.map(toApiSkill), nextCursor: null });
 };
 
 const mockApi = (availableAgents: unknown[]) => {
   globalThis.fetch = mock((input: string | URL | Request, init?: RequestInit) => {
     const { path } = getRequestDetails(input, init);
 
-    if (path === "/v1/agents/info") {
-      return jsonResponse(availableAgents);
+    if (path === "/v1/agents/query") {
+      return jsonResponse({ items: availableAgents, nextCursor: null });
     }
 
     const skillResponse = getSkillResponse(path);

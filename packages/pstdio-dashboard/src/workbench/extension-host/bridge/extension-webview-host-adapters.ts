@@ -17,15 +17,12 @@ import type {
   WebviewFilesUploadParams,
   WebviewHostCapabilityParams,
   WebviewHostCapabilityResults,
-  WebviewNotificationActionParams,
-  WebviewNotificationResolveParams,
   WebviewPageParamsUpdateParams,
   WebviewPreferencesGetParams,
   WebviewPreferencesSetParams,
 } from "pstdio-api-contracts/extension-kernel";
 import type { PerformanceDiagnosticsAdapter } from "pstdio-api-contracts/performance-diagnostics";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
-import type { WorkbenchTerminalController } from "../../model";
 
 export interface ExtensionWebviewSettingsAdapter {
   all(): MaybePromise<Record<string, unknown>>;
@@ -36,8 +33,6 @@ export interface ExtensionWebviewSettingsAdapter {
 
 export interface ExtensionWebviewNotificationsAdapter {
   show?(notice: CommandNotice): MaybePromise<unknown>;
-  create?(input: WebviewNotificationActionParams): MaybePromise<WebviewHostCapabilityResults["notification.action"]>;
-  resolve?(input: WebviewNotificationResolveParams): MaybePromise<WebviewHostCapabilityResults["notification.resolve"]>;
 }
 
 export interface ExtensionWebviewPreferencesAdapter {
@@ -122,5 +117,4 @@ export interface ExtensionWebviewHostAdapters {
   artifacts?: { read(input: WebviewArtifactsReadParams): MaybePromise<WebviewHostCapabilityResults["artifacts.read"]> };
   /** The host's Cloud account. Methods without a project id use the webview's project. */
   account?: Omit<ExtensionAccountApi, "workspaceSession" | "workspaceRequest">;
-  terminal?: WorkbenchTerminalController;
 }

@@ -15,8 +15,7 @@ test("skill lookups preserve reserved characters in project and skill names", as
     const { skills } = createClient({ baseUrl: server.url.origin });
     const name = "notes/#? research";
     expect((await skills.get("project/a", name)).name).toBe(name);
-    await skills.updatePreferences("project/a", name, { enabled: false });
-    expect(names).toEqual([name, name]);
+    expect(names).toEqual([name]);
   } finally {
     server.stop(true);
   }

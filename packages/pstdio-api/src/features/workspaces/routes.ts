@@ -15,8 +15,6 @@ import {
 } from "./endpoints/get-workspace-diff";
 import { getWorkspaceDiffSummaryHandler, getWorkspaceDiffSummaryRoute } from "./endpoints/get-workspace-diff-summary";
 import { listWorkspaceActivityHandler, listWorkspaceActivityRoute } from "./endpoints/list-workspace-activity";
-import { listWorkspaceProvidersHandler, listWorkspaceProvidersRoute } from "./endpoints/list-workspace-providers";
-import { listWorkspacesHandler, listWorkspacesRoute } from "./endpoints/list-workspaces";
 import { mergeWorkspaceHandler, mergeWorkspaceRoute } from "./endpoints/merge-workspace";
 import { queryWorkspaceProvidersHandler, queryWorkspaceProvidersRoute } from "./endpoints/query-workspace-providers";
 import { queryWorkspacesHandler, queryWorkspacesRoute } from "./endpoints/query-workspaces";
@@ -24,12 +22,6 @@ import { removeWorkspaceWorktreeHandler, removeWorkspaceWorktreeRoute } from "./
 import { renameWorkspaceHandler, renameWorkspaceRoute } from "./endpoints/rename-workspace";
 import { resolveWorkspaceEntryHandler, resolveWorkspaceEntryRoute } from "./endpoints/resolve-workspace-entry";
 import { setStartupLogHandler, setStartupLogRoute } from "./endpoints/set-startup-log";
-import {
-  getWorkspaceCapacityHandler,
-  getWorkspaceCapacityRoute,
-  updateWorkspaceCapacityHandler,
-  updateWorkspaceCapacityRoute,
-} from "./endpoints/workspace-capacity";
 import {
   createWorkspaceDirectoryHandler,
   createWorkspaceDirectoryRoute,
@@ -50,13 +42,9 @@ import {
 export const createWorkspaceRoutes = (deps: WorkspaceMergeRouteDeps) => {
   const routes = new OpenAPIHono<AppBindings>();
 
-  routes.openapi(getWorkspaceCapacityRoute, getWorkspaceCapacityHandler(deps));
-  routes.openapi(updateWorkspaceCapacityRoute, updateWorkspaceCapacityHandler(deps));
   routes.openapi(queryWorkspaceProvidersRoute, queryWorkspaceProvidersHandler(deps));
-  routes.openapi(listWorkspaceProvidersRoute, listWorkspaceProvidersHandler(deps));
   routes.openapi(createWorkspaceRoute, createWorkspaceHandler(deps));
   routes.openapi(queryWorkspacesRoute, queryWorkspacesHandler(deps));
-  routes.openapi(listWorkspacesRoute, listWorkspacesHandler(deps));
   routes.openapi(getWorkspaceRoute, getWorkspaceHandler(deps));
   routes.openapi(renameWorkspaceRoute, renameWorkspaceHandler(deps));
   routes.openapi(mergeWorkspaceRoute, mergeWorkspaceHandler(deps));

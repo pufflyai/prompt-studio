@@ -1,22 +1,6 @@
 {
   "runtimeSettings": {
-    "title": "Paramètres d'exécution",
-    "description": "Configurez la valeur de concurrence globale utilisée par la file de sessions.",
-    "save": "Enregistrer",
-    "saveSuccess": "Paramètres d'exécution enregistrés",
-    "saveError": "Échec de l'enregistrement des paramètres d'exécution",
-    "loadError": "Échec du chargement des paramètres d'exécution",
-    "loadErrorDescription": "Réessayez avant de modifier ce paramètre.",
-    "retry": "Réessayer",
-    "maxConcurrentSessions": {
-      "label": "Nombre maximal de sessions simultanées",
-      "limit": "Limiter les sessions simultanées",
-      "helper": "Désactivez pour autoriser un nombre illimité de sessions simultanées.",
-      "placeholder": "sans limite",
-      "none": "sans limite",
-      "current": "Valeur actuelle : {{value}}",
-      "invalid": "Saisissez un nombre entier supérieur à 0."
-    }
+    "retry": "Réessayer"
   },
   "harnessesPanel": {
     "defaultModelTitle": "Modèle par défaut",
@@ -36,7 +20,6 @@
     "failedToSetDefaultModel": "Échec de la définition du modèle par défaut",
     "defaultsLabel": "Agent et modèle par défaut"
   },
-  "machineTokens": "Jetons machine",
   "developerTools": {
     "title": "Outils de développement",
     "description": "Outils pour vérifier le fonctionnement de cette app. Ces réglages sont enregistrés sur cet appareil uniquement."

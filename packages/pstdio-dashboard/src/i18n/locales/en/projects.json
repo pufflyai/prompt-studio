@@ -243,24 +243,6 @@
         "source": "This source is required by a team project. Its owner manages updates and removal.",
         "unavailable": "Connect to Cloud to verify extension controls."
       }
-    },
-    "machineTokens": {
-      "title": "Machine tokens",
-      "description": "Issue expiring credentials for exact automation commands in this project.",
-      "issuedTitle": "Copy this token now",
-      "issuedDescription": "The raw token is shown once and cannot be recovered later.",
-      "copy": "Copy",
-      "issueTitle": "Issue token",
-      "name": "Owner and purpose",
-      "scopes": "Allowed command IDs",
-      "scopesHint": "Enter one exact automation-enabled command ID per line.",
-      "expiry": "Expires in days",
-      "issue": "Issue token",
-      "issueFailed": "Failed to issue machine token",
-      "activeTitle": "Active tokens",
-      "empty": "No active machine tokens.",
-      "expires": "Expires {{date}}",
-      "revoke": "Revoke"
     }
   },
   "list": {

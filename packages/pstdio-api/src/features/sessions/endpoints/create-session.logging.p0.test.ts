@@ -120,9 +120,8 @@ const createDeps = (options: { beforeHarness?: () => Promise<void>; activityErro
         listPending: async () => [],
         remove: async () => {},
       },
-      workspaceCapacityService: { hasCapacity: async () => true },
       settingsService: {
-        get: async () => ({ max_concurrent_sessions: null }),
+        get: async () => ({}),
       },
       eventBus: {
         emit: () => {},

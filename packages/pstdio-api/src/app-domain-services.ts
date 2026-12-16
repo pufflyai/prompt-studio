@@ -15,7 +15,6 @@ import { createAssetTransferService } from "./services/asset-transfer-service";
 import { createExtensionAutomationPreferencesService } from "./services/extension-automation-preferences-service";
 import { createExtensionFileService } from "./services/extension-file-service";
 import { createFileService } from "./services/file-service";
-import { createNotificationService } from "./services/notification-service";
 import { createPersonalHistoryService } from "./services/personal-history/service";
 import { createProjectService } from "./services/project-service";
 import type { createProjectWork } from "./services/project-work";
@@ -125,11 +124,6 @@ export const createCoreDomainServices = (input: {
       extensionStorageService: dbs.extensionStorageDBService,
     }),
     syncService,
-    notificationService: createNotificationService({
-      notificationsDb: dbs.notificationsDBService,
-      activityEventsService: dbs.activityEventsDBService,
-      eventBus,
-    }),
     extensionSettingsService: createExtensionSettingsService({
       extensionSettingsDBService: dbs.extensionSettingsDBService,
       onChanged: async (context, definition) => {

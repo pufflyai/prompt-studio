@@ -42,12 +42,12 @@ test(
       expect(dashboardScript.status).toBe(200);
       expect(dashboardScript.headers.get("content-type")).toMatch(/javascript/);
 
-      const projectsRes = await fetch(`${started.baseUrl}/v1/projects`, {
+      const projectsRes = await fetch(`${started.baseUrl}/v1/projects/query`, {
         headers: runtimeAuthorization(started.descriptor),
         signal: owned.signal,
       });
       expect(projectsRes.status).toBe(200);
-      expect(await projectsRes.json()).toEqual([]);
+      expect((await projectsRes.json()).items).toEqual([]);
       await expectPackagedDriveDiscovery(started.baseUrl, runtimeAuthorization(started.descriptor), owned.signal);
       const renameRes = await fetch(`${started.baseUrl}/v1/sessions/missing/title`, {
         method: "PATCH",

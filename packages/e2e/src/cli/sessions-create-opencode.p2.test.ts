@@ -262,8 +262,8 @@ describe("pstdio sessions create with mocked OpenCode protocol", () => {
         },
       ]);
 
-      const sessionsRes = await fetch(`${api.url}/v1/sessions?project_id=${encodeURIComponent(projectId)}`);
-      const sessions = (await sessionsRes.json()) as Array<{ id: string }>;
+      const sessionsRes = await fetch(`${api.url}/v1/projects/${encodeURIComponent(projectId)}/sessions`);
+      const sessions = (await sessionsRes.json()).items as Array<{ id: string }>;
       expect(sessions.some((s) => s.id === createdSessionId)).toBe(true);
     },
     FLOW_TIMEOUT,

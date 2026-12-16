@@ -68,17 +68,14 @@ services:
         auth_header=(-H "authorization: Bearer $${PSTDIO_API_TOKEN:-$$runtime_token}")
 
         mkdir -p "$$PROJECT_ROOT"
+        lookup_project="$$PWD/scripts/dev/isolated-project-startup.ts"
         cd "$$PROJECT_ROOT"
 
         git init
         git -c user.email=dev@local -c user.name=pstdio commit --allow-empty -m "init"
 
         read_project_id() {
-          curl -fsS "$${auth_header[@]}" "$$api_url/v1/projects" | bun --eval '
-            const projects = await new Response(Bun.stdin.stream()).json();
-            const project = projects.find((entry) => entry.name === "project");
-            if (project) console.log(project.id);
-          '
+          PSTDIO_API_TOKEN="$${PSTDIO_API_TOKEN:-$$runtime_token}" bun "$$lookup_project"
         }
 
         if [ "$$PSTDIO_ISOLATED_EXTENSION_PREVIEW" = "1" ]; then

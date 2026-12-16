@@ -34,7 +34,7 @@ afterEach(async () => {
 });
 
 // Release installs ship the editable source without its dependency tree; only the prebuilt runtime runs it.
-const releaseInstall = async (apiVersion = EXTENSION_API_VERSION) => {
+const releaseInstall = async (enginesPstdio = `^${EXTENSION_API_VERSION}`) => {
   const root = mkdtempSync(join(tmpdir(), "prepared-release-"));
   roots.push(root);
   process.env.PSTDIO_HOME = join(root, "home");
@@ -48,7 +48,7 @@ const releaseInstall = async (apiVersion = EXTENSION_API_VERSION) => {
       publisher: "test",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${apiVersion}` },
+      engines: { pstdio: enginesPstdio },
       dependencies: { "release-dependency": "1.0.0" },
     }),
   );
@@ -76,8 +76,9 @@ const releaseInstall = async (apiVersion = EXTENSION_API_VERSION) => {
   const inherited = { ...release, host: "previous-executable" };
   const accepted = join(preparedCacheRoot(), "accepted");
   const [pointer] = readdirSync(accepted).filter((name) => name.endsWith(".json"));
-  writeFileSync(join(accepted, pointer!), JSON.stringify(inherited));
-  return { source, release, inherited, bundle: { path, descriptor: archive.descriptor, sourceSha256 } };
+  const pointerPath = join(accepted, pointer!);
+  writeFileSync(pointerPath, JSON.stringify(inherited));
+  return { source, release, inherited, pointerPath, bundle: { path, descriptor: archive.descriptor, sourceSha256 } };
 };
 
 test("repeated prefetch leaves unused warm releases eligible for maintenance", async () => {
@@ -234,12 +235,17 @@ test("an updated executable keeps running a release install that has no dependen
   expect((await readAcceptedRevision(source))?.id).toBe(replacement.id);
 });
 
-test("an additive API patch keeps an installed release command available without reinstalling dependencies", async () => {
-  const { source, inherited } = await releaseInstall("0.6.0");
+test.each([
+  ["0.6.6", "^0.6.0"],
+  ["0.6.7", "^0.6.7"],
+  ["0.6.7", "^0.6.7 || ^0.7.0"],
+  ["0.7.0", "^0.7.0"],
+] as const)("an installed %s release supporting this host runs without rebuilding dependencies", async (version, range) => {
+  const { source, inherited } = await releaseInstall(range);
   const manifestPath = join(dirname(inherited.packagePath), "release-bundle.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const host = manifest.host.split(":");
-  host[1] = "0.6.0";
+  host[1] = version;
   writeFileSync(manifestPath, JSON.stringify({ ...manifest, host: host.join(":") }));
 
   const loaded = await loadExtensionSource(source, { accepted: true });
@@ -251,18 +257,23 @@ test("an additive API patch keeps an installed release command available without
 });
 
 const [apiMajor, apiMinor, apiPatch] = EXTENSION_API_VERSION.split(".").map(Number);
-for (const [name, version] of [
-  ["a breaking API line", "0.5.0"],
+for (const [name, version, previousRange] of [
+  ["an undeclared API line", "0.6.7"],
+  ["an API below the declared minimum", "0.6.6", "^0.6.7"],
   ["a newer API patch", `${apiMajor}.${apiMinor}.${apiPatch! + 1}`],
 ])
   test(`an updated executable rejects an inherited release built for ${name}`, async () => {
-    const { source, inherited } = await releaseInstall();
+    const { source, inherited, pointerPath } = await releaseInstall();
     const manifestPath = join(dirname(inherited.packagePath), "release-bundle.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
     const host = manifest.host.split(":");
     host[1] = version;
     writeFileSync(manifestPath, JSON.stringify({ ...manifest, host: host.join(":") }));
 
+    if (previousRange) {
+      inherited.manifest.enginesPstdio = previousRange;
+      writeFileSync(pointerPath, JSON.stringify(inherited));
+    }
     expect(await readAcceptedRevision(source)).toBeNull();
     const error = await acceptPreparedRevision(source, inherited).then(
       () => undefined,

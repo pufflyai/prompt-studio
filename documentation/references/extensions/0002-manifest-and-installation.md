@@ -26,7 +26,7 @@ Every extension package must include a `package.json` next to its entry file.
 
 Required fields:
 
-- `engines.pstdio`: one or more caret ranges of the extension API, separated by `||`, such as `^0.1.0` or `^0.4.2 || ^0.5.0`. The ranges must include the running host's `EXTENSION_API_VERSION`. Exact versions, tilde ranges, wildcards, and prerelease tags are not accepted. See [API versioning](0014-api-versioning.md).
+- `engines.pstdio`: one or more caret ranges of the extension API, separated by `||`, such as `^0.1.0` or `^0.4.2 || ^0.5.0`. The ranges must include the running host's `EXTENSION_API_VERSION` unless the [0.7 upgrade exception](0014-api-versioning.md#upgrade-to-api-07) applies. Exact versions, tilde ranges, wildcards, and prerelease tags are not accepted. See [API versioning](0014-api-versioning.md).
 - `name`: package name and project-facing scope, matching `^[a-z][a-z0-9-]*$`.
 - `version`: extension package semver.
 - `publisher`: publisher id segment, matching `^[a-z][a-z0-9-]*$`.
@@ -110,11 +110,11 @@ When a source check rejects the manifest range, the error says `this pst provide
 | Component | Version source | Compatibility rule |
 | --- | --- | --- |
 | CLI | Installed `pstdio` package | Owns the bundled runtime and dashboard release. |
-| Extension API | `EXTENSION_API_VERSION` | Must be included in the caret ranges declared by `engines.pstdio`. |
+| Extension API | `EXTENSION_API_VERSION` | Checks `engines.pstdio` with the [0.7 upgrade exception](0014-api-versioning.md#upgrade-to-api-07). |
 | SDK | `SDK_VERSION` from `@pstdio/sdk/extensions` | Shares the public fixed release group; its package number is separate from the host contract version. |
 | Dashboard capabilities | The capability table that ran the check | Each declared contribution must have a supported host capability. |
 
-An extension that targets an older API is repaired where it comes from. A catalog extension is
+API 0.7 keeps local and installed extensions that declare support for 0.6.7 and omit a 0.7 range. No manifest edit is needed. If the host still rejects a declaration, repair the extension at its source. A catalog extension is
 upgraded to its build for this host. Any other extension is fixed in its source folder: update the
 code for this API, add a caret range for the host's API version to `engines.pstdio` in its
 `package.json`, then reload it. An extension that requires a newer API needs a newer Prompt Studio release or an extension build
@@ -185,7 +185,7 @@ Packaged hosts include verified PSX packages for Home, Sessions, Onboarding and 
   `validate`, `apply`, or `cancel` operations. Use `--project-id` to select the project
   outside its folder.
 - A release hidden from discovery can still support explicit installation by ID and upgrades. Uninstall can retain disabled instances and user data. Reinstalling at the same path restores the instance and its data.
-- An adopted extension whose `engines.pstdio` does not match the host is shown as an error in the
+- An adopted extension whose `engines.pstdio` the host rejects is shown as an error in the
   extension list and detail view. The error names both API versions. When the host can replace the
   source with a release, it tells the owner to upgrade; otherwise it tells the owner to fix the source.
 - Every load error offers Copy error. Copy error puts the error code and message on the clipboard.
@@ -429,7 +429,7 @@ pst extensions permissions revoke acme.agent
 The same owner-authenticated API backs both:
 `GET`, `PUT` and `DELETE /v1/projects/{projectId}/extension-process-environment/{extensionId}`.
 `PUT` takes the names and the `sourceIdentity` the caller read, and is refused with `409` when the
-source has changed since then. Scoped machine tokens cannot call these routes.
+source has changed since then.
 
 A grant covers one project. Values saved in Settings stay available across verified updates of
 the same extension from the host's configured registry, in the same folder, when the requested

@@ -39,7 +39,7 @@ test("shows relative, absolute, and reference Markdown workspace images after re
       },
     );
     expect(enabled.ok()).toBe(true);
-    const [workspace] = await (await request.get(`${apiBase}/v1/workspaces?project_id=${project.id}`)).json();
+    const [workspace] = (await (await request.get(`${apiBase}/v1/projects/${project.id}/workspaces`)).json()).items;
     const response = await request.post(`${apiBase}/v1/sessions`, {
       data: {
         project_id: project.id,

@@ -144,7 +144,7 @@ for (const resolution of ["conditional", "main"]) {
         const requestMilliseconds: number[] = [];
         for (let index = 0; index < 5; index++) {
           const requestedAt = performance.now();
-          const response = await fetch(`${warm.baseUrl}/v1/projects`, { headers });
+          const response = await fetch(`${warm.baseUrl}/v1/projects/query`, { headers });
           expect(response.status).toBe(200);
           await response.arrayBuffer();
           requestMilliseconds.push(performance.now() - requestedAt);

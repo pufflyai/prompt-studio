@@ -17,7 +17,6 @@ import {
   putHarnessParamDefaultsHandler,
   putHarnessParamDefaultsRoute,
 } from "./endpoints/harness-param-defaults";
-import { listProjectsHandler, listProjectsRoute } from "./endpoints/list-projects";
 import { openProjectHandler, openProjectRoute } from "./endpoints/open-project";
 import {
   getProjectCompositionHandler,
@@ -46,7 +45,6 @@ export const createProjectRoutes = (deps: ProjectsRouteDeps) => {
   routes.openapi(restoreProjectRoute, restoreProjectHandler(deps));
 
   routes.openapi(queryProjectsRoute, queryProjectsHandler(deps));
-  routes.openapi(listProjectsRoute, listProjectsHandler(deps));
   routes.openapi(bindEnvironmentRoute, bindEnvironmentHandler(deps));
   routes.openapi(attachWorkspaceRoute, attachWorkspaceHandler(deps));
   routes.openapi(getProjectFolderRoute, getProjectFolderHandler(deps));

@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { clipClientErrorText } from "pstdio-extensions/bridge/contract";
 import { redactSensitiveText } from "pstdio-logging";
 import { z } from "zod";
-import { bearerTokenFrom } from "./features/automation/automation-policy";
+import { bearerToken } from "./features/runtime/runtime-auth";
 import { apiLogger } from "./lib/logger";
 import type { AppBindings } from "./types";
 
@@ -72,7 +72,7 @@ export const registerClientErrors = (app: OpenAPIHono<AppBindings>, runtimeToken
   app.post(path, bodyLimit({ maxSize: 320 * 1024 }), async (c) => {
     const parsed = report.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Invalid client error report" }, 400);
-    const token = bearerTokenFrom(c.req.raw) ?? "";
+    const token = bearerToken(c.req.raw) ?? "";
     const client = digest(JSON.stringify([runtimeToken ? token : "loopback", parsed.data.connectionId]));
     const secrets = [runtimeToken ?? "", token];
     const safe = (s: string) => clipClientErrorText(redactSensitiveText(s, secrets, 8192));

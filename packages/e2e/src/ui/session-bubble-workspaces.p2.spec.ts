@@ -38,9 +38,9 @@ const createWorkspaceViaApi = async (request: import("@playwright/test").APIRequ
 };
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
-  const res = await request.get(`${apiBase}/v1/projects`);
+  const res = await request.get(`${apiBase}/v1/projects/query`);
   expect(res.ok()).toBe(true);
-  const projects = (await res.json()) as { id: string }[];
+  const projects = (await res.json()).items as { id: string }[];
   for (const project of projects) {
     const del = await request.delete(`${apiBase}/v1/projects/${project.id}`);
     expect(del.ok()).toBe(true);
@@ -192,7 +192,7 @@ test.describe("Session bubble workspace selection", () => {
     await bypassOnboarding(page, projectId);
 
     const workspace = await createWorkspaceViaApi(request, projectId);
-    const available = await (await request.get(`${apiBase}/v1/workspaces?project_id=${projectId}`)).json();
+    const available = (await (await request.get(`${apiBase}/v1/projects/${projectId}/workspaces`)).json()).items;
     const current = available.find((item: { isDefault: boolean }) => item.isDefault);
     expect(current).toBeTruthy();
     const ticket = await createPlannerTicket(request, apiBase, projectId, {

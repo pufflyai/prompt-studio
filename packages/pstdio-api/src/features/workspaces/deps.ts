@@ -32,7 +32,6 @@ export type WorkspacesRouteDeps = Pick<
   | "storagePositions"
   | "fileService"
   | "harnessRegistry"
-  | "notificationService"
   | "projectService"
   | "workspaceService"
   | "sessionQueueEntriesService"
@@ -42,7 +41,6 @@ export type WorkspacesRouteDeps = Pick<
   | "settingsService"
   | "workspaceService"
   | "localDevice"
-  | "workspaceCapacityService"
   | "workspaceSessionService"
 > & { workspaceProviderRuntime?: WorkspaceProviderRuntime };
 

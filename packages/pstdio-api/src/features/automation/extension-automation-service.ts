@@ -50,7 +50,7 @@ export const createExtensionAutomationService = (options: {
     return options.withAdmissionLock(`${principal.id}:${input.projectId}`, () =>
       admitAutomationRun({
         deps,
-        auth: { principal, token: null, extensionId: input.extensionId },
+        auth: { principal, extensionId: input.extensionId },
         projectId: input.projectId,
         body: parsed.data,
         idempotencyKey: input.key,

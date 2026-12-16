@@ -242,24 +242,6 @@
       },
       "noMatches": "Inga tillägg matchar sökningen.",
       "clearSearch": "Rensa sökningen"
-    },
-    "machineTokens": {
-      "title": "Maskintoken",
-      "description": "Utfärda tidsbegränsade token för specifika automatiseringskommandon i projektet.",
-      "issuedTitle": "Kopiera denna token nu",
-      "issuedDescription": "Hela tokenvärdet visas bara en gång och kan inte hämtas senare.",
-      "copy": "Kopiera",
-      "issueTitle": "Utfärda token",
-      "name": "Ägare och syfte",
-      "scopes": "Tillåtna kommando-ID:n",
-      "scopesHint": "Ange ett exakt ID för ett automatiseringskommando per rad.",
-      "expiry": "Giltighetstid i dagar",
-      "issue": "Utfärda token",
-      "issueFailed": "Det gick inte att utfärda en maskintoken",
-      "activeTitle": "Aktiva token",
-      "empty": "Inga aktiva maskintoken.",
-      "expires": "Upphör att gälla {{date}}",
-      "revoke": "Återkalla"
     }
   },
   "list": {

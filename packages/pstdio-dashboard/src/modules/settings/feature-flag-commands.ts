@@ -1,15 +1,11 @@
 import { viewDataEvents, workbenchCommands } from "@pstdio/sdk/extensions";
-import { featureFlagsSchema } from "pstdio-api-contracts";
+import { settingsSchema, updateSettingsInputSchema } from "pstdio-api-contracts";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
 import { getInstallationSettings, readConfirmedSettings } from "@/shared/settings/synced-settings";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
 
-const flagKeys = featureFlagsSchema.keyof().options;
-const patchSchema = featureFlagsSchema
-  .partial()
-  .strict()
-  .refine((value) => Object.keys(value).length > 0);
+const flagKeys = settingsSchema.keyof().options;
 
 export const registerFeatureFlagCommands = (ctx: WorkbenchModuleContext) => {
   const settings = getInstallationSettings();
@@ -21,7 +17,7 @@ export const registerFeatureFlagCommands = (ctx: WorkbenchModuleContext) => {
         const confirmed = readConfirmedSettings();
         const preview =
           input && typeof input === "object" && "includePending" in input && input.includePending === true;
-        return featureFlagsSchema.parse(preview ? { ...confirmed, ...settings.pending() } : confirmed);
+        return settingsSchema.parse(preview ? { ...confirmed, ...settings.pending() } : confirmed);
       },
     },
   );
@@ -29,9 +25,9 @@ export const registerFeatureFlagCommands = (ctx: WorkbenchModuleContext) => {
     { id: workbenchCommands.updateFeatureFlags.id, label: "Update feature flags" },
     {
       execute: async (input) => {
-        const patch = patchSchema.parse(input);
+        const patch = updateSettingsInputSchema.parse(input);
         await settings.saveFlags(patch);
-        return featureFlagsSchema.parse(readConfirmedSettings());
+        return settingsSchema.parse(readConfirmedSettings());
       },
     },
   );

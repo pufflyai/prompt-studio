@@ -58,13 +58,9 @@ Files uses the shared searchable tree and editor. Create files or folders from t
 
 Choose **Create workspace** from the **Workspaces** title dropdown, the sidebar row’s menu, or the local device header’s menu. It opens the creation dialog and keeps the current page in place until creation succeeds. The title and sidebar menu actions use a plus icon. Workspace limits and device details have no UI controls for now; capacity remains available through the CLI and SDK.
 
-## Active workspace limits
+## Running sessions
 
-Each device can limit how many workspaces run sessions at once. The default is unlimited. The limit belongs to that device, applies across its projects, and never syncs to another device. Creating a workspace does not use a slot.
-
-A workspace is active while at least one session is running or waiting for your input. Several running sessions in the same workspace use one workspace slot. When the limit is full, a session in another workspace waits as **Queued**. It starts automatically in submission order when a slot opens. Raising or removing the limit also starts waiting sessions. Lowering it lets current work finish.
-
-On `main` after 0.46.0, tools can read the current device's live count and limit with `ctx.workspaces.getCapacity()` and set it with `ctx.workspaces.updateCapacity({ limit: 6 })`. Use `limit: null` for unlimited. The SDK client exposes the same methods. Counts cover the device serving the request; another device's last synced history is not a live capacity reading. The existing session concurrency setting also applies.
+You can start independent sessions in the same workspace or in different workspaces. A session can show **Queued** while its workspace is being prepared. Follow-ups within a session wait for the current turn to finish unless you explicitly steer it.
 
 ## Where Prompt Studio keeps data
 

@@ -21,9 +21,11 @@ const removeOwnedProject = async (request: APIRequestContext, projectId?: string
     if (projectId) {
       const response = await request.delete(`${apiBase}/v1/projects/${projectId}`);
       expect(response.ok(), await response.text()).toBe(true);
-      const remaining = await request.get(`${apiBase}/v1/projects`);
+      const remaining = await request.get(`${apiBase}/v1/projects/query`);
       expect(remaining.ok()).toBe(true);
-      expect(((await remaining.json()) as { id: string }[]).some((project) => project.id === projectId)).toBe(false);
+      expect(((await remaining.json()).items as { id: string }[]).some((project) => project.id === projectId)).toBe(
+        false,
+      );
     }
   } finally {
     if (repoRoot) rmSync(repoRoot, { recursive: true, force: true });

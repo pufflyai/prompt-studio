@@ -2,22 +2,16 @@ import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import type { WebviewHostProps } from "pstdio-api-contracts/extension-kernel";
 import type { ThemePreference, WebviewSizing } from "pstdio-extensions/bridge/contract";
 import { createHostEventPublisher, type HostEventPublisher } from "pstdio-extensions/bridge/host";
-import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   WorkbenchCore,
   WorkbenchPanelInstance,
   WorkbenchPanelRenderInput,
   WorkbenchRendererRegistration,
 } from "../../model";
-import { runUserAction } from "../../model/shared/run-user-action";
 import { watchClosedTerminalPlacements } from "../../shell/terminal/watch-terminal-placements";
 import { BridgeWebviewFrame } from "./bridge-webview-frame";
 import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adapters";
-import {
-  captureWebviewTerminalOwnerStop,
-  createExtensionWebviewHostCapabilities,
-  disposeWebviewTerminalOwner,
-} from "./extension-webview-host-capabilities";
+import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
 import { createWorkbenchWebviewHostAdapters } from "./webview-host-capabilities";
 
 export interface BridgeWebviewRenderContext {
@@ -107,14 +101,12 @@ export const getBridgeWebviewHostEventPublisher = (
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    void runUserAction(workbench, workbenchText("closeTerminal"), () => disposeWebviewTerminalOwner(hostEvents));
     hostEvents.unbind();
     owners.delete(key);
     watch.dispose();
   };
   const watch = watchClosedTerminalPlacements(workbench, viewId, undefined, projectId, {
     instanceId: instance.instanceId,
-    captureStop: () => captureWebviewTerminalOwnerStop(hostEvents),
     closePlacement(closedId) {
       if (closedId === instance.instanceId) dispose();
     },
@@ -170,13 +162,6 @@ export const renderBridgeWebviewFrame = (input: {
       theme={createTheme(context)}
       capabilities={createExtensionWebviewHostCapabilities(
         createHostAdapters({ ...context, extensionId: ownerId ?? context.extensionId }),
-        JSON.stringify([
-          context.workbench.pages.store.getState().projectId,
-          ownerId ?? context.extensionId,
-          context.webviewId,
-          webview.runtimeUrl,
-          webview.moduleUrl,
-        ]),
       )}
       hostEvents={context.hostEvents}
     />

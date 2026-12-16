@@ -1,22 +1,6 @@
 {
   "runtimeSettings": {
-    "title": "Runtime Settings",
-    "description": "Configure the global concurrency value used by session queue scheduling.",
-    "save": "Save",
-    "saveSuccess": "Runtime settings saved",
-    "saveError": "Failed to save runtime settings",
-    "loadError": "Failed to load runtime settings",
-    "loadErrorDescription": "Try again before editing this setting.",
-    "retry": "Retry",
-    "maxConcurrentSessions": {
-      "label": "Max concurrent sessions",
-      "limit": "Limit concurrent sessions",
-      "helper": "Turn off to allow unlimited concurrent sessions.",
-      "placeholder": "unlimited",
-      "none": "unlimited",
-      "current": "Current value: {{value}}",
-      "invalid": "Enter a whole number greater than 0."
-    }
+    "retry": "Retry"
   },
   "harnessesPanel": {
     "defaultModelTitle": "Default model",
@@ -36,7 +20,6 @@
     "failedToSetDefaultModel": "Failed to set default model",
     "defaultsLabel": "Default agent and model"
   },
-  "machineTokens": "Machine tokens",
   "developerTools": {
     "title": "Developer tools",
     "description": "Tools for checking how this app runs. These settings are saved on this device only."

@@ -42,7 +42,7 @@ import type {
 /** Current host extension API version. `engines.pstdio` declares caret ranges, such as `^0.1.0`. */
 // Stays on 0.x until the API is settled, so a breaking change moves the minor. The version moves at
 // most one step per release; the manifest reference has the change levels.
-export const EXTENSION_API_VERSION = "0.6.7";
+export const EXTENSION_API_VERSION = "0.7.0";
 
 type SchemaParams<TSchema extends ParamObjectSchema | undefined> = TSchema extends ParamObjectSchema
   ? ParamsOf<TSchema>
@@ -153,7 +153,7 @@ export interface CommandDefinition<
   menus?: readonly MenuContribution[];
   palette?: readonly CommandPaletteContribution<SchemaParams<TSchema>>[];
   cli?: true | CliContribution;
-  /** Exposes this exact command and its params schema to scoped machine tokens. */
+  /** Allows the owning extension to enqueue this command as durable work. */
   automation?: true;
   /** The trusted workbench must confirm the command and its inputs with the signed-in owner. */
   requiresOwnerConfirmation?: true;

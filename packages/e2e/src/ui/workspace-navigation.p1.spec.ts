@@ -18,7 +18,7 @@ test("project files keep project navigation and workspaces open their own sessio
     });
     expect(created.ok()).toBe(true);
     projectId = (await created.json()).id;
-    const workspaces = await (await request.get(`${uiOrigin}/v1/workspaces?project_id=${projectId}`)).json();
+    const workspaces = (await (await request.get(`${uiOrigin}/v1/projects/${projectId}/workspaces`)).json()).items;
     const folder = workspaces.find((workspace: { is_default: boolean }) => workspace.is_default);
     const response = await request.post(`${uiOrigin}/v1/workspaces`, {
       data: { project_id: projectId, provider_id: "pstdio.worktree", params: {} },

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { HarnessStartInput } from "pstdio-api-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "../../harnesses/test-harness-registry";
-import { createSessionScheduler } from "../session-scheduler";
 import {
   cleanupSessionAttachmentTestRoots,
   createIsolatedApp,
@@ -60,57 +59,6 @@ describe("creating a session before its first message", () => {
     });
   }
 
-  test("does not queue empty creation when capacity is full, but queues its first message", async () => {
-    const activeStarted = Promise.withResolvers<void>();
-    const queuedStarted = Promise.withResolvers<void>();
-    const isolated = await createIsolatedApp({
-      deferExit: true,
-      onStart: (input) => {
-        if (input.prompt === "Work") activeStarted.resolve();
-        if (input.prompt === "First queued message") queuedStarted.resolve();
-      },
-    });
-    try {
-      const project = await createProject(isolated.app, "Full capacity");
-      await isolated.deps.settingsService.update({ max_concurrent_sessions: 1 });
-      const active = await isolated.app.request("/v1/sessions", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ project_id: project.id, title: "Working", agent: FAKE_ID, prompt: "Work" }),
-      });
-      expect(active.status).toBe(201);
-      await activeStarted.promise;
-      const response = await isolated.app.request("/v1/sessions", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ project_id: project.id, title: "Idle", agent: FAKE_ID }),
-      });
-      expect(response.status).toBe(201);
-      const session = await response.json();
-      expect(session.status).toBe("completed");
-      expect(await isolated.deps.sessionQueueEntriesService.listPending()).toEqual([]);
-      expect(isolated.harness.start).toHaveBeenCalledTimes(1);
-
-      const followup = await isolated.app.request(`/v1/sessions/${session.id}/follow-up`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ prompt: "First queued message" }),
-      });
-      expect(followup.status).toBe(200);
-      expect(await followup.json()).toMatchObject({ status: "queued", follow_up: { status: "queued" } });
-      isolated.harness.completeAll();
-      await queuedStarted.promise;
-      expect(isolated.harness.start).toHaveBeenCalledTimes(2);
-      expect(isolated.harness.start.mock.calls[1]?.[1]).toMatchObject({ prompt: "First queued message" });
-      expect(isolated.harness.resume).not.toHaveBeenCalled();
-      isolated.harness.completeAll();
-      await waitForCompleted(isolated, session.id);
-    } finally {
-      isolated.harness.completeAll();
-      await isolated.close();
-    }
-  });
-
   test("starts an attachment-only first turn", async () => {
     const isolated = await createIsolatedApp();
     try {
@@ -144,8 +92,8 @@ describe("creating a session before its first message", () => {
   });
 });
 
-for (const queued of [false, true]) {
-  test(`switching harness for the first ${queued ? "queued" : "immediate"} message uses its own parameters`, async () => {
+{
+  test(`switching harness for the first message uses its own parameters`, async () => {
     const starts: HarnessStartInput[] = [];
     const original = createTestHarnessRecord("original", {
       provider: { params: { safe: { type: "boolean", required: true } } },
@@ -173,24 +121,14 @@ for (const queued of [false, true]) {
       });
       expect(response.status).toBe(201);
       const session = await response.json();
-      if (queued) {
-        await isolated.deps.settingsService.update({ max_concurrent_sessions: 1 });
-        await isolated.deps.sessionService.create(
-          { project_id: project.id, title: "Reserved capacity", agent: original.id },
-          { emitStartedHook: false },
-        );
-      }
+
       const followup = await isolated.app.request(`/v1/sessions/${session.id}/follow-up`, {
         method: "POST",
         headers,
         body: JSON.stringify({ prompt: "First switched message", agent: replacement.id }),
       });
       expect(followup.status).toBe(200);
-      if (queued) {
-        expect((await followup.json()).status).toBe("queued");
-        await isolated.deps.settingsService.update({ max_concurrent_sessions: null });
-        await createSessionScheduler(isolated.deps).drainQueue();
-      }
+
       await waitForCompleted(isolated, session.id);
       expect(starts).toHaveLength(1);
       expect(starts[0]?.prompt).toBe("First switched message");

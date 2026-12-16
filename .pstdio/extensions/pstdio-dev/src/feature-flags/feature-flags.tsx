@@ -10,7 +10,10 @@ import {
 } from "@pstdio/ui";
 import { Flag } from "lucide-react";
 
-export type Flags = NonNullable<typeof workbenchCommands.readFeatureFlags.result>;
+export type Flags = Pick<
+  NonNullable<typeof workbenchCommands.readFeatureFlags.result>,
+  "teams_enabled" | "managed_extensions_enabled"
+>;
 
 interface FlagControl {
   pending?: boolean;
@@ -47,16 +50,6 @@ export const FeatureFlags = (props: FeatureFlagsProps) => {
     />
   );
   const rows = [
-    {
-      key: "notifications_enabled",
-      name: t("flags.notifications", "Notifications"),
-      description: t("flags.notificationsHint", "Show the inbox and its shortcut."),
-    },
-    {
-      key: "machine_tokens_enabled",
-      name: t("flags.tokens", "Machine tokens"),
-      description: t("flags.tokensHint", "Manage tokens in project settings."),
-    },
     {
       key: "teams_enabled",
       name: t("flags.teams", "Teams"),

@@ -250,21 +250,6 @@ test(
       });
       child = started.child;
 
-      const capacityUrl = `${started.baseUrl}/v1/workspaces/capacity`;
-      const capacityHeaders = { ...runtimeAuthorization(started.descriptor), "content-type": "application/json" };
-      const initialCapacity = await fetch(capacityUrl, { headers: capacityHeaders });
-      expect(initialCapacity.status).toBe(200);
-      expect(await initialCapacity.json()).toMatchObject({ activeCount: 0, limit: null });
-      for (const limit of [1, null]) {
-        const updated = await fetch(capacityUrl, {
-          method: "PATCH",
-          headers: capacityHeaders,
-          body: JSON.stringify({ limit }),
-        });
-        expect(updated.status).toBe(200);
-        expect(await updated.json()).toMatchObject({ activeCount: 0, limit });
-      }
-
       const projectFolder = join(tempRoot, "project");
       const peerFolder = join(tempRoot, "peer-project");
       mkdirSync(projectFolder, { recursive: true });
@@ -381,12 +366,13 @@ test("packaged CLI exposes Cloud project copy and deletion commands", () => {
   }
 });
 
-test("packaged CLI includes automation and machine authentication", () => {
+test("packaged CLI omits retired commands and checks desktop performance without starting a runtime", () => {
   const result = spawnSync(PACKAGED_BINARY_PATH, ["--help"], { encoding: "utf8" });
 
   expect(result.status).toBe(0);
-  expect(result.stdout).toContain("pstdio automation [command]");
-  expect(result.stdout).toContain("pstdio auth [command]");
+  expect(result.stdout).not.toContain("pstdio automation [command]");
+  expect(result.stdout).not.toContain("pstdio auth [command]");
+  expect(result.stdout).not.toContain("pstdio notifications [command]");
 
   // Reads only this device's desktop app, so an empty home starts no runtime.
   const home = mkdtempSync(join(tmpdir(), "packaged-performance-"));

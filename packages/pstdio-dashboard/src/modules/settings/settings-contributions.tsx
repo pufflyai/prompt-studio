@@ -14,7 +14,6 @@ import { AppearanceSettingsPanel } from "./components/appearance-settings-panel"
 import { AutomationSettingsPanel } from "./components/automation-settings-panel";
 import { CloudSettingsPanel } from "./components/cloud-settings-panel";
 import { KeyboardShortcutsSettingsPanel } from "./components/keyboard-shortcuts-settings-panel";
-import { MachineTokensPanel } from "./components/machine-tokens-panel";
 import { ProjectDangerZone } from "./components/project-danger-zone";
 import { ProjectFolderPanel } from "./components/project-folder-panel";
 import { RuntimeSettingsPanel } from "./components/runtime-settings-panel";
@@ -25,8 +24,7 @@ import {
   templateTypesForProject,
 } from "./data/template-provider-api";
 
-// The default settings entry opened by the command/sidenav. It is global, so it
-// stays reachable even when no project is selected.
+// Runtime defaults belong to the selected project.
 export const dashboardSettingsDefaultPanel = {
   id: "runtime",
   get title() {
@@ -42,7 +40,6 @@ const settingsViewIds = {
   projectFolder: "dashboard.settings.project-folder",
   automations: "dashboard.settings.automations",
   template: "dashboard.settings.template",
-  machineTokens: "dashboard.settings.machine-tokens",
   dangerZone: "dashboard.settings.danger-zone",
 } as const;
 
@@ -51,19 +48,6 @@ const settingsItem = <TItem,>(input: WorkbenchPanelRenderInput, panelId: string)
   return typeof itemId === "string"
     ? (input.workbench.settings.getCollectionItem(panelId, itemId) as TItem | undefined)
     : undefined;
-};
-
-export const machineTokensSettingsPanel = {
-  kind: "view" as const,
-  id: "machine-tokens",
-  get title() {
-    return i18n.t("machineTokens", { ns: "settings" });
-  },
-  section: "project",
-  scope: "project" as const,
-  order: 50,
-  icon: "KeyRound",
-  viewId: settingsViewIds.machineTokens,
 };
 
 const registerAutomationSettings = (ctx: WorkbenchModuleContext) => {
@@ -196,13 +180,7 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
       },
     },
   });
-  ctx.views.registerView({
-    id: settingsViewIds.machineTokens,
-    get title() {
-      return i18n.t("machineTokens", { ns: "settings" });
-    },
-    body: { kind: "react", render: () => <MachineTokensPanel projectId={getDashboardSelectedProjectId(ctx)} /> },
-  });
+
   ctx.views.registerView({
     id: settingsViewIds.dangerZone,
     get title() {
@@ -233,7 +211,7 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
       return workbenchText("runtime");
     },
     section: "workbench",
-    scope: "global",
+    scope: "project",
     order: 10,
     icon: "Cpu",
     viewId: settingsViewIds.runtime,

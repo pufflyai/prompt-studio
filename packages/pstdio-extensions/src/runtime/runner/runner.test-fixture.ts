@@ -135,13 +135,6 @@ export const stubEnvironment = (
       addAnchors: async () => {},
       removeAnchors: async () => {},
       getDevice: async () => ({ deviceId: "test-device", deviceName: "Test device" }),
-      getCapacity: async () => ({ deviceId: "test-device", deviceName: "Test device", activeCount: 0, limit: null }),
-      updateCapacity: async ({ limit }) => ({
-        deviceId: "test-device",
-        deviceName: "Test device",
-        activeCount: 0,
-        limit,
-      }),
       listProviders: async () => [],
       getDefault: async () => null,
       list: async () => [],
@@ -155,14 +148,7 @@ export const stubEnvironment = (
       delete: async () => {},
     },
     activity: createMemoryActivity(),
-    notify: {
-      setStatus: async () => null,
-      setStatusByKey: async () => [],
-      toast: async () => {},
-      action: async () => ({}) as never,
-      resolve: async () => [],
-      dismiss: async () => [],
-    },
+    notify: { toast: async () => {} },
     automation: {
       enqueue: async () => {
         throw new Error("Durable automation requires the host runtime.");

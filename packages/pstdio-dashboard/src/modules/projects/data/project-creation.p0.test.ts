@@ -20,9 +20,10 @@ const serveProjectSetup = (setupError: string | null = null) => {
       if (new URL(request.url).pathname === "/v1/account") return Response.json({ cloudProjects: [] });
       calls.push({ method: request.method, body: request.method === "POST" ? await request.json() : undefined });
       if (request.method === "POST") return Response.json({ id: "project", name: "研究" }, { status: 201 });
-      return Response.json([
-        { is_default: true, setup_error: setupError, provider_state: "ready", root_path: "/notes/研究" },
-      ]);
+      return Response.json({
+        items: [{ is_default: true, setup_error: setupError, provider_state: "ready", root_path: "/notes/研究" }],
+        nextCursor: null,
+      });
     },
   });
   servers.push(server);
@@ -67,8 +68,11 @@ test("previews an acknowledged project for onboarding while preserving a later s
       if (++checks === 1) return checkProject.promise;
       return Response.json({ id: "project" });
     }
-    if (pathname !== "/v1/workspaces") return new Response(null, { status: 404 });
-    return Response.json([{ is_default: true, setup_error: "Could not set up the folder", root_path: "/notes" }]);
+    if (pathname !== "/v1/projects/project/workspaces") return new Response(null, { status: 404 });
+    return Response.json({
+      items: [{ is_default: true, setup_error: "Could not set up the folder", root_path: "/notes" }],
+      nextCursor: null,
+    });
   }, originalFetch);
   try {
     const creation = getProjectCreation();
@@ -108,8 +112,11 @@ test("retains the acknowledged project when its readiness read times out", async
         failRead = false;
         return Response.json({ error: "Workspace read interrupted" }, { status: 503 });
       }
-      expect(url.searchParams.get("projectId")).toBe("project");
-      return Response.json([{ is_default: true, provider_state: "ready", root_path: "/notes/研究" }]);
+      expect(url.pathname).toBe("/v1/projects/project/workspaces");
+      return Response.json({
+        items: [{ is_default: true, provider_state: "ready", root_path: "/notes/研究" }],
+        nextCursor: null,
+      });
     },
   });
   servers.push(server);
@@ -127,7 +134,11 @@ test("retains the acknowledged project when its readiness read times out", async
     draft: { path: "/notes/研究", project: { id: "project", name: "研究" } },
   });
   expect(await getProjectCreation().open("/notes/研究")).toMatchObject({ id: "project", name: "研究", created: true });
-  expect(calls).toEqual(["POST /v1/projects", "GET /v1/workspaces", "GET /v1/workspaces"]);
+  expect(calls).toEqual([
+    "POST /v1/projects",
+    "GET /v1/projects/project/workspaces",
+    "GET /v1/projects/project/workspaces",
+  ]);
   expect(owner.read()).toEqual({ pending: [], recovery: [] });
 });
 
@@ -149,8 +160,11 @@ test("only the owning team can resume a retained folder receipt", async () => {
         return Response.json({ id: "team-project", name: team.name }, { status: 201 });
       }
       if (calls.length === 2) return Response.json({ error: "Workspace read interrupted" }, { status: 503 });
-      expect(url.searchParams.get("projectId")).toBe("team-project");
-      return Response.json([{ is_default: true, provider_state: "ready", root_path: path }]);
+      expect(url.pathname).toBe("/v1/projects/team-project/workspaces");
+      return Response.json({
+        items: [{ is_default: true, provider_state: "ready", root_path: path }],
+        nextCursor: null,
+      });
     },
   });
   servers.push(server);
@@ -187,5 +201,9 @@ test("only the owning team can resume a retained folder receipt", async () => {
   } finally {
     await workbench.dispose();
   }
-  expect(calls).toEqual(["POST /v1/projects", "GET /v1/workspaces", "GET /v1/workspaces"]);
+  expect(calls).toEqual([
+    "POST /v1/projects",
+    "GET /v1/projects/team-project/workspaces",
+    "GET /v1/projects/team-project/workspaces",
+  ]);
 });

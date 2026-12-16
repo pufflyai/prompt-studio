@@ -1,22 +1,6 @@
 {
   "runtimeSettings": {
-    "title": "Körmiljö",
-    "description": "Ange hur många sessioner som kan köras samtidigt i hela installationen.",
-    "save": "Spara",
-    "saveSuccess": "Inställningarna för körmiljön sparades",
-    "saveError": "Det gick inte att spara inställningarna för körmiljön",
-    "loadError": "Det gick inte att läsa in inställningarna för körmiljön",
-    "loadErrorDescription": "Försök igen innan du ändrar denna inställning.",
-    "retry": "Försök igen",
-    "maxConcurrentSessions": {
-      "label": "Högsta antal samtidiga sessioner",
-      "limit": "Begränsa antalet samtidiga sessioner",
-      "helper": "Stäng av för att tillåta ett obegränsat antal samtidiga sessioner.",
-      "placeholder": "obegränsat",
-      "none": "obegränsat",
-      "current": "Nuvarande värde: {{value}}",
-      "invalid": "Ange ett heltal större än 0."
-    }
+    "retry": "Försök igen"
   },
   "harnessesPanel": {
     "defaultModelTitle": "Standardmodell",
@@ -36,7 +20,6 @@
     "failedToSetDefaultModel": "Det gick inte att ange standardmodell",
     "defaultsLabel": "Standardagent och standardmodell"
   },
-  "machineTokens": "Maskintoken",
   "developerTools": {
     "title": "Utvecklarverktyg",
     "description": "Verktyg för att undersöka hur appen körs. Inställningarna sparas bara på den här enheten."

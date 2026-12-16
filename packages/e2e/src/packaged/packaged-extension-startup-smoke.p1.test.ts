@@ -62,9 +62,9 @@ test(
       child = runtime.child;
       await entered.promise;
       const headers = runtimeAuthorization(runtime.descriptor);
-      const projects = await fetch(`${runtime.baseUrl}/v1/projects`, { headers });
+      const projects = await fetch(`${runtime.baseUrl}/v1/projects/query`, { headers });
       expect(projects.status).toBe(200);
-      expect(await projects.json()).toContainEqual(expect.objectContaining({ id: project.id }));
+      expect((await projects.json()).items).toContainEqual(expect.objectContaining({ id: project.id }));
       expect((await fetch(runtime.baseUrl)).status).toBe(200);
 
       release.resolve();

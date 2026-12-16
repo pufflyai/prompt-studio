@@ -1,22 +1,6 @@
 {
   "runtimeSettings": {
-    "title": "ランタイム設定",
-    "description": "セッションキューのスケジューリングで使うグローバル同時実行値を設定します。",
-    "save": "保存",
-    "saveSuccess": "ランタイム設定を保存しました",
-    "saveError": "ランタイム設定を保存できませんでした",
-    "loadError": "ランタイム設定を読み込めませんでした",
-    "loadErrorDescription": "この設定を編集する前にもう一度試してください。",
-    "retry": "再試行",
-    "maxConcurrentSessions": {
-      "label": "最大同時セッション数",
-      "limit": "同時セッション数を制限",
-      "helper": "オフにすると同時セッション数は無制限になります。",
-      "placeholder": "無制限",
-      "none": "無制限",
-      "current": "現在の値: {{value}}",
-      "invalid": "0より大きい整数を入力してください。"
-    }
+    "retry": "再試行"
   },
   "harnessesPanel": {
     "defaultModelTitle": "デフォルトのモデル",
@@ -36,7 +20,6 @@
     "failedToSetDefaultModel": "デフォルトのモデルを設定できませんでした",
     "defaultsLabel": "デフォルトのエージェントとモデル"
   },
-  "machineTokens": "マシントークン",
   "developerTools": {
     "title": "開発者ツール",
     "description": "このアプリの動作を確認するためのツールです。これらの設定はこのデバイスにのみ保存されます。"

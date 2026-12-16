@@ -153,7 +153,7 @@ if (process.argv.includes("--down")) {
       name: "Shared relay",
       initial_workspace: { provider_id: "pstdio.root", params: { path: "/workspace/project/shared" } },
     });
-    await api("agents/info");
+    await api("agents/query");
     for (const installName of [
       "pstdio-base-themes",
       "pstdio-cloud",

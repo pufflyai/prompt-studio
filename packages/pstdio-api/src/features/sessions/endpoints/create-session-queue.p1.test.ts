@@ -59,7 +59,7 @@ afterAll(async () => {
 });
 
 describe("POST /v1/sessions queueing", () => {
-  test("queues a second session when global concurrency is full", async () => {
+  test("starts independent sessions across projects without waiting for earlier turns", async () => {
     const started = Promise.withResolvers<void>();
     startSession.mockImplementationOnce(() => {
       started.resolve();
@@ -81,12 +81,11 @@ describe("POST /v1/sessions queueing", () => {
     expect(otherProjectRes.status).toBe(201);
     const otherProject = await otherProjectRes.json();
 
-    const settingsRes = await handle.app.request("/v1/settings", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ max_concurrent_sessions: 1 }),
+    const secondStarted = Promise.withResolvers<void>();
+    startSession.mockImplementationOnce(() => {
+      secondStarted.resolve();
+      return pendingSession();
     });
-    expect(settingsRes.status).toBe(200);
 
     const firstRes = await handle.app.request("/v1/sessions", {
       method: "POST",
@@ -111,24 +110,10 @@ describe("POST /v1/sessions queueing", () => {
     });
     expect(secondRes.status).toBe(201);
     const second = await secondRes.json();
-    expect(second.status).toBe("queued");
-    expect(second.last_request_started).toBeNull();
-
-    expect(startSession).toHaveBeenCalledTimes(1);
-
-    const queuedRes = await handle.app.request(`/v1/sessions?project_id=${otherProject.id}&status=queued`);
-    expect(queuedRes.status).toBe(200);
-    expect(await queuedRes.json()).toEqual([expect.objectContaining({ id: second.id, status: "queued" })]);
-
-    const entries = await handle.deps.sessionQueueEntriesService.listPending();
-    expect(entries).toEqual([
-      expect.objectContaining({
-        session_id: second.id,
-        prompt: "second",
-        request_kind: "start",
-        params_json: { mode: "plan", dryRun: false },
-      }),
-    ]);
+    expect(second.status).toBe("in_progress");
+    await secondStarted.promise;
+    expect(startSession).toHaveBeenCalledTimes(2);
+    expect(await handle.deps.sessionQueueEntriesService.listPending()).toEqual([]);
   });
 
   test("generic session transitions cannot create queue-less queued sessions", async () => {
