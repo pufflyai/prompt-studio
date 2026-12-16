@@ -15,9 +15,11 @@ export const SettingsWorkflowPreview = (props: { onChange(value: string): void }
   const [model, setModel] = useState("");
   return (
     <ParamEditor
+      variant="settings"
       changeDelay={0}
       renderHarnessControl={(param) => (
         <HarnessModelPicker
+          variant="settings"
           label={param.name}
           description={param.description}
           harnesses={[{ id: "codex", name: "Codex" }]}

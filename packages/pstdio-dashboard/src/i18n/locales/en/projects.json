@@ -108,11 +108,13 @@
       },
       "automations": {
         "title": "Automations",
-        "toggleAriaLabel": "Toggle automation {{name}}",
-        "listStatus": "{{enabled}} of {{count}} automations enabled",
         "cron": "cron {{cron}}",
-        "stateOn": "on",
-        "stateOff": "off"
+        "everyMinute": "Every minute",
+        "everyHour": "Every hour",
+        "dailyAt": "Daily at {{time}}",
+        "empty": "No scheduled automations",
+        "emptyHint": "Schedules from enabled extensions appear here.",
+        "loadFailed": "Could not load automations"
       },
       "connections": {
         "title": "Connections",
@@ -161,8 +163,9 @@
       "detail": {
         "back": "Extensions",
         "sourcePath": "Source folder",
+        "configure": "Configure",
         "tabs": {
-          "settings": "Settings",
+          "management": "Management",
           "contributions": "Contributions"
         },
         "noContributions": "This extension declares no contributions.",

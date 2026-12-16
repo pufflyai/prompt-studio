@@ -113,7 +113,7 @@ describe("createSettingsModule", () => {
     });
   });
 
-  test("registers the project-folder and danger-zone panels", () => {
+  test("registers a shared project automation page alongside the folder and danger zone", () => {
     const workbench = createWorkbench();
 
     workbench.registerModule(createSettingsModule());
@@ -122,6 +122,7 @@ describe("createSettingsModule", () => {
     const byId = (id: string) => panels.find((panel) => panel.id === id);
 
     expect(byId("project-folder")).toMatchObject({ kind: "view", scope: "project" });
+    expect(byId("automations")).toMatchObject({ kind: "view", section: "project", scope: "project" });
     expect(byId("danger-zone")).toMatchObject({ kind: "view", scope: "project" });
   });
 

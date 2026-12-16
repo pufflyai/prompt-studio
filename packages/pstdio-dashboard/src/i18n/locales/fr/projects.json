@@ -111,11 +111,13 @@
       },
       "automations": {
         "title": "Automatisations",
-        "toggleAriaLabel": "Activer/désactiver l'automatisation {{name}}",
-        "listStatus": "{{enabled}} automatisations activées sur {{count}}",
         "cron": "cron {{cron}}",
-        "stateOn": "activé",
-        "stateOff": "désactivé"
+        "everyMinute": "Toutes les minutes",
+        "everyHour": "Toutes les heures",
+        "dailyAt": "Tous les jours à {{time}}",
+        "empty": "Aucune automatisation planifiée",
+        "emptyHint": "Les tâches planifiées des extensions activées apparaissent ici.",
+        "loadFailed": "Impossible de charger les automatisations"
       },
       "connections": {
         "title": "Connexions",
@@ -164,8 +166,9 @@
       "detail": {
         "back": "Extensions",
         "sourcePath": "Dossier source",
+        "configure": "Configurer",
         "tabs": {
-          "settings": "Paramètres",
+          "management": "Gestion",
           "contributions": "Contributions"
         },
         "noContributions": "Cette extension ne déclare aucune contribution.",

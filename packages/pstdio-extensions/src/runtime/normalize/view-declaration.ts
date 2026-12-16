@@ -4,6 +4,7 @@ import {
   extensionTreeRendererRecordSchema,
   localizableStringSchema,
   packageAssetDescriptorSchema,
+  viewToolbarActionSchema,
 } from "pstdio-api-contracts";
 import { z } from "zod";
 import { callbackSchema } from "./composition-declarations";
@@ -49,6 +50,7 @@ const body = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("controls"),
+      toolbarActions: z.array(viewToolbarActionSchema.extend({ command: localRefSchema("command") })).optional(),
       ...native,
       query: callbackSchema,
       onValueChange: callbackSchema.optional(),

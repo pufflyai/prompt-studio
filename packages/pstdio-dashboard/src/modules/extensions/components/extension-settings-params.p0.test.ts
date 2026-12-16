@@ -92,6 +92,22 @@ describe("extension settings with command options", () => {
     });
   });
 
+  test("keep custom fields typed for dependent choices without loading their own menus", () => {
+    const limit: ExtensionSettingValueRecord = {
+      ...branch,
+      key: "limit",
+      type: "number",
+      value: 3,
+      options: undefined,
+    };
+    const custom = { ...branch, key: "custom" };
+    expect(settingsToParamSchema([branch, limit, custom], [branch.key])).toEqual({
+      [branch.key]: { type: "select", options: branch.options },
+      limit: { type: "number" },
+      custom: { type: "text" },
+    });
+  });
+
   test("remove the saved value when the selection is cleared", () => {
     expect(settingChangeValue([branch], branch.key, "")).toBeUndefined();
     expect(settingChangeValue([branch], branch.key, "origin/main")).toBe("origin/main");

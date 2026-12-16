@@ -252,24 +252,39 @@ export const saveWithCleanup = async (
   observed: StorageRecord,
   next: Inbound,
   fileIds: string[],
+  clearReply = false,
+  // Other records removed in the same commit.
+  removals: { recordId: string; expectedRevision: string; deleted: true; asset: null }[] = [],
 ) => {
-  if (!fileIds.length) return writeInbound(storage, observed, next);
+  const request = {
+    recordId: observed.recordId,
+    expectedRevision: observed.revision,
+    replace: next,
+    ...(clearReply ? { asset: null } : {}),
+  };
+  if (!fileIds.length && !removals.length) return save(storage, observed, next, clearReply ? null : undefined);
+  if (!fileIds.length) return commitEdits(storage, [request, ...removals]);
   let cleanup = await readCleanup(storage);
   if (!cleanup.record.exists) {
     await save(storage, cleanup.record, { schema: 1, files: [] });
     cleanup = await readCleanup(storage);
   }
-  const outcome = await storage.records.commitIfCurrent({
-    operationId: storage.ids.create(),
-    edits: [
-      { recordId: observed.recordId, expectedRevision: observed.revision, replace: next },
-      {
-        recordId: cleanup.record.recordId,
-        expectedRevision: cleanup.record.revision,
-        replace: queued(cleanup.files, fileIds),
-      },
-    ],
-  });
+  return commitEdits(storage, [
+    request,
+    {
+      recordId: cleanup.record.recordId,
+      expectedRevision: cleanup.record.revision,
+      replace: queued(cleanup.files, fileIds),
+    },
+    ...removals,
+  ]);
+};
+
+const commitEdits = async (
+  storage: ExtensionStorageApi,
+  edits: Parameters<ExtensionStorageApi["records"]["commitIfCurrent"]>[0]["edits"],
+) => {
+  const outcome = await storage.records.commitIfCurrent({ operationId: storage.ids.create(), edits });
   return outcome !== null && outcome.state !== "refused" && outcome.state !== "needs-attention";
 };
 

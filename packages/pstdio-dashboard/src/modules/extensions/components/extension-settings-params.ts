@@ -64,8 +64,8 @@ export const settingsToParams = (
     return [];
   });
 
-const paramDescriptor = (record: ExtensionSettingValueRecord) => {
-  if (record.type === "string" && record.options) return { type: "select", options: record.options };
+const paramDescriptor = (record: ExtensionSettingValueRecord, visible: boolean) => {
+  if (visible && record.type === "string" && record.options) return { type: "select", options: record.options };
   if (record.type === "string") return { type: "text" };
   if (record.type === "number" || record.type === "boolean") return { type: record.type };
   return null;
@@ -73,10 +73,13 @@ const paramDescriptor = (record: ExtensionSettingValueRecord) => {
 
 // The same option sources a command dialog loads, keyed by setting. Every other setting
 // is described too, so an option command param naming it receives a typed value.
-export const settingsToParamSchema = (settings: ExtensionSettingValueRecord[]): CommandParamSchema =>
+export const settingsToParamSchema = (
+  settings: ExtensionSettingValueRecord[],
+  visibleKeys?: string[],
+): CommandParamSchema =>
   Object.fromEntries(
     settings.flatMap((record) => {
-      const descriptor = paramDescriptor(record);
+      const descriptor = paramDescriptor(record, !visibleKeys || visibleKeys.includes(record.key));
       return descriptor ? [[record.key, descriptor]] : [];
     }),
   );

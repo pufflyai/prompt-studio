@@ -469,7 +469,7 @@
     },
     "extensions/pstdio-home": {
       "name": "home",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -499,7 +499,7 @@
     },
     "extensions/pstdio-onboarding": {
       "name": "onboarding",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "^11.0.0",
@@ -567,7 +567,7 @@
     },
     "extensions/pstdio-session-browser": {
       "name": "session-browser",
-      "version": "0.6.4",
+      "version": "0.6.5",
       "dependencies": {
         "@pstdio/sdk": "0.52.0-preview.sha-7ca2b005aa15165bcc9e1a88a8e0889097c149fb",
         "@tanstack/react-query": "^5.90.21",
@@ -601,7 +601,7 @@
     },
     "extensions/pstdio-skills": {
       "name": "skills",
-      "version": "0.46.6",
+      "version": "0.46.7",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
       },
@@ -1209,6 +1209,7 @@
         "drizzle-orm": "^0.45.2",
         "jose": "^6.2.12",
         "pg": "^8.20.0",
+        "pstdio-logging": "workspace:*",
         "pstdio-service-telemetry": "workspace:*",
         "pstdio-sync-contracts": "workspace:*",
         "zod": "^4.3.6",

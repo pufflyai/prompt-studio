@@ -10,6 +10,7 @@ import { updateVectorAxis } from "./vector-value";
 interface VectorInputProps {
   id: string;
   name: string;
+  hideLabel?: boolean;
   description?: string;
   defaultValue: VectorValue;
   xLabel?: string;
@@ -85,14 +86,14 @@ export const VectorInput = (props: VectorInputProps) => {
 
   if (readOnly) {
     return (
-      <ParamEditorControlItem name={name} description={description}>
+      <ParamEditorControlItem hideLabel={props.hideLabel} name={name} description={description}>
         <ParamEditorReadOnlyValue>{`${value.x}, ${value.y}`}</ParamEditorReadOnlyValue>
       </ParamEditorControlItem>
     );
   }
 
   return (
-    <ParamEditorControlItem name={name} description={description} orientation="stacked">
+    <ParamEditorControlItem hideLabel={props.hideLabel} name={name} description={description} orientation="stacked">
       <ParamEditorInlineGroup>
         <VectorAxisField
           label={xLabel}

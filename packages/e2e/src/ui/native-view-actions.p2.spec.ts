@@ -36,6 +36,7 @@ test("native view actions load dependent options and submit explicit values", as
     "--outfile",
     join(sourcePath, "extension.ts"),
   ]);
+  const pstdio = { processEnvironment: ["EXPERIMENT_ACCESS_TOKEN"] };
   writeFileSync(
     join(sourcePath, "package.json"),
     JSON.stringify({
@@ -43,6 +44,7 @@ test("native view actions load dependent options and submit explicit values", as
       publisher: "e2e",
       version: "0.1.0",
       main: "extension.ts",
+      pstdio,
       type: "module",
       engines: { pstdio: `^${EXTENSION_API_VERSION}` },
     }),
@@ -62,7 +64,7 @@ test("native view actions load dependent options and submit explicit values", as
       data: {
         displayName: "Native actions",
         extensionId: "e2e.native-actions",
-        manifest: { id: "e2e.native-actions", name: "native-actions" },
+        manifest: { id: "e2e.native-actions", name: "native-actions", pstdio },
         name: "native-actions",
         sourceHash: "native-actions",
         sourceKind: "local_path",
@@ -169,4 +171,36 @@ test("native view actions load dependent options and submit explicit values", as
     await expect(dialog).toHaveCount(0);
     await testInfo.attach(`${view}-action`, { body: await page.screenshot(), contentType: "image/png" });
   }
+  await page.getByRole("option", { name: "Settings", exact: true }).click();
+  const submenu = page.getByRole("region", { name: "Settings navigation" }).getByText("Experiments", { exact: true });
+  const panel = page.getByRole("option", { name: "Experiment settings", exact: true });
+  await expect(submenu).toBeVisible();
+  await expect(panel).toBeHidden();
+  await submenu.click();
+  await expect(panel).toBeVisible();
+  await submenu.click();
+  await expect(panel).toBeHidden();
+  await submenu.click();
+  await panel.click();
+  const provider = page.getByRole("button", { name: "Experiment provider" });
+  await expect(provider).toHaveAttribute("aria-expanded", "false");
+  await provider.click();
+  const section = page.locator("section").filter({ has: provider });
+  const credential = page.getByLabel("Experiment token", { exact: true });
+  await expect(credential).toBeVisible();
+  await section.getByRole("button", { name: "Actions for Experiment settings" }).click();
+  await page.getByRole("menuitem", { name: "Advanced experiment" }).click();
+  await expect(page.getByRole("button", { name: "Apply advanced settings" })).toBeVisible();
+  await expect(page.getByText("Local note", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Europe", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "America", exact: true }).click();
+  await expect(page.getByText("Local note", { exact: true })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await section.getByRole("button", { name: "Run experiment", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Start experiment" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(provider).toBeVisible();
+  await provider.click();
+  await expect(section.getByRole("button", { name: "Run experiment" })).toBeHidden();
+  await expect(credential).toBeHidden();
 });

@@ -27,6 +27,11 @@ const useCatalogQuery = <T>(query: ScopedQuery<T>, active: boolean) => {
 };
 export const useProjectExtensionMetadata = (projectId: string | undefined) =>
   useCatalogQuery(getProjectExtensionQueries(projectId).metadata, Boolean(projectId));
+export const useEnabledProjectExtension = (projectId: string | undefined, extensionId: string) => {
+  const inventory = useScopedQuery(getProjectExtensionQueries(projectId).installed, Boolean(projectId));
+  const extension = inventory.data?.extensions.find((item) => item.enabled && item.extensionId === extensionId);
+  return { inventory, extension };
+};
 export const useProjectExtensions = (projectId: string | undefined) => {
   const queries = getProjectExtensionQueries(projectId);
   const completeQuery = queries.extensions;

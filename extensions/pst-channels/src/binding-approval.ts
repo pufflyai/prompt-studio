@@ -7,7 +7,11 @@ import { channelsChanged, readConnection } from "./store";
 
 const commandRef = "pstdio.channels.command.prepare-binding-approval";
 const waitMs = 10_000;
-const unavailable = () => channelError("target_unavailable", "The approved Supervisor binding could not be verified.");
+const unavailable = () =>
+  channelError(
+    "target_unavailable",
+    "Check access for this Slack channel in Supervisor → Instructions → Channels, then choose Supervisor again.",
+  );
 
 export const prepareBindingApproval = defineCommand({
   id: "prepare-binding-approval",

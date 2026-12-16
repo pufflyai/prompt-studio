@@ -111,11 +111,13 @@
       },
       "automations": {
         "title": "Automatizaciones",
-        "toggleAriaLabel": "Alternar automatización {{name}}",
-        "listStatus": "{{enabled}} de {{count}} automatizaciones habilitadas",
         "cron": "cron {{cron}}",
-        "stateOn": "activada",
-        "stateOff": "desactivada"
+        "everyMinute": "Cada minuto",
+        "everyHour": "Cada hora",
+        "dailyAt": "Todos los días a las {{time}}",
+        "empty": "No hay automatizaciones programadas",
+        "emptyHint": "Aquí aparecen las programaciones de las extensiones activadas.",
+        "loadFailed": "No se pudieron cargar las automatizaciones"
       },
       "connections": {
         "title": "Conexiones",
@@ -164,8 +166,9 @@
       "detail": {
         "back": "Extensiones",
         "sourcePath": "Carpeta de origen",
+        "configure": "Configurar",
         "tabs": {
-          "settings": "Configuración",
+          "management": "Gestión",
           "contributions": "Contribuciones"
         },
         "noContributions": "Esta extensión no declara ninguna contribución.",

@@ -67,6 +67,7 @@ export const extensionSettingsSectionRecordSchema = z.object({
   extensionId: z.string(),
   title: localizableStringSchema,
   scope: workbenchSettingsScopeSchema.optional(),
+  submenuIcon: z.string().min(1).optional(),
   order: z.number().optional(),
 });
 

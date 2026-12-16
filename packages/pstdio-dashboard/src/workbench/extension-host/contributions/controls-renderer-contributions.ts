@@ -5,6 +5,8 @@ import type { Disposable, ResourceRef } from "../../model";
 import type { WorkbenchExtensionCommandContext } from "../host/workbench-extension-command";
 import { createExtensionSlot, executeWorkbenchExtensionCommand } from "../host/workbench-extension-command";
 
+import { mapViewToolbarActions } from "./view-toolbar-actions";
+
 const localize = (value: unknown, fallback = "") => text(value as Parameters<typeof text>[0], fallback);
 export interface WorkbenchExtensionControlsAdapter {
   /** Supply a fallback resource when the widget placement carries none. */
@@ -53,6 +55,7 @@ const registerControlsRenderer = (
     icon: record.icon,
     body: {
       kind: "controls",
+      toolbarActions: mapViewToolbarActions(record),
       queryEvents: record.refreshEventIds,
       queryScope: { projectId: context.projectId, extensionId: record.extensionId },
       emptyTitle: localize(record.emptyTitle, ""),

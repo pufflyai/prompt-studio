@@ -15,7 +15,7 @@ import {
   requireExecutionWorkspace,
   requireProfileGeneration,
 } from "./profiles";
-import { loadRoutine } from "./routine-store";
+import { matchesRoutineSession, routineAdmissionGuard } from "./routine-store";
 import {
   hasFinishedScheduledSession,
   isExpired,
@@ -181,17 +181,6 @@ function admitSavedRun(ctx: CommandContext, saved: NonNullable<Awaited<ReturnTyp
   return pending;
 }
 
-async function routineAdmissionGuard(ctx: CommandContext, run: AgentRun) {
-  if (run.triggerKind !== "routine" && !run.routineId) return undefined;
-  const current = run.routineId ? await loadRoutine(ctx, run.routineId) : null;
-  if (!current?.routine.enabled || current.routine.revision !== run.routineRevision) {
-    const error = new Error("routine_changed: This routine was paused or changed before admission.");
-    error.name = "SessionCreateRefused";
-    throw error;
-  }
-  return { recordId: current.record.recordId, revision: current.record.revision };
-}
-
 async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
   const { run } = saved;
   if (!run.admissionKey || run.status === "refused" || run.status === "abandoned") return runState(run);
@@ -211,24 +200,23 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     const receipt = await withEnabledAgent(ctx, run.agentId, async ({ agent, record }) => {
       if (run.triggerKind === "scheduled") requireScheduledSnapshot(run, agent);
       const submission = {
+        ...(await routineAdmissionGuard(ctx, run)),
         key,
         precondition: { recordId: record.recordId, revision: record.revision },
         prompt: await loadTask(ctx.storage, saved),
         attachments: run.attachments?.map(({ fileId }) => ({ file_id: fileId })),
       };
-      const routineGuard = await routineAdmissionGuard(ctx, run);
       if (run.threadId) {
-        const thread = await replyThread(ctx, run.agentId, agent.deviceId, run.threadId);
+        const thread = await replyThread(ctx, run.agentId, agent.deviceId, run.threadId, run.triggerKind === "routine");
         return ctx.sessions.submissions.submit({
           ...submission,
-          target: { kind: "existing", sessionId: thread.sessionId },
+          target: thread.target,
         });
       }
       bound = await bindRunWorkspace(ctx, saved, runRef(ctx, run));
       if (bound.run.requestId || bound.run.status === "refused" || bound.run.status === "abandoned") return null;
       const input = {
         ...submission,
-        ...(routineGuard ? { preconditions: [routineGuard] } : {}),
         target: {
           kind: "new" as const,
           title: "Supervisor",
@@ -273,7 +261,7 @@ function unavailableThread() {
   return error;
 }
 
-async function replyThread(ctx: CommandContext, agentId: string, deviceId: string, id: string) {
+async function replyThread(ctx: CommandContext, agentId: string, deviceId: string, id: string, routine = false) {
   const thread = (await loadRun(ctx.storage, id))?.run;
   if (
     !thread ||
@@ -292,7 +280,14 @@ async function replyThread(ctx: CommandContext, agentId: string, deviceId: strin
     (receipt?.deviceId === deviceId && receipt.projectId === ctx.projectId ? receipt.sessionId : null);
   const session = sessionId ? await ctx.sessions.get(sessionId) : null;
   if (!sessionId || !session || session.archived) throw unavailableThread();
-  return { ...thread, sessionId };
+  if (routine && !matchesRoutineSession(thread, session)) throw unavailableThread();
+  const expectedRun = {
+    status: session.status,
+    startedAt: session.lastRequestStarted,
+    endedAt: session.lastRequestEnded,
+  };
+  const target = { kind: "existing" as const, sessionId, ...(routine ? { expectedRun } : {}) };
+  return { ...thread, sessionId, target };
 }
 
 export async function wakeAgent(

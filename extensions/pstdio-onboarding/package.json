@@ -1,6 +1,6 @@
 {
   "name": "onboarding",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "displayName": "Onboarding",
   "description": "Choose harnesses and default tools when opening a new project.",
   "publisher": "pstdio",

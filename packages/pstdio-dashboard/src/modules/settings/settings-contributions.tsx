@@ -11,6 +11,7 @@ import {
 } from "@/workbench/public/index";
 import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { AppearanceSettingsPanel } from "./components/appearance-settings-panel";
+import { AutomationSettingsPanel } from "./components/automation-settings-panel";
 import { CloudSettingsPanel } from "./components/cloud-settings-panel";
 import { KeyboardShortcutsSettingsPanel } from "./components/keyboard-shortcuts-settings-panel";
 import { ProjectDangerZone } from "./components/project-danger-zone";
@@ -37,6 +38,7 @@ const settingsViewIds = {
   appearance: "dashboard.settings.appearance",
   keyboardShortcuts: "dashboard.settings.keyboard-shortcuts",
   projectFolder: "dashboard.settings.project-folder",
+  automations: "dashboard.settings.automations",
   template: "dashboard.settings.template",
   dangerZone: "dashboard.settings.danger-zone",
 } as const;
@@ -48,6 +50,38 @@ const settingsItem = <TItem,>(input: WorkbenchPanelRenderInput, panelId: string)
     : undefined;
 };
 
+const registerAutomationSettings = (ctx: WorkbenchModuleContext) => {
+  const automationTitle = () => i18n.t("projectSettings.extensionsPanel.automations.title", { ns: "projects" });
+  ctx.views.registerView({
+    id: settingsViewIds.automations,
+    get title() {
+      return automationTitle();
+    },
+    body: {
+      kind: "react",
+      render: () => {
+        const projectId = getDashboardSelectedProjectId(ctx);
+        return projectId ? <AutomationSettingsPanel key={projectId} projectId={projectId} /> : null;
+      },
+    },
+  });
+  ctx.settings.registerPanel({
+    id: "automations",
+    get title() {
+      return automationTitle();
+    },
+    kind: "view",
+    section: "project",
+    scope: "project",
+    order: 30,
+    icon: "Timer",
+    viewId: settingsViewIds.automations,
+  });
+};
+
+// Registers the dashboard's settings sections and panels against the workbench
+// settings registry. The unified surface (`createWorkbenchSettingsModule`) turns
+// these into the navigation tree and dispatching panel.
 export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleContext) => {
   ctx.settings.registerSection({
     id: "workbench",
@@ -120,6 +154,7 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
       },
     },
   });
+  registerAutomationSettings(ctx);
   ctx.views.registerView({
     id: settingsViewIds.template,
     get title() {

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { planReplySegments, reconcileReplySegments } from "./reply-segments";
+import type { SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { finalSlackText, planReplySegments, reconcileReplySegments } from "./reply-segments";
 
 test("the same request and text get the same bounded segment identities across restarts", () => {
   const text = `${"😀".repeat(1550)}\n\n${"b".repeat(3300)}`;
@@ -43,4 +44,24 @@ test("blank multipart segments are skipped with the original delivery IDs for vi
   const baseline = planReplySegments("thread", "request-a", `${leading}${"b".repeat(3000)}c`);
   const actual = planReplySegments("thread", "request-a", `${leading}${" ".repeat(3000)}c`);
   expect(actual).toEqual([baseline[0]!, baseline[2]!]);
+});
+
+test("a final text cut at the limit ends with a marker and never splits a character", () => {
+  const receipt = { assistantMessageIds: ["answer"] } as SessionSubmissionReceipt;
+  const answer = (text: string) => [
+    { id: "answer", role: "assistant" as const, parts: [{ type: "text" as const, text }] },
+  ];
+  const cut = finalSlackText(receipt, answer(`${"a".repeat(9)}😀😀`), 11);
+  expect(cut).toBe(`${"a".repeat(9)}…`);
+  expect(finalSlackText(receipt, answer("a".repeat(20)), 10)).toBe(`${"a".repeat(9)}…`);
+  expect(finalSlackText(receipt, answer("a".repeat(10)), 10)).toBe("a".repeat(10));
+});
+
+test("a final text whose first part exactly fills the limit still marks the cut", () => {
+  const receipt = { assistantMessageIds: ["answer"] } as SessionSubmissionReceipt;
+  const parts = [
+    { type: "text" as const, text: "a".repeat(10) },
+    { type: "text" as const, text: "b" },
+  ];
+  expect(finalSlackText(receipt, [{ id: "answer", role: "assistant", parts }], 10)).toBe(`${"a".repeat(9)}…`);
 });

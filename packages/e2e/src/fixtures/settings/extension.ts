@@ -22,6 +22,12 @@ export default defineExtension({
   settingsSections: [section],
   views: [view],
   settingsPanels: [
-    defineSettingsPanel({ id: "project", view: view.ref, slot: workbenchSlots.projectSettings, section: section.ref }),
+    defineSettingsPanel({
+      id: "project",
+      settingKeys: ["value"],
+      view: view.ref,
+      slot: workbenchSlots.projectSettings,
+      section: section.ref,
+    }),
   ],
 });

@@ -100,6 +100,7 @@ export interface InternalWorkbenchExtensionMetadata {
     extensionId: string;
     viewId: string;
     slotId: string;
+    settingKeys?: string[];
     parentPanelId?: string;
     scope: "global" | "project";
     title: MetadataView["title"];
