@@ -142,6 +142,9 @@ const setup = async ({ replyMode }: { replyMode?: Binding["replyMode"] } = {}) =
       },
     },
   });
+  // Messages whose eyes reaction was cleared.
+  const cleared: string[] = [];
+  Object.assign(ctx, { clearReaction: (event: { id: string }) => cleared.push(event.id) });
   const posts: string[] = [];
   const gateway = { up: true, calls: 0, down: (_call: number) => false };
   const permission = async (authorize?: () => Promise<boolean | "pending">): Promise<PostResult | undefined> => {
@@ -185,7 +188,7 @@ const setup = async ({ replyMode }: { replyMode?: Binding["replyMode"] } = {}) =
   };
   const inbound = async () => (await readInbound(storage, inboundId(root))).value;
   await acceptInbound(storage, root);
-  return { ctx, storage, state, posts, actions, hooks, gateway, transport, drain, finish, inbound };
+  return { ctx, storage, state, posts, actions, hooks, gateway, transport, drain, finish, inbound, cleared };
 };
 
 test("reads only a settled opening that belongs to the request", () => {
@@ -1303,4 +1306,17 @@ test("a multipart answer without a plan keeps its first text across retries", as
   expect(posts.join("")).not.toContain("y");
   expect(posts.join("")).toBe(first);
   expect((await inbound())?.status).toBe("completed");
+});
+
+test("the plan keeps the eyes reaction, and the answer clears it", async () => {
+  const { state, posts, drain, finish, cleared } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  expect(posts).toEqual([opening]);
+  expect(cleared).toEqual([]);
+  finish("completed");
+  await drain(4);
+  expect(posts).toEqual([opening, "The build is green again."]);
+  expect(cleared.length).toBeGreaterThan(0);
 });

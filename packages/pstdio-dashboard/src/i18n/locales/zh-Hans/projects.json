@@ -106,11 +106,13 @@
       },
       "automations": {
         "title": "自动化",
-        "toggleAriaLabel": "切换自动化 {{name}}",
-        "listStatus": "{{count}} 个自动化中已启用 {{enabled}} 个",
         "cron": "cron {{cron}}",
-        "stateOn": "开",
-        "stateOff": "关"
+        "everyMinute": "每分钟",
+        "everyHour": "每小时",
+        "dailyAt": "每天 {{time}}",
+        "empty": "暂无定时自动化任务",
+        "emptyHint": "已启用的扩展所提供的定时任务会显示在这里。",
+        "loadFailed": "无法加载自动化任务"
       },
       "connections": {
         "title": "连接",
@@ -159,8 +161,9 @@
       "detail": {
         "back": "扩展",
         "sourcePath": "源文件夹",
+        "configure": "配置",
         "tabs": {
-          "settings": "设置",
+          "management": "管理",
           "contributions": "贡献"
         },
         "noContributions": "此扩展未声明任何贡献。",

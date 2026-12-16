@@ -1,4 +1,3 @@
-import type { CommandContext } from "@pstdio/sdk/extensions";
 import {
   type Delivery,
   type DeliveryAuthorization,
@@ -8,9 +7,10 @@ import {
   type SlackStreamAction,
   type SlackTarget,
 } from "./delivery";
+import { type InboundContext, replyJournal } from "./inbound-status";
 import type { Inbound } from "./inbound-store";
 import { planReplySegments } from "./reply-segments";
-import { type Connection, deliveryJournal, readDelivery, save, schemaValue } from "./store";
+import { type Connection, readDelivery, save, schemaValue } from "./store";
 
 export const maxSlackStreamLength = 12_000;
 type Operation = { schema: 1; digest: string; delivery: Delivery };
@@ -20,7 +20,7 @@ type ReplyStep = { id: string; action: SlackStreamAction };
 const digestOf = (value: string) => Bun.CryptoHasher.hash("sha256", value, "hex");
 
 const stageStreamOperation = async (
-  storage: CommandContext["storage"],
+  storage: InboundContext["storage"],
   event: Inbound,
   target: SlackTarget,
   { id, action }: ReplyStep,
@@ -107,7 +107,7 @@ export const streamSlackReply = async ({
   authorize,
   text,
 }: {
-  ctx: CommandContext;
+  ctx: InboundContext;
   event: Inbound;
   requestId: string;
   running: Connection;
@@ -121,7 +121,7 @@ export const streamSlackReply = async ({
   const existing = schemaValue<{ schema: 1; digest: string }>(plan);
   if (existing && existing.digest !== digest) return { status: "uncertain" as const };
   if (!existing && !(await save(ctx.storage, plan, { schema: 1, digest }))) return { status: "pending" as const };
-  const journal = deliveryJournal(ctx.storage);
+  const journal = replyJournal(ctx, event);
   let waitingForDeliveryId: string | undefined;
   const target = {
     teamId: event.teamId,

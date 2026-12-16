@@ -109,7 +109,6 @@ export const AvailableExtensionDetail = (props: AvailableExtensionDetailProps) =
                 metadata={metadata}
                 preview={metadata?.preview}
                 extensionId={metadata?.extensions[0]?.id ?? extensionId}
-                automations={[]}
               />
             )}
           </Stack>

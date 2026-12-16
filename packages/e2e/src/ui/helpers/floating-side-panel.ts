@@ -149,7 +149,7 @@ export const verifyFreeFloatingSidePanel = async (page: Page, info: TestInfo) =>
   await panel.getByRole("button", { name: "Close Side Panel", exact: true }).click();
   await page.getByRole("option", { name: "Settings", exact: true }).click();
   await page.getByRole("option", { name: "Appearance", exact: true }).click();
-  await page.getByRole("button", { name: "Move freely", exact: true }).click();
+  await page.getByRole("button", { name: "Floating panel movement Move freely", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "Snap to alignment", exact: true }).click();
   await expect(panel).toHaveAttribute("data-floating-panel-movement", "snap");
   await page.keyboard.press("Escape");

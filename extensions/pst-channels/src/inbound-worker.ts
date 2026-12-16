@@ -1,7 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
 import type { DeliveryAuthorization, DeliveryTransport } from "./delivery";
-import { setInboundStatus } from "./inbound-status";
+import { type InboundContext, replyContext, setInboundStatus } from "./inbound-status";
 import {
   allowsInbound,
   type Binding,
@@ -77,7 +77,7 @@ const associateThread = async (ctx: CommandContext, event: Inbound, receipt: Ses
 };
 
 const getAdmission = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   event: Inbound,
   { binding, precondition }: MatchedBinding,
   deviceId: string,
@@ -97,6 +97,9 @@ const getAdmission = async (
   // Supervisor is asked to open with its plan so Channels can post it while the run continues.
   const { text, attachments } = await slackRequest(ctx, event, files, binding.agentTarget ? planOpening : "");
   if (!(await allow())) return null;
+  // Receipt recovery, Slack audience verification and the live binding
+  // guard all passed. Dispatch before submission without awaiting any reaction I/O.
+  if (!event.files?.length) ctx.addReaction?.(event);
   if (binding.agentTarget)
     return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments);
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
@@ -141,7 +144,7 @@ const gatewayPermit =
     (await localGateway()) ? !!(await matchingBinding(ctx, event)) : "pending";
 
 const advanceInbound = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   event: Inbound,
   matched: MatchedBinding,
   running: Connection,
@@ -163,6 +166,12 @@ const advanceInbound = async (
     const audience = transport.audience ? await transport.audience(target) : true;
     if (audience === false) await setInboundStatus(ctx, event, "skipped", "audience_unavailable");
     if (audience !== true) return null;
+    // Authorize file access before potentially long downloads. Use the same
+    // fresh audience for eyes, then recheck the binding before submission.
+    if (event.files?.length) {
+      if (!(await allow())) return null;
+      ctx.addReaction?.(event);
+    }
     return prepareSlackFiles(ctx, event, target, transport.slackFile?.bind(transport));
   });
   if (!receipt) return;
@@ -196,7 +205,15 @@ const advanceInbound = async (
   }
   if (event.status !== "replying") return setInboundStatus(ctx, correlated, "replying");
   if (!(await allow())) return;
-  const reply = { ctx, event, receipt, running, transport, authorize: allowReply, replyMode: binding.replyMode };
+  const reply = {
+    ctx: replyContext(ctx),
+    event,
+    receipt,
+    running,
+    transport,
+    authorize: allowReply,
+    replyMode: binding.replyMode,
+  };
   const decided = binding.agentTarget ? await answerEarlyPlan(reply) : undefined;
   if (decided === true) return;
   return sendFinal({ ...reply, answer: decided?.answer });
@@ -240,7 +257,7 @@ const recordAdmissionError = async (
 };
 
 export const drainInbound = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   running: Connection,
   transport: DeliveryTransport,
   localGateway: () => Promise<boolean>,

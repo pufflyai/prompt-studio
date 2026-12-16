@@ -108,7 +108,8 @@ export const sendEarlyPlan = async (
       });
     plan = await replyDelivery(ctx, event, id, limitOpening(text));
   }
-  await dispatchReply(ctx, plan, running, transport, authorize);
+  // The request is still working, so the plan leaves the eyes reaction in place.
+  await dispatchReply({ ...ctx, clearReaction: undefined }, event, plan, running, transport, authorize);
 };
 
 // Tells the thread that a request with a plan above stopped. Returns false while the note still
@@ -123,7 +124,7 @@ const noteStoppedRequest = async (
 ) => {
   const id = planStepIds(event, requestId).stoppedNote;
   const note = (await deliveryJournal(ctx.storage).read(id)) ?? (await replyDelivery(ctx, event, id, planStoppedNote));
-  const result = await dispatchReply(ctx, note, running, transport, authorize);
+  const result = await dispatchReply(ctx, event, note, running, transport, authorize);
   if (result?.status === "delivered") return true;
   if (result?.status === "uncertain") {
     await setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", id);

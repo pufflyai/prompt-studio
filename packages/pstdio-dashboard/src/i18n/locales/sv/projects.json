@@ -101,11 +101,13 @@
       },
       "automations": {
         "title": "Automatiseringar",
-        "toggleAriaLabel": "Slå på eller av automatiseringen {{name}}",
-        "listStatus": "{{enabled}} av {{count}} automatiseringar är aktiverade",
         "cron": "cron {{cron}}",
-        "stateOn": "på",
-        "stateOff": "av"
+        "everyMinute": "Varje minut",
+        "everyHour": "Varje timme",
+        "dailyAt": "Dagligen kl. {{time}}",
+        "empty": "Inga schemalagda automatiseringar",
+        "emptyHint": "Här visas scheman från aktiverade tillägg.",
+        "loadFailed": "Det gick inte att läsa in automatiseringar"
       },
       "connections": {
         "title": "Anslutningar",
@@ -139,8 +141,9 @@
       "detail": {
         "back": "Tillägg",
         "sourcePath": "Källmapp",
+        "configure": "Konfigurera",
         "tabs": {
-          "settings": "Inställningar",
+          "management": "Hantering",
           "contributions": "Bidrag"
         },
         "noContributions": "Tillägget innehåller inga bidrag.",

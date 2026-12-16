@@ -5,24 +5,19 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 import { useActionError } from "@/shared/components/use-action-error";
-import { executeExtensionCommandValue } from "@/shared/extensions/api";
-import { useProjectedAutomationPreferences } from "@/shared/extensions/automation-preferences";
 import { saveExtensionFile } from "@/shared/extensions/save-extension-file";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import {
   useExtensionContributions,
-  useProjectExtensionSettings,
   useReloadProjectExtension,
-  useSetExtensionAutomationEnabled,
   useUninstallProjectExtension,
-  useUpdateProjectExtensionSetting,
 } from "@/shared/extensions/use-project-extensions";
 import type { WorkbenchPanelRenderInput } from "@/workbench/public/index";
+import { useWorkbenchStore, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { useExtensionProcessEnvironment } from "../data/use-extension-process-environment";
 import type { ExtensionActionState } from "./extension-action-feedback";
 import { ExtensionDetail } from "./extension-detail";
 import { unavailableExtensionHarnesses } from "./extension-harness-availability";
-import { ExtensionSettingsViews } from "./extension-settings-views";
 
 interface ExtensionDetailContainerProps {
   projectId: string | undefined;
@@ -36,7 +31,7 @@ interface ExtensionDetailContainerProps {
   metadata: DashboardExtensionMetadata | undefined;
   agents?: AgentInfo[];
   onBack: () => void;
-  settingsInput?: WorkbenchPanelRenderInput;
+  settingsInput: WorkbenchPanelRenderInput;
 }
 
 export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) => {
@@ -55,14 +50,21 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
   const toggleAction = action?.operation === "toggle" ? action : undefined;
   const upgradeAction = toggleAction ? undefined : action;
   const { showError, errorNotice, clearError } = useActionError();
-  const settingsPanels =
-    metadata?.settingsPanels.filter(
-      (panel) => panel.extensionId === extension.extensionId && panel.slot.id === "extension.settings",
-    ) ?? [];
+  const { workbench } = settingsInput;
+  const panelId = useWorkbenchStore(
+    workbench.settings.store,
+    () =>
+      workbench.settings
+        .listPanels()
+        .find(
+          (panel) =>
+            panel.kind === "view" &&
+            panel.extension?.id === extension.extensionId &&
+            !panel.parentPanelId &&
+            workbench.context.matches(panel.when),
+        )?.id,
+  );
   const { t } = useTranslation("projects");
-  const setAutomationEnabled = useSetExtensionAutomationEnabled(projectId);
-  const settingTarget = { projectId, instanceId: extension.id, installedExtensionId: extension.installedExtensionId };
-  const settingsQuery = useProjectExtensionSettings(settingTarget);
   const environmentPermission = useExtensionProcessEnvironment(
     projectId,
     extension.extensionId,
@@ -71,7 +73,6 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
   // The per-extension endpoint documents contributions even while the extension
   // is disabled, unlike the workbench metadata which only covers enabled ones.
   const contributionsQuery = useExtensionContributions(projectId, extension.id);
-  const updateSetting = useUpdateProjectExtensionSetting(projectId);
   const reload = useReloadProjectExtension(projectId);
   const uninstall = useUninstallProjectExtension(projectId);
   const [exporting, setExporting] = useState(false);
@@ -99,10 +100,6 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
   const [deleteUserData, setDeleteUserData] = useState(false);
 
   const contributions = contributionsQuery.data;
-  const automationPreferences = useProjectedAutomationPreferences(projectId, contributions?.automations);
-  const automations = automationPreferences.rows.filter(
-    (automation) => automation.extensionId === extension.extensionId,
-  );
   const diagnostics = (metadata?.diagnostics ?? []).filter(
     (diagnostic) => diagnostic.extensionId === extension.extensionId,
   );
@@ -148,7 +145,7 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
       <ExtensionDetail
         exporting={exporting}
         onExport={projectId ? () => void handleExport() : undefined}
-        workbench={settingsInput?.workbench}
+        workbench={workbench}
         projectId={projectId}
         extension={extension}
         hasStaleEnvironmentGrant={environmentPermission.data?.stale}
@@ -158,13 +155,11 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
           contributionsQuery.isSuccess ? contributions?.harnesses : undefined,
           agents,
         )}
-        automations={automations}
         diagnostics={diagnostics}
-        settings={settingsQuery.data?.settings ?? []}
-        settingsViews={
-          settingsInput && settingsPanels.length ? (
-            <ExtensionSettingsViews input={settingsInput} panels={settingsPanels} />
-          ) : undefined
+        onConfigure={
+          panelId
+            ? () => void workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, { panelId })
+            : undefined
         }
         reloading={reload.isPending}
         sourceChanging={props.sourceChanging}
@@ -177,27 +172,7 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
         onRetryToggle={onRetryAction}
         onRetryUpgrade={upgradeAction?.status === "error" ? onRetryAction : undefined}
         uninstalling={uninstall.isPending}
-        togglingAutomation={automationPreferences.instances.has(extension.id)}
         onToggle={props.onToggle}
-        onToggleAutomation={(automation, enabled) =>
-          setAutomationEnabled.mutate(
-            { instanceId: extension.id, automationId: automation.id, enabled },
-            { onError: (error) => showError({ title: error.message }) },
-          )
-        }
-        executeOptionCommand={(commandId, params, signal) => {
-          if (!projectId) return Promise.reject(new Error("Setting options need a project."));
-          return executeExtensionCommandValue(projectId, commandId, params, signal);
-        }}
-        onChangeSetting={(key, value) => {
-          clearError();
-          const setting = settingsQuery.data?.settings.find((record) => record.key === key);
-          if (!setting) return;
-          updateSetting.mutate(
-            { target: settingTarget, setting: { key, scope: setting.scope, extensionId: setting.extensionId }, value },
-            { onError: (error) => showError({ title: error.message }) },
-          );
-        }}
         onReload={handleReload}
         onUpgrade={onUpgrade}
         onUninstall={() => {

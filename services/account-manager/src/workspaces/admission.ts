@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { createLogger } from "pstdio-logging";
 import { z } from "zod";
 
 export const workspacePolicyConfig = z.strictObject({
@@ -107,9 +108,49 @@ function hasTerminationProof(request: z.infer<typeof reconcile>, namespace: stri
   );
 }
 
-export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
+const logger = createLogger({
+  service: "manager",
+  component: "workspace-admission",
+  level: "warn",
+  targets: [{ type: "stdout" }],
+});
+
+type BudgetMonth = { month: string; remaining: number | null };
+
+type BudgetWarning = {
+  event: "workspace.budget_unfunded" | "workspace.budget_exhausted";
+  deployment: string;
+  template: string;
+  month: string;
+  remainingCents: number | null;
+  requiredCents: number;
+};
+
+export function createWorkspaceAdmission(
+  pool: Pool,
+  config: PolicyConfig,
+  warn: (warning: BudgetWarning) => void = (warning) =>
+    logger.warn(warning, "Monthly budget blocked workspace admission"),
+) {
+  // The controller retries queued launches. Keep one warning timestamp per configured template.
+  const lastWarning = new Map<string, { event: string; month: string; at: number }>();
   const credential = hash(`Bearer ${config.token}`);
   const { deployment, namespace } = config;
+
+  function hasBudget(months: BudgetMonth[], template: string, requiredCents: number) {
+    if (!months.length) return false;
+    const blocked = months.find(({ remaining }) => remaining === null || remaining < requiredCents);
+    if (!blocked) return true;
+    const { month, remaining } = blocked;
+    const event = remaining === null ? "workspace.budget_unfunded" : "workspace.budget_exhausted";
+    const last = lastWarning.get(template);
+    const now = performance.now();
+    if (!last || last.event !== event || last.month !== month || now - last.at >= 60_000) {
+      lastWarning.set(template, { event, month, at: now });
+      warn({ event, deployment, template, month, remainingCents: remaining, requiredCents });
+    }
+    return false;
+  }
 
   async function reserve(input: z.infer<typeof launch>) {
     const { workspace_id, principal_id, template_name } = input;
@@ -138,15 +179,15 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
       }
       if (active[0].active >= 12) return capacity();
       // Reserve the entire amount in every touched UTC month. Retain the charge after releasing the slot.
-      const { rows: months } = await client.query<{ month: string; remaining: number | null }>(
+      const { rows: months } = await client.query<BudgetMonth>(
         `WITH required AS (SELECT unnest($1::date[]) AS month)
-         SELECT required.month::text, (20000 - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
+         SELECT required.month::text, (50000 - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
          FROM required LEFT JOIN ${schema}.months funded ON funded.month = required.month
          LEFT JOIN ${schema}.charges charge ON charge.month = required.month
-         GROUP BY required.month, funded.fixed_cents`,
+         GROUP BY required.month, funded.fixed_cents ORDER BY required.month`,
         [workspaceBudgetMonths(new Date(at), minutes)],
       );
-      if (!months.length || months.some(({ remaining }) => remaining === null || remaining < cents)) return capacity();
+      if (!hasBudget(months, template_name, cents)) return capacity();
       await client.query(
         `INSERT INTO ${schema}.reservations (deployment, workspace_id, principal_id, template_name, reserved_until)
          VALUES ($1, $2, $3, $4, $6::timestamptz + $5::int * interval '1 minute')`,

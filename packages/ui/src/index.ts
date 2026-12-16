@@ -142,6 +142,7 @@ export {
 export { UnresolvedSubmission, UnresolvedSubmissionError } from "./components/primitives/unresolved-submission";
 export {
   type SettingsControlProps,
+  SettingsField,
   SettingsGroup,
   type SettingsGroupProps,
   SettingsList,

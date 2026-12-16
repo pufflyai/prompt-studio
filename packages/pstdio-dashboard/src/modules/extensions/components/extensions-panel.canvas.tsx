@@ -1,11 +1,6 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import type {
-  ExtensionDiagnostic,
-  ProjectExtensionInstance,
-  WorkbenchExtensionAutomationRecord,
-} from "@pstdio/sdk/api";
+import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import type { AgentInfo } from "pstdio-api-contracts";
-import { useState } from "react";
 import { ExtensionsPanelView } from "./extensions-panel-view";
 
 const installedExtensions: ProjectExtensionInstance[] = [
@@ -120,28 +115,6 @@ const installedExtensions: ProjectExtensionInstance[] = [
     updateAvailable: false,
   },
 ];
-const automations: WorkbenchExtensionAutomationRecord[] = [
-  {
-    id: "pstdio-planner.refine-tickets",
-    localId: "refine-tickets",
-    extensionId: "pstdio.planner",
-    extensionInstanceId: "planner-instance",
-    title: "Refine open tickets",
-    cron: "0 6 * * *",
-    commandId: "pstdio-planner.refine",
-    enabled: true,
-  },
-  {
-    id: "pstdio-planner.stuck-work-sweep",
-    localId: "stuck-work-sweep",
-    extensionId: "pstdio.planner",
-    extensionInstanceId: "planner-instance",
-    title: "Sweep stuck work",
-    cron: "*/30 * * * *",
-    commandId: "pstdio-planner.sweep",
-    enabled: false,
-  },
-];
 const diagnostics: ExtensionDiagnostic[] = [
   {
     code: "stale-template",
@@ -236,7 +209,6 @@ export const Populated: Story = {
       },
     ],
     diagnostics,
-    automations,
   },
 };
 const remote = {
@@ -258,7 +230,6 @@ export const HarnessUnavailable: Story = {
     extensions: [remote],
     marketplace: [],
     diagnostics: [],
-    automations: [],
     harnesses: [{ id: remoteAgent.id, localId: "helper", extensionId: remote.extensionId }],
     agents: [remoteAgent],
   },
@@ -291,7 +262,6 @@ export const Empty: Story = {
     extensions: [],
     marketplace,
     diagnostics: [],
-    automations: [],
   },
 };
 export const Mutating: Story = {
@@ -300,7 +270,6 @@ export const Mutating: Story = {
     extensions: installedExtensions,
     marketplace,
     diagnostics: [],
-    automations,
     actionStates: { "planner-instance": { operation: "toggle", status: "running", label: "Updating Project Planner" } },
   },
 };
@@ -310,7 +279,6 @@ export const InstallingMultipleAvailableExtensions: Story = {
     extensions: installedExtensions,
     marketplace,
     diagnostics: [],
-    automations,
     actionStates: {
       "marketplace:notes": { status: "running", label: "Installing" },
       "marketplace:pstdio-planner": { status: "running", label: "Installing" },
@@ -323,7 +291,6 @@ export const HealthPopoverOpen: Story = {
     extensions: installedExtensions,
     marketplace,
     diagnostics,
-    automations,
   },
 };
 // A catalog extension that fails to load can take a newer release, so the popover offers Upgrade.
@@ -333,7 +300,6 @@ export const FailedCatalogExtension: Story = {
     extensions: [{ ...failedExtension, canUpgrade: true }],
     marketplace,
     diagnostics: [],
-    automations: [],
   },
 };
 // A local source is fixed where it lives, so the popover offers Copy error only.
@@ -351,7 +317,6 @@ export const FailedLocalExtension: Story = {
     ],
     marketplace,
     diagnostics: [],
-    automations: [],
   },
 };
 // Each row that can take a newer release shows an upgrade button, and the header offers one action
@@ -362,7 +327,6 @@ export const UpgradesAvailable: Story = {
     extensions: installedExtensions,
     marketplace,
     diagnostics: [],
-    automations,
     onUpgradeAll: noop,
   },
 };
@@ -372,7 +336,6 @@ export const UpgradingOneExtension: Story = {
     extensions: installedExtensions,
     marketplace,
     diagnostics: [],
-    automations,
     actionStates: {
       "planner-instance": { status: "running", label: "Upgrading Project Planner" },
     },
@@ -385,7 +348,6 @@ export const UpgradingAll: Story = {
     extensions: installedExtensions,
     marketplace,
     diagnostics: [],
-    automations,
     batch: { ids: ["pstdio-planner", "extension-lab"], running: true, completed: 0, failed: 0, reviewRequired: 0 },
     actionStates: {
       "planner-instance": { status: "running", label: "Upgrading Project Planner" },
@@ -400,7 +362,6 @@ export const NothingToUpgrade: Story = {
     extensions: installedExtensions.map((extension) => ({ ...extension, canUpgrade: false })),
     marketplace,
     diagnostics: [],
-    automations,
   },
 };
 export const AddingLocalFolder: Story = {
@@ -409,7 +370,6 @@ export const AddingLocalFolder: Story = {
     extensions: installedExtensions,
     marketplace,
     diagnostics: [],
-    automations,
     actionStates: { $folder: { status: "running", label: "Adding my-extension…" } },
   },
 };
@@ -435,7 +395,6 @@ export const LinkedSharedFolder: Story = {
     ],
     marketplace,
     diagnostics: [],
-    automations,
   },
 };
 export const LinkingSharedFolder: Story = {
@@ -444,7 +403,6 @@ export const LinkingSharedFolder: Story = {
     extensions: installedExtensions,
     marketplace,
     diagnostics: [],
-    automations,
     actionStates: { $folder: { status: "running", label: "Linking team-tool…" } },
   },
 };
@@ -461,31 +419,7 @@ export const LongIdentities: Story = {
       extensionId: `acme.${"extension-".repeat(40)}tools`,
     })),
     diagnostics: [],
-    automations: [],
   },
-};
-
-export const InteractiveAutomations = () => {
-  const [extensions, setExtensions] = useState(installedExtensions);
-  const [schedules, setSchedules] = useState(automations);
-  return (
-    <ExtensionsPanelView
-      extensions={extensions}
-      marketplace={marketplace}
-      diagnostics={diagnostics}
-      automations={schedules}
-      onToggle={(extension, enabled) =>
-        setExtensions((current) => current.map((entry) => (entry.id === extension.id ? { ...entry, enabled } : entry)))
-      }
-      onToggleAutomation={async (_extension, automation, enabled) =>
-        setSchedules((current) => current.map((entry) => (entry.id === automation.id ? { ...entry, enabled } : entry)))
-      }
-    />
-  );
-};
-
-export const AutomationSaving: Story = {
-  args: { ...Populated.args, togglingAutomation: true },
 };
 
 export const VersionLabels: Story = {

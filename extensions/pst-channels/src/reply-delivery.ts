@@ -1,7 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
-import { setInboundStatus } from "./inbound-status";
+import { type InboundContext, replyJournal, setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
 import { maxSlackReplyLength, planReplySegments, reconcileReplySegments, shorten } from "./reply-segments";
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
@@ -46,7 +46,8 @@ export const replyState = (first: Delivery | undefined) => {
 };
 
 export const dispatchReply = (
-  ctx: CommandContext,
+  ctx: InboundContext,
+  event: Inbound,
   reply: Delivery,
   running: Connection,
   transport: DeliveryTransport,
@@ -54,7 +55,8 @@ export const dispatchReply = (
 ) =>
   dispatchDelivery({
     id: reply.id,
-    journal: deliveryJournal(ctx.storage),
+    // Slack showing a reply clears the message's eyes reaction.
+    journal: replyJournal(ctx, event),
     transport: {
       post: ({ target, text, authorize }) =>
         transport.post({ target: { ...target, generation: running.generation }, text, authorize }),
@@ -65,7 +67,7 @@ export const dispatchReply = (
   });
 
 export type FinalReply = {
-  ctx: CommandContext;
+  ctx: InboundContext;
   event: Inbound;
   receipt: SessionSubmissionReceipt;
   running: Connection;
@@ -100,7 +102,7 @@ const sendMultipart = async (reply: FinalReply) => {
       if (permission === "pending") return "queued";
       if (!permission) return "abandoned";
       const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text));
-      const result = await dispatchReply(ctx, pending, running, transport, authorize);
+      const result = await dispatchReply(ctx, event, pending, running, transport, authorize);
       if (result?.status === "failed") failed = result;
       return readStatus(result) ?? "queued";
     },
@@ -123,7 +125,7 @@ const sendReply = async (final: FinalReply) => {
     if (!text) return;
     reply = await replyDelivery(ctx, event, replyId(event), text);
   }
-  const result = await dispatchReply(ctx, reply, running, transport, authorize);
+  const result = await dispatchReply(ctx, event, reply, running, transport, authorize);
   if (!result) return;
   if (result.status === "delivered") return setInboundStatus(ctx, event, "completed");
   if (result.status === "uncertain") {

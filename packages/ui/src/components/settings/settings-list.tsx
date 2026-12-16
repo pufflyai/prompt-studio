@@ -71,7 +71,7 @@ export const SettingsRow = (props: SettingsRowProps) => {
         },
       }}
     >
-      <Stack gap="2xs" minW="0" opacity={disabled ? 0.6 : undefined}>
+      <Stack gap="2xs" minW="0" overflowWrap="anywhere" opacity={disabled ? 0.6 : undefined}>
         <Text asChild textStyle="label/M/medium">
           {render && labelFor ? (
             <label id={labelId} htmlFor={id}>
@@ -107,7 +107,7 @@ export const SettingsRow = (props: SettingsRowProps) => {
 };
 
 export interface SettingsGroupProps {
-  title: ReactNode;
+  title?: ReactNode;
   description?: ReactNode;
   /** The heading element; use `h3` when the group sits under another heading of the same level. */
   headingAs?: "h2" | "h3" | "h4";
@@ -120,24 +120,26 @@ export const SettingsGroup = ({ title, description, headingAs = "h2", children }
     // The group is the container its rows measure. A container has no intrinsic width, so it takes the full width
     // instead of shrinking to nothing inside a shrink-to-fit parent.
     <Stack
-      as="section"
-      aria-labelledby={id}
+      as={title ? "section" : "div"}
+      aria-labelledby={title ? id : undefined}
       gap="0"
       w="full"
       minW="0"
       data-settings-group=""
       css={{ containerType: "inline-size", containerName: "settings" }}
     >
-      <Stack gap="2xs" pb="md">
-        <Text as={headingAs} id={id} textStyle="label/M/medium">
-          {title}
-        </Text>
-        {description ? (
-          <Text color="fg.muted" textStyle="paragraph/S/regular">
-            {description}
+      {title && (
+        <Stack gap="2xs" pb="md">
+          <Text as={headingAs} id={id} textStyle="label/M/medium">
+            {title}
           </Text>
-        ) : null}
-      </Stack>
+          {description ? (
+            <Text color="fg.muted" textStyle="paragraph/S/regular">
+              {description}
+            </Text>
+          ) : null}
+        </Stack>
+      )}
       {children}
     </Stack>
   );
@@ -179,7 +181,7 @@ export interface SettingsListProps {
   headingAs?: SettingsGroupProps["headingAs"];
 }
 
-const SettingsField = ({ field }: { field: SettingsListField }) => {
+export const SettingsField = ({ field }: { field: SettingsListField }) => {
   const row = { label: field.label, description: field.description, status: field.status, disabled: field.disabled };
   switch (field.type) {
     case "boolean":

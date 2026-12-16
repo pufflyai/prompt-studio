@@ -57,8 +57,6 @@
     "language": "Language",
     "languageHelper": "Applies to Prompt Studio and extensions that support the language.",
     "systemLanguage": "Use system language",
-    "openRelatedResources": "Open related resources",
-    "openRelatedResourcesHelper": "Automatically open a recent related resource of each kind as an unpinned preview.",
     "defaultSidePanel": "Default Side Panel",
     "defaultSidePanelHelper": "Opens when you click the bubble.",
     "defaultPanel": "Default ({{panel}})",

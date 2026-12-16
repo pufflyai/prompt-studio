@@ -1,4 +1,5 @@
 import { defineExtension, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
+import { approveAlerts, destinationChoices, disableAlerts, routineChoices } from "./src/alert-setup";
 import { inboundCommands } from "./src/bindings";
 import { channelCommands } from "./src/commands";
 import { connectionCommands, connectionOpened, connectionSchedule } from "./src/connection";
@@ -19,6 +20,10 @@ export default defineExtension({
     conversations,
     grants,
     configureAlerts,
+    routineChoices,
+    destinationChoices,
+    approveAlerts,
+    disableAlerts,
     queueAlert,
     supervisorDestinations,
     ...Object.values(connectionCommands),

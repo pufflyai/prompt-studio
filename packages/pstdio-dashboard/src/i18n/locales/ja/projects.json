@@ -106,11 +106,13 @@
       },
       "automations": {
         "title": "自動化",
-        "toggleAriaLabel": "自動化{{name}}を切り替え",
-        "listStatus": "{{count}}件中{{enabled}}件の自動化が有効",
         "cron": "cron {{cron}}",
-        "stateOn": "オン",
-        "stateOff": "オフ"
+        "everyMinute": "毎分",
+        "everyHour": "毎時",
+        "dailyAt": "毎日 {{time}}",
+        "empty": "スケジュールされた自動化はありません",
+        "emptyHint": "有効な拡張機能のスケジュールがここに表示されます。",
+        "loadFailed": "自動化を読み込めませんでした"
       },
       "connections": {
         "title": "接続",
@@ -159,8 +161,9 @@
       "detail": {
         "back": "拡張機能",
         "sourcePath": "ソースフォルダー",
+        "configure": "設定を開く",
         "tabs": {
-          "settings": "設定",
+          "management": "管理",
           "contributions": "コントリビューション"
         },
         "noContributions": "この拡張機能はコントリビューションを宣言していません。",
