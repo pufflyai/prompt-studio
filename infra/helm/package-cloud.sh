@@ -3,8 +3,8 @@ set -euo pipefail
 
 # The Cloud controller needs the upstream account-scoped activity routes.
 # Bundle the chart from the exact source revision used for the controller image.
-pocketcoder_revision=a32104968b7a7e44dca7d6eafc0c6f484adf6d2d
-pocketcoder_version=0.15.5-post.a3210496
+pocketcoder_revision=948c3051a89e0cb8d41748d969f69698c5c2e375
+pocketcoder_version=0.15.5-post.948c3051
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 destination="${1:-$PWD}"
 mkdir -p "$destination"
