@@ -70,3 +70,30 @@ test("overlapping lost replies retain separate retry keys for their attachments"
   await reply("b");
   expect(keys.slice(2)).toEqual(keys.slice(0, 2));
 });
+
+test("sending a replacement draft retires the earlier lost reply key", async () => {
+  const keys: string[] = [];
+  const send = createTaskSender(async ({ key }) => {
+    keys.push(key);
+    if (keys.length === 1) throw new Error("offline");
+    return { requestId: key };
+  });
+  await expect(send("A", true, "thread")).rejects.toThrow();
+  await send("B", true, "thread");
+  await send("A", true, "thread");
+  expect(new Set(keys).size).toBe(3);
+});
+
+test("identical overlapping failures can each recover their original receipt", async () => {
+  const keys: string[] = [];
+  const send = createTaskSender(async ({ key }) => {
+    keys.push(key);
+    if (keys.length <= 2) throw new Error("offline");
+    return { requestId: key };
+  });
+  const reply = () => send("same", true, "thread");
+  await Promise.allSettled([reply(), reply()]);
+  await reply();
+  await reply();
+  expect(keys.slice(2)).toEqual(keys.slice(0, 2));
+});

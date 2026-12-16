@@ -26,7 +26,7 @@ export const runsStop = defineCommand({
     if (run.triggerKind === "scheduled") {
       throw new Error("Open the wake's session to stop the active request.");
     }
-    if (run.threadId && run.requestStatus === "queued") {
+    if (run.previousRunId && run.requestStatus === "queued") {
       throw new Error("Stopping a queued reply would interrupt the current turn.");
     }
     await ctx.sessions.stop(run.sessionId);

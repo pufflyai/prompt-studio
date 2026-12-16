@@ -45,7 +45,7 @@ import {
   type WakeRequest,
   wakeSchema,
 } from "./run-schema";
-import { replyTarget, replyThread } from "./run-thread";
+import { matchesThread, PendingReply, replyTarget, replyThread, retryReply } from "./run-thread";
 import { bindRunWorkspace } from "./run-workspace";
 import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
@@ -145,9 +145,9 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
   let id = activeRunId;
   while (id) {
     const pending = admissions.get(flightId(ctx.projectId, id));
-    if (pending && thread?.id !== id) throw new AgentBusy("This agent is starting a request.");
-    if (pending) await pending;
     const saved = await readRun(ctx.storage, id);
+    if (pending && !matchesThread(saved, thread)) throw new AgentBusy("This agent is starting a request.");
+    if (pending) await pending;
     const { run, receipt } = await refreshForAvailability(ctx, saved);
     if (run.requestStatus === "completed") return;
     // A refused or cancelled tail does not prove that earlier turns finished.
@@ -165,10 +165,11 @@ async function checkActiveRun(
   receipt?: SessionSubmissionReceipt,
   thread?: AgentRun,
 ) {
-  const sameThread = thread && (active.threadId ?? active.id) === thread.id && active.sessionId === thread.sessionId;
+  const sameThread = matchesThread(active, thread);
   if (active.admissionKey) {
     if (!receipt && (await hasFinishedScheduledSession(ctx, active))) return;
     if (sameThread && receipt) return active;
+    if (sameThread && active.status === "uncertain") throw new PendingReply();
     throw new AgentBusy("This agent already has an active request.");
   }
   if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
@@ -282,6 +283,20 @@ export async function wakeAgent(
   },
 ): Promise<AgentRun> {
   const request = wakeSchema.parse(input);
+  const send = () => submitWake(ctx, request, trigger);
+  if (trigger.kind === "manual" && request.threadId) return retryReply(ctx, send);
+  return send();
+}
+
+async function checkCompetingRun(ctx: CommandContext, agent: Agent, thread?: AgentRun) {
+  const current = await loadAgent(ctx.storage, agent.id);
+  if (!current.agent.activeRunId || current.agent.activeRunId === agent.activeRunId) return;
+  const winner = await readRun(ctx.storage, current.agent.activeRunId);
+  if (matchesThread(winner, thread)) throw new PendingReply();
+  throw new AgentBusy("This agent already has an active request.");
+}
+
+async function submitWake(ctx: CommandContext, request: WakeRequest, trigger: RunTrigger) {
   const prompt = request.prompt;
   const { agent, record } = await loadAgent(ctx.storage, request.agentId);
   await requireDevice(ctx, agent);
@@ -323,10 +338,7 @@ export async function wakeAgent(
     if (!(error instanceof StaleRevision)) throw error;
     const repeated = await loadRun(ctx.storage, id);
     if (!repeated) {
-      const current = await loadAgent(ctx.storage, agent.id);
-      if (current.agent.activeRunId && current.agent.activeRunId !== agent.activeRunId) {
-        throw new AgentBusy("This agent already has an active request.");
-      }
+      await checkCompetingRun(ctx, agent, trigger.kind === "manual" ? thread : undefined);
       throw error;
     }
     checkRepeatedWake(repeated.run, promptHash, request);

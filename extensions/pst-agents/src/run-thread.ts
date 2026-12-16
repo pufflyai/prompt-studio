@@ -64,3 +64,26 @@ export async function replyTarget(ctx: CommandContext, agent: Agent, run: AgentR
   }
   return thread.target;
 }
+
+export function matchesThread(run: AgentRun, thread?: AgentRun) {
+  if (!thread || (run.threadId ?? run.id) !== thread.id) return false;
+  const sessionId = run.sessionId ?? run.targetSessionId;
+  return sessionId ? sessionId === thread.sessionId : run.id === thread.id;
+}
+
+export class PendingReply extends Error {}
+
+// A different worker can publish an intent before its host receipt becomes visible.
+// Re-read both records on contention. Never resubmit the other worker's prompt.
+export async function retryReply(ctx: CommandContext, send: () => Promise<AgentRun>) {
+  for (let delay = 10; ; delay *= 2) {
+    ctx.signal.throwIfAborted();
+    try {
+      return await send();
+    } catch (error) {
+      if (!(error instanceof PendingReply)) throw error;
+      if (delay > 1000) throw new Error("This agent is starting a request. Retry your reply.");
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+}

@@ -765,3 +765,26 @@ test("replies wait for a visible root's admission and stopping a queued reply le
   await expect(runsStop.run(ctx, { runId: next.id })).rejects.toThrow("queued");
   expect(stopped).toBe(false);
 });
+
+test("competing reply intents revalidate the winning session and both reach the queue", async () => {
+  const { ctx, agent, inputs } = await routineFixture();
+  const first = await wakeAgent(ctx, { agentId: agent.id, key: "root", prompt: "start" });
+  const reply = (key: string) => wakeAgent(ctx, { agentId: agent.id, key, prompt: key, threadId: first.id });
+  const results = await Promise.all([reply("a"), reply("b")]);
+  expect(results.map((r) => r.sessionId)).toEqual([first.sessionId, first.sessionId]);
+  expect(new Set(inputs.map((i) => i.key)).size).toBe(3);
+});
+
+test("a reply queued only for capacity can be stopped", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  const first = await wakeAgent(ctx, { agentId: agent.id, key: "root", prompt: "start" });
+  receipts.get(first.admissionKey!)!.status = "completed";
+  const reply = await wakeAgent(ctx, { agentId: agent.id, key: "reply", prompt: "reply", threadId: first.id });
+  const receipt = receipts.get(reply.admissionKey!)!;
+  receipt.status = "queued";
+  ctx.sessions.stop = async () => {
+    receipt.status = "cancelled";
+    return undefined as never;
+  };
+  expect((await runsStop.run(ctx, { runId: reply.id })).requestStatus).toBe("cancelled");
+});

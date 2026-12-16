@@ -9,31 +9,48 @@ export function mergePage<T extends { id: string }>(fresh: readonly T[], retaine
 type Attachment = { fileId: string; name: string };
 type Task = { key: string; prompt: string; threadId?: string; attachments?: Attachment[] };
 
+function takeAttempt(failed: Task[], prompt: string, threadId: string | undefined, attachments: Attachment[]) {
+  const index = failed.findIndex(
+    (task) => task.prompt === prompt && JSON.stringify(task.attachments ?? []) === JSON.stringify(attachments),
+  );
+  const retry = index >= 0 ? failed.splice(index, 1)[0] : undefined;
+  const task = retry ?? {
+    key: crypto.randomUUID(),
+    prompt,
+    threadId,
+    ...(attachments.length ? { attachments } : {}),
+  };
+  return { task, retry };
+}
+
 export function createTaskSender<T extends { requestId?: string; status?: string }>(
   submit: (input: Task) => Promise<T>,
   refresh?: () => Promise<void>,
 ) {
-  const attempts = new Map<string, string>();
+  const attempts = new Map<string | undefined, Task[]>();
+  function retireReplacedDrafts(threadId: string | undefined, failed: Task[], retry?: Task) {
+    // Preserve other retries and failures that arrived while this draft was in flight.
+    if (!retry && attempts.get(threadId) === failed) attempts.delete(threadId);
+  }
   let starting = false;
   return async (prompt: string, enabled: boolean, threadId?: string, attachments: Attachment[] = []) => {
     if (!enabled) throw new Error("Turn Supervisor On to submit this draft.");
     if (!threadId && starting) return;
-    const draft = JSON.stringify([threadId, prompt, attachments]);
-    const key = attempts.get(draft) ?? crypto.randomUUID();
-    attempts.delete(draft);
+    const failed = attempts.get(threadId) ?? [];
+    const { task, retry } = takeAttempt(failed, prompt, threadId, attachments);
     if (!threadId) starting = true;
+    const retain = () => attempts.set(threadId, (attempts.get(threadId) ?? []).concat(task));
     try {
-      const result = await submit({
-        key,
-        prompt,
-        threadId,
-        ...(attachments.length ? { attachments } : {}),
-      });
-      if (result.requestId) void refresh?.();
-      else if (result.status !== "refused") attempts.set(draft, key);
+      const result = await submit(task);
+      if (!result.requestId) {
+        if (result.status !== "refused") retain();
+        return result;
+      }
+      retireReplacedDrafts(threadId, failed, retry);
+      void refresh?.();
       return result;
     } catch (error) {
-      attempts.set(draft, key);
+      retain();
       throw error;
     } finally {
       if (!threadId) starting = false;
