@@ -1,4 +1,5 @@
 import type { ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { activityHistory } from "./activity-history";
 import { activityExcerpt, routineReport, visibleRoutineReply } from "./routine-reply";
 import { isExpired, isTerminalRequest } from "./run-expiry";
 import { isMatchingRunReceipt } from "./run-schema";
@@ -60,13 +61,27 @@ function joinAnswer(parts: string[], routine: boolean) {
   return parts.join("\n");
 }
 
-function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissionReceipt, routine: boolean) {
-  const ids = new Set(receipt.assistantMessageIds);
-  const covered = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
-  if (receipt.assistantMessageIds.some((id) => !covered.has(id))) return undefined;
-  for (let index = messages.length - 1; index >= 0; index--) {
+function indexConversation({ messages }: Conversation) {
+  const assistant = new Map<string, number>();
+  messages.forEach((message, index) => {
+    if (message.role === "assistant") assistant.set(message.id, index);
+  });
+  return { messages, assistant };
+}
+
+function conversationAnswer(
+  { messages, assistant }: ReturnType<typeof indexConversation>,
+  receipt: SessionSubmissionReceipt,
+  routine: boolean,
+) {
+  const indices: number[] = [];
+  for (const id of receipt.assistantMessageIds) {
+    const index = assistant.get(id);
+    if (index === undefined) return undefined;
+    indices.push(index);
+  }
+  for (const index of indices.sort((a, b) => b - a)) {
     const message = messages[index];
-    if (message.role !== "assistant" || !ids.has(message.id)) continue;
     let afterTool = message.parts.length;
     while (afterTool > 0 && message.parts[afterTool - 1]?.type !== "tool") afterTool--;
     const parts = message.parts
@@ -87,7 +102,7 @@ function conversationAnswer({ messages }: Conversation, receipt: SessionSubmissi
 }
 
 // A cold or unavailable provider must not block other rows on the page.
-async function activityConversation(read: Promise<Conversation>, timeoutMs: number) {
+async function activityConversation<T>(read: Promise<T>, timeoutMs: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
@@ -107,34 +122,68 @@ export async function confirmedReply(ctx: ExtensionContextBase, receipt: Session
   if (receipt.status !== "completed" || receipt.exitCause !== "completed") return null;
   // The scheduled worker can wait for cold harness history without holding the Activity page.
   const conversation = await activityConversation(ctx.sessions.getConversation(receipt.sessionId), 15_000);
-  return conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
+  return conversation ? conversationAnswer(indexConversation(conversation), receipt, routine) : undefined;
 }
 
+type Session = Awaited<ReturnType<ExtensionContextBase["sessions"]["get"]>>;
+type Preview = NonNullable<AgentRun["routineReply"]>;
+
+// Only bounded, visible excerpts survive a command. Recheck session access
+// and receipt identity before each hit. Worker disposal clears the cache.
+const previews = new Map<string, Preview>();
+
 export function readActivityAnswers(ctx: ExtensionContextBase) {
+  const history = activityHistory(ctx);
   // History flattens text across tool calls. Only the structured conversation
   // distinguishes a reply from progress followed by a tool and no reply.
-  const conversations = new Map<string, Promise<Conversation>>();
+  const conversations = new Map<string, Promise<ReturnType<typeof indexConversation>>>();
   function readConversation(sessionId: string) {
     const pending =
-      conversations.get(sessionId) ?? Promise.resolve().then(() => ctx.sessions.getConversation(sessionId));
+      conversations.get(sessionId) ??
+      Promise.resolve()
+        .then(() => ctx.sessions.getConversation(sessionId))
+        .then(indexConversation);
     conversations.set(sessionId, pending);
     return pending;
   }
-  return async (receipt: SessionSubmissionReceipt, run: AgentRun) => {
+  async function resolveReply(receipt: SessionSubmissionReceipt, run: AgentRun, routine: boolean) {
+    const conversation = await activityConversation(readConversation(receipt.sessionId), routine ? 4000 : 1500);
+    let answer = conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
+    if (routine) answer = answer ? visibleRoutineReply(answer) : null;
+    else if (answer === undefined && run.triggerKind !== "scheduled") answer = await history(receipt).catch(() => null);
+    return answer;
+  }
+  return async (receipt: SessionSubmissionReceipt, run: AgentRun, session: Session | undefined, defer = false) => {
     if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
     const routine = run.triggerKind === "routine";
     const preview = routine ? run.routineReply : run.scheduledReply;
     if (preview) return preview;
 
-    const conversation = await activityConversation(readConversation(receipt.sessionId), routine ? 4000 : 1500);
-    const answer = conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
-    if (routine) return answer ? visibleRoutineReply(answer) : null;
-    if (answer !== undefined || run.triggerKind === "scheduled") return answer ?? null;
-    return readAnswer(ctx, receipt);
+    const key =
+      session?.updatedAt &&
+      JSON.stringify([
+        ctx.projectId,
+        run.agentId,
+        run.id,
+        receipt.sessionId,
+        receipt.requestId,
+        receipt.assistantMessageIds,
+        session.updatedAt,
+        session.changePositions,
+        session.lastRequestEnded,
+      ]);
+    if (key && previews.has(key)) return previews.get(key)!;
+    if (defer) return undefined;
+    const answer = await resolveReply(receipt, run, routine);
+    if (key && answer) {
+      previews.set(key, answer);
+      if (previews.size > 256) previews.delete(previews.keys().next().value!);
+    }
+    return answer ?? null;
   };
 }
 
-export async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
+async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
   try {
     const page = await ctx.sessions.listActivity(sessionId, { eventType: "extension.command", limit: 50 });
     return page.items.flatMap((event) => {
@@ -214,4 +263,23 @@ export async function taskText(
   return loadTask(ctx.storage, saved).catch(() =>
     available ? "Original task unavailable. Open the session to read its history." : "Original task unavailable.",
   );
+}
+
+export function activityActions(ctx: ExtensionContextBase) {
+  const sessionActions = new Map<string, ReturnType<typeof readSessionActions>>();
+  return (id: string, automated: boolean) => {
+    if (automated) return [];
+    const existing = sessionActions.get(id);
+    if (existing) return existing;
+    const reading = readSessionActions(ctx, id);
+    sessionActions.set(id, reading);
+    return reading;
+  };
+}
+
+export function savedAnswer(run: AgentRun, sessionAvailable: boolean, receipt: SessionSubmissionReceipt | null) {
+  if (!sessionAvailable || receipt) return null;
+  if (run.triggerKind === "routine") return run.routineReply ?? null;
+  if (run.triggerKind === "scheduled") return run.scheduledReply ?? null;
+  return null;
 }

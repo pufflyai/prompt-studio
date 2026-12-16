@@ -277,3 +277,43 @@ test("an unsuccessful refresh keeps the last visible data and exposes its error"
   expect(loader.get()).toMatchObject({ data: "saved", error: "Error: offline", loading: false });
   stop();
 });
+
+test("Activity ignores unrelated session and workspace updates across loaded pages", () => {
+  const handlers = new Map<
+    Parameters<WebviewEventsClient["subscribe"]>[0],
+    Parameters<WebviewEventsClient["subscribe"]>[1]
+  >();
+  let reads = 0;
+  const stop = subscribeAgentData(
+    {
+      subscribe(event, listener) {
+        handlers.set(event, listener);
+        return () => handlers.delete(event);
+      },
+    },
+    () => {
+      reads++;
+    },
+    true,
+    () => [
+      { sessionId: "s1", workspaceId: "w1" },
+      { sessionId: "s2", workspaceId: "w2" },
+    ],
+  );
+  for (const event of [viewDataEvents.sessionsChanged, viewDataEvents.workspacesChanged]) {
+    handlers.get(event)?.({ type: "changed", id: event.id, resourceIds: ["other"] });
+  }
+  expect(reads).toBe(0);
+  handlers.get(viewDataEvents.sessionsChanged)?.({
+    type: "changed",
+    id: viewDataEvents.sessionsChanged.id,
+    resourceIds: ["other", "s2"],
+  });
+  handlers.get(viewDataEvents.workspacesChanged)?.({
+    type: "changed",
+    id: viewDataEvents.workspacesChanged.id,
+    resourceIds: ["w1"],
+  });
+  expect(reads).toBe(2);
+  stop();
+});

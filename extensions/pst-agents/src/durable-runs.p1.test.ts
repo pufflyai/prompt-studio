@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { activityAnswers } from "./activity-answers";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit, routinesList } from "./agent-ui";
 import { runIndex } from "./indexes";
@@ -198,10 +199,8 @@ test("Activity shows only the final answer and actions for that request", async 
   const receipt = f.receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
   receipt.assistantMessageIds = ["commentary", "answer"];
-  f.ctx.sessions.history.read = async ({ sessionId, messageId }) => ({
-    items: [
-      { sessionId, messageId: messageId!, role: "assistant", excerpt: "The ticket is active.", truncated: false },
-    ],
+  f.ctx.sessions.history.read = async ({ sessionId }) => ({
+    items: [{ sessionId, messageId: "answer", role: "assistant", excerpt: "The ticket is active.", truncated: false }],
     nextCursor: null,
     coverage: "complete",
     unavailable: [],
@@ -648,3 +647,86 @@ test.each(["pending link", "multibyte", "quiet", "legacy", "paused", "already pa
   "Activity and delivery respect the model's %s choice",
   checkDelivery,
 );
+
+test("Activity shares a long checkpoint across turns and refreshes until the session changes", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const first = await activitySubmit.run(ctx, { agentId: agent.id, key: "start", prompt: "Start" });
+  const a = receipts.get(first.admissionKey!)!;
+  a.status = "completed";
+  a.assistantMessageIds = ["first"];
+  const second = await activitySubmit.run(ctx, { agentId: agent.id, key: "next", prompt: "Next", threadId: first.id });
+  const b = receipts.get(second.admissionKey!)!;
+  b.status = "completed";
+  b.assistantMessageIds = ["second"];
+  const session = (await ctx.sessions.get(a.sessionId))!;
+  let version = "2026-12-16T10:00:00Z";
+  ctx.sessions.get = async (id) => ({ ...session, id, updatedAt: version });
+  let conversations = 0;
+  ctx.sessions.getConversation = async () => {
+    conversations++;
+    throw new Error("offline");
+  };
+  let starts = 0;
+  ctx.sessions.history.read = async ({ sessionId, cursor, messageId }) => {
+    if (!cursor) starts++;
+    const page = Number(cursor ?? 0);
+    return {
+      items:
+        page < 7
+          ? []
+          : ["first", "second"]
+              .filter((id) => !messageId || id === messageId)
+              .map((id) => ({
+                sessionId,
+                messageId: id,
+                role: "assistant" as const,
+                excerpt: id + version,
+                truncated: id === "second",
+              })),
+      nextCursor: page < 7 ? String(page + 1) : null,
+      coverage: "complete",
+      unavailable: [],
+      scannedBytes: 192 * 1024,
+    };
+  };
+  ctx.sessions.listActivity = async () => ({
+    items: [a, b].map((receipt) => ({
+      projectId: ctx.projectId,
+      resourceType: "session",
+      resourceId: receipt.sessionId,
+      sourceExtensionId: "planner",
+      eventType: "extension.command",
+      actorType: "system" as const,
+      actorId: null,
+      source: "api" as const,
+      createdAt: version,
+      id: receipt.requestId,
+      summary: receipt.requestId,
+      payloadJson: { metadata: { kind: "planner.ticket-change", requestId: receipt.requestId } },
+    })),
+    nextCursor: null,
+  });
+  const read = async () => {
+    const { items } = await activityList.run(ctx, { agentId: agent.id });
+    for (const receipt of [a, b]) {
+      const id = receipt.assistantMessageIds[0]!;
+      expect(items.find((item) => item.id === (receipt === a ? first.id : second.id))).toMatchObject({
+        answer: { text: id + version, truncated: receipt === b },
+        actions: [{ id: receipt.requestId }],
+      });
+    }
+  };
+  const fast = await activityList.run(ctx, { agentId: agent.id, deferAnswers: true });
+  expect(fast.items.map((item) => item.actions.length)).toEqual([1, 1]);
+  expect(fast.items.every((item) => item.answerPending)).toBe(true);
+  expect([starts, conversations]).toEqual([0, 0]);
+  const replies = await activityAnswers.run(ctx, { agentId: agent.id, ids: [first.id, second.id] });
+  expect(replies.map((row) => row.answer?.text)).toEqual([`first${version}`, `second${version}`]);
+  await read();
+  await read();
+  expect([starts, conversations]).toEqual([1, 1]);
+  version = "2026-12-16T10:01:00Z";
+  await read();
+  expect([starts, conversations]).toEqual([2, 2]);
+});

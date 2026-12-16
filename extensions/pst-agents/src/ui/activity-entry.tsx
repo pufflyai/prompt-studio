@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { ActivityView } from "./activity-view";
 import { createReflectionSender, createTaskSender } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
@@ -42,13 +42,60 @@ export function AgentActivity(props: ScreenProps) {
 
   const query = usePages(
     client,
-    (cursor) => client.commands["ui.activity.list"]({ agentId, cursor, threadId: queryThread }),
-    true,
+    (cursor) => client.commands["ui.activity.list"]({ agentId, cursor, threadId: queryThread, deferAnswers: true }),
+    (data) => data.items,
     queryThread,
   );
   const currentItems = query.data?.threadId === queryThread ? query.items : [];
   const visible = currentItems.filter((item) => !item.isLearning);
-  const items = visible.slice().reverse();
+  type Page = NonNullable<typeof query.data>;
+  type Row = Page["items"][number];
+  const [replies, setReplies] = useState<{ page: Page; answers: Map<Row, Row["answer"]>; error?: string }>();
+  // Pagination retains the row objects. A fresh query replaces them, so an
+  // old reply can never overwrite a newer turn with the same run ID.
+  const retained = useEffectEvent((page: Page) => {
+    const answers = new Map<Row, Row["answer"]>();
+    for (const row of page.items) {
+      if (replies?.answers.has(row)) answers.set(row, replies.answers.get(row) ?? null);
+    }
+    return answers;
+  });
+  useEffect(() => {
+    const page = query.data;
+    if (!page || page.threadId !== queryThread) return;
+    let active = true;
+    const answers = retained(page);
+    const pending = page.items.filter((item) => item.answerPending && !answers.has(item));
+    async function load(page: Page) {
+      try {
+        for (let index = 0; index < pending.length; index += 12) {
+          const rows = pending.slice(index, index + 12);
+          const batch = await client.commands["ui.activity.answers"]({
+            agentId,
+            ids: rows.map((item) => item.id),
+          });
+          if (!active) return;
+          batch.forEach(({ answer }, position) => {
+            answers.set(rows[position], answer);
+          });
+          setReplies({ page, answers: new Map(answers) });
+        }
+      } catch (cause) {
+        if (active) setReplies({ page, answers, error: String(cause) });
+      }
+    }
+    void load(page);
+    return () => {
+      active = false;
+    };
+  }, [query.data, queryThread, client, agentId]);
+  const currentReplies = replies?.page === query.data ? replies : undefined;
+  const items = visible
+    .map((item) => ({
+      ...item,
+      answer: item.answer ?? replies?.answers.get(item) ?? null,
+    }))
+    .reverse();
   const [sendTask] = useState(() =>
     createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input })),
   );
@@ -58,6 +105,7 @@ export function AgentActivity(props: ScreenProps) {
       await client.commands["learning.open"]({ agentId });
     }),
   );
+  const loadError = query.error ?? currentReplies?.error;
   const enabled = query.data?.agent.enabled ?? false;
   useDraftGuard(
     Object.values(drafts).some((value) => !!value.trim()) || Object.values(files).some((list) => list.length > 0),
@@ -81,7 +129,7 @@ export function AgentActivity(props: ScreenProps) {
       readImage={readImage}
       onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
       busy={busy || !query.data}
-      error={error?.threadId ? query.error : (error?.message ?? query.error)}
+      error={error?.threadId ? loadError : (error?.message ?? loadError)}
       replyError={error?.threadId ? error : undefined}
       sentId={sentId}
       name={query.data?.agent.name ?? "Supervisor"}
@@ -125,7 +173,7 @@ export function AgentActivity(props: ScreenProps) {
           });
 
           setSentId(result.id);
-          await query.refresh();
+          void query.refresh();
         }, threadId);
       }}
       onCancelUpcoming={({ id, dueAt }) => {

@@ -60,7 +60,10 @@ export function createReflectionSender(submit: (request: { runId: string; key: s
   };
 }
 
-export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () => void) => () => void) {
+export function createLoader<T>(
+  read: () => Promise<T>,
+  subscribe: (refresh: () => void, current: () => T | undefined) => () => void,
+) {
   let state: { data?: T; error?: string; loading: boolean } = { loading: true };
   let generation = 0;
   let stopped = false;
@@ -90,9 +93,12 @@ export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () 
     },
     start() {
       stopped = false;
-      const stop = subscribe(() => {
-        void refresh();
-      });
+      const stop = subscribe(
+        () => {
+          void refresh();
+        },
+        () => state.data,
+      );
       void refresh();
       return () => {
         stopped = true;
@@ -125,11 +131,30 @@ export async function readPages<T extends { items: { id: string }[]; nextCursor:
   return { ...first, items, nextCursor };
 }
 
-export function subscribeAgentData(events: WebviewEventsClient, refresh: () => void, activity: boolean) {
-  const stops = [
-    agentsChanged,
-    ...(activity ? [viewDataEvents.sessionsChanged, viewDataEvents.workspacesChanged] : []),
-  ].map((event) => events.subscribe(event, refresh));
+export interface ActivityScope {
+  sessionId?: string | null;
+  workspaceId?: string | null;
+}
+export function subscribeAgentData(
+  events: WebviewEventsClient,
+  refresh: () => void,
+  activity: boolean,
+  current?: () => ActivityScope[] | undefined,
+) {
+  const stops = [events.subscribe(agentsChanged, refresh)];
+  if (activity) {
+    const watch = (event: typeof viewDataEvents.sessionsChanged, field: keyof ActivityScope) =>
+      events.subscribe(event, (change) => {
+        const ids = change?.type === "changed" && change.resourceIds;
+        const items = current?.();
+        if (ids && items && !items.some((item) => item[field] && ids.includes(item[field]))) return;
+        refresh();
+      });
+    stops.push(
+      watch(viewDataEvents.sessionsChanged, "sessionId"),
+      watch(viewDataEvents.workspacesChanged, "workspaceId"),
+    );
+  }
   return () => {
     for (const stop of stops) stop();
   };

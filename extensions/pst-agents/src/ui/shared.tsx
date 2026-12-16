@@ -10,7 +10,7 @@ import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { uiCommandMap } from "../agent-ui";
-import { createLoader, mergePage, readPages, subscribeAgentData } from "./model";
+import { type ActivityScope, createLoader, mergePage, readPages, subscribeAgentData } from "./model";
 
 export type Client = ReturnType<typeof createWebviewClient<typeof uiCommandMap>>;
 export type Translate = ExtensionViewRenderContext["t"];
@@ -53,13 +53,21 @@ export function ErrorMessage({ error, onRetry, t }: { error?: string; onRetry?: 
     </HStack>
   );
 }
-export function useRead<T>(client: Client, read: () => Promise<T>, activity = false) {
+export function useRead<T>(
+  client: Client,
+  read: () => Promise<T>,
+  activity: boolean | ((data: T) => ActivityScope[]) = false,
+) {
   const current = useRef(read);
   current.current = read;
   const [loader] = useState(() =>
     createLoader(
       () => current.current(),
-      (refresh) => subscribeAgentData(client.events, refresh, activity),
+      (refresh, current) =>
+        subscribeAgentData(client.events, refresh, !!activity, () => {
+          const data = current();
+          return data && typeof activity === "function" ? activity(data) : undefined;
+        }),
     ),
   );
   useEffect(() => loader.start(), [loader]);
@@ -87,7 +95,7 @@ export function EndOfList({ active, load }: { active: boolean; load: () => void 
 export function usePages<T extends { items: { id: string }[]; nextCursor: string | null }>(
   client: Client,
   read: (cursor?: string) => Promise<T>,
-  activity = false,
+  activity: boolean | ((data: T) => ActivityScope[]) = false,
   scope?: string,
 ) {
   const currentScope = useRef(scope);
