@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { createLogger } from "pstdio-logging";
 import { z } from "zod";
 
 export const workspacePolicyConfig = z.strictObject({
@@ -107,6 +108,13 @@ function hasTerminationProof(request: z.infer<typeof reconcile>, namespace: stri
   );
 }
 
+const logger = createLogger({
+  service: "manager",
+  component: "workspace-admission",
+  level: "warn",
+  targets: [{ type: "stdout" }],
+});
+
 type BudgetMonth = { month: string; remaining: number | null };
 
 type BudgetWarning = {
@@ -121,7 +129,8 @@ type BudgetWarning = {
 export function createWorkspaceAdmission(
   pool: Pool,
   config: PolicyConfig,
-  warn: (warning: BudgetWarning) => void = (warning) => console.warn(JSON.stringify(warning)),
+  warn: (warning: BudgetWarning) => void = (warning) =>
+    logger.warn(warning, "Monthly budget blocked workspace admission"),
 ) {
   // The controller retries queued launches. Keep one warning timestamp per configured template.
   const lastWarning = new Map<string, { event: string; month: string; at: number }>();
