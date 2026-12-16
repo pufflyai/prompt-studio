@@ -139,6 +139,60 @@ test("the owning local worker consumes authorized deliveries and no other task c
   });
 });
 
+test("the owning worker keeps running when a delivered status fails to save, and recovers it as uncertain", async () => {
+  const { storage, admit } = await setup(Date.now());
+  const controller = new AbortController();
+  const pending = await admit();
+  const { value: connection } = await readConnection(storage);
+  if (!connection) throw new Error("Missing test connection");
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  let failSave = true;
+  storage.records.commitIfCurrent = async (input) => {
+    const delivered = input.edits.some(
+      (edit) => "replace" in edit && (edit.replace as { status?: string } | undefined)?.status === "delivered",
+    );
+    if (failSave && delivered) {
+      failSave = false;
+      throw new Error("storage unavailable");
+    }
+    return commit(input);
+  };
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      projectId: "project-a",
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      events: {
+        emit: async () => {
+          if ((await deliveryJournal(storage).read(pending.id))?.status === "uncertain") controller.abort();
+          return { errors: [], delivered: 0 };
+        },
+      },
+    },
+  });
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  let calls = 0;
+  await outboundWorker(
+    ctx,
+    connection,
+    {
+      async post() {
+        calls++;
+        return { kind: "delivered", messageId: "1710000000.123456" };
+      },
+    },
+    controller.signal,
+  );
+  clearTimeout(timeout);
+  expect(calls).toBe(1);
+  expect(await deliveryJournal(storage).read(pending.id)).toMatchObject({
+    status: "uncertain",
+    error: "delivery_uncertain",
+    workerId: "run-a",
+  });
+});
+
 async function alertFixture() {
   const { storage } = await setup();
   const ctx = makeCommandContext({

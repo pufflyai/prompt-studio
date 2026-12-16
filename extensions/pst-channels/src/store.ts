@@ -253,7 +253,7 @@ export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: P
 
 export const reconcileInterruptedDeliveries = async (
   storage: ExtensionStorageApi,
-  workerIsActive: (id: string) => Promise<boolean>,
+  workerIsActive: (id: string, delivery: Delivery) => Promise<boolean>,
 ) => {
   const { records } = await storage.records.query({
     index: "deliveries",
@@ -267,7 +267,7 @@ export const reconcileInterruptedDeliveries = async (
     if (typeof fields.id !== "string") continue;
     const delivery = await journal.read(fields.id);
     if (!delivery || delivery.status !== "sending") continue;
-    if (delivery.workerId && (await workerIsActive(delivery.workerId))) continue;
+    if (delivery.workerId && (await workerIsActive(delivery.workerId, delivery))) continue;
     if (await recoverDelivery(journal, delivery.id, delivery)) changed = true;
   }
   return changed;

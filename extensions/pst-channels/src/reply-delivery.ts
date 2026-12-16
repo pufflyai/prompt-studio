@@ -1,6 +1,13 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { readAnswerDecision, saveAnswerDecision } from "./answer-decision";
-import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
+import {
+  type Delivery,
+  type DeliveryAuthorization,
+  type DeliveryTransport,
+  dispatchDelivery,
+  recoverDelivery,
+  sendingInterrupted,
+} from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
 import { type InboundContext, replyJournal, setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
@@ -113,7 +120,12 @@ const sendMultipart = async (reply: FinalReply) => {
   };
   const status = await reconcileReplySegments(plan, {
     async read(id) {
-      return readStatus(await journal.read(id));
+      const delivery = await journal.read(id);
+      // A segment whose attempt ended without saving its outcome becomes uncertain, without posting again.
+      if (delivery && sendingInterrupted(delivery, running.runId ?? undefined)) {
+        return readStatus((await recoverDelivery(journal, id, delivery)) ?? delivery);
+      }
+      return readStatus(delivery);
     },
     async send(part) {
       const permission = await authorize();
