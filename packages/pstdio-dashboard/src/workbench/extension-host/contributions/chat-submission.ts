@@ -49,6 +49,9 @@ const transferSentAttachments = (
   if (attachments.length !== draft.attachments.length) changeDraft({ attachments });
 };
 
+const hasNewerText = (draft: ChatDraft, sent?: string) =>
+  sent !== undefined && draft.text.length > 0 && draft.text.trim() !== sent.trim();
+
 /** The resource owner keeps a single in-flight handoff even while its presentation is closed. */
 export const createChatSubmissionRunner = (input: {
   read(): {
@@ -69,7 +72,10 @@ export const createChatSubmissionRunner = (input: {
   return (
     action: Submit,
     handler: Handler,
-    invocation?: Pick<typeof input, "execute" | "changeDraft"> & { directSend?: DirectChatSubmission },
+    invocation?: Pick<typeof input, "execute" | "changeDraft"> & {
+      directSend?: DirectChatSubmission;
+      draftText?: string;
+    },
   ) => {
     if (submission) return submission;
     const source = { ...input, ...invocation };
@@ -102,7 +108,8 @@ export const createChatSubmissionRunner = (input: {
     source.publish({ sending: true, pending: [...(kept ?? []), ...(pending ? [pending] : [])] });
     transferSentAttachments(source.read().draft, pending, source.changeDraft);
     const submittedEdits = source.read().edits;
-    const failed = { text: action.text, attachments: action.attachments };
+    const keepNewerText = hasNewerText(before.draft, invocation?.draftText);
+    const failed = { text: invocation?.draftText ?? action.text, attachments: action.attachments };
     // Failed input goes back in the composer, ahead of any newer typing. Returns what the
     // composer held before, so a late delivery can put it back.
     const returnInput = () => {
@@ -162,7 +169,8 @@ export const createChatSubmissionRunner = (input: {
           return undefined;
         }
         source.publish({ sending: false, pending: acknowledged });
-        if (!action.questionResponse && source.read().edits === submittedEdits) source.changeDraft({ text: "" });
+        if (!action.questionResponse && !keepNewerText && source.read().edits === submittedEdits)
+          source.changeDraft({ text: "" });
         return undefined;
       })
       .catch((error) => {

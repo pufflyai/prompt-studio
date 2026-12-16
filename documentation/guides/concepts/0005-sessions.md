@@ -8,6 +8,12 @@ Choosing **New session** opens its composer. Opening a ticket or workspace previ
 
 While a response is running, press Enter to queue the draft. Press Command+Enter on macOS or Ctrl+Enter on other platforms to send it directly to the active response when the harness accepts live input. Direct sends use the active response’s settings.
 
+## Reference a project resource
+
+Type `#` in the chat input or an Activity comment and start typing a name. Choose a result with the mouse or arrow keys and Enter. You can also type a unique shorthand such as `#PS-123` directly. Unknown or ambiguous shorthands stay as text.
+
+After you send, select the reference to open the resource. **Related resources** connects it to the session in both directions. A standalone Activity comment keeps the clickable reference without linking to an open chat. If linking fails, choose **Retry** to retry only the link.
+
 ## Keep sessions nearby
 
 Choose **Pin session** from a navigation row's menu to keep it in the **Pinned** section above recent sessions. **Unpin session** returns it to its date group.

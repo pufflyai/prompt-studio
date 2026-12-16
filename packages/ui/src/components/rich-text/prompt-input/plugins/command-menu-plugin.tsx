@@ -33,7 +33,7 @@ interface CommandMenuProps {
   onHighlight: (index: number) => void;
 }
 
-const CommandMenu = (props: CommandMenuProps) => {
+export const CommandMenu = (props: CommandMenuProps) => {
   const active = useTypeaheadScope(props.anchor);
   const menuId = useId();
   const { options, selectedIndex, onSelect, onHighlight } = props;

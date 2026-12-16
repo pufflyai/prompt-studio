@@ -11,6 +11,7 @@ import {
   workbenchPanelRegions,
 } from "../../model/registries/layout/layout-regions";
 import { getWorkbenchQueries } from "../../model/workbench-queries";
+import { recordCreatedSession } from "../../renderers/chat/chat-references";
 import type { NativeChatHostProps } from "../../renderers/chat/native-chat-host";
 import { NativeChatView } from "../../renderers/chat/native-chat-view";
 import type { RegisterWorkbenchExtensionContributionsInput } from "../host/workbench-extension-host-types";
@@ -162,6 +163,11 @@ export const createChatRendererOwner = (
         view.id,
         draftKey,
         owner?.presentationKey ?? presentationKey,
+        (params, resource) => {
+          const action = params.action as ChatRendererAction | undefined;
+          if (action?.type === "submit" && !action.questionResponse)
+            recordCreatedSession(owner!.session, action.text, resource);
+        },
         (params) => (resource, value) => {
           const state = owner!.session.getSnapshot();
           const action = params.action as ChatRendererAction | undefined;

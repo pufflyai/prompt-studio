@@ -117,6 +117,8 @@ const captureChatWatchError = (
   };
 };
 
+type Delivery = [directSend?: DirectChatSubmission, draftText?: string];
+
 /** One owner per project/view/resource, shared across page/panel changes. */
 export const createChatSession = (input: ChatSessionInput) => {
   let state = initialChatState(input.initial);
@@ -246,20 +248,20 @@ export const createChatSession = (input: ChatSessionInput) => {
     changeDraft: drafts.change,
     fail,
   });
-  const run = (action: ChatRendererAction, handler = input.action, directSend?: DirectChatSubmission) => {
+  const run = (action: ChatRendererAction, handler = input.action, ...[directSend, draftText]: Delivery) => {
     if (retired) return Promise.reject(new Error("Chat authority is closed"));
     const work = input.captureWork?.() ?? (<T>(run: () => Promise<T>) => run());
     const release = pin();
     const capturedSave = input.captureSaveDraft?.();
     const admittedChange = (update: Partial<ChatDraft>) => drafts.change(update, capturedSave);
     const admittedExecute = (action: ChatRendererAction, handler = input.action) => {
-      if (action.type === "submit" && !action.questionResponse && action.text === state.draft.text)
+      if (action.type === "submit" && !action.questionResponse && (draftText ?? action.text) === state.draft.text)
         submittingDraft = state.draft;
       return execute(action, handler, capturedSave);
     };
     const running = work<Awaited<ReturnType<typeof execute>> | undefined>(() =>
       action.type === "submit"
-        ? submit(action, handler, { execute: admittedExecute, changeDraft: admittedChange, directSend })
+        ? submit(action, handler, { execute: admittedExecute, changeDraft: admittedChange, directSend, draftText })
         : trackChatActionExecution(
             input.actionOperations,
             action,

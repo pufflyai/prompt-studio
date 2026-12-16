@@ -34,6 +34,8 @@ export interface WorkbenchExtensionCommandContext {
   workbench: WorkbenchModuleContext;
 }
 export interface ExecuteWorkbenchExtensionCommandInput {
+  /** A successful creation receipt remains valid after its original viewer closes. */
+  onReplacementResult?(resource: ResourceRef): void;
   onViewerReplace?(resource: ResourceRef, value: unknown): void;
   onNavigationCommit?(): void;
   onAdmitted?(): void;
@@ -147,6 +149,15 @@ const commandPlacement = (
   return { region, trayAction, trayRegion: input.region };
 };
 
+const recordReplacement = (input: ExecuteWorkbenchExtensionCommandInput, target: NavigationTarget) => {
+  if (
+    target.kind === "viewer" &&
+    target.operation === "replace" &&
+    target.from?.id === input.resource?.id &&
+    target.from?.type === input.resource?.type
+  )
+    input.onReplacementResult?.(target.resource);
+};
 export const executeWorkbenchExtensionCommandResponse = async (
   context: Pick<WorkbenchExtensionCommandContext, "executeCommand" | "projectId" | "metadata"> & {
     workbench: Pick<WorkbenchModuleContext, "navigation" | "notifications" | "resources" | "viewers" | "pages"> &
@@ -189,6 +200,7 @@ export const executeWorkbenchExtensionCommandResponse = async (
   const outcome = (response as Partial<CommandExecutionResult> | undefined)?.outcome;
   if (outcome?.status === "success") {
     for (const target of outcome.navigationRequests ?? []) {
+      recordReplacement(input, target);
       if (input.signal?.aborted || addTray?.isCurrent() === false) break;
       try {
         const navigationTarget = commandViewerTarget(target, captured.viewer, pages);

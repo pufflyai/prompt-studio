@@ -141,6 +141,11 @@ export {
 } from "@/utils/theme-preference";
 export { UnresolvedSubmission, UnresolvedSubmissionError } from "./components/primitives/unresolved-submission";
 export {
+  type ReferenceSearch,
+  ReferenceSearchContext,
+  type ReferenceSuggestion,
+} from "./components/rich-text/shared/reference-context";
+export {
   type SettingsControlProps,
   SettingsField,
   SettingsGroup,

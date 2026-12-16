@@ -11,6 +11,7 @@ import { type ForwardRefRenderFunction, forwardRef, useRef } from "react";
 import { ContentEditable } from "../shared/components/content-editable";
 import ToggleEditablePlugin from "../shared/plugins/ToggleEditablePlugin";
 import { TreeViewPlugin } from "../shared/plugins/TreeViewPlugin/TreeViewPlugin";
+import { ReferenceMenuPlugin } from "../shared/reference-menu-plugin";
 import { CommentPlugin } from "./plugins/CommentPlugin/CommentPlugin";
 import { CommentNode } from "./plugins/CommentPlugin/nodes/CommentNode/CommentNode";
 import { CommandMenuPlugin, type PromptCommand } from "./plugins/command-menu-plugin";
@@ -111,6 +112,7 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
         {/* After selection preservation, so the restore listener exists before this plugin focuses. */}
         <FocusRequestPlugin requested={focusRequested} isEditable={isEditable} onComplete={onFocusRequestComplete} />
         <CommentPlugin />
+        <ReferenceMenuPlugin />
         <KeyboardShortcutPlugin
           onSubmit={onSubmit}
           onSubmitNow={props.onSubmitNow}

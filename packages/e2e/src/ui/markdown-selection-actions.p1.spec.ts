@@ -117,6 +117,14 @@ test("selected text opens an editable comment popover and publishes the authored
     await expect(activity.locator("article[data-activity-entry]")).toHaveCount(2);
     await expect(thread.getByText("Independent top-level draft.", { exact: true })).toHaveCount(0);
 
+    const target = await createPlannerTicket(request, uiOrigin, project.id, { content: "# Discuss keyboard handling" });
+    await commentInput.pressSequentially("Compare #keybo");
+    await expect(page.getByRole("option", { name: /Discuss keyboard handling/ })).toBeVisible();
+    await commentInput.press("Enter");
+    await expect(commentInput).toContainText(`#${target.shorthand}`);
+    await commentInput.press("Enter");
+    await expect(activity.getByRole("button", { name: `#${target.shorthand}`, exact: true })).toBeVisible();
+
     await selectPassage();
     const ask = toolbar.getByRole("button", { name: "Ask agent", exact: true });
     await expect(ask).toBeVisible();

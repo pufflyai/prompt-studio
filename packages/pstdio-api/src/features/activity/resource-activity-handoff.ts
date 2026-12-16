@@ -1,4 +1,5 @@
-import type { ResourceActivityEntry } from "pstdio-api-contracts";
+import { parseResourceLink, type ResourceActivityEntry } from "pstdio-api-contracts";
+import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import { resourceKey } from "pstdio-api-contracts/extension-kernel";
 import { serializeFiles } from "../../services/shared-files/file-state";
 import { createScopedSession } from "../extensions/command-environment/session-create";
@@ -50,6 +51,21 @@ const handoffPrompt = async (
     .join("\n\n");
   return `Resource: ${JSON.stringify(access.resource)}\n\n${snapshot.text}\n\nRelevant discussion:\n${discussion}\n\nRequested work:\n${entry.body}`;
 };
+// Include only explicit, owner-qualified references from the handed-off comment itself.
+const handoffReferences = (entry: ResourceActivityEntry) => {
+  const refs = new Map<string, ResourceRef>();
+  const references = /```[\s\S]*?(?:```|$)|`[^`\n]*`|\[#[-\p{L}\p{N}_]+\]\((pst:\/\/extension-resource\/[^)\s]+)\)/gu;
+  for (const match of entry.body.matchAll(references)) {
+    const ref = match[1] ? parseResourceLink(match[1]) : undefined;
+    if (
+      ref?.extensionId &&
+      ref.projectId === entry.resource.projectId &&
+      resourceKey(ref) !== resourceKey(entry.resource)
+    )
+      refs.set(resourceKey(ref), ref);
+  }
+  return [...refs.values()];
+};
 const launch = async (
   deps: ExtensionsRouteDeps,
   store: ActivityStore,
@@ -84,6 +100,7 @@ const launch = async (
         workspaceId: options?.workspaceId,
         harness: { harnessId: target.harnessId, model: target.modelId },
         anchors: [
+          ...handoffReferences(entry),
           { ...access.resource, role: "primary", metadata: { ...access.resource.metadata, activityEntryId: entry.id } },
         ],
       },

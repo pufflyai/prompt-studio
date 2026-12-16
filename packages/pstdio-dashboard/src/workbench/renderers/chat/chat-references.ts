@@ -1,0 +1,60 @@
+import type { ChatQueuedRequest, ResourceRef } from "@pstdio/sdk/extensions";
+import type { ChatSession } from "../../extension-host/contributions/chat-session";
+import type { ComposerReferences } from "../../shell/resource-links/composer-references";
+import { submitWithNativeChatAccount } from "./native-chat-account-submit";
+import type { NativeChatHostServices } from "./native-chat-host";
+import { findQueuedChatRequest, type NativeQueueMutation, resolveQueuedChatUpdate } from "./native-chat-queue";
+
+// A draft's authorized viewer replacement is the receipt for the newly created session.
+const pending = new WeakMap<ChatSession, { text: string; created?: ResourceRef }>();
+export const recordCreatedSession = (session: ChatSession, text: string, resource: ResourceRef) => {
+  const receipt = pending.get(session);
+  if (receipt?.text === text && resource.type === "session" && resource.extensionId === "pstdio")
+    receipt.created = resource;
+};
+
+export const sendWithReferences = async (
+  session: ChatSession,
+  resource: ResourceRef | undefined,
+  references: ComposerReferences | undefined,
+  text: string,
+  send: (text: string) => Promise<unknown>,
+) => {
+  if (!references || !resource || !text.includes("#")) return send(text);
+  const prepared = await references.prepare(text);
+  if (!prepared.targets.length) return send(text);
+  const receipt: { text: string; created?: ResourceRef } = { text: prepared.text };
+  if (resource.type === "session-draft") pending.set(session, receipt);
+  try {
+    const result = await send(prepared.text);
+    const target = resource.type === "session" ? resource : receipt.created;
+    if (result !== false && target && (!resource.projectId || resource.projectId === target.projectId))
+      references.posted(prepared.targets, target.id);
+    return result;
+  } finally {
+    if (pending.get(session) === receipt) pending.delete(session);
+  }
+};
+
+interface QueueInput {
+  session: ChatSession;
+  resource?: ResourceRef;
+  references?: ComposerReferences;
+  account?: NativeChatHostServices["account"];
+  items?: ChatQueuedRequest[];
+  selected?: ChatQueuedRequest;
+  queue: NativeQueueMutation;
+  clearSelectedEdit(): void;
+}
+export const queuedReferenceHandlers = (input: QueueInput) => {
+  const { session, resource, references, account, items, selected, queue, clearSelectedEdit } = input;
+  const submit = (operation: "create" | "update") => (id: string, prompt: string) =>
+    submitWithNativeChatAccount(account, prompt, () => {
+      const captured = selected?.id === id ? selected : findQueuedChatRequest(items, id);
+      const item = operation === "update" ? resolveQueuedChatUpdate(items, captured) : captured;
+      return sendWithReferences(session, resource, references, prompt, (text) =>
+        queue(operation, item, { prompt: text }),
+      ).then(clearSelectedEdit);
+    });
+  return { onQueuedFollowUpUpdate: submit("update"), onQueuedFollowUpCreate: submit("create") };
+};

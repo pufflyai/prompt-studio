@@ -1,3 +1,4 @@
+import { ReferenceMenuPlugin } from "../shared/reference-menu-plugin";
 import "../theme/rich-text-theme.css";
 
 import { Box, Flex } from "@chakra-ui/react";
@@ -215,6 +216,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
               {!collaboration && <MarkdownHistoryPlugin />}
               <LinkPlugin />
               <ListPlugin />
+              <ReferenceMenuPlugin />
               <ListMarkerWidthPlugin />
               {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
               <MarkdownChecklistPlugin />

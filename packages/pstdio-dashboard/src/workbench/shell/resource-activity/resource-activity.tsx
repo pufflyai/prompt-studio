@@ -59,7 +59,9 @@ const EntryBody = (props: {
           }
         </Text>
       )}
-      {entry.body && <LazyRichMessage defaultState={entry.body} fullWidth />}
+      {entry.body && (
+        <LazyRichMessage linkHandler={controller.references?.linkHandler} defaultState={entry.body} fullWidth />
+      )}
       {entry.revision && (
         <Text color="fg.muted">
           {translate("revision")} {entry.revision.revision} · {entry.revision.headSha.slice(0, 8)}

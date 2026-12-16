@@ -11,7 +11,7 @@ export interface ResourceLinkCandidate {
 }
 
 export type ResourceLinkChange = { source: ResourceRef } & (
-  | { kind: "add"; targets: ResourceAnchor[] }
+  | { kind: "add"; targets: ResourceAnchor[]; preserveExisting?: boolean }
   | { kind: "remove"; targets: ResourceRef[] }
 );
 
@@ -29,7 +29,7 @@ export interface ResourceLinksService {
     observe(refresh: (signal: AbortSignal) => Promise<void>): () => void;
   };
   list(input: ResourceAnchorQuery): Promise<ResourceAnchorPage>;
-  add(source: ResourceRef, targets: ResourceAnchor[]): Promise<void>;
+  add(source: ResourceRef, targets: ResourceAnchor[], options?: { preserveExisting?: boolean }): Promise<void>;
   remove(source: ResourceRef, targets: ResourceRef[]): Promise<void>;
   search(query: string, signal?: AbortSignal): Promise<ResourceLinkCandidate[]>;
   resolve(resources: ResourceRef[], signal?: AbortSignal): Promise<ResourceLinkCandidate[]>;

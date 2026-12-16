@@ -1,12 +1,14 @@
 import { Box } from "@chakra-ui/react";
 import type { ChatAttachment, ChatDraft, ChatQueuedRequest, ChatRendererSnapshot } from "@pstdio/sdk/extensions";
+import { ReferenceSearchContext } from "@pstdio/ui";
 import { type ChatLinkHandler, ChatPanel } from "@pstdio/ui/chat-ui";
 import { type ComponentProps, type ComponentType, useCallback, useState, useSyncExternalStore } from "react";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import { visibleChatDraftAttachments } from "../../extension-host/contributions/chat-pending-submission";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
-import { submitWithNativeChatAccount } from "./native-chat-account-submit";
+import { useComposerReferences } from "../../shell/resource-links/composer-references";
+import { queuedReferenceHandlers } from "./chat-references";
 import { runNativeChatAction } from "./native-chat-action";
 import {
   NativeChatAttachmentActions,
@@ -25,12 +27,10 @@ import {
 import { nativeChatSendHandlers } from "./native-chat-direct-send";
 import type { NativeChatHostProps, NativeChatHostServices } from "./native-chat-host";
 import {
-  findQueuedChatRequest,
   type NativeQueueMutation,
   projectQueuedFollowUps,
   queuedChatDraft,
   queuedChatGestures,
-  resolveQueuedChatUpdate,
 } from "./native-chat-queue";
 import { NativeChatComposerHeader, NativeChatNotices } from "./native-chat-status";
 import { NativeChatWorkspace } from "./native-chat-workspace";
@@ -94,15 +94,23 @@ const NativeChatContent = (props: NativeChatViewProps) => {
     visible: props.visible,
   });
   const unresolved = useUnresolvedSubmission(presentation.session);
+  const references = useComposerReferences(
+    props.workbench,
+    props.extensionId === "pstdio.session-browser" ? props.resource : undefined,
+    presentation.session,
+  );
   return (
-    <NativeChatConversation
-      key={key}
-      {...props}
-      {...presentation}
-      conversationKey={key}
-      reading={reading}
-      unresolved={unresolved}
-    />
+    <ReferenceSearchContext.Provider value={references?.search}>
+      <NativeChatConversation
+        references={references}
+        key={key}
+        {...props}
+        {...presentation}
+        conversationKey={key}
+        reading={reading}
+        unresolved={unresolved}
+      />
+    </ReferenceSearchContext.Provider>
   );
 };
 
@@ -133,13 +141,21 @@ const chatRunProps = (conversation: ChatRendererSnapshot, run: ChatSession["run"
 
 type QueueDraftEdit = { values: ChatDraft["values"]; attachments: ChatAttachment[]; dirty?: boolean };
 
-const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean; unresolved: boolean }) => {
+const NativeChatConversation = (
+  props: NativeChatViewProps & {
+    reading: boolean;
+    unresolved: boolean;
+    references?: ReturnType<typeof useComposerReferences>;
+  },
+) => {
   const { session, conversationKey, renderParamField, unresolved, sourceRegion, sourcePlacement } = props;
   const state = useSyncExternalStore(session.subscribeToView, session.getViewSnapshot, session.getViewSnapshot);
   const { conversation, draft, messages, queuedFollowUps, pending, loading, initializing, sending } = state;
+  const references = props.references;
   const observation = useNativeChatObservation(props, state);
   const pendingActions = useNativeChatActions(session, conversation);
-  const run: ChatSession["run"] = (action) => runNativeChatAction(session, action, props.action, Boolean(selected));
+  const run: ChatSession["run"] = (action, _handler, _send, draftText) =>
+    runNativeChatAction(session, action, props.action, Boolean(selected), draftText);
   const [uploading, setUploading] = useState(0);
   const [selection, setSelection] = useState<{ item: ChatQueuedRequest; editKey: string } | null>(null);
   const [edits, setEdits] = useState<Record<string, QueueDraftEdit>>({});
@@ -182,7 +198,6 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
   };
   const queue: NativeQueueMutation = (operation, item, extra = {}) =>
     run({ type: "queue", operation, item, ...extra, values, attachments }).then(() => undefined);
-  const find = (id: string) => findQueuedChatRequest(conversation.queuedFollowUps, id);
   const forkMessage = conversation.fork
     ? (messageId: string) => run({ type: "fork", messageId }).then(() => undefined)
     : undefined;
@@ -240,13 +255,17 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             chatInputAutoFocus={props.visible !== false}
             chatInputDraft={session.draftText}
             canSubmitDraft={host.account?.blocked ? (text) => host.account?.isCommand(text) === true : undefined}
-            onChatInputChange={(text) => session.changeDraft({ text })}
+            onChatInputChange={(text) => {
+              if (text) references?.prune(text);
+              session.changeDraft({ text });
+            }}
             {...chatRunProps(conversation, run, Boolean(pendingActions.stop))}
             {...availability}
             readOnlyQueue={conversation.readOnly || conversation.queueReadOnly}
             agentQuestionSubmitDisabled={availability.agentQuestionSubmitDisabled || Boolean(pendingActions.approval)}
             queueSteeringUnavailableReason={conversation.queueSteeringUnavailableReason}
             {...nativeChatSendHandlers({
+              references,
               host,
               session,
               conversation,
@@ -276,7 +295,9 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
                 initializing={initializing || Boolean(selected)}
                 run={run}
                 changeValues={(next) =>
-                  changeActive({ values: typeof next === "function" ? next(session.getSnapshot().draft.values) : next })
+                  changeActive({
+                    values: typeof next === "function" ? next(session.getSnapshot().draft.values) : next,
+                  })
                 }
               />
             }
@@ -319,19 +340,16 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
               setEdits((current) => (current[key] ? current : { ...current, [key]: queuedChatDraft(draft, item) }));
             }}
             onQueuedFollowUpDiscard={clearSelectedEdit}
-            onQueuedFollowUpUpdate={(id, prompt) =>
-              submitWithNativeChatAccount(host.account, prompt, () => {
-                const captured = selected?.id === id ? selected : find(id);
-                return queue("update", resolveQueuedChatUpdate(conversation.queuedFollowUps, captured), {
-                  prompt,
-                }).then(clearSelectedEdit);
-              })
-            }
-            onQueuedFollowUpCreate={(id, prompt) =>
-              submitWithNativeChatAccount(host.account, prompt, () =>
-                queue("create", selected?.id === id ? selected : find(id), { prompt }).then(clearSelectedEdit),
-              )
-            }
+            {...queuedReferenceHandlers({
+              session,
+              resource: props.resource,
+              references,
+              account: host.account,
+              items: conversation.queuedFollowUps,
+              selected,
+              queue,
+              clearSelectedEdit,
+            })}
             canRestoreQueuedEditToDraft={!draft.attachments.length && !uploading}
             onQueuedFollowUpRestoreDraft={() => {
               const saved = selectedKey ? edits[selectedKey] : undefined;

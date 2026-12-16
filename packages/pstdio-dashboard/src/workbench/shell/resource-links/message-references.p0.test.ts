@@ -1,0 +1,37 @@
+import { expect, test } from "bun:test";
+import { defaultPageResourceCodec, type ResourceRef } from "@pstdio/sdk/extensions";
+import { linkReferences, prepareReferences } from "./message-references";
+
+const ticket = { id: "first", projectId: "project", extensionId: "planner", type: "ticket", shorthand: "PS-123" };
+const source = { id: "session", projectId: "project", extensionId: "pstdio", type: "session" };
+const search = async () => [{ resource: ticket }];
+
+test("references preserve punctuation and ignore code, fragments and fuzzy results", async () => {
+  const uri = defaultPageResourceCodec.toUri(ticket);
+  const result = await prepareReferences("See #PS-123, (#ps-123). `#PS-123` /url#PS-123 #PS-12", search);
+  expect(result.text).toBe(`See [#PS-123](${uri}), ([#ps-123](${uri})). \`#PS-123\` /url#PS-123 #PS-12`);
+  expect(result.targets).toEqual([ticket]);
+});
+test("an ambiguous or unavailable shorthand stays literal", async () => {
+  const text = "#PS-123";
+  expect(
+    await prepareReferences(text, async () => [{ resource: ticket }, { resource: { ...ticket, id: "second" } }]),
+  ).toEqual({ text, targets: [] });
+  expect(await prepareReferences(text, async () => [])).toEqual({ text, targets: [] });
+});
+test("existing roles survive repeated references across pages", async () => {
+  const added: ResourceRef[] = [];
+  const report = { ...ticket, type: "report", id: "next" };
+  await linkReferences(
+    {
+      list: async ({ cursor }) =>
+        cursor ? { items: [{ source, target: { ...ticket, role: "primary" } }] } : { items: [], nextCursor: "next" },
+      add: async (_, targets) => {
+        added.push(...targets);
+      },
+    },
+    source,
+    [ticket, report, source],
+  );
+  expect(added).toEqual([report]);
+});

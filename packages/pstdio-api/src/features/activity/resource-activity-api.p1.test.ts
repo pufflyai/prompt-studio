@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { defaultPageResourceCodec } from "pstdio-api-contracts";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
@@ -416,10 +417,12 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
       verdict: "passed",
     }),
   ).toThrow("exact");
+  const mentioned = { ...ref, id: "referenced" };
+  const mention = `[#T-2](${defaultPageResourceCodec.toUri(mentioned)})`;
   const handoff = await api.publish(ref, {
     key: "handoff",
     kind: "comment",
-    body: "Continue this work",
+    body: `Continue this work ${mention} ${mention}`,
     target: { harnessId: "example.activity-test.harness.agent", modelId: "model" },
   });
   expect((await app.deps.sessionService.query(project.id, { anchor: ref })).rows).toHaveLength(0);
@@ -428,6 +431,9 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
   ]);
   expect(launches[0]!.sessionId).toBeString();
+  expect((await app.deps.sessionService.query(project.id, { anchor: mentioned })).rows.map((row) => row.id)).toEqual([
+    launches[0]!.sessionId!,
+  ]);
   expect(launches[1]!.sessionId).toBe(launches[0]!.sessionId);
   await createResourceActivityStore(app.deps.extensionStorageService, project.id).update(ref, handoff.id, (entry) => ({
     ...entry,

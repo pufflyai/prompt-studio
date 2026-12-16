@@ -3,6 +3,7 @@ import type { MarkdownSelectionAnchor } from "@pstdio/ui/rich-text";
 import { useEffect, useState } from "react";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { openOwnedViewMenu } from "../../model/controllers/panel-menus/open-view-menu";
+import { useComposerReferences } from "../resource-links/composer-references";
 
 type Reveal = (anchor: MarkdownSelectionAnchor) => boolean;
 const editors = new WeakMap<WorkbenchCore, Map<string, Reveal>>();
@@ -20,6 +21,7 @@ export const useMarkdownActivity = (
   shared: boolean,
 ) => {
   const resource = placement?.resource;
+  const references = useComposerReferences(workbench, shared ? resource : undefined);
   const viewId = placement?.viewId;
   const owner = placement?.instanceId;
   const menu =
@@ -46,15 +48,18 @@ export const useMarkdownActivity = (
   if (!owner || !menu || !activity || !resource || allowed !== resource) return;
   const key = JSON.stringify([owner, document]);
   return {
+    references,
     async publish(input: { body: string; key: string; quote: string; anchor: MarkdownSelectionAnchor }) {
-      await activity.api.publish(resource, {
+      const prepared = references && input.body.includes("#") ? await references.prepare(input.body) : undefined;
+      const entry = await activity.api.publish(resource, {
         kind: "comment",
         key: input.key,
-        body: input.body,
+        body: prepared?.text ?? input.body,
         quote: input.quote,
         passage: { document, ...input.anchor },
         attachmentIds: [],
       });
+      if (prepared) references?.posted(prepared.targets, entry.sessionId);
       openOwnedViewMenu(workbench, owner, menu.id);
     },
     registerReveal(reveal: Reveal) {

@@ -3,6 +3,7 @@ import { resourceKey } from "@pstdio/sdk/extensions";
 import { useSyncExternalStore } from "react";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
+import { useComposerReferences } from "../resource-links/composer-references";
 import { type ActivityDraft, emptyActivityDraft, resourceActivityDraft } from "./resource-activity-drafts";
 
 export const useResourceActivityComposer = (
@@ -19,8 +20,12 @@ export const useResourceActivityComposer = (
   const { replyToId, reviewFinding, onPublished, onAction } = options;
   const draftKey = reviewFinding ? `finding:${reviewFinding.reviewId}:${reviewFinding.index}` : replyToId;
   const store = resourceActivityDraft(workbench, resourceKey(resource), draftKey);
+  const references = useComposerReferences(workbench, resource, store);
   const draft = useSyncExternalStore(store.subscribe, store.get, store.get);
-  const changeDraft = (next: ActivityDraft) => store.set(next);
+  const changeDraft = (next: ActivityDraft) => {
+    references?.prune(next.body);
+    store.set(next);
+  };
   const action = async <T>(run: () => Promise<T>, upload?: string) => {
     const lease = store.begin(upload);
     if (!lease) return;
@@ -59,20 +64,23 @@ export const useResourceActivityComposer = (
   const publish = async () =>
     action(async () => {
       const current = store.get();
+      const prepared = references && current.body.includes("#") ? await references.prepare(current.body) : undefined;
       const input: PublishResourceActivity = {
         key: current.key,
         kind: "comment",
-        body: current.body,
+        body: prepared?.text ?? current.body,
         replyToId,
         ...(reviewFinding ? { reviewFinding } : {}),
         attachmentIds: current.attachments.map((file) => file.id),
       };
       const entry = await binding.api.publish(resource, input);
+      if (prepared) references?.posted(prepared.targets, entry.sessionId);
       if (store.get().key === input.key) store.set(emptyActivityDraft());
       await onPublished?.();
       return entry;
     });
   return {
+    references,
     draft,
     attach,
     changeDraft,

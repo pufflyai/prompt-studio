@@ -1,4 +1,4 @@
-import { type ResourceAnchor, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
+import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
@@ -49,7 +49,7 @@ export const getResourceLinkOperations = createRuntimeState((owner) => {
         write() {
           authoritySignal.throwIfAborted();
           return kind === "add"
-            ? api.addAnchors(projectId, source, targets)
+            ? api.addAnchors(projectId, source, targets, { preserveExisting: change.preserveExisting })
             : api.removeAnchors(projectId, source, targets);
         },
         async check(signal) {
@@ -68,7 +68,7 @@ export const getResourceLinkOperations = createRuntimeState((owner) => {
               ? !page.nextCursor && change.targets.every((target) => !saved.has(resourceKey(target)))
               : change.targets.every((target) => {
                   const stored = saved.get(resourceKey(target));
-                  return stored?.role === (target.role ?? "context");
+                  return change.preserveExisting ? Boolean(stored) : stored?.role === (target.role ?? "context");
                 });
           return confirmed ? { status: "confirmed", result: undefined } : { status: "unknown" };
         },
@@ -100,7 +100,7 @@ export const getResourceLinkOperations = createRuntimeState((owner) => {
       return changes;
     };
     return {
-      add: (source: ResourceRef, targets: ResourceAnchor[]) => submit({ source, targets, kind: "add" }),
+      add: (source, targets, options) => submit({ source, targets, kind: "add", ...options }),
       remove: (source: ResourceRef, targets: ResourceRef[]) => submit({ source, targets, kind: "remove" }),
       changes: {
         getSnapshot,
