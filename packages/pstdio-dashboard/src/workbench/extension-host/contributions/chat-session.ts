@@ -122,7 +122,7 @@ const captureChatWatchError = (
 export const createChatSession = (input: ChatSessionInput) => {
   let state = initialChatState(input.initial);
   let errorRevision = 0;
-  const projection = createChatProjection(state, sameChatView);
+  const projection = createChatProjection(state, sameChatView, () => observation.background());
   const present = createChatSubmissionPresentation();
   const publish = (update: Partial<typeof state>, transcriptOnly = false) => {
     if (Object.hasOwn(update, "error")) errorRevision++;

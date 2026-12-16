@@ -189,6 +189,7 @@ export const createChatObservation = (input: {
   return {
     stop,
     observed: () => readers > 0,
+    background: () => connected && !readers,
     realign() {
       if (readers && connected) start(true);
     },
