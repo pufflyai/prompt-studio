@@ -49,7 +49,7 @@ Restore each quarantined case to the stable lane after repairing its cause and o
 
 PS-1528 restored both Linux x64 presentations to the stable lane. The [online editor](https://github.com/pufflyai/prompt-studio/actions/runs/49567984265/job/152626665233), [offline status](https://github.com/pufflyai/prompt-studio/actions/runs/49651395520/job/152925191077) and [reconnect](https://github.com/pufflyai/prompt-studio/actions/runs/49579080159/job/152665457097) failures coincided with second-host stalls in multiples of five seconds. On reconnect the native editor already showed both offline edits while the installed editor was stale.
 
-A synchronous log writer could block the worker exit callback needed to release a terminated writer’s claim. The logger now yields while waiting for ownership. [Both unchanged cases passed on their first attempts](https://github.com/pufflyai/prompt-studio/actions/runs/49717724159/job/153153542600) in quarantine on Linux x64, including encrypted recovery and cleanup. The original workload, assertions and timeouts remain in force.
+A synchronous log writer could block the worker exit callback needed to release a terminated writer’s claim. The API and packaged server now yield while waiting for log ownership and drain pending writes during shutdown. Commands that exit immediately keep synchronous logging. [Both unchanged cases passed on their first attempts](https://github.com/pufflyai/prompt-studio/actions/runs/49717724159/job/153153542600) in quarantine on Linux x64, including encrypted recovery and cleanup. The [restoration PR checks](https://github.com/pufflyai/prompt-studio/pull/3076/checks) cover subsequent repairs in the stable lane with the original workload, assertions and timeouts.
 
 ## Removed unowned release cases
 

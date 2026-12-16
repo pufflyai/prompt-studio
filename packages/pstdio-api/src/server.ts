@@ -1,3 +1,4 @@
+import { drainLogWrites } from "pstdio-logging";
 import { apiWebSocket, assertListenHostAllowed, closeBeforeFatalExit, createApp, resolveAppConfig } from "./app";
 import { disableExtensionPreparationTimeout } from "./features/extensions/extension-request-timeout";
 import { apiLogger } from "./lib/logger";
@@ -19,9 +20,12 @@ const startServer = async () => {
     let shutdownPromise: Promise<void> | null = null;
 
     const shutdown = (code = 0) => {
-      shutdownPromise ??= appHandle.close().finally(() => {
-        process.exit(code);
-      });
+      shutdownPromise ??= appHandle
+        .close()
+        .finally(drainLogWrites)
+        .finally(() => {
+          process.exit(code);
+        });
       return shutdownPromise;
     };
 

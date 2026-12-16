@@ -207,3 +207,21 @@ describe("serveApp fatal shutdown during close", () => {
     expect(exits).toEqual([1]);
   });
 });
+
+it("drains contended API and server diagnostics before fatal exit", async () => {
+  const root = mkdtempSync(join(tmpdir(), "serve-log-exit-"));
+  const path = join(root, "logs.jsonl");
+  const child = Bun.spawn([process.execPath, join(import.meta.dir, "serve-log-exit.fixture.ts")], {
+    env: { ...process.env, PSTDIO_LOG_PATH: path, PSTDIO_LOG_TARGETS: "file" },
+    stderr: "inherit",
+  });
+  try {
+    expect(await child.exited).toBe(1);
+    const lines = (await Bun.file(path).text()).trim().split("\n");
+    expect(lines.map((line) => JSON.parse(line).event)).toEqual(["relay.live.disconnected", "serve.startup.error"]);
+  } finally {
+    if (child.exitCode === null) child.kill();
+    await child.exited;
+    rmSync(root, { recursive: true, force: true });
+  }
+});

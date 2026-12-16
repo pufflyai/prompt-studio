@@ -98,6 +98,13 @@ const reportWriteFailure = () => {
   process.stderr.write("Unable to append to the runtime log.\n");
 };
 
+const pending = new Set<Promise<unknown>>();
+
+// Drain the writes admitted before shutdown. Each claim retains its original deadline.
+export const drainLogWrites = async () => {
+  await Promise.all([...pending]);
+};
+
 export const rotatingDestination = (path: string, sync: boolean) => ({
   write(line: string) {
     const write = () => {
@@ -107,7 +114,9 @@ export const rotatingDestination = (path: string, sync: boolean) => ({
     // Hosts must process worker exits to reclaim a terminated writer's lock.
     // The async lock still appends inline when uncontended.
     if (!sync) {
-      void withFileMutationLockAsync(path, write).catch(reportWriteFailure);
+      const operation = withFileMutationLockAsync(path, write).catch(reportWriteFailure);
+      pending.add(operation);
+      void operation.finally(() => pending.delete(operation));
       return;
     }
     // A CLI command may exit immediately after its final diagnostic.

@@ -1,3 +1,4 @@
+import { drainLogWrites } from "pstdio-logging";
 import { apiWebSocket, assertListenHostAllowed, closeBeforeFatalExit, createApp, resolveAppConfig } from "./app";
 import { disableExtensionPreparationTimeout } from "./features/extensions/extension-request-timeout";
 import { apiLogger } from "./lib/logger";
@@ -13,9 +14,11 @@ const { app, close } = await createApp({
 let shutdownPromise: Promise<void> | null = null;
 
 const shutdown = (code = 0) => {
-  shutdownPromise ??= close().finally(() => {
-    process.exit(code);
-  });
+  shutdownPromise ??= close()
+    .finally(drainLogWrites)
+    .finally(() => {
+      process.exit(code);
+    });
   return shutdownPromise;
 };
 
