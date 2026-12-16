@@ -33,13 +33,9 @@ Supervisor learns from completed tasks by proposing memory changes, and you appr
 
 ## Connect Slack
 
-Install the Supervisor and Channels extensions, then choose **Set up Supervisor** under **Supervisor** in the project navigation panel.
+Install the Supervisor and Channels extensions, connect your Slack workspace, and choose which channels and teammates can talk to Supervisor. Slack is the first channel, and more are coming soon.
 
-Connect your Slack workspace in **Settings → Channels**. Then approve the destination in **Supervisor → Instructions → Channels**, because everyone who can read the thread sees Supervisor’s replies.
-
-Copy the **Supervisor ID**, run **Open Slack tools** from the command palette, and add a binding in **Bindings** with that ID, the channel, and the Slack members allowed to talk to Supervisor.
-
-Read the [Channels README](https://github.com/pufflyai/prompt-studio/blob/pstdio%400.52.0/extensions/pst-channels/README.md#accept-slack-threads) for the Slack app setup and the [Supervisor README](https://github.com/pufflyai/prompt-studio/blob/pstdio%400.52.0/extensions/pst-agents/README.md) for memory and routines.
+The [Channels README](https://github.com/pufflyai/prompt-studio/blob/pstdio%400.52.0/extensions/pst-channels/README.md#accept-slack-threads) walks through the setup.
 
 ## Send Supervisor a task from the CLI
 
