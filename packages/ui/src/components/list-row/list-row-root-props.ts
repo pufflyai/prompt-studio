@@ -72,6 +72,7 @@ export const createListRowRootProps = (input: {
   labelId: string;
   hasDescription?: boolean;
   hasEndContent: boolean;
+  endContentAsDescription?: boolean;
   rowRole: ListRowRootProps["role"];
   className?: string;
   isSelected: boolean;
@@ -88,9 +89,16 @@ export const createListRowRootProps = (input: {
   variant: ListRowProps["variant"];
 }) => {
   const interactiveCursor = input.isDisabled ? "not-allowed" : "pointer";
+  const describeEnd = input.hasEndContent && input.endContentAsDescription;
+  const descriptions = [
+    input.hasDescription && `${input.labelId}-description`,
+    describeEnd && `${input.labelId}-end`,
+  ].filter(Boolean);
   const props: ListRowRootProps = {
-    "aria-labelledby": input.rootProps["aria-label"] ? undefined : rowLabelIds(input.labelId, input.hasEndContent),
-    "aria-describedby": input.hasDescription ? `${input.labelId}-description` : undefined,
+    "aria-labelledby": input.rootProps["aria-label"]
+      ? undefined
+      : rowLabelIds(input.labelId, input.hasEndContent && !describeEnd),
+    "aria-describedby": descriptions.join(" ") || undefined,
     ...input.rootProps,
     role: input.rowRole,
     "aria-selected": input.rootProps["aria-selected"] ?? (input.rowRole === "option" ? input.isSelected : undefined),
