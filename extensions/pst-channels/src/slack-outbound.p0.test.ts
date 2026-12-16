@@ -625,7 +625,8 @@ test("cleanup retries an unreadable marker without removing unowned reactions", 
   try {
     const args = { channel: "C123", timestamp: "1710000001.000002", name: "eyes" };
     const markers = reactionMarkers(root, "T123", "U123");
-    const inaccessible = reactionMarkers(join(root, "x".repeat(300)), "T123", "U123");
+    // A NUL makes lstat reject on every platform. Windows can treat an overlong path as a missing marker.
+    const inaccessible = reactionMarkers(join(root, "invalid\0path"), "T123", "U123");
     let retries = 0;
     let warnings = 0;
     const client = new WebClient("fake", { slackApiUrl: "http://127.0.0.1:1/", retryConfig: { retries: 0 } });
