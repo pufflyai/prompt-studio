@@ -4,7 +4,6 @@ import { type CSSProperties, type KeyboardEvent, PureComponent, useLayoutEffect,
 import { createPortal } from "react-dom";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
-import { outlineEntryPitch } from "@/theme/recipes/chat-outline";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import type { ChatMessageRow } from "./chat-message-rows";
 import { getOutlineEntries } from "./chat-outline-entries";
@@ -35,28 +34,35 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
   const entries = getOutlineEntries(rows);
   const hasEntries = entries.length > 0;
   const viewport = useRef<HTMLDivElement>(null);
-  const [{ height, compactPitch }, setLayout] = useState({ height: 0, compactPitch: 0 });
+  const [{ height, minPitch, maxPitch }, setLayout] = useState({ height: 0, minPitch: 0, maxPitch: 0 });
   useLayoutEffect(() => {
     const element = viewport.current;
-    if (!hasEntries || !element) return;
+    const sample = host.querySelector("[data-outline-measure]");
+    if (!hasEntries || !element || !sample) return;
     const update = () => {
+      // Read the theme's resolved lengths in CSS pixels, independent of any Canvas zoom.
+      const style = getComputedStyle(sample);
+      const minPitch = Number.parseFloat(style.minHeight);
+      const maxPitch = Number.parseFloat(style.height);
       const height = element.clientHeight;
-      const compactPitch = Number(getComputedStyle(host).getPropertyValue("--chat-outline-pitch"));
       setLayout((layout) =>
-        layout.height === height && layout.compactPitch === compactPitch ? layout : { height, compactPitch },
+        layout.height === height && layout.minPitch === minPitch && layout.maxPitch === maxPitch
+          ? layout
+          : { height, minPitch, maxPitch },
       );
     };
     const observer = new ResizeObserver(update);
     observer.observe(element);
+    observer.observe(sample);
     update();
     return () => observer.disconnect();
   }, [host, hasEntries]);
-  // The wide rail compresses long histories to fit more turns at a glance.
-  const pitch =
-    compactPitch ||
-    Math.max(outlineEntryPitch.min, Math.min(outlineEntryPitch.max, Math.floor(height / Math.max(1, entries.length))));
+  // Only the wide rail has a compression range. The narrow rail scrolls at a fixed pitch.
+  const pitch = minPitch
+    ? Math.max(minPitch, Math.min(maxPitch, Math.floor(height / Math.max(1, entries.length))))
+    : maxPitch;
   const { virtualizer, virtualItems, totalSize } = useVirtualizer<HTMLDivElement, HTMLDivElement>({
-    count: entries.length,
+    count: pitch ? entries.length : 0,
     getScrollElement: () => viewport.current,
     getItemKey: (index) => entries[index].id,
     estimateSize: () => pitch,
@@ -141,12 +147,13 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
         onJump(entry.index);
       }}
     >
+      <Box data-outline-measure="" aria-hidden="true" />
       <ScrollArea
         viewportRef={viewport}
         w="full"
         h="full"
         minH="0"
-        showVerticalScrollbar={compactPitch > 0}
+        showVerticalScrollbar={minPitch === 0}
         showHorizontalScrollbar={false}
       >
         <Box position="relative" style={{ height: totalSize, marginTop: Math.max(0, (height - totalSize) / 2) }}>

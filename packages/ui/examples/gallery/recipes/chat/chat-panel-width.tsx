@@ -124,7 +124,7 @@ const pollingMessages = Array.from({ length: 2 }, (_, index): SessionMessage[] =
 
 export const ConversationOutline: Story = {
   description:
-    "The marks keep their vertical spacing when the outline expands. A wide panel fits more turns by bringing the marks closer together in long conversations. Compact avatars sit in the action tray. Activate a session avatar to open its conversation. Arrow keys, Home, End and Tab move focus across virtualized turns, and Enter selects a turn. In a narrow panel, the outline widens over the transcript. Hover or focus a mark to preview that turn.",
+    "The marks scale with the text and keep their vertical spacing when the outline expands. A wide panel fits more turns by bringing the marks closer together in long conversations. Compact avatars sit in the action tray. Activate a session avatar to open its conversation. Arrow keys, Home, End and Tab move focus across virtualized turns, and Enter selects a turn. In a narrow panel, the outline widens over the transcript. Hover or focus a mark to preview that turn.",
   render: (args) => {
     const [wide, setWide] = useState(true);
     const [polling, setPolling] = useState(false);

@@ -1,9 +1,6 @@
 import { defineRecipe } from "@chakra-ui/react";
 import { chatWorkspaceBackground } from "./chat-composer";
 
-// The virtualizer and the narrow rail share the same vertical spacing in pixels.
-export const outlineEntryPitch = { min: 4, max: 8, touch: 24 };
-
 export const chatOutlineRecipe = defineRecipe({
   base: {
     "& [data-chat-outline-host]": {
@@ -15,11 +12,16 @@ export const chatOutlineRecipe = defineRecipe({
       pointerEvents: "none",
       width: "9",
       zIndex: 2,
-      "--chat-outline-pitch": String(outlineEntryPitch.max),
-      "@media (pointer: coarse)": { "--chat-outline-pitch": String(outlineEntryPitch.touch) },
+    },
+    "& [data-outline-measure]": {
+      position: "absolute",
+      visibility: "hidden",
+      height: "{spacing.xs}",
+      minHeight: "0",
     },
     "& [data-chat-transcript]": { px: "xs" },
     "@container (width < 52rem)": {
+      "@media (pointer: coarse)": { "& [data-outline-measure]": { height: "{spacing.lg}" } },
       "& [data-outline-rail]": {
         // Keep the entire hit area inside the transcript padding until the rail expands.
         width: "{spacing.xs}",
@@ -62,7 +64,8 @@ export const chatOutlineRecipe = defineRecipe({
     "& [data-outline-entry]:is(:hover, :focus-visible) [data-outline-mark]": { width: "5", bg: "fg" },
     // The inline rail fits beside the 46rem reading column when each side has a 3rem gutter.
     "@container (min-width: 52rem)": {
-      "& [data-chat-outline-host]": { insetInlineStart: "xs", "--chat-outline-pitch": "0" },
+      "& [data-chat-outline-host]": { insetInlineStart: "xs" },
+      "& [data-outline-measure]": { minHeight: "{spacing.2xs}" },
       "& [data-outline-rail]": { width: "full", height: "full" },
       "& [data-outline-entry]": { px: "xs" },
       "& [data-outline-entry][aria-current]:not(:hover, :focus-visible) [data-outline-mark]": { width: "2" },

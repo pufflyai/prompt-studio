@@ -146,6 +146,30 @@ test("select each original turn and report its message IDs when repeated prompts
   }
 });
 
+test("scale turn spacing with the root font while keeping virtual rows aligned", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Width",
+    "Conversation outline",
+  );
+  const rail = preview.getByRole("navigation", { name: "Conversation outline" });
+  const last = rail.getByRole("button", { name: "Check build 240", exact: true });
+  await expect(last).toBeInViewport();
+  await rail.evaluate((element) => {
+    element.ownerDocument.documentElement.style.fontSize = "20px";
+  });
+  await expect(last).toHaveCSS("height", "5px");
+  await preview.getByRole("button", { name: "Resize conversation" }).click();
+  await expect(last).toHaveCSS("height", "10px");
+  await expect(last).toBeInViewport();
+  await last.press("ArrowUp");
+  const previous = rail.getByRole("button", { name: "Check build 239", exact: true });
+  await expect(previous).toBeFocused();
+  expect(await previous.evaluate((entry) => entry.getBoundingClientRect().bottom)).toBeCloseTo(
+    await last.evaluate((entry) => entry.getBoundingClientRect().top),
+  );
+});
+
 test.describe("touch navigation", () => {
   test.use({ hasTouch: true });
 
@@ -159,6 +183,7 @@ test.describe("touch navigation", () => {
     await preview.getByRole("button", { name: "Show repeated prompts" }).tap();
     const rail = preview.getByRole("navigation", { name: "Conversation outline" });
     const retry = rail.getByRole("button", { name: "Check for available work.", exact: true }).last();
+    await expect(retry).toHaveCSS("height", "24px");
     await retry.tap();
     await expect(retry).toHaveAttribute("aria-current", "location");
   });
