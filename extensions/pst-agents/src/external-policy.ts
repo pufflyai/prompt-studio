@@ -13,11 +13,11 @@ export const installationSchema = z.strictObject({
   channelId: z.string().regex(/^[CDG][A-Z0-9]{2,40}$/),
 });
 
-export const policySchema = installationSchema.extend({
+// Approval covers the exact installation, not a Supervisor revision. A plain object drops the
+// config, identity and memory revisions that older approvals still store.
+export const policySchema = z.object({
+  ...installationSchema.shape,
   revision: z.string(),
-  configRevision: z.string(),
-  identityRevision: z.string(),
-  memoryRevision: z.string(),
   deviceId: z.string(),
   enabled: z.boolean(),
   minimumBindingGeneration: z.number().int().nonnegative().optional(),
@@ -73,9 +73,6 @@ export const currentTarget = async (
     !policy?.enabled ||
     (revision && policy.revision !== revision) ||
     (input.bindingGeneration !== undefined && input.bindingGeneration < (policy.minimumBindingGeneration ?? 0)) ||
-    policy.configRevision !== agent.configRevision ||
-    policy.identityRevision !== agent.identityRevision ||
-    policy.memoryRevision !== agent.memoryRevision ||
     policy.deviceId !== agent.deviceId
   )
     throw unavailable();

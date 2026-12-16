@@ -209,6 +209,9 @@ test("chat stays stopped after a hidden round trip without arrivals", async ({ p
   const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   await batch.click();
+  // The working indicator lingers after Step 30. Its removal shortens the log and clamps the tail offset.
+  await expect(viewport.getByText(/^Step 30\./)).toBeInViewport();
+  await expect(viewport.getByRole("status")).toHaveCount(0);
   await expect
     .poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop))
     .toBeLessThanOrEqual(2);

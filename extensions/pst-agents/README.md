@@ -8,7 +8,7 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Expand **Supervisor** in the project navigation panel. Choose **Set up Supervisor** and select Codex or OpenCode. Choose **Instructions** to edit the instructions and **Save** in the header to apply changes. **Reset** restores the last saved instructions. The gear in the header opens **Supervisor configuration**. **Channels** lists saved destinations and lets you grant, renew or revoke access individually. **Memories** and **Routines** each have their own section.
+Expand **Supervisor** in the project navigation panel. Choose **Set up Supervisor** and select Codex or OpenCode. Choose **Instructions** to edit the instructions and **Save** in the header to apply changes. **Reset** restores the last saved instructions. The gear in the header opens **Supervisor configuration**. **Channels** lists saved destinations and lets you grant or revoke access individually. Editing Instructions, memory or configuration keeps existing channel access; new Slack threads use the current Instructions and memory. **Memories** and **Routines** each have their own section.
 
 In **Activity**, type in **Leave a reply…** below the last message in a conversation. Each conversation keeps its own draft. Use the paperclip on the left to attach files. Send a message from the bottom composer to start a separate conversation. Choose the **Open in Sessions** icon in the top right of a conversation to open its full session. The feed lists the next three scheduled routines in local time above the composer. Choose **Cancel this run** beside a scheduled time and confirm to skip that occurrence and keep future runs scheduled.
 

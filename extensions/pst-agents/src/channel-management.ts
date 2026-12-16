@@ -2,7 +2,6 @@ import { commandRef, defineCommand, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { ownedAgent } from "./commands";
 import { policySchema } from "./external-policy";
-import { channelContext } from "./external-targets";
 import { channelApprovalIndex } from "./indexes";
 
 const destination = z.object({
@@ -26,7 +25,6 @@ export const listChannels = defineCommand({
   params: { agentId: params.text({ required: true }) },
   async run(ctx, { agentId }) {
     const agent = await ownedAgent(ctx, agentId);
-    const context = channelContext(agent);
     const saved = new Map<string, z.infer<typeof policySchema>>();
     let cursor: string | undefined;
     do {
@@ -77,9 +75,10 @@ export const listChannels = defineCommand({
         label: item?.label ?? channelId,
         revision: policy?.revision ?? "new",
         enabled: !!policy?.enabled,
-        stale: !!policy?.enabled && (policy.deviceId !== agent.deviceId || channelContext(policy) !== context),
+        // Only a move to another device invalidates an approval; Supervisor edits keep it.
+        stale: !!policy?.enabled && policy.deviceId !== agent.deviceId,
       };
     });
-    return { context, items, unavailable };
+    return { items, unavailable };
   },
 });
