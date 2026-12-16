@@ -155,3 +155,44 @@ const desktopApi: PromptStudioDesktopApi = Object.freeze({
 });
 
 contextBridge.exposeInMainWorld("promptStudioDesktop", desktopApi);
+
+if (location.protocol === "http:" && process.isMainFrame) {
+  const report = (type: number, time: number, ...data: number[]) =>
+    ipcRenderer.send("diagnostic-reopen", type, performance.timeOrigin + time, data);
+  report(0, performance.now(), performance.now());
+  window.addEventListener("DOMContentLoaded", () => report(1, performance.now()));
+  for (const [k, type] of ["pointerdown", "click", "keydown", "input"].entries()) {
+    document.addEventListener(type, (e) => report(2 + k, e.timeStamp, performance.now() - e.timeStamp), true);
+  }
+  let last = 0;
+  function tick(time: number) {
+    if (time - last > 45) report(6, time, time - last, performance.now() - time);
+    last = time;
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  new PerformanceObserver((batch) => {
+    for (const entry of batch.getEntries()) {
+      const frame = entry as PerformanceEntry & {
+        renderStart: number;
+        styleAndLayoutStart: number;
+        scripts: { duration: number; forcedStyleAndLayoutDuration: number }[];
+      };
+      report(
+        7,
+        frame.startTime,
+        frame.duration,
+        frame.renderStart - frame.startTime,
+        frame.styleAndLayoutStart - frame.startTime,
+        frame.scripts.reduce((n, s) => n + s.duration, 0),
+        frame.scripts.reduce((n, s) => n + s.forcedStyleAndLayoutDuration, 0),
+      );
+    }
+  }).observe({ type: "long-animation-frame", buffered: true });
+  new PerformanceObserver((batch) => {
+    for (const entry of batch.getEntries()) {
+      if (entry.duration > 100)
+        report(8, entry.startTime, entry.duration, (entry as PerformanceResourceTiming).decodedBodySize);
+    }
+  }).observe({ type: "resource", buffered: true });
+}

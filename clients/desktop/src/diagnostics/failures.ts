@@ -1,3 +1,4 @@
+import "./reopen-profile";
 import { app } from "electron";
 import type { createLogger } from "pstdio-logging";
 
