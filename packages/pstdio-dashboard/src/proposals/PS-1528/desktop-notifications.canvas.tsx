@@ -97,7 +97,8 @@ const NotificationSettings = (props: PreviewArgs) => {
             {asking && (
               <Stack gap="md" align="start">
                 <Text textStyle="body/S">
-                  Get desktop notifications when an agent needs you or finishes work on this device.
+                  Get alerts on this device when an agent needs you or finishes work. Session and project names may
+                  appear on your lock screen.
                 </Text>
                 <Button size="sm" variant="primary" onClick={() => setEnabled(true)}>
                   Enable desktop notifications
