@@ -107,7 +107,22 @@ function hasTerminationProof(request: z.infer<typeof reconcile>, namespace: stri
   );
 }
 
-export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
+type BudgetWarning = {
+  event: "workspace.budget_unfunded" | "workspace.budget_exhausted";
+  deployment: string;
+  template: string;
+  month: string;
+  remainingCents: number | null;
+  requiredCents: number;
+};
+
+export function createWorkspaceAdmission(
+  pool: Pool,
+  config: PolicyConfig,
+  warn: (warning: BudgetWarning) => void = (warning) => console.warn(JSON.stringify(warning)),
+) {
+  // The controller retries queued launches. Keep one warning timestamp per configured template.
+  const lastWarning = new Map<string, { event: string; month: string; at: number }>();
   const credential = hash(`Bearer ${config.token}`);
   const { deployment, namespace } = config;
 
@@ -143,10 +158,22 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
          SELECT required.month::text, (20000 - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
          FROM required LEFT JOIN ${schema}.months funded ON funded.month = required.month
          LEFT JOIN ${schema}.charges charge ON charge.month = required.month
-         GROUP BY required.month, funded.fixed_cents`,
+         GROUP BY required.month, funded.fixed_cents ORDER BY required.month`,
         [workspaceBudgetMonths(new Date(at), minutes)],
       );
-      if (!months.length || months.some(({ remaining }) => remaining === null || remaining < cents)) return capacity();
+      if (!months.length) return capacity();
+      const blocked = months.find(({ remaining }) => remaining === null || remaining < cents);
+      if (blocked) {
+        const { month, remaining } = blocked;
+        const event = remaining === null ? "workspace.budget_unfunded" : "workspace.budget_exhausted";
+        const last = lastWarning.get(template_name);
+        const now = Date.parse(at);
+        if (!last || last.event !== event || last.month !== month || now - last.at >= 60_000) {
+          lastWarning.set(template_name, { event, month, at: now });
+          warn({ event, deployment, template: template_name, month, remainingCents: remaining, requiredCents: cents });
+        }
+        return capacity();
+      }
       await client.query(
         `INSERT INTO ${schema}.reservations (deployment, workspace_id, principal_id, template_name, reserved_until)
          VALUES ($1, $2, $3, $4, $6::timestamptz + $5::int * interval '1 minute')`,

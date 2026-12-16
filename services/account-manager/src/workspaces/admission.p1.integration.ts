@@ -41,8 +41,9 @@ test("a workspace that crosses the UTC month boundary reserves its full cost in 
 test("independent deployment controllers share the same effective monthly budget", async () => {
   const token = "local-budget-policy-test-token";
   const config = { namespace: "workspace-pods", token, templates: { test: { cents: 100, minutes: 120 } } };
+  const warnings: unknown[] = [];
   const endpoints = ["staging", "production"].map((deployment) =>
-    createWorkspaceAdmission(pool, { ...config, deployment }),
+    createWorkspaceAdmission(pool, { ...config, deployment }, (event) => warnings.push(event)),
   );
   const request = (target: number, path: string, body: unknown) =>
     endpoints[target]!(
@@ -59,7 +60,15 @@ test("independent deployment controllers share the same effective monthly budget
   });
   const monthly = workspaceBudgetMonths(new Date(), 120);
   expect((await request(0, "", launch())).status).toBe(403);
-  await owner.query("INSERT INTO pstdio_workspace_budget.months SELECT month, 19700 FROM unnest($1::date[]) AS month", [
+  expect(warnings).toContainEqual({
+    event: "workspace.budget_unfunded",
+    deployment: "staging",
+    template: "test",
+    month: monthly[0],
+    remainingCents: null,
+    requiredCents: 100,
+  });
+  await owner.query("INSERT INTO pstdio_workspace_budget.months SELECT month, 19680 FROM unnest($1::date[]) AS month", [
     monthly,
   ]);
   const flights = Array.from({ length: 5 }, (_, i) => ({ target: i % 2, input: launch() }));
@@ -80,7 +89,20 @@ test("independent deployment controllers share the same effective monthly budget
   ).toMatchObject({
     released: true,
   });
+  const refusal = await request(1, "", launch());
+  expect(refusal.status).toBe(403);
+  expect(await refusal.json()).toEqual({ allowed: false, reason: "active-capacity", scope: "global" });
+  expect(warnings).toContainEqual({
+    event: "workspace.budget_exhausted",
+    deployment: "production",
+    template: "test",
+    month: monthly[0],
+    remainingCents: 20,
+    requiredCents: 100,
+  });
+  const count = warnings.length;
   expect((await request(1, "", launch())).status).toBe(403);
+  expect(warnings).toHaveLength(count);
 
   await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 0");
   await Promise.all(Array.from({ length: 15 }, () => request(0, "", launch())));

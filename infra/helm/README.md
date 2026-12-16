@@ -210,6 +210,28 @@ scale-down and bounds on every billable resource on both deployments. The
 ledger controls amounts admitted under those bounds. Provider alerts and the
 ledger do not change provider billing or remove orphaned infrastructure.
 
+### Diagnose queued launches with idle nodes
+
+If launches expire with `queue_timeout` before a Pod appears, check the
+`workspace-admission` container logs. The controller receives the same global
+`active-capacity` refusal for a full pool and a budget refusal. Alert on either
+of these structured events even when no workspaces are running.
+
+- `workspace.budget_exhausted` means the shared `remainingCents` for the
+  reported UTC `month` is below the template's `requiredCents`. Wait for the
+  next funded month or obtain explicit approval for a budget change.
+- `workspace.budget_unfunded` means the month has no allocation. Check the
+  next month too when a reservation spans midnight on the last day.
+
+Each admission process logs the first refusal and repeats it at most once
+per minute per template while the event and month stay the same. A failed
+or canceled workspace keeps its full charge if admitted, even if it never
+became ready. A request that never passed admission adds no charge. Check
+all deployments together. Do not delete charges or release slots to reclaim
+monthly budget.
+
+### Recover unresolved reservations
+
 The pinned controller can report a terminal failure with launch attempts and no
 provider reference, even if its driver proved that submission never began. Its
 reconciliation payload cannot distinguish that case from an unknown submission.
