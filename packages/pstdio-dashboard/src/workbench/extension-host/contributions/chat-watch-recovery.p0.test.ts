@@ -216,9 +216,15 @@ test("returning to a running reply observes intervening updates without replacin
     const leave = session.retain();
     await Bun.sleep(0);
     leave();
+    const seen: string[] = [];
+    const unsubscribe = session.subscribeToView(() => seen.push(session.getViewSnapshot().messages[0]!.id));
     update.resolve();
     await Bun.sleep(0);
+    expect(session.getSnapshot().messages[0]?.id).toBe("next");
+    expect(seen).toEqual([]);
     const leaveAgain = session.retain();
+    expect(seen).toEqual(["next"]);
+    unsubscribe();
     expect(session.getSnapshot().messages[0]?.id).toBe("next");
     expect(signals).toHaveLength(1);
     leaveAgain();
