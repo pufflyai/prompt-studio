@@ -8,6 +8,9 @@ export const maxSlackReplySegments = 8;
 export const maxSlackReplyLength = (maxSlackMessageLength - 100) * maxSlackReplySegments;
 const highSurrogate = /[\uD800-\uDBFF]/;
 
+export const replySegmentId = (conversationId: string, requestId: string, ordinal: number) =>
+  Bun.CryptoHasher.hash("sha256", JSON.stringify([conversationId, requestId, ordinal]), "hex");
+
 export const planReplySegments = (conversationId: string, requestId: string, text: string): ReplySegment[] => {
   if (text.length > maxSlackReplyLength) throw new Error("The Slack reply exceeds the supported segment limit.");
   const parts: ReplySegment[] = [];
@@ -24,7 +27,7 @@ export const planReplySegments = (conversationId: string, requestId: string, tex
     const part = text.slice(start, end);
     if (part.trim()) {
       // Keep later delivery IDs stable when a blank segment is omitted.
-      const id = Bun.CryptoHasher.hash("sha256", JSON.stringify([conversationId, requestId, ordinal]), "hex");
+      const id = replySegmentId(conversationId, requestId, ordinal);
       parts.push({ id, text: part });
     }
     ordinal++;

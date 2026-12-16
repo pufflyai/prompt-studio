@@ -1,7 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
-import { setInboundStatus } from "./inbound-status";
+import { type InboundContext, replyContext, replyJournal, setInboundStatus } from "./inbound-status";
 import {
   allowsInbound,
   type Inbound,
@@ -78,7 +78,7 @@ const associateThread = async (ctx: CommandContext, event: Inbound, receipt: Ses
 };
 
 const getAdmission = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   event: Inbound,
   { binding, precondition }: MatchedBinding,
   deviceId: string,
@@ -97,6 +97,9 @@ const getAdmission = async (
   const existing = (await readThread(ctx.storage, event.conversationId)).value;
   const { text, attachments } = await slackRequest(ctx, event, files);
   if (!(await allow())) return null;
+  // Receipt recovery, Slack audience verification and the live binding
+  // guard all passed. Dispatch before submission without awaiting any reaction I/O.
+  if (!event.files?.length) ctx.addReaction?.(event);
   if (binding.agentTarget)
     return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments);
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
@@ -135,7 +138,8 @@ const getAdmission = async (
 };
 
 const dispatchReply = (
-  ctx: CommandContext,
+  ctx: InboundContext,
+  event: Inbound,
   reply: Delivery,
   running: Connection,
   transport: DeliveryTransport,
@@ -143,7 +147,7 @@ const dispatchReply = (
 ) =>
   dispatchDelivery({
     id: reply.id,
-    journal: deliveryJournal(ctx.storage),
+    journal: replyJournal(ctx, event),
     transport: {
       post: ({ target, text, authorize }) =>
         transport.post({ target: { ...target, generation: running.generation }, text, authorize }),
@@ -154,7 +158,7 @@ const dispatchReply = (
   });
 
 const sendMultipart = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   event: Inbound,
   receipt: SessionSubmissionReceipt,
   running: Connection,
@@ -180,7 +184,7 @@ const sendMultipart = async (
       if (permission === "pending") return "queued";
       if (!permission) return "abandoned";
       const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text));
-      const result = await dispatchReply(ctx, pending, running, transport, authorize);
+      const result = await dispatchReply(ctx, event, pending, running, transport, authorize);
       if (result?.status === "failed") failed = result;
       return readStatus(result) ?? "queued";
     },
@@ -194,7 +198,7 @@ const sendMultipart = async (
 };
 
 const sendReply = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   event: Inbound,
   receipt: SessionSubmissionReceipt,
   running: Connection,
@@ -208,7 +212,7 @@ const sendReply = async (
     if (!text) return;
     reply = await replyDelivery(ctx, event, replyId(event), text);
   }
-  const result = await dispatchReply(ctx, reply, running, transport, authorize);
+  const result = await dispatchReply(ctx, event, reply, running, transport, authorize);
   if (!result) return;
   if (result.status === "delivered") return setInboundStatus(ctx, event, "completed");
   if (result.status === "uncertain") {
@@ -221,7 +225,7 @@ const sendReply = async (
 };
 
 const sendStreamReply = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   event: Inbound,
   receipt: SessionSubmissionReceipt,
   running: Connection,
@@ -247,7 +251,7 @@ const sendStreamReply = async (
 };
 
 const advanceInbound = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   event: Inbound,
   matched: MatchedBinding,
   running: Connection,
@@ -269,6 +273,12 @@ const advanceInbound = async (
     const audience = transport.audience ? await transport.audience(target) : true;
     if (audience === false) await setInboundStatus(ctx, event, "skipped", "audience_unavailable");
     if (audience !== true) return null;
+    // Authorize file access before potentially long downloads. Use the same
+    // fresh audience for eyes, then recheck the binding before submission.
+    if (event.files?.length) {
+      if (!(await allow())) return null;
+      ctx.addReaction?.(event);
+    }
     return prepareSlackFiles(ctx, event, target, transport.slackFile?.bind(transport));
   });
   if (!receipt) return;
@@ -298,11 +308,12 @@ const advanceInbound = async (
     if (!current) return "pending";
     return current.requestId === receipt.requestId && (await allow());
   };
+  const replyCtx = replyContext(ctx);
   const stream = transport.stream;
   if (binding.replyMode === "stream" && stream)
-    return sendStreamReply(ctx, event, receipt, running, stream, allowReply);
-  if (binding.replyMode === "multipart") return sendMultipart(ctx, event, receipt, running, transport, allowReply);
-  return sendReply(ctx, event, receipt, running, transport, allowReply);
+    return sendStreamReply(replyCtx, event, receipt, running, stream, allowReply);
+  if (binding.replyMode === "multipart") return sendMultipart(replyCtx, event, receipt, running, transport, allowReply);
+  return sendReply(replyCtx, event, receipt, running, transport, allowReply);
 };
 
 const recordAdmissionError = async (ctx: CommandContext, event: Inbound, error: unknown) => {
@@ -312,7 +323,7 @@ const recordAdmissionError = async (ctx: CommandContext, event: Inbound, error: 
 };
 
 export const drainInbound = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   running: Connection,
   transport: DeliveryTransport,
   localGateway: () => Promise<boolean>,

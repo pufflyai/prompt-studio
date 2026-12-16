@@ -8,6 +8,7 @@ import {
   slackTeamId,
   slackTokenVariable,
 } from "./gateway-protocol";
+import { receiveReactions, retryCleanup } from "./gateway-reactions";
 import { gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
 import { slackAppId, slackAppTokenVariable } from "./slack-ingress";
 import { openSlackOutbound, SlackConnectionError } from "./slack-outbound";
@@ -46,9 +47,11 @@ export const runGatewayProgram = async (args: string[]) => {
     const write = (frame: Uint8Array) => {
       process.stdout.write(frame);
     };
+    const reaction = receiveReactions(address, transport.botUserId, transport.react, write);
     const ingress = gatewayIngress(address, write);
     const writePermissions = gatewayWritePermissions(address, write);
     let closeInbound: (() => Promise<void>) | undefined;
+    const cleanup = new AbortController();
     let posting: Promise<void> | undefined;
     try {
       if (appId) {
@@ -62,9 +65,27 @@ export const runGatewayProgram = async (args: string[]) => {
         });
       }
       report("verified");
+      if (appId)
+        void retryCleanup(
+          () =>
+            transport.recoverReactions((channelId, messageTs) => {
+              write(
+                encodeGatewayFrame({
+                  version: 1,
+                  ...address,
+                  kind: "checkReaction",
+                  botUserId: transport.botUserId,
+                  channelId,
+                  messageTs,
+                }),
+              );
+            }),
+          cleanup.signal,
+          () => write(encodeGatewayFrame({ version: 1, ...address, kind: "reactionFailed", action: "remove" })),
+        );
       for await (const chunk of process.stdin) {
         for (const frame of read(chunk)) {
-          if (ingress.receive(frame) || writePermissions.receive(frame)) continue;
+          if (reaction(frame) || ingress.receive(frame) || writePermissions.receive(frame)) continue;
           if (posting) throw new Error("Unexpected concurrent Slack post.");
           // Keep the read loop available for Slack ingress acknowledgements while a post is in flight.
           posting = serveGatewayPost(address, transport, frame, writePermissions.check, (chunk) => {
@@ -84,6 +105,7 @@ export const runGatewayProgram = async (args: string[]) => {
         }
       }
     } finally {
+      cleanup.abort();
       ingress.close();
       writePermissions.close();
       await closeInbound?.();
