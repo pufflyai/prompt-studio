@@ -1,4 +1,4 @@
-import { createContext, type KeyboardEvent, type MouseEvent, type ReactNode, useRef } from "react";
+import { Component, createContext, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { TreeListProps } from "./tree-list";
 import { buildVirtualRows } from "./tree-list-model";
 import { selectTreeListNodes, treeListSiblingMove } from "./tree-list-selection";
@@ -10,19 +10,25 @@ interface TreeListSelection {
 export const TreeListSelectionContext = createContext<TreeListSelection | undefined>(undefined);
 export const TreeListMoveContext = createContext<TreeListSelection["keyDown"] | undefined>(undefined);
 
-export const TreeListSelectionProvider = (props: { tree: TreeListProps; children: ReactNode }) => {
-  const { tree, children } = props;
-  const anchor = useRef<string | undefined>(undefined);
-  const selectedIds = [tree.activeNodeId ?? []].flat();
-  const rows = buildVirtualRows(tree.sections, tree.expandedSectionIds ?? [], tree.expandedNodeIds ?? []);
-  const ids = rows.flatMap((row) => (row.kind === "node" && !row.node.disabled ? [row.node.id] : []));
-  const select: TreeListSelection["select"] = (id, event, fromId) => {
+// These contexts expose commands. Changing the active session must not notify every row.
+export class TreeListSelectionProvider extends Component<{ tree: TreeListProps; children: ReactNode }> {
+  private anchor?: string;
+
+  private select: TreeListSelection["select"] = (id, event, fromId) => {
+    const { tree } = this.props;
+    const selectedIds = [tree.activeNodeId ?? []].flat();
     event.preventDefault();
-    if (event.shiftKey) anchor.current ??= selectedIds[0] ?? fromId ?? id;
-    else anchor.current = id;
-    tree.onSelectionChange?.(selectTreeListNodes(ids, selectedIds, id, anchor.current, event));
+    let ids: string[] = [];
+    if (event.shiftKey) {
+      this.anchor ??= selectedIds[0] ?? fromId ?? id;
+      const rows = buildVirtualRows(tree.sections, tree.expandedSectionIds ?? [], tree.expandedNodeIds ?? []);
+      ids = rows.flatMap((row) => (row.kind === "node" && !row.node.disabled ? [row.node.id] : []));
+    } else this.anchor = id;
+    tree.onSelectionChange?.(selectTreeListNodes(ids, selectedIds, id, this.anchor, event));
   };
-  const move: TreeListSelection["keyDown"] = (id, event) => {
+
+  private move: TreeListSelection["keyDown"] = (id, event) => {
+    const { tree } = this.props;
     if (event.target !== event.currentTarget) return;
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       event.preventDefault();
@@ -31,20 +37,25 @@ export const TreeListSelectionProvider = (props: { tree: TreeListProps; children
         tree.sections,
         id,
         event.key === "ArrowUp" ? -1 : 1,
-        tree.moveSelection ? selectedIds : [],
+        tree.moveSelection ? [tree.activeNodeId ?? []].flat() : [],
       );
       if (move) tree.onMoveNode?.(move.source, move.target, move.position);
     }
   };
-  const keyDown: TreeListSelection["keyDown"] = (id, event) => {
+  private keyDown: TreeListSelection["keyDown"] = (id, event) => {
     if (event.target !== event.currentTarget) return;
-    if (event.key === " " || event.key === "Enter") select(id, event);
+    if (event.key === " " || event.key === "Enter") this.select(id, event);
   };
-  return (
-    <TreeListMoveContext value={tree.onMoveNode ? move : undefined}>
-      <TreeListSelectionContext value={tree.onSelectionChange ? { select, keyDown } : undefined}>
-        {children}
-      </TreeListSelectionContext>
-    </TreeListMoveContext>
-  );
-};
+  private selection = { select: this.select, keyDown: this.keyDown };
+
+  render() {
+    const { tree, children } = this.props;
+    return (
+      <TreeListMoveContext value={tree.onMoveNode ? this.move : undefined}>
+        <TreeListSelectionContext value={tree.onSelectionChange ? this.selection : undefined}>
+          {children}
+        </TreeListSelectionContext>
+      </TreeListMoveContext>
+    );
+  }
+}

@@ -292,7 +292,7 @@ export const createWorkbenchExtensionMetadata = (
     extensionId: section.extensionId,
     title: section.contribution.title,
     order: section.contribution.order,
-    collapsible: section.contribution.collapsible,
+    submenuIcon: section.contribution.submenuIcon,
   })),
   settingsPanels: input.runtime.settingsPanels.map((panel) => ({
     id: panel.id,

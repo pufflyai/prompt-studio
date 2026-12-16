@@ -52,7 +52,11 @@ export const buildCommandParamInitialValues = (
 };
 
 // Conditional inputs retain their draft while hidden. Only active fields participate in submission.
-export const visibleCommandParams = (schema: CommandParamSchema = {}, values: Record<string, unknown>) =>
+export const visibleCommandParams = (
+  schema: CommandParamSchema = {},
+  values: Record<string, unknown>,
+  resolved: Record<string, unknown> = {},
+) =>
   Object.fromEntries(
     Object.entries(schema).filter(([, param]) => {
       // Option commands own the lifetime of their selections and must stay mounted.
@@ -60,6 +64,19 @@ export const visibleCommandParams = (schema: CommandParamSchema = {}, values: Re
       const rule = param.metadata?.visibleWhen;
       if (!rule || typeof rule !== "object" || !("key" in rule) || typeof rule.key !== "string" || !("equals" in rule))
         return true;
-      return values[rule.key] === rule.equals;
+      const controller = schema[rule.key];
+      const value = controller?.resolvedFrom === "resource" ? resolved[rule.key] : values[rule.key];
+      if (controller?.type === "number" && typeof value === "string")
+        return value.trim() !== "" && Number.isFinite(Number(value)) && Number(value) === rule.equals;
+      return value === rule.equals;
     }),
   );
+
+// Preparation can report uploaded files before another upload fails. Keep drafts outside its schema.
+export const mergePreparedValues = (
+  current: ReturnType<typeof buildCommandParamInitialValues>,
+  visible: CommandParamSchema,
+  nextArgs: unknown,
+  context?: WorkbenchCommandExecutionContext,
+  mutation?: Command["resourceMutation"],
+) => ({ ...current, ...buildCommandParamInitialValues(visible, nextArgs, context, mutation) });

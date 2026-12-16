@@ -121,7 +121,12 @@ const settingsActions = [
     submitLabel: "Apply advanced settings",
   },
 ];
-const section = defineSettingsSection({ id: "experiments", title: "Experiments", collapsible: true });
+const section = defineSettingsSection({
+  id: "experiments",
+  title: "Experiments",
+  submenuIcon: "MessagesSquare",
+  order: 50,
+});
 const settings = defineView({
   id: "experiments",
   title: "Experiment settings",

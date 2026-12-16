@@ -743,7 +743,7 @@ status. Use the default list to discover available extensions and published upgr
 
 A native `controls` view can declare `toolbarActions` with the same command references and input schemas as a data table. Settings places actions and host-managed credentials inside the section when the form consists of one collapsible group. Secondary actions appear in the overflow menu. Save or reset pending edits before opening a command. The command receives its declared arguments and uses the normal authorization flow. Credential drafts stay in the host.
 
-A settings section may set `collapsible: true` to let users fold its panels in the navigation tree. It starts expanded. Omit the field for a fixed heading.
+A settings section can set `submenuIcon` to a Lucide icon name to group its panels in a submenu. Project panels appear under Project and global panels under Workbench. The submenu starts collapsed like Templates. Omit the field for a fixed heading.
 
 A controls query may return `actionBindings` to show a subset of its declared actions, optionally per group. For example, `{ id: "edit", groupId: "service", params: { revision: "v1" } }` places the declared Edit action under that group and passes the saved revision to its command. Bind each action at most once per group. Omit `groupId` for the form toolbar. Omit `actionBindings` to show all declared actions together. Validate the arguments and current authority again in the command.
 

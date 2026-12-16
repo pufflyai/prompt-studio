@@ -21,6 +21,7 @@ import {
   isCommandFilesParamValue,
   listCommandParamEntries,
   mergeCommandParamArgs,
+  mergePreparedValues,
   normalizeCommandParamValues,
   resolveCommandResourceParams,
   visibleCommandParams,
@@ -95,7 +96,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
   const [unresolved, setUnresolved] = useState<UnresolvedSubmissionError>();
   const [submitting, setSubmitting] = useState(false);
   const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string | undefined>>({});
-  const visible = visibleCommandParams(request.record.command.params, values);
+  const visible = visibleCommandParams(request.record.command.params, values, resolved);
   const entries = listCommandParamEntries(visible);
   const contentRef = useRef<HTMLDivElement>(null);
   const finalFocusEl = useCommandDialogFocus(props.workbench);
@@ -151,9 +152,10 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
             args,
             context: request.context,
             onArgsChange: (nextArgs) =>
-              setValues(
-                buildCommandParamInitialValues(
-                  request.record.command.params,
+              setValues((current) =>
+                mergePreparedValues(
+                  current,
+                  visible,
                   nextArgs,
                   request.context,
                   request.record.command.resourceMutation,

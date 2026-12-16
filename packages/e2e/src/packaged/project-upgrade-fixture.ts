@@ -87,15 +87,36 @@ export const candidateToolVersions = async (root: string) => {
   return { versions, apiVersion };
 };
 
+interface CatalogEntry {
+  installName: string;
+  extensionId?: string;
+  registry?: { url: string; extensionId: string };
+}
+
+const readUpgradeCatalog = async (api: StackApi, prefix: string) => {
+  const response = await api.raw(`${prefix}/extensions`, { headers: { "x-pstdio-catalog-origins": "registry" } });
+  const inventory = (await response.json()) as {
+    marketplace: CatalogEntry[];
+    extensions: ProjectExtension[];
+    marketplaceError?: string;
+  };
+  if (inventory.marketplaceError) throw new Error(inventory.marketplaceError);
+  return inventory;
+};
+
+// Older hosts accept a short install name. PSX hosts require the publisher-qualified ID.
+const installNameFor = (catalog: CatalogEntry[], name: string) =>
+  catalog.find(
+    ({ installName }) => installName === `pstdio.${name}` || installName === name || installName === `pstdio-${name}`,
+  )?.installName;
+
 export const availableProjectToolVersions = async (
   api: StackApi,
   project: string,
   candidate: Awaited<ReturnType<typeof candidateToolVersions>> | undefined,
 ) => {
   if (!candidate) return undefined;
-  const { marketplace } = await api.get<{
-    marketplace: { extensionId?: string; registry?: { url: string; extensionId: string } }[];
-  }>(`/projects/${project}/extensions`);
+  const { marketplace } = await readUpgradeCatalog(api, `/projects/${project}`);
   const versions = new Map(candidate.versions);
   // Stable hosts select independently published PSX releases, which can differ from
   // this checkout's unpublished versions. Check availability independently of canUpgrade.
@@ -391,16 +412,11 @@ const seedTickets = async (commands: Awaited<ReturnType<typeof planner>>, profil
   return ids;
 };
 
-const ensureHome = async (
-  api: StackApi,
-  prefix: string,
-  marketplace: { installName: string }[],
-  enabled: Set<string>,
-) => {
+const ensureHome = async (api: StackApi, prefix: string, marketplace: CatalogEntry[], enabled: Set<string>) => {
   if (![...enabled].some((id) => /^pstdio\.(pstdio-)?home$/.test(id))) {
-    const entry = marketplace.find(({ installName }) => /^(pstdio-)?home$/.test(installName));
+    const entry = installNameFor(marketplace, "home");
     assert(entry, "The published baseline must offer Home");
-    await api.post(`${prefix}/extensions/install`, { source: { kind: "catalog", name: entry.installName } });
+    await api.post(`${prefix}/extensions/install`, { source: { kind: "catalog", name: entry } });
   }
 };
 
@@ -409,10 +425,7 @@ export const seedConflictedProject = async (api: StackApi, home: string) => {
   await Bun.write(join(folder, "project.txt"), "Home history conflict fixture");
   const { id } = await api.post<{ id: string }>("/projects", folderProjectInput({ name: "Home conflict" }, folder));
   const prefix = `/projects/${id}`;
-  const { marketplace, extensions } = await api.get<{
-    marketplace: { installName: string }[];
-    extensions: ProjectExtension[];
-  }>(`${prefix}/extensions`);
+  const { marketplace, extensions } = await readUpgradeCatalog(api, prefix);
   await ensureHome(
     api,
     prefix,
@@ -422,13 +435,12 @@ export const seedConflictedProject = async (api: StackApi, home: string) => {
   return id;
 };
 
-export const installUpgradePlanner = async (api: StackApi, projectId: string, catalog?: { installName: string }[]) => {
+export const installUpgradePlanner = async (api: StackApi, projectId: string, catalog?: CatalogEntry[]) => {
   const prefix = `/projects/${projectId}`;
-  const marketplace =
-    catalog ?? (await api.get<{ marketplace: { installName: string }[] }>(`${prefix}/extensions`)).marketplace;
-  const plannerEntry = marketplace.find(({ installName }) => /^(pstdio-)?planner$/.test(installName));
+  const marketplace = catalog ?? (await readUpgradeCatalog(api, prefix)).marketplace;
+  const plannerEntry = installNameFor(marketplace, "planner");
   assert(plannerEntry, "The published baseline must offer Planner");
-  await api.post(`${prefix}/extensions/install`, { source: { kind: "catalog", name: plannerEntry.installName } });
+  await api.post(`${prefix}/extensions/install`, { source: { kind: "catalog", name: plannerEntry } });
 };
 
 // 0.46 predates Home. Planner uses the same saved ticket and edit commands across all three releases.
@@ -456,19 +468,20 @@ export const seedUpgradeProject = async (api: StackApi, input: ProjectUpgradeInp
   const project = await api.post<{ id: string; name: string }>("/projects", folderProjectInput({ name }, folder));
   const prefix = `/projects/${project.id}`;
   console.log("[upgrade fixture] Preparing Home, Planner, Workspaces, and the conversation harness");
-  const { marketplace, extensions } = await api.get<{
-    marketplace: { installName: string }[];
-    extensions: ProjectExtension[];
-  }>(`${prefix}/extensions`);
+  const { marketplace, extensions } = await readUpgradeCatalog(api, prefix);
   await installUpgradePlanner(api, project.id, marketplace);
   // The generated history belongs to the Codex harness. The reader needs its declaration to open it.
   const enabled = new Set(extensions.filter(({ enabled }) => enabled).map(({ extensionId }) => extensionId));
   await ensureHome(api, prefix, marketplace, enabled);
-  if (!enabled.has("pstdio.harness-codex"))
-    await api.post(`${prefix}/extensions/install`, { source: { kind: "catalog", name: "harness-codex" } });
+  if (!enabled.has("pstdio.harness-codex")) {
+    const name = installNameFor(marketplace, "harness-codex");
+    assert(name, "The published baseline must offer Codex");
+    await api.post(`${prefix}/extensions/install`, { source: { kind: "catalog", name } });
+  }
   // Older releases supply the Git provider directly.
-  if (!enabled.has("pstdio.workspaces") && marketplace.some(({ installName }) => installName === "workspaces"))
-    await api.post(`${prefix}/extensions/install`, { source: { kind: "catalog", name: "workspaces" } });
+  const workspaces = installNameFor(marketplace, "workspaces");
+  if (!enabled.has("pstdio.workspaces") && workspaces)
+    await api.post(`${prefix}/extensions/install`, { source: { kind: "catalog", name: workspaces } });
   const commands = await planner(api, project.id);
   console.log("[upgrade fixture] Creating worktrees and conversations");
   const worktreeIds: string[] = [];

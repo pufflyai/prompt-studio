@@ -19,7 +19,6 @@ export interface SettingsAction {
 export interface SettingsSectionContribution {
   id: string;
   title?: string;
-  collapsible?: boolean;
   order?: number;
   scope?: SettingsScope;
   actions?: SettingsAction[];
@@ -54,6 +53,7 @@ export interface SchemaSettingsPanel extends SettingsPanelBase {
 
 export interface ViewSettingsPanel extends SettingsPanelBase {
   kind: "view";
+  submenu?: { id: string; title: string; icon: string };
   viewId: string;
 }
 

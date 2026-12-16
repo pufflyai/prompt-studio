@@ -51,15 +51,16 @@ export interface PreparedExtensionRevision {
   webviews?: Record<string, { id: string; distDir: string }>;
 }
 
-const compatibleReleaseHost = (host: string) => {
+export const compatibleReleaseHost = (host: string, target = releaseBundleHost()) => {
   const actual = host.split(":");
-  const expected = releaseBundleHost().split(":");
+  const expected = target.split(":");
+  const api = expected[1];
   return (
-    actual.length === expected.length &&
+    actual.length === 6 &&
+    expected.length === 6 &&
+    !!api &&
     /^\d+\.\d+\.\d+$/.test(actual[1] ?? "") &&
-    actual.every((value, index) =>
-      index === 1 ? Bun.semver.satisfies(EXTENSION_API_VERSION, `^${value}`) : value === expected[index],
-    )
+    actual.every((value, index) => (index === 1 ? Bun.semver.satisfies(api, `^${value}`) : value === expected[index]))
   );
 };
 

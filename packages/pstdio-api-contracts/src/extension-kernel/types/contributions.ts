@@ -129,8 +129,8 @@ export interface SettingsPanelContribution extends ContributionDefinition<"setti
 /** A named group in the settings navigation that an extension's panels can sit under. */
 export interface SettingsSectionContribution extends ContributionDefinition<"settings-section"> {
   title: Localizable<string>;
-  /** Allow the user to collapse the section in Settings navigation. */
-  collapsible?: boolean;
+  /** Display the panels in a submenu with this icon under Project or Workbench, according to panel scope. */
+  submenuIcon?: string;
   /** Lower sorts first among sibling sections. */
   order?: number;
 }
