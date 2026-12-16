@@ -52,7 +52,6 @@ import {
   checkPendingReply,
   markUnconfirmedReply,
   matchesThread,
-  PendingReply,
   replyTarget,
   replyThread,
   retryReply,
@@ -148,10 +147,6 @@ async function saveReceipt(
 export { AgentBusy } from "./run-thread";
 
 async function ensureAvailable(ctx: ExtensionContextBase, agent: Agent, thread?: AgentRun) {
-  if ((agent.queuedStopUntil ?? 0) > Date.now()) {
-    if (thread) throw new PendingReply();
-    throw new AgentBusy("This agent is stopping a queued request.");
-  }
   let id = agent.activeRunId;
   let latest: string | undefined;
   while (id) {

@@ -77,12 +77,6 @@ export class PendingReply extends Error {}
 
 export async function checkCompetingRun(ctx: CommandContext, agent: Agent, thread?: AgentRun) {
   const current = await loadAgent(ctx.storage, agent.id);
-  if (
-    thread &&
-    current.agent.activeRunId === agent.activeRunId &&
-    current.agent.queuedStopUntil !== agent.queuedStopUntil
-  )
-    throw new PendingReply();
   if (!current.agent.activeRunId || current.agent.activeRunId === agent.activeRunId) return;
   const winner = await loadRun(ctx.storage, current.agent.activeRunId);
   if (winner && matchesThread(winner.run, thread)) throw new PendingReply();

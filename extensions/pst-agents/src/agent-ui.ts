@@ -64,7 +64,7 @@ export const activitySubmit = defineCommand({
       await ownedAgent(ctx, input.agentId);
       return wakeAgent(ctx, { ...input, attachments: taskFiles.optional().parse(input.attachments) });
     });
-    await changed(ctx, input.agentId);
+    await changed(ctx, input.agentId).catch(() => undefined);
     return result;
   },
 });

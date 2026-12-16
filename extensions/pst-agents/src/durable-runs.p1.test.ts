@@ -789,36 +789,6 @@ test("competing reply intents revalidate the winning session and both reach the 
   expect(new Set(inputs.map((i) => i.key)).size).toBe(3);
 });
 
-test("a reply queued only for capacity can be stopped", async () => {
-  const { ctx, agent, receipts } = await routineFixture();
-  const first = await wakeAgent(ctx, { agentId: agent.id, key: "root", prompt: "start" });
-  receipts.get(first.admissionKey!)!.status = "completed";
-  const reply = await wakeAgent(ctx, { agentId: agent.id, key: "reply", prompt: "reply", threadId: first.id });
-  const receipt = receipts.get(reply.admissionKey!)!;
-  receipt.status = "queued";
-  ctx.sessions.get = async () => ({ status: "queued" }) as never;
-  ctx.sessions.stop = async () => {
-    receipt.status = "cancelled";
-    return undefined as never;
-  };
-  expect((await runsStop.run(ctx, { runId: reply.id })).requestStatus).toBe("cancelled");
-});
-
-test("a reply can stop once the earlier turn finishes and only capacity is pending", async () => {
-  const { ctx, agent, receipts } = await routineFixture();
-  const first = await wakeAgent(ctx, { agentId: agent.id, key: "root", prompt: "start" });
-  const reply = await wakeAgent(ctx, { agentId: agent.id, key: "reply", prompt: "reply", threadId: first.id });
-  receipts.get(first.admissionKey!)!.status = "completed";
-  const receipt = receipts.get(reply.admissionKey!)!;
-  receipt.status = "queued";
-  ctx.sessions.get = async () => ({ status: "queued" }) as never;
-  ctx.sessions.stop = async () => {
-    receipt.status = "cancelled";
-    return undefined as never;
-  };
-  expect((await runsStop.run(ctx, { runId: reply.id })).requestStatus).toBe("cancelled");
-});
-
 test("a competing worker can wait for an intent published before its admission starts", async () => {
   const { ctx, agent, inputs } = await routineFixture();
   const first = await wakeAgent(ctx, { agentId: agent.id, key: "root", prompt: "start" });
@@ -1221,27 +1191,47 @@ test("a cancelled middle reply cannot hide a queued root from the stop guard", a
   expect(receipts.get(first.admissionKey!)!.status).toBe("queued");
 });
 
-test("a new Activity reply waits for a queued stop in its thread", async () => {
+test("stopping a queued request cannot cancel work submitted outside Supervisor", async () => {
+  const { ctx, agent, receipts, inputs } = await routineFixture();
+  const first = await activitySubmit.run(ctx, { agentId: agent.id, key: "root", prompt: "Root" });
+  receipts.get(first.admissionKey!)!.status = "queued";
+  const external = await ctx.sessions.submissions.submit({
+    ...inputs[0],
+    key: "external",
+    target: { kind: "existing", sessionId: first.sessionId! },
+  });
+  external.status = "queued";
+  ctx.sessions.get = async () => ({ status: "queued" }) as never;
+  ctx.sessions.stop = async () => {
+    for (const receipt of receipts.values()) receipt.status = "cancelled";
+    return undefined as never;
+  };
+  await expect(runsStop.run(ctx, { runId: first.id })).rejects.toThrow("queued");
+  expect(external.status).toBe("queued");
+});
+
+test("a refused reply leaves the queued root intact and directs stops to Sessions", async () => {
   const { ctx, agent, receipts } = await routineFixture();
   const agentId = agent.id;
   const first = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
-  const receipt = receipts.get(first.admissionKey!)!;
-  receipt.status = "queued";
-  ctx.sessions.get = async () => ({ status: "queued" }) as never;
-  const stopping = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  ctx.sessions.stop = async () => {
-    stopping.resolve();
-    await release.promise;
-    for (const r of receipts.values()) r.status = "cancelled";
-    return undefined as never;
+  receipts.get(first.admissionKey!)!.status = "queued";
+  ctx.sessions.submissions.submit = async () => {
+    throw Object.assign(new Error("Unavailable"), { name: "SessionCreateRefused" });
   };
-  const stopped = runsStop.run(ctx, { runId: first.id });
-  await stopping.promise;
-  const reply = activitySubmit.run(ctx, { agentId, threadId: first.id, key: "second", prompt: "Second" });
-  await Bun.sleep(30);
-  release.resolve();
-  await stopped;
-  const submitted = await reply;
-  expect(receipts.get(submitted.admissionKey!)!.status).toBe("running");
+  const reply = await activitySubmit.run(ctx, { agentId, threadId: first.id, key: "second", prompt: "Second" });
+  expect(reply.status).toBe("refused");
+  await expect(runsStop.run(ctx, { runId: first.id })).rejects.toThrow("Sessions");
+  expect(receipts.get(first.admissionKey!)!.status).toBe("queued");
+});
+
+test("a failed Activity notification preserves an accepted reply", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  const agentId = agent.id;
+  const first = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+  ctx.events.emit = async () => {
+    throw new Error("offline");
+  };
+  const reply = await activitySubmit.run(ctx, { agentId, threadId: first.id, key: "second", prompt: "Second" });
+  expect(reply.requestId).toBe(receipts.get(reply.admissionKey!)!.requestId);
+  expect(receipts.size).toBe(2);
 });
