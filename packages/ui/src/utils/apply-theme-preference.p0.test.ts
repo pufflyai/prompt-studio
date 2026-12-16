@@ -1,12 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { applyThemePreference, type ThemePreferenceOption } from "./apply-theme-preference";
+import {
+  applyThemePreference,
+  applyThemePreferenceToElement,
+  type ThemePreferenceOption,
+} from "./apply-theme-preference";
 
 const createFakeElement = () => {
   const attributes = new Map<string, string>();
   const styleValues = new Map<string, string>();
   const classes = new Set<string>();
 
+  let writes = 0;
   return {
+    writes: () => writes,
     classList: {
       add: (...names: string[]) => {
         for (const name of names) classes.add(name);
@@ -20,8 +26,14 @@ const createFakeElement = () => {
     style: {
       colorScheme: "",
       getPropertyValue: (name: string) => styleValues.get(name) ?? "",
-      removeProperty: (name: string) => styleValues.delete(name),
-      setProperty: (name: string, value: string) => styleValues.set(name, value),
+      removeProperty: (name: string) => {
+        writes++;
+        styleValues.delete(name);
+      },
+      setProperty: (name: string, value: string) => {
+        writes++;
+        styleValues.set(name, value);
+      },
     },
   };
 };
@@ -41,6 +53,22 @@ const applyTheme = (theme: ThemePreferenceOption) => {
 };
 
 describe("applyThemePreference", () => {
+  test("registering themes leaves unchanged surface colors in place and applies edits to the selected theme", () => {
+    const root = createFakeElement();
+    const theme = { id: "lab", mode: "light", tokens: { "colors.fg": "red", "colors.bg": "white" } } as const;
+    const apply = (tokens: Record<string, string>) =>
+      applyThemePreferenceToElement(root as never, theme.id, [{ ...theme, tokens }]);
+
+    apply(theme.tokens);
+    const writes = root.writes();
+    apply({ ...theme.tokens });
+    expect(root.writes()).toBe(writes);
+    apply({ "colors.fg": "blue" });
+    expect(root.style.getPropertyValue("--chakra-colors-fg")).toBe("blue");
+    expect(root.style.getPropertyValue("--chakra-colors-bg")).toBe("");
+    expect(root.style.getPropertyValue("--chakra-colors-bg-active")).toBe("");
+  });
+
   test("mixes the pressed color from the theme surface when the theme leaves it out", () => {
     const root = applyTheme({
       id: "lab.kiln",
