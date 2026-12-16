@@ -95,6 +95,15 @@ test("only successful submissions link their own session and a failed link can r
     expect(repeated.text.split("pst://")).toHaveLength(3);
     references.prune("");
     const pick = matches.find((item) => item.description === "session")!;
+    // The title-derived session alias and the report shorthand both read RP-6.
+    const later = pick.select("");
+    references.prune(`#R and ${later}`);
+    const earlier = reportPick.select("");
+    expect((await references.prepare(`${earlier} and ${later}`)).targets.map((ref) => ref.id)).toEqual([
+      report.id,
+      sessionRef.id,
+    ]);
+    references.prune("");
     const token = pick.select("See #RP-6 and ");
     const combined = await references.prepare(`See #RP-6 and ${token} then ${token}`);
     expect(combined.targets.map((target) => target.id)).toEqual([report.id, sessionRef.id]);

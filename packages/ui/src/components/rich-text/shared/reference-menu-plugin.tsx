@@ -1,10 +1,11 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { LexicalTypeaheadMenuPlugin, MenuOption } from "@lexical/react/LexicalTypeaheadMenuPlugin";
-import { $createTextNode, $getRoot, COMMAND_PRIORITY_CRITICAL, COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND } from "lexical";
+import { $createTextNode, COMMAND_PRIORITY_CRITICAL, COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND } from "lexical";
 import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CommandMenu } from "../prompt-input/plugins/command-menu-plugin";
 import { type ReferenceSearch, ReferenceSearchContext, type ReferenceSuggestion } from "./reference-context";
+import { $referencePrefix } from "./reference-prefix";
 
 class ReferenceOption extends MenuOption {
   readonly command;
@@ -16,7 +17,8 @@ class ReferenceOption extends MenuOption {
   }
 }
 
-const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
+type DraftProps = { readDraft?: () => string };
+const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSearch }) => {
   const [query, setQuery] = useState<string | null>(null);
   const [results, setResults] = useState<{ query: string; options: ReferenceOption[]; more?: () => void }>();
   useEffect(() => {
@@ -82,14 +84,8 @@ const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
       }}
       onSelectOption={(option, node, close) => {
         if (node) {
-          const nodes = $getRoot().getAllTextNodes();
-          const prefix = nodes
-            .slice(
-              0,
-              nodes.findIndex((part) => part.is(node)),
-            )
-            .map((part) => part.getTextContent())
-            .join(" ");
+          const prefix = $referencePrefix(node, readDraft);
+          if (prefix === null) return close();
           node.replace($createTextNode(`${option.suggestion.select(prefix)} `)).selectEnd();
         }
         close();
@@ -117,7 +113,7 @@ const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
     />
   );
 };
-export const ReferenceMenuPlugin = () => {
+export const ReferenceMenuPlugin = (props: DraftProps) => {
   const search = useContext(ReferenceSearchContext)?.search;
-  return search ? <ReferenceMenu search={search} /> : null;
+  return search ? <ReferenceMenu search={search} {...props} /> : null;
 };

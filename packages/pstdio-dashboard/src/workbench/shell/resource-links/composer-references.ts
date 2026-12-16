@@ -46,6 +46,25 @@ const retries = new WeakMap<object, Map<string, () => Promise<void>>>();
 type DraftSelections = { selected: Map<string, ResourceRef>; counts: Map<string, number> };
 const draftSelections = new WeakMap<object, DraftSelections>();
 
+const insertSelection = (
+  selected: Map<string, ResourceRef>,
+  normalized: string,
+  ordinal: number,
+  resource: ResourceRef,
+) => {
+  // A picker insertion can precede other selections with the same label.
+  // Move them together so gaps left by typed mentions stay unbound.
+  const shifted = new Map<string, ResourceRef>();
+  for (const [key, ref] of selected) {
+    const [label, index] = key.split(":");
+    if (label !== normalized || Number(index) < ordinal) continue;
+    shifted.set(`${normalized}:${Number(index) + 1}`, ref);
+    selected.delete(key);
+  }
+  for (const [key, ref] of shifted) selected.set(key, ref);
+  selected.set(`${normalized}:${ordinal}`, resource);
+};
+
 const pruneSelections = (state: DraftSelections, text: string) => {
   const { selected, counts } = state;
   if (!selected.size) return;
@@ -103,7 +122,7 @@ const createReferences = (
           const normalized = name.toLowerCase();
           const ordinal = prior.filter((item) => item.name === normalized).length;
           if (!selected.size) state.counts.clear();
-          selected.set(`${normalized}:${ordinal}`, resource);
+          insertSelection(selected, normalized, ordinal, resource);
           return `#${name}`;
         },
       };

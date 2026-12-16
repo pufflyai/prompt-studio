@@ -160,6 +160,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const sourceDocumentRef = useRef<ReturnType<typeof createMarkdownSourceDocument> | null>(null);
   sourceDocumentRef.current ??= createMarkdownSourceDocument(body, resolveMarkdownUrl);
   const sourceDocument = sourceDocumentRef.current;
+  const readDraft = () => joinFrontmatter(frontmatter, sourceDocument.exportFromLexical($getRoot()));
   const [floatingToolbarAnchorElem, setFloatingToolbarAnchorElem] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -216,16 +217,11 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
               {!collaboration && <MarkdownHistoryPlugin />}
               <LinkPlugin />
               <ListPlugin />
-              <ReferenceMenuPlugin />
+              <ReferenceMenuPlugin readDraft={readDraft} />
               <ListMarkerWidthPlugin />
               {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
               <MarkdownChecklistPlugin />
-              {isEditable ? (
-                <MarkdownEnterPlugin
-                  onSubmit={onSubmit}
-                  exportMarkdown={() => joinFrontmatter(frontmatter, sourceDocument.exportFromLexical($getRoot()))}
-                />
-              ) : null}
+              {isEditable ? <MarkdownEnterPlugin onSubmit={onSubmit} exportMarkdown={readDraft} /> : null}
               {isEditable ? <MarkdownShortcutPlugin transformers={editorTransformers} /> : null}
               <CodeHighlightingPlugin />
               <ImportCodeBlocksPlugin />
