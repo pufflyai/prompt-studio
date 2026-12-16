@@ -10,12 +10,14 @@ import {
 } from "./packaged-app-helpers";
 
 // Temporary diagnostic. Isolate native activation and renderer startup with an already-serving runtime.
-test("opens an existing local runtime and records startup boundaries", async () => {
+test("reopens the same desktop profile with an existing local runtime and records startup boundaries", async () => {
   const home = createPackagedHome();
   const env = { PSTDIO_DEFAULT_EXTENSIONS: "[]" };
   try {
     expect(await runPackagedCli(home, ["serve"], env)).toMatchObject({ exitCode: 0 });
     const owner = await waitForDescriptor(home);
+    const first = await launchPackagedApp(home, env);
+    await disposePackagedApp(first);
     const app = await launchPackagedApp(home, env);
     try {
       const activated = Date.now() - app.startedAt;
@@ -34,6 +36,7 @@ test("opens an existing local runtime and records startup boundaries", async () 
         "PS1514-NATIVE",
         JSON.stringify({
           ...navigation,
+          start: app.startedAt,
           origin: navigation.origin - app.startedAt,
           visible: app.readyInMs,
           activated,
