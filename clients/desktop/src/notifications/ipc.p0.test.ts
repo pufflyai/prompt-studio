@@ -20,7 +20,7 @@ test("only a missing device preference starts silent session alerts with no exte
     });
     const saved = {
       ...initialNotificationSettings(),
-      mode: "never",
+      mode: "never" as const,
       sound: true,
       failure: false,
       extensions: ["trusted"],
