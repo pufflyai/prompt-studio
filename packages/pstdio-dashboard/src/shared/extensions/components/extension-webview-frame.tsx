@@ -111,12 +111,9 @@ const useWebviewVisibility = (visible = true): WebviewFrameVisibility => {
   };
 };
 
-const useWebviewFeedback = (
-  props: ExtensionWebviewFrameProps,
-  extensions: Parameters<typeof useWebviewExtensionReload>[1],
-) => {
+const useWebviewFeedback = (props: ExtensionWebviewFrameProps) => {
   const surfaceRef = useRef<HTMLDivElement>(null);
-  const recovery = useWebviewExtensionReload(props.projectId, extensions, () => {
+  const recovery = useWebviewExtensionReload(props.projectId, () => {
     surfaceRef.current?.querySelector("iframe")?.focus({ preventScroll: true });
   });
   const isStatusItem = props.sizing === "content-width";
@@ -154,6 +151,15 @@ export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   );
 };
 
+const PausedWebview = (props: { projectId?: string; installedExtensionId: string; fallbackName: string }) => {
+  const { installedExtensionId, projectId, fallbackName } = props;
+  const { data } = useProjectExtensions(projectId);
+  const name =
+    data?.extensions.find((extension) => extension.installedExtensionId === installedExtensionId)?.displayName ??
+    fallbackName;
+  return <PausedExtensionView installedExtensionId={installedExtensionId} name={name} />;
+};
+
 const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const owner = getRuntimeCollections();
   const queryScope = useDashboardQueryScope();
@@ -161,11 +167,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const { extensionId, extensionInstanceId, installName, projectId, resource, terminal, title, webview, webviewId } =
     props;
   const { themePreference, themePreferences } = useThemePreference();
-  const projectExtensions = useProjectExtensions(projectId);
-  const { showError, showNotice, feedback, clearError, requireReload, surfaceRef } = useWebviewFeedback(
-    props,
-    projectExtensions.data?.extensions,
-  );
+  const { showError, showNotice, feedback, clearError, requireReload, surfaceRef } = useWebviewFeedback(props);
   const executeCommand = useExecuteExtensionCommand(
     projectId,
     (notice) => (notice.type === "error" ? showError(notice) : showNotice({ ...notice, type: notice.type })),
@@ -298,10 +300,9 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
 
   // A paused extension's frames unmount, so Chromium ends its renderer process.
   if (installedExtensionId && paused.has(installedExtensionId)) {
-    const extensionName =
-      projectExtensions.data?.extensions.find((extension) => extension.installedExtensionId === installedExtensionId)
-        ?.displayName ?? frameTitle;
-    return <PausedExtensionView installedExtensionId={installedExtensionId} name={extensionName} />;
+    return (
+      <PausedWebview projectId={projectId} installedExtensionId={installedExtensionId} fallbackName={frameTitle} />
+    );
   }
 
   const view = {
