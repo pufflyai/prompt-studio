@@ -6,13 +6,13 @@ The decision is recorded in [ADR 0047](../../adrs/0047-semantic-versioning-for-t
 
 ## Upgrade to API 0.7
 
-API 0.7 removes the project inbox, machine credentials and externally submitted automation runs. Before upgrading, record any outstanding requests in the relevant resource’s Activity. The database upgrade deletes inbox records and machine credentials without copying notifications to Activity. Save any information you need from notifications without a target separately. Installed extensions can still enqueue their own commands with `ctx.automation.enqueue`.
+API 0.7 removes the project inbox, machine credentials and externally submitted automation runs. The upgrade exports existing inbox entries to a private `notifications.jsonl` file in the `<database-path>-migration-exports` folder next to the database. It removes machine credentials without exporting them. Move any requests you want to keep active to the relevant resource’s Activity. Installed extensions can still enqueue their own commands with `ctx.automation.enqueue`.
 
 Sessions no longer wait for a global slot or a workspace limit. Use `ctx.workspaces.getDevice()` for the local device ID and name. HTTP clients can read the ID through `(await client.runtime.environment()).environmentId`. That response omits the hostname. Startup scripts and their logs remain available for project setup. Teams and Managed Extensions retain their independent flags.
 
 Use [paged queries](0023-client-conventions.md) for catalogs and `client.sessions.iterate(projectId, filters)` for complete session listings. Pass project scope first on workspace and session creation. Use the shared native-document subscription for live changes. The terminal webview session bridge and obsolete folder-copy helpers have been removed.
 
-Rebuild affected extensions against the matching published SDK. Extensions using the device method on both releases can declare `^0.6.7 || ^0.7.0`.
+Local and installed extensions that worked on 0.6.7 can keep their existing manifest and data. For example, `^0.6.0` still loads on 0.7. A declaration with an explicit 0.7 minimum must satisfy that minimum. The host does not emulate removed methods. If an extension calls one, update the affected code and rebuild it against the matching published SDK. Extensions using the device method on both releases can declare `^0.6.7 || ^0.7.0`.
 
 ## App, SDK, and extension API versions
 
@@ -302,7 +302,7 @@ Whitespace around `||` is allowed. Numbers follow semver rules, so leading zeros
 
 Only caret ranges are accepted because each one stops below the next breaking version. On `0.x` that is the next minor. From `1.0.0` it is the next major. A declaration can never claim support for a breaking version that did not exist when it was written. Exact versions and tilde ranges would force an edit after each additive release.
 
-The host accepts an extension when `Bun.semver.satisfies(EXTENSION_API_VERSION, declaration)` is true. The parser lives in [`api-versions.ts`](../../../packages/pstdio-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
+Registry selection and release checks require a matching caret range. The runtime and `pst extensions check` also accept the [0.7 upgrade exception](#upgrade-to-api-07) for local sources and existing installations. A previously verified bundle must still match its declared build API, platform and runtime. The exception does not authorize downloading an older bundle. The parser lives in [`api-versions.ts`](../../../packages/pstdio-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
 
 ## Diagnostic
 
@@ -319,7 +319,7 @@ A refused extension gets one `extension_manifest_unsupported_api_version` diagno
 
 Declare a caret range that starts at the lowest API version your extension needs, such as `^0.1.0`. The extension then keeps loading across additive and fix releases. Raise the minimum only when the extension starts using a newer API.
 
-On `0.x`, a new minor version is a breaking release. When one arrives, update the extension's code for the new API. Then declare `^0.1.0 || ^0.2.0` if one build supports both versions, or `^0.2.0` if it supports only the new one.
+On `0.x`, a new minor version is a breaking release. For a new release, check the extension against the new API and replace calls to removed methods. Then declare `^0.1.0 || ^0.2.0` if one build supports both versions, or `^0.2.0` if it supports only the new one.
 
 ## What counts as the extension API
 

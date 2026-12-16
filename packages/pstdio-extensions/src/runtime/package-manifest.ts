@@ -178,6 +178,17 @@ const validatePstdioMetadata = (
  */
 export type ExtensionApiProvider = "host" | "pst";
 
+// Keep user sources and already installed extensions working across the 0.7 cleanup.
+// An explicit minimum on the new line always wins. Registry releases and author
+// declarations are still checked against their actual target API.
+export const canLoadExtensionOnHost = (declared: string, hostVersion: string) => {
+  if (supportsExtensionApiVersion(declared, hostVersion)) return true;
+  if (!Bun.semver.satisfies(hostVersion, "^0.7.0")) return false;
+  const minimums = parseExtensionApiDeclaration(declared);
+  if (!minimums || minimums.some((version) => version.startsWith("0.7."))) return false;
+  return supportsExtensionApiVersion(declared, "0.6.7");
+};
+
 // The pst running a source check can be a different release than the user's host.
 const PST_CHECK_NOTE =
   "If your Prompt Studio host runs a different release than this pst, use the pst from that release, or install the extension and run `pst extensions check` in the linked project so the host checks it.";
@@ -205,7 +216,7 @@ export const getExtensionApiVersionError = (
   if (!minimums) {
     return `Extension "${name}" declares engines.pstdio "${declared}". Declare caret ranges separated by "||", such as "^${EXTENSION_API_VERSION}".`;
   }
-  if (supportsExtensionApiVersion(declared, EXTENSION_API_VERSION)) return null;
+  if (canLoadExtensionOnHost(declared, EXTENSION_API_VERSION)) return null;
 
   // No term matched, so a term whose minimum is below the host must be on an older breaking line.
   const targetsOlderApi = minimums.every((minimum) => Bun.semver.order(minimum, EXTENSION_API_VERSION) < 0);

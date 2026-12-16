@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -44,11 +44,23 @@ test("upgrading preserves device identity and global settings without replaying 
     };
     await createDocumentStorageDBService(connection.db).open({ owner }).records.commit(recordInput);
     await restoreReleasedPreferenceTables(connection);
+    await connection.pglite.query(
+      `INSERT INTO notifications (id, project_id, source, origin, source_extension_id, title, body, kind, created_at, updated_at)
+       VALUES ('old-notice', 'saved-project', 'extension', 'extension', 'private-alice', 'Review', 'draft', 'action', $1, $1)`,
+      [stamp],
+    );
     await connection.pglite.query("INSERT INTO settings VALUES ('global', true, true, 3, $1, $1)", [stamp]);
     await connection.pglite.query("INSERT INTO local_environment VALUES ('local', 'retained-device')");
     await connection.close();
     connection = await createDb({ path });
     const assertStorage = async () => {
+      const archive = await readFile(join(`${path}-migration-exports`, "notifications.jsonl"), "utf8");
+      expect(JSON.parse(archive)).toMatchObject({
+        id: "old-notice",
+        project_id: "saved-project",
+        source_extension_id: "private-alice",
+        body: "draft",
+      });
       const restored = createOrderedLogStore(connection!.db, address);
       expect(await restored.pending(10)).toEqual([{ entry, delivery: undefined }]);
       const restoredHistory = createPersonalHistoryIndex(connection!.db);

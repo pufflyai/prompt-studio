@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
 import { resolvePstdioHome } from "pstdio-paths";
 import type { ExtensionDiagnostic } from "../types/runtime";
-import type { ExtensionApiProvider, PackageManifest } from "./package-manifest";
+import { canLoadExtensionOnHost, type ExtensionApiProvider, type PackageManifest } from "./package-manifest";
 import { isPreparationHost, type PreparationOptions, runExtensionPreparation } from "./preparation-client";
 import { runtimeHostKey } from "./runtime-cache";
 
@@ -71,7 +71,7 @@ const compatibleBundle = (host: string, target: string, enginesPstdio?: string) 
   return (
     Bun.semver.order(builtFor, api) <= 0 &&
     supportsExtensionApiVersion(enginesPstdio, builtFor) &&
-    supportsExtensionApiVersion(enginesPstdio, api)
+    canLoadExtensionOnHost(enginesPstdio, api)
   );
 };
 
@@ -79,7 +79,7 @@ const compatibleBundle = (host: string, target: string, enginesPstdio?: string) 
 export const compatibleReleaseHost = (host: string, target = releaseBundleHost()) => compatibleBundle(host, target);
 
 // A release install has no dependency tree to rebuild from. Keep the verified runtime
-// only when its manifest covers both APIs and the rest of the bundle host matches.
+// only when the manifest covers its build API, the host accepts it and all other fields match.
 export const runsOnThisHost = (revision: PreparedExtensionRevision | null) => {
   if (!revision) return false;
   if (revision.host === preparationHostIdentity()) return true;

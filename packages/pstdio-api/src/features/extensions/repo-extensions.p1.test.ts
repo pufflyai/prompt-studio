@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
@@ -14,6 +14,7 @@ import { createExtensionService } from "../../services/extension-service";
 import { createProjectService } from "../../services/project-service";
 import { createSyncService } from "../../services/sync-service";
 import { EventBus } from "../sync/event-bus";
+import { toProjectExtensionInstance } from "./project-extension-instance";
 import { syncRepoExtensionsForProject, syncRepoExtensionsForProjectFolder } from "./repo-extensions";
 
 let close: (() => Promise<void>) | undefined;
@@ -90,6 +91,40 @@ describe("syncRepoExtensionsForProject", () => {
     });
     expect(instances).toHaveLength(1);
     expect(instances[0]?.enabled).toBe(true);
+  });
+
+  test("rediscovers a user extension from 0.6 with its original manifest, settings and files", async () => {
+    const project = await projectService.create({ name: "Existing extension" });
+    const repoPath = join(tempRoot, "repo");
+    const dir = join(repoPath, ".pstdio", "extensions", "my-tool");
+    writeExtension(dir, "my-tool");
+    const path = join(dir, "package.json");
+    const manifest = JSON.stringify({
+      ...JSON.parse(readFileSync(path, "utf8")),
+      publisher: "user",
+      engines: { pstdio: "^0.6.6" },
+    });
+    writeFileSync(path, manifest);
+    const storage = join(repoPath, ".pstdio", "extension-storage", "user.my-tool");
+    mkdirSync(storage, { recursive: true });
+    writeFileSync(join(storage, "draft.md"), "work in progress");
+    const input = { extensionService, installedExtensionSourcesService, projectId: project.id, repoPath };
+    await syncRepoExtensionsForProject(input);
+    const [instance] = await extensionInstancesService.list({ scope_id: project.id, scope_type: "project" });
+    expect(instance?.enabled).toBe(true);
+    await extensionInstancesService.update(instance!.id, { config_json: { layout: "compact" } });
+
+    await syncRepoExtensionsForProject(input);
+    const [restored] = await extensionService.listProjectExtensionInstances(project.id);
+    expect(restored!.instance.id).toBe(instance!.id);
+    expect(toProjectExtensionInstance(restored!.instance, restored!.installedSource)).toMatchObject({
+      status: "loaded",
+      extensionId: "user.my-tool",
+      enabled: true,
+      config: { layout: "compact" },
+    });
+    expect(readFileSync(path, "utf8")).toBe(manifest);
+    expect(readFileSync(join(storage, "draft.md"), "utf8")).toBe("work in progress");
   });
 
   test("keeps a repo-local extension disabled during later discovery", async () => {

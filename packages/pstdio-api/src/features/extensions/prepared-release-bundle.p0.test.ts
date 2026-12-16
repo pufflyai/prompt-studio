@@ -236,6 +236,8 @@ test("an updated executable keeps running a release install that has no dependen
 });
 
 test.each([
+  ["0.6.6", "^0.6.0"],
+  ["0.6.7", "^0.6.7"],
   ["0.6.7", "^0.6.7 || ^0.7.0"],
   ["0.7.0", "^0.7.0"],
 ] as const)("an installed %s release supporting this host runs without rebuilding dependencies", async (version, range) => {
@@ -257,7 +259,7 @@ test.each([
 const [apiMajor, apiMinor, apiPatch] = EXTENSION_API_VERSION.split(".").map(Number);
 for (const [name, version, previousRange] of [
   ["an undeclared API line", "0.6.7"],
-  ["an older API only", "0.6.7", "^0.6.7"],
+  ["an API below the declared minimum", "0.6.6", "^0.6.7"],
   ["a newer API patch", `${apiMajor}.${apiMinor}.${apiPatch! + 1}`],
 ])
   test(`an updated executable rejects an inherited release built for ${name}`, async () => {
