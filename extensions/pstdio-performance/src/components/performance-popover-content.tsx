@@ -1,7 +1,7 @@
 import { Box, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage, PopoverHeader, ScrollArea, Tooltip } from "@pstdio/ui";
 import { Check, Copy, Gauge } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { extensionName } from "../cpu-sources";
 import { performanceHistory } from "../performance-history";
 import { useTranslations } from "../translations";
@@ -69,29 +69,31 @@ export interface PerformancePopoverContentProps extends CpuSectionProps {
   actionError?: { message: string; source: "metrics" | "render-overlay" };
   onCopy: () => void;
   onDismissActionError: () => void;
+  onContentHeightChange?: (height: number) => void;
 }
 
 export const PerformancePopoverContent = (props: PerformancePopoverContentProps) => {
-  const { copied, copying, actionError, onCopy, onDismissActionError, renderOverlay, ...cpu } = props;
+  const { copied, copying, actionError, onCopy, onDismissActionError, onContentHeightChange, renderOverlay, ...cpu } =
+    props;
   const header = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
-  const [naturalHeight, setNaturalHeight] = useState<number>();
   const hasFooter = renderOverlay !== undefined;
   useLayoutEffect(() => {
+    if (!onContentHeightChange) return;
     // Measure the readings independently of the iframe so they can grow behind the scroll area.
     const sections = [header.current, content.current, hasFooter ? footer.current : null].filter(
       (section) => section !== null,
     );
     const measure = () =>
-      setNaturalHeight(
+      onContentHeightChange(
         Math.ceil(sections.reduce((height, section) => height + section.getBoundingClientRect().height, 0)),
       );
     const observer = new ResizeObserver(measure);
     for (const section of sections) observer.observe(section);
     measure();
     return () => observer.disconnect();
-  }, [hasFooter]);
+  }, [hasFooter, onContentHeightChange]);
 
   const { snapshot } = cpu;
   const { t } = useTranslations();
@@ -113,64 +115,62 @@ export const PerformancePopoverContent = (props: PerformancePopoverContentProps)
   ) : null;
 
   return (
-    <Box minH={naturalHeight === undefined ? undefined : `${naturalHeight}px`}>
-      <Stack gap="0" minH="0" maxH="100dvh" overflow="clip" position="sticky" top="0" data-testid="performance-popover">
-        <Box ref={header} flexShrink="0">
-          <PopoverHeader
-            icon={<Gauge />}
-            title={t("popover.title", "Performance")}
-            actions={
-              <Tooltip content={copyLabel}>
-                <IconButton size="2xs" variant="ghost" aria-label={copyLabel} loading={copying} onClick={onCopy}>
-                  {copied ? <Check /> : <Copy />}
-                </IconButton>
-              </Tooltip>
-            }
-          />
-        </Box>
-        <ScrollArea
-          minH="0"
-          contentRef={content}
-          contentProps={{ paddingX: "md", paddingBottom: "sm" }}
-          viewportProps={{ overscrollBehaviorY: "contain" }}
+    <Stack gap="0" minH="0" maxH="100dvh" overflowY="auto" data-testid="performance-popover">
+      <Box ref={header} flexShrink="0">
+        <PopoverHeader
+          icon={<Gauge />}
+          title={t("popover.title", "Performance")}
+          actions={
+            <Tooltip content={copyLabel}>
+              <IconButton size="2xs" variant="ghost" aria-label={copyLabel} loading={copying} onClick={onCopy}>
+                {copied ? <Check /> : <Copy />}
+              </IconButton>
+            </Tooltip>
+          }
+        />
+      </Box>
+      <ScrollArea
+        minH="0"
+        contentRef={content}
+        contentProps={{ paddingX: "md", paddingBottom: "sm" }}
+        viewportProps={{ overscrollBehaviorY: "contain" }}
+      >
+        <Stack gap="sm">
+          {actionError?.source === "metrics" ? actionAlert : null}
+          <FrameRateSection buckets={buckets} />
+          {sustained ? (
+            <AlertMessage status="warning" title={t("popover.sustainedTitle", "Sustained high CPU")}>
+              {t("popover.sustainedBody", "{{process}} averaged {{cpu}} CPU over the last {{seconds}} seconds.", {
+                process: sustainedName(),
+                cpu: `${sustained.averageCpuPercent}%`,
+                seconds: (snapshot?.warning?.windowMs ?? 0) / 1000,
+              })}
+            </AlertMessage>
+          ) : null}
+          {snapshot?.version === 2 ? (
+            <>
+              <Box borderTopWidth="1px" borderColor="border.subtle" />
+              <BackendSection history={performanceHistory(snapshot)} />
+            </>
+          ) : null}
+          <Box borderTopWidth="1px" borderColor="border.subtle" />
+          <CpuSection {...cpu} />
+        </Stack>
+      </ScrollArea>
+      {renderOverlay ? (
+        <Stack
+          ref={footer}
+          gap="xs"
+          flexShrink="0"
+          paddingX="md"
+          paddingY="sm"
+          borderTopWidth="1px"
+          borderColor="border.subtle"
         >
-          <Stack gap="sm">
-            {actionError?.source === "metrics" ? actionAlert : null}
-            <FrameRateSection buckets={buckets} />
-            {sustained ? (
-              <AlertMessage status="warning" title={t("popover.sustainedTitle", "Sustained high CPU")}>
-                {t("popover.sustainedBody", "{{process}} averaged {{cpu}} CPU over the last {{seconds}} seconds.", {
-                  process: sustainedName(),
-                  cpu: `${sustained.averageCpuPercent}%`,
-                  seconds: (snapshot?.warning?.windowMs ?? 0) / 1000,
-                })}
-              </AlertMessage>
-            ) : null}
-            {snapshot?.version === 2 ? (
-              <>
-                <Box borderTopWidth="1px" borderColor="border.subtle" />
-                <BackendSection history={performanceHistory(snapshot)} />
-              </>
-            ) : null}
-            <Box borderTopWidth="1px" borderColor="border.subtle" />
-            <CpuSection {...cpu} />
-          </Stack>
-        </ScrollArea>
-        {renderOverlay ? (
-          <Stack
-            ref={footer}
-            gap="xs"
-            flexShrink="0"
-            paddingX="md"
-            paddingY="sm"
-            borderTopWidth="1px"
-            borderColor="border.subtle"
-          >
-            {actionError?.source === "render-overlay" ? actionAlert : null}
-            <ReactRenderControl {...renderOverlay} />
-          </Stack>
-        ) : null}
-      </Stack>
-    </Box>
+          {actionError?.source === "render-overlay" ? actionAlert : null}
+          <ReactRenderControl {...renderOverlay} />
+        </Stack>
+      ) : null}
+    </Stack>
   );
 };
