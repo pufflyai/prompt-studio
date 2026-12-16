@@ -26,3 +26,17 @@ test.each(["", "t-1 Active", "1 Act", "Active", "T-1"])("ticket search lists act
 
   expect(result.items.map((item) => item.label)).toEqual([`${query === "1 Act" ? "T-11" : "T-1"} Active`]);
 });
+
+test("an exact shorthand precedes title matches even on a one-result page", async () => {
+  const storage = createMemoryStorage();
+  for (const title of ["T-2 in title", "Referenced ticket", "Another T-2 match"])
+    await createTicketCommand.run(...makeCommandArgs({ storage, params: { title } }));
+  const ctx = makeCommandContext({ storage, params: {} });
+  const result = await queryTicketResources(ctx, {
+    query: "T-2",
+    providerId: "tickets",
+    limit: 1,
+    renderer: { rendererId: "tickets" },
+  });
+  expect(result.items.map((item) => item.label)).toEqual(["T-2 Referenced ticket"]);
+});
