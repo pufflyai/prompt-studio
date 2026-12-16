@@ -41,6 +41,8 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   expect(await clearOfEditor()).toBe(true);
   const original = await menu.elementHandle();
   await editor.pressSequentially("ss");
+  await editor.press("Enter");
+  await expect(editor).toContainText("Compare #Sess");
   await expect(suggestion).toBeEnabled();
   expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
   expect(await clearOfEditor()).toBe(true);

@@ -8,7 +8,7 @@ import type { NativeChatHostProps } from "@/workbench/public/extensions";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { nativeChatFileAllowed } from "./native-chat-files";
 import { steerNativeChat } from "./native-chat-steering";
-import { skillCommands } from "./skill-commands";
+import { loadSkillCommands } from "./skill-commands";
 import { useSessionLinks } from "./use-session-links";
 
 interface DashboardChatHostProps extends NativeChatHostProps {
@@ -63,10 +63,16 @@ const DashboardChatHost = ({
   const skills = useQuery({
     queryKey: ["chat-skills", projectId],
     enabled: showSkills,
-    queryFn: async () => skillCommands((await getApiClient().skills.query(projectId!, { limit: 100 })).items),
+    queryFn: ({ signal }) =>
+      loadSkillCommands((cursor) => getApiClient().skills.query(projectId!, { cursor, limit: 100 }), signal),
     staleTime: 30_000,
   });
   return children({
+    refreshSkills: showSkills
+      ? () => {
+          void skills.refetch({ cancelRefetch: false });
+        }
+      : undefined,
     skillCommands: showSkills ? skills.data : undefined,
     messages,
     attachments: attachments.map((attachment) => ({

@@ -7,13 +7,13 @@ export const useComposerMenuPosition = () => {
   const menu = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = editor.getRootElement();
-    const field =
-      root?.closest(".ps-chat-composer__input") ??
-      root?.closest('[data-scope="scroll-area"][data-part="viewport"]') ??
-      root;
+    const field = root?.closest(".ps-chat-composer__input") ?? root;
     const popup = menu.current;
     const view = field?.ownerDocument.defaultView;
-    if (!field || !popup || !view) return;
+    if (!root || !field || !popup || !view) return;
+    // The portaled listbox belongs to this editor even inside a dismissible reply popover.
+    const expanded = root.getAttribute("aria-expanded");
+    root.setAttribute("aria-expanded", "true");
     const position = () => {
       const rect = field.getBoundingClientRect();
       const gap = 8;
@@ -37,6 +37,8 @@ export const useComposerMenuPosition = () => {
     view.addEventListener("resize", position);
     view.addEventListener("scroll", position, true);
     return () => {
+      if (expanded === null) root.removeAttribute("aria-expanded");
+      else root.setAttribute("aria-expanded", expanded);
       observer.disconnect();
       view.removeEventListener("resize", position);
       view.removeEventListener("scroll", position, true);

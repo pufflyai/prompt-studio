@@ -85,6 +85,12 @@ test("selected text opens an editable comment popover and publishes the authored
     const replyPopover = page.getByRole("dialog", { name: "Reply", exact: true });
     const replyInput = replyPopover.getByRole("textbox", { name: "Leave a reply…", exact: true });
     await expect(replyInput).toBeFocused();
+    const target = await createPlannerTicket(request, uiOrigin, project.id, { content: "# Discuss keyboard handling" });
+    await replyInput.pressSequentially("Compare #keybo");
+    const option = page.getByRole("option", { name: /Discuss keyboard handling/ });
+    await expect(option).toBeVisible();
+    await option.click({ delay: 100 });
+    await expect(replyInput).toContainText(`#${target.shorthand}`);
     await replyInput.fill("Clarify the timeout budget.");
     const receivedReply = Promise.withResolvers<void>();
     const releaseReply = Promise.withResolvers<void>();
@@ -117,7 +123,6 @@ test("selected text opens an editable comment popover and publishes the authored
     await expect(activity.locator("article[data-activity-entry]")).toHaveCount(2);
     await expect(thread.getByText("Independent top-level draft.", { exact: true })).toHaveCount(0);
 
-    const target = await createPlannerTicket(request, uiOrigin, project.id, { content: "# Discuss keyboard handling" });
     await commentInput.pressSequentially("Compare #keybo");
     await expect(page.getByRole("option", { name: /Discuss keyboard handling/ })).toBeVisible();
     await commentInput.press("Enter");

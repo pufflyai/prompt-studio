@@ -1,6 +1,23 @@
 import type { SkillDetails } from "pstdio-api-contracts";
 
-export const skillCommands = (skills: Pick<SkillDetails, "name" | "description" | "enabled" | "deletedAt">[]) => {
+type Skill = Pick<SkillDetails, "name" | "description" | "enabled" | "deletedAt">;
+
+export const loadSkillCommands = async (
+  query: (cursor?: string) => Promise<{ items: Skill[]; nextCursor: string | null }>,
+  signal: AbortSignal,
+) => {
+  const skills: Skill[] = [];
+  let cursor: string | undefined;
+  do {
+    signal.throwIfAborted();
+    const page = await query(cursor);
+    skills.push(...page.items);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return skillCommands(skills);
+};
+
+export const skillCommands = (skills: Skill[]) => {
   const seen = new Set(["login", "logout"]);
   return skills.flatMap(({ name, description, enabled, deletedAt }) => {
     if (enabled === false || deletedAt || !/^[a-z0-9][a-z0-9_-]*$/.test(name) || seen.has(name)) return [];

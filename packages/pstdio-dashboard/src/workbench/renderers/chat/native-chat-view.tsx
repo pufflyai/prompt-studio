@@ -241,7 +241,10 @@ const NativeChatConversation = (
             chatInputAutoFocus={props.visible !== false}
             chatInputDraft={session.draftText}
             canSubmitDraft={host.account?.blocked ? (text) => host.account?.isCommand(text) === true : undefined}
-            onChatInputChange={(text) => session.changeDraft({ text })}
+            onChatInputChange={(text) => {
+              session.changeDraft({ text });
+              if (/(?:^|\s)\/$/.test(text)) host.refreshSkills?.();
+            }}
             {...chatRunProps(conversation, run, Boolean(pendingActions.stop))}
             {...availability}
             readOnlyQueue={conversation.readOnly || conversation.queueReadOnly}

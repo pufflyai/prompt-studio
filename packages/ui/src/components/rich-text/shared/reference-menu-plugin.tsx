@@ -1,5 +1,6 @@
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { LexicalTypeaheadMenuPlugin, MenuOption } from "@lexical/react/LexicalTypeaheadMenuPlugin";
-import { $createTextNode, $getRoot, COMMAND_PRIORITY_HIGH } from "lexical";
+import { $createTextNode, $getRoot, COMMAND_PRIORITY_CRITICAL, COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND } from "lexical";
 import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CommandMenu } from "../prompt-input/plugins/command-menu-plugin";
@@ -34,6 +35,28 @@ const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
   // An exact shorthand is already complete and Enter should send it.
   const pending = results?.query !== query;
   const rows = results?.options ?? [];
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => {
+    if (!pending || query === null) return;
+    // A partial query must not submit the draft while the previous results are still visible.
+    return editor.registerCommand(
+      KEY_DOWN_COMMAND,
+      (event) => {
+        if (
+          event.isComposing ||
+          event.shiftKey ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          (event.key !== "Enter" && event.key !== "Tab")
+        )
+          return false;
+        event.preventDefault();
+        return true;
+      },
+      COMMAND_PRIORITY_CRITICAL,
+    );
+  }, [editor, pending, query]);
   return (
     <LexicalTypeaheadMenuPlugin<ReferenceOption>
       options={pending ? [] : rows}
@@ -71,7 +94,7 @@ const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
                 reference={{
                   pending,
                   complete:
-                    pending || !rows.length || ((selectedIndex ?? 0) === 0 && Boolean(rows[0]?.suggestion.exact)),
+                    !pending && (!rows.length || ((selectedIndex ?? 0) === 0 && Boolean(rows[0]?.suggestion.exact))),
                 }}
                 selectedIndex={selectedIndex}
                 onHighlight={setHighlightedIndex}

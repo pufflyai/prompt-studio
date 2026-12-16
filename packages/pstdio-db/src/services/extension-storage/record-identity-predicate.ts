@@ -19,6 +19,20 @@ const selectedNames = (index: StorageRecordIndex, predicate: Predicate) => {
   }
 };
 
+/** Build the authorized set once, even when a query has no materialized membership index. */
+export const identityMembershipSql = (owner: QuerySqlOwner, kind: string, id: SQL, search?: string) => {
+  const shorthand = sql`matched_core.query_values #> ARRAY[${identityQueryKey}::text, 'shorthand']`;
+  return sql`${identityQueryText(id)} IN (
+      SELECT matched_identity.resource_id FROM resource_numbers matched_identity
+      INNER JOIN owners matched_owner ON matched_owner.project_id = matched_identity.project_id AND matched_owner.extension_id = 'pstdio'
+      INNER JOIN records matched_core ON matched_core.owner_id = matched_owner.id AND matched_core.record_id = matched_identity.resource_id
+      WHERE matched_identity.current AND matched_identity.project_id = ${owner.workbenchId}
+        AND matched_identity.extension_id = ${owner.extensionId} AND matched_identity.kind = ${kind}
+        AND matched_core.revision IS NOT NULL AND NOT matched_core.deleted
+        AND ${search === undefined ? sql`${shorthand} IS NOT NULL` : recordTextMatch(shorthand, search, false)}
+    )`;
+};
+
 /** Probe a bounded name selection once; avoid decoding every identity/alias for each source row. */
 export const identityPredicateSql = (
   index: StorageRecordIndex,
@@ -32,16 +46,7 @@ export const identityPredicateSql = (
   // Match projected shorthands once per owner. Expanding the correlated identity lookup in
   // each branch of the case-folding expression makes a partial search scan identities per row.
   if (predicate.field === index.identity.shorthandField && predicate.op === "textContains") {
-    const shorthand = sql`matched_core.query_values #> ARRAY[${identityQueryKey}::text, 'shorthand']`;
-    return sql`${identityQueryText(id())} IN (
-      SELECT matched_identity.resource_id FROM resource_numbers matched_identity
-      INNER JOIN owners matched_owner ON matched_owner.project_id = matched_identity.project_id AND matched_owner.extension_id = 'pstdio'
-      INNER JOIN records matched_core ON matched_core.owner_id = matched_owner.id AND matched_core.record_id = matched_identity.resource_id
-      WHERE matched_identity.current AND matched_identity.project_id = ${owner.workbenchId}
-        AND matched_identity.extension_id = ${owner.extensionId} AND matched_identity.kind = ${index.identity.kind}
-        AND matched_core.revision IS NOT NULL AND NOT matched_core.deleted
-        AND ${recordTextMatch(shorthand, String(predicate.value), false)}
-    )`;
+    return identityMembershipSql(owner, index.identity.kind, id(), String(predicate.value));
   }
   const selected = selectedNames(index, predicate);
   if (!selected) return;
