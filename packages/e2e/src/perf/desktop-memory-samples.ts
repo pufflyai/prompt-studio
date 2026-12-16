@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import type { KernelProcessReading } from "pstdio-diagnostics";
+import { proportionalMemory } from "./critical/linux-proportional-memory";
+import { memoryWindow } from "./critical/memory-window";
 import { readProcessTable } from "./critical/owned-processes";
 
 const retireGenerations = (identities: Map<number, string>, pids: Iterable<number>) =>
@@ -89,6 +91,7 @@ export const sampleDesktopMemory = (
     total: number | null;
     count: number;
     rss: number | null;
+    pss: number | null;
     heap: number | null;
     cycle: number;
   }[] = [];
@@ -97,6 +100,8 @@ export const sampleDesktopMemory = (
   let measuredUntil = 0;
   const sample = async () => {
     const at = performance.now();
+    const samplePhase = phase;
+    const sampleCycle = cycle;
     const processes = await readProcessTable();
     // Validate remembered parents before expanding their branches; a rejected parent
     // cannot introduce unrelated descendants into the retained ownership set.
@@ -132,11 +137,21 @@ export const sampleDesktopMemory = (
       complete && activeReadings.every(({ reading }) => reading?.residentBytes != null)
         ? activeReadings.reduce((sum, { reading }) => sum + reading!.residentBytes!, 0)
         : null;
-    const sample = { at, phase, total, count: activeReadings.length, rss, heap: heap ? await heap() : null, cycle };
+    const { proportional, pss } = await proportionalMemory(activeReadings);
+    const sample = {
+      at,
+      phase: samplePhase,
+      total,
+      count: activeReadings.length,
+      rss,
+      pss,
+      heap: heap ? await heap() : null,
+      cycle: sampleCycle,
+    };
     samples.push(sample);
     appendFileSync(
       output,
-      `${JSON.stringify({ ...sample, elapsedMs: performance.now() - at, readings, retiredGenerations: retired, exitedDuringSamplePids: [...exitedPids], unreadableProcessStates: unreadable.map(({ pid }) => ({ pid, state: unreadableStates.get(pid) ?? "absent" })), reusedPids: [...reused] })}\n`,
+      `${JSON.stringify({ ...sample, elapsedMs: performance.now() - at, rootPids, readings, proportional, retiredGenerations: retired, exitedDuringSamplePids: [...exitedPids], unreadableProcessStates: unreadable.map(({ pid }) => ({ pid, state: unreadableStates.get(pid) ?? "absent" })), reusedPids: [...reused] })}\n`,
     );
   };
   // Half-second spacing leaves room for enumeration and retains at least one sample per second.
@@ -159,6 +174,7 @@ export const sampleDesktopMemory = (
       cycle = value;
     },
     close: async () => {
+      if (phase === "measure") measuredUntil = performance.now();
       stopped = true;
       try {
         await running;
@@ -168,29 +184,12 @@ export const sampleDesktopMemory = (
         observer.stdin.end();
         if (observer.exitCode === null) await new Promise<void>((done) => observer.once("close", () => done()));
       }
-      let weighted = 0,
-        durationMs = 0,
-        missingMs = 0;
       const measured = samples.filter((sample) => sample.phase === "measure");
-      for (let index = 0; index + 1 < samples.length; index++) {
-        const current = samples[index]!,
-          next = samples[index + 1]!;
-        const duration = Math.max(0, Math.min(next.at, measuredUntil) - Math.max(current.at, measuredAt));
-        if (!duration) continue;
-        if (current.total === null) missingMs += duration;
-        else {
-          weighted += current.total * duration;
-          durationMs += duration;
-        }
-      }
       return {
         metric,
-        averageBytes: durationMs ? weighted / durationMs : null,
-        durationMs,
-        missingMs,
+        ...memoryWindow(samples, measuredAt, measuredUntil),
         measuredSamples: measured.length,
         missingSamples: measured.filter((sample) => sample.total === null).length,
-        maximumGapMs: Math.max(0, ...measured.slice(1).map((sample, index) => sample.at - measured[index]!.at)),
         startupPeakBytes: Math.max(
           0,
           ...samples.filter((sample) => sample.phase !== "measure").map((sample) => sample.total ?? 0),

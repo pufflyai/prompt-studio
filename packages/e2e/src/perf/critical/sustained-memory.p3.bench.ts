@@ -57,12 +57,14 @@ await runScenario("B5", (capture) =>
       assert(memory.maximumGapMs <= 1_000, "Whole-app samples must cover at least 1 Hz");
       assert(memory.durationMs >= workload.durationMs, "Incomplete ten-minute memory window");
       assert(memory.averageBytes !== null && memory.rssPeakBytes !== null && memory.heapPeakBytes !== null);
+      assert(memory.residentAverageBytes !== null, "Incomplete resident memory coverage");
       assert.equal(memory.cycles.length, workload.cycles);
       assert(memory.cycles.every((cycle) => cycle.retainedBytes !== null));
       const retained = memory.cycles.map((cycle) => cycle.retainedBytes!);
       capture.record("native-average", memory.averageBytes);
       capture.record("native-peak", memory.measuredPeakBytes);
       capture.record("retained-growth", Math.max(...retained) - retained[0]!);
+      capture.record("resident-average", memory.residentAverageBytes);
       capture.record("resident-peak", memory.rssPeakBytes);
       capture.record("js-heap-peak", memory.heapPeakBytes);
       capture.record("processes", memory.maximumProcessCount);

@@ -92,9 +92,13 @@ const createCapture = async (id: ScenarioId) => {
       const metric = { value, unit: expected.unit, kind: expected.kind, ...(budget && { budget: budget.value }) };
       observations.set(name, metric);
       write({ event: "metric", name, ...metric, budgetEvidence: budget?.evidence ?? null });
+      const counter =
+        scenario.id === "B5" && (name.startsWith("native-") || name === "retained-growth")
+          ? ` (${identity.memoryMetric})`
+          : "";
       recordMeasurement({
         metric: `${id}/${name}`,
-        label: `${scenario.label}: ${name}`,
+        label: `${scenario.label}: ${name}${counter}`,
         unit: metric.unit,
         value,
         identity: measurementIdentity,
