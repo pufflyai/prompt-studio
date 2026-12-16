@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { Pool } from "pg";
 import { createAuthorityFixture } from "../authority.fixture";
 import * as implementation from "../index";
-import { createWorkspaceAdmission, workspaceBudgetMonths } from "./admission";
+import { createWorkspaceAdmission, createWorkspaceBudgetReader, workspaceBudgetMonths } from "./admission";
 
 const fixture = createAuthorityFixture(implementation);
 const admin = new Pool({ connectionString: process.env.MANAGER_TEST_ADMIN_URL });
@@ -12,13 +12,23 @@ const runtime = new URL(fixture.databaseUrl);
 runtime.username = role;
 runtime.password = `${role}-fixture`;
 const pool = new Pool({ connectionString: runtime.href, max: 5 });
+const readerRole = `reader_${role}`;
+const readerUrl = new URL(runtime);
+readerUrl.username = readerRole;
+const reader = new Pool({ connectionString: readerUrl.href });
 
 beforeAll(async () => {
   await fixture.initialize();
   await owner.query(await Bun.file(new URL("../../../../infra/helm/workspace-budget.sql", import.meta.url)).text());
   await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${runtime.password}'`);
   await admin.query(`GRANT CONNECT ON DATABASE ${runtime.pathname.slice(1)} TO ${role}`);
+  await admin.query(`CREATE ROLE ${readerRole} LOGIN PASSWORD '${runtime.password}'`);
+  await admin.query(`GRANT CONNECT ON DATABASE ${runtime.pathname.slice(1)} TO ${readerRole}`);
   await owner.query(`
+    GRANT USAGE ON SCHEMA pstdio_workspace_budget TO ${readerRole};
+    GRANT SELECT (reserved_until, released_at) ON pstdio_workspace_budget.reservations TO ${readerRole};
+    GRANT SELECT (month, fixed_cents) ON pstdio_workspace_budget.months TO ${readerRole};
+    GRANT SELECT (month, cents) ON pstdio_workspace_budget.charges TO ${readerRole};
     GRANT USAGE ON SCHEMA pstdio_workspace_budget TO ${role};
     GRANT SELECT ON ALL TABLES IN SCHEMA pstdio_workspace_budget TO ${role};
     GRANT INSERT ON pstdio_workspace_budget.reservations, pstdio_workspace_budget.charges TO ${role};
@@ -26,6 +36,7 @@ beforeAll(async () => {
   `);
 });
 afterAll(async () => {
+  await reader.end();
   await pool.end();
   await owner.end();
   await admin.end();
@@ -63,6 +74,11 @@ test("independent deployment controllers share the same effective monthly budget
     template_name: "test",
   });
   const monthly = workspaceBudgetMonths(new Date(), 120);
+  const notices: unknown[] = [];
+  const preflight = createWorkspaceBudgetReader(reader, "gateway", "test", config.templates.test, (event) =>
+    notices.push(event),
+  );
+  expect(await preflight()).toBe("unfunded");
   expect((await request(0, "", launch())).status).toBe(403);
   expect(warnings).toContainEqual({
     event: "workspace.budget_unfunded",
@@ -81,9 +97,17 @@ test("independent deployment controllers share the same effective monthly budget
     expect((await request(2, "", { ...launch(), template_name: "large" })).status).toBe(200);
   }
   using clock = spyOn(performance, "now").mockReturnValue(0);
+  expect(await preflight()).toBeUndefined();
   const flights = Array.from({ length: 5 }, (_, i) => ({ target: i % 2, input: launch() }));
   const decisions = await Promise.all(flights.map(({ target, input }) => request(target, "", input)));
   expect(decisions.map(({ status }) => status).sort()).toEqual([200, 200, 200, 403, 403]);
+  expect(await preflight()).toBe("exhausted");
+  expect(await preflight()).toBe("exhausted");
+  expect(notices).toMatchObject([
+    { event: "workspace.budget_unfunded", deployment: "gateway" },
+    { event: "workspace.budget_exhausted", deployment: "gateway", remainingCents: 20, requiredCents: 100 },
+  ]);
+  expect(await (await request(0, "", launch())).json()).toEqual({ allowed: false });
   const replay = flights[decisions.findIndex(({ status }) => status === 200)]!;
   expect((await request(replay.target, "", replay.input)).status).toBe(200);
   const termination = {
@@ -101,7 +125,7 @@ test("independent deployment controllers share the same effective monthly budget
   });
   const refusal = await request(1, "", launch());
   expect(refusal.status).toBe(403);
-  expect(await refusal.json()).toEqual({ allowed: false, reason: "active-capacity", scope: "global" });
+  expect(await refusal.json()).toEqual({ allowed: false });
   expect(warnings).toContainEqual({
     event: "workspace.budget_exhausted",
     deployment: "production",
@@ -119,6 +143,7 @@ test("independent deployment controllers share the same effective monthly budget
 
   // The three small launches have charged another 300 cents. Exactly 100 more must fit.
   await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 19600");
+  expect(await preflight()).toBeUndefined();
   expect((await request(1, "", launch())).status).toBe(200);
   expect((await request(1, "", launch())).status).toBe(403);
 
@@ -128,6 +153,15 @@ test("independent deployment controllers share the same effective monthly budget
     "SELECT count(*)::int AS count FROM pstdio_workspace_budget.reservations WHERE deployment = 'staging' AND released_at IS NULL",
   );
   expect(active.rows[0]?.count).toBe(12);
+  expect(await preflight()).toBeUndefined();
+  expect(await (await request(0, "", launch())).json()).toEqual({
+    allowed: false,
+    reason: "active-capacity",
+    scope: "global",
+  });
+  await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 19700");
+  expect(await (await request(0, "", launch())).json()).toEqual({ allowed: false });
+  await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 0");
   const newProduction = launch();
   expect((await request(1, "", newProduction)).status).toBe(200);
   const reducedReceipt = {
@@ -179,6 +213,7 @@ test("independent deployment controllers share the same effective monthly budget
   await owner.query(
     "UPDATE pstdio_workspace_budget.reservations SET reserved_until = now() WHERE deployment = 'staging' AND released_at IS NULL",
   );
+  expect(await preflight()).toBe("overdue");
   expect((await request(1, "", launch())).status).toBe(403);
   expect((await request(1, "", overdueProduction)).status).toBe(403);
 });

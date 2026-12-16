@@ -64,7 +64,11 @@ test.each([
     input: Parameters<ExtensionConnectionsApi["request"]>[1],
   ) => {
     if (input.method === "POST") stops++;
-    return { status: 200, headers: {}, body: { id: "env", state: "ready" } as T };
+    return {
+      status: 200,
+      headers: {},
+      body: { id: "env", state: input.method === "POST" ? "terminating" : "ready" } as T,
+    };
   };
   const ctx = makeCommandContext({
     storage: store,
