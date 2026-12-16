@@ -16,7 +16,7 @@ afterAll(() => {
   cleanupSessionAttachmentTestRoots();
 });
 
-describe("session attachments", () => {
+describe("session attachment uploads", () => {
   test("passes a text patch with an unrecognized file type to the harness", async () => {
     const isolated = await createIsolatedApp();
     try {
@@ -83,7 +83,7 @@ describe("session attachments", () => {
       });
       expect(workbookAttachment.name).toBe("planning.xlsx");
 
-      for (const name of ["photo.JPG", "photo.jpeg", "photo"]) {
+      for (const name of ["photo.JPG", "photo.jpeg", "photo.jfif", "photo"]) {
         const image = await uploadAttachment(isolated.app, project.id, {
           name,
           content: "jpeg attachment",
@@ -131,6 +131,29 @@ describe("session attachments", () => {
     }
   });
 
+  test("preserves UTF-16 patch bytes in either byte order", async () => {
+    const isolated = await createIsolatedApp();
+    try {
+      const project = await createProject(isolated.app, "Unicode attachments");
+      const path = `/v1/projects/${project.id}/session-attachments`;
+      const patch = Buffer.from("\uFEFF+Résumé\n", "utf16le");
+      for (const body of [patch, Buffer.from(patch).swap16()]) {
+        const uploaded = await isolated.app.request(path, {
+          method: "POST",
+          headers: { "x-file-name": "unicode.patch", "content-type": "application/octet-stream" },
+          body,
+        });
+        expect(uploaded.status).toBe(201);
+        const attachment = (await uploaded.json()) as { file_id: string; mime_type: string };
+        expect(attachment.mime_type).toBe("text/plain");
+        const response = await isolated.app.request(`${path}/${attachment.file_id}/content`);
+        expect(Buffer.from(await response.arrayBuffer())).toEqual(body);
+      }
+    } finally {
+      await isolated.close();
+    }
+  });
+
   test("serves uploaded markup as a download and limits text attachment size", async () => {
     const isolated = await createIsolatedApp();
     try {
@@ -157,7 +180,9 @@ describe("session attachments", () => {
       await isolated.close();
     }
   });
+});
 
+describe("session attachment references", () => {
   test("keeps persisted file parts when the provider transcript has only text", async () => {
     const isolated = await createIsolatedApp({ transcriptDropsAttachments: true });
     try {

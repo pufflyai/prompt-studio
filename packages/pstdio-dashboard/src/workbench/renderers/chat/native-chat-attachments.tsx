@@ -3,7 +3,7 @@ import { type ChatAttachment, sessionBrowserId } from "@pstdio/sdk/extensions";
 import { ResourceBadge, Tooltip } from "@pstdio/ui";
 import { AttachmentList } from "@pstdio/ui/chat-ui";
 import { Paperclip, X } from "lucide-react";
-import { maxSessionAttachmentBytes } from "pstdio-api-contracts/session-attachment-types";
+import { canPreviewChatImage, maxSessionAttachmentBytes } from "pstdio-api-contracts/session-attachment-types";
 import { useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
@@ -31,9 +31,6 @@ export const NativeChatAttachmentActions = (props: { disabled: boolean; upload(f
   );
 };
 
-const isImage = (attachment: ChatAttachment) =>
-  attachment.mediaType?.startsWith("image/") || /\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(attachment.name);
-
 export const NativeChatAttachmentList = (props: {
   attachments: ChatAttachment[];
   resolvedAttachments?: ChatAttachment[];
@@ -54,13 +51,14 @@ export const NativeChatAttachmentList = (props: {
         attachments={attachments.map((attachment) => attachment.id)}
         renderBadge={({ attachmentId, size, tone }) => {
           const attachment = attachments.find((attachment) => attachment.id === attachmentId)!;
+          const previewable = canPreviewChatImage(attachment.name, attachment.mediaType);
           return (
             <ResourceBadge
               fileName={attachment.name}
               size={size}
               tone={tone}
               icon={
-                isImage(attachment) ? (
+                previewable ? (
                   <Image
                     src={attachment.url}
                     alt={translate("previewThumbnail", { name: attachment.name })}
@@ -70,7 +68,7 @@ export const NativeChatAttachmentList = (props: {
                   />
                 ) : undefined
               }
-              onSelect={isImage(attachment) ? () => setPreviewId(attachment.id) : undefined}
+              onSelect={previewable ? () => setPreviewId(attachment.id) : undefined}
               onRemove={props.disabled ? undefined : () => props.remove(attachment.id)}
             />
           );
