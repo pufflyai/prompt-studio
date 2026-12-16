@@ -31,7 +31,11 @@ export interface ResourceLinksService {
   list(input: ResourceAnchorQuery): Promise<ResourceAnchorPage>;
   add(source: ResourceRef, targets: ResourceAnchor[], options?: { preserveExisting?: boolean }): Promise<void>;
   remove(source: ResourceRef, targets: ResourceRef[]): Promise<void>;
-  search(query: string, signal?: AbortSignal): Promise<ResourceLinkCandidate[]>;
+  search(
+    query: string,
+    signal?: AbortSignal,
+    page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string> },
+  ): Promise<ResourceLinkCandidate[]>;
   resolve(resources: ResourceRef[], signal?: AbortSignal): Promise<ResourceLinkCandidate[]>;
   subscribe(listener: () => void): () => void;
 }

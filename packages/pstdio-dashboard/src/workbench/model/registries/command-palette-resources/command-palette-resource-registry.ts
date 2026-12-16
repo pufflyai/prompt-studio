@@ -7,6 +7,7 @@ export interface CommandPaletteResourceQueryContext {
   limit: number;
   signal?: AbortSignal;
   resourceType?: string;
+  page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string> };
 }
 
 // A single dynamic palette result. `activate` is supplied by whoever registers the
@@ -98,7 +99,9 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
 
     async queryProviders(context) {
       const providers = Object.values(store.getState().providers).filter(
-        (provider) => !context.resourceType || provider.resourceKind === context.resourceType,
+        (provider) =>
+          (!context.resourceType || provider.resourceKind === context.resourceType) &&
+          (!context.page?.cursors || context.page.cursors.has(provider.id)),
       );
       return Promise.all(
         providers.map(async (provider) => {

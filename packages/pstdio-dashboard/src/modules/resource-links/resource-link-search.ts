@@ -1,6 +1,6 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
-import type { ResourceLinkCandidate } from "@/workbench/public/react";
+import type { ResourceLinkCandidate, ResourceLinksService } from "@/workbench/public/react";
 import { linkableResource } from "./resource-link-identity";
 
 export const searchLinkResources = async (
@@ -8,13 +8,13 @@ export const searchLinkResources = async (
   projectId: string,
   query: string,
   signal?: AbortSignal,
+  page?: Parameters<ResourceLinksService["search"]>[2],
 ) => {
   signal?.throwIfAborted();
-  const groups = await ctx.commandPaletteResources.queryProviders({ query, limit: 25, signal });
+  const groups = await ctx.commandPaletteResources.queryProviders({ query, limit: 25, signal, page });
   signal?.throwIfAborted();
   const entries: ResourceLinkCandidate[] = [
-    ...ctx.resources
-      .listResources(query)
+    ...(page?.cursors ? [] : ctx.resources.listResources(query))
       .filter((item) =>
         [item.searchText, item.resource.label, item.resource.shorthand, item.resource.id]
           .filter(Boolean)

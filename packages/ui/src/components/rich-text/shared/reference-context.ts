@@ -7,7 +7,11 @@ export interface ReferenceSuggestion {
   exact?: boolean;
   select(prefix: string): string;
 }
-export type ReferenceSearch = (query: string, signal: AbortSignal) => Promise<ReferenceSuggestion[]>;
+export type ReferenceSearch = (
+  query: string,
+  signal: AbortSignal,
+  page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string> },
+) => Promise<ReferenceSuggestion[]>;
 export const ReferenceSearchContext = createContext<{ search: ReferenceSearch; prune(text: string): void } | undefined>(
   undefined,
 );

@@ -70,13 +70,13 @@ const createReferences = (
   if (draft) draftSelections.set(draft, state);
   const { selected } = state;
   const prune = (text: string) => pruneSelections(state, text);
-  const search: ReferenceSearch = async (query, signal) => {
-    const candidates = await service.search(query, signal);
+  const search: ReferenceSearch = async (query, signal, page) => {
+    const candidates = await service.search(query, signal, page);
     const matches = candidates.filter(
       ({ resource }) => resource.projectId === projectId && resourceKey(source) !== resourceKey(resource),
     );
     const exact = matches.filter(({ resource }) => resource.shorthand?.toLowerCase() === query.toLowerCase());
-    const suggestions = [...exact, ...matches.filter((match) => !exact.includes(match))].slice(0, 20);
+    const suggestions = [...exact, ...matches.filter((match) => !exact.includes(match))];
     return suggestions.map(({ resource }) => {
       const title = resource.label ?? resource.shorthand ?? resource.id;
       const shorthand = resource.shorthand;

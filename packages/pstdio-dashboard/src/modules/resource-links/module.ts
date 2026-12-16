@@ -35,8 +35,8 @@ export const createResourceLinksService = (
       authority.throwIfAborted();
       return result;
     },
-    search: (query, signal) =>
-      searchLinkResources(ctx, projectId, query, signal ? AbortSignal.any([authority, signal]) : authority),
+    search: (query, signal, page) =>
+      searchLinkResources(ctx, projectId, query, signal ? AbortSignal.any([authority, signal]) : authority, page),
     resolve: (resources, signal) => {
       dependencies.resolved(resources);
       return resolveLinkedResources(ctx, projectId, resources, signal, owner, authority);

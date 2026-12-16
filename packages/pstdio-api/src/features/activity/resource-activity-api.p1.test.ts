@@ -431,6 +431,7 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
   ]);
   expect(launches[0]!.sessionId).toBeString();
+  expect((await app.deps.sessionService.get(launches[0]!.sessionId!))?.title).toBe("Continue this work #T-2 #T-2");
   expect((await app.deps.sessionService.query(project.id, { anchor: mentioned })).rows.map((row) => row.id)).toEqual([
     launches[0]!.sessionId!,
   ]);

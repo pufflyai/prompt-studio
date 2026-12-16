@@ -18,14 +18,23 @@ class ReferenceOption extends MenuOption {
 
 const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
   const [query, setQuery] = useState<string | null>(null);
-  const [results, setResults] = useState<{ query: string; options: ReferenceOption[] }>();
+  const [results, setResults] = useState<{ query: string; options: ReferenceOption[]; more?: () => void }>();
   useEffect(() => {
     if (query === null) return;
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      const items = await search(query, controller.signal).catch(() => []);
-      if (!controller.signal.aborted) setResults({ query, options: items.map((item) => new ReferenceOption(item)) });
-    }, 120);
+    const options = new Map<string, ReferenceOption>();
+    let loading = false;
+    const fetchPage = async (cursors?: ReadonlyMap<string, string>) => {
+      if (loading || controller.signal.aborted) return;
+      loading = true;
+      const next = new Map<string, string>();
+      const items = await search(query, controller.signal, { cursors, next }).catch(() => []);
+      loading = false;
+      if (controller.signal.aborted) return;
+      for (const item of items) if (!options.has(item.id)) options.set(item.id, new ReferenceOption(item));
+      setResults({ query, options: [...options.values()], more: next.size ? () => void fetchPage(next) : undefined });
+    };
+    const timer = setTimeout(() => void fetchPage(), 120);
     return () => {
       clearTimeout(timer);
       controller.abort();
@@ -93,6 +102,7 @@ const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
                 options={rows}
                 reference={{
                   pending,
+                  more: pending ? undefined : results?.more,
                   complete:
                     !pending && (!rows.length || ((selectedIndex ?? 0) === 0 && Boolean(rows[0]?.suggestion.exact))),
                 }}

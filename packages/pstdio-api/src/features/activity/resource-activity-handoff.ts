@@ -96,7 +96,9 @@ const launch = async (
       deps,
       { projectId: access.resource.projectId },
       {
-        title: entry.body.slice(0, 100),
+        title: entry.body
+          .replace(/\[(#[-\p{L}\p{N}_]+)\]\(pst:\/\/extension-resource\/[^)\s]+\)/gu, "$1")
+          .slice(0, 100),
         prompt,
         workspaceId: options?.workspaceId,
         harness: { harnessId: target.harnessId, model: target.modelId },

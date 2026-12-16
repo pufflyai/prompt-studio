@@ -31,7 +31,7 @@ class CommandOption extends MenuOption {
 interface CommandMenuProps {
   anchor: RefObject<HTMLElement | null>;
   options: CommandOption[];
-  reference?: { pending: boolean; complete: boolean };
+  reference?: { pending: boolean; complete: boolean; more?: () => void };
   selectedIndex: number | null;
   onSelect: (option: CommandOption, index: number) => void;
   onHighlight: (index: number) => void;
@@ -48,9 +48,10 @@ export const CommandMenu = (props: CommandMenuProps) => {
     const timer = setTimeout(() => setDescriptionIndex(selectedIndex), tooltipOpenDelay);
     return () => clearTimeout(timer);
   }, [selectedIndex]);
+  const highlighted = options[selectedIndex ?? -1];
   useEffect(() => {
-    options[selectedIndex ?? -1]?.ref?.current?.scrollIntoView({ block: "nearest" });
-  }, [options, selectedIndex]);
+    highlighted?.ref?.current?.scrollIntoView({ block: "nearest" });
+  }, [highlighted]);
   return (
     <div>
       <Box
@@ -64,7 +65,16 @@ export const CommandMenu = (props: CommandMenuProps) => {
         aria-busy={props.reference?.pending}
         data-reference-complete={props.reference?.complete || undefined}
       >
-        <ScrollArea maxH="var(--composer-menu-height)" showHorizontalScrollbar={false}>
+        <ScrollArea
+          maxH="var(--composer-menu-height)"
+          showHorizontalScrollbar={false}
+          viewportProps={{
+            onScroll: ({ currentTarget }) => {
+              if (currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 100)
+                props.reference?.more?.();
+            },
+          }}
+        >
           {props.reference && !options.length && (
             <Text role="status" px="sm" py="xs" color="fg.muted">
               {props.reference.pending ? "Searching…" : "No matching resources"}
