@@ -1,6 +1,5 @@
 ---
 "pstdio": minor
-"planner": patch
 "@pstdio/sdk": patch
 "@pstdio/ui": minor
 ---
