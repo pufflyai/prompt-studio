@@ -19,6 +19,7 @@ import { buildKanbanRendererListItems } from "./kanban-renderer-list-items";
 import { kanbanMoveHandlers } from "./kanban-renderer-move-handlers";
 import { applyKanbanPageCounts, pageTotal } from "./kanban-renderer-page";
 import { KanbanRendererToolbar } from "./kanban-renderer-toolbar";
+import { buildSwimlanes } from "./swimlanes";
 import type {
   AttributeDescriptor,
   KanbanRendererCreateRowConfig,
@@ -47,6 +48,7 @@ export interface BoardColumnConfig {
 
 /** Switchable list/board renderer for rows with typed attributes, filtering, grouping, and ordering. */
 export interface KanbanRendererProps<TRow extends KanbanRendererRow = KanbanRendererRow> {
+  extensionLaneAvailable?: boolean;
   renderLane?: (columns: KanbanRendererBoardColumn[], eligibleKeys: string[]) => ReactNode;
   /** Temporary rules for boards whose provider returns all rows. */
   laneRules?: ViewFilterRule[];
@@ -245,6 +247,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
       : [];
 
   const { handleBoardMoveItem, handleBoardMoveToGroup } = kanbanMoveHandlers({
+    attributes,
     settings,
     sorts,
     onMove,
@@ -257,6 +260,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
     <Stack data-testid="kanban-renderer" height="100%" minH="0" gap="0" background="bg" overflow="hidden">
       {hideToolbar ? null : (
         <KanbanRendererToolbar
+          extensionLaneAvailable={props.extensionLaneAvailable}
           itemLabel={props.itemLabel}
           rows={rows}
           page={props.page}
@@ -292,6 +296,13 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
         onEditFilter={hideToolbar ? undefined : () => setOpenMenu("filter")}
         viewMode={settings.viewMode}
         boardColumns={boardColumns}
+        swimlanes={buildSwimlanes(settings, attributes, visibleRows, boardColumns)}
+        swimlaneKey={JSON.stringify([
+          activeViewId,
+          settings.swimlanes !== "extension" && settings.swimlanes?.field,
+          settings.columnGrouping,
+          settings.rowGrouping,
+        ])}
         pendingCreations={props.pendingCreations}
         listItems={listItems}
         listExpandedGroups={expandedGroups}

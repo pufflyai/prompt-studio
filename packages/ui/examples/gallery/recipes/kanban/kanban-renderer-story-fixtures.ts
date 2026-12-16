@@ -61,6 +61,7 @@ export const attributes: AttributeDescriptor[] = [
       ],
     },
     filterable: true,
+    groupable: true,
     sortable: true,
     displayable: true,
   },

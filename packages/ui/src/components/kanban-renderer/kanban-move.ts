@@ -1,10 +1,12 @@
 import type { KanbanRendererMove, ViewSort } from "@pstdio/sdk/extensions";
-import type { KanbanRendererRow } from "./types";
+import type { KanbanRendererRow, KanbanRendererSettings } from "./types";
 
 interface BuildMoveInput {
   rowId: string;
   columnGrouping?: string;
   rowGrouping: string;
+  swimlanes?: KanbanRendererSettings["swimlanes"];
+  targetLane?: string;
   targetColumnId?: string;
   targetGroupKey?: string;
   beforeRowId?: string;
@@ -20,6 +22,7 @@ export const buildKanbanMove = (input: BuildMoveInput) => {
   };
   add(columnGrouping, targetColumnId);
   add(rowGrouping, targetGroupKey);
+  if (input.swimlanes !== "extension") add(input.swimlanes?.field, input.targetLane);
   return { rowId, attributes, ...(sorts.length === 0 ? { order: { beforeRowId } } : {}) };
 };
 

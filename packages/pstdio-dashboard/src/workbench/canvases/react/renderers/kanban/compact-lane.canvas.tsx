@@ -53,7 +53,13 @@ const sample = (disclose: boolean) => {
       { id: "parent", label: "Parent", type: { kind: "string" } },
       { id: "kind", label: "Kind", type: { kind: "string" } },
     ],
-    defaultSettings: { viewMode: "board", columnGrouping: "status", rowGrouping: "none", displayProperties: [] },
+    defaultSettings: {
+      viewMode: "board",
+      swimlanes: "extension",
+      columnGrouping: "status",
+      rowGrouping: "none",
+      displayProperties: [],
+    },
     lane: {
       extensionId: "sample.epics",
       query: async ({ cursor, columnKeys, limit, rowId }) => {

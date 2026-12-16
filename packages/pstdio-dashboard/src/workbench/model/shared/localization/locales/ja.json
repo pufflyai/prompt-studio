@@ -160,7 +160,6 @@
   "boardLaneClearFilter": "{{title}} のフィルターを解除",
   "boardLaneDetails": "{{title}} の詳細",
   "boardLaneRetryDetails": "詳細の読み込みを再試行",
-  "boardLaneLoadMore": "タイトルをさらに読み込む",
   "openRow": "行を開く",
   "attachFiles": "ファイルを添付",
   "messageNotSent": "メッセージを送信できませんでした",

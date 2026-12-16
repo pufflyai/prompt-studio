@@ -24,7 +24,12 @@ import { setWorkbenchSelection } from "../../model/workbench-context";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-params-dialog";
 import { useOperationAuthority } from "../../shell/shared/use-operation-authority";
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
-import { kanbanPageFields, kanbanSearchFields, rendererPagePresentation } from "../renderer-page-fields";
+import {
+  kanbanPageFields,
+  kanbanSearchFields,
+  plannerPageSettings,
+  rendererPagePresentation,
+} from "../renderer-page-fields";
 import { rendererQueryKey } from "../renderer-query-key";
 import { RendererReadNotice } from "../renderer-read-notice";
 import { shareEqualValue } from "../share-equal-value";
@@ -149,9 +154,9 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
   const plannerTickets = isPlannerTicketsBoard(contribution.id);
   // Planner's list and board use the same ticket selection. Keep the list's ID field in both
   // projections so changing how the rows are displayed preserves the loaded window and cursor.
-  const pageSettings = plannerTickets ? { ...settings, viewMode: "list" as const } : settings;
+  const pageSettings = plannerTickets ? plannerPageSettings(settings) : settings;
   const ownerKey = rendererReadKey(placement);
-  const { renderLane, laneKey, laneSelection, laneBase, laneColumnKeys } = useBoardLane(
+  const { extensionLaneAvailable, renderLane, laneKey, laneSelection, laneBase, laneColumnKeys } = useBoardLane(
     workbench,
     ownerKey,
     storageKey,
@@ -284,6 +289,7 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
     <WorkbenchKanbanViewFrame>
       {read.value ? readNotice : null}
       <Renderer
+        extensionLaneAvailable={extensionLaneAvailable}
         renderLane={renderLane}
         laneColumnKeys={laneColumnKeys}
         laneRules={[...(laneBase ? [laneBase.rule] : []), ...(laneSelection ? [laneSelection.rule] : [])]}

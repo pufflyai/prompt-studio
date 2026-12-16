@@ -160,7 +160,6 @@
   "boardLaneClearFilter": "{{title}} 필터 해제",
   "boardLaneDetails": "{{title}} 상세 정보",
   "boardLaneRetryDetails": "상세 정보 다시 불러오기",
-  "boardLaneLoadMore": "제목 더 불러오기",
   "openRow": "행 열기",
   "attachFiles": "파일 첨부",
   "messageNotSent": "메시지가 전송되지 않았습니다",

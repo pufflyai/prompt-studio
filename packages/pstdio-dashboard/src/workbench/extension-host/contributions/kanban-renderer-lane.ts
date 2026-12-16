@@ -25,7 +25,10 @@ export const createBoardLane = (
       query: async (input: Omit<KanbanLaneQuery, "projectId" | "viewId">, signal: AbortSignal) => {
         const params = kanbanLaneQuerySchema.parse({ ...input, ...scope });
         const page = kanbanLanePageSchema.parse(
-          await executeKanbanRendererCommand(context, record, lane.queryHandlerId, params, resource, { signal }),
+          await executeKanbanRendererCommand(context, record, lane.queryHandlerId, params, resource, {
+            signal,
+            requireReadOnly: true,
+          }),
         );
         if (!kanbanLanePageMatchesQuery(page, params)) throw new Error("Lane returned rows outside the requested page");
         return page;
@@ -36,6 +39,7 @@ export const createBoardLane = (
             return kanbanLaneDetailsSchema.parse(
               await executeKanbanRendererCommand(context, record, lane.disclosureHandlerId!, params, resource, {
                 signal,
+                requireReadOnly: true,
               }),
             );
           }

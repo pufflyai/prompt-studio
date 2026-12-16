@@ -72,6 +72,8 @@ export interface KanbanRendererSettings {
   viewMode: KanbanRendererViewMode;
   columnGrouping: string;
   rowGrouping: string;
+  /** Omitted or null disables lanes. The extension lane requires explicit selection. */
+  swimlanes?: { field: string; values?: string[] } | "extension" | null;
   /** Resource lists only: further grouping levels below `columnGrouping`, outermost first. */
   subGroupings?: string[];
   displayProperties: string[];

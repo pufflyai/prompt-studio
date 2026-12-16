@@ -33,6 +33,10 @@ const allowsBoardLaneInvocation = (
     .success;
 };
 
+// A handler may edit its own input. Keep the approved bounds for validating its result.
+export const approvedLaneParams = (runtime: ExtensionRuntime, id: string, params: CommandInvocation["params"]) =>
+  runtime.boardLaneCommands?.has(id) ? structuredClone(params) : params;
+
 export const boardLaneResult = (
   runtime: ExtensionRuntime,
   id: string,

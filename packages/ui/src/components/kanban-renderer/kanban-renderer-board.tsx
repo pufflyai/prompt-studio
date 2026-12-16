@@ -1,11 +1,16 @@
-import { Stack, useSlotRecipe } from "@chakra-ui/react";
+import { Badge, Box, Button, HStack, Icon, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { type ComponentProps, type ComponentType, type DragEvent, type ReactNode, useState } from "react";
-
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
 import { ScrollArea } from "@/components/primitives/scroll-area";
+import { boardContentProps } from "./board-content-props";
+import { type BoardDropTarget, boardDropTarget, columnDropFeedback } from "./board-drop";
 import { BoardColumnCards } from "./kanban-renderer-board-column";
 import { ColumnHeader } from "./kanban-renderer-board-column-header";
 import { KanbanRendererCard } from "./kanban-renderer-card";
+import { KanbanCardSkeleton } from "./kanban-renderer-skeleton";
+import { useSwimlanePaging } from "./swimlane-paging";
+import { canDropInLane, type Swimlane } from "./swimlanes";
 import type { KanbanRendererPendingCreation } from "./types";
 import { useBoardDragScroll } from "./use-board-drag-scroll";
 import { useBoardPan } from "./use-board-pan";
@@ -54,6 +59,7 @@ export type RenderBoardLane = (columns: KanbanRendererBoardColumn[]) => ReactNod
 
 interface KanbanRendererBoardProps {
   renderLane?: RenderBoardLane;
+  swimlanes?: Swimlane[];
   onLoadMore?: () => void;
   loadingMore?: boolean;
   pageCursor?: string | null;
@@ -63,7 +69,7 @@ interface KanbanRendererBoardProps {
   onMoveItem?: (
     itemId: string,
     targetColumnId: string,
-    context?: { beforeItemId?: string; targetGroupKey?: string },
+    context?: { targetLane?: string; beforeItemId?: string; targetGroupKey?: string },
   ) => Promise<void> | void;
   onMoveToGroup?: (itemId: string, targetGroupKey: string, context?: { beforeItemId?: string }) => Promise<void> | void;
   onCreateStart?: (columnId: string) => void;
@@ -77,8 +83,9 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
   const columnRecipe = useSlotRecipe({ key: "kanbanBoardColumn" });
   const columnStyles = columnRecipe();
 
-  const [activeColumn, setActiveColumn] = useState<string | null>(null);
-  const [draggedKey, setDraggedKey] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [target, setTarget] = useState<BoardDropTarget>();
+  const [dragged, setDragged] = useState<{ id: string; key: string | null }>();
   const [revealedItemId, setRevealedItemId] = useState<string | null>(null);
   const panViewportProps = useBoardPan();
   const dragScroll = useBoardDragScroll();
@@ -86,140 +93,242 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
   const handleDragStart = (itemId: string) => (event: DragEvent<HTMLDivElement>) => {
     event.dataTransfer.setData("text/plain", itemId);
     event.dataTransfer.effectAllowed = "move";
-    setDraggedKey(event.currentTarget.closest<HTMLElement>("[data-board-key]")?.dataset.boardKey ?? null);
+    setDragged({
+      id: itemId,
+      key: event.currentTarget.closest<HTMLElement>("[data-board-key]")?.dataset.boardKey ?? null,
+    });
     dragScroll.startDrag(event);
   };
 
   const handleDragEnd = () => {
-    setActiveColumn(null);
-    setDraggedKey(null);
+    setTarget(undefined);
+    setDragged(undefined);
   };
 
-  const focusColumn = (fromId: string, direction: "previous" | "next") => {
-    const board = dragScroll.viewportRef.current;
-    if (!board) return;
-    const step = direction === "next" ? 1 : -1;
-    const viewports = [...board.querySelectorAll<HTMLElement>("[data-board-column-viewport]")];
-    // Empty columns have nothing to focus; step over them to the next column that has a card.
-    for (let index = columns.findIndex((column) => column.id === fromId) + step; columns[index]; index += step) {
-      const id = columns[index]!.id;
-      const entries = [
-        ...(viewports
-          .find((element) => element.dataset.boardColumnViewport === id)
-          ?.querySelectorAll<HTMLElement>("[data-board-key]") ?? []),
-      ];
-      // The column's Tab stop, or its first rendered entry when a virtual column scrolled it away.
-      const entry = entries.find((candidate) => candidate.tabIndex === 0) ?? entries[0];
-      if (entry) return entry.focus();
+  const handleDragOver = (cell: string) => (event: DragEvent<HTMLDivElement>) => {
+    if (!dragged) return;
+    event.preventDefault();
+    const next = boardDropTarget(event);
+    if (next.beforeItemId === dragged.id) {
+      event.dataTransfer.dropEffect = "none";
+      setTarget(undefined);
+      return;
     }
-  };
-
-  const handleDragOver = (columnId: string) => (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
     event.dataTransfer.dropEffect = "move";
-    setActiveColumn(columnId);
+    if (
+      target?.cell !== cell ||
+      target.targetGroupKey !== next.targetGroupKey ||
+      target.beforeItemId !== next.beforeItemId
+    )
+      setTarget({ cell, ...next });
   };
 
-  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+  const handleDragLeave = (cell: string) => (event: DragEvent<HTMLDivElement>) => {
     if (event.currentTarget.contains(event.relatedTarget as Node)) return;
-    setActiveColumn(null);
+    setTarget((current) => (current?.cell === cell ? undefined : current));
   };
 
-  const handleDrop = (columnId: string) => (event: DragEvent<HTMLDivElement>) => {
+  const lanes = props.swimlanes;
+  const rows = lanes ?? [undefined];
+  const paging = useSwimlanePaging(lanes && !dragged && !props.loadingMore ? props.onLoadMore : undefined);
+  const drop = (event: DragEvent<HTMLDivElement>, columnId: string, lane?: Swimlane) => {
+    const { beforeItemId, targetGroupKey } = boardDropTarget(event);
     event.preventDefault();
-    setActiveColumn(null);
-    setDraggedKey(null);
-
+    event.stopPropagation();
+    handleDragEnd();
     const itemId = event.dataTransfer.getData("text/plain");
-    if (!itemId) return;
-
+    if (!itemId || itemId === beforeItemId || itemId !== dragged?.id || !canDropInLane(lane, itemId)) return;
     setRevealedItemId(itemId);
-    onMoveItem?.(itemId, columnId);
+    if (onMoveItem) onMoveItem(itemId, columnId, { beforeItemId, targetGroupKey, targetLane: lane?.value });
+    else if (targetGroupKey) onMoveToGroup?.(itemId, targetGroupKey, { beforeItemId });
   };
-
   return (
     <ScrollArea
       height="100%"
       size="xs"
       showHorizontalScrollbar
-      showVerticalScrollbar={false}
+      showVerticalScrollbar={Boolean(lanes)}
       viewportRef={dragScroll.viewportRef}
-      viewportProps={panViewportProps}
-      contentProps={
-        props.renderLane
-          ? {
-              display: "flex",
-              flexDirection: "column",
-              padding: "xs",
-              minH: "100%",
-              height: "100%",
-              minW: "100%",
-              width: "max-content",
-            }
-          : { display: "flex", alignItems: "stretch", gap: "xs", padding: "xs", minH: "100%" }
-      }
+      viewportProps={{
+        ...panViewportProps,
+        ...paging,
+      }}
+      contentProps={boardContentProps(lanes ? columns.length : 0, Boolean(props.renderLane))}
     >
       {props.renderLane?.(columns)}
-      <Stack display={props.renderLane ? "flex" : "contents"} direction="row" gap="xs" flex="1" minH="0">
-        {columns.map((column) => (
+      {lanes && (
+        <HStack align="stretch" gap="xs" position="sticky" top="0" zIndex="sticky" bg="bg" py="xs">
+          {columns.map((column) => (
+            <Stack
+              key={column.id}
+              flex="1 0 260px"
+              minW="260px"
+              bg="bg.subtle"
+              borderRadius="sm"
+              css={columnStyles.root}
+            >
+              <ColumnHeader column={column} onCreateStart={onCreateStart} onColumnAction={onColumnAction} />
+              <PendingCards pending={props.pendingCreations} columnId={column.id} />
+            </Stack>
+          ))}
+        </HStack>
+      )}
+      {rows.map((lane) => {
+        const laneKey = JSON.stringify([lane?.value]);
+        const closed = collapsed.has(laneKey);
+        const layout = lane || props.renderLane ? "flex" : "contents";
+        const toggle = () =>
+          setCollapsed((current) => {
+            const next = new Set(current);
+            if (closed) next.delete(laneKey);
+            else next.add(laneKey);
+            return next;
+          });
+        return (
           <Stack
-            key={column.id}
-            data-testid={`board-column-${column.id}`}
+            key={laneKey}
+            display={lane ? "flex" : "contents"}
             gap="xs"
-            css={columnStyles.root}
-            borderWidth="1px"
-            borderColor="border.subtle"
-            borderRadius="sm"
-            background={activeColumn === column.id ? "bg.active" : "bg.subtle"}
-            transition="background 150ms ease"
-            height="100%"
-            minH="240px"
-            overflow="hidden"
-            minW="260px"
-            flex="1 0 260px"
-            onDragOver={handleDragOver(column.id)}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop(column.id)}
+            role={lane ? "region" : undefined}
+            aria-label={lane?.label}
+            onDragOverCapture={
+              canDropInLane(lane, dragged?.id)
+                ? undefined
+                : (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.dataTransfer.dropEffect = "none";
+                    setTarget(undefined);
+                  }
+            }
           >
-            <ColumnHeader column={column} onCreateStart={onCreateStart} onColumnAction={onColumnAction} />
-            {props.pendingCreations
-              ?.filter((creation) => creation.columnId === column.id)
-              .map((creation) => (
-                <Stack key={String(creation.key)} px="xs" role="status" data-testid="pending-board-creation">
-                  <KanbanRendererCard
-                    title={creation.title}
-                    eyebrow={creation.unconfirmed ? "Creation unconfirmed" : "Creating…"}
-                  />
-                </Stack>
-              ))}
-
-            <BoardColumnCards
-              onLoadMore={props.onLoadMore}
-              loadingMore={props.loadingMore}
-              loadedPage={loadedPage}
-              column={column}
-              selectedItemId={selectedItemId}
-              draggedKey={draggedKey}
-              revealedItemId={revealedItemId}
-              onDragStart={handleDragStart}
-              onDragEnd={handleDragEnd}
-              onDragTarget={() => setActiveColumn(column.id)}
-              onLeaveColumn={(direction) => focusColumn(column.id, direction)}
-              onDrop={(event, beforeItemId, targetGroupKey) => {
-                event.preventDefault();
-                event.stopPropagation();
-                setActiveColumn(null);
-                setDraggedKey(null);
-                const itemId = event.dataTransfer.getData("text/plain");
-                if (!itemId || itemId === beforeItemId) return;
-                setRevealedItemId(itemId);
-                if (onMoveItem) onMoveItem(itemId, column.id, { beforeItemId, targetGroupKey });
-                else if (targetGroupKey) onMoveToGroup?.(itemId, targetGroupKey, { beforeItemId });
-              }}
-            />
+            {lane && (
+              <Button
+                variant="ghost"
+                size="xs"
+                alignSelf="stretch"
+                justifyContent="flex-start"
+                px="xs"
+                bg="bg.subtle"
+                aria-expanded={!closed}
+                onClick={toggle}
+              >
+                <HStack gap="xs" position="sticky" insetInlineStart="xs" colorPalette={lane.color ?? "gray"}>
+                  <Icon as={closed ? ChevronRight : ChevronDown} color="fg.muted" boxSize="0.875rem" />
+                  <Box bg="colorPalette.solid" boxSize="2" borderRadius="xs" />
+                  <Text textStyle="label/S/medium">{lane.label}</Text>
+                  <Badge variant="number" size="xs" colorPalette="gray">
+                    {lane.count}
+                    {props.pageCursor ? "+" : ""}
+                  </Badge>
+                </HStack>
+              </Button>
+            )}
+            <Stack
+              data-board-row={laneKey}
+              display={closed ? "none" : layout}
+              direction="row"
+              gap="xs"
+              flex={lane ? undefined : "1"}
+              minH="0"
+            >
+              {(lane?.columns ?? columns).map((column) => {
+                const cell = JSON.stringify([laneKey, column.id]);
+                const feedback = columnDropFeedback(target, cell);
+                return (
+                  <Stack
+                    key={column.id}
+                    data-testid={`board-column-${column.id}`}
+                    gap="xs"
+                    css={columnStyles.root}
+                    borderWidth="1px"
+                    borderRadius="sm"
+                    data-has-groups={Boolean(column.groups?.length)}
+                    data-drop-target={feedback.kind}
+                    height={lane ? undefined : "100%"}
+                    minH={lane ? "4rem" : "240px"}
+                    overflow="hidden"
+                    minW="260px"
+                    flex="1 0 260px"
+                    onDragOver={handleDragOver(cell)}
+                    onDragLeave={handleDragLeave(cell)}
+                    onDrop={(event) => drop(event, column.id, lane)}
+                  >
+                    {!lane && (
+                      <>
+                        <ColumnHeader column={column} onCreateStart={onCreateStart} onColumnAction={onColumnAction} />
+                        <PendingCards pending={props.pendingCreations} columnId={column.id} />
+                      </>
+                    )}
+                    <BoardColumnCards
+                      swimlane={Boolean(lane)}
+                      onLoadMore={lane ? undefined : props.onLoadMore}
+                      loadingMore={props.loadingMore}
+                      loadedPage={loadedPage}
+                      column={column}
+                      selectedItemId={selectedItemId}
+                      draggedKey={dragged?.key ?? null}
+                      revealedItemId={revealedItemId}
+                      onDragStart={handleDragStart}
+                      onDragEnd={handleDragEnd}
+                      target={feedback.active}
+                      onLeaveColumn={(direction) =>
+                        focusColumn(dragScroll.viewportRef.current, columns, laneKey, column.id, direction)
+                      }
+                    />
+                  </Stack>
+                );
+              })}
+            </Stack>
           </Stack>
-        ))}
-      </Stack>
+        );
+      })}
+      {lanes && props.loadingMore && <KanbanCardSkeleton />}
     </ScrollArea>
   );
+};
+const PendingCards = ({
+  pending,
+  columnId,
+}: {
+  pending?: readonly KanbanRendererPendingCreation[];
+  columnId: string;
+}) =>
+  pending
+    ?.filter((creation) => creation.columnId === columnId)
+    .map((creation) => (
+      <Stack key={String(creation.key)} px="xs" role="status" data-testid="pending-board-creation">
+        <KanbanRendererCard
+          title={creation.title}
+          eyebrow={creation.unconfirmed ? "Creation unconfirmed" : "Creating…"}
+        />
+      </Stack>
+    ));
+
+const focusColumn = (
+  board: HTMLDivElement | null,
+  columns: KanbanRendererBoardColumn[],
+  laneKey: string,
+  fromId: string,
+  direction: "previous" | "next",
+) => {
+  if (!board) return;
+  const step = direction === "next" ? 1 : -1;
+  const viewports = [...board.querySelectorAll<HTMLElement>("[data-board-column-viewport]")];
+  // Empty columns have nothing to focus; step over them to the next column that has a card.
+  for (let index = columns.findIndex((column) => column.id === fromId) + step; columns[index]; index += step) {
+    const id = columns[index]!.id;
+    const entries = [
+      ...(viewports
+        .find(
+          (element) =>
+            element.dataset.boardColumnViewport === id &&
+            element.closest<HTMLElement>("[data-board-row]")?.dataset.boardRow === laneKey,
+        )
+        ?.querySelectorAll<HTMLElement>("[data-board-key]") ?? []),
+    ];
+    // The column's Tab stop, or its first rendered entry when a virtual column scrolled it away.
+    const entry = entries.find((candidate) => candidate.tabIndex === 0) ?? entries[0];
+    if (entry) return entry.focus();
+  }
 };

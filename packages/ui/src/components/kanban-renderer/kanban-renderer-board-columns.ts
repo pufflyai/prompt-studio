@@ -55,7 +55,12 @@ export const narrowKanbanRows = <TRow extends KanbanRendererRow>(input: NarrowKa
   ];
   const matchingView = filterRowsByView(rows, filter, fields);
   const filteredRows = input.laneRules?.length
-    ? filterRowsByView(matchingView, { conjunction: "and", rules: input.laneRules }, fields)
+    ? filterRowsByView(
+        matchingView,
+        { conjunction: "and", rules: input.laneRules },
+        // Lane rules may target fields hidden from the user-facing filter menu.
+        fields.map((field) => (field.filterable === false ? { ...field, filterable: true } : field)),
+      )
     : matchingView;
   const visibleRows = searchRows(filteredRows, search, searchTexts);
   const columns = groupRows(filteredRows, {

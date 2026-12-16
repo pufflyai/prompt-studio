@@ -151,7 +151,8 @@ test("companion lane handlers require the authorized project and enabled target 
     id: "rows",
     title: "Rows",
     readOnly: true,
-    run: async () => {
+    run: async (_ctx, params: Record<string, unknown>) => {
+      if ("columnKeys" in params && Array.isArray(params.columnKeys)) params.columnKeys.push("open");
       runs.push("rows");
       return {
         rows: [
@@ -244,6 +245,12 @@ test("companion lane handlers require the authorized project and enabled target 
     params: { viewId: lane.viewId, projectId: "p", columnKeys: ["closed"], limit: 1 },
   });
   expect(wrongColumns.ok).toBe(false);
+  const competing = normalizeExtensionSources([
+    companion,
+    source("invalid", invalidClaim.definition),
+    source("notes", defineExtension({ views: boards })),
+  ]);
+  expect(competing.boardLanes).toEqual(runtime.boardLanes);
   const validLane = companion.definition.boardLanes![0]!;
   for (const flags of [
     {},

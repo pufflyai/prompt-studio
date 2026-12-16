@@ -1,6 +1,6 @@
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { KanbanLanePage } from "@pstdio/sdk/extensions";
-import type { KanbanRendererBoardColumn } from "@pstdio/ui/kanban-renderer";
+import { type KanbanRendererBoardColumn, useSwimlanePaging } from "@pstdio/ui/kanban-renderer";
 import { useEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { RegisteredKanbanRendererContribution, WorkbenchCore } from "../../model";
@@ -13,6 +13,7 @@ type Lane = NonNullable<RegisteredKanbanRendererContribution["lane"]>;
 
 type LaneContext = Pick<import("@pstdio/sdk/extensions").KanbanLaneQuery, "filter" | "sorts">;
 interface BoardLaneProps {
+  laneScope: string;
   context: LaneContext;
   onResults(rule: LaneRow["rule"] | undefined, columnKeys: string[]): void;
   workbench: WorkbenchCore;
@@ -85,7 +86,7 @@ export const BoardLane = (props: BoardLaneProps) => {
   const { t } = useWorkbenchTranslation();
   const { context } = props;
   const keys = props.eligibleKeys;
-  const scope = rendererQueryKey([contribution.id, lane.extensionId, keys, ownerKey, context]);
+  const scope = rendererQueryKey([contribution.id, props.laneScope, keys, context]);
   const [pages, setPages] = useState(1);
   const [expanded, setExpanded] = useState<string>();
   const binding = {
@@ -137,9 +138,22 @@ export const BoardLane = (props: BoardLaneProps) => {
     enabled: Boolean(expanded && lane.disclose),
     load: (signal) => lane.disclose!({ ...context, rowId: expanded!, columnKeys: keys }, signal),
   });
+  const paging = useSwimlanePaging(
+    result && !result.complete && !page.error && !page.loading ? () => setPages(result.pages + 1) : undefined,
+  );
   if (!selected && !page.error && (!result || (!result.rows.length && result.complete))) return null;
   return (
-    <Stack gap="2xs" maxH="35%" overflowY="auto" flexShrink={0} mb="xs" aria-label={t("boardLane")} role="region">
+    <Stack
+      {...paging}
+      gap="2xs"
+      maxH="35%"
+      overflowY="auto"
+      flexShrink={0}
+      mb="xs"
+      aria-label={t("boardLane")}
+      role="region"
+      tabIndex={result && !result.complete ? 0 : undefined}
+    >
       {selected && (
         <Button
           size="xs"
@@ -154,6 +168,9 @@ export const BoardLane = (props: BoardLaneProps) => {
         </Button>
       )}
       {page.error && <RendererReadNotice error={page.error} retry={() => void page.retry()} />}
+      {missing && !absentFromCompleteLane && eligibility.error && (
+        <RendererReadNotice error={eligibility.error} retry={() => void eligibility.retry()} />
+      )}
       {result && result.rows.length > 0 && (
         <HStack align="start" gap="xs">
           {columns.map((column) => (
@@ -166,10 +183,9 @@ export const BoardLane = (props: BoardLaneProps) => {
               px="xs"
               bg="bg.subtle"
               colorPalette={column.color ?? "gray"}
+              role="group"
+              aria-label={column.label}
             >
-              <Text textStyle="label/S/medium" borderInlineStartWidth="3px" borderColor="colorPalette.solid" ps="xs">
-                {column.label}
-              </Text>
               {result.rows
                 .filter((row) => row.columnKey === column.id)
                 .map((row) => (
@@ -214,11 +230,6 @@ export const BoardLane = (props: BoardLaneProps) => {
             </Stack>
           ))}
         </HStack>
-      )}
-      {result && !result.complete && !page.error && (
-        <Button size="xs" alignSelf="start" disabled={page.loading} onClick={() => setPages((count) => count + 1)}>
-          {t("boardLaneLoadMore")}
-        </Button>
       )}
     </Stack>
   );

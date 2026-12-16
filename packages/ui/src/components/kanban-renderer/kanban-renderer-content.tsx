@@ -6,6 +6,7 @@ import { CollectionViewEmptyState } from "../collection-view/collection-view-emp
 import type { RenderBoardLane } from "./kanban-renderer-board";
 import { KanbanRendererBoard, type KanbanRendererBoardColumn } from "./kanban-renderer-board";
 import { KanbanRendererList, type KanbanRendererListItem } from "./kanban-renderer-list";
+import type { Swimlane } from "./swimlanes";
 import type { KanbanRendererPendingCreation, KanbanRendererSettings } from "./types";
 
 interface KanbanRendererEmptyStateProps {
@@ -17,6 +18,8 @@ interface KanbanRendererEmptyStateProps {
 
 interface KanbanRendererContentProps {
   renderLane?: RenderBoardLane;
+  swimlanes?: Swimlane[];
+  swimlaneKey?: string;
   onLoadMore?: () => void;
   loadingMore?: boolean;
   pageCursor?: string | null;
@@ -40,7 +43,7 @@ interface KanbanRendererContentProps {
   onBoardMoveItem: (
     rowId: string,
     targetColumnId: string,
-    context?: { beforeItemId?: string; targetGroupKey?: string },
+    context?: { targetLane?: string; beforeItemId?: string; targetGroupKey?: string },
   ) => Promise<void> | void;
   onBoardMoveToGroup: (
     rowId: string,
@@ -108,6 +111,8 @@ export const KanbanRendererContent = (props: KanbanRendererContentProps) => {
         <Box flex="1" minH="0">
           {boardColumns.length > 0 ? (
             <KanbanRendererBoard
+              key={props.swimlanes ? props.swimlaneKey : undefined}
+              swimlanes={props.swimlanes}
               renderLane={props.renderLane}
               onLoadMore={props.onLoadMore}
               loadingMore={props.loadingMore}

@@ -11,12 +11,21 @@ test("inspect lane titles while switching the board filter", async ({ page }) =>
   const alpha = button("Alpha");
   const bravo = button("Bravo");
   await expect(alpha).toHaveAttribute("aria-pressed", "false");
+  await expect(view.getByRole("region", { name: "Board lane" }).getByText("Todo", { exact: true })).toHaveCount(0);
+  await button("Display settings").click();
+  await button("Swimlanes Extension lane").click();
+  await view.getByRole("menuitem", { name: "None", exact: true }).click();
+  await expect(alpha).toHaveCount(0);
+  await button("Swimlanes None").click();
+  await view.getByRole("menuitem", { name: "Extension lane", exact: true }).click();
+  await button("Display settings").click();
+  await expect(alpha).toBeVisible();
   await button("Todo only").click();
   await expect(button("Bravo child")).toHaveCount(0);
   await expect(bravo).toBeVisible();
   await button("Clear filters").click();
   await button("Invalidate titles").click();
-  await button("Load more titles").press("Enter");
+  await view.getByRole("region", { name: "Board lane" }).press("End");
   await expect(button("Charlie")).toBeVisible();
   await expect(button("Lane-only card")).toHaveCount(0);
   await expect(
@@ -41,12 +50,10 @@ test("inspect lane titles while switching the board filter", async ({ page }) =>
   const alignment = await column.evaluate((element) => {
     const viewport = element.closest<HTMLElement>('[data-part="viewport"]')!;
     viewport.scrollLeft = 160;
-    const label = [...viewport.querySelectorAll('[aria-label="Board lane"] p')].find(
-      (node) => node.textContent === "In progress",
-    )!;
+    const lane = viewport.querySelector<HTMLElement>('[data-testid="lane-column-active"]')!;
     return {
       scroll: viewport.scrollLeft,
-      error: Math.abs(label.parentElement!.getBoundingClientRect().x - element.getBoundingClientRect().x),
+      error: Math.abs(lane.getBoundingClientRect().x - element.getBoundingClientRect().x),
     };
   });
   expect(alignment.scroll).toBeGreaterThan(0);
@@ -64,7 +71,7 @@ test("inspect lane titles while switching the board filter", async ({ page }) =>
   await expect(button("Clear Bravo filter")).toBeVisible();
   await expect(button("Charlie child")).toBeVisible();
   await expect(button("Bravo child")).toHaveCount(0);
-  await button("Load more titles").press("Enter");
+  await view.getByRole("region", { name: "Board lane" }).press("End");
   await expect(bravo).toHaveAttribute("aria-pressed", "true");
   await button("Remove Bravo").click();
   await expect(button("Clear Bravo filter")).toHaveCount(0);

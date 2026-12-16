@@ -161,7 +161,6 @@
   "boardLaneClearFilter": "Clear {{title}} filter",
   "boardLaneDetails": "Details for {{title}}",
   "boardLaneRetryDetails": "Retry details",
-  "boardLaneLoadMore": "Load more titles",
   "attachFiles": "Attach files",
   "messageNotSent": "Message not sent",
   "refreshConversationFailed": "Could not refresh conversation",

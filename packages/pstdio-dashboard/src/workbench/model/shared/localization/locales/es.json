@@ -160,7 +160,6 @@
   "boardLaneClearFilter": "Quitar el filtro de {{title}}",
   "boardLaneDetails": "Detalles de {{title}}",
   "boardLaneRetryDetails": "Volver a cargar los detalles",
-  "boardLaneLoadMore": "Cargar más títulos",
   "openRow": "Abrir fila",
   "attachFiles": "Adjuntar archivos",
   "messageNotSent": "Mensaje no enviado",

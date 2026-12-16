@@ -61,6 +61,12 @@ export const kanbanViewSettingsSchema = z.object({
   viewMode: z.enum(["board", "list"]),
   columnGrouping: z.string(),
   rowGrouping: z.string(),
+  swimlanes: z
+    .object({ field: z.string().min(1), values: z.array(z.string().min(1)).min(1).optional() })
+    .strict()
+    .or(z.literal("extension"))
+    .nullable()
+    .optional(),
   subGroupings: z.array(z.string()).optional(),
   displayProperties: z.array(z.string()),
   showChildren: z.boolean().optional(),

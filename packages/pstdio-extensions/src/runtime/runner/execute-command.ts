@@ -8,7 +8,7 @@ import type {
 import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
 import type { RuntimeCommandRecord, RuntimeMiddlewareRecord } from "../../types/runtime";
 import { ExtensionDefinitionMismatchError } from "../backend-process/protocol";
-import { boardLaneResult, validateExtensionInvocation } from "./board-lane-invocation";
+import { approvedLaneParams, boardLaneResult, validateExtensionInvocation } from "./board-lane-invocation";
 import { validateCollectionQueryRequest, validateCollectionQueryResult } from "./collection-query";
 import { readCommandRejection } from "./command-rejection";
 import { createCommandStreamWriter } from "./command-stream";
@@ -217,6 +217,7 @@ const runExtensionCommand = async (
     return withNotices({ ok: false, status: "rejected", code: "invalid_params", reason: validation.reason }, notices);
   }
 
+  const approvedParams = approvedLaneParams(state.runtime, record.id, finalInvocation.params);
   const startedPayload = {
     ...requestedPayload,
     params: finalInvocation.params,
@@ -233,7 +234,7 @@ const runExtensionCommand = async (
       scope.signal.throwIfAborted();
       return asExtension(record.extensionId, record.id, input.projectId, () => record.run(ctx, finalInvocation.params));
     });
-    const value = boardLaneResult(state.runtime, record.id, finalInvocation.params, raw);
+    const value = boardLaneResult(state.runtime, record.id, approvedParams, raw);
     if (streamCancelled(input, scope)) throw scope.signal.reason;
     const elapsedMs = Date.now() - start;
     await state.dispatcher.dispatch(

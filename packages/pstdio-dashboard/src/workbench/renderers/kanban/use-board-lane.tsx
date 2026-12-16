@@ -16,12 +16,13 @@ export const useBoardLane = (
 ) => {
   const activeView = useKanbanRendererStore(storageKey, (state) => state.activeViewId);
   const candidate = contribution.lane;
-  const lane =
+  const extensionLaneAvailable = Boolean(
     visible &&
-    settings.viewMode === "board" &&
-    (!candidate?.columnGrouping || candidate.columnGrouping === settings.columnGrouping)
-      ? candidate
-      : undefined;
+      candidate &&
+      settings.viewMode === "board" &&
+      (!candidate.columnGrouping || candidate.columnGrouping === settings.columnGrouping),
+  );
+  const lane = extensionLaneAvailable && settings.swimlanes === "extension" ? candidate : undefined;
   const laneScope = rendererQueryKey([
     ownerKey,
     storageKey,
@@ -44,6 +45,7 @@ export const useBoardLane = (
     ? (columns, eligibleKeys) => (
         <BoardLane
           key={laneScope}
+          laneScope={laneScope}
           context={context}
           onResults={(rule, columnKeys) =>
             setLastResults((old) => {
@@ -70,5 +72,5 @@ export const useBoardLane = (
       )
     : undefined;
   const laneKey = lane ? rendererQueryKey([laneScope, laneBase, laneSelection]) : undefined;
-  return { renderLane, laneKey, laneSelection, laneBase, laneColumnKeys: results?.columnKeys };
+  return { extensionLaneAvailable, renderLane, laneKey, laneSelection, laneBase, laneColumnKeys: results?.columnKeys };
 };

@@ -44,7 +44,7 @@ export const kanbanPageFields = (
   attributes: Pick<AttributeDescriptor, "id" | "display">[],
   settings: Pick<
     KanbanRendererSettings,
-    "displayProperties" | "columnGrouping" | "rowGrouping" | "subGroupings" | "viewMode"
+    "displayProperties" | "columnGrouping" | "rowGrouping" | "swimlanes" | "subGroupings" | "viewMode"
   >,
 ) => {
   const fields = new Set([
@@ -52,6 +52,7 @@ export const kanbanPageFields = (
     ...settings.displayProperties,
     settings.columnGrouping,
     settings.rowGrouping,
+    ...(settings.swimlanes && settings.swimlanes !== "extension" ? [settings.swimlanes.field] : []),
     ...(settings.subGroupings ?? []),
   ]);
   fields.delete("none");
@@ -62,3 +63,11 @@ export const kanbanPageFields = (
   }
   return [...fields];
 };
+
+// Planner pages need the field, but changing its lane order never changes which tickets match.
+export const plannerPageSettings = (settings: KanbanRendererSettings) => ({
+  ...settings,
+  viewMode: "list" as const,
+  swimlanes:
+    settings.swimlanes && settings.swimlanes !== "extension" ? { field: settings.swimlanes.field } : settings.swimlanes,
+});

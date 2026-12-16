@@ -160,7 +160,6 @@
   "boardLaneClearFilter": "清除 {{title}} 的筛选条件",
   "boardLaneDetails": "{{title}} 的详细信息",
   "boardLaneRetryDetails": "重新加载详细信息",
-  "boardLaneLoadMore": "加载更多标题",
   "openRow": "打开行",
   "attachFiles": "附加文件",
   "messageNotSent": "消息未发送",

@@ -61,7 +61,7 @@ export const normalizeBoardLanes = (runtime: Accumulator, isolatedSource = false
   if (!claims.length) return;
   const commands = new Set<string>();
   runtime.boardLaneCommands = commands;
-  runtime.boardLanes = claims.flatMap(({ extensionId, lane, targetOwner }) => {
+  const eligible = claims.flatMap(({ extensionId, lane, targetOwner }) => {
     const queryHandlerId = resolveLaneHandler(runtime, extensionId, lane.query);
     const disclosureHandlerId = resolveLaneHandler(runtime, extensionId, lane.disclosure);
     if (!queryHandlerId || (lane.disclosure && (!disclosureHandlerId || disclosureHandlerId === queryHandlerId)))
@@ -71,9 +71,12 @@ export const normalizeBoardLanes = (runtime: Accumulator, isolatedSource = false
     commands.add(queryHandlerId);
     if (disclosureHandlerId) commands.add(disclosureHandlerId);
 
+    return [{ extensionId, lane, targetOwner, queryHandlerId, disclosureHandlerId }];
+  });
+  runtime.boardLanes = eligible.flatMap(({ extensionId, lane, targetOwner, queryHandlerId, disclosureHandlerId }) => {
     const unique =
-      claims.filter((claim) => claim.targetOwner === targetOwner && claim.lane.target.id === lane.target.id).length ===
-      1;
+      eligible.filter((claim) => claim.targetOwner === targetOwner && claim.lane.target.id === lane.target.id)
+        .length === 1;
     if (!unique) return reject(runtime, extensionId, "Only one lane provider can target a kanban view.");
 
     const view = runtime.views.find((item) => item.extensionId === targetOwner && item.localId === lane.target.id);

@@ -63,6 +63,15 @@ const grouping = (value: string, fallback: string, fields: BoardField[]) => {
 };
 const cleanKanbanSettings = (settings: KanbanViewSettings, defaults: KanbanViewSettings, fields: BoardField[]) => {
   const columnGrouping = grouping(settings.columnGrouping, defaults.columnGrouping, fields);
+  const rowGrouping = grouping(settings.rowGrouping, defaults.rowGrouping, fields);
+  const swimlanes = settings.swimlanes === "extension" ? undefined : settings.swimlanes;
+  const laneField = fields.find(
+    (f) =>
+      f.id === swimlanes?.field && f.groupable && f.kind === "enum" && f.id !== columnGrouping && f.id !== rowGrouping,
+  );
+  const values = swimlanes?.values?.filter(
+    (value) => !laneField?.options || laneField.options.some((option) => option.value === value),
+  );
   // Sub-groupings must stay valid against the grouping that survives, or later edits would fail.
   const subGroupings = settings.subGroupings
     ? normalizeSubGroupings(
@@ -73,7 +82,10 @@ const cleanKanbanSettings = (settings: KanbanViewSettings, defaults: KanbanViewS
   return {
     ...settings,
     columnGrouping,
-    rowGrouping: grouping(settings.rowGrouping, defaults.rowGrouping, fields),
+    rowGrouping,
+    ...(swimlanes
+      ? { swimlanes: laneField ? { field: laneField.id, ...(values?.length ? { values } : {}) } : null }
+      : {}),
     ...(subGroupings ? { subGroupings } : {}),
     displayProperties: settings.displayProperties.filter((id) => idsFor(fields, "displayable").includes(id)),
   };
