@@ -12,7 +12,9 @@ Sessions no longer wait for a global slot or a workspace limit. Use `ctx.workspa
 
 Use [paged queries](0023-client-conventions.md) for catalogs and `client.sessions.iterate(projectId, filters)` for complete session listings. Pass project scope first on workspace and session creation. Use the shared native-document subscription for live changes. The terminal webview session bridge and obsolete folder-copy helpers have been removed.
 
-Local and installed extensions that worked on 0.6.7 can keep their existing manifest and data. For example, `^0.6.0` still loads on 0.7. A declaration with an explicit 0.7 minimum must satisfy that minimum. The host does not emulate removed methods. If an extension calls one, update the affected code and rebuild it against the matching published SDK. Extensions using the device method on both releases can declare `^0.6.7 || ^0.7.0`.
+Local and installed extensions that worked on 0.6.7 can keep their existing manifest and data. For example, `^0.6.0` still loads on 0.7. A declaration with an explicit 0.7 minimum must satisfy that minimum. The host keeps the last accepted version when you have unreviewed local edits. If it cannot verify the saved inputs, for example because an external file changed, it leaves your files in place. Review the changes and use **Reload** to accept them.
+
+The host does not emulate removed methods. If an extension calls one, update the affected code and rebuild it against the matching published SDK. Extensions using the device method on both releases can declare `^0.6.7 || ^0.7.0`.
 
 ## App, SDK, and extension API versions
 

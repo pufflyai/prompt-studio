@@ -134,11 +134,13 @@ export const rebuildAdoptedSource = async (sourcePath: string, previous: Prepare
   // inputs again after preparation so an edit during the build cannot be adopted.
   const key = previous.contentKey && revisionId(`${previous.contentKey}:${preparationHostIdentity()}`);
   const unchanged = key && (await inspectExtensionLoadKey(sourcePath)) === key;
-  const prepared = await prepareExtensionRevision(unchanged ? sourcePath : previous.packagePath, {
-    priority: "requested",
-  });
-  if (unchanged && prepared.contentKey !== previous.contentKey)
-    throw new Error("Extension changed while rebuilding its adopted revision.");
+  const inputs = unchanged ? sourcePath : previous.packagePath;
+  // Absolute imports can still resolve outside a snapshot. Never run their new
+  // contents under the adopted identity or grant them its verified origin.
+  const changed = "The adopted extension inputs have changed. Review the source and use Reload to accept it.";
+  if (!key || (!unchanged && (await inspectExtensionLoadKey(inputs)) !== key)) throw new Error(changed);
+  const prepared = await prepareExtensionRevision(inputs, { priority: "requested" });
+  if (prepared.contentKey !== previous.contentKey) throw new Error(changed);
   // Never publish a partial set. Missing outputs go through initial webview completion.
   const files = Object.values(previous.webviews ?? {}).map((view) => access(join(view.distDir, "module.js")));
   const webviews = await Promise.all(files).then(

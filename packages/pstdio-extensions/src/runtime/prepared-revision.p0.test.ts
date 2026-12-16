@@ -17,6 +17,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { acquireFileMutationLock } from "pstdio-paths";
+import type { ExtensionDiagnostic } from "../types/runtime";
 import { extensionLoadKey, loadExtensionPackage } from "./loader";
 import { stopExtensionPreparation } from "./preparation-client";
 import { prepareRevision } from "./prepare-revision";
@@ -94,8 +95,7 @@ test("a host rebuild preserves install provenance of the same preparation inputs
   expect((await readAcceptedRevision(source))?.verifiedInstall).toEqual(verifiedInstall);
 });
 
-const adoptOnPreviousHost = async (version = "0.6.6") => {
-  const source = fixture(`^${version}`);
+const adoptOnPreviousHost = async (version = "0.6.6", source = fixture(`^${version}`)) => {
   const previous = await prepareExtensionRevision(source);
   const host = previous.host.split(":");
   host[2] = version;
@@ -149,11 +149,29 @@ test("rebundling unchanged 0.6 inputs keeps their verified install origin", asyn
   expect((await readAcceptedRevision(source))?.verifiedInstall).toEqual(inherited.verifiedInstall);
 });
 
+test("an absolute import changed offline cannot run under the adopted identity", async () => {
+  const source = fixture("^0.6.6");
+  const helper = join(source, "..", "helper.ts");
+  writeFileSync(helper, 'export const value = "original";');
+  writeFileSync(
+    join(source, "extension.ts"),
+    `import { value } from ${JSON.stringify(pathToFileURL(helper).href)}; export default { commands: [{ id: "get", title: value }] };`,
+  );
+  const { inherited } = await adoptOnPreviousHost("0.6.6", source);
+  writeFileSync(helper, 'export const value = "edited";');
+  const diagnostics: ExtensionDiagnostic[] = [];
+  const loaded = await loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: inherited });
+  expect(loaded?.definition.commands).toBeUndefined();
+  expect(diagnostics[0]?.message).toContain("Reload");
+  expect((await readAcceptedRevision(source))?.id).toBe(inherited.id);
+});
+
 test("a failed reload can restore the adopted snapshot before its first rebuild", async () => {
   const { source, inherited } = await adoptOnPreviousHost();
   writeFileSync(join(source, "extension.ts"), "export default {};");
   const updated = await prepareExtensionRevision(source);
   await acceptPreparedRevision(source, updated, { expectedState: preparedRevisionState(inherited) });
+  rmSync(inherited.entryPath);
   await acceptPreparedRevision(source, inherited, { expectedState: preparedRevisionState(updated) });
   expect((await readAcceptedRevision(source))?.id).toBe(inherited.id);
 });
