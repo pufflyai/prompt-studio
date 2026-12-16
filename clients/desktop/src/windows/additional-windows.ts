@@ -40,6 +40,12 @@ export class DesktopAdditionalWindows {
     return [...this.#windows.keys()];
   }
 
+  forProject = (projectId: string) => {
+    for (const [controller, state] of this.#windows) {
+      if (!state.launch.tab && state.tabs.projectIds.includes(projectId)) return controller;
+    }
+  };
+
   getTabs(controller: DesktopWindowController) {
     return this.#windows.get(controller)?.tabs;
   }
