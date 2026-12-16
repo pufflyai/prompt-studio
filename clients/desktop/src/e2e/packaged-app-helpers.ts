@@ -1,4 +1,4 @@
-import type { ChildProcess } from "node:child_process";
+import { type ChildProcess, execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -240,6 +240,20 @@ export const waitForExit = (child: ChildProcess) =>
   });
 
 export const forwardPackagedLink = async (home: string, uri: string) => {
+  if (process.platform === "darwin") {
+    // Check the packaged declaration and deliver the URL via LaunchServices to
+    // this running bundle without changing the developer's default handler.
+    const bundle = resolve(packageLayout.executable, "../../..");
+    const types = execFileSync(
+      "/usr/bin/plutil",
+      ["-extract", "CFBundleURLTypes", "json", "-o", "-", join(bundle, "Contents/Info.plist")],
+      { encoding: "utf8" },
+    );
+    expect(JSON.parse(types)).toContainEqual(expect.objectContaining({ CFBundleURLSchemes: ["pstdio"] }));
+    const open = spawnPackagedProcess("/usr/bin/open", ["-a", bundle, uri], { stdio: "pipe" });
+    await waitForExit(open);
+    return;
+  }
   const child = spawnPackagedProcess(
     packageLayout.executable,
     [`--user-data-dir=${join(home, "electron-user-data")}`, uri],

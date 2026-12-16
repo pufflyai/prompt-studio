@@ -7,6 +7,7 @@ import { getWriter, markInitialCollectionsSyncComplete } from "@/lib/sync/collec
 import { createWorkspacesModule } from "@/modules/workspaces/module";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
+import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { setDashboardExtensionsRegisteredProject } from "@/shared/extensions/extension-readiness";
 import { createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
 import { registerWorkspaceProviderViews, workspacePages } from "@/workspaces-provider.test-support";
@@ -408,6 +409,39 @@ test("a newer page wins while a link waits for project tools, and registered too
     expect(lookup).toHaveBeenCalledTimes(1);
     expect(lookup.mock.calls[0]?.[1]).toEqual([resource]);
   } finally {
+    disconnect!();
+    lookup.mockRestore();
+  }
+});
+
+test("opening an external link preserves a project creation draft and yields to a Main tab click", async () => {
+  const { tabs } = setup({ selected: "first" });
+  const first = tabs.getActiveWorkbench()!;
+  first.layout.registerPanel({ id: "first.tab", title: "First", region: "main", rendererId: "first.renderer" });
+  first.layout.registerPanel({ id: "second.tab", title: "Second", region: "main", rendererId: "second.renderer" });
+  const tab = first.layout.openPanel("first.tab", { pinned: true });
+  first.layout.openPanel("second.tab", { pinned: true });
+  const draft = first.overlays.openOverlay(dashboardWidgetIds.createProject, { title: "Create project" });
+  setDashboardExtensionsRegisteredProject(first, "first");
+  const pending = Promise.withResolvers<[]>();
+  const lookup = spyOn(getApiClient().projects, "resolveResourceOpenings").mockReturnValue(pending.promise);
+  const disconnect = connectDesktopResourceLinks(
+    {
+      onResourceLink: () => () => {},
+      takeResourceLink: async () => ({ projectId: "first", extensionId: "pstdio", type: "workspace", id: "linked" }),
+    },
+    tabs,
+  );
+  try {
+    await Promise.resolve();
+    await Promise.resolve();
+    const signal = lookup.mock.calls[0]?.[2]?.signal;
+    expect(signal?.aborted).toBe(false);
+    first.layout.activatePanel(tab.instanceId);
+    expect(signal?.aborted).toBe(true);
+    expect(first.layout.getLayout().regions.overlay.widgets.some((entry) => entry.widgetId === draft)).toBe(true);
+  } finally {
+    pending.resolve([]);
     disconnect!();
     lookup.mockRestore();
   }

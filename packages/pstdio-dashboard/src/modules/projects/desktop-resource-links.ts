@@ -7,7 +7,6 @@ import { openDashboardResource } from "@/shared/workbench/resource-openers";
 import type { ResourceRef } from "@/workbench/public/index";
 import { findDashboardProjectRow } from "./data/project-data";
 import type { DesktopProjectTabsController } from "./desktop-project-tabs-controller";
-import { closeProjectSelectionOverlays } from "./project-selection-sync";
 
 interface ResourceLinkBridge {
   onResourceLink: (listener: () => void) => () => void;
@@ -40,6 +39,7 @@ const openLink = (tabs: DesktopProjectTabsController, resource: ResourceRef) => 
     controller.abort();
     unsubscribe();
     stopWatchingTab();
+    panelChange.dispose();
     pageChange.dispose();
     targetChange.dispose();
   };
@@ -52,7 +52,6 @@ const openLink = (tabs: DesktopProjectTabsController, resource: ResourceRef) => 
       try {
         pageChange.dispose();
         targetChange.dispose();
-        closeProjectSelectionOverlays(workbench);
         await openDashboardResource(workbench, resource, controller.signal);
       } catch {
         if (!controller.signal.aborted)
@@ -64,6 +63,9 @@ const openLink = (tabs: DesktopProjectTabsController, resource: ResourceRef) => 
   };
   const stopWatchingTab = tabs.subscribeState(() => {
     if (tabs.getActiveWorkbench() !== workbench) stop();
+  });
+  const panelChange = workbench.layout.onDidActivatePanel((panel) => {
+    if (workbench.layout.getActivePanel("main")?.instanceId === panel.instanceId) stop();
   });
   const pageChange = workbench.pageLocations.onDidNavigate(stop);
   const targetChange = workbench.navigation.onDidOpenTarget(stop);
