@@ -1,4 +1,5 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
+import { forgetAnswerDecision } from "./answer-decision";
 import { type Inbound, readInbound } from "./inbound-store";
 import { hasSkippedFiles, removeQueuedFiles, saveWithCleanup, unsubmittedFiles } from "./slack-files";
 import { channelsChanged } from "./store";
@@ -38,7 +39,16 @@ export const setInboundStatus = async (
   };
   const ended = status === "failed" || status === "skipped";
   const cleanup = ended ? unsubmittedFiles(next) : [];
-  const saved = await saveWithCleanup(ctx.storage, current.record, next, cleanup, !!customReplyDigest && !retain);
+  // A request's final status ends its decided answer too.
+  const removals = ended || status === "completed" ? await forgetAnswerDecision(ctx.storage, next) : [];
+  const saved = await saveWithCleanup(
+    ctx.storage,
+    current.record,
+    next,
+    cleanup,
+    !!customReplyDigest && !retain,
+    removals,
+  );
   if (saved && cleanup.length) await removeQueuedFiles(ctx).catch(() => undefined);
   if (saved) await ctx.events.emit(channelsChanged, { section: "conversations" });
   return saved;

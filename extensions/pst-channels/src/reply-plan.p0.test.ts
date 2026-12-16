@@ -872,11 +872,24 @@ test("an answer too long to save whole is shortened to the largest reply format"
     role: "assistant" as const,
     parts: [{ type: "text" as const, text: "b".repeat(300_000) }],
   };
+  // The decided answer is kept in file storage, never inline in its record.
+  const commit = storage.records.commit.bind(storage.records);
+  const decisions: { recordId: string; replace?: unknown; asset?: unknown }[] = [];
+  storage.records.commit = (group) => {
+    decisions.push(...group.edits.filter((edit) => edit.recordId.includes("reply-answer/")));
+    return commit(group);
+  };
   finish("completed", [...planned, long]);
   await drain(4);
-  const planId = planStepIds((await inbound())!, requestId).plan;
-  const saved = await storage.records.read(storage.records.id(`reply-plan-answer/${planId}`));
-  expect(String((saved.value as { answer: string }).answer).length).toBeLessThanOrEqual(maxSlackReplyLength);
+  expect(decisions).toHaveLength(1);
+  expect(decisions[0]?.asset).toBeTruthy();
+  expect(JSON.stringify(decisions[0]?.replace)).not.toContain("bbbb");
+  expect((decisions[0]?.replace as { size: number }).size).toBeLessThanOrEqual(maxSlackReplyLength);
+  // The request's final status removes the decision and its file.
+  expect((await inbound())?.status).toBe("completed");
+  const removed = await storage.records.read(decisions[0]!.recordId);
+  expect(removed.deleted).toBe(true);
+  expect(removed.asset).toBeNull();
   expect(posts.length).toBeGreaterThan(2);
   expect(posts.at(-1)?.endsWith("…")).toBe(true);
 });
@@ -1224,4 +1237,70 @@ test("the stopped note uses its own journal entry, so a restart never repeats it
   expect(posts).toEqual([opening, planStoppedNote]);
   const note = await deliveryJournal(storage).read(planStepIds((await inbound())!, requestId).stoppedNote);
   expect(note?.status).toBe("delivered");
+});
+
+test("text an opening gains after it posted is still part of the answer", async () => {
+  const { state, posts, drain, finish, inbound } = await setup();
+  try {
+    setSystemTime(new Date("2026-12-16T12:00:00Z"));
+    await drain(2);
+    state.messages = spoken({ type: "text", text: "I will check CI." });
+    await drain(2);
+    setSystemTime(new Date("2026-12-16T12:01:00Z"));
+    await drain(2);
+    expect(posts).toEqual(["I will check CI."]);
+    // The same text grows after it settled by waiting, and reasoning follows.
+    finish(
+      "completed",
+      spoken({ type: "text", text: "I will check CI. CI is green." }, { type: "reasoning", text: "" }),
+    );
+    await drain(4);
+    expect(posts).toEqual(["I will check CI.", "CI is green."]);
+    expect((await inbound())?.status).toBe("completed");
+  } finally {
+    setSystemTime();
+  }
+});
+
+const toolFirst = (answer: string): Messages => [
+  prompt(requestId),
+  { id: "opening", role: "assistant", parts: [{ type: "tool", tool: "shell" }] },
+  { id: "answer", role: "assistant", parts: [{ type: "text", text: answer }] },
+];
+
+test("an answer without a plan comes from one transcript read", async () => {
+  const { state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = toolFirst("").slice(0, 2);
+  await drain(2);
+  finish("completed", toolFirst("The build is green again."));
+  await drain(1);
+  // A second read in the same pass would see a transcript without the answer.
+  state.nextReads = [state.messages, toolFirst("").slice(0, 2)];
+  await drain(4);
+  expect(posts).toEqual(["The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("a multipart answer without a plan keeps its first text across retries", async () => {
+  const { state, posts, hooks, gateway, drain, finish, inbound } = await setup({ replyMode: "multipart" });
+  await drain(2);
+  state.messages = toolFirst("").slice(0, 2);
+  await drain(2);
+  const first = `${"x".repeat(2900)}\n\n${"x".repeat(2900)}`;
+  finish("completed", toolFirst(first));
+  // After the first part posts, the gateway drops and the transcript changes.
+  hooks.beforeWrite = async () => {
+    if (posts.length !== 1) return;
+    gateway.up = false;
+    state.messages = toolFirst(`${"y".repeat(1000)}\n\n${"y".repeat(5000)}`);
+  };
+  await drain(4);
+  expect(posts).toHaveLength(1);
+  gateway.up = true;
+  hooks.beforeWrite = async () => {};
+  await drain(4);
+  expect(posts.join("")).not.toContain("y");
+  expect(posts.join("")).toBe(first);
+  expect((await inbound())?.status).toBe("completed");
 });

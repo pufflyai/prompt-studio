@@ -1,5 +1,6 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { resolveAgentRequest } from "./agent-target";
+import { readAnswerDecision, saveAnswerDecision } from "./answer-decision";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, recoverDelivery } from "./delivery";
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
@@ -99,9 +100,11 @@ export const sendEarlyPlan = async (
     if (!text || (await authorize()) !== true) return;
     const opener = openingMessage(receipt.requestId, started);
     if (opener)
+      // The opening can grow after it settled. Only the text posted here counts as the plan.
       await save(ctx.storage, await ctx.storage.records.read(planMessage(ctx, id)), {
         schema: 1,
         messageId: opener.id,
+        length: text.length,
       });
     plan = await replyDelivery(ctx, event, id, limitOpening(text));
   }
@@ -132,9 +135,6 @@ const noteStoppedRequest = async (
   return false;
 };
 
-// The answer below a plan, decided once so every retry sends the same text.
-const answerDecision = (ctx: CommandContext, planId: string) => ctx.storage.records.id(`reply-plan-answer/${planId}`);
-
 // Withdraws a write that has not reached Slack, so it never arrives later. False if it changed meanwhile.
 const withdraw = async (ctx: CommandContext, delivery: Delivery) =>
   !!(await deliveryJournal(ctx.storage).save(delivery, {
@@ -160,9 +160,7 @@ export const closeEarlyPlan = async (
   const answer = await firstReplyDelivery(ctx, event, requestId);
   const state = replyState(answer);
   // A whole answer needs no note. Part of one is followed by the note, since nothing sends the rest.
-  const decided = schemaValue<{ schema: 1; answer: string }>(
-    await ctx.storage.records.read(answerDecision(ctx, planStepIds(event, requestId).plan)),
-  );
+  const { decided } = await readAnswerDecision(ctx.storage, event, requestId);
   if (state === "shown" && (await finalReplyComplete(ctx, event, requestId, decided?.answer))) return true;
   // Nothing retries an answer once its session is gone, so it gives way to the note.
   if (answer && state === "waiting" && !(await withdraw(ctx, answer))) return false;
@@ -179,9 +177,8 @@ export const closeEarlyPlan = async (
  */
 export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport, authorize }: FinalReply) => {
   const planId = planStepIds(event, receipt.requestId).plan;
-  const record = await ctx.storage.records.read(answerDecision(ctx, planId));
   // An empty answer means the request was found to end without one. Retries keep that outcome.
-  const decided = schemaValue<{ schema: 1; answer: string; diagnostic?: string }>(record);
+  const { record, decided } = await readAnswerDecision(ctx.storage, event, receipt.requestId);
   const stop = async (diagnostic: string) => {
     if (await noteStoppedRequest(ctx, event, receipt.requestId, running, transport, authorize))
       await setInboundStatus(ctx, event, "failed", diagnostic);
@@ -199,9 +196,14 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
   if (event.customReplyDigest) return;
   const { messages } = await ctx.sessions.getConversation(receipt.sessionId);
   const { sameMessage, worked, planOnly } = await openingShape(ctx, planId, receipt, messages);
+  // Every format and retry sends the answer read from this one transcript.
+  const decide = async (answer: string | undefined) =>
+    !answer || !(await saveAnswerDecision(ctx.storage, record, answer)) ? true : { answer };
+  // Long enough for every reply format, and small enough to keep.
+  const limit = Math.max(maxSlackReplyLength, maxSlackStreamLength);
   if (!shown) {
     // An opening the agent worked past is not an answer, even when Slack never showed it as a plan.
-    if (!(planOnly && worked)) return;
+    if (!(planOnly && worked)) return decide(await readFinal(ctx, event, receipt, { limit, messages }));
     await setInboundStatus(ctx, event, "failed", "missing_reply");
     return true;
   }
@@ -225,21 +227,18 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
   const covered = planOnly && worked ? full : planText;
   const posted = sameMessage ? covered : undefined;
   const answer = await readFinal(ctx, event, receipt, {
-    // Long enough for every reply format, and small enough to save.
-    limit: Math.max(maxSlackReplyLength, maxSlackStreamLength),
+    limit,
     settle: async (status, diagnostic = "missing_reply") => {
       if (status === "completed") return setInboundStatus(ctx, event, status);
       // Decide before the note is sent, so a later transcript can never add an answer below it.
-      if (await save(ctx.storage, record, { schema: 1, answer: "", diagnostic })) await stop(diagnostic);
+      if (await saveAnswerDecision(ctx.storage, record, "", diagnostic)) await stop(diagnostic);
     },
     posted,
     planShown: true,
     planIsAnswer: !worked,
     messages,
   });
-  if (!answer) return true;
-  const decision = { schema: 1 as const, answer };
-  return (await save(ctx.storage, record, decision)) ? decision : true;
+  return decide(answer);
 };
 
 const isTool = (part: { type: string }) => part.type === "tool";
@@ -253,14 +252,18 @@ const openingShape = async (
   receipt: SessionSubmissionReceipt,
   messages: ConversationMessages,
 ) => {
-  const saved = schemaValue<{ schema: 1; messageId: string }>(await ctx.storage.records.read(planMessage(ctx, planId)));
+  const saved = schemaValue<{ schema: 1; messageId: string; length?: number }>(
+    await ctx.storage.records.read(planMessage(ctx, planId)),
+  );
   const opener =
     messages.find((message) => message.id === saved?.messageId) ?? openingMessage(receipt.requestId, messages);
   const final = finalMessage(receipt, messages);
   const sameMessage = !!opener && final?.id === opener.id && !final.parts.some(isTool);
+  // Text the opening gained after it was posted is part of the answer, not the plan.
+  const opening = opener ? openingText(opener).slice(0, saved?.length) : "";
   return {
     sameMessage,
     worked: !!opener && workedAfterOpening(opener, messages),
-    planOnly: sameMessage && finalSlackText(receipt, messages, Number.POSITIVE_INFINITY) === openingText(opener),
+    planOnly: sameMessage && finalSlackText(receipt, messages, Number.POSITIVE_INFINITY) === opening,
   };
 };
