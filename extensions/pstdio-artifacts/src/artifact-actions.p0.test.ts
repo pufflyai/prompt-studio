@@ -21,19 +21,25 @@ const fixture = async () => {
   return { ctx, artifact, files, snapshots };
 };
 
-test("renames the selected artifact through its stable resource identity", async () => {
-  const { ctx, artifact } = await fixture();
-  const result = await renameResource.run(ctx, { artifactId: artifact.artifactId, name: "Launch plan" });
-  expect(result.artifactId).toBe(artifact.artifactId);
-  expect(result.url).toBe(artifact.url);
-  expect((await commands.list.run(ctx, {}))[0].title).toBe("Launch plan");
-  expect(await resolveResource.run(ctx, { artifactId: artifact.artifactId })).toMatchObject({
-    id: artifact.artifactId,
-    label: "Launch plan",
-    type: "artifact",
-    projectId: ctx.projectId,
-  });
-});
+// The first publish and rename took 6.7 seconds on a Windows release worker.
+// Match the Windows CI allowance when PSX runs this test directly with Bun.
+test(
+  "renames the selected artifact through its stable resource identity",
+  async () => {
+    const { ctx, artifact } = await fixture();
+    const result = await renameResource.run(ctx, { artifactId: artifact.artifactId, name: "Launch plan" });
+    expect(result.artifactId).toBe(artifact.artifactId);
+    expect(result.url).toBe(artifact.url);
+    expect((await commands.list.run(ctx, {}))[0].title).toBe("Launch plan");
+    expect(await resolveResource.run(ctx, { artifactId: artifact.artifactId })).toMatchObject({
+      id: artifact.artifactId,
+      label: "Launch plan",
+      type: "artifact",
+      projectId: ctx.projectId,
+    });
+  },
+  process.platform === "win32" ? 15_000 : undefined,
+);
 
 test("batch resolution supplies current labels and artifact navigation while omitting missing or foreign resources", async () => {
   const { ctx, artifact } = await fixture();

@@ -16,15 +16,16 @@ afterAll(() => {
   cleanupSessionAttachmentTestRoots();
 });
 
-describe("session attachments", () => {
-  test("uploads a project attachment and passes materialized metadata to the harness", async () => {
+describe("session attachment uploads", () => {
+  test("passes a text patch with an unrecognized file type to the harness", async () => {
     const isolated = await createIsolatedApp();
     try {
       const project = await createProject(isolated.app, "Attached Session Project");
+      const content = "--- a/title\n+++ b/title\n@@ -1 +1 @@\n-Cafe\n+Café\n";
       const attachment = await uploadAttachment(isolated.app, project.id, {
-        name: "notes.txt",
-        content: "important context",
-        type: "text/plain",
+        name: "title.patch",
+        content,
+        type: "application/octet-stream",
       });
 
       const createRes = await isolated.app.request("/v1/sessions", {
@@ -46,17 +47,17 @@ describe("session attachments", () => {
       expect(startInput.attachments).toHaveLength(1);
       expect(startInput.attachments?.[0]).toMatchObject({
         fileId: attachment.file_id,
-        fileName: "notes.txt",
+        fileName: "title.patch",
         mimeType: "text/plain",
-        sizeBytes: "important context".length,
+        sizeBytes: Buffer.byteLength(content),
       });
-      expect(readFileSync(startInput.attachments![0]!.localPath, "utf8")).toBe("important context");
+      expect(readFileSync(startInput.attachments![0]!.localPath, "utf8")).toBe(content);
 
       const conversationRes = await isolated.app.request(`/v1/sessions/${created.id}/conversation`);
       expect(conversationRes.status).toBe(200);
       const conversation = (await conversationRes.json()) as { messages: SessionMessage[] };
       expect(conversation.messages[0]?.parts).toContainEqual(
-        expect.objectContaining({ type: "file", fileId: attachment.file_id, filename: "notes.txt" }),
+        expect.objectContaining({ type: "file", fileId: attachment.file_id, filename: "title.patch" }),
       );
     } finally {
       await isolated.close();
@@ -74,6 +75,7 @@ describe("session attachments", () => {
       });
 
       expect(codeAttachment.name).toBe("session-context.ts");
+      expect(codeAttachment.mime_type).toBe("text/plain");
       const workbookAttachment = await uploadAttachment(isolated.app, project.id, {
         name: "planning.xlsx",
         content: "accepted workbook",
@@ -81,25 +83,125 @@ describe("session attachments", () => {
       });
       expect(workbookAttachment.name).toBe("planning.xlsx");
 
+      for (const name of ["photo.JPG", "photo.jpeg", "photo.jfif", "photo"]) {
+        const image = await uploadAttachment(isolated.app, project.id, {
+          name,
+          content: "jpeg attachment",
+          type: name === "photo" ? "image/jpeg" : "application/octet-stream",
+        });
+        expect(image).toMatchObject({ name, mime_type: "image/jpeg" });
+      }
+
+      const webp = await uploadAttachment(isolated.app, project.id, {
+        name: "photo.webp",
+        content: "image attachment",
+        type: "application/octet-stream",
+      });
+      expect(webp.mime_type).toBe("image/webp");
+
+      for (const name of ["Makefile", "example.custom"]) {
+        const text = await uploadAttachment(isolated.app, project.id, {
+          name,
+          content: "build:\n\techo hello\n",
+          type: "application/octet-stream",
+        });
+        expect(text).toMatchObject({ name, mime_type: "text/plain" });
+      }
+
+      const binary = await isolated.app.request(`/v1/projects/${project.id}/session-attachments`, {
+        method: "POST",
+        headers: { "content-type": "text/plain", "x-file-name": "invalid.patch" },
+        body: new Uint8Array([0xff, 0xfe, 0xff]),
+      });
+      expect(binary.status).toBe(415);
+
       const archiveRes = await isolated.app.request(`/v1/projects/${project.id}/session-attachments`, {
         method: "POST",
         headers: {
           "content-type": "application/zip",
           "x-file-name": encodeURIComponent("archive.zip"),
         },
-        body: "not supported",
+        body: new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
       });
 
       expect(archiveRes.status).toBe(415);
-      expect(await archiveRes.json()).toEqual({
-        error:
-          "Session attachment type is not supported. Supported uploads: PDF, CSV, XLSX, TXT, Markdown, PNG, SVG, and code files.",
-      });
+      expect(await archiveRes.json()).toMatchObject({ error: expect.any(String) });
     } finally {
       await isolated.close();
     }
   });
 
+  test("preserves original bytes and declared encodings for recognized and custom text formats", async () => {
+    const isolated = await createIsolatedApp();
+    try {
+      const project = await createProject(isolated.app, "Unicode attachments");
+      const path = `/v1/projects/${project.id}/session-attachments`;
+      const patch = Buffer.from("\uFEFF+Résumé\n", "utf16le");
+      const latin = Buffer.from("+Café\n", "latin1");
+      for (const [name, body, type, expected] of [
+        ["unicode.patch", patch, "application/octet-stream", "text/plain"],
+        ["unicode.patch", Buffer.from(patch).swap16(), "application/octet-stream", "text/plain"],
+        ["unicode.patch", patch.subarray(2), "text/plain; charset=utf-16le", "text/plain; charset=utf-16le"],
+        ["title.patch", latin, "text/plain; charset=windows-1252", "text/plain; charset=windows-1252"],
+        ["notes.txt", latin, "text/plain; charset=windows-1252", "text/plain; charset=windows-1252"],
+        ["notes.md", patch.subarray(2), "text/plain; charset=UTF-16LE", "text/markdown; charset=utf-16le"],
+        ["table.csv", Buffer.from("item"), "text/csv; charset=windows-1252", "text/csv; charset=windows-1252"],
+        ["code.ts", Buffer.from("hello"), "text/plain; charset=bogus", "text/plain"],
+        ["title.patch", latin, "application/octet-stream", "text/plain"],
+        ["title.patch", patch.subarray(2), "application/octet-stream", "text/plain; charset=utf-16le"],
+        [
+          "title.diff",
+          Buffer.from(patch.subarray(2)).swap16(),
+          "application/octet-stream",
+          "text/plain; charset=utf-16be",
+        ],
+      ] as const) {
+        const uploaded = await isolated.app.request(path, {
+          method: "POST",
+          headers: { "x-file-name": name, "content-type": type },
+          body,
+        });
+        expect(uploaded.status).toBe(201);
+        const attachment = (await uploaded.json()) as { file_id: string; mime_type: string };
+        expect(attachment.mime_type).toBe(expected);
+        const response = await isolated.app.request(`${path}/${attachment.file_id}/content`);
+        expect(response.headers.get("content-type")).toBe(expected);
+        expect(Buffer.from(await response.arrayBuffer())).toEqual(body);
+      }
+    } finally {
+      await isolated.close();
+    }
+  });
+
+  test("serves uploaded markup as a download and limits text attachment size", async () => {
+    const isolated = await createIsolatedApp();
+    try {
+      const project = await createProject(isolated.app, "Attachment downloads");
+      const path = `/v1/projects/${project.id}/session-attachments`;
+      const html = "<h1>Report</h1>";
+      const file = await uploadAttachment(isolated.app, project.id, {
+        name: "report.html",
+        content: html,
+        type: "text/html",
+      });
+      const response = await isolated.app.request(`${path}/${file.file_id}/content`);
+      expect(response.headers.get("content-disposition")).toContain("attachment");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(await response.text()).toBe(html);
+
+      const oversized = await isolated.app.request(path, {
+        method: "POST",
+        headers: { "x-file-name": "large.patch", "content-type": "application/octet-stream" },
+        body: new Uint8Array(25 * 1024 * 1024 + 1).fill(65),
+      });
+      expect(oversized.status).toBe(413);
+    } finally {
+      await isolated.close();
+    }
+  });
+});
+
+describe("session attachment references", () => {
   test("keeps persisted file parts when the provider transcript has only text", async () => {
     const isolated = await createIsolatedApp({ transcriptDropsAttachments: true });
     try {

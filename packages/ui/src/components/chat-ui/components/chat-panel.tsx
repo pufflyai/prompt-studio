@@ -249,12 +249,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
     <ChatLinkProvider handler={linkHandler}>
       <ChatQuestionNavigationContext value={questionNavigation.value}>
         <Flex className="ps-chat-panel" css={panelStyles}>
-          <ChatPrimitives.Root
-            key={messageListKey}
-            containerType="inline-size"
-            css={outlineStyles}
-            data-has-outline={hasOutline}
-          >
+          <ChatPrimitives.Root key={messageListKey} containerType="inline-size" css={outlineStyles}>
             <AutoScroll
               revealLatest={props.revealLatest}
               conversationKey={messageListKey ?? null}

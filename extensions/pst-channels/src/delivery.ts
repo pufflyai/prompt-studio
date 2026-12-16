@@ -17,6 +17,7 @@ export type Delivery = {
   target: SlackTarget;
   grantId: string;
   grantRevision?: string;
+  alertSource?: string;
   grantSubject?: GrantSubject;
   workerId?: string;
   streamAction?: SlackStreamAction["kind"];

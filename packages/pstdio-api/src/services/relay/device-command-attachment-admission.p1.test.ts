@@ -6,7 +6,43 @@ import { deviceCommandInputLimit } from "pstdio-sync-contracts";
 import { uploadSessionAttachment } from "../../features/sessions/session-attachment-upload";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
-import { DeviceCommandAttachmentError, withDeviceCommandAttachments } from "./device-command-attachments";
+import {
+  DeviceCommandAttachmentError,
+  executeWithDeviceAttachments,
+  withDeviceCommandAttachments,
+} from "./device-command-attachments";
+
+test("replays older drafts after MIME normalization but rejects changed bytes", async () => {
+  const app = await createTestApp();
+  try {
+    const project = await app.deps.projectService.create({ name: "Retry legacy attachments" });
+    const fileId = crypto.randomUUID();
+    const send = (text: string) =>
+      executeWithDeviceAttachments(
+        app.deps,
+        project.id,
+        {
+          type: "session.create",
+          input: { projectId: project.id, title: "Retry", attachments: [{ fileId }] },
+          attachmentContents: [
+            {
+              fileId,
+              name: "notes.ts",
+              mimeType: "application/octet-stream",
+              data: Buffer.from(text).toString("base64"),
+            },
+          ],
+        },
+        async () => ({ status: 201, body: null }),
+      );
+    expect((await send("first")).status).toBe(201);
+    expect((await app.deps.fileService.get(fileId))?.mime_type).toBe("text/plain");
+    expect((await send("first")).status).toBe(201);
+    expect((await send("changed")).status).toBe(400);
+  } finally {
+    await app.close();
+  }
+});
 
 test.each([
   "attachments",

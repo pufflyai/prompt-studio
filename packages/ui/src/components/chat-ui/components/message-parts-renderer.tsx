@@ -1,4 +1,5 @@
 import { Box, Image, Spinner } from "@chakra-ui/react";
+import { canPreviewChatImage } from "pstdio-api-contracts/session-attachment-types";
 import type { ReactNode } from "react";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ResourceBadge } from "@/components/primitives/resource-badge";
@@ -31,13 +32,8 @@ export interface MessagePartsProps extends ChatLinkProps {
 
 const filePartLabel = (part: FilePart) => part.filename ?? part.url.split("/").pop() ?? "attachment";
 
-const imageExtensionPattern = /\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i;
-
-const isImageFilePart = (part: FilePart) =>
-  part.mediaType?.startsWith("image/") || imageExtensionPattern.test(filePartLabel(part));
-
 const filePartThumbnail = (part: FilePart) =>
-  isImageFilePart(part) ? (
+  canPreviewChatImage(filePartLabel(part), part.mediaType) ? (
     <Image
       src={part.url}
       alt={`${filePartLabel(part)} preview thumbnail`}
