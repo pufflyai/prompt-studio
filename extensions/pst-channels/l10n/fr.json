@@ -37,6 +37,7 @@
   "conversations.agentOff": "Supervisor est désactivé. Activez-le pour accepter de nouveaux messages Slack.",
   "conversations.targetUnavailable": "Choisissez une session active dans les paramètres Slack. Pour Supervisor, vérifiez qu’une extension Supervisor compatible est installée et que le canal est autorisé.",
   "conversations.requestFailed": "La demande n’a pas abouti. Vérifiez la session pour en savoir plus.",
+  "conversations.planNoteFailed": "La demande s’est arrêtée, mais Slack a refusé la note l’indiquant sous son plan initial. Indiquez dans le fil que le plan n’a pas été terminé.",
   "conversations.executionDeviceUnavailable": "La session n’est pas disponible sur l’appareil attribué. Vérifiez la connexion et la liaison Slack.",
   "conversations.bindingChanged": "La liaison Slack a changé avant la fin de la demande. Vérifiez la liaison actuelle.",
   "conversations.deliveryUncertain": "Impossible de confirmer l’envoi. Vérifiez le fil Slack avant de renvoyer la réponse.",
