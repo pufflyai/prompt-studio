@@ -78,7 +78,12 @@ const setupFields = async (ctx: ExtensionContextBase, t: ReturnType<typeof label
     bound: t(l10n("settings.bound", "Default channel binding saved. Test from an allowed account.")),
   };
   const alerts = {
-    off: t(l10n("settings.alertsOff", "Supervisor alerts are off. Run “Approve Supervisor alerts in Slack” from the command palette.")),
+    off: t(
+      l10n(
+        "settings.alertsOff",
+        "Supervisor alerts are off. Run “Approve Supervisor alerts in Slack” from the command palette.",
+      ),
+    ),
     approved: t(l10n("settings.alertsApproved", "Supervisor alerts are approved for one routine.")),
     needs_review: t(
       l10n(
