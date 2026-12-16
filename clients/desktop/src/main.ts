@@ -35,6 +35,8 @@ import { connectResourceLinks } from "./windows/resource-links";
 import { DesktopWindowController, type WorkbenchLoadFailure } from "./windows/window-controller";
 import { DesktopWorkbenchStateStore } from "./windows/workbench-state-store";
 
+const startupMarks = [{ name: "imports", at: Date.now(), uptime: process.uptime() }];
+const markStartup = (name: string) => startupMarks.push({ name, at: Date.now(), uptime: process.uptime() });
 const logger = createLogger({ component: "desktop", level: "info", service: "pstdio-desktop", sync: true });
 observeDesktopFailures(logger);
 const descriptorPath = resolvePstdioRuntimeDescriptorPath();
@@ -175,6 +177,8 @@ const runtimeRecovery = createRuntimeRecovery({
         },
       }),
     );
+    markStartup("loaded");
+    logger.info({ event: "desktop.startup.diagnostic", startupMarks }, "Temporary launch timings");
     desktopUpdates.notifyInstalled();
   },
   showFailure: async (error) => {
@@ -200,6 +204,7 @@ const showWorkbenchRecovery = (failure: WorkbenchLoadFailure) => {
 };
 
 const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
+  markStartup("ready");
   const cliSetup = createMacOSCliSetup((error) => {
     logger.error({ event: "desktop.cli.install.failed", err: error }, "CLI setup failed");
   });
@@ -222,11 +227,13 @@ const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
     ),
   );
   const preloadPath = join(import.meta.dirname, "preload.cjs");
+  markStartup("window-start");
   windowController = await DesktopWindowController.create(
     preloadPath,
     () => workbenchState.getStartupAppearance(),
     showWorkbenchRecovery,
   );
+  markStartup("window-created");
   windowController.window.on("close", (event) => {
     if (quitFlow.isQuitAllowed()) return;
     event.preventDefault();
@@ -339,6 +346,7 @@ const bootstrap = async (links: ReturnType<typeof connectResourceLinks>) => {
     performance: performanceMonitor,
   });
   void performanceMonitor.start();
+  markStartup("start");
   await runtimeRecovery.start();
   desktopUpdates.startBackgroundChecks();
 };
@@ -365,5 +373,6 @@ if (installerEvent) {
     void quitFlow.requestQuit();
   });
   app.on("activate", () => focusPrimaryWindow(windowController?.window ?? null));
+  markStartup("waiting");
   void app.whenReady().then(() => bootstrap(links));
 }
