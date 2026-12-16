@@ -4,16 +4,17 @@ import { readActivityAnswers, readActivityTurn, readSessions } from "./activity-
 import { ownedAgent } from "./commands";
 import { loadRun } from "./runs";
 
+export const activityIds = z
+  .array(z.string().regex(/^[a-f0-9]{64}$/))
+  .min(1)
+  .max(12);
 export const activityAnswers = defineCommand({
   id: "ui.activity.answers",
   title: "Read Supervisor replies",
   params: { agentId: params.text({ required: true }), ids: params.json({ required: true }) },
   async run(ctx, input) {
     const agent = await ownedAgent(ctx, input.agentId);
-    const ids = z
-      .array(z.string().regex(/^[a-f0-9]{64}$/))
-      .max(12)
-      .parse(input.ids);
+    const ids = activityIds.parse(input.ids);
     const readSession = readSessions(ctx);
     const readAnswer = readActivityAnswers(ctx);
     return Promise.all(

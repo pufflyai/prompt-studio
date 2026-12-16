@@ -11,6 +11,7 @@ type Task = { key: string; prompt: string; threadId?: string; attachments?: Atta
 
 export function createTaskSender<T extends { requestId?: string; status?: string }>(
   submit: (input: Task) => Promise<T>,
+  refresh?: () => Promise<void>,
 ) {
   const attempts = new Map<string | undefined, Task>();
   let pending = false;
@@ -35,6 +36,7 @@ export function createTaskSender<T extends { requestId?: string; status?: string
     try {
       const result = await submit(request);
       if (result.requestId || result.status === "refused") attempts.delete(threadId);
+      if (result.requestId) void refresh?.();
       return result;
     } finally {
       pending = false;
@@ -62,7 +64,8 @@ export function createReflectionSender(submit: (request: { runId: string; key: s
 
 export function createLoader<T>(
   read: () => Promise<T>,
-  subscribe: (refresh: () => void, current: () => T | undefined) => () => void,
+  subscribe: (refresh: (ids?: string[]) => void, current: () => T | undefined) => () => void,
+  patch?: (data: T, ids: string[]) => Promise<T>,
 ) {
   let state: { data?: T; error?: string; loading: boolean } = { loading: true };
   let generation = 0;
@@ -71,17 +74,29 @@ export function createLoader<T>(
   const publish = () => {
     for (const listener of listeners) listener();
   };
-  const refresh = async () => {
+  const queued = new Set<string>();
+  const current = (request: number) => !stopped && request === generation;
+  const refresh = async (ids?: string[]) => {
+    if (ids && state.loading) {
+      ids.forEach((id) => {
+        queued.add(id);
+      });
+      return;
+    }
+    queued.clear();
     const request = ++generation;
     state = { ...state, loading: true, error: undefined };
     publish();
     try {
-      const data = await read();
-      if (!stopped && request === generation) state = { data, loading: false };
+      const data = await (ids && state.data && patch ? patch(state.data, ids) : read());
+      if (current(request)) state = { data, loading: false };
     } catch (error) {
-      if (!stopped && request === generation) state = { ...state, error: String(error), loading: false };
+      if (current(request)) state = { ...state, error: String(error), loading: false };
     }
-    if (!stopped && request === generation) publish();
+    if (current(request)) {
+      publish();
+      if (queued.size) void refresh([...queued]);
+    }
   };
   return {
     get: () => state,
@@ -94,8 +109,8 @@ export function createLoader<T>(
     start() {
       stopped = false;
       const stop = subscribe(
-        () => {
-          void refresh();
+        (ids) => {
+          void refresh(ids);
         },
         () => state.data,
       );
@@ -106,7 +121,7 @@ export function createLoader<T>(
         stop();
       };
     },
-    refresh,
+    refresh: () => refresh(),
     replaceData(data: T) {
       if (stopped) return;
       generation++;
@@ -131,24 +146,38 @@ export async function readPages<T extends { items: { id: string }[]; nextCursor:
   return { ...first, items, nextCursor };
 }
 
+export async function refreshRows<T extends { items: { id: string }[] }>(
+  data: T,
+  ids: string[],
+  read: (ids: string[]) => Promise<T["items"]>,
+) {
+  const updates = new Map<string, T["items"][number]>();
+  for (let offset = 0; offset < ids.length; offset += 12) {
+    for (const row of await read(ids.slice(offset, offset + 12))) updates.set(row.id, row);
+  }
+  return { ...data, items: data.items.map((row) => updates.get(row.id) ?? row) };
+}
+
 export interface ActivityScope {
+  id: string;
   sessionId?: string | null;
   workspaceId?: string | null;
 }
 export function subscribeAgentData(
   events: WebviewEventsClient,
-  refresh: () => void,
+  refresh: (ids?: string[]) => void,
   activity: boolean,
   current?: () => ActivityScope[] | undefined,
 ) {
-  const stops = [events.subscribe(agentsChanged, refresh)];
+  const stops = [events.subscribe(agentsChanged, () => refresh())];
   if (activity) {
     const watch = (event: typeof viewDataEvents.sessionsChanged, field: keyof ActivityScope) =>
       events.subscribe(event, (change) => {
         const ids = change?.type === "changed" && change.resourceIds;
         const items = current?.();
-        if (ids && items && !items.some((item) => item[field] && ids.includes(item[field]))) return;
-        refresh();
+        if (!ids || !items) return refresh();
+        const matches = items.filter((item) => item[field] && ids.includes(item[field])).map((item) => item.id);
+        if (matches.length) refresh(matches);
       });
     stops.push(
       watch(viewDataEvents.sessionsChanged, "sessionId"),

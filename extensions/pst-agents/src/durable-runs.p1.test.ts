@@ -718,6 +718,13 @@ test("Activity shares a long checkpoint across turns and refreshes until the ses
     }
   };
   const fast = await activityList.run(ctx, { agentId: agent.id, deferAnswers: true });
+  const scoped = await activityList.run(ctx, {
+    agentId: agent.id,
+    ids: [second.id],
+    threadId: first.id,
+    deferAnswers: true,
+  });
+  expect(scoped.items.map((item) => item.id)).toEqual([second.id]);
   expect(fast.items.map((item) => item.actions.length)).toEqual([1, 1]);
   expect(fast.items.every((item) => item.answerPending)).toBe(true);
   expect([starts, conversations]).toEqual([0, 0]);
@@ -725,8 +732,90 @@ test("Activity shares a long checkpoint across turns and refreshes until the ses
   expect(replies.map((row) => row.answer?.text)).toEqual([`first${version}`, `second${version}`]);
   await read();
   await read();
-  expect([starts, conversations]).toEqual([1, 1]);
+  expect(starts).toBe(1);
   version = "2026-12-16T10:01:00Z";
   await read();
-  expect([starts, conversations]).toEqual([2, 2]);
+  expect(starts).toBe(2);
+});
+
+test("Activity recovers a structured answer after a fallback and reuses it across later turns", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "recovery", prompt: "check" });
+  const receipt = receipts.get(turn.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["reply"];
+  const session = {
+    ...(await ctx.sessions.get(receipt.sessionId))!,
+    id: receipt.sessionId,
+    updatedAt: "2026-12-16T12:00:00Z",
+    changePositions: { reply: { id: "reply", position: 1, textDigest: "a".repeat(64) } },
+  };
+  ctx.sessions.get = async () => session;
+  ctx.sessions.history.read = async ({ sessionId }) => ({
+    items: [{ sessionId, messageId: "reply", role: "assistant", excerpt: "Progress", truncated: true }],
+    coverage: "complete",
+    unavailable: [],
+    scannedBytes: 4096,
+    nextCursor: null,
+  });
+  ctx.sessions.getConversation = async () => {
+    throw new Error("offline");
+  };
+  const read = async () => (await activityList.run(ctx, { agentId: agent.id })).items[0].answer?.text;
+  expect(await read()).toBe("Progress");
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  let reads = 0;
+  ctx.sessions.getConversation = async () => {
+    reads++;
+    started.resolve();
+    await gate.promise;
+    return {
+      session,
+      messages: [
+        {
+          id: "reply",
+          role: "assistant",
+          parts: [
+            { type: "text", text: "x".repeat(1400000) },
+            { type: "tool", tool: "sample" },
+            { type: "text", text: "Done" },
+          ],
+        },
+      ],
+    };
+  };
+  const pending = read();
+  await Promise.race([pending, started.promise]);
+  const concurrent = read();
+  await Bun.sleep(20);
+  gate.resolve();
+  expect(await Promise.all([pending, concurrent])).toEqual(["Done", "Done"]);
+  session.updatedAt = "2026-12-16T12:01:00Z";
+  session.changePositions.reply = { id: "another", position: 2, textDigest: "b".repeat(64) };
+  expect(await read()).toBe("Done");
+  expect(reads).toBe(1);
+});
+
+test("Activity stops fallback at the next user turn before unrelated oversized history", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "boundary", prompt: "check" });
+  const receipt = receipts.get(turn.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["answer", "reasoning"];
+  ctx.sessions.history.read = async ({ sessionId, cursor }) => ({
+    items: cursor
+      ? []
+      : [
+          { sessionId, messageId: "answer", role: "assistant", excerpt: "Result", truncated: false },
+          { sessionId, messageId: "next", role: "user", excerpt: "Continue", truncated: false },
+        ],
+    nextCursor: cursor ? null : "other",
+    coverage: cursor ? "partial" : "complete",
+    unavailable: [],
+    scannedBytes: 1024,
+  });
+  expect((await activityList.run(ctx, { agentId: agent.id })).items[0].answer?.text).toBe("Result");
 });

@@ -42,7 +42,8 @@ export function AgentActivity(props: ScreenProps) {
 
   const query = usePages(
     client,
-    (cursor) => client.commands["ui.activity.list"]({ agentId, cursor, threadId: queryThread, deferAnswers: true }),
+    (cursor, ids) =>
+      client.commands["ui.activity.list"]({ agentId, cursor, ids, threadId: queryThread, deferAnswers: true }),
     (data) => data.items,
     queryThread,
   );
@@ -97,7 +98,7 @@ export function AgentActivity(props: ScreenProps) {
     }))
     .reverse();
   const [sendTask] = useState(() =>
-    createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input })),
+    createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input }), query.refresh),
   );
   const [sendReflection] = useState(() =>
     createReflectionSender(async (input) => {
@@ -173,7 +174,6 @@ export function AgentActivity(props: ScreenProps) {
           });
 
           setSentId(result.id);
-          void query.refresh();
         }, threadId);
       }}
       onCancelUpcoming={({ id, dueAt }) => {

@@ -128,58 +128,88 @@ export async function confirmedReply(ctx: ExtensionContextBase, receipt: Session
 type Session = Awaited<ReturnType<ExtensionContextBase["sessions"]["get"]>>;
 type Preview = NonNullable<AgentRun["routineReply"]>;
 
-// Only bounded, visible excerpts survive a command. Recheck session access
-// and receipt identity before each hit. Worker disposal clears the cache.
-const previews = new Map<string, Preview>();
+interface CachedReply {
+  answer: Preview | null;
+  confirmed: boolean;
+  version: string;
+  digest?: string;
+}
+const previews = new Map<string, CachedReply>();
+const pending = new Map<string, Promise<Preview | null>>();
+
+function previewIdentity(
+  ctx: ExtensionContextBase,
+  run: AgentRun,
+  receipt: SessionSubmissionReceipt,
+  session: Session | undefined,
+) {
+  if (!session?.updatedAt) return;
+  const key = JSON.stringify([
+    ctx.projectId,
+    run.agentId,
+    run.id,
+    receipt.sessionId,
+    receipt.requestId,
+    receipt.assistantMessageIds,
+  ]);
+  const reply = session.changePositions?.reply;
+  const version = JSON.stringify([session.updatedAt, session.changePositions, session.lastRequestEnded]);
+  const digest = reply && receipt.assistantMessageIds.includes(reply.id) ? reply.textDigest : undefined;
+  const saved = previews.get(key);
+  // A later turn moves the session's last reply without editing this receipt.
+  // Flattened history is provisional and must never prevent provider recovery.
+  const unchanged = saved?.confirmed && reply ? !digest || digest === saved.digest : saved?.version === version;
+  return { key, version, digest, saved: unchanged ? saved : undefined };
+}
 
 export function readActivityAnswers(ctx: ExtensionContextBase) {
   const history = activityHistory(ctx);
-  // History flattens text across tool calls. Only the structured conversation
-  // distinguishes a reply from progress followed by a tool and no reply.
   const conversations = new Map<string, Promise<ReturnType<typeof indexConversation>>>();
   function readConversation(sessionId: string) {
-    const pending =
+    const reading =
       conversations.get(sessionId) ??
       Promise.resolve()
         .then(() => ctx.sessions.getConversation(sessionId))
         .then(indexConversation);
-    conversations.set(sessionId, pending);
-    return pending;
+    conversations.set(sessionId, reading);
+    return reading;
   }
-  async function resolveReply(receipt: SessionSubmissionReceipt, run: AgentRun, routine: boolean) {
+  async function resolveReply(
+    receipt: SessionSubmissionReceipt,
+    run: AgentRun,
+    identity: ReturnType<typeof previewIdentity>,
+  ) {
+    const routine = run.triggerKind === "routine";
     const conversation = await activityConversation(readConversation(receipt.sessionId), routine ? 4000 : 1500);
-    let answer = conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
-    if (routine) answer = answer ? visibleRoutineReply(answer) : null;
-    else if (answer === undefined && run.triggerKind !== "scheduled") answer = await history(receipt).catch(() => null);
+    const structured = conversation ? conversationAnswer(conversation, receipt, routine) : undefined;
+    let answer = structured ?? null;
+    if (routine && answer) answer = visibleRoutineReply(answer);
+    if (structured === undefined && !routine && run.triggerKind !== "scheduled") {
+      answer = identity?.saved?.answer ?? (await history(receipt).catch(() => null));
+    }
+    if (identity && (structured !== undefined || answer)) {
+      const { key, version, digest } = identity;
+      previews.set(key, { answer, version, digest, confirmed: structured !== undefined });
+      if (previews.size > 256) previews.delete(previews.keys().next().value!);
+    }
     return answer;
   }
   return async (receipt: SessionSubmissionReceipt, run: AgentRun, session: Session | undefined, defer = false) => {
     if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
-    const routine = run.triggerKind === "routine";
-    const preview = routine ? run.routineReply : run.scheduledReply;
+    const preview = run.triggerKind === "routine" ? run.routineReply : run.scheduledReply;
     if (preview) return preview;
-
-    const key =
-      session?.updatedAt &&
-      JSON.stringify([
-        ctx.projectId,
-        run.agentId,
-        run.id,
-        receipt.sessionId,
-        receipt.requestId,
-        receipt.assistantMessageIds,
-        session.updatedAt,
-        session.changePositions,
-        session.lastRequestEnded,
-      ]);
-    if (key && previews.has(key)) return previews.get(key)!;
+    const identity = previewIdentity(ctx, run, receipt, session);
+    if (identity?.saved?.confirmed) return identity.saved.answer;
     if (defer) return undefined;
-    const answer = await resolveReply(receipt, run, routine);
-    if (key && answer) {
-      previews.set(key, answer);
-      if (previews.size > 256) previews.delete(previews.keys().next().value!);
-    }
-    return answer ?? null;
+    if (!identity) return resolveReply(receipt, run, identity);
+    const key = JSON.stringify([identity.key, identity.version]);
+    const reading =
+      pending.get(key) ??
+      resolveReply(receipt, run, identity).finally(() => {
+        pending.delete(key);
+      });
+    pending.set(key, reading);
+    return reading;
   };
 }
 

@@ -10,7 +10,7 @@ import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { uiCommandMap } from "../agent-ui";
-import { type ActivityScope, createLoader, mergePage, readPages, subscribeAgentData } from "./model";
+import { type ActivityScope, createLoader, mergePage, readPages, refreshRows, subscribeAgentData } from "./model";
 
 export type Client = ReturnType<typeof createWebviewClient<typeof uiCommandMap>>;
 export type Translate = ExtensionViewRenderContext["t"];
@@ -57,7 +57,10 @@ export function useRead<T>(
   client: Client,
   read: () => Promise<T>,
   activity: boolean | ((data: T) => ActivityScope[]) = false,
+  patch?: (data: T, ids: string[]) => Promise<T>,
 ) {
+  const latestPatch = useRef(patch);
+  latestPatch.current = patch;
   const current = useRef(read);
   current.current = read;
   const [loader] = useState(() =>
@@ -68,6 +71,7 @@ export function useRead<T>(
           const data = current();
           return data && typeof activity === "function" ? activity(data) : undefined;
         }),
+      (data, ids) => latestPatch.current?.(data, ids) ?? current.current(),
     ),
   );
   useEffect(() => loader.start(), [loader]);
@@ -94,13 +98,18 @@ export function EndOfList({ active, load }: { active: boolean; load: () => void 
 }
 export function usePages<T extends { items: { id: string }[]; nextCursor: string | null }>(
   client: Client,
-  read: (cursor?: string) => Promise<T>,
+  read: (cursor?: string, ids?: string[]) => Promise<T>,
   activity: boolean | ((data: T) => ActivityScope[]) = false,
   scope?: string,
 ) {
   const currentScope = useRef(scope);
   const pages = useRef(1);
-  const query = useRead(client, () => readPages(read, pages.current), activity);
+  const query = useRead(
+    client,
+    () => readPages(read, pages.current),
+    activity,
+    (data, ids) => refreshRows(data, ids, async (selected) => (await read(undefined, selected)).items),
+  );
   useEffect(() => {
     if (currentScope.current === scope) return;
     currentScope.current = scope;

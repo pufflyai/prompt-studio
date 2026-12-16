@@ -15,6 +15,7 @@ function latestHit(ids: string[], hits: Map<string, Hit>, partial: boolean) {
 
 function collectHits(page: HistoryPage, ids: string[], hits: Map<string, Hit>) {
   for (const hit of page.items) {
+    if (hit.role === "user" && hits.size) return true;
     if (hit.role === "assistant" && hit.excerpt.trim() && ids.includes(hit.messageId)) hits.set(hit.messageId, hit);
   }
 }
@@ -36,9 +37,9 @@ export function activityHistory(ctx: ExtensionContextBase) {
         pages.get(cursor) ?? ctx.sessions.history.read({ sessionId, cursor, limit: 200, maxBytes: 65536 });
       pages.set(cursor, reading);
       const page = await reading;
-      partial ||= page.coverage !== "complete";
-      collectHits(page, ids, hits);
-      if (!page.nextCursor || hits.has(ids[ids.length - 1])) return latestHit(ids, hits, partial);
+      const boundary = collectHits(page, ids, hits);
+      if (hits.size && page.coverage !== "complete") partial = true;
+      if (boundary || !page.nextCursor || hits.has(ids[ids.length - 1])) return latestHit(ids, hits, partial);
       cursor = page.nextCursor;
     }
     return null;

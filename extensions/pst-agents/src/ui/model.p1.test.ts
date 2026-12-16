@@ -7,6 +7,7 @@ import {
   createTaskSender,
   mergePage,
   readPages,
+  refreshRows,
   subscribeAgentData,
 } from "./model";
 
@@ -296,8 +297,8 @@ test("Activity ignores unrelated session and workspace updates across loaded pag
     },
     true,
     () => [
-      { sessionId: "s1", workspaceId: "w1" },
-      { sessionId: "s2", workspaceId: "w2" },
+      { id: "one", sessionId: "s1", workspaceId: "w1" },
+      { id: "two", sessionId: "s2", workspaceId: "w2" },
     ],
   );
   for (const event of [viewDataEvents.sessionsChanged, viewDataEvents.workspacesChanged]) {
@@ -316,4 +317,65 @@ test("Activity ignores unrelated session and workspace updates across loaded pag
   });
   expect(reads).toBe(2);
   stop();
+});
+
+test("a session change refreshes only matching turns and retains the other loaded page", async () => {
+  const handlers = new Map<
+    Parameters<WebviewEventsClient["subscribe"]>[0],
+    Parameters<WebviewEventsClient["subscribe"]>[1]
+  >();
+  const events: WebviewEventsClient = {
+    subscribe(event, listener) {
+      handlers.set(event, listener);
+      return () => handlers.delete(event);
+    },
+  };
+  const first = { id: "one", sessionId: "s1", status: "completed" };
+  const second = { id: "two", sessionId: "s2", status: "running" };
+  const full = { items: [first, second], nextCursor: "third" };
+  const reads: string[][] = [];
+  const gate = Promise.withResolvers<void>();
+  const loader = createLoader(
+    async () => full,
+    (refresh, current) => subscribeAgentData(events, refresh, true, () => current()?.items),
+    async (data, ids) =>
+      refreshRows(data, ids, async (selected) => {
+        reads.push(selected);
+        await gate.promise;
+        return [{ ...second, status: "completed" }];
+      }),
+  );
+  const stop = loader.start();
+  await loader.refresh();
+  const changed = () =>
+    handlers.get(viewDataEvents.sessionsChanged)?.({
+      type: "changed",
+      id: viewDataEvents.sessionsChanged.id,
+      resourceIds: ["s2"],
+    });
+  changed();
+  changed();
+  expect(reads).toEqual([["two"]]);
+  gate.resolve();
+  await Bun.sleep(0);
+  expect(loader.get().data?.items[0]).toBe(first);
+  expect(loader.get().data?.items[1].status).toBe("completed");
+  expect(loader.get().data?.nextCursor).toBe("third");
+  stop();
+});
+
+test("accepted sends release the composer while the list is refreshing", async () => {
+  const refresh = Promise.withResolvers<void>();
+  let refreshing = false;
+  const send = createTaskSender(
+    async ({ prompt }) => ({ requestId: prompt }),
+    () => {
+      refreshing = true;
+      return refresh.promise;
+    },
+  );
+  expect(await send("first", true)).toEqual({ requestId: "first" });
+  expect(refreshing).toBe(true);
+  expect(await send("second", true)).toEqual({ requestId: "second" });
+  refresh.resolve();
 });

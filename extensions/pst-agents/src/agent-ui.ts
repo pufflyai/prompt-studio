@@ -1,6 +1,12 @@
-import { type CommandContext, defineCommand, params, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import {
+  type CommandContext,
+  defineCommand,
+  params,
+  type SessionSubmissionReceipt,
+  type StoragePredicate,
+} from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
-import { activityAnswers } from "./activity-answers";
+import { activityAnswers, activityIds } from "./activity-answers";
 import {
   activityActions,
   readActivityAnswers,
@@ -63,7 +69,7 @@ export const activitySubmit = defineCommand({
 export const activityList = defineCommand({
   id: "ui.activity.list",
   title: "Read Supervisor activity",
-  params: { agentId, cursor, threadId: params.text(), deferAnswers: params.boolean() },
+  params: { agentId, cursor, threadId: params.text(), deferAnswers: params.boolean(), ids: params.json() },
   async run(ctx, input) {
     const agent = await ownedAgent(ctx, input.agentId);
     const state = await showAgentState(ctx, agent.id);
@@ -82,31 +88,28 @@ export const activityList = defineCommand({
     const threadSessionId = thread?.sessionId ?? threadReceipt?.sessionId;
     if (thread && !threadSessionId) throw new Error("This conversation is unavailable. Return to Activity.");
     const matchAgent = { field: "agentId", op: "eq" as const, value: agent.id };
+    const all: StoragePredicate[] = [matchAgent];
+    if (thread && threadSessionId)
+      all.push({
+        any: [
+          { field: "id", op: "eq", value: thread.id },
+          { field: "sessionId", op: "eq", value: threadSessionId },
+          { field: "threadId", op: "eq", value: thread.id },
+        ],
+      });
+    if (input.ids)
+      all.push({ any: activityIds.parse(input.ids).map((value) => ({ field: "id", op: "eq" as const, value })) });
     const page = await ctx.storage.records.query({
       index: runIndex.name,
       fields: ["id"],
       limit: 12,
       ...(input.cursor ? { cursor: input.cursor } : {}),
-      where:
-        thread && threadSessionId
-          ? {
-              all: [
-                matchAgent,
-                {
-                  any: [
-                    { field: "id", op: "eq", value: thread.id },
-                    { field: "sessionId", op: "eq", value: threadSessionId },
-                    { field: "threadId", op: "eq", value: thread.id },
-                  ],
-                },
-              ],
-            }
-          : matchAgent,
+      where: { all },
     });
     const readSession = readSessions(ctx);
     const readAnswer = readActivityAnswers(ctx);
     const actionsFor = activityActions(ctx);
-    const upcoming = state.enabled && !input.cursor ? upcomingRoutines(ctx, agent) : Promise.resolve([]);
+    const upcoming = state.enabled && !input.cursor && !input.ids ? upcomingRoutines(ctx, agent) : Promise.resolve([]);
     const items = await Promise.all(
       page.records.map(async ({ fields }) => {
         const saved = await loadRun(ctx.storage, String(fields.id));
