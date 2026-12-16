@@ -6,6 +6,8 @@ The decision is recorded in [ADR 0047](../../adrs/0047-semantic-versioning-for-t
 
 ## Upgrade to API 0.7
 
+Prompt Studio 0.52.0 ships extension API 0.6.6. The 0.53.0 release plan keeps the host on API 0.6.7 for migration. API 0.7 is a later upgrade. Installing a compatible extension from PSX does not change your host's API version.
+
 API 0.7 removes the project inbox, machine credentials and externally submitted automation runs. The upgrade exports existing inbox entries to a private `notifications.jsonl` file in the `<database-path>-migration-exports` folder next to the database. It removes machine credentials without exporting them. Move any requests you want to keep active to the relevant resource’s Activity. Installed extensions can still enqueue their own commands with `ctx.automation.enqueue`.
 
 Sessions no longer wait for a global slot or a workspace limit. Use `ctx.workspaces.getDevice()` for the local device ID and name. HTTP clients can read the ID through `(await client.runtime.environment()).environmentId`. That response omits the hostname. Startup scripts and their logs remain available for project setup. Teams and Managed Extensions retain their independent flags.
