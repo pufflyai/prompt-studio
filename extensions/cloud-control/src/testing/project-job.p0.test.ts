@@ -61,6 +61,7 @@ for (const scenario of ["tests", "preview", "interrupted", "denied"] as const)
       uploaded = false,
       valid = false;
     let reason: string | null = null;
+    let stops = 0;
     const purpose = kind === "preview" ? "pstdio-preview" : "remote-testing";
     const command = kind === "preview" ? "make serve" : "make test";
     const template = templates[kind];
@@ -83,8 +84,9 @@ for (const scenario of ["tests", "preview", "interrupted", "denied"] as const)
           projectId: "my-project",
           template,
         });
-      } else if (input.path === `/v1/workspaces/${id}/cancel`) state = "canceled";
-      else if (input.path.startsWith("/v1/workspaces?"))
+      } else if (input.path === `/v1/workspaces/${id}/cancel`) {
+        state = scenario === "denied" && ++stops === 1 ? "queued" : "canceled";
+      } else if (input.path.startsWith("/v1/workspaces?"))
         return {
           status: 200,
           body: {
@@ -158,6 +160,9 @@ for (const scenario of ["tests", "preview", "interrupted", "denied"] as const)
         expect(summary).toMatchObject({ status: "error", error: expect.stringContaining("admission") });
         expect(await hasEnvironmentCleanup(deps.store, cleanup)).toBe(true);
         expect(await activeRun(deps.store, id)).toBe(runId);
+        expect(await cleanupRunEnvironment(deps, cleanup)).toMatchObject({ stopped: false, deferred: true });
+        expect(await activeRun(deps.store, id)).toBe(runId);
+        expect(await hasEnvironmentCleanup(deps.store, cleanup)).toBe(true);
         await cleanupRunEnvironment(deps, cleanup);
         expect(state).toBe("canceled");
         expect(await activeRun(deps.store, id)).toBeFalsy();

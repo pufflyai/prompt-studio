@@ -43,7 +43,11 @@ async function fixture(status: RunSummary["status"] = "passed") {
       connections: {
         request: async <T>(_id: string, input: { method: string; path: string }) => {
           requests.push(`${input.method} ${input.path}`);
-          return { status: 200, headers: {}, body: { id: "env", state: "ready" } as T };
+          return {
+            status: 200,
+            headers: {},
+            body: { id: "env", state: input.method === "POST" ? "terminating" : "ready" } as T,
+          };
         },
       },
       automation: {

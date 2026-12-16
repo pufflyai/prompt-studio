@@ -26,6 +26,8 @@ export function isManagedEnvironment(environment: Environment, projectId: string
 }
 const ACTIVE = ["queued", "provisioning", "connected", "ready"];
 const ENDED = ["succeeded", "failed", "canceled", "expired", "preserved"];
+export const stoppingOrEnded = (state: string) =>
+  state === "terminating" || state === "preserving" || ENDED.includes(state);
 const path = (id: string) => `/v1/workspaces/${encodeURIComponent(id)}`;
 
 export async function listEnvironments(api: Api, projectId: string, includeEnded = false) {
