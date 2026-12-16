@@ -49,8 +49,8 @@ await runScenario("B5", (capture) =>
       assert(performance.now() - started >= workload.durationMs);
       sampler.phase("after");
       await Bun.sleep(workload.sampleIntervalMs);
-      const memory = await sampler.close();
       closed = true;
+      const memory = await sampler.close();
       capture.detail("memory", memory);
       assert.equal(memory.missingSamples, 0);
       assert.equal(memory.missingMs, 0);
@@ -58,6 +58,7 @@ await runScenario("B5", (capture) =>
       assert(memory.durationMs >= workload.durationMs, "Incomplete ten-minute memory window");
       assert(memory.averageBytes !== null && memory.rssPeakBytes !== null && memory.heapPeakBytes !== null);
       assert(memory.residentAverageBytes !== null, "Incomplete resident memory coverage");
+      assert(memory.measuredPeakBytes !== null, "Incomplete native memory coverage");
       assert.equal(memory.cycles.length, workload.cycles);
       assert(memory.cycles.every((cycle) => cycle.retainedBytes !== null));
       const retained = memory.cycles.map((cycle) => cycle.retainedBytes!);

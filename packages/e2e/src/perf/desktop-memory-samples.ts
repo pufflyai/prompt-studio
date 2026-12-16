@@ -75,9 +75,16 @@ export const sampleDesktopMemory = (
       request?.reject(error);
     }
   });
-  observer.on("error", (error) => pending?.reject(error));
-  observer.on("close", () => pending?.reject(new Error("Kernel memory observer exited")));
+  let failure: Error | undefined;
+  const fail = (error: Error) => {
+    failure = error;
+    pending?.reject(error);
+  };
+  observer.on("error", fail);
+  observer.stdin.on("error", fail);
+  observer.on("close", () => fail(new Error("Kernel memory observer exited")));
   const read = (pid: number) => {
+    if (failure) return Promise.reject(failure);
     pending = Promise.withResolvers<KernelProcessReading | null>();
     observer.stdin.write(`${pid}\n`);
     return pending.promise;
@@ -148,6 +155,7 @@ export const sampleDesktopMemory = (
       heap: heap ? await heap() : null,
       cycle: sampleCycle,
     };
+    if (failure) throw failure;
     samples.push(sample);
     appendFileSync(
       output,
@@ -159,8 +167,12 @@ export const sampleDesktopMemory = (
     while (!stopped) {
       const start = performance.now();
       await sample();
+      if (stopped) break;
       await new Promise((done) => setTimeout(done, Math.max(0, 500 - (performance.now() - start))));
     }
+    // Closing during the inter-sample sleep must not discard the observation
+    // that brackets the last interval. Never extrapolate the last reading.
+    if (phase === "after" && (samples.at(-1)?.at ?? 0) < measuredUntil) await sample();
   })();
   // Keep a rejected sampling loop observed while the workload unwinds.
   void running.catch(() => {});
@@ -176,13 +188,23 @@ export const sampleDesktopMemory = (
     close: async () => {
       if (phase === "measure") measuredUntil = performance.now();
       stopped = true;
+      // Bound the final read using the existing one-second sampling guard.
+      const expired = Promise.withResolvers<never>();
+      const deadline = setTimeout(() => {
+        const error = new Error("Missing closing memory sample within the 1 Hz guard");
+        fail(error);
+        observer.kill("SIGKILL");
+        expired.reject(error);
+      }, 1_000);
       try {
-        await running;
+        await Promise.race([running, expired.promise]);
       } finally {
+        clearTimeout(deadline);
         lines.close();
         identities.clear();
         observer.stdin.end();
-        if (observer.exitCode === null) await new Promise<void>((done) => observer.once("close", () => done()));
+        if (observer.exitCode === null && observer.signalCode === null)
+          await new Promise<void>((done) => observer.once("close", () => done()));
       }
       const measured = samples.filter((sample) => sample.phase === "measure");
       return {
@@ -194,12 +216,8 @@ export const sampleDesktopMemory = (
           0,
           ...samples.filter((sample) => sample.phase !== "measure").map((sample) => sample.total ?? 0),
         ),
-        measuredPeakBytes: Math.max(0, ...measured.map((sample) => sample.total ?? 0)),
         finalBytes: measured.at(-1)?.total,
         maximumProcessCount: Math.max(0, ...measured.map((sample) => sample.count)),
-        rssPeakBytes: measured.some((sample) => sample.rss === null)
-          ? null
-          : Math.max(...measured.map((sample) => sample.rss!)),
         heapPeakBytes: measured.some((sample) => sample.heap === null || !Number.isFinite(sample.heap))
           ? null
           : Math.max(...measured.map((sample) => sample.heap!)),

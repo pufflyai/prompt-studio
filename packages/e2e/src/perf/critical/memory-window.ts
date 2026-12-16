@@ -12,6 +12,8 @@ export const memoryWindow = (samples: Sample[], start: number, end: number) => {
   let coveredUntil = start;
   let maximumGapMs = 0;
   let native = 0;
+  let measuredPeakBytes = 0;
+  let rssPeakBytes = 0;
   let resident: number | null = 0;
   let proportional: number | null = 0;
 
@@ -28,6 +30,8 @@ export const memoryWindow = (samples: Sample[], start: number, end: number) => {
       continue;
     }
     native += current.total * duration;
+    measuredPeakBytes = Math.max(measuredPeakBytes, current.total);
+    if (current.rss !== null) rssPeakBytes = Math.max(rssPeakBytes, current.rss);
     resident = current.rss === null || resident === null ? null : resident + current.rss * duration;
     proportional = current.pss === null || proportional === null ? null : proportional + current.pss * duration;
   }
@@ -42,6 +46,8 @@ export const memoryWindow = (samples: Sample[], start: number, end: number) => {
     missingMs,
     maximumGapMs,
     averageBytes: mean(native),
+    measuredPeakBytes: missingMs || !durationMs ? null : measuredPeakBytes,
+    rssPeakBytes: missingMs || !durationMs || resident === null ? null : rssPeakBytes,
     residentAverageBytes: mean(resident),
     proportionalAverageBytes: mean(proportional),
   };
