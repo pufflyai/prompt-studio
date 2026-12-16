@@ -72,14 +72,14 @@ const setupFields = async (ctx: ExtensionContextBase, t: ReturnType<typeof label
     needs_binding: t(
       l10n(
         "settings.needsBinding",
-        "For Supervisor, approve the channel in Supervisor → Instructions → Channels. Then add allowed members in Open Slack tools → Bindings.",
+        "To enable replies in the default channel, use Open Slack tools → Bindings. For Supervisor, first approve the channel in Supervisor → Instructions → Channels.",
       ),
     ),
-    bound: t(l10n("settings.bound", "Binding saved. Test from an allowed account.")),
+    bound: t(l10n("settings.bound", "Default channel binding saved. Test from an allowed account.")),
   };
   const alerts = {
     off: t(l10n("settings.alertsOff", "Off. Run “Approve Supervisor alerts in Slack” from the command palette.")),
-    approved: t(l10n("settings.alertsApproved", "Approved for one routine.")),
+    approved: t(l10n("settings.alertsApproved", "Approved for one Supervisor routine.")),
     needs_review: t(
       l10n(
         "settings.alertsReview",
@@ -97,13 +97,13 @@ const setupFields = async (ctx: ExtensionContextBase, t: ReturnType<typeof label
     {
       type: "readOnly" as const,
       id: "defaultReplies",
-      name: t(l10n("settings.replies", "Default channel replies")),
+      name: t(l10n("settings.replies", "Replies")),
       value: replies[defaultReplies],
     },
     {
       type: "readOnly" as const,
       id: "supervisorAlerts",
-      name: t(l10n("settings.alerts", "Supervisor alerts")),
+      name: t(l10n("settings.alerts", "Alerts")),
       value: alerts[supervisorAlerts],
     },
   ];
