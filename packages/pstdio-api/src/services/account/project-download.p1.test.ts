@@ -156,6 +156,68 @@ test("known Cloud membership stays visible before its project metadata can be re
   }
 });
 
+test("Open keeps the chosen folder when a recovered project starts syncing again", async () => {
+  const root = await mkdtemp(join(tmpdir(), "cloud-open-folder-"));
+  const host = await createAccountHostFixture(root);
+  const id = crypto.randomUUID();
+  const folder = join(root, "chosen");
+  const manager = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const path = new URL(request.url).pathname;
+      if (path === "/v1/account") return Response.json({ features: { relay: true } });
+      if (path === "/v1/workbenches") return Response.json([{ workbenchId: id }]);
+      return Response.json({ ok: true });
+    },
+  });
+  let ready = true;
+  try {
+    const { environmentId } = await host.deps.environmentService.get();
+    const origin = manager.url.origin;
+    await createNativeStore(host.file).save({
+      managerOrigin: origin,
+      relayOrigin: origin,
+      accountId: "fixture-account",
+      deviceId: environmentId,
+      token: "fixture-device",
+    });
+    await host.projects.create({ id, name: "Recovered" });
+    host.account.connectProjectCopies({
+      inspect: async () => ({ removesManagedFolder: false, providerWorkspaceCount: 0 }),
+      async prepareFolder(projectId, path) {
+        expect(projectId).toBe(id);
+        expect(path).toBe(folder);
+        await mkdir(folder);
+      },
+    });
+    host.account.start(
+      async () => {},
+      async () => (ready ? { state: "synced", offlineReady: true } : { state: "waiting-to-sync", offlineReady: false }),
+      async () => {},
+    );
+    await host.account.refresh();
+    expect((await host.account.projectSyncStatus(id)).offlineReady).toBe(true);
+    // Another source can start syncing between the picker read and the accepted request.
+    ready = false;
+    const response = await host.app.request(`/v1/account/projects/${id}/download`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ folder }),
+    });
+    expect(response.status).toBe(202);
+    await host.account.prepareDownloadedProject(id);
+    await expectRejection(lstat(folder)).toMatchObject({ code: "ENOENT" });
+    ready = true;
+    await host.account.prepareDownloadedProject(id);
+    expect((await lstat(folder)).isDirectory()).toBe(true);
+  } finally {
+    await host.close();
+    await manager.stop(true);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("only explicit Download restores a cloud-only copy and prepares its local folder when ready", async () => {
   const root = await mkdtemp(join(tmpdir(), "explicit-cloud-download-"));
   const host = await createAccountHostFixture(root);
