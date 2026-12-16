@@ -100,7 +100,14 @@ const directSubmission = (
   submit: (send: NonNullable<ChatInputProps["onSubmitNow"]>) => Promise<void>,
 ) => (streaming && send ? () => void submit(send) : undefined);
 
-export const ChatInput = (props: ChatInputProps) => {
+interface EditorProps extends ChatInputProps {
+  // A host can replace an unreported local edit with the same seed the editor mounted with.
+  replaceDraft?: boolean;
+}
+
+export const ChatInput = (props: ChatInputProps) => <ChatInputEditor {...props} />;
+
+export const ChatInputEditor = (props: EditorProps) => {
   const {
     defaultState,
     recentUserMessages = [],
@@ -145,7 +152,7 @@ export const ChatInput = (props: ChatInputProps) => {
 
   const styles = useSlotRecipe({ recipe: chatComposerRecipe })({ attachedToTop });
   const [submitting, setSubmitting] = useState(false);
-  const { editorKey, editorState, remountEditor, setEditorState, setText, text } = useChatInputText(defaultState);
+  const { editorKey, editorState, remountEditor, draft } = useChatInputText(defaultState, props.replaceDraft);
   const focus = useComposerFocus(autoFocus, focusSignal);
   const editorContainer = useRef<HTMLDivElement>(null);
   const editableWhileSubmitting =
@@ -155,13 +162,10 @@ export const ChatInput = (props: ChatInputProps) => {
 
   const history = useChatInputHistory({
     recentUserMessages,
-    text,
+    readText: draft.read,
     blocked: editingDisabled,
     resetKey: String(editorKey),
-    onChange: (value) => {
-      setText(value);
-      onChange?.(value);
-    },
+    onChange,
   });
 
   const handleContainerClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -174,7 +178,7 @@ export const ChatInput = (props: ChatInputProps) => {
   };
 
   const replaceDraftText = (value: string) => {
-    remountEditor(createSerializedPromptState(value));
+    remountEditor(createSerializedPromptState(value), value);
     history.change(value);
   };
 
@@ -185,19 +189,18 @@ export const ChatInput = (props: ChatInputProps) => {
   };
 
   const canSubmit = !isDisabled && !submitting && !submitDisabled && !occupied;
-  const actionState = {
+  const actionState = () => ({
     canInterrupt: !occupied && Boolean(onInterrupt),
     canSubmit: !submitDisabled && !occupied,
     hasQuestionPrompt: occupied,
     isDisabled: isDisabled || submitting,
     streaming,
-    text,
-  };
-  const buttonAction = resolveChatInputButtonAction(actionState);
+    text: draft.read(),
+  });
   const messageTitle = streaming ? "Queue message" : "Send message";
   const submitMessage = async (send = onSubmit) => {
-    if (!canSubmit || !text.trim()) return;
-    const sentText = text;
+    const sentText = draft.read();
+    if (!canSubmit || !sentText.trim()) return;
     history.reset();
     setSubmitting(true);
     // The conversation owns the message from the moment it is sent.
@@ -205,7 +208,7 @@ export const ChatInput = (props: ChatInputProps) => {
     if (editableWhileSubmitting) focus.request();
     try {
       await submitComposerResponse({
-        text: text.trim(),
+        text: sentText.trim(),
         attachments: attachedResources,
         onSubmit: send,
         onClearAttachments,
@@ -274,11 +277,12 @@ export const ChatInput = (props: ChatInputProps) => {
                 onFocusRequestComplete={focus.complete}
                 placeholder={<ChatInputPlaceholder placeholder={placeholder} />}
                 onChange={(nextText, state) => {
-                  setEditorState(JSON.stringify(state));
-                  onEditorStateChange?.(nextText, JSON.stringify(state));
+                  const serialized = JSON.stringify(state);
+                  draft.change(nextText, serialized);
+                  onEditorStateChange?.(nextText, serialized);
                   history.change(nextText);
                 }}
-                onSubmit={() => runAction(resolveChatInputKeyboardAction(actionState))}
+                onSubmit={() => runAction(resolveChatInputKeyboardAction(actionState()))}
                 onSubmitNow={submitDirectly}
                 commands={commands}
               />
@@ -291,7 +295,8 @@ export const ChatInput = (props: ChatInputProps) => {
               actions={actions}
               controlsCss={styles.controls}
               submitActions={submitActions}
-              buttonAction={buttonAction}
+              subscribe={draft.subscribe}
+              readAction={() => resolveChatInputButtonAction(actionState())}
               submitLabel={submitLabel}
               submitTitle={submitTitle}
               messageTitle={messageTitle}

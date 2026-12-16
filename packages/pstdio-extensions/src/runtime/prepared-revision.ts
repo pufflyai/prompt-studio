@@ -51,20 +51,32 @@ export interface PreparedExtensionRevision {
   webviews?: Record<string, { id: string; distDir: string }>;
 }
 
-const compatibleReleaseHost = (host: string, enginesPstdio: string) => {
+const compatibleBundle = (host: string, target: string, enginesPstdio?: string) => {
   const actual = host.split(":");
-  const expected = releaseBundleHost().split(":");
+  const expected = target.split(":");
   const builtFor = actual[1];
+  const api = expected[1];
+  if (
+    actual.length !== 6 ||
+    expected.length !== 6 ||
+    !builtFor ||
+    !api ||
+    !/^\d+\.\d+\.\d+$/.test(builtFor) ||
+    !/^\d+\.\d+\.\d+$/.test(api) ||
+    !actual.every((value, index) => index === 1 || value === expected[index])
+  )
+    return false;
+
+  if (enginesPstdio === undefined) return Bun.semver.satisfies(api, `^${builtFor}`);
   return (
-    actual.length === expected.length &&
-    !!builtFor &&
-    /^\d+\.\d+\.\d+$/.test(builtFor) &&
-    Bun.semver.order(builtFor, EXTENSION_API_VERSION) <= 0 &&
+    Bun.semver.order(builtFor, api) <= 0 &&
     supportsExtensionApiVersion(enginesPstdio, builtFor) &&
-    supportsExtensionApiVersion(enginesPstdio, EXTENSION_API_VERSION) &&
-    actual.every((value, index) => index === 1 || value === expected[index])
+    supportsExtensionApiVersion(enginesPstdio, api)
   );
 };
+
+// Registry downloads can reuse a matching bundle across additive updates only.
+export const compatibleReleaseHost = (host: string, target = releaseBundleHost()) => compatibleBundle(host, target);
 
 // A release install has no dependency tree to rebuild from. Keep the verified runtime
 // only when its manifest covers both APIs and the rest of the bundle host matches.
@@ -74,7 +86,11 @@ export const runsOnThisHost = (revision: PreparedExtensionRevision | null) => {
   if (!revision.prebuiltRelease) return false;
   try {
     const bundle = JSON.parse(readFileSync(join(dirname(revision.packagePath), releaseBundleManifest), "utf8"));
-    return typeof bundle.host === "string" && compatibleReleaseHost(bundle.host, revision.manifest.enginesPstdio);
+    return (
+      typeof bundle.host === "string" &&
+      typeof revision.manifest.enginesPstdio === "string" &&
+      compatibleBundle(bundle.host, releaseBundleHost(), revision.manifest.enginesPstdio)
+    );
   } catch {
     return false;
   }

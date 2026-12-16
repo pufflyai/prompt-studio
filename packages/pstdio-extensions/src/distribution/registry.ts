@@ -1,5 +1,6 @@
 import { supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
 import { z } from "zod";
+import { compatibleReleaseHost } from "../runtime/prepared-revision";
 import {
   contributionPreviewDescriptorSchema,
   MAX_CONTRIBUTION_PREVIEW_BYTES,
@@ -48,6 +49,14 @@ const releaseSchema = z.object({
     .optional(),
 });
 export type RegistryRelease = z.infer<typeof releaseSchema>;
+export const selectReleaseBundle = (release: RegistryRelease, target = releaseBundleHost()) => {
+  const bundles = release.bundles?.filter((bundle) => bundle.sourceSha256 === release.sha256);
+  return (
+    bundles?.find((bundle) => bundle.host === target) ??
+    bundles?.find((bundle) => compatibleReleaseHost(bundle.host, target))
+  );
+};
+
 const sourceSchema = z.object({ registry: z.string().url(), id: identity, version: registryVersionSchema });
 export type RegistrySource = z.infer<typeof sourceSchema>;
 export const registrySourceRef = (source: RegistrySource) => `psx:${JSON.stringify(sourceSchema.parse(source))}`;
@@ -189,7 +198,7 @@ export const createRegistryClient = (registry: string, requestTimeoutMs = 10_000
       expectedHost = releaseBundleHost(),
     ) => {
       const bundle = extensionReleaseBundleSchema.parse(descriptor);
-      if (bundle.host !== expectedHost || bundle.sourceSha256 !== release.sha256)
+      if (!compatibleReleaseHost(bundle.host, expectedHost) || bundle.sourceSha256 !== release.sha256)
         throw new ExtensionRegistryError("Extension runtime bundle does not match the release and host.");
       const response = await request(`${releasePath(release)}/bundles/${bundle.sha256}`, signal);
       const bytes = await download(response, bundle.sizeBytes);

@@ -60,6 +60,7 @@ export const WidePane: Story = {
   ),
 };
 export const NarrowPane: Story = {
+  description: "The workspace and input dock flush against the panel with square corners.",
   id: "patterns-chat-chat-panel-width--narrow-pane",
   render: (args) => (
     <Box w="420px" maxW="full" h="680px" bg="bg">
@@ -110,7 +111,7 @@ const pollingMessages = Array.from({ length: 2 }, (_, index): SessionMessage[] =
 
 export const ConversationOutline: Story = {
   description:
-    "A wide transcript exposes each turn in its outline. Compact avatars sit in the action tray. Activate a session avatar to open its conversation. Arrow keys, Home, End and Tab move focus across virtualized turns; Enter selects a turn, and narrowing the panel hides the gutter.",
+    "A wide transcript exposes each turn in its outline. Compact avatars sit in the action tray. Activate a session avatar to open its conversation. Arrow keys, Home, End and Tab move focus across virtualized turns, and Enter selects a turn. In the narrow panel, the outline button peeks out from the left edge. Hover over it, tap it or press Enter to reveal a floating list of prompts.",
   render: (args) => {
     const [wide, setWide] = useState(true);
     const [polling, setPolling] = useState(false);

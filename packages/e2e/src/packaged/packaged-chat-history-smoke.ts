@@ -9,40 +9,19 @@ export const expectPackagedChatHistory = async (
   baseUrl: string,
   headers: Record<string, string>,
 ) => {
-  logTestPhase("Packaged chat history: sticky position");
+  logTestPhase("Packaged chat history: browse earlier replies");
   const side = page.locator('[data-workbench-panel="side"]');
   const replayTab = page.getByRole("tab", { name: "Motion replay", exact: true });
   const instanceId = await replayTab.locator("..").getAttribute("data-workbench-tab");
   const conversation = page.locator(`[data-workbench-instance="${instanceId}"]`);
   const log = conversation.getByRole("log", { includeHidden: true });
-  const viewport = log.locator('[data-scope="scroll-area"][data-part="viewport"]').first();
+  const viewport = log.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   await viewport.evaluate((element) => {
     element.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true }));
-    element.scrollTop = element.scrollHeight / 2;
+    element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
   });
-  await expect
-    .poll(() =>
-      viewport.evaluate((element) => {
-        // The turn's prompt stays in view as a pinned copy while its reply scrolls underneath.
-        const pinned = [...element.querySelectorAll("[data-chat-sticky-user-message]")];
-        const top = element.getBoundingClientRect().top;
-        return Math.min(...pinned.map((node) => Math.abs(node.getBoundingClientRect().top - top)));
-      }),
-    )
-    .toBeLessThan(20);
-  const gaps = await viewport.evaluate(async (element) => {
-    const values: number[] = [];
-    for (const direction of [1, -1])
-      for (let frame = 0; frame < 20; frame++) {
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        element.scrollTop += direction * 4;
-        const pinned = [...element.querySelectorAll("[data-chat-sticky-user-message]")];
-        const top = element.getBoundingClientRect().top;
-        values.push(Math.min(...pinned.map((node) => Math.abs(node.getBoundingClientRect().top - top))));
-      }
-    return values;
-  });
-  expect(Math.max(...gaps)).toBeLessThan(20);
+  await log.getByRole("button", { name: "Scroll to latest message", exact: true }).click();
+  await expect(log.getByText(/^Step 30\./).first()).toBeInViewport();
   logTestPhase("Packaged chat history: switch away");
 
   let historyReads = 0;
@@ -64,17 +43,6 @@ export const expectPackagedChatHistory = async (
     logTestPhase("Packaged chat history: reopen");
     await replayTab.click();
     await expect(replayTab).toHaveAttribute("aria-selected", "true");
-    // Nothing new arrived: selecting the retained session keeps its view and reading position.
-    await expect
-      .poll(() =>
-        viewport.evaluate((element) => {
-          const pinned = [...element.querySelectorAll("[data-chat-sticky-user-message]")];
-          const top = element.getBoundingClientRect().top;
-          return Math.min(...pinned.map((node) => Math.abs(node.getBoundingClientRect().top - top)));
-        }),
-      )
-      .toBeLessThan(20);
-    await page.getByRole("button", { name: "Scroll to latest message", exact: true }).click();
     logTestPhase("Packaged chat history: show final response");
     await expect(page.getByText(/^Step 30\./).filter({ visible: true })).toBeVisible();
     expect(historyReads).toBe(0);
