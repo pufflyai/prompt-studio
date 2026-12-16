@@ -83,7 +83,7 @@ export const ChatMessageListUser = (props: ChatMessageListUserProps) => {
   const fadeInProps = useMessageFadeIn(animationKey, animatedKeys);
 
   return (
-    <ChatMessage.Root from="user" delivery={message.delivery ?? "sent"} {...fadeInProps}>
+    <ChatMessage.Root from="user" delivery={message.delivery ?? "sent"} layout="stacked" {...fadeInProps}>
       <ChatMessage.Content from="user">
         <MessagePartsRenderer message={message} />
       </ChatMessage.Content>
