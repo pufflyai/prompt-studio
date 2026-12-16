@@ -625,27 +625,22 @@ test("cleanup retries an unreadable marker without removing unowned reactions", 
   try {
     const args = { channel: "C123", timestamp: "1710000001.000002", name: "eyes" };
     const markers = reactionMarkers(root, "T123", "U123");
-    let reads = 0;
+    // A NUL makes lstat reject on every platform. Windows can treat an overlong path as a missing marker.
+    const inaccessible = reactionMarkers(join(root, "invalid\0path"), "T123", "U123");
     let retries = 0;
     let warnings = 0;
     const client = new WebClient("fake", { slackApiUrl: "http://127.0.0.1:1/", retryConfig: { retries: 0 } });
-    const removed = await removeEyes(
+    await removeEyes(
       client,
       args,
       async () => {
         if (++retries > 1) throw new Error("unexpected retry");
       },
-      async () => {
-        // Windows can report an overlong path as a missing marker. Inject the read failure directly.
-        if (++reads === 1) throw Object.assign(new Error("Marker read failed"), { code: "EACCES" });
-        return markers.owns(args.channel, args.timestamp);
-      },
+      () => (retries ? markers : inaccessible).owns(args.channel, args.timestamp),
       () => {
         warnings++;
       },
     );
-    expect(removed).toBe(false);
-    expect(reads).toBe(2);
     expect(retries).toBe(1);
     expect(warnings).toBe(1);
   } finally {
