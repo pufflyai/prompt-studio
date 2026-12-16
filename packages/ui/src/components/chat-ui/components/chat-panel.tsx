@@ -251,12 +251,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
     <ChatLinkProvider handler={linkHandler}>
       <ChatQuestionNavigationContext value={questionNavigation.value}>
         <Flex className="ps-chat-panel" css={panelStyles}>
-          <ChatPrimitives.Root
-            key={messageListKey}
-            containerType="inline-size"
-            css={outlineStyles}
-            data-has-outline={hasOutline}
-          >
+          <ChatPrimitives.Root key={messageListKey} containerType="inline-size" css={outlineStyles}>
             <AutoScroll conversationKey={messageListKey ?? null} messages={merged} reading={props.reading} />
             <ChatPrimitives.Viewport visibility={isMessageViewportReady ? "visible" : "hidden"}>
               <ChatTurnActivity
