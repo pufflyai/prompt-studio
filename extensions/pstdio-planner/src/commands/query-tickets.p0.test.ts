@@ -46,7 +46,7 @@ test("pages and counts ordinary direct children under the current board filters"
     );
   await save("a", { tags: epic });
   await save("b", { tags: epic });
-  await save("c", { parentId: "a" });
+  await save("c", { parentId: "a", tags: { ...high, [binding.tagId]: ["default-type-bug", binding.optionId] } });
   await save("d", { parentId: "a" });
   await save("e", { parentId: "a", statusId: "blocked" });
   await save("f", { parentId: "a", tags: low });

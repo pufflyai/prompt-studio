@@ -4,6 +4,27 @@ import { ticketTagAttributeId } from "./mappers";
 import { isSingleSelectTicketTag } from "./ticket-tags";
 import type { StoredTag } from "./types";
 
+export const ticketTagViewField = (tag: StoredTag) => {
+  const selected: StorageExpression = {
+    each: { get: { field: "tags" }, key: tag.id },
+    as: "selection",
+    mode: "filter",
+    where: {
+      op: "eq",
+      args: [
+        {
+          get: { literal: Object.fromEntries(tag.options.map(({ id }) => [id, true])) },
+          key: { variable: "selection" },
+        },
+        { literal: true },
+      ],
+    },
+  };
+  return isSingleSelectTicketTag(tag)
+    ? { type: "string" as const, expression: { op: "first" as const, args: [selected] } }
+    : { type: "array" as const, expression: selected };
+};
+
 export const ticketViewFields = (
   attributes: KanbanRendererAttributeDescriptor[],
   tags: StoredTag[],
@@ -23,24 +44,7 @@ export const ticketViewFields = (
     const name = `tag:${tag.id}`;
     names[ticketTagAttributeId(tag)] = name;
     if (!requested.has(ticketTagAttributeId(tag))) continue;
-    const selected: StorageExpression = {
-      each: { get: { field: "tags" }, key: tag.id },
-      as: "selection",
-      mode: "filter",
-      where: {
-        op: "eq",
-        args: [
-          {
-            get: { literal: Object.fromEntries(tag.options.map(({ id }) => [id, true])) },
-            key: { variable: "selection" },
-          },
-          { literal: true },
-        ],
-      },
-    };
-    computed[name] = isSingleSelectTicketTag(tag)
-      ? { type: "string", expression: { op: "first", args: [selected] } }
-      : { type: "array", expression: selected };
+    computed[name] = ticketTagViewField(tag);
   }
   const fields: Record<string, CollectionQueryField> = { title: { field: "title", kind: "string" } };
   fields.parentId = {

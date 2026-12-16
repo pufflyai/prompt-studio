@@ -5,12 +5,12 @@ import {
   params,
   type StoragePredicate,
 } from "@pstdio/sdk/extensions";
+import { tagsCollection } from "../data/collections";
 import { ensureTicketStorage } from "../data/read-migrated-tickets";
 import { seedDefaultStatuses } from "../data/seed";
 import { ticketQuerySummary } from "../data/ticket-query-summary";
-import { ticketHasTag } from "../data/ticket-scope";
 import { tagValueIds } from "../data/ticket-tags";
-import { ticketViewComputedFields } from "../data/ticket-view-fields";
+import { ticketTagViewField, ticketViewComputedFields } from "../data/ticket-view-fields";
 import { prepareTicketViewQuery } from "../data/ticket-view-selection";
 import type { EpicQueryScope } from "../public-command-refs";
 
@@ -24,14 +24,26 @@ const scopeParams = {
 
 const prepareScope = async (ctx: CommandContext, input: EpicQueryScope) => {
   await ensureTicketStorage(ctx);
-  const statuses = await seedDefaultStatuses(ctx.storage);
+  const [statuses, storedTag] = await Promise.all([
+    seedDefaultStatuses(ctx.storage),
+    tagsCollection(ctx.storage).read(input.typeTagId ?? "default-type"),
+  ]);
   const statusIds = statuses.map((status) => status.id);
   const visibility: StoragePredicate[] = [];
   for (const field of ["draft", "archived"] as const) {
     if (input[field] !== "all") visibility.push({ field, op: input[field] === true ? "eq" : "ne", value: true });
   }
   if (input.archived === "none") visibility.push({ field: "id", op: "in", value: [] });
-  const typed = ticketHasTag(input.typeTagId ?? "default-type", input.epicOptionId);
+  const tag = storedTag?.value;
+  const type = tag && ticketTagViewField(tag);
+  const computed = type && { laneTicketType: type };
+  let typed: StoragePredicate = { field: "id", op: "in", value: [] };
+  if (type) {
+    typed =
+      type.type === "string"
+        ? { field: "laneTicketType", op: "eq", value: input.epicOptionId }
+        : { field: "laneTicketType", op: "overlaps", value: [input.epicOptionId] };
+  }
   const epic: StoragePredicate[] = [...visibility, typed];
   const unassignedColumn = input.columnKeys?.findLast((key) => !statusIds.includes(key));
   if (input.columnKeys) {
@@ -41,7 +53,7 @@ const prepareScope = async (ctx: CommandContext, input: EpicQueryScope) => {
     if (unassignedColumn) any.push({ not: { field: "statusId", op: "in", value: statusIds } });
     epic.push({ any });
   }
-  return { statusIds, visibility, typed, epic, unassignedColumn };
+  return { statusIds, visibility, typed, epic, unassignedColumn, computed };
 };
 
 export const queryEpicRowsCommand = defineCommand({
@@ -56,7 +68,7 @@ export const queryEpicRowsCommand = defineCommand({
     revision: params.text(),
   },
   async run(ctx, input) {
-    const { epic, statusIds, unassignedColumn } = await prepareScope(ctx, input);
+    const { epic, statusIds, unassignedColumn, computed } = await prepareScope(ctx, input);
     const sorted =
       !input.rowId && input.sorts?.length ? await prepareTicketViewQuery(ctx, { sorts: input.sorts }) : undefined;
     if (input.rowId) epic.push({ field: "id", op: "eq", value: input.rowId });
@@ -66,7 +78,7 @@ export const queryEpicRowsCommand = defineCommand({
       where: { all: epic },
       fields: ["id", "title", "statusId"],
       orderBy: scope?.orderBy ?? [{ field: "position", direction: "asc" }],
-      computed: scope && ticketViewComputedFields(scope.computed ?? {}, [scope.orderBy]),
+      computed: { ...computed, ...(scope && ticketViewComputedFields(scope.computed ?? {}, [scope.orderBy])) },
       textOrder: scope?.textOrder,
       formats: scope?.formats,
       limit: input.rowId ? 1 : Math.max(1, Math.min(input.limit ?? 50, 100)),
@@ -92,9 +104,10 @@ export const readEpicDetailsCommand = defineCommand({
   title: "Read epic details",
   params: { ...scopeParams, id: params.text({ required: true }) },
   async run(ctx, input) {
-    const { epic, visibility, typed } = await prepareScope(ctx, input);
+    const { epic, visibility, typed, computed } = await prepareScope(ctx, input);
     const page = await ctx.storage.records.query({
       index: "ticket-view",
+      computed,
       where: { all: [...epic, { field: "id", op: "eq", value: input.id }] },
       fields: ["id", "shorthand", "tags"],
       orderBy: [],
@@ -104,6 +117,7 @@ export const readEpicDetailsCommand = defineCommand({
     if (!ticket) return null;
     const children = await ctx.storage.records.aggregate({
       index: "ticket-view",
+      computed,
       where: { all: [...visibility, { field: "parentId", op: "eq", value: input.id }, { not: typed }] },
     });
     if (children.revision !== page.revision) throw new Error("Query revision is stale; restart the query");
