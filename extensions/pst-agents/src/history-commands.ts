@@ -27,12 +27,12 @@ export const runsStop = defineCommand({
     if (run.triggerKind === "scheduled") {
       throw new Error("Open the wake's session to stop the active request.");
     }
-    if (run.threadId && run.requestStatus === "queued") {
+    if (run.requestStatus === "queued") {
       const { agent } = await loadAgent(ctx.storage, run.agentId);
       const prior = run.previousRunId ? await refreshRun(ctx, run.previousRunId) : null;
       const session = await ctx.sessions.get(run.sessionId);
       if (agent.activeRunId !== run.id || (prior && !isTerminalRequest(prior)) || session?.status !== "queued") {
-        throw new Error("Cannot stop this queued reply separately from other work in the session.");
+        throw new Error("Cannot stop this queued request separately from other work in the session.");
       }
     }
     await ctx.sessions.stop(run.sessionId);

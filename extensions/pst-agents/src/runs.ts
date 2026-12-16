@@ -147,20 +147,23 @@ export class AgentBusy extends Error {}
 
 async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null, thread?: AgentRun) {
   let id = activeRunId;
+  let latest: string | undefined;
   while (id) {
     const pending = admissions.get(flightId(ctx.projectId, id));
     const saved = await readRun(ctx.storage, id);
+    latest ??= saved.createdAt;
     if (pending && !matchesThread(saved, thread)) throw new AgentBusy("This agent is starting a request.");
     if (pending) await pending;
     const { run, receipt } = await refreshForAvailability(ctx, saved);
-    if (run.requestStatus === "completed") return;
+    if (run.requestStatus === "completed") break;
     // A refused or cancelled tail does not prove that earlier turns finished.
     if (isTerminalRequest(run) || run.status === "abandoned" || run.status === "refused") {
       id = run.previousRunId ?? null;
       continue;
     }
-    return checkActiveRun(ctx, run, receipt, thread);
+    return { latest, prior: await checkActiveRun(ctx, run, receipt, thread) };
   }
+  return { latest };
 }
 
 async function checkActiveRun(
@@ -170,9 +173,7 @@ async function checkActiveRun(
   thread?: AgentRun,
 ) {
   const sameThread = matchesThread(active, thread);
-  if (sameThread && active.status === "uncertain" && active.targetSessionId) {
-    checkPendingReply(active);
-  }
+  if (sameThread && active.status === "uncertain" && active.targetSessionId) checkPendingReply(active);
   if (active.admissionKey) {
     if (!receipt && (await hasFinishedScheduledSession(ctx, active))) return;
     if (sameThread && receipt) return active;
@@ -286,13 +287,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
   }
 }
 
-export async function wakeAgent(
-  ctx: CommandContext,
-  input: WakeRequest,
-  trigger: RunTrigger = {
-    kind: "manual",
-  },
-): Promise<AgentRun> {
+export async function wakeAgent(ctx: CommandContext, input: WakeRequest, trigger: RunTrigger = { kind: "manual" }) {
   const request = wakeSchema.parse(input);
   const send = () => submitWake(ctx, request, trigger);
   if (trigger.kind === "manual" && request.threadId) return retryReply(ctx, send);
@@ -325,10 +320,10 @@ async function submitWake(ctx: CommandContext, request: WakeRequest, trigger: Ru
   if (trigger.kind === "scheduled") requireProfileGeneration(trigger.profileGeneration, agent);
   await requireEnabledAgent(ctx, agent.id);
   const thread = request.threadId ? await replyThread(ctx, agent.id, agent.deviceId, request.threadId) : undefined;
-  const prior = await ensureAvailable(ctx, agent.activeRunId, trigger.kind === "manual" ? thread : undefined);
+  const history = await ensureAvailable(ctx, agent.activeRunId, trigger.kind === "manual" ? thread : undefined);
   if (!thread) await requireExecutionWorkspace(ctx, agent);
   const asset = await stageMarkdown(ctx.storage, prompt);
-  const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash, prior);
+  const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash, history);
   if (request.attachments?.length) receipt.attachments = request.attachments;
   if (trigger.kind === "scheduled") receipt.admissionOwner = await currentAdmissionOwner(ctx);
   await requireDevice(ctx, agent);

@@ -100,11 +100,11 @@ export function createRunIntent(
   trigger: RunTrigger,
   id: string,
   promptHash: string,
-  prior?: AgentRun,
+  { latest, prior }: { latest?: string; prior?: AgentRun },
 ): AgentRun {
   const reply = trigger.kind === "manual" ? thread : undefined;
   // The Activity index breaks timestamp ties by hash, which can reverse rapid replies.
-  const earliest = reply ? Date.parse((prior ?? reply).createdAt) + 1 : 0;
+  const earliest = reply ? Date.parse(latest ?? reply.createdAt) + 1 : 0;
   const model = thread ? thread.model : agent.harness.model;
   const harnessParams = thread ? thread.params : agent.harness.params;
   return {

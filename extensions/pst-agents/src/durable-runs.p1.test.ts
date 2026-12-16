@@ -1164,3 +1164,38 @@ test("Activity shares a long conversation across batches and validates its check
   expect((await batch([ids[0]]))[0].answer?.text).toBe("changed");
   expect(reads).toBe(2);
 });
+
+test("stopping a queued root cannot discard accepted replies", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  const agentId = agent.id;
+  const first = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+  receipts.get(first.admissionKey!)!.status = "queued";
+  ctx.sessions.get = async () => ({ status: "queued" }) as never;
+  const second = await activitySubmit.run(ctx, { agentId, threadId: first.id, key: "second", prompt: "Second" });
+  receipts.get(second.admissionKey!)!.status = "queued";
+  ctx.sessions.stop = async () => {
+    for (const receipt of receipts.values()) receipt.status = "cancelled";
+    return undefined as never;
+  };
+  await expect(runsStop.run(ctx, { runId: first.id })).rejects.toThrow("queued");
+  expect([...receipts.values()].map(({ status }) => status)).toEqual(["queued", "queued"]);
+});
+
+test("cancelled replies stay in submission order when the clock is tied", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const agentId = agent.id;
+  setSystemTime(new Date("2026-12-16T12:00:00Z"));
+  try {
+    const first = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+    const threadId = first.id;
+    for (const key of ["A", "B", "C", "D", "E"]) {
+      const turn = await activitySubmit.run(ctx, { agentId, threadId, key, prompt: key });
+      receipts.get(turn.admissionKey!)!.status = "cancelled";
+    }
+    const page = await activityList.run(ctx, { agentId, threadId, deferAnswers: true });
+    expect(page.items.reverse().map((item) => item.markdown)).toEqual(["Root", "A", "B", "C", "D", "E"]);
+  } finally {
+    setSystemTime();
+  }
+});

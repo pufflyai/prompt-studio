@@ -112,3 +112,15 @@ test("recovering a replacement draft retires the superseded lost receipt", async
   expect(keys[2]).toBe(keys[1]);
   expect(keys[3]).not.toBe(keys[0]);
 });
+
+test("a rejected replacement preserves the unconfirmed reply's retry key", async () => {
+  const keys: string[] = [];
+  const send = createTaskSender(async ({ key, prompt }) => {
+    keys.push(key);
+    if (prompt === "B") throw new Error("Unconfirmed earlier reply");
+    return keys.length === 1 ? { status: "uncertain" } : { requestId: key };
+  });
+  await send("A", true, "thread");
+  await expect(send("B", true, "thread")).rejects.toThrow();
+  expect((await send("A", true, "thread"))?.requestId).toBe(keys[0]);
+});

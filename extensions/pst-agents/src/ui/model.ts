@@ -9,12 +9,14 @@ export function mergePage<T extends { id: string }>(fresh: readonly T[], retaine
 type Attachment = { fileId: string; name: string };
 type Task = { key: string; prompt: string; threadId?: string; attachments?: Attachment[] };
 
-function takeAttempt(failed: Task[], prompt: string, threadId: string | undefined, attachments: Attachment[]) {
+type Attempt = { task: Task; started: number; failed: number };
+
+function takeAttempt(failed: Attempt[], prompt: string, threadId: string | undefined, attachments: Attachment[]) {
   const index = failed.findIndex(
-    (task) => task.prompt === prompt && JSON.stringify(task.attachments ?? []) === JSON.stringify(attachments),
+    ({ task }) => task.prompt === prompt && JSON.stringify(task.attachments ?? []) === JSON.stringify(attachments),
   );
   const retry = index >= 0 ? failed.splice(index, 1)[0] : undefined;
-  const task = retry ?? {
+  const task = retry?.task ?? {
     key: crypto.randomUUID(),
     prompt,
     threadId,
@@ -27,24 +29,29 @@ export function createTaskSender<T extends { requestId?: string; status?: string
   submit: (input: Task) => Promise<T>,
   refresh?: () => Promise<void>,
 ) {
-  const attempts = new Map<string | undefined, Task[]>();
+  const attempts = new Map<string | undefined, Attempt[]>();
+  let sequence = 0;
   let starting = false;
   return async (prompt: string, enabled: boolean, threadId?: string, attachments: Attachment[] = []) => {
     if (!enabled) throw new Error("Turn Supervisor On to submit this draft.");
     if (!threadId && starting) return;
     const failed = attempts.get(threadId) ?? [];
     const { task, retry } = takeAttempt(failed, prompt, threadId, attachments);
-    // A replacement draft supersedes settled failures. Concurrent sends still
-    // own their keys until each receives a receipt or records its own failure.
-    if (!retry) attempts.delete(threadId);
+    const started = retry?.started ?? ++sequence;
     if (!threadId) starting = true;
-    const retain = () => attempts.set(threadId, (attempts.get(threadId) ?? []).concat(task));
+    const retain = () =>
+      attempts.set(threadId, (attempts.get(threadId) ?? []).concat({ task, started, failed: ++sequence }));
     try {
       const result = await submit(task);
       if (!result.requestId) {
         if (result.status !== "refused") retain();
         return result;
       }
+      // Only an accepted replacement retires earlier failures. Keep attempts
+      // that were still in flight when this draft was first submitted.
+      const remaining = attempts.get(threadId)?.filter((attempt) => attempt.failed > started);
+      if (remaining?.length) attempts.set(threadId, remaining);
+      else attempts.delete(threadId);
       void refresh?.();
       return result;
     } catch (error) {
