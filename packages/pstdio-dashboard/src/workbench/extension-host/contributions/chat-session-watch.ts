@@ -165,13 +165,13 @@ export const createChatObservation = (input: {
     input.reader.reset();
     input.release();
   };
-  const start = () => {
+  const start = (watchOnly = false) => {
     controller?.abort();
     controller = new AbortController();
     connected = false;
     input.reader.restart();
     const { signal } = controller;
-    input.observe();
+    if (!watchOnly) input.observe();
     if (!input.watch || signal.aborted) return;
     void watchChatSession(
       input.watch,
@@ -189,6 +189,9 @@ export const createChatObservation = (input: {
   return {
     stop,
     observed: () => readers > 0,
+    realign() {
+      if (readers && connected) start(true);
+    },
     refresh() {
       if (!controller) return;
       if (readers) start();
