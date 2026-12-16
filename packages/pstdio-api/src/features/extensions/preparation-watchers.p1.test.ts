@@ -260,6 +260,8 @@ test.each([
   expect(await runExtensionPreparation("source.hash", { sourcePath: source })).toEqual(expect.any(String));
   const wasReattached = await Promise.race([reattached.promise.then(() => true), Bun.sleep(5_000).then(() => false)]);
   expect(wasReattached).toBe(true);
+  // As in extension-watch-process.p1, the native macOS stream starts after Bun acknowledges attachment.
+  if (process.platform === "darwin") await Bun.sleep(150);
   editing = true;
   await writeFile(join(watchPath, kind === "root" ? "new-tool.txt" : "SKILL.md"), "New contents");
   const sawEdit = await Promise.race([edited.promise.then(() => true), Bun.sleep(5_000).then(() => false)]);
