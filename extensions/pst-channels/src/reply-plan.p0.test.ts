@@ -720,46 +720,99 @@ test("an uncertain plan never holds back the answer", async () => {
   expect((await inbound())?.status).toBe("completed");
 });
 
-test("an uncertain plan that matches the answer never stands in for it", async () => {
-  const { state, posts, transport, drain, finish, inbound } = await setup();
+test.each([
+  "confirm",
+  "abandon",
+] as const)("an answer that repeats an uncertain plan waits until someone resolves the plan (%s)", async (decision) => {
+  const { storage, state, posts, transport, drain, finish, inbound } = await setup();
   await drain(2);
   state.messages = spoken({ type: "text", text: opening }, { type: "step-finish" });
   const post = transport.post;
-  transport.post = async () => ({ kind: "uncertain" });
+  // Slack accepted the plan, but its response was lost.
+  transport.post = async ({ text }) => {
+    posts.push(text);
+    return { kind: "uncertain" };
+  };
   await drain(2);
   transport.post = post;
   finish("completed", state.messages);
   await drain(4);
   expect(posts).toEqual([opening]);
+  const planId = planStepIds((await inbound())!, requestId).plan;
+  expect(await inbound()).toMatchObject({ status: "uncertain", waitingForDeliveryId: planId });
+  const journal = deliveryJournal(storage);
+  const plan = (await journal.read(planId))!;
+  await resolveDelivery(
+    journal,
+    plan.id,
+    plan.revision,
+    decision === "confirm" ? { kind: "confirm", messageId: "1710000010.000002" } : { kind: "abandon" },
+  );
+  await drain(4);
+  // A confirmed plan is the answer. After an abandoned one, the answer posts in full.
+  expect(posts).toEqual(decision === "confirm" ? [opening] : [opening, opening]);
   expect((await inbound())?.status).toBe("completed");
 });
 
-test("a session lost while its answer waits to retry notes below the plan only once the answer cannot be sent", async () => {
-  const { storage, state, posts, transport, drain, finish, inbound } = await setup();
+test.each([
+  "multipart",
+  "stream",
+] as const)("a plan confirmed while the answer retries never changes the answer (%s)", async (replyMode) => {
+  const { storage, state, posts, actions, transport, hooks, drain, finish, inbound } = await setup({ replyMode });
+  await drain(2);
+  state.messages = planned;
+  const post = transport.post;
+  transport.post = async () => ({ kind: "uncertain" });
+  await drain(2);
+  transport.post = post;
+  let limited = true;
+  transport.post = async (input) => (limited ? { kind: "rateLimited", retryAfterMs: 1 } : post(input));
+  hooks.stream = async () => (limited ? { kind: "rateLimited", retryAfterMs: 1 } : undefined);
+  finish("completed");
+  await drain(3);
+  const journal = deliveryJournal(storage);
+  const plan = (await journal.read(planStepIds((await inbound())!, requestId).plan))!;
+  await resolveDelivery(journal, plan.id, plan.revision, { kind: "confirm", messageId: "1710000010.000002" });
+  limited = false;
+  // Move past the retry backoff.
+  setSystemTime(new Date(Date.now() + 5_000));
+  await drain(4);
+  setSystemTime();
+  const sent = [...posts, ...actions.flatMap((action) => ("text" in action ? [action.text] : []))];
+  expect(sent).toEqual(["The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test.each([
+  "post",
+  "multipart",
+  "stream",
+] as const)("a session lost while its answer waits to retry withdraws the answer and notes below the plan (%s)", async (mode) => {
+  const replyMode = mode === "post" ? undefined : mode;
+  const { storage, state, posts, actions, transport, hooks, drain, finish, inbound } = await setup({ replyMode });
   await drain(2);
   state.messages = planned;
   await drain(2);
   const post = transport.post;
-  transport.post = async () => ({ kind: "rateLimited", retryAfterMs: 60_000 });
+  transport.post = async (input) =>
+    input.text === opening || input.text === planStoppedNote
+      ? post(input)
+      : { kind: "rateLimited", retryAfterMs: 60_000 };
+  hooks.stream = async () => ({ kind: "rateLimited", retryAfterMs: 60_000 });
   finish("completed");
   await drain(3);
-  transport.post = post;
   state.refusal = "expired_submission_key";
-  // The outbound loop may still send the answer, so no note yet.
-  await drain(3);
-  expect(posts).toEqual([opening]);
-  expect((await inbound())?.status).toBe("replying");
-  const journal = deliveryJournal(storage);
-  const answer = (await journal.read(replyId((await inbound())!)))!;
-  await journal.save(answer, {
-    ...answer,
-    revision: answer.revision + 1,
-    retryAt: null,
-    error: "retry_window_expired",
-  });
   await drain(3);
   expect(posts).toEqual([opening, planStoppedNote]);
+  expect(actions).toEqual([]);
   expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "expired_submission_key" });
+  const event = (await inbound())!;
+  const first =
+    (await deliveryJournal(storage).read(replyId(event))) ??
+    (await deliveryJournal(storage).read(
+      Bun.CryptoHasher.hash("sha256", JSON.stringify([event.conversationId, requestId, 0]), "hex"),
+    ));
+  expect(first).toMatchObject({ status: "abandoned", error: "superseded" });
 });
 
 test("a completed request without an answer notes below its plan that it stopped", async () => {

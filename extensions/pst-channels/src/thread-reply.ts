@@ -45,7 +45,7 @@ export const slackRequest = async (ctx: CommandContext, event: Inbound, files: I
 };
 
 // Leaves out the plan Slack already shows. A shortened plan leaves the rest of its text to the answer.
-const withoutPlan = (full: string, posted?: string) => {
+export const withoutPlan = (full: string, posted?: string) => {
   if (!posted) return full;
   if (full.startsWith(posted)) return full.slice(posted.length).trim();
   const shown = posted.slice(0, -1);

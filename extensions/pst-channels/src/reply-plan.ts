@@ -1,13 +1,14 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { resolveAgentRequest } from "./agent-target";
-import { type DeliveryAuthorization, type DeliveryTransport, recoverDelivery } from "./delivery";
+import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, recoverDelivery } from "./delivery";
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
 import { limitOpening, readOpening } from "./plan-opening";
-import { dispatchReply, type FinalReply, finalReplyState } from "./reply-delivery";
+import { dispatchReply, type FinalReply, firstReplyDelivery, replyState } from "./reply-delivery";
+import { finalSlackText } from "./reply-segments";
 import { type Connection, deliveryJournal, readDeliveryText, save, schemaValue } from "./store";
 import { replyDelivery } from "./task-reply";
-import { isDirected, readFinal } from "./thread-reply";
+import { isDirected, readFinal, withoutPlan } from "./thread-reply";
 
 export const planOpening =
   "If you will act on this message, first write one or two sentences saying what you will do, before you use any tools. Prompt Studio posts them to Slack right away, and your final answer follows as a new reply.\n";
@@ -115,6 +116,16 @@ const noteStoppedRequest = async (
   return false;
 };
 
+// Withdraws a write that has not reached Slack, so it never arrives later. False if it changed meanwhile.
+const withdraw = async (ctx: CommandContext, delivery: Delivery) =>
+  !!(await deliveryJournal(ctx.storage).save(delivery, {
+    ...delivery,
+    status: "abandoned",
+    error: "superseded",
+    retryAt: null,
+    revision: delivery.revision + 1,
+  }));
+
 /**
  * Settles the early plan of a request that failed, was cancelled or lost its session. A plan Slack
  * may show gets a stopped note below it. Returns false while the event must wait.
@@ -127,15 +138,20 @@ export const closeEarlyPlan = async (
   transport: DeliveryTransport,
   authorize: () => Promise<DeliveryAuthorization>,
 ) => {
-  // An answer Slack may show needs no note. One the outbound loop may still send is waited for.
-  const answer = await finalReplyState(ctx, event, requestId);
-  if (answer === "shown") return true;
-  if (answer === "waiting") return false;
+  const answer = await firstReplyDelivery(ctx, event, requestId);
+  const state = replyState(answer);
+  // An answer Slack may show needs no note.
+  if (state === "shown") return true;
+  // Nothing retries an answer once its session is gone, so it gives way to the note.
+  if (answer && state === "waiting" && !(await withdraw(ctx, answer))) return false;
   const shown = await settleEarlyPlan(ctx, event, requestId, running);
   if (shown === "pending") return false;
   if (!shown) return true;
   return noteStoppedRequest(ctx, event, requestId, running, transport, authorize);
 };
+
+// Whether the answer leaves out the plan above it, decided once so every retry sends the same text.
+const answerDecision = (ctx: CommandContext, planId: string) => ctx.storage.records.id(`reply-plan-answer/${planId}`);
 
 /**
  * Settles the early plan before the final answer posts below it. A completed request without an
@@ -143,27 +159,44 @@ export const closeEarlyPlan = async (
  * the plan text the answer must not repeat.
  */
 export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport, authorize }: FinalReply) => {
-  // A retry must strip the same plan text, so the answer it reads matches the one it started.
-  const started = (await finalReplyState(ctx, event, receipt.requestId)) !== "none";
+  const planId = planStepIds(event, receipt.requestId).plan;
+  const record = await ctx.storage.records.read(answerDecision(ctx, planId));
+  const decided = schemaValue<{ schema: 1; posted: string | null }>(record);
+  if (decided) return decided.posted ?? undefined;
+  // An answer journaled without a decision began before any plan could show.
+  if (await firstReplyDelivery(ctx, event, receipt.requestId)) return;
   const shown = await settleEarlyPlan(ctx, event, receipt.requestId, running);
   if (shown === "pending") return true;
   if (!shown) return;
-  // Only a plan Slack confirmed is left out of the answer. An uncertain one may never have arrived.
-  const plan = await deliveryJournal(ctx.storage).read(planStepIds(event, receipt.requestId).plan);
-  const posted = plan?.status === "delivered" ? await readDeliveryText(ctx.storage, plan) : undefined;
+  const plan = await deliveryJournal(ctx.storage).read(planId);
+  const planText = plan ? await readDeliveryText(ctx.storage, plan) : undefined;
+  // An uncertain plan may or may not be in Slack. An answer that repeats it waits until someone resolves it.
+  if (plan?.status === "uncertain" && planText && !event.customReplyDigest) {
+    const { messages } = await ctx.sessions.getConversation(receipt.sessionId);
+    const full = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
+    if (withoutPlan(full, planText) !== full) {
+      await setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", planId);
+      return true;
+    }
+  }
+  // Only a plan Slack confirmed is left out of the answer.
+  const posted = plan?.status === "delivered" ? planText : undefined;
   // A reply drafted with the reply command is the answer, whatever the transcript says.
-  if (started || event.customReplyDigest) return posted;
-  const text = await readFinal(
-    ctx,
-    event,
-    receipt,
-    undefined,
-    async (status, diagnostic) => {
-      if (status === "completed") return setInboundStatus(ctx, event, status, diagnostic);
-      if (await noteStoppedRequest(ctx, event, receipt.requestId, running, transport, authorize))
-        await setInboundStatus(ctx, event, status, diagnostic);
-    },
-    posted,
-  );
-  return text ? posted : true;
+  if (!event.customReplyDigest) {
+    const text = await readFinal(
+      ctx,
+      event,
+      receipt,
+      undefined,
+      async (status, diagnostic) => {
+        if (status === "completed") return setInboundStatus(ctx, event, status, diagnostic);
+        if (await noteStoppedRequest(ctx, event, receipt.requestId, running, transport, authorize))
+          await setInboundStatus(ctx, event, status, diagnostic);
+      },
+      posted,
+    );
+    if (!text) return true;
+  }
+  if (!(await save(ctx.storage, record, { schema: 1, posted: posted ?? null }))) return true;
+  return posted;
 };

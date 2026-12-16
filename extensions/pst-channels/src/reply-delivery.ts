@@ -10,20 +10,22 @@ import { readFinal } from "./thread-reply";
 
 const digestOf = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
 
-/**
- * Where the final answer stands in any reply format, even if the transcript can no longer show it:
- * "none" before it is journaled, "waiting" while a retry may still send it, "unsent" once it can no
- * longer reach Slack, and "shown" once Slack may show it.
- */
-export const finalReplyState = async (ctx: CommandContext, event: Inbound, requestId: string) => {
+/** The final answer's first Slack write in any reply format. Multipart and stream replies share its id. */
+export const firstReplyDelivery = async (ctx: CommandContext, event: Inbound, requestId: string) => {
   const journal = deliveryJournal(ctx.storage);
-  const streamPlan = ctx.storage.records.id(`reply-stream-plan/${digestOf([event.conversationId, requestId])}`);
-  if ((await ctx.storage.records.read(streamPlan)).exists) return "shown";
-  const first =
-    (await journal.read(replyId(event))) ?? (await journal.read(digestOf([event.conversationId, requestId, 0])));
+  return (await journal.read(replyId(event))) ?? (await journal.read(digestOf([event.conversationId, requestId, 0])));
+};
+
+/**
+ * Where the final answer stands, even if the transcript can no longer show it: "none" before it is
+ * journaled, "waiting" while a retry may still send it, "unsent" once it can no longer reach Slack,
+ * and "shown" once Slack may show it.
+ */
+export const replyState = (first: Delivery | undefined) => {
   if (!first) return "none";
   if (first.status === "queued" || (first.status === "failed" && first.retryAt !== null)) return "waiting";
-  return first.status === "failed" ? "unsent" : "shown";
+  if (first.status === "failed" || (first.status === "abandoned" && first.error === "superseded")) return "unsent";
+  return "shown";
 };
 
 export const dispatchReply = (
