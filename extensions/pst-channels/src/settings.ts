@@ -68,7 +68,7 @@ type SettingsResult = ControlsQueryResult & {
 const form = defineView({
   id: "settings",
   title: "Slack",
-  icon: "message-square",
+  icon: "Slack",
   body: {
     kind: "controls",
     refreshEvents: [channelsChanged],
@@ -150,8 +150,8 @@ export const channelSettings = { ...form, body: { ...form.body, toolbarActions: 
 export const channelsSection = defineSettingsSection({
   id: "channels",
   title: l10n("views.title", "Channels"),
-  order: 21,
-  collapsible: true,
+  order: 50,
+  submenuIcon: "MessagesSquare",
 });
 export const settingsPanel = defineSettingsPanel({
   id: "slack",

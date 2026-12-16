@@ -9,7 +9,7 @@ In a linked local project, install this package with `pst extensions add /absolu
 ## Set up Slack
 
 1. Install a bot for a single Slack workspace. For sends, grant `chat:write` and invite the bot to the intended channel.
-2. In **Settings → Channels → Slack**, enter the bot token and the app token for incoming messages. Connect and save. Check the workspace name.
+2. In **Settings**, expand **Channels** under **Project** and choose **Slack**. Enter the bot token and the app token for incoming messages. Connect and save. Check the workspace name.
 3. Choose **Add source** and paste a Slack channel link or ID. Invite the app to that channel.
 4. In **Allowed users**, enter Slack profile links or member IDs separated by commas. **Leaving this blank allows everyone in the channel to start requests.** Everyone who can see the thread can read replies.
 5. Under **Respond to**, choose **Mentions only** (default) or **Mentions and follow-ups** to continue a thread without another mention.

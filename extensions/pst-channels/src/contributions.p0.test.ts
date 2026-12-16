@@ -12,9 +12,10 @@ test("Channels has one project settings form with Slack setup actions and no sta
   expect(extension).not.toHaveProperty("navigationItems");
   expect(extension).not.toHaveProperty("pages");
   expect(extension.commands?.some((command) => command.id === "open-tools")).toBe(false);
-  expect(extension.settingsSections).toMatchObject([{ id: "channels", collapsible: true }]);
+  expect(extension.settingsSections).toMatchObject([{ id: "channels", submenuIcon: "MessagesSquare", order: 50 }]);
   expect(panel?.section?.id).toBe("channels");
   expect(view?.title).toBe("Slack");
+  expect(view?.icon).toBe("Slack");
   expect(view?.body).toMatchObject({
     toolbarActions: [{ id: "add-source" }, { id: "edit-source" }, { id: "remove-source" }],
   });
