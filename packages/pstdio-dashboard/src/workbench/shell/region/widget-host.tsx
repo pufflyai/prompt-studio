@@ -152,6 +152,7 @@ export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
         >
           <WorkbenchWidgetContents
             renderer={renderer}
+            terminal={view?.body.kind === "terminal"}
             webview={view?.body.kind === "webview" || renderer.id === "webview:bridge"}
             input={{
               workbench,

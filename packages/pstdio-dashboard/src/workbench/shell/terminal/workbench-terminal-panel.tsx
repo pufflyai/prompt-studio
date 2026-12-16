@@ -2,9 +2,10 @@ import { Box, Center, Text } from "@chakra-ui/react";
 import type { TerminalViewBinding } from "@pstdio/sdk/api";
 import { useThemePreference } from "@pstdio/ui";
 import { createTerminalThemeFromPreference, Terminal, type TerminalBridge } from "@pstdio/ui/terminal";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ResourceRef, WorkbenchCore, WorkbenchPanelInstance, WorkbenchTerminalController } from "../../model";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { ViewActivityContext } from "../shared/view-activity-context";
 
 interface ControllerTerminalBridgeOptions {
   getOwnerId?: () => string | undefined;
@@ -107,6 +108,7 @@ export const WorkbenchTerminalPanel = (props: WorkbenchTerminalPanelProps) => {
   const processTitle = useWorkbenchStore(workbench.terminal.store, (state) =>
     sessionId ? state.sessionsById[sessionId]?.title : undefined,
   );
+  const workbenchActive = useContext(ViewActivityContext);
   const keyboardActive = useWorkbenchStore(workbench.keyboard.store, (state) => state.active);
   const active = useWorkbenchStore(workbench.layout.store, (state) => {
     const region = Object.values(state.layout.regions).find((region) =>
@@ -144,7 +146,7 @@ export const WorkbenchTerminalPanel = (props: WorkbenchTerminalPanelProps) => {
       <Terminal
         bridge={bridge}
         theme={createTerminalThemeFromPreference(preference)}
-        autoFocus={active && !keyboardActive}
+        autoFocus={workbenchActive && active && !keyboardActive}
         killOnUnmount={false}
         onSessionOpen={setSessionId}
       />
