@@ -23,7 +23,13 @@ import {
   runtimeIndexSignature,
   validateRuntimeReplacement,
 } from "./project-runtime-preparation";
-import { markDirty, type ProjectState, projectRuntimeState, readReadyRuntimeSnapshot } from "./project-runtime-state";
+import {
+  invalidateProjectRuntime,
+  markDirty,
+  type ProjectState,
+  projectRuntimeState,
+  readReadyRuntimeSnapshot,
+} from "./project-runtime-state";
 
 const assertResourcePrefixes = (
   loaded: Awaited<ReturnType<ReturnType<typeof createExtensionSourceCache>["collect"]>>,
@@ -236,14 +242,15 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       if (isStale(state, context) && !(error instanceof ExtensionRuntimeGenerationStaleError))
         throw discardStaleLoad(context);
       if (error instanceof ExtensionRuntimeProjectMissingError) {
-        state.executions.replaceBackends();
-        states.delete(projectId);
+        invalidateProjectRuntime(states, projectId, "project_deleted");
       } else if (!(error instanceof ExtensionRuntimeGenerationStaleError)) logLoadFailure(context, error);
       throw error;
     }
   };
 
   const startLoad = (projectId: string, state: ProjectState) => {
+    // A read invalidated during deletion must not retry on the detached state.
+    if (states.get(projectId) !== state) return Promise.reject(new ExtensionRuntimeProjectMissingError(projectId));
     state.loadStartedAt = performance.now();
     const loading = runLoad(projectId, state).finally(() => {
       if (state.loading === loading) {
@@ -298,11 +305,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
         affected += 1;
       }
     } else if (input.projectId) {
-      const state = states.get(input.projectId);
-      if (state) {
-        markDirty(state, input.reason);
-        affected = 1;
-      }
+      affected = invalidateProjectRuntime(states, input.projectId, input.reason);
     } else {
       sources.recheckAll();
       for (const state of states.values()) {

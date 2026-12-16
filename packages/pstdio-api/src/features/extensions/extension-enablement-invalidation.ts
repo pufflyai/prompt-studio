@@ -20,6 +20,11 @@ const projectIdOf = (data: unknown) => {
 // build a new generation on its next read.
 export const subscribeExtensionEnablementInvalidation = (input: SubscribeExtensionEnablementInvalidationInput) =>
   input.eventBus.subscribe((event) => {
+    if (event.table === "projects" && event.op === "delete") {
+      const row = event.data as { id?: unknown } | null;
+      if (typeof row?.id === "string" && row.id) input.invalidate({ projectId: row.id, reason: "project_deleted" });
+      return;
+    }
     if (event.table !== "extension_instances") return;
     input.invalidate({ projectId: projectIdOf(event.data), reason: "enablement_changed" });
   });

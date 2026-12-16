@@ -12,6 +12,8 @@ import {
 } from "pstdio-extensions";
 import { preparedCacheRoot } from "pstdio-extensions/prepared-cache";
 import { acquireFileMutationLock, isProcessAlive } from "pstdio-paths";
+import { EventBus } from "../sync/event-bus";
+import { subscribeExtensionEnablementInvalidation } from "./extension-enablement-invalidation";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { createExtensionSourceCache } from "./project-extension-runtime-sources";
 import { runWithRuntimeSnapshot } from "./project-runtime-execution";
@@ -458,7 +460,11 @@ test("a conflict-gated source cannot fall back to retained code while its folder
   ).toEqual([]);
 });
 
-test.each(["upgrade", "rollback"])("a deferred project keeps its backend through a shared %s", async (scenario) => {
+test.each([
+  "upgrade",
+  "rollback",
+  "deletion",
+])("a deferred project keeps its backend through a shared %s", async (scenario) => {
   const path = createTempDir();
   const writeVersion = (version: string) => {
     writeRuntimeExtension(path, "read");
@@ -510,6 +516,24 @@ test.each(["upgrade", "rollback"])("a deferred project keeps its backend through
     expect(await read("busy")).toEqual(old);
     expect(await read("ready")).toEqual(upgraded);
 
+    if (scenario === "deletion") {
+      const eventBus = new EventBus();
+      subscribeExtensionEnablementInvalidation({ eventBus, invalidate: catalog.invalidate });
+      await runWithRuntimeSnapshot(
+        () => catalog.get("busy"),
+        {},
+        async ({ runtime }) => {
+          eventBus.emit("projects", "delete", { id: "busy" });
+          expect(await read("ready")).toEqual(upgraded);
+          const command = runtime.extensions[0]!.definition.commands![0]!;
+          expect(await (command.run as () => Promise<unknown>)()).toEqual(old);
+        },
+      );
+      for (let attempt = 0; attempt < 150 && isProcessAlive(old.pid); attempt++) await Bun.sleep(10);
+      expect(isProcessAlive(old.pid)).toBe(false);
+      expect(await read("ready")).toEqual(upgraded);
+      return;
+    }
     blocked = false;
     const deferred = Promise.withResolvers<void>();
     const started = Promise.withResolvers<void>();

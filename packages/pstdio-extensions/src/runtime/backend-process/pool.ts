@@ -35,6 +35,7 @@ export const createBackendWorkerPool = (
   { idleMs = IDLE_MS, restartBudget = RESTART_BUDGET } = {},
 ) => {
   const workers = new Map<string, WorkerEntry>();
+  const idleStops = new Map<string, Promise<void>>();
   const failures = new Map<string, number[]>();
   const stopping = new Map<string, Set<Promise<void>>>();
   let closing: Promise<void> | undefined;
@@ -75,8 +76,15 @@ export const createBackendWorkerPool = (
   const retireIdle = () => {
     const now = performance.now();
     for (const [key, { worker, lastUsed }] of workers) {
-      if (worker && !worker.busy && now - Math.max(lastUsed, worker.idleSince) >= idleMs)
-        void retire(key).catch(() => {});
+      if (!worker || worker.busy || now - Math.max(lastUsed, worker.idleSince) < idleMs) continue;
+      // A retained revision can be requested again during the sweep. Keep its
+      // idle stop distinct from crash cleanup, which allows immediate recovery.
+      const stop = retire(key);
+      idleStops.set(key, stop);
+      void stop.then(
+        () => idleStops.delete(key),
+        () => {},
+      );
     }
   };
 
@@ -95,17 +103,27 @@ export const createBackendWorkerPool = (
           `The extension backend stopped unexpectedly ${restartBudget.failures} times; it can start again in ${Math.ceil(wait / 1000)} s.`,
         ),
       );
-    const options = start(key);
     let stopStarting: (() => Promise<void>) | undefined;
-    const starting = startBackendWorker({
-      command: backendWorkerCommand(),
-      ...options,
-      onStarting(stop) {
-        stopStarting = stop;
-        options.onStarting?.(stop);
+    const launch = () => {
+      const options = start(key);
+      return startBackendWorker({
+        command: backendWorkerCommand(),
+        ...options,
+        onStarting(stop) {
+          stopStarting = stop;
+          options.onStarting?.(stop);
+        },
+      });
+    };
+    const idleStop = idleStops.get(key);
+    const starting = idleStop ? idleStop.then(launch) : launch();
+    const entry: WorkerEntry = {
+      starting,
+      get stopStarting() {
+        return stopStarting;
       },
-    });
-    const entry: WorkerEntry = { starting, stopStarting, lastUsed: now };
+      lastUsed: now,
+    };
     workers.set(key, entry);
     const forget = () => {
       if (workers.get(key) !== entry) return;
@@ -164,6 +182,7 @@ export const createBackendWorkerPool = (
         if (failure) throw failure.reason;
       })
       .finally(() => {
+        idleStops.clear();
         stopping.clear();
         closing = undefined;
       });
