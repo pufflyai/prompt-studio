@@ -20,7 +20,7 @@ export const ResourceActivityComposer = (props: {
   const upload = useRef<HTMLInputElement>(null);
   return (
     <Stack gap="xs">
-      <ReferenceSearchContext.Provider value={controller.references?.search}>
+      <ReferenceSearchContext.Provider value={controller.references}>
         <Activity.Composer
           autoFocus={autoFocus}
           variant="compact"

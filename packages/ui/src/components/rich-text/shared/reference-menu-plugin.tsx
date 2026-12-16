@@ -54,12 +54,15 @@ const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
       }}
       onSelectOption={(option, node, close) => {
         if (node) {
-          const otherText = $getRoot()
-            .getAllTextNodes()
-            .filter((part) => !part.is(node))
+          const nodes = $getRoot().getAllTextNodes();
+          const prefix = nodes
+            .slice(
+              0,
+              nodes.findIndex((part) => part.is(node)),
+            )
             .map((part) => part.getTextContent())
             .join(" ");
-          node.replace($createTextNode(`${option.suggestion.select(otherText)} `)).selectEnd();
+          node.replace($createTextNode(`${option.suggestion.select(prefix)} `)).selectEnd();
         }
         close();
       }}
@@ -81,6 +84,6 @@ const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
   );
 };
 export const ReferenceMenuPlugin = () => {
-  const search = useContext(ReferenceSearchContext);
+  const search = useContext(ReferenceSearchContext)?.search;
   return search ? <ReferenceMenu search={search} /> : null;
 };

@@ -1,6 +1,6 @@
 import type { ChatDraft, ChatQueuedRequest, ChatRendererAction } from "@pstdio/sdk/extensions";
 import type { ChatPanel, QueuedFollowUp } from "@pstdio/ui/chat-ui";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 import type { ChatActionPreview } from "../../extension-host/contributions/chat-action-operations";
 
 /** Providers carry saved request settings under their own public control IDs. */
@@ -11,6 +11,39 @@ export const queuedChatDraft = (
   values: { ...draft.values, ...item.values },
   attachments: item.attachments ?? [],
 });
+
+type QueueDraftEdit = {
+  values: ChatDraft["values"];
+  attachments: ChatDraft["attachments"];
+  dirty?: boolean;
+  referenceDraft?: object;
+};
+
+export const useNativeQueueEdits = (draft: Pick<ChatDraft, "values">) => {
+  const [selection, setSelection] = useState<{ item: ChatQueuedRequest; editKey: string } | null>(null);
+  const [edits, setEdits] = useState<Record<string, QueueDraftEdit>>({});
+  const selected = selection?.item;
+  const selectedKey = selection?.editKey;
+  const clearSelectedEdit = () => {
+    if (!selectedKey) return;
+    setEdits((current) => {
+      const { [selectedKey]: _discarded, ...rest } = current;
+      return rest;
+    });
+  };
+  const selectEdit = (item: ChatQueuedRequest | null, editKey?: string) => {
+    if (!item) {
+      setSelection(null);
+      return;
+    }
+    const key = editKey ?? item.id;
+    setSelection({ item, editKey: key });
+    setEdits((current) =>
+      current[key] ? current : { ...current, [key]: { ...queuedChatDraft(draft, item), referenceDraft: {} } },
+    );
+  };
+  return { selected, selectedKey, edits, setEdits, selectEdit, clearSelectedEdit };
+};
 
 export const findQueuedChatRequest = (items: ChatQueuedRequest[] | undefined, id: string) => {
   const item = items?.find((candidate) => candidate.id === id);

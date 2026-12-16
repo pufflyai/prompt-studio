@@ -144,7 +144,7 @@ export const ResourceMarkdownSelectionActions = (props: {
                 borderWidth="0"
               >
                 {draft && (
-                  <ReferenceSearchContext.Provider value={activity.references?.search}>
+                  <ReferenceSearchContext.Provider value={activity.references}>
                     <MarkdownCommentComposer
                       draft={draft}
                       busy={publishing}

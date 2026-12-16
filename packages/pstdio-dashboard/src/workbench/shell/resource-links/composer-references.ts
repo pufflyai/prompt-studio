@@ -5,7 +5,7 @@ import { parseResourceLink } from "pstdio-api-contracts";
 import { useState } from "react";
 import type { WorkbenchCore, WorkbenchModuleContext } from "../../model";
 import { workbenchText } from "../../model/shared/localization";
-import { linkReferences, prepareReferences } from "./message-references";
+import { linkReferences, prepareReferences, referenceOccurrences } from "./message-references";
 import type { WorkbenchResourceLinksOptions } from "./resource-links-module";
 import type { ResourceLinksService } from "./resource-links-types";
 
@@ -55,7 +55,7 @@ const createReferences = (
   if (draft) draftSelections.set(draft, selected);
   const prune = (text: string) => {
     if (!selected.size) return;
-    const names = new Set([...text.matchAll(/#([\p{L}\p{N}_-]+)/gu)].map((match) => match[1]!.toLowerCase()));
+    const names = new Set(referenceOccurrences(text).map(({ key }) => key));
     for (const name of selected.keys()) if (!names.has(name)) selected.delete(name);
   };
   const search: ReferenceSearch = async (query, signal) => {
@@ -73,15 +73,23 @@ const createReferences = (
         id: resourceKey(resource),
         label,
         description: resource.type,
-        select(otherText) {
-          const occupied = new Set(
-            [...otherText.matchAll(/#([\p{L}\p{N}_-]+)/gu)].map((match) => match[1]!.toLowerCase()),
-          );
+        select(prefix) {
+          const prior = referenceOccurrences(prefix);
           const base = shorthand ?? title.replace(/[^\p{L}\p{N}_-]+/gu, "-");
           let name = base;
           let i = 1;
-          while (occupied.has(name.toLowerCase()) || selected.has(name.toLowerCase())) name = `${base}-${++i}`;
-          selected.set(name.toLowerCase(), resource);
+          // Keep the owner's shorthand intact. A title-derived alias must not shadow a typed ticket.
+          while (
+            !shorthand &&
+            prior.some(
+              (item) =>
+                item.name === name.toLowerCase() && resourceKey(selected.get(item.key)) !== resourceKey(resource),
+            )
+          )
+            name = `${base}-${++i}`;
+          const normalized = name.toLowerCase();
+          const ordinal = prior.filter((item) => item.name === normalized).length;
+          selected.set(`${normalized}:${ordinal}`, resource);
           return `#${name}`;
         },
       };
@@ -128,7 +136,10 @@ const createReferences = (
       }
     },
   };
-  return { search, prepare, posted, linkHandler, prune };
+  const moveTo = (draft: object) => {
+    draftSelections.set(draft, selected);
+  };
+  return { search, prepare, posted, linkHandler, prune, moveTo };
 };
 export type ComposerReferences = ReturnType<typeof createReferences>;
 export const useComposerReferences = (workbench?: WorkbenchCore, resource?: ResourceRef, draft?: object) => {

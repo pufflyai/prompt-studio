@@ -6,7 +6,9 @@ import { createChatSession } from "../../extension-host/contributions/chat-sessi
 import { createWorkbench } from "../../model";
 import { recordCreatedSession } from "../../renderers/chat/chat-references";
 import { nativeChatSendHandlers } from "../../renderers/chat/native-chat-direct-send";
+import { useNativeQueueEdits } from "../../renderers/chat/native-chat-queue";
 import { useResourceActivityComposer } from "../resource-activity/use-resource-activity-composer";
+import { useComposerReferences } from "./composer-references";
 import { createWorkbenchResourceLinksModule } from "./resource-links-module";
 import type { ResourceLinksService } from "./resource-links-types";
 
@@ -37,8 +39,14 @@ test("only successful submissions link their own session and a failed link can r
   );
   const activity = createMemoryActivity();
   const posts: string[] = [];
+  const baseDraft = {};
+  let queue!: ReturnType<typeof useNativeQueueEdits>;
+  let current!: NonNullable<ReturnType<typeof useComposerReferences>>;
   let composer!: ReturnType<typeof useResourceActivityComposer>;
   const View = () => {
+    queue = useNativeQueueEdits(draft);
+    const active = queue.selectedKey ? queue.edits[queue.selectedKey]?.referenceDraft : baseDraft;
+    current = useComposerReferences(workbench, ticket, active)!;
     composer = useResourceActivityComposer(
       workbench,
       {
@@ -62,6 +70,12 @@ test("only successful submissions link their own session and a failed link can r
     await act(async () => {
       root = create(<View />);
     });
+    const choices = await current.search("RP", new AbortController().signal);
+    const alias = choices.find((item) => item.description === "session")!.select("");
+    act(() => queue.selectEdit({ id: "next", prompt: "Change this" }));
+    expect((await current.prepare(alias)).targets).toEqual([report]);
+    act(() => queue.selectEdit(null));
+    expect((await current.prepare(alias)).targets.map((target) => target.id)).toEqual([sessionRef.id]);
     const post = async () => {
       await act(async () => {
         composer.changeDraft({ ...composer.draft, body: "See #RP-6", key: crypto.randomUUID() });
@@ -73,6 +87,13 @@ test("only successful submissions link their own session and a failed link can r
     expect(links).toEqual([]);
     const references = composer.references!;
     const matches = await references.search("RP", new AbortController().signal);
+    const reportPick = matches.find((item) => item.description === "report")!;
+    expect(reportPick.select("")).toBe("#RP-6");
+    expect(reportPick.select("#RP-6 and ")).toBe("#RP-6");
+    const repeated = await references.prepare("#RP-6 and #RP-6");
+    expect(repeated.targets).toEqual([report]);
+    expect(repeated.text.split("pst://")).toHaveLength(3);
+    references.prune("");
     const pick = matches.find((item) => item.description === "session")!;
     const token = pick.select("See #RP-6 and ");
     const combined = await references.prepare(`See #RP-6 and ${token} then ${token}`);

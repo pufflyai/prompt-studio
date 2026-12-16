@@ -5,23 +5,30 @@ import type { ResourceLinksService } from "./resource-links-types";
 const tokens =
   /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`|\[[^\]\n]*\]\([^\n)]*\)|(?:^|(?<=[\s(]))#([\p{L}\p{N}_-]+)/gu;
 
+export const referenceOccurrences = (text: string) => {
+  const count = new Map<string, number>();
+  return [...text.matchAll(tokens)]
+    .filter((match) => match[1])
+    .map((match) => {
+      const name = match[1]!.toLowerCase();
+      const ordinal = count.get(name) ?? 0;
+      count.set(name, ordinal + 1);
+      return { name, key: `${name}:${ordinal}`, offset: match.index };
+    });
+};
+
 export const prepareReferences = async (
   text: string,
   search: ResourceLinksService["search"],
   selections: ReadonlyMap<string, ResourceRef> = new Map(),
 ) => {
-  const matches = [...text.matchAll(tokens)].filter((match) => match[1]);
   // A picked alias belongs to one occurrence. Repeated typed tokens still require a unique shorthand.
   const picked = new Map<number, ResourceRef>();
-  const remainingPicks = new Map(selections);
   const names = new Set<string>();
-  for (const match of matches) {
-    const name = match[1]!.toLowerCase();
-    const ref = remainingPicks.get(name);
-    if (ref) {
-      picked.set(match.index, ref);
-      remainingPicks.delete(name);
-    } else names.add(name);
+  for (const { name, key, offset } of referenceOccurrences(text)) {
+    const ref = selections.get(key);
+    if (ref) picked.set(offset, ref);
+    else names.add(name);
   }
   const resolved = new Map<string, ResourceRef>();
   // Limit concurrent provider queries even for pasted text.
