@@ -63,7 +63,7 @@ export const runGateway = async (
   const timeout = setTimeout(requestStop, inboundAppId ? 25_000 : 15_000);
   const handleReaction = (frame: unknown) => {
     if (inboundAppId && frame && typeof frame === "object" && "kind" in frame && frame.kind === "checkReaction") {
-      void recoverReaction(ctx.storage, address, inboundAppId, frame, reactions.remove).catch(() =>
+      void recoverReaction(ctx.storage, address, inboundAppId, frame, reactions.remove, controller.signal, () =>
         ctx.logger.warn("Slack reaction recovery failed."),
       );
       return true;

@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import { slackMessageId } from "./delivery";
 import { encodeGatewayFrame, type GatewayAddress, matchesGateway, slackChannelId } from "./gateway-protocol";
@@ -84,6 +85,8 @@ export const recoverReaction = async (
   appId: string,
   frame: unknown,
   remove: (event: Inbound) => void,
+  signal?: AbortSignal,
+  warn?: () => void,
 ) => {
   if (!matchesGateway(frame, address) || frame.kind !== "checkReaction") return;
   const { channelId, messageTs, botUserId } = frame;
@@ -94,11 +97,30 @@ export const recoverReaction = async (
     !slackMessageId.test(messageTs)
   )
     return;
-  const { value } = await readInbound(storage, inboundId({ appId, teamId: address.teamId, channelId, messageTs }));
+  const id = inboundId({ appId, teamId: address.teamId, channelId, messageTs });
+  // Terminal requests have no later worker pass. Keep the restart check
+  // independent of ingress and stop retrying when this gateway closes.
+  let delay = 1000;
+  while (!signal?.aborted) {
+    try {
+      const event = await completedReaction(storage, id, botUserId);
+      if (event && !signal?.aborted) remove(event);
+      return;
+    } catch (error) {
+      if (!signal) throw error;
+      if (delay === 1000) warn?.();
+      await sleep(delay, undefined, { signal }).catch(() => undefined);
+      delay = Math.min(delay * 2, 300_000);
+    }
+  }
+};
+
+const completedReaction = async (storage: ExtensionStorageApi, id: string, botUserId: unknown) => {
+  const { value } = await readInbound(storage, id);
   if (!value || value.botUserId !== botUserId) return;
-  if (["completed", "skipped", "failed", "uncertain"].includes(value.status)) return remove(value);
+  if (["completed", "skipped", "failed", "uncertain"].includes(value.status)) return value;
   if (value.status === "replying" && value.requestId) {
     const first = await readDelivery(storage, replySegmentId(value.conversationId, value.requestId, 0));
-    if (first.value?.status === "delivered") remove(value);
+    if (first.value?.status === "delivered") return value;
   }
 };

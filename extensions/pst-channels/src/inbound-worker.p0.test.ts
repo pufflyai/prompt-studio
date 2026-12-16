@@ -956,3 +956,44 @@ test("mentions only ignores replies without another mention", async () => {
   expect(await acceptInbound(storage, reply)).toBe("ignored");
   expect(await acceptInbound(storage, { ...reply, kind: "app_mention" })).toBe("persisted");
 });
+
+test.each(["recover", "shutdown"])("reaction recovery handles a transient inbox read failure (%s)", async (mode) => {
+  const { storage, drain, finish } = await setup();
+  await acceptInbound(storage, root);
+  await drain();
+  await drain();
+  finish(0);
+  await drain();
+  await drain();
+  const controller = new AbortController();
+  const read = storage.records.read.bind(storage.records);
+  let attempts = 0;
+  let warnings = 0;
+  const removed: string[] = [];
+  storage.records.read = async (id) => {
+    if (++attempts === 1) throw new Error("temporary inbox read failure");
+    return read(id);
+  };
+  await recoverReaction(
+    storage,
+    running,
+    root.appId,
+    {
+      ...running,
+      version: 1,
+      kind: "checkReaction",
+      channelId: root.channelId,
+      messageTs: root.messageTs,
+      botUserId: root.botUserId,
+    },
+    (event) => removed.push(event.id),
+    controller.signal,
+    () => {
+      warnings++;
+      if (mode === "shutdown") controller.abort();
+    },
+  );
+  expect(warnings).toBe(1);
+  expect(attempts).toBe(mode === "recover" ? 2 : 1);
+  expect(removed).toEqual(mode === "recover" ? [inboundId(root)] : []);
+});
