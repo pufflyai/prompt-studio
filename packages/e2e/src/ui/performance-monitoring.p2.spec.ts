@@ -102,6 +102,8 @@ test("performance details resize to late content and scroll at the window edge",
       ':scope > [data-scope="scroll-area"] > [data-part="viewport"] > [data-part="content"]',
     );
     const highlighting = details.getByRole("checkbox", { name: "Highlight React renders" });
+    const highlightLabel = details.getByText("Highlight React renders", { exact: true });
+    const copy = details.getByRole("button", { name: "Copy performance snapshot" });
     const popover = page.getByRole("dialog", { name: "Performance details" });
     await expect(details.getByText("CPU is measured in the desktop app")).toBeVisible();
     await expect(highlighting).toBeEnabled();
@@ -117,26 +119,32 @@ test("performance details resize to late content and scroll at the window edge",
     }, 740 - shortHeight);
 
     await expect.poll(frameHeight).toBeGreaterThan(700);
-    await expect(highlighting).toBeInViewport();
+    await expect(highlightLabel).toBeInViewport();
 
     const lateReading = metrics.locator("#late-reading");
     await lateReading.evaluate((reading) => {
       reading.style.height = "960px";
     });
+    await expect.poll(() => details.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
     await expect
       .poll(() =>
         popover.evaluate((element) => {
           const bounds = element.getBoundingClientRect();
-          return bounds.top >= 0 && bounds.bottom <= innerHeight && element.scrollHeight > element.clientHeight;
+          return bounds.top >= 0 && bounds.bottom <= innerHeight;
         }),
       )
       .toBe(true);
-    await details.getByText("Highlight React renders", { exact: true }).click();
+    await lateReading.hover({ position: { x: 30, y: 30 } });
+    await page.mouse.wheel(0, 200);
+    await expect.poll(() => details.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await expect(copy).toBeInViewport();
+    await expect(highlightLabel).toBeInViewport();
+    await highlightLabel.click();
     await expect(highlighting).toBeChecked();
 
     await lateReading.evaluate((reading) => reading.remove());
     await expect.poll(frameHeight).toBe(shortHeight);
-    await expect(highlighting).toBeInViewport();
+    await expect(highlightLabel).toBeInViewport();
   } finally {
     await request.delete(`${apiBase}/v1/projects/${project.id}`);
   }

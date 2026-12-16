@@ -45,7 +45,7 @@ export const popoverRecipe = defineSlotRecipe({
       responsive: {
         content: { width: "unset" },
       },
-      // The webview keeps its content height, including when the window scrolls the popover.
+      // The webview scrolls within the space available at the popover's placement.
       widget: {
         content: {
           "--status-widget-fill": "{colors.bg}",
@@ -56,10 +56,15 @@ export const popoverRecipe = defineSlotRecipe({
           width: "performance-popover",
           maxW: "calc(100vw - var(--chakra-spacing-md) * 2)",
           maxH: "var(--available-height)",
-          overflowY: "auto",
-          overscrollBehaviorY: "contain",
+          overflow: "hidden",
         },
-        body: { minH: "0", display: "flex", flexDirection: "column" },
+        body: {
+          minH: "0",
+          display: "flex",
+          flexDirection: "column",
+          // Keep the frame within the popover's top and bottom borders.
+          "& iframe": { maxHeight: "calc(var(--available-height) - 2px)" },
+        },
       },
     },
     size: {

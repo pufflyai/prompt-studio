@@ -96,7 +96,9 @@ export const PerformancePopoverContent = (props: PerformancePopoverContentProps)
       <PopoverHeader
         icon={<Gauge />}
         title={t("popover.title", "Performance")}
-        flexShrink="0"
+        position="sticky"
+        top="0"
+        zIndex="1"
         actions={
           <Tooltip content={copyLabel}>
             <IconButton size="2xs" variant="ghost" aria-label={copyLabel} loading={copying} onClick={onCopy}>
@@ -129,7 +131,18 @@ export const PerformancePopoverContent = (props: PerformancePopoverContentProps)
         </Stack>
       </ScrollArea>
       {renderOverlay ? (
-        <Stack gap="xs" flexShrink="0" paddingX="md" paddingY="sm" borderTopWidth="1px" borderColor="border.subtle">
+        <Stack
+          gap="xs"
+          flexShrink="0"
+          position="sticky"
+          bottom="0"
+          zIndex="1"
+          bg="bg"
+          paddingX="md"
+          paddingY="sm"
+          borderTopWidth="1px"
+          borderColor="border.subtle"
+        >
           {actionError?.source === "render-overlay" ? actionAlert : null}
           <ReactRenderControl {...renderOverlay} />
         </Stack>

@@ -106,7 +106,7 @@ export const ManyExtensions: Story = {
 };
 export const ShortViewport: Story = {
   id: "extensions-performance-popover--short-viewport",
-  description: "The workbench scrolls the popover when its content exceeds the space available above the status bar.",
+  description: "Long readings scroll at the window edge while the header and footer stay in view.",
   args: {
     snapshot: manyExtensionsSnapshot,
     renderOverlay: {
