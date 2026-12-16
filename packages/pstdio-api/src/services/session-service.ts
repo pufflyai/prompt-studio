@@ -284,8 +284,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     deps.eventBus.emit("sessions", "set", updated);
     emitStatusChanged(updated);
 
-    if (options.exitCause !== "request_aborted" && options.exitCause !== "user_stop")
-      await alerts.terminal(updated).catch(() => undefined);
+    if (options.agentOutcome) await alerts.terminal(updated).catch(() => undefined);
     if (releasesCapacity(status) && options.drainCapacity !== false) {
       await deps.onCapacityAvailable?.({ releasedSessionId: id });
     }
@@ -338,6 +337,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     update,
     ...createSessionAnchorMethods(raw, deps.eventBus, logNoOpSet),
     transitionStatus,
+    notifyIdleReply: alerts.idle,
     cancel,
     archive,
     remove: (id: string, files: Parameters<typeof removeSession>[3]) => removeSession(deps, store, id, files),

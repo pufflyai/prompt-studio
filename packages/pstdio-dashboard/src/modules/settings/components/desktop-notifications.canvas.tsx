@@ -2,9 +2,9 @@ import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { SettingsPage } from "@pstdio/ui";
 import { Bell, BellRing } from "lucide-react";
-import { initialNotificationSettings } from "pstdio-api-contracts/desktop-notifications";
+import { initialNotificationSettings } from "pstdio-api-contracts";
 import { useState } from "react";
-import { WorkbenchThemeProvider } from "../../../workbench/shell/theme/workbench-theme-provider";
+import { WorkbenchThemeProvider } from "../../../workbench/public/react";
 import { DesktopNotificationSettings } from "./desktop-notifications";
 
 const events = [

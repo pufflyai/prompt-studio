@@ -429,7 +429,7 @@
       "status": "accepted",
       "section": "Settings surface",
       "acceptance": [],
-      "related": [],
+      "related": ["RB 5.A.8"],
       "governing": ["RB 1.A.3"]
     },
     {
@@ -2704,7 +2704,7 @@
       "status": "accepted",
       "section": "5. Feedback",
       "acceptance": [],
-      "related": [],
+      "related": ["RB 5.A.8"],
       "governing": ["RB 1.A.3"]
     },
     {

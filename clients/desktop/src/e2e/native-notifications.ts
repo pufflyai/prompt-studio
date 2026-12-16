@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
-import { initialNotificationSettings } from "pstdio-api-contracts/desktop-notifications";
+import { initialNotificationSettings } from "pstdio-api-contracts";
 
 export const expectNativeNotifications = (app: ElectronApplication, page: Page) =>
   test.step("sends one native alert and accepts a click once in the owning workbench", async () => {
@@ -10,10 +10,20 @@ export const expectNativeNotifications = (app: ElectronApplication, page: Page) 
     await app.evaluate(({ Notification }) => {
       const shown: Electron.Notification[] = [];
       Object.assign(globalThis, { shown });
-      Notification.isSupported = () => true;
+      Notification.isSupported = () => {
+        if (!Reflect.get(globalThis, "enabled")) throw new Error("Probed before opt-in");
+        return true;
+      };
       Notification.prototype.show = function () {
         shown.push(this);
       };
+    });
+    const before = await page.evaluate(() =>
+      (globalThis as unknown as Window).promptStudioDesktop.notifications.read(),
+    );
+    expect(before.settings).toBeNull();
+    await app.evaluate(() => {
+      Reflect.set(globalThis, "enabled", true);
     });
     const result = await page.evaluate(
       async (settings) => {

@@ -238,6 +238,17 @@ export const createFakeHarness = (longStream: LongStreamShape = DEFAULT_LONG_STR
       if (input.prompt.includes(USER_ECHO_PROMPT_TRIGGER)) return replayUserEcho(agentSessionId, input, messages, 0);
       pushMessages(input.events, 0, messages);
 
+      if (input.prompt.includes("__fake_blocking_question__")) {
+        return createSession(agentSessionId, async () => {
+          await input.questions
+            ?.ask({
+              id: "language",
+              toolUseId: "language",
+              questions: [{ question: "Which language do you want to use?" }],
+            })
+            .catch(() => undefined);
+        });
+      }
       if (input.prompt.includes("__fake_async_questions__"))
         return createAsyncQuestionSession(agentSessionId, input, messages);
       if (input.prompt.includes(HOLD_PROMPT_TRIGGER))

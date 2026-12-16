@@ -8,6 +8,7 @@ export interface AutoScrollProps {
   conversationKey?: string | null;
   /** Whether the reader is viewing this conversation. Defaults to true. */
   reading?: boolean;
+  revealLatest?: number;
 }
 
 export interface ReaderReturnState {
@@ -107,6 +108,13 @@ export function AutoScroll(props: AutoScrollProps) {
   const userMessageCount = messages.reduce((count, message) => count + (message.role === "user" ? 1 : 0), 0);
   const tail = tailIdentity(messages.at(-1));
   const { scrollToBottom } = useStickToBottomContext();
+  const revealed = useRef(0);
+  const { revealLatest } = props;
+  useEffect(() => {
+    if (!reading || !revealLatest || revealed.current === revealLatest) return;
+    revealed.current = revealLatest;
+    void scrollToBottom("instant");
+  }, [reading, revealLatest, scrollToBottom]);
   const readerRef = useRef<ReaderReturnState>({ reading, seenTail: tail, returning: false });
 
   useEffect(() => {

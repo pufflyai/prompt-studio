@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
-import { desktopSignalTable } from "pstdio-api-contracts/desktop-notifications";
+import { desktopSignalTable } from "pstdio-api-contracts";
 import { apiLogger } from "../../lib/logger";
 import type { createSyncService } from "../../services/sync-service";
 import type { AppBindings } from "../../types";

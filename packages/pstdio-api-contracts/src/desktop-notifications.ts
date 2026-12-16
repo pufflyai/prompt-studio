@@ -16,16 +16,18 @@ export const desktopMessageSchema = z.strictObject({
   dedupeKey: text(200),
 });
 const base = { id, projectId: id };
+const names = z.strictObject({ session: text(90), project: text(90) }).optional();
 const agent = z.enum(["Claude", "Codex"]).optional();
 export const desktopSignalSchema = z.union([
   z.strictObject({
     ...base,
     agent,
+    names,
     sessionId: id,
     kind: z.enum(["approval", "question"]),
     phase: z.enum(["start", "confirm"]),
   }),
-  z.strictObject({ ...base, agent, sessionId: id, kind: z.enum(["success", "failure"]) }),
+  z.strictObject({ ...base, agent, names, sessionId: id, kind: z.enum(["success", "failure"]) }),
   desktopMessageSchema.extend({ ...base, kind: z.literal("extension"), extensionId: text(200), sourceId: id }),
 ]);
 export type DesktopSignal = z.infer<typeof desktopSignalSchema>;

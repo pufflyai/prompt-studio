@@ -1,7 +1,7 @@
 {
   "desktopAlerts": {
     "title": "Notifications",
-    "intro": "Get alerts when an agent needs you or finishes work. Messages from allowed extensions may appear on your lock screen. Enabling sends a test notification.",
+    "intro": "Get alerts when an agent needs you or finishes work. Names you give sessions and projects and messages from allowed extensions may appear on your lock screen. Enabling sends a test notification.",
     "enable": "Enable desktop notifications",
     "unsupported": "Desktop notifications are unavailable on this device.",
     "mode": "Notify me",

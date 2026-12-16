@@ -59,7 +59,7 @@ export interface DesktopChooseFolderInput {
 }
 
 export interface PromptStudioDesktopApi {
-  notifications: import("pstdio-api-contracts/desktop-notifications").DesktopNotificationBridge;
+  notifications: import("pstdio-api-contracts").DesktopNotificationBridge;
   saveFile: (input: WebviewFilesDownloadParams) => Promise<WebviewFilesSaveResult>;
   cancelQuit: () => Promise<void>;
   confirmQuit: () => Promise<void>;

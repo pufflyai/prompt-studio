@@ -39,11 +39,22 @@ const writeCommandExtension = (root: string) => {
   writeFileSync(
     join(extensionRoot, "extension.ts"),
     `export default {
-      resourceKinds:[{id:"item",ref:{kind:"resource-kind",id:"item"}}],
+      views:[{id:"item",ref:{kind:"view",id:"item"},title:"Items",body:{kind:"controls",query:async()=>({fields:[],values:{}})}}],
+      pages:[{id:"items",ref:{kind:"page",id:"items"},title:"Items",path:"items",slots:[],panels:{},mode:{extensionId:"pstdio",kind:"mode",id:"project"},main:{kind:"panels"}},
+      {id:"item",ref:{kind:"page",id:"item"},title:"Item",path:"item",slots:[],panels:{},parent:{kind:"page",id:"items"},mode:{extensionId:"pstdio",kind:"mode",id:"project"},resource:{kinds:[{kind:"resource-kind",id:"item"}]},main:{kind:"view",view:{kind:"view",id:"item"},cardinality:"one"}}],
+      resourceKinds:[{id:"item",ref:{kind:"resource-kind",id:"item"},resolveMany:{kind:"command",id:"resolve"}}],
       commands: [
         {
+          id:"resolve",ref:{kind:"command",id:"resolve"},title:"Resolve",readOnly:true,
+          async run(ctx,params){
+           const [resource]=params.resources;
+           if(!await ctx.storage.get(resource.id))return [];
+           return [{resource,target:{kind:"page",page:{kind:"page",id:"item"},resource}}];
+          }
+        },{
           id:"alert",ref:{kind:"command",id:"alert"},title:"Notify",
           async run(ctx) {
+             await ctx.storage.set("i1",true);
              await ctx.notifications.desktop({title:"Ready",target:{type:"item",id:"i1"},dedupeKey:"one"});
              return true;
           }
@@ -217,6 +228,13 @@ describe("extension command execution routes", () => {
       }),
     ]);
     expect(appEventBus.getSince(0).some((e) => e.table === "desktop_signals")).toBe(false);
+    const open = (id: string) =>
+      createJson(`/v1/projects/${projectId}/resource-openings`, {
+        desktopSourceId: (live[0] as { sourceId: string }).sourceId,
+        resources: [{ type: "item", id, projectId, extensionId: "pstdio.lab" }],
+      });
+    expect(await open("i1")).toMatchObject([{ target: { kind: "page", resource: { id: "i1" } } }]);
+    expect(await open("missing")).toEqual([]);
   });
 
   test("lists enabled command metadata with params and CLI paths", async () => {

@@ -1,7 +1,7 @@
 {
   "desktopAlerts": {
     "title": "Aviseringar",
-    "intro": "Få en avisering när en agent behöver hjälp eller är klar. Meddelanden från tillåtna tillägg kan visas på låsskärmen. Ett test skickas vid aktivering.",
+    "intro": "Sessions- och projektnamn du anger kan visas på låsskärmen. Få en avisering när en agent behöver hjälp eller är klar. Meddelanden från tillåtna tillägg kan visas på låsskärmen. Ett test skickas vid aktivering.",
     "enable": "Aktivera skrivbordsaviseringar",
     "unsupported": "Aviseringar stöds inte på den här enheten.",
     "mode": "Meddela mig",

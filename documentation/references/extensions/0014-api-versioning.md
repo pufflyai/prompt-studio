@@ -751,8 +751,6 @@ In a command dialog, set `metadata: { visibleWhen: { key: "target", equals: "new
 
 Extensions using these features require `engines.pstdio` of `^0.6.7` or later. Older hosts reject the declaration.
 
-*Updated at: 2026-12-15*
-
 ## Desktop notifications (API 0.6.7)
 
 Use a desktop alert when someone may want to return to a specific resource now. For example, a review tool can let a person know a proposal is ready. Save durable feedback with `ctx.activity.publish`.
@@ -768,6 +766,8 @@ await ctx.notifications.desktop({
 })
 ```
 
-The target must be an extension-owned resource kind in the current project with a configured opener. Core supplies the project and extension identity. URLs, commands and additional fields are rejected. Use a single line of plain text for the title (100 characters), optional body (240) and deduplication key (200). Never include private data. The OS may show this text on a lock screen.
+Declare a `resolveMany` command with `readOnly: true` on the extension-owned resource kind. Resolve the current project’s resource to its own page, including the same resource identity on the target. Core checks that resolution before delivery and again on click. Missing resources, writable resolvers, unrelated pages and command targets are ineligible. Core supplies the project and extension identity. URLs, commands and additional fields are rejected. Use a single line of plain text for the title (100 characters), optional body (240) and deduplication key (200). Never include private data. The OS may show this text on a lock screen.
 
 To try it, enable desktop alerts under **Settings → Workbench → Notifications**, allow the extension, switch away from the resource and run the command. Clicking opens the current resource if it is still accessible. A resolved promise provides no delivery receipt. Closed projects, disconnected clients, disabled sources, focus rules and system settings may prevent delivery. A desktop shows at most five alerts per installation per minute and suppresses repeated keys in the same project for one minute. It keeps no inbox or replay history.
+
+*Updated at: 2026-12-16*

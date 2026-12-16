@@ -1,7 +1,15 @@
 import { expect, test } from "bun:test";
-import type { WorkbenchCore } from "@/workbench/public/index";
+import { rememberSubmittedLabel, submittedLabel, type WorkbenchCore } from "@/workbench/public/index";
 import { targetVisible } from "./desktop-notifications";
 
+test("unknown, changed and invalid labels are excluded from desktop copy", () => {
+  expect(submittedLabel("session", "s", "user prompt")).toBeUndefined();
+  rememberSubmittedLabel("session", "s", "Renamed");
+  expect(submittedLabel("session", "s", "Renamed")).toBe("Renamed");
+  expect(submittedLabel("session", "s", "Changed")).toBeUndefined();
+  rememberSubmittedLabel("project", "p", "first\nsecond");
+  expect(submittedLabel("project", "p", "first\nsecond")).toBeUndefined();
+});
 test("only the shown resource in a visible pane or page suppresses an alert", () => {
   const signal = { kind: "success" as const, id: "e", sessionId: "s", projectId: "p" };
   const resource = { type: "session", id: "s", projectId: "p" };

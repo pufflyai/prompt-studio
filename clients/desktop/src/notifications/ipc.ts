@@ -5,7 +5,7 @@ import {
   desktopSignalSchema,
   type NotificationSettings,
   notificationSettingsSchema,
-} from "pstdio-api-contracts/desktop-notifications";
+} from "pstdio-api-contracts";
 import { DESKTOP_CHANNELS as channels, type DesktopProjectTabsState } from "../desktop-api";
 import { focusPrimaryWindow } from "../security/apply-window-security";
 import type { DesktopWindowController } from "../windows/window-controller";
@@ -42,7 +42,9 @@ const copy = (signal?: DesktopSignal) => {
   };
   return {
     title: `${signal.agent ?? "Agent"} ${titles[signal.kind]}`,
-    body: "Open the conversation in Prompt Studio.",
+    body: signal.names
+      ? `${signal.names.session} · ${signal.names.project}`
+      : "Open the conversation in Prompt Studio.",
   };
 };
 
@@ -73,8 +75,24 @@ export const registerNotificationIpc = (options: Options) => {
   };
   const failure = () => {
     blocked = true;
-    allow.cancelPending();
     changed();
+  };
+  const forwardClick = async (key: string) => {
+    const target = targets.get(key);
+    if (!target) return;
+    target.clicked = true;
+    const ordered = windows()
+      .filter((w) => !w.window.isDestroyed())
+      .sort((a, b) => Number(b.window.isFocused()) - Number(a.window.isFocused()));
+    for (const window of ordered) {
+      if (!(await contains(window, target.signal.projectId)) || window.window.isDestroyed()) continue;
+      const sender = window.webContents().find((c) => c !== window.window.webContents && !c.isDestroyed());
+      if (!sender || targets.get(key) !== target) continue;
+      target.sender = sender;
+      sender.send(channels.notificationOpen, target.signal, key);
+      return;
+    }
+    forget(key);
   };
   const show = (sender: WebContents, signal?: DesktopSignal) => {
     if (!settings || settings.mode === "never" || !Native.isSupported() || sender.isDestroyed()) return;
@@ -85,23 +103,22 @@ export const registerNotificationIpc = (options: Options) => {
         forget(key);
         failure();
       });
+      alert.once("show", () => {
+        if (!blocked) return;
+        blocked = false;
+        changed();
+      });
       if (signal) {
         if (targets.size >= 128) forget(targets.keys().next().value!);
         const timer = setTimeout(() => forget(key), 86400000);
         timer.unref();
         targets.set(key, { sender, signal, alert, timer, clicked: false });
         alert.once("click", () => {
-          const target = targets.get(key);
-          if (!target || sender.isDestroyed()) return forget(key);
-          target.clicked = true;
-          sender.send(channels.notificationOpen, signal, key);
+          void forwardClick(key).catch(() => forget(key));
         });
         alert.once("close", (event) => {
           if (!targets.get(key)?.clicked && event?.reason !== "timedOut") forget(key);
         });
-      } else {
-        blocked = false;
-        changed();
       }
       alert.show();
     } catch {
@@ -113,7 +130,7 @@ export const registerNotificationIpc = (options: Options) => {
     (await options.getProjectTabs(window)).projectIds.includes(id);
   ipcMain.handle(channels.notificationRead, (event) => {
     controller(event);
-    return { settings, supported: Native.isSupported(), blocked };
+    return { settings, supported: !settings || Native.isSupported(), blocked };
   });
   ipcMain.handle(channels.notificationSave, (event, value) => {
     controller(event);
@@ -122,7 +139,7 @@ export const registerNotificationIpc = (options: Options) => {
     writeFileSync(`${path}.tmp`, JSON.stringify(next), { mode: 0o600 });
     renameSync(`${path}.tmp`, path);
     settings = next;
-    allow.cancelPending();
+    allow.cancelPending(next);
     for (const [key, { signal, alert }] of targets) {
       if (
         next.mode === "never" ||
@@ -142,7 +159,7 @@ export const registerNotificationIpc = (options: Options) => {
   });
   ipcMain.handle(channels.notificationSubmit, async (event, value, visible) => {
     const window = controller(event);
-    if (!settings || blocked || typeof visible !== "boolean") return;
+    if (!settings || typeof visible !== "boolean") return;
     const signal = desktopSignalSchema.parse(value);
     if (!(await contains(window, signal.projectId))) return;
     const focused = windows().find((w) => !w.window.isDestroyed() && w.window.isFocused() && !w.window.isMinimized());

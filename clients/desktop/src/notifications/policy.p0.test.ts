@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { initialNotificationSettings } from "pstdio-api-contracts/desktop-notifications";
+import { initialNotificationSettings } from "pstdio-api-contracts";
 import { createNotificationPolicy } from "./policy";
 
 const event = { id: "one", projectId: "project", sessionId: "s", kind: "success" as const };
@@ -11,6 +11,7 @@ test("notifications require opt-in and respect preferences, focus and repeated d
   expect(allow({ ...event, id: "2" }, settings, { focused: true, visible: true })).toBe(false);
   expect(allow({ ...event, id: "2" }, settings, away)).toBe(false);
   expect(allow({ ...event, id: "3" }, settings, away)).toBe(true);
+  expect(allow({ ...event, id: "3", kind: "failure" }, settings, away)).toBe(false);
   expect(allow({ ...event, id: "3" }, settings, away)).toBe(false);
   expect(allow({ ...event, id: "4" }, { ...settings, mode: "background" }, away)).toBe(false);
   expect(allow({ ...event, id: "5" }, { ...settings, mode: "always" }, { focused: true, visible: true })).toBe(true);
@@ -23,6 +24,7 @@ test("only deliver an input after a live start and a still eligible confirmation
   expect(allow(question, settings, away)).toBe(false);
   const start = { ...question, id: "2", phase: "start" as const };
   expect(allow(start, settings, away)).toBe(false);
+  allow.cancelPending({ ...settings, sound: true });
   expect(allow({ ...question, id: "2" }, settings, away)).toBe(true);
   expect(allow({ ...question, id: "2" }, settings, away)).toBe(false);
   expect(allow({ ...start, id: "3" }, settings, away)).toBe(false);
@@ -42,6 +44,9 @@ test("extension grants, deduplication and burst limits are isolated by installat
   };
   const granted = { ...settings, extensions: ["installed", "second"] };
   expect(allow(extension, settings, away)).toBe(false);
+  expect(allow({ ...extension, id: "visible" }, { ...granted, mode: "always" }, { focused: true, visible: true })).toBe(
+    false,
+  );
   expect(allow({ ...extension, id: "1" }, granted, away)).toBe(true);
   expect(allow({ ...extension, id: "2" }, granted, away)).toBe(false);
   for (let i = 3; i < 7; i++)

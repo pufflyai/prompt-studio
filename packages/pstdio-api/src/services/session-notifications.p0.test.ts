@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { desktopSignalTable } from "pstdio-api-contracts/desktop-notifications";
+import { desktopSignalTable } from "pstdio-api-contracts";
 import { createSessionStore } from "../features/sessions/session-store";
 import { inertSessionChannelHooks } from "../features/sessions/session-store.test-utils";
 import { EventBus } from "../features/sync/event-bus";

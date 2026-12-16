@@ -1,4 +1,4 @@
-import type { DesktopSignal, NotificationSettings } from "pstdio-api-contracts/desktop-notifications";
+import type { DesktopSignal, NotificationSettings } from "pstdio-api-contracts";
 
 const remember = (map: Map<string, number>, key: string, time: number) => {
   map.delete(key);
@@ -12,7 +12,7 @@ const suppress = (settings: NotificationSettings, focus: { focused: boolean; vis
 // One policy per desktop process, shared by every project window.
 export const createNotificationPolicy = (now = Date.now) => {
   const handled = new Map<string, number>();
-  const waiting = new Map<string, number>();
+  const waits = { question: new Map<string, number>(), approval: new Map<string, number>() };
   const recent = new Map<string, number>();
   const allow = (
     signal: DesktopSignal,
@@ -21,25 +21,23 @@ export const createNotificationPolicy = (now = Date.now) => {
   ) => {
     const time = now();
     const starting = "phase" in signal && signal.phase === "start";
-    const key = JSON.stringify([signal.projectId, signal.kind, signal.id, starting]);
+    const category = signal.kind === "success" || signal.kind === "failure" ? "outcome" : signal.kind;
+    const key = JSON.stringify([signal.projectId, category, signal.id, starting]);
     // A workbench can become visible during the five-second wait.
-    if (starting && settings && suppress(settings, focus)) waiting.delete(signal.id);
+    if (starting && settings && suppress(settings, focus)) waits[signal.kind].delete(signal.id);
     if (handled.has(key)) return false;
     remember(handled, key, time);
     if (!settings || settings.mode === "never") return false;
     if (suppress(settings, focus)) return false;
-    if (signal.kind === "extension") return extensionAllowed(signal, settings, recent, time);
-    if (!settings[signal.kind]) return false;
-    if (!("phase" in signal)) return true;
-    if (starting) {
-      remember(waiting, signal.id, time);
-      return false;
-    }
-    const started = waiting.get(signal.id);
-    waiting.delete(signal.id);
-    return started !== undefined && time - started < 15000;
+    if (signal.kind === "extension") return !focus.visible && extensionAllowed(signal, settings, recent, time);
+    return sessionAllowed(signal, settings, waits, time);
   };
-  return Object.assign(allow, { cancelPending: () => waiting.clear() });
+  return Object.assign(allow, {
+    cancelPending: (next?: NotificationSettings) => {
+      if (!next?.question || next.mode === "never") waits.question.clear();
+      if (!next?.approval || next.mode === "never") waits.approval.clear();
+    },
+  });
 };
 
 const extensionAllowed = (
@@ -59,4 +57,22 @@ const extensionAllowed = (
   if (recent.has(dedupe) || count >= 5) return false;
   remember(recent, dedupe, time);
   return true;
+};
+
+const sessionAllowed = (
+  signal: Exclude<DesktopSignal, { kind: "extension" }>,
+  settings: NotificationSettings,
+  waits: Record<"question" | "approval", Map<string, number>>,
+  time: number,
+) => {
+  if (!settings[signal.kind]) return false;
+  if (!("phase" in signal)) return true;
+  const waiting = waits[signal.kind];
+  if (signal.phase === "start") {
+    remember(waiting, signal.id, time);
+    return false;
+  }
+  const started = waiting.get(signal.id);
+  waiting.delete(signal.id);
+  return started !== undefined && time - started < 15000;
 };

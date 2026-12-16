@@ -314,3 +314,4 @@ export {
   type WorkbenchOperations,
 } from "../model/registries/mutations/operations";
 export { createWorkbenchReadNotice } from "../model/registries/notifications/workbench-read-notice";
+export { rememberSubmittedLabel, submittedLabel } from "../model/submitted-labels";

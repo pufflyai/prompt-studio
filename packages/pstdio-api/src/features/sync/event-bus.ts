@@ -1,4 +1,4 @@
-import { desktopSignalTable } from "pstdio-api-contracts/desktop-notifications";
+import { desktopSignalTable } from "pstdio-api-contracts";
 export interface SyncEvent {
   table: string;
   op: "set" | "delete";

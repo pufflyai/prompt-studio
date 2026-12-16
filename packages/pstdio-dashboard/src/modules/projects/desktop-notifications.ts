@@ -1,11 +1,15 @@
-import type { DesktopNotificationBridge, DesktopSignal } from "pstdio-api-contracts/desktop-notifications";
+import type { DesktopNotificationBridge, DesktopSignal } from "pstdio-api-contracts";
 import i18n from "@/i18n/config";
 import { getApiClient } from "@/lib/api";
 import { getCollection, getRuntimeCollections } from "@/lib/sync/collections";
 import { desktopSources, subscribeDesktopSignals } from "@/lib/sync/desktop-signals";
+import {
+  getDashboardExtensionsReadyProjectId,
+  subscribeDashboardExtensionsReadyProject,
+} from "@/shared/extensions/extension-readiness";
 import { openSessionsPage } from "@/shared/workbench/page-navigation";
-import { toWorkbenchNavigationTarget } from "@/workbench/public/extensions";
-import type { ResourceRef, WorkbenchCore } from "@/workbench/public/index";
+import { revealLatestReply, toWorkbenchNavigationTarget } from "@/workbench/public/extensions";
+import { type ResourceRef, submittedLabel, type WorkbenchCore } from "@/workbench/public/index";
 import { findDashboardProjectRow } from "./data/project-data";
 import type { DesktopProjectTabsController } from "./desktop-project-tabs-controller";
 
@@ -38,16 +42,39 @@ const eligible = (tabs: DesktopProjectTabsController, signal: DesktopSignal) => 
   return session?.project_id === signal.projectId && !session.archived;
 };
 
+// A restored tab can still be waiting for its page contributions and initial route.
+const waitForProject = (tabs: DesktopProjectTabsController, workbench: WorkbenchCore, projectId: string) =>
+  new Promise<void>((resolve, reject) => {
+    const finish = (ready: boolean) => {
+      clearTimeout(timer);
+      off();
+      stop();
+      if (ready) resolve();
+      else reject(new Error("Project is not available"));
+    };
+    const check = () => {
+      if (tabs.getActiveWorkbench() !== workbench) return finish(false);
+      if (getDashboardExtensionsReadyProjectId(workbench) === projectId) finish(true);
+    };
+    const timer = setTimeout(() => finish(false), 30000);
+    const off = subscribeDashboardExtensionsReadyProject(workbench, check);
+    const stop = tabs.subscribeState(check);
+    check();
+  });
+
 const resolveDestination = async (signal: DesktopSignal) => {
   const ref = resourceFor(signal);
   if (signal.kind !== "extension") {
     const session = await getApiClient().sessions.get(signal.sessionId);
     if (session.id !== signal.sessionId || session.project_id !== signal.projectId || session.archived) return;
     return (workbench: WorkbenchCore) => {
-      openSessionsPage(workbench, ref);
+      if (!targetVisible(workbench, signal)) openSessionsPage(workbench, ref);
+      revealLatestReply(workbench, signal.sessionId);
     };
   }
-  const [opening] = await getApiClient().projects.resolveResourceOpenings(signal.projectId, [ref]);
+  const [opening] = await getApiClient().projects.resolveResourceOpenings(signal.projectId, [ref], {
+    desktopSourceId: signal.sourceId,
+  });
   const target = opening?.target;
   if (!target || (target.kind !== "page" && target.kind !== "panel")) return;
   const resource = target.resource;
@@ -63,6 +90,14 @@ const resolveDestination = async (signal: DesktopSignal) => {
   };
 };
 
+const verifiedNames = (signal: DesktopSignal) => {
+  if (signal.kind === "extension") return signal;
+  const session = submittedLabel("session", signal.sessionId, getCollection("sessions").get(signal.sessionId)?.title);
+  const project = submittedLabel("project", signal.projectId, getCollection("projects").get(signal.projectId)?.name);
+  if (session && project) return { ...signal, names: { session, project } };
+  return signal;
+};
+
 export const connectDesktopNotifications = (tabs: DesktopProjectTabsController, bridge: DesktopNotificationBridge) => {
   const pending = new Map<string, DesktopSignal>();
   const submit = (signal: DesktopSignal) => {
@@ -72,7 +107,7 @@ export const connectDesktopNotifications = (tabs: DesktopProjectTabsController, 
       active?.projectId === signal.projectId &&
       !!active.workbench &&
       targetVisible(active.workbench, signal);
-    void bridge.submit(signal, visible).catch(() => undefined);
+    void bridge.submit(verifiedNames(signal), visible).catch(() => undefined);
   };
   const stop = subscribeDesktopSignals(getRuntimeCollections(), (signal) => {
     if (!signal) return pending.clear();
@@ -116,6 +151,8 @@ export const connectDesktopNotifications = (tabs: DesktopProjectTabsController, 
     tabs.select(signal.projectId);
     const active = tabs.getState().active;
     if (active?.projectId !== signal.projectId || !active.workbench) throw new Error("Unavailable");
+    await waitForProject(tabs, active.workbench, signal.projectId);
+    if (!available() || tabs.getActiveWorkbench() !== active.workbench) return;
     await navigate(active.workbench);
   };
   const off = bridge.onOpen((signal, token) => {

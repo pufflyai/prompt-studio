@@ -1,7 +1,7 @@
 {
   "desktopAlerts": {
     "title": "Notifications",
-    "intro": "Recevez une alerte quand un agent a besoin de vous ou termine son travail. Les messages des extensions autorisées peuvent apparaître sur l’écran verrouillé. L’activation envoie un test.",
+    "intro": "Les noms de session et de projet saisis peuvent apparaître sur l’écran verrouillé. Recevez une alerte quand un agent a besoin de vous ou termine son travail. Les messages des extensions autorisées peuvent apparaître sur l’écran verrouillé. L’activation envoie un test.",
     "enable": "Activer les notifications de bureau",
     "unsupported": "Notifications indisponibles sur cet appareil.",
     "mode": "Me prévenir",

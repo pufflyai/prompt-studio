@@ -1,7 +1,7 @@
 {
   "desktopAlerts": {
     "title": "Notificaciones",
-    "intro": "Recibe alertas cuando un agente necesite ayuda o termine. Los mensajes de extensiones permitidas pueden aparecer en la pantalla bloqueada. Al activar se envía una prueba.",
+    "intro": "Los nombres de sesión y proyecto que introduzcas pueden aparecer en la pantalla bloqueada. Recibe alertas cuando un agente necesite ayuda o termine. Los mensajes de extensiones permitidas pueden aparecer en la pantalla bloqueada. Al activar se envía una prueba.",
     "enable": "Activar notificaciones de escritorio",
     "unsupported": "Notificaciones no disponibles en este dispositivo.",
     "mode": "Avisarme",

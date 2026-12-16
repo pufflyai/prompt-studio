@@ -1,11 +1,17 @@
-import { type DesktopSignal, desktopSignalTable } from "pstdio-api-contracts/desktop-notifications";
-import type { createSessionStore } from "../features/sessions/session-store";
+import { type DesktopSignal, desktopSignalTable } from "pstdio-api-contracts";
+import { latestReply, sameReply } from "../features/sessions/session-messages";
+import type { ActiveSession, createSessionStore } from "../features/sessions/session-store";
 import type { SessionServiceDeps } from "./session-service";
 
 type Session = NonNullable<Awaited<ReturnType<SessionServiceDeps["sessionsDb"]["get"]>>>;
 const label = (session: Session) => {
-  if (session.agent === "codex") return "Codex" as const;
-  if (session.agent === "claude" || session.agent === "claude-code") return "Claude" as const;
+  if (session.agent === "codex" || session.agent === "pstdio.harness-codex.harness.codex") return "Codex" as const;
+  if (
+    session.agent === "claude" ||
+    session.agent === "claude-code" ||
+    session.agent === "pstdio.harness-claude-code.harness.claude-code"
+  )
+    return "Claude" as const;
   return undefined;
 };
 const active = (session: Session) =>
@@ -51,9 +57,10 @@ export const sessionNotifications = (
       stop();
     });
   };
-  const terminal = async (session: Session) => {
+  const previous = new WeakMap<ActiveSession, string>();
+  const terminal = async (session: Session, idleTurn?: ActiveSession["idleTurn"]) => {
     const { id: sessionId, project_id: projectId, last_request_started: started, status } = session;
-    if (!projectId || !started || session.archived || (status !== "completed" && status !== "failed")) return;
+    if (!projectId || !started || session.archived || !["completed", "failed"].includes(status)) return;
     const owner = store.get(sessionId);
     if (owner?.cancellationRequested) return;
     if (
@@ -63,14 +70,35 @@ export const sessionNotifications = (
         (await deps.hasQueuedFollowUp?.(sessionId)))
     )
       return;
-    if (store.get(sessionId) !== owner) return;
+    if (store.get(sessionId) !== owner || (idleTurn && idleTurn !== owner?.idleTurn)) return;
+    const id = turnId(owner, sessionId, started);
+    if (owner && previous.get(owner) === id) return;
+    if (owner) previous.set(owner, id);
     emit({
       agent: label(session),
-      id: `${sessionId}/${started}`,
+      id,
       projectId,
       sessionId,
       kind: status === "completed" ? "success" : "failure",
     });
   };
-  return { request, terminal };
+  const idle = async (session: Session, entry: ActiveSession) => {
+    if (!entry.idleTurn || store.get(session.id) !== entry || !active(session)) return;
+    const reply = entry.conversation && latestReply(entry.conversation.getMessages());
+    if (!reply || sameReply(reply, entry.initialReply)) return;
+    await terminal({ ...session, status: "completed" }, entry.idleTurn).catch(() => undefined);
+  };
+  return { request, terminal, idle };
+};
+
+const turnId = (owner: ActiveSession | null, sessionId: string, started: string) => {
+  const messages = owner?.conversation?.getMessages() ?? [];
+  let userId: string | undefined;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]?.role === "user") {
+      userId = messages[i]?.id;
+      break;
+    }
+  }
+  return JSON.stringify([sessionId, started, userId]);
 };
