@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { extname } from "node:path";
-import { withFileMutationLock } from "pstdio-paths";
+import { withFileMutationLock, withFileMutationLockAsync } from "pstdio-paths";
 
 const limit = 10_000_000;
 export const logFiles = (path: string) => {
@@ -93,17 +93,46 @@ const append = (path: string, line: string) => {
   if (size + Buffer.byteLength(line) > limit) rotate(path, size, Buffer.byteLength(line));
   appendFileSync(path, line, { mode: 0o600 });
 };
+const reportWriteFailure = () => {
+  // Disk-full or permission errors must not turn a recoverable failure into a crash.
+  process.stderr.write("Unable to append to the runtime log.\n");
+};
+
+// A burst behind another writer needs one waiting claim, not a directory scan
+// for every pair of pending records. Each process drains its own entries in order.
+const pending = new Map<string, { lines: string[]; done: Promise<void> }>();
+
+const appendWhenAvailable = (path: string, line: string) => {
+  const waiting = pending.get(path);
+  if (waiting) {
+    waiting.lines.push(line);
+    return;
+  }
+  const batch = { lines: [line], done: Promise.resolve() };
+  pending.set(path, batch);
+  // An uncontended append still completes inline. While waiting, the host
+  // can process worker exits and reclaim a terminated writer's lock.
+  batch.done = withFileMutationLockAsync(path, () => {
+    pending.delete(path);
+    for (const entry of batch.lines) append(path, entry);
+  }).catch(() => {
+    if (pending.get(path) === batch) pending.delete(path);
+    reportWriteFailure();
+  });
+};
+
+export const drainLogWrites = async () => {
+  await Promise.all(Array.from(pending.values(), (batch) => batch.done));
+};
+
 export const rotatingDestination = (path: string, sync: boolean) => ({
   write(line: string) {
-    const emit = () => {
-      try {
-        withFileMutationLock(path, () => append(path, line));
-      } catch {
-        // Disk-full or permission errors must not turn a recoverable failure into a crash.
-        process.stderr.write("Unable to append to the runtime log.\n");
-      }
-    };
-    if (sync) emit();
-    else queueMicrotask(emit);
+    if (!sync) return appendWhenAvailable(path, line);
+    // A CLI command may exit immediately after its final diagnostic.
+    try {
+      withFileMutationLock(path, () => append(path, line));
+    } catch {
+      reportWriteFailure();
+    }
   },
 });

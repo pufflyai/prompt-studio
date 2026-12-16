@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { threadId } from "node:worker_threads";
 import { currentFileMutationWorker, fileMutationWorkerMarker } from "./file-mutation-worker";
 import { isProcessAlive } from "./process-liveness";
@@ -193,7 +194,12 @@ export const withFileMutationLockAsync = async (
   const claim = claimFileMutationLock(descriptorPath, "file mutation", signal);
   let result = claim.next();
   while (!result.done) {
-    await Bun.sleep(1);
+    try {
+      await delay(1);
+    } catch (error) {
+      // Return the error through the generator so it removes the waiting claim.
+      claim.throw(error);
+    }
     result = claim.next();
   }
   try {
