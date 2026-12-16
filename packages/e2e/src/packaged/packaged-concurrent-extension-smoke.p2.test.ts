@@ -23,7 +23,10 @@ afterEach(async () => {
   await cleanup?.();
 });
 
-test("loads a shared extension across projects and reloads edited transitive imports", async () => {
+const exerciseSharedExtension = async () => {
+  const started = performance.now();
+  const phase = (name: string) =>
+    console.info(`Shared extension +${Math.round(performance.now() - started)}ms ${name}`);
   const root = mkdtempSync(join(tmpdir(), "packaged-concurrent-extension-"));
   let child: ChildProcess | undefined;
   cleanFixture = async () => {
@@ -55,6 +58,7 @@ test("loads a shared extension across projects and reloads edited transitive imp
 
   const host = await startPackagedServe(root);
   child = host.child;
+  phase("creating projects");
   const projects = await Promise.all(
     Array.from({ length: 4 }, async (_, index) => {
       const response = await fetch(`${host.baseUrl}/v1/projects`, {
@@ -69,7 +73,9 @@ test("loads a shared extension across projects and reloads edited transitive imp
   );
   // Keep creation and activation concurrent within each phase, without
   // changing a shared installation while another project is still syncing it.
+  phase("enabling extensions");
   await Promise.all(projects.map((project) => enablePackagedProjectExtension(host, project.id, "shared-entry")));
+  phase("checking commands");
   const instances: Array<{ projectId: string; instanceId: string }> = [];
   for (const project of projects) {
     expect(project.extension_warnings ?? []).toEqual([]);
@@ -97,6 +103,7 @@ test("loads a shared extension across projects and reloads edited transitive imp
     expect(await command.json()).toMatchObject({ outcome: { status: "success", value: "loaded" } });
   }
 
+  phase("reloading transitive imports");
   writeFileSync(join(extensionPath, "added.ts"), 'export const marker = "updated";');
   writeFileSync(join(extensionPath, "shared.ts"), 'export { marker } from "./added";');
   for (const { projectId, instanceId } of instances) {
@@ -117,7 +124,16 @@ test("loads a shared extension across projects and reloads edited transitive imp
     expect(command.status).toBe(200);
     expect(await command.json()).toMatchObject({ outcome: { status: "success", value: "updated" } });
   }
-});
+  phase("verified all four reloads");
+};
+
+// The cold host can still be creating projects at 30 s on a shared Linux runner.
+// Keep the four concurrent requests and the larger platform allowances.
+test(
+  "loads a shared extension across projects and reloads edited transitive imports",
+  exerciseSharedExtension,
+  Math.max(60_000, PACKAGED_TEST_TIMEOUT),
+);
 
 test(
   "a compiled host validates two independent installs before either evaluation is released",
