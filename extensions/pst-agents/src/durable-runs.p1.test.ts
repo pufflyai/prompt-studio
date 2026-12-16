@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit, routinesList } from "./agent-ui";
+import { runsStop } from "./history-commands";
 import { runIndex } from "./indexes";
 import { applyMemory } from "./memory";
 import { routineFixture } from "./routine.test-fixture";
@@ -714,4 +715,53 @@ test("cancelling the last reply keeps earlier work protected and retrying an upl
   await expect(activitySubmit.run(ctx, next)).rejects.toThrow("active request");
   receipts.get(first.admissionKey!)!.status = "completed";
   expect((await activitySubmit.run(ctx, next)).requestId).toBe("r3");
+});
+
+test("Activity can recover an unconfirmed reply after reopening the thread", async () => {
+  const { ctx, agent } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const agentId = agent.id;
+  const root = await activitySubmit.run(ctx, { agentId, key: "start", prompt: "Start" });
+  const submit = ctx.sessions.submissions.submit;
+  ctx.sessions.submissions.submit = async () => {
+    throw new Error("offline");
+  };
+  const reply = await activitySubmit.run(ctx, { agentId, threadId: root.id, key: "next", prompt: "Continue" });
+  const list = await activityList.run(ctx, { agentId, threadId: root.id });
+  expect(list.items.find((item) => item.id === reply.id)).toMatchObject({ needsResolution: true, canOpen: true });
+  ctx.sessions.submissions.submit = submit;
+  expect(await retrySavedRun(ctx, reply.id, "manual")).toMatchObject({ sessionId: root.sessionId, requestId: "r2" });
+});
+
+test("replies wait for a visible root's admission and stopping a queued reply leaves the root running", async () => {
+  const { ctx, agent } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const agentId = agent.id;
+  const submit = ctx.sessions.submissions.submit;
+  const visible = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  ctx.sessions.submissions.submit = async (input) => {
+    const receipt = await submit(input);
+    if (input.target.kind === "new") {
+      visible.resolve();
+      await release.promise;
+    } else receipt.status = "queued";
+    return receipt;
+  };
+  const root = activitySubmit.run(ctx, { agentId, key: "start", prompt: "Start" });
+  await visible.promise;
+  const [turn] = (await activityList.run(ctx, { agentId })).items;
+  const reply = activitySubmit.run(ctx, { agentId, threadId: turn.id, key: "next", prompt: "Continue" });
+  const outcome = Promise.all([root, reply]);
+  await expect(activitySubmit.run(ctx, { agentId, key: "unrelated", prompt: "other" })).rejects.toThrow("starting");
+  release.resolve();
+  const [first, next] = await outcome;
+  expect(next.sessionId).toBe(first.sessionId);
+  let stopped = false;
+  ctx.sessions.stop = async () => {
+    stopped = true;
+    return undefined as never;
+  };
+  await expect(runsStop.run(ctx, { runId: next.id })).rejects.toThrow("queued");
+  expect(stopped).toBe(false);
 });

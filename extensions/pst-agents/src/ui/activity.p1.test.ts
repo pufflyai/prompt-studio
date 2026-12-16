@@ -56,3 +56,17 @@ test("rapid replies get distinct keys and receipts without waiting for Activity 
   expect(new Set(keys).size).toBe(2);
   refresh.resolve();
 });
+
+test("overlapping lost replies retain separate retry keys for their attachments", async () => {
+  const keys: string[] = [];
+  const send = createTaskSender(async ({ key }) => {
+    keys.push(key);
+    if (keys.length <= 2) throw new Error("offline");
+    return { requestId: key };
+  });
+  const reply = (fileId: string) => send("Look", true, "thread", [{ fileId, name: "file" }]);
+  await Promise.allSettled([reply("a"), reply("b")]);
+  await reply("a");
+  await reply("b");
+  expect(keys.slice(2)).toEqual(keys.slice(0, 2));
+});

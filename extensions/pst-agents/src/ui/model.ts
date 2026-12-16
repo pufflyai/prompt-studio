@@ -9,41 +9,31 @@ export function mergePage<T extends { id: string }>(fresh: readonly T[], retaine
 type Attachment = { fileId: string; name: string };
 type Task = { key: string; prompt: string; threadId?: string; attachments?: Attachment[] };
 
-function taskForDraft(
-  previous: Task | undefined,
-  prompt: string,
-  threadId: string | undefined,
-  attachments: Attachment[],
-) {
-  if (previous?.prompt === prompt && JSON.stringify(previous.attachments ?? []) === JSON.stringify(attachments))
-    return previous;
-  return {
-    key: crypto.randomUUID(),
-    prompt,
-    ...(threadId ? { threadId } : {}),
-    ...(attachments.length ? { attachments } : {}),
-  };
-}
-
 export function createTaskSender<T extends { requestId?: string; status?: string }>(
   submit: (input: Task) => Promise<T>,
   refresh?: () => Promise<void>,
 ) {
-  const attempts = new Map<string | undefined, Task>();
+  const attempts = new Map<string, string>();
   let starting = false;
   return async (prompt: string, enabled: boolean, threadId?: string, attachments: Attachment[] = []) => {
     if (!enabled) throw new Error("Turn Supervisor On to submit this draft.");
     if (!threadId && starting) return;
-    const request = taskForDraft(attempts.get(threadId), prompt, threadId, attachments);
-    attempts.delete(threadId);
+    const draft = JSON.stringify([threadId, prompt, attachments]);
+    const key = attempts.get(draft) ?? crypto.randomUUID();
+    attempts.delete(draft);
     if (!threadId) starting = true;
     try {
-      const result = await submit(request);
+      const result = await submit({
+        key,
+        prompt,
+        threadId,
+        ...(attachments.length ? { attachments } : {}),
+      });
       if (result.requestId) void refresh?.();
-      else if (result.status !== "refused") attempts.set(threadId, request);
+      else if (result.status !== "refused") attempts.set(draft, key);
       return result;
     } catch (error) {
-      attempts.set(threadId, request);
+      attempts.set(draft, key);
       throw error;
     } finally {
       if (!threadId) starting = false;

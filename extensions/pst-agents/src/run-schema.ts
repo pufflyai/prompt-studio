@@ -21,6 +21,7 @@ export const runSchema = z.strictObject({
   params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
   workspaceId: z.string(),
   threadId: z.string().optional(),
+  targetSessionId: z.string().optional(),
   previousRunId: z.string().optional(),
   contextWorkspaceId: z.string().optional(),
   configRevision: z.string(),
@@ -95,7 +96,7 @@ export function createRunIntent(
   promptHash: string,
   prior?: AgentRun,
 ): AgentRun {
-  const reply = trigger.kind === "manual" && thread;
+  const reply = trigger.kind === "manual" ? thread : undefined;
   // The Activity index breaks timestamp ties by hash, which can reverse rapid replies.
   const earliest = reply ? Date.parse((prior ?? reply).createdAt) + 1 : 0;
   const model = thread ? thread.model : agent.harness.model;
@@ -116,7 +117,8 @@ export function createRunIntent(
     memoryRevision: thread?.memoryRevision ?? agent.memoryRevision,
     ...(agent.learningPolicyRevision ? { learningPolicyRevision: agent.learningPolicyRevision } : {}),
     status: "uncertain",
-    sessionId: reply ? reply.sessionId : null,
+    sessionId: null,
+    ...(reply?.sessionId ? { targetSessionId: reply.sessionId } : {}),
     ...(prior ? { previousRunId: prior.id } : {}),
     agentName: supervisorName,
     admissionKey: `agent-run:${id}`,
@@ -149,6 +151,7 @@ export function isMatchingRunReceipt(
       receipt.key === run.admissionKey &&
       receipt.projectId === run.projectId &&
       receipt.deviceId === run.deviceId &&
+      (!run.targetSessionId || receipt.sessionId === run.targetSessionId) &&
       (!run.sessionId || receipt.sessionId === run.sessionId) &&
       (!run.requestId || receipt.requestId === run.requestId),
   );

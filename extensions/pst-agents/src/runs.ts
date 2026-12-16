@@ -144,7 +144,9 @@ export class AgentBusy extends Error {}
 async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null, thread?: AgentRun) {
   let id = activeRunId;
   while (id) {
-    if (admissions.has(flightId(ctx.projectId, id))) throw new AgentBusy("This agent is starting a request.");
+    const pending = admissions.get(flightId(ctx.projectId, id));
+    if (pending && thread?.id !== id) throw new AgentBusy("This agent is starting a request.");
+    if (pending) await pending;
     const saved = await readRun(ctx.storage, id);
     const { run, receipt } = await refreshForAvailability(ctx, saved);
     if (run.requestStatus === "completed") return;

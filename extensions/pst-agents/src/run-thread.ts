@@ -58,7 +58,7 @@ export async function replyTarget(ctx: CommandContext, agent: Agent, run: AgentR
   const thread = await replyThread(ctx, run.agentId, agent.deviceId, threadId, run.triggerKind === "routine");
   if (
     run.triggerKind === "manual" &&
-    (agent.activeRunId !== run.id || (run.sessionId && run.sessionId !== thread.sessionId))
+    (agent.activeRunId !== run.id || (run.targetSessionId && run.targetSessionId !== thread.sessionId))
   ) {
     throw unavailableThread();
   }
