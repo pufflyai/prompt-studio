@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type PreparedExtensionRevision, preparedRevisionState, readAcceptedRevision } from "pstdio-extensions";
+import {
+  isPreparationHost,
+  type PreparedExtensionRevision,
+  preparedRevisionState,
+  readAcceptedRevision,
+} from "pstdio-extensions";
 import { releaseBundleViews } from "pstdio-extensions/distribution";
 import { readPublishedWebview } from "pstdio-extensions/prepared-cache";
 import { runExtensionPreparation } from "./extension-preparation";
@@ -15,6 +20,8 @@ import type { InstalledSourceWithManifest } from "./extension-webview-build-runn
 import { expectedWebviewBuildSource } from "./extension-webview-build-runner";
 import type { loadCurrentWebviewSource } from "./extension-webview-source-load";
 import { resolveManagedWebviewPaths } from "./extension-webviews";
+import { readOriginalReleaseWebviews } from "./prepared-release-bundle";
+import { matchesPreparedReleaseSource } from "./release-working-copy";
 
 const isPublished = (distDir: string, artifact: { id: string; distDir: string }) => {
   const expected = `prepared:${artifact.id}`;
@@ -64,22 +71,26 @@ export const hasAcceptedWebviews = async (
   return !!(row && accepted && (await publishAcceptedWebviews(row, cacheRoot, accepted, viewId)));
 };
 
-export const matchesAcceptedReleaseWebviews = async (
-  row: InstalledSourceWithManifest,
-  revision: PreparedExtensionRevision,
-) => {
-  if (!revision.prebuiltRelease || !revision.webviews) return false;
+const hasBundledWebviews = (revision: PreparedExtensionRevision) => {
+  if (!revision.webviews) return false;
   const bundleViews = join(dirname(revision.packagePath), releaseBundleViews);
-  if (
-    !Object.values(revision.webviews).every(
-      (view) => dirname(view.distDir) === bundleViews && existsSync(publishedWebviewModule(view.distDir)),
-    )
-  )
-    return false;
-  return runExtensionPreparation<boolean>("source.matches-release", {
-    sourcePath: row.source_path,
-    packagePath: revision.packagePath,
-  });
+  return Object.values(revision.webviews).every(
+    (view) => dirname(view.distDir) === bundleViews && existsSync(publishedWebviewModule(view.distDir)),
+  );
+};
+
+const matchesReleaseSource = (sourcePath: string, revision: PreparedExtensionRevision) => {
+  const input = { sourcePath, packagePath: revision.packagePath };
+  return isPreparationHost
+    ? runExtensionPreparation<boolean>("source.matches-release", input)
+    : matchesPreparedReleaseSource(input);
+};
+
+export const matchingReleaseRevision = async (sourcePath: string, revision: PreparedExtensionRevision) => {
+  if (!revision.prebuiltRelease || !revision.webviews || !(await matchesReleaseSource(sourcePath, revision))) return;
+  if (hasBundledWebviews(revision)) return revision;
+  const original = { ...revision, webviews: await readOriginalReleaseWebviews(revision) };
+  if (hasBundledWebviews(original)) return original;
 };
 
 export const retainAcceptedWebviews = async (row: InstalledSourceWithManifest | null, cacheRoot: string) => {
@@ -89,7 +100,9 @@ export const retainAcceptedWebviews = async (row: InstalledSourceWithManifest | 
   const views = Object.keys(revision.webviews);
   if (!views.length) return views;
   if (
-    (await matchesAcceptedReleaseWebviews(row, revision)) &&
+    revision.prebuiltRelease &&
+    hasBundledWebviews(revision) &&
+    (await matchesReleaseSource(row.source_path, revision)) &&
     (await publishAcceptedWebviews(row, cacheRoot, revision))
   )
     return views;

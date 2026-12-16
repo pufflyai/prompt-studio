@@ -2,18 +2,23 @@ import { existsSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { collectRevisionDependencies, hashRevisionSource } from "pstdio-extensions/revision-dependencies";
 
-const hasEditableDependencies = (path: string) => {
-  for (let directory = path; ; directory = dirname(directory)) {
-    if (existsSync(join(directory, "node_modules"))) return true;
-    if (dirname(directory) === directory) return false;
+// A release ships its packages in the bundle. Only look for editable installs
+// between each importer and the extension root, never in the enclosing project.
+const hasNestedDependencies = (root: string, entries: string[]) => {
+  const checked = new Set([root]);
+  for (const entry of entries) {
+    for (let directory = dirname(entry); !checked.has(directory); directory = dirname(directory)) {
+      if (existsSync(join(directory, "node_modules"))) return true;
+      checked.add(directory);
+    }
   }
+  return false;
 };
 
 export const matchesPreparedReleaseSource = (input: { sourcePath: string; packagePath: string }) => {
   try {
     const source = realpathSync(input.sourcePath);
-    // Keep the normal freshness check when local dependency edits can affect the build.
-    if (hasEditableDependencies(input.sourcePath) || hasEditableDependencies(source)) return false;
+    if (existsSync(join(source, "node_modules"))) return false;
     const entries: string[] = [];
     const sourceHash = hashRevisionSource(source, (path) => {
       // Include every possible script/CSS entry, including frontend-only package assets.
@@ -21,9 +26,11 @@ export const matchesPreparedReleaseSource = (input: { sourcePath: string; packag
         entries.push(join(source, path));
       return true;
     });
+    if (hasNestedDependencies(source, entries)) return false;
     const dependencies = collectRevisionDependencies(source, {
       entryPaths: entries.length ? entries : undefined,
       target: "browser",
+      packages: "external",
     });
     const insideSource = (path: string) => {
       const rel = relative(source, path);
