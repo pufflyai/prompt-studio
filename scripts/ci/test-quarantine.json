@@ -129,40 +129,6 @@
     "failureMessageIncludes": ["the gesture starts on the group header (target: null)"]
   },
   {
-    "runner": "playwright",
-    "file": "packages/e2e/src/packaged/packaged-public-text-sync.p2.spec.ts",
-    "name": "native and an installed public editor converge across encrypted hosts and recover edits made while the home host is stopped",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1528",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/49651395520/job/152925191077",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/49649619123/job/152921840288",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/49579080159/job/152665457097",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/49567984265/job/152626665233",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/49648515166/job/152914889896"
-    ],
-    "removalCriteria": "Diagnose the intermittent encrypted two-host public text sync timeouts on Linux x64 in PS-1528. The unchanged cases failed their original 5000 ms polls at different steps: online convergence, the offline sync status after the relay stops, and the merged offline edits after both hosts report synced. They passed in the same browser shard with unchanged test and covered code. Treat the lost-merge failure as a possible product defect until the cause is known. Restore both cases to the stable lane after a cause repair and first-attempt Linux x64 evidence, keeping the encrypted two-host workload, every assertion and the original timeouts. Run each case once in its separate lane; setup failures such as bun install, other failures, cleanup failures, retries, skipped cases and missing or incomplete execution remain blocking.",
-    "failureMessageIncludes": ["Timeout 5000ms exceeded while waiting on the predicate"]
-  },
-  {
-    "runner": "playwright",
-    "file": "packages/e2e/src/packaged/packaged-public-text-sync.p2.spec.ts",
-    "name": "installed and an installed public editor converge across encrypted hosts and recover edits made while the home host is stopped",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1528",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/49651395520/job/152925191077",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/49649619123/job/152921840288",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/49579080159/job/152665457097",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/49567984265/job/152626665233",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/49648515166/job/152914889896"
-    ],
-    "removalCriteria": "Diagnose the intermittent encrypted two-host public text sync timeouts on Linux x64 in PS-1528. The unchanged cases failed their original 5000 ms polls at different steps: online convergence, the offline sync status after the relay stops, and the merged offline edits after both hosts report synced. They passed in the same browser shard with unchanged test and covered code. Treat the lost-merge failure as a possible product defect until the cause is known. Restore both cases to the stable lane after a cause repair and first-attempt Linux x64 evidence, keeping the encrypted two-host workload, every assertion and the original timeouts. Run each case once in its separate lane; setup failures such as bun install, other failures, cleanup failures, retries, skipped cases and missing or incomplete execution remain blocking.",
-    "failureMessageIncludes": ["Timeout 5000ms exceeded while waiting on the predicate"]
-  },
-  {
     "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/harness-commands.p2.spec.ts",
     "name": "uses native-modes native command state across submission and reconnect",
