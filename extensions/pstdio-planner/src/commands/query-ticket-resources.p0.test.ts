@@ -32,13 +32,16 @@ test("an exact shorthand precedes title matches even on a one-result page", asyn
   for (const title of ["T-2 in title", "Referenced ticket", "Another T-2 match"])
     await createTicketCommand.run(...makeCommandArgs({ storage, params: { title } }));
   const ctx = makeCommandContext({ storage, params: {} });
-  const result = await queryTicketResources(ctx, {
-    query: "T-2",
-    providerId: "tickets",
-    limit: 1,
-    renderer: { rendererId: "tickets" },
-  });
+  const input = { query: "T-2", providerId: "tickets", limit: 1, renderer: { rendererId: "tickets" } };
+  const result = await queryTicketResources(ctx, input);
   expect(result.items.map((item) => item.label)).toEqual(["T-2 Referenced ticket"]);
+  expect(result.nextCursor).toBeString();
+  const second = await queryTicketResources(ctx, { ...input, cursor: result.nextCursor });
+  expect(second.items.map((item) => item.label)).toEqual(["T-1 T-2 in title"]);
+  expect(second.nextCursor).toBeString();
+  const third = await queryTicketResources(ctx, { ...input, cursor: second.nextCursor });
+  expect(third.items.map((item) => item.label)).toEqual(["T-3 Another T-2 match"]);
+  expect(third.nextCursor).toBeUndefined();
 });
 
 test("suggestions preserve the parent path without reading board badges", async () => {

@@ -20,27 +20,47 @@ const activeMatches = (predicate?: StoragePredicate): StoragePredicate =>
 
 type QueryArgs = Parameters<CommandPaletteResourceContribution["query"]>;
 
-export const queryTicketResources = async (ctx: QueryArgs[0], input: QueryArgs[1] & { cursor?: string }) => {
-  const query = (input.query ?? "").trim().toLowerCase();
-  const limit = Math.min(input.limit ?? 100, 100);
-  await ensureTicketStorage(ctx);
-  const index = await boardTicketIndex(ctx.storage);
-  const matches = query ? await ctx.resources.findByShorthand({ kind: "ticket", shorthand: query.toUpperCase() }) : [];
+const searchPredicates = async (ctx: QueryArgs[0], query: string) => {
+  if (!query) return {};
+  const matches = await ctx.resources.findByShorthand({ kind: "ticket", shorthand: query.toUpperCase() });
   const matchedIds = matches.map(({ id }) => id);
   const [prefix, suffix] = query.split(/ (.*)/s);
   const any: StoragePredicate[] = [contains("title", query), contains("shorthand", query)];
   if (suffix !== undefined) any.push({ all: [contains("shorthand", prefix), contains("title", suffix)] });
 
+  const exact: StoragePredicate | undefined =
+    matchedIds.length || /-\d+$/.test(query)
+      ? {
+          any: [
+            { field: "id", op: "in", value: matchedIds },
+            { field: "shorthand", op: "eq", value: query.toUpperCase() },
+          ],
+        }
+      : undefined;
+  const text: StoragePredicate = exact ? { all: [{ any }, { not: exact }] } : { any };
+  return { exact, text };
+};
+
+export const queryTicketResources = async (ctx: QueryArgs[0], input: QueryArgs[1] & { cursor?: string }) => {
+  const query = (input.query ?? "").trim().toLowerCase();
+  const limit = Math.min(input.limit ?? 100, 100);
+  if (limit <= 0) return { items: [] };
+  await ensureTicketStorage(ctx);
+  const index = await boardTicketIndex(ctx.storage);
+  const { exact, text } = await searchPredicates(ctx, query);
   // Search the same active index as the board, without computing card badges and linked resources per keystroke.
   const selected = new Map<string, TicketSummary>();
-  const collect = async (predicate: StoragePredicate | undefined, exact: boolean, start?: string) => {
+  const visible = (ticket: TicketSummary | undefined, phase: "exact" | "matches"): ticket is TicketSummary =>
+    !!ticket && (phase === "exact" || ticketDisplayTitle(ticket).toLowerCase().includes(query));
+  const collect = async (predicate: StoragePredicate | undefined, phase: "exact" | "matches", start?: string) => {
     let cursor = start,
       revision: string | undefined;
-    while (selected.size < limit) {
+    while (true) {
+      // If exact matches filled the page, look ahead without consuming the first title match.
       const page = await ctx.storage.records.query({
         index,
         fields: ["id", "shorthand", "title", "parentId"],
-        limit: limit - selected.size,
+        limit: Math.max(1, limit - selected.size),
         cursor,
         revision,
         where: activeMatches(predicate),
@@ -48,28 +68,27 @@ export const queryTicketResources = async (ctx: QueryArgs[0], input: QueryArgs[1
       });
       for (const { fields } of page.records) {
         const ticket = ticketQuerySummary(fields);
-        if (!ticket || (!exact && !ticketDisplayTitle(ticket).toLowerCase().includes(query))) continue;
+        if (!visible(ticket, phase)) continue;
+        if (selected.size === limit) return cursor ?? "matches";
         selected.set(ticket.id, ticket);
-        if (selected.size === limit) break;
       }
       if (!page.cursor) return undefined;
+      if (selected.size === limit) return page.cursor;
       cursor = page.cursor;
       revision = page.revision;
     }
-    return cursor;
   };
-  if (!input.cursor && query && (matchedIds.length || /-\d+$/.test(query))) {
-    await collect(
-      {
-        any: [
-          { field: "id", op: "in", value: matchedIds },
-          { field: "shorthand", op: "eq", value: query.toUpperCase() },
-        ],
-      },
-      true,
-    );
+  // Exact and text matches are disjoint, including across requests with a one-item limit.
+  const resumeExact = input.cursor?.startsWith("exact:");
+  let nextCursor: string | undefined;
+  if (exact && (!input.cursor || resumeExact)) {
+    const more = await collect(exact, "exact", input.cursor?.slice(6));
+    if (more) nextCursor = `exact:${more}`;
   }
-  const nextCursor = await collect(query ? { any } : undefined, false, input.cursor);
+  if (!nextCursor) {
+    const start = resumeExact || input.cursor === "matches" ? undefined : input.cursor;
+    nextCursor = await collect(text, "matches", start);
+  }
   const parents = await readTicketParentLookup(ctx, selected);
   const extensionId = plannerOwnerFor(ctx);
   const items = [...selected.values()].map((ticket) => {
