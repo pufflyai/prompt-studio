@@ -1,4 +1,5 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { loadAgent } from "./profiles";
 import { recallAgent, recallSchema } from "./recall";
 import { isTerminalRequest } from "./run-expiry";
 import { refreshRun } from "./runs";
@@ -26,8 +27,13 @@ export const runsStop = defineCommand({
     if (run.triggerKind === "scheduled") {
       throw new Error("Open the wake's session to stop the active request.");
     }
-    if (run.previousRunId && run.requestStatus === "queued") {
-      throw new Error("Stopping a queued reply would interrupt the current turn.");
+    if (run.threadId && run.requestStatus === "queued") {
+      const { agent } = await loadAgent(ctx.storage, run.agentId);
+      const prior = run.previousRunId ? await refreshRun(ctx, run.previousRunId) : null;
+      const session = await ctx.sessions.get(run.sessionId);
+      if (agent.activeRunId !== run.id || (prior && !isTerminalRequest(prior)) || session?.status !== "queued") {
+        throw new Error("Cannot stop this queued reply separately from other work in the session.");
+      }
     }
     await ctx.sessions.stop(run.sessionId);
     return refreshRun(ctx, input.runId);

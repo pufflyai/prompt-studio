@@ -658,9 +658,14 @@ test("rapid Activity replies queue in order and keep the agent busy until the th
   receipts.get(other.admissionKey!)!.status = "completed";
   const first = await start("start");
   const submit = ctx.sessions.submissions.submit;
+  // Model the host's per-session FIFO behind the running root.
+  const queue = [receipts.get(first.admissionKey!)!];
   ctx.sessions.submissions.submit = async (input) => {
     const receipt = await submit(input);
-    if (input.target.kind === "existing") receipt.status = "queued";
+    if (input.target.kind === "existing" && !queue.includes(receipt)) {
+      if (queue.length) receipt.status = "queued";
+      queue.push(receipt);
+    }
     return receipt;
   };
   const reply = (key: string, threadId = first.id) =>
@@ -683,7 +688,14 @@ test("rapid Activity replies queue in order and keep the agent busy until the th
   await expect(reply("switch", other.id)).rejects.toThrow("active request");
   for (const turn of [first, second, third]) {
     await expect(start("new")).rejects.toThrow("active request");
-    receipts.get(turn.admissionKey!)!.status = "completed";
+    const running = queue.shift()!;
+    expect(running).toMatchObject({ key: turn.admissionKey, status: "running" });
+    running.status = "completed";
+    if (queue[0]) queue[0].status = "running";
+    expect((await read()).map(([, status]) => status)).toEqual([
+      ...Array(3 - queue.length).fill("completed"),
+      ...queue.map((item) => item.status),
+    ]);
   }
   expect(await read()).toEqual([
     ["start", "completed"],
@@ -730,6 +742,9 @@ test("Activity can recover an unconfirmed reply after reopening the thread", asy
   const list = await activityList.run(ctx, { agentId, threadId: root.id });
   expect(list.items.find((item) => item.id === reply.id)).toMatchObject({ needsResolution: true, canOpen: true });
   ctx.sessions.submissions.submit = submit;
+  await expect(activitySubmit.run(ctx, { agentId, threadId: root.id, key: "later", prompt: "Later" })).rejects.toThrow(
+    "unconfirmed",
+  );
   expect(await retrySavedRun(ctx, reply.id, "manual")).toMatchObject({ sessionId: root.sessionId, requestId: "r2" });
 });
 
@@ -782,9 +797,59 @@ test("a reply queued only for capacity can be stopped", async () => {
   const reply = await wakeAgent(ctx, { agentId: agent.id, key: "reply", prompt: "reply", threadId: first.id });
   const receipt = receipts.get(reply.admissionKey!)!;
   receipt.status = "queued";
+  ctx.sessions.get = async () => ({ status: "queued" }) as never;
   ctx.sessions.stop = async () => {
     receipt.status = "cancelled";
     return undefined as never;
   };
   expect((await runsStop.run(ctx, { runId: reply.id })).requestStatus).toBe("cancelled");
+});
+
+test("a reply can stop once the earlier turn finishes and only capacity is pending", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  const first = await wakeAgent(ctx, { agentId: agent.id, key: "root", prompt: "start" });
+  const reply = await wakeAgent(ctx, { agentId: agent.id, key: "reply", prompt: "reply", threadId: first.id });
+  receipts.get(first.admissionKey!)!.status = "completed";
+  const receipt = receipts.get(reply.admissionKey!)!;
+  receipt.status = "queued";
+  ctx.sessions.get = async () => ({ status: "queued" }) as never;
+  ctx.sessions.stop = async () => {
+    receipt.status = "cancelled";
+    return undefined as never;
+  };
+  expect((await runsStop.run(ctx, { runId: reply.id })).requestStatus).toBe("cancelled");
+});
+
+test("a competing worker can wait for an intent published before its admission starts", async () => {
+  const { ctx, agent, inputs } = await routineFixture();
+  const first = await wakeAgent(ctx, { agentId: agent.id, key: "root", prompt: "start" });
+  const visible = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const other = {
+    ...ctx,
+    events: {
+      ...ctx.events,
+      emit: async () => {
+        visible.resolve();
+        await release.promise;
+        return undefined as never;
+      },
+    },
+  };
+  const input = { agentId: agent.id, prompt: "follow", threadId: first.id };
+  const pending = wakeAgent(other, { ...input, key: "second" });
+  await visible.promise;
+  const next = wakeAgent(ctx, { ...input, key: "third" });
+  const timer = setTimeout(() => release.resolve(), 1600);
+  try {
+    await Promise.all([pending, next]);
+    expect(inputs.map((i) => i.key)).toEqual([
+      first.admissionKey!,
+      (await pending).admissionKey!,
+      (await next).admissionKey!,
+    ]);
+  } finally {
+    clearTimeout(timer);
+    release.resolve();
+  }
 });

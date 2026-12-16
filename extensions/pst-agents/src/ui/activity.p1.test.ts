@@ -97,3 +97,18 @@ test("identical overlapping failures can each recover their original receipt", a
   await reply();
   expect(keys.slice(2)).toEqual(keys.slice(0, 2));
 });
+
+test("recovering a replacement draft retires the superseded lost receipt", async () => {
+  const keys: string[] = [];
+  const send = createTaskSender(async ({ key }) => {
+    keys.push(key);
+    if (keys.length <= 2) throw new Error("offline");
+    return { requestId: key };
+  });
+  await expect(send("A", true, "thread")).rejects.toThrow();
+  await expect(send("B", true, "thread")).rejects.toThrow();
+  await send("B", true, "thread");
+  await send("A", true, "thread");
+  expect(keys[2]).toBe(keys[1]);
+  expect(keys[3]).not.toBe(keys[0]);
+});

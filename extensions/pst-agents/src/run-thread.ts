@@ -2,6 +2,7 @@ import type { CommandContext } from "@pstdio/sdk/extensions";
 import type { Agent } from "./profiles";
 import { matchesRoutineSession } from "./routine-store";
 import { type AgentRun, loadRun } from "./runs";
+import { saveRecords } from "./storage";
 
 const replies = new Map<string, Promise<AgentRun>>();
 
@@ -73,17 +74,46 @@ export function matchesThread(run: AgentRun, thread?: AgentRun) {
 
 export class PendingReply extends Error {}
 
+export async function markUnconfirmedReply(
+  ctx: CommandContext,
+  saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
+) {
+  const { run, record } = saved;
+  if (!run.targetSessionId || run.status !== "uncertain" || run.reason) return;
+  await saveRecords(ctx.storage, [
+    {
+      recordId: record.recordId,
+      expectedRevision: record.revision,
+      set: { "/reason": "Acceptance is unconfirmed. Review this reply or retry it." },
+    },
+  ]);
+}
+
+function waitForAdmission(signal: AbortSignal, delay: number) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    const abort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", abort);
+      resolve();
+    }, delay);
+    signal.addEventListener("abort", abort, { once: true });
+  });
+}
+
 // A different worker can publish an intent before its host receipt becomes visible.
 // Re-read both records on contention. Never resubmit the other worker's prompt.
 export async function retryReply(ctx: CommandContext, send: () => Promise<AgentRun>) {
-  for (let delay = 10; ; delay *= 2) {
+  for (let delay = 10; ; delay = Math.min(500, delay * 2)) {
     ctx.signal.throwIfAborted();
     try {
       return await send();
     } catch (error) {
       if (!(error instanceof PendingReply)) throw error;
-      if (delay > 1000) throw new Error("This agent is starting a request. Retry your reply.");
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      await waitForAdmission(ctx.signal, delay);
     }
   }
 }

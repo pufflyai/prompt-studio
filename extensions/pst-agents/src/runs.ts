@@ -45,7 +45,7 @@ import {
   type WakeRequest,
   wakeSchema,
 } from "./run-schema";
-import { matchesThread, PendingReply, replyTarget, replyThread, retryReply } from "./run-thread";
+import { markUnconfirmedReply, matchesThread, PendingReply, replyTarget, replyThread, retryReply } from "./run-thread";
 import { bindRunWorkspace } from "./run-workspace";
 import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
@@ -124,6 +124,7 @@ async function saveReceipt(
     requestStatus: receipt.status,
     ...(receipt.exitCause ? { exitCause: receipt.exitCause } : {}),
   };
+  if (run.targetSessionId) delete updated.reason;
   if (JSON.stringify(run) !== JSON.stringify(updated)) {
     try {
       await saveRecords(ctx.storage, [
@@ -166,10 +167,13 @@ async function checkActiveRun(
   thread?: AgentRun,
 ) {
   const sameThread = matchesThread(active, thread);
+  if (sameThread && active.status === "uncertain" && active.targetSessionId) {
+    if (active.reason) throw new AgentBusy(active.reason);
+    throw new PendingReply();
+  }
   if (active.admissionKey) {
     if (!receipt && (await hasFinishedScheduledSession(ctx, active))) return;
     if (sameThread && receipt) return active;
-    if (sameThread && active.status === "uncertain") throw new PendingReply();
     throw new AgentBusy("This agent already has an active request.");
   }
   if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
@@ -270,6 +274,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         /* Another worker may have saved the same exact receipt. */
       }
     }
+    await markUnconfirmedReply(ctx, bound).catch(() => undefined);
     // A lost response remains recoverable through the durable host key, including after reload.
     return (await loadRun(ctx.storage, run.id))?.run ?? run;
   }

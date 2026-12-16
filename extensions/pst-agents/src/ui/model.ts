@@ -28,16 +28,15 @@ export function createTaskSender<T extends { requestId?: string; status?: string
   refresh?: () => Promise<void>,
 ) {
   const attempts = new Map<string | undefined, Task[]>();
-  function retireReplacedDrafts(threadId: string | undefined, failed: Task[], retry?: Task) {
-    // Preserve other retries and failures that arrived while this draft was in flight.
-    if (!retry && attempts.get(threadId) === failed) attempts.delete(threadId);
-  }
   let starting = false;
   return async (prompt: string, enabled: boolean, threadId?: string, attachments: Attachment[] = []) => {
     if (!enabled) throw new Error("Turn Supervisor On to submit this draft.");
     if (!threadId && starting) return;
     const failed = attempts.get(threadId) ?? [];
     const { task, retry } = takeAttempt(failed, prompt, threadId, attachments);
+    // A replacement draft supersedes settled failures. Concurrent sends still
+    // own their keys until each receives a receipt or records its own failure.
+    if (!retry) attempts.delete(threadId);
     if (!threadId) starting = true;
     const retain = () => attempts.set(threadId, (attempts.get(threadId) ?? []).concat(task));
     try {
@@ -46,7 +45,6 @@ export function createTaskSender<T extends { requestId?: string; status?: string
         if (result.status !== "refused") retain();
         return result;
       }
-      retireReplacedDrafts(threadId, failed, retry);
       void refresh?.();
       return result;
     } catch (error) {
