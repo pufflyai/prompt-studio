@@ -106,7 +106,13 @@ test("older hosts explain how to supply missing credentials", async () => {
 
 test("a verified bot connection explains when receiving Slack messages still needs setup", async () => {
   const { ctx } = await setup({ ...baseConnection, health: "verified" });
-  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Open Slack tools");
+  expect((await channelSettings.body.query(ctx)).groups?.[0]?.params).toContainEqual(
+    expect.objectContaining({
+      id: "defaultReplies",
+      type: "readOnly",
+      value: expect.stringContaining("Open Slack tools"),
+    }),
+  );
 });
 
 test("Slack setup rejects an invalid channel before saving and accepts a workspace alone", async () => {
@@ -360,7 +366,13 @@ test("first-time Slack setup distinguishes bot verification, the default binding
   expect(await status()).toMatchObject({ health: "verified", defaultReplies: "send_only", supervisorAlerts: "off" });
   await update({ inboundAppId: "A123" });
   expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
-  const before = (await form.query(ctx)).groups?.[0]?.description;
+  const replyField = async () =>
+    (await form.query(ctx)).groups?.[0]?.params.find((item) => item.id === "defaultReplies");
+  const before = await replyField();
+  expect(before).toMatchObject({ type: "readOnly" });
+  expect((await form.query(ctx)).groups?.[0]?.params).toContainEqual(
+    expect.objectContaining({ id: "supervisorAlerts", type: "readOnly" }),
+  );
   const { writeBinding } = await import("./inbound-store");
   const binding = {
     schema: 1 as const,
@@ -377,7 +389,7 @@ test("first-time Slack setup distinguishes bot verification, the default binding
   expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
   await writeBinding(storage, { ...binding, appId: "A123" });
   expect(await status()).toMatchObject({ defaultReplies: "bound", supervisorAlerts: "off" });
-  expect((await form.query(ctx)).groups?.[0]?.description).not.toBe(before);
+  expect(await replyField()).not.toEqual(before);
   await writeBinding(storage, { ...binding, appId: "A123", enabled: false });
   expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
 });

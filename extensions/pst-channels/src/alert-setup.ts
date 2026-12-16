@@ -21,7 +21,10 @@ export const routineChoices = defineCommand({
       if (!result.ok || !result.value) throw new Error("Open Supervisor on this device and enable a routine first.");
       for (const routine of result.value.items) {
         if (routine.enabled && routine.deviceId === value.deviceId) {
-          choices.push({ value: `${routine.id}@${routine.revision}`, label: `${routine.name} · ${routine.id}` });
+          choices.push({
+            value: `${routine.id}@${routine.revision}`,
+            label: `${routine.revision.slice(0, 8)} · ${routine.name}`,
+          });
         }
       }
       cursor = result.value.nextCursor ?? undefined;
@@ -62,7 +65,7 @@ export const approveAlerts = defineCommand({
       label: l10n("alerts.chooseRoutine", "Supervisor routine"),
       description: l10n(
         "alerts.reviewRoutine",
-        "Review the prompt in Supervisor → Routines. Only enabled routines appear here.",
+        "In Supervisor → Routines, open Edit to review the saved prompt. Match its version here. Only enabled routines appear.",
       ),
       options: { command: routineChoices.ref, valueField: "value", labelField: "label" },
     }),

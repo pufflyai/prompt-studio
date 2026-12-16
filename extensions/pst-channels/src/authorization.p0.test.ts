@@ -225,7 +225,7 @@ test("Slack owners can select an enabled routine and exact audience and see when
   const routine = {
     id: "routine",
     name: "Check project status",
-    revision: "v1",
+    revision: "ed172b41-ce93-4ff5-b04e-57ee2adfa294",
     deviceId: owner.deviceId,
     enabled: true,
     agentEnabled: true,
@@ -244,6 +244,7 @@ test("Slack owners can select an enabled routine and exact audience and see when
   const destinations = await destinationChoices.run(ctx, {});
   expect(routines).toHaveLength(1);
   expect(routines[0].label).toContain(routine.name);
+  expect(routines[0].label).toContain(routine.revision.slice(0, 8));
   expect(destinations[0].label).toContain("T123/C123");
   const selection = { routine: routines[0].value, destination: destinations[0].value };
   await expect(approveAlerts.run(ctx, selection)).rejects.toThrow();

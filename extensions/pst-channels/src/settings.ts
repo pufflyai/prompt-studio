@@ -19,13 +19,9 @@ const labels = (locale?: string) => {
   const bundle: Record<string, string> = /^fr(?:-|$)/i.test(locale ?? "") ? french : {};
   return (label: ReturnType<typeof l10n>) => bundle[label.$l10n] ?? label.default ?? label.$l10n;
 };
-const connectionSummary = async (
-  ctx: ExtensionContextBase,
-  t: ReturnType<typeof labels>,
-  value?: Connection,
-  supportsCredentials?: boolean,
-) => {
-  const status: Record<Exclude<Health, "verified">, string> = {
+const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, supportsCredentials?: boolean) => {
+  const status: Record<Health, string> = {
+    verified: t(l10n("settings.connected", "Connected")),
     stopped: t(l10n("settings.off", "Off")),
     queued: t(l10n("settings.connecting", "Connecting…")),
     starting: t(l10n("settings.connecting", "Connecting…")),
@@ -54,37 +50,36 @@ const connectionSummary = async (
       ),
     );
   if (!value) return t(l10n("settings.connect", "Connect a workspace"));
-  if (value.health !== "verified") return status[value.health];
+  return status[value.health];
+};
+
+const setupFields = async (ctx: ExtensionContextBase, t: ReturnType<typeof labels>, value?: Connection) => {
+  if (value?.health !== "verified") return [];
   const { defaultReplies, supervisorAlerts } = await setupStatus(ctx, value);
   const replies = {
     send_only: t(
       l10n(
         "settings.sendOnly",
-        "Connected for sending only. To receive messages, turn Slack off, save, then use Open Slack tools to configure inbound and restart.",
+        "Sending only. Turn Slack off and save. Use Open Slack tools → Connections to configure inbound and restart.",
       ),
     ),
     no_default: t(
       l10n(
         "settings.noDefault",
-        "Connected. No default channel selected. Check existing channels in Open Slack tools → Bindings.",
+        "No default channel selected. Check existing channels in Open Slack tools → Bindings.",
       ),
     ),
     needs_binding: t(
       l10n(
         "settings.needsBinding",
-        "Connected. To receive mentions in the default channel, use Open Slack tools → Bindings. For Supervisor, approve the channel in Supervisor → Instructions → Channels first.",
+        "For Supervisor, approve the channel in Supervisor → Instructions → Channels. Then add allowed members in Open Slack tools → Bindings.",
       ),
     ),
-    bound: t(l10n("settings.bound", "Connected. The default channel has a binding. Test it from an allowed account.")),
+    bound: t(l10n("settings.bound", "Binding saved. Test from an allowed account.")),
   };
   const alerts = {
-    off: t(
-      l10n(
-        "settings.alertsOff",
-        "For optional alerts, run “Approve Supervisor alerts in Slack” from the command palette.",
-      ),
-    ),
-    approved: t(l10n("settings.alertsApproved", "Supervisor alerts are approved for one routine.")),
+    off: t(l10n("settings.alertsOff", "Off. Run “Approve Supervisor alerts in Slack” from the command palette.")),
+    approved: t(l10n("settings.alertsApproved", "Approved for one routine.")),
     needs_review: t(
       l10n(
         "settings.alertsReview",
@@ -98,7 +93,20 @@ const connectionSummary = async (
       l10n("settings.alertsUnavailable", "Cannot verify the approved routine. Check Supervisor on this device."),
     ),
   };
-  return [replies[defaultReplies], alerts[supervisorAlerts]].join(" ");
+  return [
+    {
+      type: "readOnly" as const,
+      id: "defaultReplies",
+      name: t(l10n("settings.replies", "Default channel replies")),
+      value: replies[defaultReplies],
+    },
+    {
+      type: "readOnly" as const,
+      id: "supervisorAlerts",
+      name: t(l10n("settings.alerts", "Supervisor alerts")),
+      value: alerts[supervisorAlerts],
+    },
+  ];
 };
 const alias = "default";
 const stale = "Slack settings changed. Reopen Channels and try again.";
@@ -211,8 +219,9 @@ export const channelSettings = defineView({
             title: "Slack",
             collapsible: true,
             defaultCollapsed: !value && !input?.supportsCredentialFields,
-            description: await connectionSummary(ctx, t, value, input?.supportsCredentialFields),
+            description: connectionSummary(t, value, input?.supportsCredentialFields),
             params: [
+              ...(await setupFields(ctx, t, value)),
               {
                 id: "teamId",
                 type: "text",

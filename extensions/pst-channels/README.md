@@ -36,9 +36,11 @@ All configuration and inspection commands use the `pst pstdio.channels` namespac
 ## Supervisor alerts
 
 1. Save a default channel in **Settings → Channels** or add a destination in **Open Slack tools → Destinations**. Verify who can read the channel.
-2. Open **Supervisor → Routines** and review the prompt for an enabled routine, such as **Check project status**. It must return a channel message when an alert is warranted.
-3. Run **Approve Supervisor alerts in Slack** from the command palette. Choose the routine and destination, check the workspace and channel IDs, then confirm. This replaces any previous alert approval for the project.
+2. Open **Supervisor → Routines**, choose **Edit** on an enabled routine such as **Check project status**, and review the saved prompt. Note the eight characters beside **Saved version** and close the editor.
+3. Run **Approve Supervisor alerts in Slack** from the command palette. Match the version and routine name. Choose the destination, check the workspace and channel IDs, then confirm. If the version changed, review the updated prompt first. This replaces any previous alert approval for the project.
 4. Reopen **Settings → Channels** or run `pst pstdio.channels status` to check `supervisorAlerts`. Review again after editing, pausing or resuming the routine or changing its audience. Run **Turn off Supervisor alerts in Slack** to revoke approval.
+
+For a custom routine, ask Supervisor to return only a JSON object such as `{"activity":"Check complete","channel":"Review needed"}`. Use a nonempty Activity summary and a channel message of 1–3,000 characters, or `"channel":null` to stay quiet. A plain text reply stays in Activity.
 
 Supervisor can send one message per run. A routine reply with no channel message stays in Activity. Use **Open Slack tools → Deliveries** to verify Slack accepted a post.
 
