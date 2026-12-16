@@ -2,6 +2,11 @@ import { commandRef, defineCommand, l10n, params } from "@pstdio/sdk/extensions"
 import { listDestinations, readConnection } from "./store";
 import { configureAlerts } from "./supervisor-alerts";
 
+const profiles = commandRef<{ limit: number }, { items: { id: string; enabled: boolean; deviceId: string }[] }>({
+  extensionId: "pstdio.agents",
+  id: "list",
+});
+
 type Routine = { name: string; id: string; revision: string; deviceId: string; enabled: boolean };
 const listRoutines = commandRef<{ agentId: string; cursor?: string }, { items: Routine[]; nextCursor: string | null }>({
   extensionId: "pstdio.agents",
@@ -14,10 +19,15 @@ export const routineChoices = defineCommand({
   async run(ctx) {
     const { value } = await readConnection(ctx.storage);
     if (!value) return [];
+    const directory = await ctx.commands.execute(profiles, { params: { limit: 2 } });
+    const agents = directory.ok ? directory.value?.items : undefined;
+    const supervisor = agents?.find((agent) => agent.id === "project-agent") ?? agents?.[0];
+    if (!supervisor?.enabled || supervisor.deviceId !== value.deviceId)
+      throw new Error("Set up and enable Supervisor on the device connected to Slack.");
     const choices: { value: string; label: string }[] = [];
     let cursor: string | undefined;
     do {
-      const result = await ctx.commands.execute(listRoutines, { params: { agentId: "project-agent", cursor } });
+      const result = await ctx.commands.execute(listRoutines, { params: { agentId: supervisor.id, cursor } });
       if (!result.ok || !result.value) throw new Error("Open Supervisor on this device and enable a routine first.");
       for (const routine of result.value.items) {
         if (routine.enabled && routine.deviceId === value.deviceId) {
@@ -74,7 +84,7 @@ export const approveAlerts = defineCommand({
       label: l10n("alerts.chooseDestination", "Slack destination"),
       description: l10n(
         "alerts.reviewDestination",
-        "Choose a saved destination. This replaces any previous alert approval and allows one message per run.",
+        "Save a channel in Settings → Channels or add one in Open Slack tools → Destinations. Approval replaces the previous selection and allows one message per run.",
       ),
       options: { command: destinationChoices.ref, valueField: "value", labelField: "label" },
     }),

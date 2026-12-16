@@ -230,14 +230,19 @@ test("Slack owners can select an enabled routine and exact audience and see when
     enabled: true,
     agentEnabled: true,
   };
-  ctx.commands.execute = (async (ref: { id: string }) => ({
-    ok: true,
-    status: "success",
-    value:
-      ref.id === "routines.list"
-        ? { items: [routine, { ...routine, enabled: false, id: "paused" }], nextCursor: null }
-        : routine,
-  })) as typeof ctx.commands.execute;
+  ctx.commands.execute = (async (ref: { id: string }, input: { params: { agentId?: string } }) => {
+    const profile = { id: "original-supervisor", enabled: true, deviceId: owner.deviceId };
+    if (ref.id === "list") return { ok: true, status: "success", value: { items: [profile], nextCursor: null } };
+    if (ref.id === "routines.list") {
+      if (input.params.agentId !== profile.id) throw new Error("Unknown Supervisor.");
+      return {
+        ok: true,
+        status: "success",
+        value: { items: [routine, { ...routine, enabled: false, id: "paused" }], nextCursor: null },
+      };
+    }
+    return { ok: true, status: "success", value: routine };
+  }) as typeof ctx.commands.execute;
   const { status } = (await import("./connection")).connectionCommands;
   const { routineChoices, destinationChoices, approveAlerts, disableAlerts } = await import("./alert-setup");
   const routines = await routineChoices.run(ctx, {});

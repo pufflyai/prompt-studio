@@ -60,13 +60,13 @@ const setupFields = async (ctx: ExtensionContextBase, t: ReturnType<typeof label
     send_only: t(
       l10n(
         "settings.sendOnly",
-        "Sending only. Turn Slack off and save. Use Open Slack tools → Connections to configure inbound and restart.",
+        "Sending only. Turn Slack off and save. While off, save the Socket Mode app token. In Open Slack tools → Connections, configure inbound with the Slack app ID and restart.",
       ),
     ),
     no_default: t(
       l10n(
         "settings.noDefault",
-        "No default channel selected. Check existing channels in Open Slack tools → Bindings.",
+        "Save a channel ID below to select a default. Check existing channels in Open Slack tools → Bindings.",
       ),
     ),
     needs_binding: t(
