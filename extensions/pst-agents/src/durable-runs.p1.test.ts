@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
+import { activityAnswers } from "./activity-answers";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit, routinesList } from "./agent-ui";
 import { runIndex } from "./indexes";
@@ -198,10 +199,8 @@ test("Activity shows only the final answer and actions for that request", async 
   const receipt = f.receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
   receipt.assistantMessageIds = ["commentary", "answer"];
-  f.ctx.sessions.history.read = async ({ sessionId, messageId }) => ({
-    items: [
-      { sessionId, messageId: messageId!, role: "assistant", excerpt: "The ticket is active.", truncated: false },
-    ],
+  f.ctx.sessions.history.read = async ({ sessionId }) => ({
+    items: [{ sessionId, messageId: "answer", role: "assistant", excerpt: "The ticket is active.", truncated: false }],
     nextCursor: null,
     coverage: "complete",
     unavailable: [],
@@ -648,3 +647,283 @@ test.each(["pending link", "multibyte", "quiet", "legacy", "paused", "already pa
   "Activity and delivery respect the model's %s choice",
   checkDelivery,
 );
+
+test("Activity shares a long checkpoint across turns and refreshes until the session changes", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const first = await activitySubmit.run(ctx, { agentId: agent.id, key: "start", prompt: "Start" });
+  const a = receipts.get(first.admissionKey!)!;
+  a.status = "completed";
+  a.assistantMessageIds = ["first"];
+  const second = await activitySubmit.run(ctx, { agentId: agent.id, key: "next", prompt: "Next", threadId: first.id });
+  const b = receipts.get(second.admissionKey!)!;
+  b.status = "completed";
+  b.assistantMessageIds = ["second"];
+  const session = (await ctx.sessions.get(a.sessionId))!;
+  let version = "2026-12-16T10:00:00Z";
+  ctx.sessions.get = async (id) => ({ ...session, id, updatedAt: version });
+  let conversations = 0;
+  ctx.sessions.getConversation = async () => {
+    conversations++;
+    throw new Error("offline");
+  };
+  let starts = 0;
+  ctx.sessions.history.read = async ({ sessionId, cursor, messageId }) => {
+    if (!cursor) starts++;
+    const page = Number(cursor ?? 0);
+    return {
+      items:
+        page < 7
+          ? []
+          : ["first", "second"]
+              .filter((id) => !messageId || id === messageId)
+              .map((id) => ({
+                sessionId,
+                messageId: id,
+                role: "assistant" as const,
+                excerpt: id + version,
+                truncated: id === "second",
+              })),
+      nextCursor: page < 7 ? String(page + 1) : null,
+      coverage: "complete",
+      unavailable: [],
+      scannedBytes: 192 * 1024,
+    };
+  };
+  ctx.sessions.listActivity = async () => ({
+    items: [a, b].map((receipt) => ({
+      projectId: ctx.projectId,
+      resourceType: "session",
+      resourceId: receipt.sessionId,
+      sourceExtensionId: "planner",
+      eventType: "extension.command",
+      actorType: "system" as const,
+      actorId: null,
+      source: "api" as const,
+      createdAt: version,
+      id: receipt.requestId,
+      summary: receipt.requestId,
+      payloadJson: { metadata: { kind: "planner.ticket-change", requestId: receipt.requestId } },
+    })),
+    nextCursor: null,
+  });
+  const read = async () => {
+    const { items } = await activityList.run(ctx, { agentId: agent.id });
+    for (const receipt of [a, b]) {
+      const id = receipt.assistantMessageIds[0]!;
+      expect(items.find((item) => item.id === (receipt === a ? first.id : second.id))).toMatchObject({
+        answer: { text: id + version, truncated: receipt === b },
+        actions: [{ id: receipt.requestId }],
+      });
+    }
+  };
+  const fast = await activityList.run(ctx, { agentId: agent.id, deferAnswers: true });
+  const scoped = await activityList.run(ctx, {
+    agentId: agent.id,
+    ids: [second.id],
+    threadId: first.id,
+    deferAnswers: true,
+  });
+  expect(scoped.items.map((item) => item.id)).toEqual([second.id]);
+  expect(fast.items.map((item) => item.actions.length)).toEqual([1, 1]);
+  expect(fast.items.every((item) => item.answerPending)).toBe(true);
+  expect([starts, conversations]).toEqual([0, 0]);
+  const replies = await activityAnswers.run(ctx, { agentId: agent.id, ids: [first.id, second.id] });
+  expect(replies.map((row) => row.answer?.text)).toEqual([`first${version}`, `second${version}`]);
+  await read();
+  await read();
+  expect([starts, conversations]).toEqual([1, 1]);
+  version = "2026-12-16T10:01:00Z";
+  await read();
+  expect([starts, conversations]).toEqual([2, 2]);
+});
+
+test("Activity retries provisional answers and invalidates structured answers on checkpoint edits", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "recovery", prompt: "check" });
+  const receipt = receipts.get(turn.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["reply"];
+  const session = {
+    ...(await ctx.sessions.get(receipt.sessionId))!,
+    id: receipt.sessionId,
+    updatedAt: "2026-12-16T12:00:00Z",
+    changePositions: { reply: { id: "reply", position: 1, textDigest: "a".repeat(64) } },
+  };
+  ctx.sessions.get = async () => session;
+  ctx.sessions.history.read = async ({ sessionId }) => ({
+    items: [{ sessionId, messageId: "reply", role: "assistant", excerpt: "Progress", truncated: true }],
+    coverage: "complete",
+    unavailable: [],
+    scannedBytes: 4096,
+    nextCursor: null,
+  });
+  ctx.sessions.getConversation = async () => {
+    throw new Error("offline");
+  };
+  const read = async () => (await activityList.run(ctx, { agentId: agent.id })).items[0].answer?.text;
+  expect(await read()).toBe("Progress");
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  let reads = 0;
+  ctx.sessions.getConversation = async () => {
+    reads++;
+    started.resolve();
+    await gate.promise;
+    return {
+      session,
+      messages: [
+        {
+          id: "reply",
+          role: "assistant",
+          parts: [
+            { type: "text", text: "x".repeat(1400000) },
+            { type: "tool", tool: "sample" },
+            { type: "text", text: "Done" },
+          ],
+        },
+      ],
+    };
+  };
+  expect(await read()).toBe("Progress");
+  expect(reads).toBe(0);
+  setSystemTime(Date.now() + 61000);
+  try {
+    const pending = read();
+    await Promise.race([pending, started.promise]);
+    const concurrent = read();
+    await Bun.sleep(20);
+    gate.resolve();
+    expect(await Promise.all([pending, concurrent])).toEqual(["Done", "Done"]);
+  } finally {
+    setSystemTime();
+  }
+  expect(await read()).toBe("Done");
+  expect(reads).toBe(1);
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [
+      {
+        id: "reply",
+        role: "assistant",
+        parts: [
+          { type: "text", text: "Done" },
+          { type: "tool", tool: "sample" },
+        ],
+      },
+    ],
+  });
+  session.updatedAt = "2026-12-16T12:01:00Z";
+  expect(await read()).toBeUndefined();
+  session.updatedAt = "2026-12-16T12:02:00Z";
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [{ id: "reply", role: "assistant", parts: [{ type: "text", text: "Edited" }] }],
+  });
+  session.changePositions.reply = { id: "another", position: 2, textDigest: "b".repeat(64) };
+  expect(await read()).toBe("Edited");
+});
+
+test.each([true, false])("Activity isolates oversized history from the answer (same page %s)", async (samePage) => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "boundary", prompt: "check" });
+  const receipt = receipts.get(turn.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["answer", "reasoning"];
+  ctx.sessions.history.read = async ({ sessionId, cursor, limit }) => {
+    const items = [
+      { sessionId, messageId: "answer", role: "assistant" as const, excerpt: "Result", truncated: false },
+      { sessionId, messageId: "next", role: "user" as const, excerpt: "Continue", truncated: false },
+    ];
+    const start = Number(cursor ?? 0);
+    const end = start + (limit ?? 200);
+    const extra = !samePage && start < 2 ? "2" : null;
+    const omitted = samePage ? !start : start === 2;
+    return {
+      items: items.slice(start, end),
+      nextCursor: end < 2 ? String(end) : extra,
+      coverage: omitted ? "partial" : "complete",
+      unavailable: omitted ? [{ sessionId, code: "oversized_message" }] : [],
+      scannedBytes: 1024,
+    };
+  };
+  expect((await activityList.run(ctx, { agentId: agent.id })).items[0].answer?.text).toBe("Result");
+});
+
+test("Activity keeps searching after partial progress for the final answer", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const run = await activitySubmit.run(ctx, { agentId: agent.id, key: "partial", prompt: "check" });
+  const receipt = receipts.get(run.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["progress", "answer"];
+  ctx.sessions.history.read = async ({ sessionId, cursor }) => ({
+    items: [
+      {
+        sessionId,
+        messageId: cursor ? "answer" : "progress",
+        role: "assistant",
+        excerpt: cursor ? "Done" : "Working",
+        truncated: false,
+      },
+    ],
+    nextCursor: cursor ? null : "after",
+    coverage: cursor ? "complete" : "partial",
+    unavailable: [],
+    scannedBytes: 1000,
+  });
+  expect((await activityList.run(ctx, { agentId: agent.id })).items[0].answer?.text).toBe("Done");
+});
+
+test("Activity shares a long conversation across batches and validates its checkpoint after metadata edits", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const ids: string[] = [];
+  for (let index = 0; index < 13; index++) {
+    const run = await activitySubmit.run(ctx, {
+      agentId: agent.id,
+      key: `batch-${index}`,
+      prompt: "check",
+      threadId: ids[0],
+    });
+    ids.push(run.id);
+    const receipt = receipts.get(run.admissionKey!)!;
+    receipt.status = "completed";
+    receipt.assistantMessageIds = [run.id];
+  }
+  const session = { ...(await ctx.sessions.get("s1"))!, id: "s1", updatedAt: "2026-12-16T11:00:00Z" };
+  ctx.sessions.get = async () => session;
+  let reads = 0;
+  let revision = "first";
+  ctx.sessions.history.read = async ({ cursor }) => {
+    if (cursor && cursor !== revision) throw Error("stale_history_cursor");
+    return { items: [], coverage: "complete", nextCursor: revision, scannedBytes: 100, unavailable: [] };
+  };
+  const gate = Promise.withResolvers<void>();
+  ctx.sessions.getConversation = async () => {
+    reads++;
+    await gate.promise;
+    return {
+      session,
+      messages: [
+        { id: "old", role: "user", parts: [{ type: "text", text: "x".repeat(1400000) }] },
+        ...ids.map((id) => ({ id, role: "assistant" as const, parts: [{ type: "text" as const, text: revision }] })),
+      ],
+    };
+  };
+  const batch = (ids: string[]) => activityAnswers.run(ctx, { agentId: agent.id, ids });
+  const pending = Promise.all([batch(ids.slice(0, 12)), batch(ids.slice(12))]);
+  await Bun.sleep(30);
+  gate.resolve();
+  expect((await pending).flat().every((item) => item.answer?.text === "first")).toBe(true);
+  expect(reads).toBe(1);
+  session.updatedAt = "2026-12-16T11:01:00Z";
+  expect((await batch([ids[0]]))[0].answer?.text).toBe("first");
+  expect(reads).toBe(1);
+  revision = "changed";
+  session.updatedAt = "2026-12-16T11:02:00Z";
+  expect((await batch([ids[0]]))[0].answer?.text).toBe("changed");
+  expect(reads).toBe(2);
+});
