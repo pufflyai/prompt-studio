@@ -6,6 +6,7 @@ import {
 } from "@/shared/extensions/extension-readiness";
 import { openDashboardResource } from "@/shared/workbench/resource-openers";
 import type { ResourceRef } from "@/workbench/public/index";
+import { getLocalProjectDeletion } from "./data/local-project-deletion";
 import { findDashboardProjectRow } from "./data/project-data";
 import type { DesktopProjectTabsController } from "./desktop-project-tabs-controller";
 
@@ -26,7 +27,7 @@ const hasResourceLinks = (value: unknown): value is ResourceLinkBridge =>
 
 const openLink = (tabs: DesktopProjectTabsController, resource: ResourceRef) => {
   const { projectId } = resource;
-  if (!projectId || !findDashboardProjectRow(projectId)) {
+  if (!projectId || !findDashboardProjectRow(projectId) || getLocalProjectDeletion().hidden(projectId)) {
     tabs
       .getActiveWorkbench()
       ?.notifications.show({ level: "error", title: "The linked project is unavailable on this device." });

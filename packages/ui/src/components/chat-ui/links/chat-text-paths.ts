@@ -12,7 +12,7 @@ const resourceToken = (value: string) => {
   // URLSearchParams escapes brackets, so a closer can belong to prose that began several words earlier.
   if (source.includes("?")) return { source: source.replace(/[)\]}.,;:!?]+$/, ""), offset: prefix.length };
   if (prefix) source = source.replace(/[.,;:!?]+$/, "");
-  else source = source.replace(/[,;:]+$/, "");
+  else source = source.replace(/[\]},;:]+$/, "");
   for (const wrapper of [...prefix].reverse()) {
     if (!source.endsWith(delimiters[wrapper]!)) return;
     source = source.slice(0, -1);

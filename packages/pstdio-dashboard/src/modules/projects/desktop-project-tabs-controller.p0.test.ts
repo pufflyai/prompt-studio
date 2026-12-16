@@ -11,6 +11,7 @@ import { setDashboardExtensionsRegisteredProject } from "@/shared/extensions/ext
 import { createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
 import { registerWorkspaceProviderViews, workspacePages } from "@/workspaces-provider.test-support";
 import { openProjectTabSettings } from "./components/desktop-project-tabs";
+import { getLocalProjectDeletion } from "./data/local-project-deletion";
 import { DesktopProjectTabsController } from "./desktop-project-tabs-controller";
 import { connectDesktopResourceLinks } from "./desktop-resource-links";
 import { createProjectsModule } from "./module";
@@ -359,6 +360,16 @@ test("desktop resource links select only available projects and yield to newer t
   expect(tabs.getProjectIds()).not.toContain("missing");
 
   projectId = "second";
+  const hidden = spyOn(getLocalProjectDeletion(), "hidden").mockImplementation((id) => id === projectId);
+  try {
+    notify!();
+    await Promise.resolve();
+    expect(tabs.getActiveWorkbench()).toBe(workbenchOf("first"));
+    expect(tabs.getProjectIds()).not.toContain("second");
+  } finally {
+    hidden.mockRestore();
+  }
+
   notify!();
   await Promise.resolve();
   const second = workbenchOf("second")!;
