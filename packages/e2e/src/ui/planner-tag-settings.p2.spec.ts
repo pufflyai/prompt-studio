@@ -18,6 +18,7 @@ test("puts new tags first and discards open tag and option drafts on reset", asy
     await page.goto(`/projects/${id}`);
     await page.getByText("Settings", { exact: true }).last().click();
     const dialog = page.getByRole("dialog").last();
+    await dialog.getByRole("option", { name: "Project Planner", exact: true }).click();
     await dialog.getByRole("option", { name: "Ticket tags", exact: true }).click();
     const panel = page.frameLocator('iframe[title="Ticket tags"]');
     const add = panel.getByRole("button", { name: "Add tag", exact: true });

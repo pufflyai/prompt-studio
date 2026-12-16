@@ -4,7 +4,7 @@ Manage saved conversations from the session breadcrumb or its row in the Session
 
 This page describes the session menu from the release after 0.43.x. In 0.43.x, you can rename a session from its breadcrumb and archive it with `pst sessions archive --id <session-id>`. Release 0.43.x cannot delete a session.
 
-Choosing **New session** opens its composer. Opening a ticket or workspace previews its latest related session as an unpinned tab. This follows the shared **Open related resources** setting in Appearance, which is on by default. Turn it off to open related sessions only when you choose them. Creating a session from the UI opens it in either setting.
+Choosing **New session** opens its composer. Opening a ticket or workspace previews its latest related session as an unpinned tab. Creating a session opens it immediately.
 
 While a response is running, press Enter to queue the draft. Press Command+Enter on macOS or Ctrl+Enter on other platforms to send it directly to the active response when the harness accepts live input. Direct sends use the active response’s settings.
 

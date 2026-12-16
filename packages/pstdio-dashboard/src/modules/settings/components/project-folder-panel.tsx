@@ -74,8 +74,8 @@ export const ProjectFolderPanel = (props: { projectId?: string; workbench: Workb
   return (
     <Stack gap="md" position="relative">
       <ParamEditor
+        variant="settings"
         changeDelay={0}
-        fullWidth
         readOnly={renaming}
         params={[
           { id: "name", name: "Project name", type: "text", singleLine: true, defaultValue: name },

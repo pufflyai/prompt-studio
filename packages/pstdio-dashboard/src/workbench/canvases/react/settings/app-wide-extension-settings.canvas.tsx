@@ -9,6 +9,7 @@ import {
   createWorkbenchSettingsModule,
   WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
 } from "../../../shell/settings/settings-module";
+import { WorkbenchIcon } from "../../../shell/shared/icon";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../shell/workbench/workbench";
 
@@ -53,20 +54,45 @@ const metadata: WorkbenchExtensionMetadata = {
   viewMenus: [],
   diagnostics: [],
 };
+const planner = "example.planner";
+metadata.extensions.push({ id: planner, name: "planner", displayName: "Project Planner", sourcePath: "/planner" });
+for (const [id, title] of [
+  ["workflow", "Workflow & automation"],
+  ["statuses", "Ticket status"],
+  ["tags", "Ticket tags"],
+] as const) {
+  metadata.views.push({ ...metadata.views[0], id: `${planner}.view.${id}`, localId: id, extensionId: planner, title });
+  metadata.settingsPanels.push({
+    id: `${planner}.settings-panel.${id}`,
+    extensionId: planner,
+    view: { extensionId: planner, kind: "view", id },
+    slot: workbenchSlots.projectSettings,
+  });
+}
 const AppWideSettings = (props: { projectId: string }) => {
   const { projectId } = props;
   const [workbench] = useState(() => createWorkbench());
   useEffect(() => {
-    const settings = workbench.registerModule(createWorkbenchSettingsModule());
+    const settings = workbench.registerModule(
+      createWorkbenchSettingsModule({
+        resolveScopeId: () => projectId,
+        renderExtensionIcon: (id, size) => (
+          <WorkbenchIcon name={id === planner ? "kanban" : "laptop"} size={size === "xs" ? 14 : "1em"} />
+        ),
+      }),
+    );
     const extension = registerWorkbenchExtensionContributions({
       workbench,
       metadata,
       projectId,
       executeCommand: () => undefined,
-      renderWebview: () => (
+      renderWebview: ({ instance }) => (
         <Stack p="lg" gap="sm">
-          <Text textStyle="heading/M/semibold">Device Tools</Text>
-          <Text textStyle="paragraph/S/regular">These settings apply in every project on this device.</Text>
+          <Text textStyle="paragraph/S/regular">
+            {workbench.settings.getPanel(instance.panelId)?.scope === "global"
+              ? "These settings apply in every project on this device."
+              : "These settings apply to this project."}
+          </Text>
         </Stack>
       ),
     });

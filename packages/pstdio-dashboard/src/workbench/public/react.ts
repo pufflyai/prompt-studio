@@ -63,7 +63,6 @@ export { WorkbenchRegionTabs } from "../shell/region/region-tabs";
 export { WorkbenchTabWindowContext } from "../shell/region/tab-window-context";
 export { WorkbenchWidgetHost } from "../shell/region/widget-host";
 export { useWebviewObservation } from "../shell/resource-changes/webview-observation";
-export { openRelatedResourcesPreference } from "../shell/resource-links/related-resource-previews";
 export { RelatedResources } from "../shell/resource-links/related-resources";
 export type { WorkbenchResourceLinksOptions } from "../shell/resource-links/resource-links-module";
 export {

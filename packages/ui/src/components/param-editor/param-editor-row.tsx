@@ -1,4 +1,5 @@
 import { Box } from "@chakra-ui/react";
+import { SettingsParamRow } from "../settings/settings-param-row";
 import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorField } from "./param-editor-field";
 
@@ -11,7 +12,7 @@ export interface ParamEditorRowProps {
   changeDelay?: number;
   readOnly?: boolean;
   fullWidth?: boolean;
-  variant?: "default" | "small";
+  variant?: "default" | "small" | "settings";
 }
 
 /**
@@ -22,6 +23,7 @@ export interface ParamEditorRowProps {
  */
 export const ParamEditorRow = (props: ParamEditorRowProps) => {
   const { param, values = {}, onChange, onOpenResource, readOnly, fullWidth, variant = "default" } = props;
+  if (variant === "settings") return <SettingsParamRow {...props} />;
   const small = variant === "small";
 
   return (

@@ -10,6 +10,7 @@ interface HarnessModelPickerProps {
   models: { id: string; name: string; description?: string }[];
   harnessId: string;
   model?: string;
+  variant?: "settings";
   disabled?: boolean;
   lockHarness?: boolean;
   loadingHarnesses?: boolean;
@@ -68,6 +69,7 @@ export const HarnessModelPicker = (props: HarnessModelPickerProps) => {
   };
   return (
     <ParamEditorRow
+      variant={props.variant}
       param={param}
       values={{ model, harnessId }}
       onChange={(id, value) => {

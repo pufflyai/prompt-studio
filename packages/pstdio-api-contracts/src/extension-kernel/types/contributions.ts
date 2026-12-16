@@ -124,6 +124,8 @@ export interface SettingsPanelContribution extends ContributionDefinition<"setti
   view: ViewRef;
   slot: SettingsSlotRef;
   section?: SettingsSectionRef;
+  /** Own settings edited here. The host generates controls only for the remaining keys. */
+  settingKeys?: readonly string[];
 }
 
 /** A named group in the settings navigation that an extension's panels can sit under. */

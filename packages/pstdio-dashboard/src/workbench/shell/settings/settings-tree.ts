@@ -9,6 +9,7 @@ import type {
   TreeViewSection,
 } from "../../model";
 import { settleReadBatch } from "../../model/registries/views/settle-read-batch";
+import type { SettingsHostFields } from "./settings-page-context";
 import {
   isSettingsScopeVisible,
   settingsItemResource,
@@ -90,52 +91,93 @@ const panelToNode = (panel: RegisteredSettingsPanel): TreeNode => {
     },
   };
 };
-const sectionNodes = (sectionId: string, panels: RegisteredSettingsPanel[]) => {
-  const nodes: TreeNode[] = [];
+const extensionOwner = (panel: RegisteredSettingsPanel) =>
+  panel.kind === "view" && panel.section === "extensions" ? panel.extension : undefined;
+
+const sectionNodes = (panels: RegisteredSettingsPanel[], renderIcon: SettingsHostFields["renderExtensionIcon"]) => {
+  const groups = new Map<string, TreeNode>();
   const submenus = new Map<string, TreeNode[]>();
+  const nodes: TreeNode[] = [];
   for (const panel of panels) {
-    const submenu = panel.kind === "view" && panel.submenu;
-    if (!submenu) {
-      nodes.push(panelToNode(panel));
+    const node = panelToNode(panel);
+    if (panel.kind === "view" && panel.submenu) {
+      const { id, title, icon } = panel.submenu;
+      let children = submenus.get(id);
+      if (!children) {
+        children = [];
+        submenus.set(id, children);
+        nodes.push({
+          id: `settings-submenu:${panel.section}:${id}`,
+          label: title,
+          icon,
+          iconElement: panel.extension && renderIcon?.(panel.extension.id, "xs"),
+          collapsible: true,
+          children,
+        });
+      }
+      children.push(node);
       continue;
     }
-    let children = submenus.get(submenu.id);
-    if (!children) {
-      children = [];
-      submenus.set(submenu.id, children);
-      nodes.push({
-        id: `settings-submenu:${sectionId}:${submenu.id}`,
-        label: submenu.title,
-        icon: submenu.icon,
-        collapsible: true,
-        children,
-      });
+    const owner = extensionOwner(panel);
+    if (!owner) {
+      nodes.push(node);
+      continue;
     }
-    children.push(panelToNode(panel));
+    const { id, title } = owner;
+    let group = groups.get(id);
+    if (!group) {
+      group = {
+        id: `settings-extension:${id}`,
+        label: title,
+        icon: "blocks",
+        iconElement: renderIcon?.(id, "xs"),
+        collapsible: true,
+        children: [],
+      };
+      groups.set(id, group);
+      nodes.push(group);
+    }
+    group.children?.push(node);
+  }
+  for (const group of groups.values()) {
+    if (group.children?.length === 1) {
+      const [only] = group.children;
+      nodes[nodes.indexOf(group)] = { ...only, label: group.label, iconElement: group.iconElement };
+    }
   }
   return nodes;
 };
-export interface BuildSettingsTreeInput {
+export interface BuildSettingsTreeInput extends Pick<SettingsHostFields, "renderExtensionIcon"> {
   settings: SettingsRegistry;
   hasProjectScope: boolean;
   matchesWhen(expression?: string): boolean;
   signal?: AbortSignal;
   onProgress?(sections: TreeViewSection[]): void;
 }
-// Derives the settings navigation tree from the registry: one section per registered
-// section (headerless when titleless), schema/custom panels as leaves, and collection
-// panels expanded into per-item nodes (optionally grouped). Scope gates project entries.
-export const buildSettingsTreeBody = async (input: BuildSettingsTreeInput): Promise<TreeViewSection[]> => {
-  const { settings, hasProjectScope, matchesWhen, signal, onProgress } = input;
-  signal?.throwIfAborted();
-  const sections = settings.listSections();
-  const sectionsById = new Map(sections.map((section) => [section.id, section]));
-  const panels = settings
+const visiblePanels = ({ settings, hasProjectScope, matchesWhen }: BuildSettingsTreeInput) =>
+  settings
     .listPanels()
     .filter(
       (panel) =>
         !panel.parentPanelId && isSettingsScopeVisible(panel.scope, hasProjectScope) && matchesWhen(panel.when),
     );
+
+export const singlePanelExtension = (panel: RegisteredSettingsPanel, input: BuildSettingsTreeInput) => {
+  const owner = extensionOwner(panel);
+  if (!owner) return undefined;
+  const grouped = visiblePanels(input).some((other) => other.id !== panel.id && extensionOwner(other)?.id === owner.id);
+  return grouped ? undefined : owner;
+};
+
+// Derives the settings navigation tree from the registry: one section per registered
+// section (headerless when titleless), schema/custom panels as leaves, and collection
+// panels expanded into per-item nodes (optionally grouped). Scope gates project entries.
+export const buildSettingsTreeBody = async (input: BuildSettingsTreeInput): Promise<TreeViewSection[]> => {
+  const { settings, hasProjectScope, signal, onProgress } = input;
+  signal?.throwIfAborted();
+  const sections = settings.listSections();
+  const sectionsById = new Map(sections.map((section) => [section.id, section]));
+  const panels = visiblePanels(input);
   const bySection = new Map<string, RegisteredSettingsPanel[]>();
   for (const panel of panels) {
     const sectionId = panel.section && sectionsById.has(panel.section) ? panel.section : FALLBACK_SECTION_ID;
@@ -157,7 +199,7 @@ export const buildSettingsTreeBody = async (input: BuildSettingsTreeInput): Prom
     const sectionPanels = bySection.get(sectionId) ?? [];
     const actions = toTreeActions(section?.actions);
     if (sectionPanels.length === 0 && !actions) continue;
-    const nodes = sectionNodes(sectionId, sectionPanels);
+    const nodes = sectionNodes(sectionPanels, input.renderExtensionIcon);
     for (const panel of sectionPanels) if (panel.kind === "collection") collections.push(panel);
     result.push({
       id: sectionId,
