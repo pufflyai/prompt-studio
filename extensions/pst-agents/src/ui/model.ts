@@ -64,7 +64,10 @@ export function createReflectionSender(submit: (request: { runId: string; key: s
 
 export function createLoader<T>(
   read: () => Promise<T>,
-  subscribe: (refresh: (ids?: string[]) => void, current: () => T | undefined) => () => void,
+  subscribe: (
+    refresh: (ids?: string[]) => void,
+    current: () => T | undefined,
+  ) => (() => void) & { loaded?: () => void },
   patch?: (data: T, ids: string[]) => Promise<T>,
 ) {
   let state: { data?: T; error?: string; loading: boolean } = { loading: true };
@@ -74,6 +77,7 @@ export function createLoader<T>(
   const publish = () => {
     for (const listener of listeners) listener();
   };
+  let loaded: (() => void) | undefined;
   const queued = new Set<string>();
   const current = (request: number) => !stopped && request === generation;
   const refresh = async (ids?: string[]) => {
@@ -96,6 +100,7 @@ export function createLoader<T>(
     if (current(request)) {
       publish();
       if (queued.size) void refresh([...queued]);
+      loaded?.();
     }
   };
   return {
@@ -114,6 +119,7 @@ export function createLoader<T>(
         },
         () => state.data,
       );
+      loaded = stop.loaded;
       void refresh();
       return () => {
         stopped = true;
@@ -170,23 +176,38 @@ export function subscribeAgentData(
   current?: () => ActivityScope[] | undefined,
 ) {
   const stops = [events.subscribe(agentsChanged, () => refresh())];
+  const pending = { sessionId: new Set<string>(), workspaceId: new Set<string>() };
+  const loaded = () => {
+    const items = current?.();
+    if (!items || !(pending.sessionId.size || pending.workspaceId.size)) return;
+    const matches = items.filter(
+      (item) =>
+        (item.sessionId && pending.sessionId.has(item.sessionId)) ||
+        (item.workspaceId && pending.workspaceId.has(item.workspaceId)),
+    );
+    pending.sessionId.clear();
+    pending.workspaceId.clear();
+    if (matches.length) refresh(matches.map((item) => item.id));
+  };
   if (activity) {
-    const watch = (event: typeof viewDataEvents.sessionsChanged, field: keyof ActivityScope) =>
+    const watch = (event: typeof viewDataEvents.sessionsChanged, field: keyof typeof pending) =>
       events.subscribe(event, (change) => {
         const ids = change?.type === "changed" && change.resourceIds;
-        const items = current?.();
-        if (!ids || !items) return refresh();
-        const matches = items.filter((item) => item[field] && ids.includes(item[field])).map((item) => item.id);
-        if (matches.length) refresh(matches);
+        if (!ids || !current) return refresh();
+        for (const id of ids) pending[field].add(id);
+        loaded();
       });
     stops.push(
       watch(viewDataEvents.sessionsChanged, "sessionId"),
       watch(viewDataEvents.workspacesChanged, "workspaceId"),
     );
   }
-  return () => {
-    for (const stop of stops) stop();
-  };
+  return Object.assign(
+    () => {
+      for (const stop of stops) stop();
+    },
+    { loaded },
+  );
 }
 
 export function acknowledgeDraft<T extends object>(current: T | undefined, submitted: T, saved: Partial<T>) {
@@ -203,4 +224,31 @@ export function groupThreads<T extends { threadId: string }>(items: readonly T[]
     threads.set(item.threadId, turns);
   }
   return [...threads.values()];
+}
+
+// A scoped refresh or pagination retains unchanged row objects. Keep their
+// requests, including pending ones, until those rows leave the loaded window.
+export function createReplyLoader<Row extends { id: string }, Answer>(
+  read: (ids: string[]) => Promise<{ answer: Answer }[]>,
+) {
+  const replies = new WeakMap<Row, Promise<Answer>>();
+  return (rows: Row[]) => {
+    const missing = rows.filter((row) => !replies.has(row));
+    for (let i = 0; i < missing.length; i += 12) {
+      const batch = missing.slice(i, i + 12);
+      const request = read(batch.map((row) => row.id));
+      batch.forEach((row, index) => {
+        replies.set(
+          row,
+          request
+            .then((result) => result[index].answer)
+            .catch((error) => {
+              replies.delete(row);
+              throw error;
+            }),
+        );
+      });
+    }
+    return rows.map((row) => replies.get(row)!);
+  };
 }

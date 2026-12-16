@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityView } from "./activity-view";
-import { createReflectionSender, createTaskSender } from "./model";
+import { createReflectionSender, createReplyLoader, createTaskSender } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
 
 export function AgentActivity(props: ScreenProps) {
@@ -52,44 +52,41 @@ export function AgentActivity(props: ScreenProps) {
   type Page = NonNullable<typeof query.data>;
   type Row = Page["items"][number];
   const [replies, setReplies] = useState<{ page: Page; answers: Map<Row, Row["answer"]>; error?: string }>();
-  // Pagination retains the row objects. A fresh query replaces them, so an
-  // old reply can never overwrite a newer turn with the same run ID.
-  const retained = useEffectEvent((page: Page) => {
-    const answers = new Map<Row, Row["answer"]>();
-    for (const row of page.items) {
-      if (replies?.answers.has(row)) answers.set(row, replies.answers.get(row) ?? null);
-    }
-    return answers;
-  });
+  const [loadReplies] = useState(() =>
+    createReplyLoader<Row, Row["answer"]>((ids) => client.commands["ui.activity.answers"]({ agentId, ids })),
+  );
   useEffect(() => {
     const page = query.data;
     if (!page || page.threadId !== queryThread) return;
     let active = true;
-    const answers = retained(page);
-    const pending = page.items.filter((item) => item.answerPending && !answers.has(item));
-    async function load(page: Page) {
-      try {
-        for (let index = 0; index < pending.length; index += 12) {
-          const rows = pending.slice(index, index + 12);
-          const batch = await client.commands["ui.activity.answers"]({
-            agentId,
-            ids: rows.map((item) => item.id),
-          });
-          if (!active) return;
-          batch.forEach(({ answer }, position) => {
-            answers.set(rows[position], answer);
-          });
-          setReplies({ page, answers: new Map(answers) });
-        }
-      } catch (cause) {
-        if (active) setReplies({ page, answers, error: String(cause) });
-      }
-    }
-    void load(page);
+    const rows = page.items.filter((item) => item.answerPending);
+    const answers = new Map<Row, Row["answer"]>();
+    let error: string | undefined;
+    let scheduled = false;
+    const publish = () => {
+      if (scheduled || !active) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        if (active) setReplies({ page, answers: new Map(answers), error });
+      });
+    };
+    loadReplies(rows).forEach((request, index) => {
+      void request
+        .then(
+          (answer) => {
+            answers.set(rows[index], answer);
+          },
+          (cause) => {
+            error = String(cause);
+          },
+        )
+        .then(publish);
+    });
     return () => {
       active = false;
     };
-  }, [query.data, queryThread, client, agentId]);
+  }, [query.data, queryThread, loadReplies]);
   const currentReplies = replies?.page === query.data ? replies : undefined;
   const items = visible
     .map((item) => ({

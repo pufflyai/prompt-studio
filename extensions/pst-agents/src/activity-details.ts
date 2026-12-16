@@ -132,7 +132,7 @@ interface CachedReply {
   answer: Preview | null;
   confirmed: boolean;
   version: string;
-  digest?: string;
+  retryAt: number;
 }
 const previews = new Map<string, CachedReply>();
 const pending = new Map<string, Promise<Preview | null>>();
@@ -152,14 +152,10 @@ function previewIdentity(
     receipt.requestId,
     receipt.assistantMessageIds,
   ]);
-  const reply = session.changePositions?.reply;
+  // The text digest alone misses tool placement and edits to older turns.
   const version = JSON.stringify([session.updatedAt, session.changePositions, session.lastRequestEnded]);
-  const digest = reply && receipt.assistantMessageIds.includes(reply.id) ? reply.textDigest : undefined;
-  const saved = previews.get(key);
-  // A later turn moves the session's last reply without editing this receipt.
-  // Flattened history is provisional and must never prevent provider recovery.
-  const unchanged = saved?.confirmed && reply ? !digest || digest === saved.digest : saved?.version === version;
-  return { key, version, digest, saved: unchanged ? saved : undefined };
+  const cached = previews.get(key);
+  return { key, version, saved: cached?.version === version ? cached : undefined };
 }
 
 export function readActivityAnswers(ctx: ExtensionContextBase) {
@@ -188,8 +184,8 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
       answer = identity?.saved?.answer ?? (await history(receipt).catch(() => null));
     }
     if (identity && (structured !== undefined || answer)) {
-      const { key, version, digest } = identity;
-      previews.set(key, { answer, version, digest, confirmed: structured !== undefined });
+      const { key, version } = identity;
+      previews.set(key, { answer, version, retryAt: Date.now() + 30_000, confirmed: structured !== undefined });
       if (previews.size > 256) previews.delete(previews.keys().next().value!);
     }
     return answer;
@@ -199,7 +195,9 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     const preview = run.triggerKind === "routine" ? run.routineReply : run.scheduledReply;
     if (preview) return preview;
     const identity = previewIdentity(ctx, run, receipt, session);
-    if (identity?.saved?.confirmed) return identity.saved.answer;
+    // Recheck provisional excerpts on a later refresh after the provider has had time to recover.
+    const cached = identity?.saved;
+    if (cached && (cached.confirmed || Date.now() < cached.retryAt)) return cached.answer;
     if (defer) return undefined;
     if (!identity) return resolveReply(receipt, run, identity);
     const key = JSON.stringify([identity.key, identity.version]);

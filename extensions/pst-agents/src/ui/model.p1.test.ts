@@ -4,6 +4,7 @@ import {
   acknowledgeDraft,
   createLoader,
   createReflectionSender,
+  createReplyLoader,
   createTaskSender,
   mergePage,
   readPages,
@@ -378,4 +379,65 @@ test("accepted sends release the composer while the list is refreshing", async (
   expect(refreshing).toBe(true);
   expect(await send("second", true)).toEqual({ requestId: "second" });
   refresh.resolve();
+});
+
+test("scoped events during initial loading wait for visible rows", async () => {
+  const handlers = new Map<
+    Parameters<WebviewEventsClient["subscribe"]>[0],
+    Parameters<WebviewEventsClient["subscribe"]>[1]
+  >();
+  const events: WebviewEventsClient = {
+    subscribe(event, listener) {
+      handlers.set(event, listener);
+      return () => handlers.delete(event);
+    },
+  };
+  const initial = Promise.withResolvers<{ id: string; sessionId: string }[]>();
+  let reads = 0;
+  const patches: string[][] = [];
+  const loader = createLoader(
+    () => {
+      reads++;
+      return initial.promise;
+    },
+    (refresh, current) => subscribeAgentData(events, refresh, true, current),
+    async (data, ids) => {
+      patches.push(ids);
+      return data;
+    },
+  );
+  const stop = loader.start();
+  for (const id of ["other", "another", "s1"]) {
+    handlers.get(viewDataEvents.sessionsChanged)?.({
+      type: "changed",
+      id: viewDataEvents.sessionsChanged.id,
+      resourceIds: [id],
+    });
+  }
+  expect(reads).toBe(1);
+  initial.resolve([{ id: "one", sessionId: "s1" }]);
+  await Bun.sleep(0);
+  expect(patches).toEqual([["one"]]);
+  stop();
+});
+
+test("pagination and row updates share pending replies for retained turns", async () => {
+  const requests: string[][] = [];
+  const gate = Promise.withResolvers<void>();
+  const load = createReplyLoader<{ id: string }, string>(async (ids) => {
+    requests.push(ids);
+    await gate.promise;
+    return ids.map((id) => ({ answer: id }));
+  });
+  const a = { id: "a" },
+    b = { id: "b" },
+    c = { id: "c" };
+  const first = load([a, b]);
+  const next = load([a, b, c]);
+  const patched = load([a, { id: "b" }, c]);
+  expect(requests).toEqual([["a", "b"], ["c"], ["b"]]);
+  gate.resolve();
+  expect(await Promise.all(first)).toEqual(["a", "b"]);
+  expect(await Promise.all(next)).toEqual(["a", "b", "c"]);
+  expect(await Promise.all(patched)).toEqual(["a", "b", "c"]);
 });

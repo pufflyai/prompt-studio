@@ -1,47 +1,63 @@
 import type { ExtensionContextBase, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 
 type HistoryPage = Awaited<ReturnType<ExtensionContextBase["sessions"]["history"]["read"]>>;
-
 type Hit = HistoryPage["items"][number];
-function latestHit(ids: string[], hits: Map<string, Hit>, partial: boolean) {
-  for (const id of ids.reverse()) {
-    const hit = hits.get(id);
-    if (hit) return { text: hit.excerpt, truncated: hit.truncated, createdAt: hit.createdAt };
-    // An omitted later message may have contained the real answer.
-    if (partial) return null;
+type Read = (cursor?: string, limit?: number) => Promise<HistoryPage>;
+
+// The coverage flag applies to the whole page. When the receipt ends in a
+// textless message, split an ambiguous page after the candidate to distinguish
+// an earlier oversized message from an omitted later answer.
+async function completeAfter(read: Read, cursor: string | undefined, page: HistoryPage, hit: Hit) {
+  const offset = page.items.indexOf(hit);
+  if (offset < 0) return false;
+  const prefix = await read(cursor, offset + 1);
+  if (prefix.items[offset]?.messageId !== hit.messageId) return false;
+  let next = prefix.nextCursor;
+  for (let i = 0; next && i < 8; i++) {
+    const tail = await read(next, 1);
+    if (tail.coverage !== "complete") return false;
+    if (tail.items.length) return tail.items[0].role === "user";
+    next = tail.nextCursor;
+  }
+  return !next;
+}
+
+function scanItems(page: HistoryPage, ids: string[], candidate?: Hit) {
+  for (const hit of page.items) {
+    if (candidate && hit.role === "user") return { candidate, boundary: true };
+    if (hit.role === "assistant" && hit.excerpt.trim() && ids.includes(hit.messageId)) candidate = hit;
+  }
+  return { candidate, boundary: false };
+}
+
+async function lookup(read: Read, ids: string[]) {
+  let cursor: string | undefined;
+  let candidate: Hit | undefined;
+  for (let index = 0; index < 32; index++) {
+    const page = await read(cursor);
+    const result = scanItems(page, ids, candidate);
+    candidate = result.candidate;
+    if (candidate && candidate.messageId === ids.at(-1)) return candidate;
+    if (candidate && page.coverage !== "complete")
+      return (await completeAfter(read, cursor, page, candidate)) ? candidate : null;
+    if (result.boundary || !page.nextCursor) return candidate;
+    cursor = page.nextCursor;
   }
   return null;
 }
 
-function collectHits(page: HistoryPage, ids: string[], hits: Map<string, Hit>) {
-  for (const hit of page.items) {
-    if (hit.role === "user" && hits.size) return true;
-    if (hit.role === "assistant" && hit.excerpt.trim() && ids.includes(hit.messageId)) hits.set(hit.messageId, hit);
-  }
-}
-
-// Share a forward cursor across all turns of one conversation. Keep these
-// pages only for the lifetime of the command, including when a read fails.
 export function activityHistory(ctx: ExtensionContextBase) {
-  const sessions = new Map<string, Map<string | undefined, Promise<HistoryPage>>>();
+  // Share each cursor across the batch and release pages with the command.
+  const pages = new Map<string, Promise<HistoryPage>>();
   return async ({ sessionId, assistantMessageIds }: SessionSubmissionReceipt) => {
     if (!ctx.sessions.history?.read) return null;
-    const pages = sessions.get(sessionId) ?? new Map<string | undefined, Promise<HistoryPage>>();
-    sessions.set(sessionId, pages);
-    const ids = assistantMessageIds.slice(-16);
-    const hits = new Map<string, HistoryPage["items"][number]>();
-    let cursor: string | undefined;
-    let partial = false;
-    for (let index = 0; index < 32; index++) {
-      const reading: Promise<HistoryPage> =
-        pages.get(cursor) ?? ctx.sessions.history.read({ sessionId, cursor, limit: 200, maxBytes: 65536 });
-      pages.set(cursor, reading);
-      const page = await reading;
-      const boundary = collectHits(page, ids, hits);
-      if (hits.size && page.coverage !== "complete") partial = true;
-      if (boundary || !page.nextCursor || hits.has(ids[ids.length - 1])) return latestHit(ids, hits, partial);
-      cursor = page.nextCursor;
-    }
-    return null;
+    const read: Read = (cursor, limit = 200) => {
+      const key = JSON.stringify([sessionId, cursor, limit]);
+      const reading = pages.get(key) ?? ctx.sessions.history.read({ sessionId, cursor, limit, maxBytes: 65536 });
+      pages.set(key, reading);
+      return reading;
+    };
+    const hit = await lookup(read, assistantMessageIds.slice(-16));
+    return hit ? { text: hit.excerpt, truncated: hit.truncated, createdAt: hit.createdAt } : null;
   };
 }

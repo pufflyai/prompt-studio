@@ -67,10 +67,17 @@ export function useRead<T>(
     createLoader(
       () => current.current(),
       (refresh, current) =>
-        subscribeAgentData(client.events, refresh, !!activity, () => {
-          const data = current();
-          return data && typeof activity === "function" ? activity(data) : undefined;
-        }),
+        subscribeAgentData(
+          client.events,
+          refresh,
+          !!activity,
+          typeof activity !== "function"
+            ? undefined
+            : () => {
+                const data = current();
+                return data ? activity(data) : undefined;
+              },
+        ),
       (data, ids) => latestPatch.current?.(data, ids) ?? current.current(),
     ),
   );

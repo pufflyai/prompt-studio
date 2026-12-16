@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import { activityAnswers } from "./activity-answers";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit, routinesList } from "./agent-ui";
@@ -732,13 +732,13 @@ test("Activity shares a long checkpoint across turns and refreshes until the ses
   expect(replies.map((row) => row.answer?.text)).toEqual([`first${version}`, `second${version}`]);
   await read();
   await read();
-  expect(starts).toBe(1);
+  expect([starts, conversations]).toEqual([1, 1]);
   version = "2026-12-16T10:01:00Z";
   await read();
-  expect(starts).toBe(2);
+  expect([starts, conversations]).toEqual([2, 2]);
 });
 
-test("Activity recovers a structured answer after a fallback and reuses it across later turns", async () => {
+test("Activity retries provisional answers and invalidates structured answers on checkpoint edits", async () => {
   const { ctx, agent, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "recovery", prompt: "check" });
@@ -786,36 +786,68 @@ test("Activity recovers a structured answer after a fallback and reuses it acros
       ],
     };
   };
-  const pending = read();
-  await Promise.race([pending, started.promise]);
-  const concurrent = read();
-  await Bun.sleep(20);
-  gate.resolve();
-  expect(await Promise.all([pending, concurrent])).toEqual(["Done", "Done"]);
-  session.updatedAt = "2026-12-16T12:01:00Z";
-  session.changePositions.reply = { id: "another", position: 2, textDigest: "b".repeat(64) };
+  expect(await read()).toBe("Progress");
+  expect(reads).toBe(0);
+  setSystemTime(Date.now() + 61000);
+  try {
+    const pending = read();
+    await Promise.race([pending, started.promise]);
+    const concurrent = read();
+    await Bun.sleep(20);
+    gate.resolve();
+    expect(await Promise.all([pending, concurrent])).toEqual(["Done", "Done"]);
+  } finally {
+    setSystemTime();
+  }
   expect(await read()).toBe("Done");
   expect(reads).toBe(1);
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [
+      {
+        id: "reply",
+        role: "assistant",
+        parts: [
+          { type: "text", text: "Done" },
+          { type: "tool", tool: "sample" },
+        ],
+      },
+    ],
+  });
+  session.updatedAt = "2026-12-16T12:01:00Z";
+  expect(await read()).toBeUndefined();
+  session.updatedAt = "2026-12-16T12:02:00Z";
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [{ id: "reply", role: "assistant", parts: [{ type: "text", text: "Edited" }] }],
+  });
+  session.changePositions.reply = { id: "another", position: 2, textDigest: "b".repeat(64) };
+  expect(await read()).toBe("Edited");
 });
 
-test("Activity stops fallback at the next user turn before unrelated oversized history", async () => {
+test.each([true, false])("Activity isolates oversized history from the answer (same page %s)", async (samePage) => {
   const { ctx, agent, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "boundary", prompt: "check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
   receipt.assistantMessageIds = ["answer", "reasoning"];
-  ctx.sessions.history.read = async ({ sessionId, cursor }) => ({
-    items: cursor
-      ? []
-      : [
-          { sessionId, messageId: "answer", role: "assistant", excerpt: "Result", truncated: false },
-          { sessionId, messageId: "next", role: "user", excerpt: "Continue", truncated: false },
-        ],
-    nextCursor: cursor ? null : "other",
-    coverage: cursor ? "partial" : "complete",
-    unavailable: [],
-    scannedBytes: 1024,
-  });
+  ctx.sessions.history.read = async ({ sessionId, cursor, limit }) => {
+    const items = [
+      { sessionId, messageId: "answer", role: "assistant" as const, excerpt: "Result", truncated: false },
+      { sessionId, messageId: "next", role: "user" as const, excerpt: "Continue", truncated: false },
+    ];
+    const start = Number(cursor ?? 0);
+    const end = start + (limit ?? 200);
+    const extra = !samePage && start < 2 ? "2" : null;
+    const omitted = samePage ? !start : start === 2;
+    return {
+      items: items.slice(start, end),
+      nextCursor: end < 2 ? String(end) : extra,
+      coverage: omitted ? "partial" : "complete",
+      unavailable: omitted ? [{ sessionId, code: "oversized_message" }] : [],
+      scannedBytes: 1024,
+    };
+  };
   expect((await activityList.run(ctx, { agentId: agent.id })).items[0].answer?.text).toBe("Result");
 });
