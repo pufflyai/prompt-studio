@@ -1,4 +1,26 @@
 {
+  "desktopAlerts": {
+    "title": "Notifications",
+    "intro": "Get alerts when an agent needs you or finishes work. Messages from allowed extensions may appear on your lock screen. Enabling sends a test notification.",
+    "enable": "Enable desktop notifications",
+    "unsupported": "Desktop notifications are unavailable on this device.",
+    "mode": "Notify me",
+    "away": "When not viewing the session",
+    "background": "When the app is in the background",
+    "always": "Always",
+    "never": "Never",
+    "question": "Agent needs input",
+    "approval": "Approval required",
+    "success": "Agent finished",
+    "failure": "Agent failed",
+    "sound": "Play sound",
+    "extensions": "Extensions",
+    "trust": "Allow only trusted extensions. Their messages may appear on your lock screen.",
+    "blocked": "Check that system settings allow notifications for Prompt Studio, then try again.",
+    "test": "Send test notification",
+    "unavailable": "Could not open this notification’s destination.",
+    "error": "Could not update desktop notifications."
+  },
   "runtimeSettings": {
     "title": "Runtime Settings",
     "description": "Configure the global concurrency value used by session queue scheduling.",

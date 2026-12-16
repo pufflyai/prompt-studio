@@ -729,6 +729,25 @@ HTTP clients can publish durable feedback through `client.activity.publish`. Rea
 
 Stop reading and writing `notifications_enabled`, `machine_tokens_enabled` and `max_concurrent_sessions` through `client.settings`. The `workspace.capacity` device command also retires in API 0.7. Independent sessions and workspaces will start without global limits.
 
+## Desktop notifications (API 0.6.7)
+
+Use a desktop alert when someone may want to return to a specific resource now. For example, a review tool can let a person know a proposal is ready. Save durable feedback with `ctx.activity.publish`.
+
+Declare `"pstdio": { "desktopNotifications": true }` in package.json, use a supporting SDK and require `engines.pstdio` of `^0.6.7` or later. A backend command can request delivery after saving its resource.
+
+```ts
+await ctx.notifications.desktop({
+  title: "Proposal ready for review",
+  body: "Open the proposal to review it.",
+  target: { type: "proposal", id: proposal.id },
+  dedupeKey: `review-${proposal.id}`,
+})
+```
+
+The target must be an extension-owned resource kind in the current project with a configured opener. Core supplies the project and extension identity. URLs, commands and additional fields are rejected. Use a single line of plain text for the title (100 characters), optional body (240) and deduplication key (200). Never include private data. The OS may show this text on a lock screen.
+
+To try it, enable desktop alerts under **Settings → Workbench → Notifications**, allow the extension, switch away from the resource and run the command. Clicking opens the current resource if it is still accessible. A resolved promise provides no delivery receipt. Closed projects, disconnected clients, disabled sources, focus rules and system settings may prevent delivery. A desktop shows at most five alerts per installation per minute and suppresses repeated keys in the same project for one minute. It keeps no inbox or replay history.
+
 ## Local device identity (API 0.6.7)
 
 Use `ctx.workspaces.getDevice()` to read the executing runtime’s `deviceId` and `deviceName`. This works offline and does not request workspace counts or scheduling limits. Extensions that require it must declare `^0.6.7` and use a supporting published SDK.

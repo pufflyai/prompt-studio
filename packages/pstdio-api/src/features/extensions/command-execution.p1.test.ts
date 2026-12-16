@@ -29,6 +29,7 @@ const writeCommandExtension = (root: string) => {
     JSON.stringify({
       name: "lab",
       version: "1.0.0",
+      pstdio: { desktopNotifications: true },
       displayName: "Extension Lab",
       publisher: "pstdio",
       main: "./extension.ts",
@@ -38,7 +39,15 @@ const writeCommandExtension = (root: string) => {
   writeFileSync(
     join(extensionRoot, "extension.ts"),
     `export default {
+      resourceKinds:[{id:"item",ref:{kind:"resource-kind",id:"item"}}],
       commands: [
+        {
+          id:"alert",ref:{kind:"command",id:"alert"},title:"Notify",
+          async run(ctx) {
+             await ctx.notifications.desktop({title:"Ready",target:{type:"item",id:"i1"},dedupeKey:"one"});
+             return true;
+          }
+        },
         {
           id: "counter.bump",
           ref: { kind: "command", id: "counter.bump" },
@@ -158,7 +167,7 @@ beforeEach(async () => {
     body: JSON.stringify({
       displayName: "Extension Lab",
       extensionId: "pstdio.lab",
-      manifest: { id: "pstdio.lab", name: "lab" },
+      manifest: { id: "pstdio.lab", name: "lab", pstdio: { desktopNotifications: true } },
       name: "lab",
       sourceHash: null,
       sourceKind: "local_path",
@@ -186,6 +195,30 @@ afterEach(async () => {
 });
 
 describe("extension command execution routes", () => {
+  test("worker requests an attributed live desktop alert with no replay record", async () => {
+    const live: unknown[] = [];
+    const off = appEventBus.subscribe((event) => {
+      if (event.table === "desktop_signals") live.push(event.data);
+    });
+    const result = await createJson(`/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.alert/execute`, {
+      params: {},
+      source: "cli",
+    });
+    off();
+    expect(result.outcome).toMatchObject({ ok: true });
+    expect(live).toEqual([
+      expect.objectContaining({
+        projectId,
+        extensionId: "pstdio.lab",
+        kind: "extension",
+        sourceId: expect.any(String),
+        title: "Ready",
+        target: { type: "item", id: "i1" },
+      }),
+    ]);
+    expect(appEventBus.getSince(0).some((e) => e.table === "desktop_signals")).toBe(false);
+  });
+
   test("lists enabled command metadata with params and CLI paths", async () => {
     const response = await app.request(`/v1/projects/${projectId}/extensions/commands`);
 

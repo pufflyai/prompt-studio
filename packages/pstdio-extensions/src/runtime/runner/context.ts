@@ -252,6 +252,11 @@ export const createContextFactory = (
         : hostApis.workspaces,
       commands: buildCommandsApi(createExecute, origin),
       events: buildEventsApi(dispatcher, ids, runtime),
+      notifications: env.notifications ?? {
+        desktop: async () => {
+          throw new Error("Desktop notifications unavailable");
+        },
+      },
       activity: env.activity,
       notify: env.notify,
       automation: scope?.collectionQuery ? boundedQueryAutomation(env.automation) : env.automation,

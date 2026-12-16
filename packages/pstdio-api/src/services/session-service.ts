@@ -4,6 +4,7 @@ import { createSessionStore } from "../features/sessions/session-store";
 import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";
 import { publishCreatedResourceAnchors, publishResourceAnchorChanges } from "./resource-anchor-events";
+import { sessionNotifications } from "./session-notifications";
 import { removeSession } from "./session-removal";
 import { releasesCapacity, type TransitionStatusOptions, writeSessionTransition } from "./session-status-transition";
 
@@ -30,6 +31,7 @@ export type SessionServiceDeps = {
   onSessionResumed?: (session: HookSessionRecord) => void;
   onCapacityAvailable?: (input: CapacityAvailableInput) => Promise<void>;
   /** A running session's turn ended while its run stays open, so queued follow-ups can go in. */
+  hasQueuedFollowUp?: (id: string) => Promise<boolean>;
   onIdleTurn?: (sessionId: string) => Promise<void>;
 };
 
@@ -94,27 +96,23 @@ const waitForStop = async (stop: Promise<void> | void, options?: { shutdownGrace
   } else await stop;
 };
 
+// Transition-seam contract: log when a DB write was a no-op so a missing sync
+// event or hook fan-out is never invisible. The seam owns the trio of DB
+// write, sync emit, and hook dispatch; a `null` return means none of the
+// downstream side effects will run, and that fact must be observable.
+const logNoOpSet = (op: string, id: string) =>
+  apiLogger.warn(
+    { event: "sync_emit_skipped", table: "sessions", op, id, reason: "no_row_updated" },
+    "Sync emit skipped: no row updated",
+  );
+
 export const createSessionService = (deps: SessionServiceDeps) => {
   const raw = deps.sessionsDb;
   const store = createSessionStore({ onIdleTurn: deps.onIdleTurn });
 
-  // Transition-seam contract: log when a DB write was a no-op so a missing sync
-  // event or hook fan-out is never invisible. The seam owns the trio of DB
-  // write, sync emit, and hook dispatch; a `null` return means none of the
-  // downstream side effects will run, and that fact must be observable.
-  const logNoOpSet = (op: string, id: string) =>
-    apiLogger.warn(
-      { event: "sync_emit_skipped", table: "sessions", op, id, reason: "no_row_updated" },
-      "Sync emit skipped: no row updated",
-    );
-
+  const alerts = sessionNotifications(deps, store);
   // --- reads ---
-  const get = raw.get;
-  const list = raw.list;
-  const listByStatus = raw.listByStatus;
-  const listActive = raw.listActive;
-  const listByAgentSession = raw.listByAgentSession;
-  const countActive = raw.countActive;
+  const { get, list, listByStatus, listActive, listByAgentSession, countActive } = raw;
 
   // --- mutations (orchestrated) ---
   const cancel = async (id: string, options?: { shutdownGraceMs: number }) => {
@@ -246,13 +244,16 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     return updated;
   };
 
-  const update = async (id: string, input: Parameters<typeof raw.update>[1]) => {
+  const update = async (id: string, input: Parameters<typeof raw.update>[1], request?: "approval" | "question") => {
+    const owner = store.get(id);
     const updated = await raw.update(id, input);
     if (!updated) {
       logNoOpSet("update", id);
       return null;
     }
     deps.eventBus.emit("sessions", "set", updated);
+    if (request && input.contentEvent?.kind === "input" && owner === store.get(id))
+      alerts.request(updated, request, input.contentEvent.id);
     return updated;
   };
 
@@ -283,6 +284,8 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     deps.eventBus.emit("sessions", "set", updated);
     emitStatusChanged(updated);
 
+    if (options.exitCause !== "request_aborted" && options.exitCause !== "user_stop")
+      await alerts.terminal(updated).catch(() => undefined);
     if (releasesCapacity(status) && options.drainCapacity !== false) {
       await deps.onCapacityAvailable?.({ releasedSessionId: id });
     }

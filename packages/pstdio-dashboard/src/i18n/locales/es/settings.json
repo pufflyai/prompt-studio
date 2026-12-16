@@ -1,4 +1,26 @@
 {
+  "desktopAlerts": {
+    "title": "Notificaciones",
+    "intro": "Recibe alertas cuando un agente necesite ayuda o termine. Los mensajes de extensiones permitidas pueden aparecer en la pantalla bloqueada. Al activar se envía una prueba.",
+    "enable": "Activar notificaciones de escritorio",
+    "unsupported": "Notificaciones no disponibles en este dispositivo.",
+    "mode": "Avisarme",
+    "away": "Cuando no esté viendo la sesión",
+    "background": "Con la aplicación en segundo plano",
+    "always": "Siempre",
+    "never": "Nunca",
+    "question": "El agente necesita una respuesta",
+    "approval": "Se requiere aprobación",
+    "success": "El agente ha terminado",
+    "failure": "El agente ha fallado",
+    "sound": "Reproducir sonido",
+    "extensions": "Extensiones",
+    "trust": "Permite solo extensiones de confianza. Sus mensajes pueden aparecer en la pantalla bloqueada.",
+    "blocked": "Comprueba que el sistema permita notificaciones de Prompt Studio e inténtalo de nuevo.",
+    "test": "Enviar notificación de prueba",
+    "unavailable": "No se pudo abrir el destino de la notificación.",
+    "error": "No se pudieron actualizar las notificaciones."
+  },
   "runtimeSettings": {
     "title": "Configuración de ejecución",
     "description": "Configura el valor global de concurrencia usado por la cola de sesiones.",

@@ -59,6 +59,7 @@ export interface DesktopChooseFolderInput {
 }
 
 export interface PromptStudioDesktopApi {
+  notifications: import("pstdio-api-contracts/desktop-notifications").DesktopNotificationBridge;
   saveFile: (input: WebviewFilesDownloadParams) => Promise<WebviewFilesSaveResult>;
   cancelQuit: () => Promise<void>;
   confirmQuit: () => Promise<void>;
@@ -104,6 +105,13 @@ export interface PromptStudioDesktopApi {
 }
 
 export const DESKTOP_CHANNELS = {
+  notificationRead: "pstdio:desktop:notification-read",
+  notificationSave: "pstdio:desktop:notification-save",
+  notificationTest: "pstdio:desktop:notification-test",
+  notificationSubmit: "pstdio:desktop:notification-submit",
+  notificationActivate: "pstdio:desktop:notification-activate",
+  notificationOpen: "pstdio:desktop:notification-open",
+  notificationChange: "pstdio:desktop:notification-change",
   saveFile: "pstdio:desktop:save-file",
   command: "pstdio:desktop:command",
   isFullScreen: "pstdio:desktop:is-full-screen",

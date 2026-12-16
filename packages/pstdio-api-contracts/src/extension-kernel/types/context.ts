@@ -257,6 +257,15 @@ export interface ExtensionContextBase<TSettings extends Record<string, unknown> 
   workspaces: ExtensionWorkspacesApi;
   commands: CommandHelpersApi;
   events: ExtensionEventsApi;
+  /** Request a live, opt-in desktop alert for a resource owned by this extension. */
+  notifications: {
+    desktop(input: {
+      title: string;
+      body?: string;
+      target: { type: string; id: string };
+      dedupeKey: string;
+    }): Promise<void>;
+  };
   activity: ExtensionActivityApi;
   notify: ExtensionNotifyApi;
   automation: ExtensionAutomationApi;

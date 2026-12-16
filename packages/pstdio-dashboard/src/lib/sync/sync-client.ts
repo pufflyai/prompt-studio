@@ -1,5 +1,6 @@
 import { createClient, parseSyncDeleteEvent as parseSdkSyncDeleteEvent, type SyncWriter } from "@pstdio/sdk/client";
 import type { ResourceAnchorChangeEvent, ResourceRemovedEvent } from "@pstdio/sdk/extensions";
+import { desktopSignalTable } from "pstdio-api-contracts/desktop-notifications";
 import { queryChangeEnvelopeSchema } from "pstdio-api-contracts/extension-kernel";
 import { apiClientOptions } from "@/lib/api";
 import {
@@ -10,6 +11,7 @@ import {
 import { publishResourceAnchorChange } from "@/shared/extensions/resource-anchor-feed";
 import { publishResourceRemoval } from "@/shared/extensions/resource-removal-feed";
 import { getRuntimeCollections } from "./collections";
+import { publishDesktopSignal, resetDesktopSignals } from "./desktop-signals";
 
 interface SyncCallbacks {
   onConnected?: () => void;
@@ -24,6 +26,11 @@ export const parseSyncDeleteEvent = parseSdkSyncDeleteEvent;
 
 export const createDashboardSyncWriterProvider = (collections = getRuntimeCollections()) => {
   const events: Record<string, SyncWriter> = {
+    [desktopSignalTable]: {
+      truncateAndWrite: () => undefined,
+      upsert: (row) => publishDesktopSignal(collections, row),
+      remove: () => undefined,
+    },
     webview_preferences: {
       truncateAndWrite: () => undefined,
       upsert: (row) => {
@@ -85,6 +92,7 @@ export const startSync = (apiUrl: string, callbacks: SyncCallbacks = {}, options
     heartbeatThreshold: HEARTBEAT_THRESHOLD,
     ...callbacks,
     onConnected: () => {
+      resetDesktopSignals(collections);
       publishExtensionEventReset({}, collections);
       publishExtensionEvent({ id: projectCompositionChangedEventId }, collections);
       callbacks.onConnected?.();

@@ -1,3 +1,4 @@
+import { desktopSignalTable } from "pstdio-api-contracts/desktop-notifications";
 export interface SyncEvent {
   table: string;
   op: "set" | "delete";
@@ -27,7 +28,8 @@ export class EventBus {
     this._seq++;
     const event: SyncEvent = { table, op, data, seq: this._seq };
 
-    this.buffer.push(event);
+    // Desktop signals only reach live subscribers. Never retain their payload for replay.
+    if (table !== desktopSignalTable) this.buffer.push(event);
     if (this.buffer.length > this.bufferSize) {
       this.buffer.shift();
     }

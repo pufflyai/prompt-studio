@@ -11,6 +11,7 @@ import { expectClipboardPermissions } from "./clipboard-permissions";
 import { waitForLifecyclePage, waitForWorkbenchPage } from "./desktop-pages";
 import { startElectronTrace } from "./electron-trace";
 import { focusWorkbench } from "./focus-workbench";
+import { expectNativeNotifications } from "./native-notifications";
 import { expectNativeWindowActions } from "./native-window-actions";
 
 const require = createRequire(import.meta.url);
@@ -54,6 +55,7 @@ const desktopPublicMethods = [
   "getStartupState",
   "getUpdateChannel",
   "getWorkbenchState",
+  "notifications",
   "onCommand",
   "onStartupAppearance",
   "onStartupState",
@@ -278,9 +280,7 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
       }),
     ).toBeUndefined();
 
-    await window.evaluate(() =>
-      (globalThis as unknown as Window).promptStudioDesktop.setProjectTabs({ projectIds: ["second", "first"] }),
-    );
+    await expectNativeNotifications(electronApp, window);
     expect(await window.evaluate(() => (globalThis as unknown as Window).promptStudioDesktop.getProjectTabs())).toEqual(
       {
         projectIds: ["second", "first"],

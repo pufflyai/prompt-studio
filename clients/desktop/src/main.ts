@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, protocol, shell } from "electron";
 import { createLogger, resolveDefaultLogPath } from "pstdio-logging";
 import { resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
 import { createMacOSCliSetup } from "./cli/macos-cli-setup";
@@ -226,6 +226,7 @@ const bootstrap = async () => {
     void quitFlow.requestQuit();
   });
   registerDesktopIpc({
+    notificationOptions: { Native: Notification, path: join(app.getPath("userData"), "desktop-notifications.json") },
     saveFile: (controller, input) =>
       createDeviceFileSaver((options) => dialog.showSaveDialog(controller.window, options))(input),
     chooseFolder: async (controller, input) => {

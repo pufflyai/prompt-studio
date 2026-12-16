@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
+import { desktopSignalTable } from "pstdio-api-contracts/desktop-notifications";
 import { apiLogger } from "../../lib/logger";
 import type { createSyncService } from "../../services/sync-service";
 import type { AppBindings } from "../../types";
@@ -128,7 +129,7 @@ export const streamHandler = (deps: StreamDeps, limits = SYNC_STREAM_LIMITS, hea
 
       // Subscribe before the initial snapshot or replay to retain events that arrive during either.
       const cleanup = deps.eventBus.subscribe((event) => {
-        if (ended) return;
+        if (ended || (!live && event.table === desktopSignalTable)) return;
         try {
           enqueue(event);
           drain();

@@ -21,6 +21,7 @@ export const createAppSessions = (input: {
     validateCreatedAnchors: (source, anchors) => validateLegacyAnchors(deps(), source, anchors),
     eventBus,
     ...sessionHooks,
+    hasQueuedFollowUp: async (id) => (await deps().sessionQueueEntriesService.listPendingBySession(id)).length > 0,
     onCapacityAvailable: (input) => drainSessionQueue(input),
     onIdleTurn: (sessionId) => deliverIdleTurn(sessionId),
   });

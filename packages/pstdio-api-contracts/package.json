@@ -10,6 +10,7 @@
     "./extension-kernel": "./src/extension-kernel/index.ts",
     "./performance-diagnostics": "./src/performance-diagnostics.ts",
     "./session-attachment-types": "./src/session-attachment-types.ts",
+    "./desktop-notifications": "./src/desktop-notifications.ts",
     "./collections": "./src/collections.ts",
     "./extension-host": "./src/extension-host.ts"
   },

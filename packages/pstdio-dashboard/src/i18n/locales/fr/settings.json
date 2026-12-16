@@ -1,4 +1,26 @@
 {
+  "desktopAlerts": {
+    "title": "Notifications",
+    "intro": "Recevez une alerte quand un agent a besoin de vous ou termine son travail. Les messages des extensions autorisées peuvent apparaître sur l’écran verrouillé. L’activation envoie un test.",
+    "enable": "Activer les notifications de bureau",
+    "unsupported": "Notifications indisponibles sur cet appareil.",
+    "mode": "Me prévenir",
+    "away": "Quand je ne regarde pas la session",
+    "background": "Quand l’application est en arrière-plan",
+    "always": "Toujours",
+    "never": "Jamais",
+    "question": "L’agent attend une réponse",
+    "approval": "Approbation requise",
+    "success": "L’agent a terminé",
+    "failure": "Échec de l’agent",
+    "sound": "Émettre un son",
+    "extensions": "Extensions",
+    "trust": "Autorisez uniquement les extensions fiables. Leurs messages peuvent apparaître sur l’écran verrouillé.",
+    "blocked": "Vérifiez les autorisations de notification de Prompt Studio dans les réglages système et réessayez.",
+    "test": "Envoyer une notification de test",
+    "unavailable": "Impossible d’ouvrir la destination de cette notification.",
+    "error": "Impossible de mettre à jour les notifications."
+  },
   "runtimeSettings": {
     "title": "Paramètres d'exécution",
     "description": "Configurez la valeur de concurrence globale utilisée par la file de sessions.",

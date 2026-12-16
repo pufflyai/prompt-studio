@@ -1,4 +1,26 @@
 {
+  "desktopAlerts": {
+    "title": "通知",
+    "intro": "在智能体需要你回应或完成工作时接收提醒。已获准扩展的消息可能显示在锁屏上。启用时将发送测试通知。",
+    "enable": "启用桌面通知",
+    "unsupported": "此设备不支持桌面通知。",
+    "mode": "通知我",
+    "away": "未查看该会话时",
+    "background": "应用在后台时",
+    "always": "始终",
+    "never": "从不",
+    "question": "智能体需要输入",
+    "approval": "需要审批",
+    "success": "智能体已完成",
+    "failure": "智能体失败",
+    "sound": "播放声音",
+    "extensions": "扩展",
+    "trust": "请仅允许受信任的扩展，其消息可能显示在锁屏上。",
+    "blocked": "请在系统设置中允许 Prompt Studio 发送通知后重试。",
+    "test": "发送测试通知",
+    "unavailable": "无法打开通知目标。",
+    "error": "无法更新通知。"
+  },
   "runtimeSettings": {
     "title": "运行时设置",
     "description": "配置会话队列调度使用的全局并发值。",

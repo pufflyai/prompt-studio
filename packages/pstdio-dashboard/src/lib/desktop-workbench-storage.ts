@@ -10,6 +10,7 @@ interface DesktopWorkbenchStorage extends WorkbenchStorageLike {
 }
 
 export interface DesktopWorkbenchStorageBridge {
+  notifications?: import("pstdio-api-contracts/desktop-notifications").DesktopNotificationBridge;
   getWorkbenchState: () => Promise<DesktopWorkbenchState>;
   setWorkbenchItem: (key: string, value: string | null, changedProperty?: string) => Promise<void>;
   onWorkbenchItemChanged?: (listener: (key: string, value: string | null) => void) => () => void;

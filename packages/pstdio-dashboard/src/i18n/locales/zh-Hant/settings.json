@@ -1,4 +1,26 @@
 {
+  "desktopAlerts": {
+    "title": "通知",
+    "intro": "在代理程式需要你回應或完成工作時接收提醒。已獲准擴充功能的訊息可能顯示在鎖定畫面上。啟用時將傳送測試通知。",
+    "enable": "啟用桌面通知",
+    "unsupported": "此裝置不支援桌面通知。",
+    "mode": "通知我",
+    "away": "未檢視該工作階段時",
+    "background": "應用程式在背景時",
+    "always": "一律",
+    "never": "永不",
+    "question": "代理程式需要輸入",
+    "approval": "需要核准",
+    "success": "代理程式已完成",
+    "failure": "代理程式失敗",
+    "sound": "播放聲音",
+    "extensions": "擴充功能",
+    "trust": "請僅允許受信任的擴充功能，其訊息可能顯示在鎖定畫面上。",
+    "blocked": "請在系統設定中允許 Prompt Studio 傳送通知後再試。",
+    "test": "傳送測試通知",
+    "unavailable": "無法開啟通知目標。",
+    "error": "無法更新通知。"
+  },
   "runtimeSettings": {
     "title": "執行階段設定",
     "description": "設定工作階段佇列排程使用的全域並行值。",
