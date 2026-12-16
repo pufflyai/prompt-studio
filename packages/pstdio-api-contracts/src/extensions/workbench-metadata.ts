@@ -277,6 +277,13 @@ const workbenchExtensionStatusBarItemRecordSchema = z.object({
   when: normalizedWhenSchema.optional(),
 });
 
+const workbenchExtensionAssetRecordSchema = z.object({
+  id: z.string(),
+  localId: z.string(),
+  extensionId: z.string(),
+  title: localizableStringSchema.optional(),
+});
+
 export const workbenchExtensionMetadataSchema = z.object({
   composition: projectCompositionSchema.optional(),
   projectSetups: z
@@ -322,26 +329,8 @@ export const workbenchExtensionMetadataSchema = z.object({
   connections: z.array(workbenchExtensionConnectionRecordSchema).optional(),
   workspaceTypes: z.array(workbenchWorkspaceTypeRecordSchema).optional(),
   harnesses: z.array(workbenchHarnessRecordSchema).optional(),
-  skills: z
-    .array(
-      z.object({
-        id: z.string(),
-        localId: z.string(),
-        extensionId: z.string(),
-        title: localizableStringSchema.optional(),
-      }),
-    )
-    .optional(),
-  templates: z
-    .array(
-      z.object({
-        id: z.string(),
-        localId: z.string(),
-        extensionId: z.string(),
-        title: localizableStringSchema.optional(),
-      }),
-    )
-    .optional(),
+  skills: z.array(workbenchExtensionAssetRecordSchema).optional(),
+  templates: z.array(workbenchExtensionAssetRecordSchema).optional(),
   templateTypes: z
     .array(
       z.object({
@@ -355,16 +344,7 @@ export const workbenchExtensionMetadataSchema = z.object({
       }),
     )
     .optional(),
-  themes: z
-    .array(
-      z.object({
-        id: z.string(),
-        localId: z.string(),
-        extensionId: z.string(),
-        title: localizableStringSchema.optional(),
-      }),
-    )
-    .optional(),
+  themes: z.array(workbenchExtensionAssetRecordSchema).optional(),
   diagnostics: z.array(extensionDiagnosticSchema),
 });
 
