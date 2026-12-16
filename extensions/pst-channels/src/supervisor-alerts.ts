@@ -2,6 +2,7 @@ import {
   type CommandContext,
   commandRef,
   defineCommand,
+  type ExtensionContextBase,
   type ExtensionStorageApi,
   l10n,
   params,
@@ -9,6 +10,7 @@ import {
 import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
 import {
+  type Connection,
   channelsChanged,
   connectionDeliveryGeneration,
   readConnection,
@@ -80,14 +82,20 @@ export const configureAlerts = defineCommand({
         !routineId ||
         !routineRevision ||
         extra !== undefined ||
-        !target?.audienceRevision ||
-        audience?.trim() !== `${target.teamId}/${target.channelId}` ||
         !connection ||
-        target.teamId !== connection.teamId ||
         connection.deviceId !== authority.deviceId ||
         (await ctx.account.projectSyncStatus()).state !== "local"
       )
         throw denied();
+      if (
+        !target?.audienceRevision ||
+        target.teamId !== connection.teamId ||
+        audience?.trim() !== `${target.teamId}/${target.channelId}`
+      )
+        throw channelError(
+          "access_denied",
+          "Review the saved Slack destination and select its current workspace and channel.",
+        );
       const current = await ctx.commands.execute(showRoutine, { params: { routineId } });
       if (
         !current.ok ||
@@ -97,7 +105,10 @@ export const configureAlerts = defineCommand({
         current.value.revision !== routineRevision ||
         current.value.deviceId !== authority.deviceId
       )
-        throw channelError("access_denied", "Review the enabled Supervisor routine and enter its current ID@revision.");
+        throw channelError(
+          "access_denied",
+          "Check that Supervisor and the routine are enabled. Reopen the command and select the current routine.",
+        );
       const route: Route = {
         schema: 1,
         projectId: ctx.projectId,
@@ -116,24 +127,48 @@ export const configureAlerts = defineCommand({
   },
 });
 
-async function currentRoute(storage: ExtensionStorageApi, projectId: string) {
+async function savedRoute(storage: ExtensionStorageApi, projectId: string) {
   const record = await routeRecord(storage);
   const route = schemaValue<Route | { schema: 1; disabled: true }>(record);
   if (!route || "disabled" in route || route.projectId !== projectId) return;
+  return { route, revision: record.revision };
+}
+
+async function matchesAudience(storage: ExtensionStorageApi, route: Route, connection: Connection) {
   const { value: target } = await readDestination(storage, route.destination);
+  return (
+    connection.deviceId === route.deviceId &&
+    connection.teamId === route.teamId &&
+    target?.audienceRevision === route.audienceRevision &&
+    target?.teamId === route.teamId &&
+    target.channelId === route.channelId
+  );
+}
+
+async function currentRoute(storage: ExtensionStorageApi, projectId: string) {
+  const saved = await savedRoute(storage, projectId);
+  if (!saved) return;
   const { value: connection } = await readConnection(storage);
+  if (!connection?.desired || !connection.runId || !(await matchesAudience(storage, saved.route, connection))) return;
+  return { ...saved, generation: connectionDeliveryGeneration(connection) };
+}
+
+export async function supervisorAlertStatus(ctx: ExtensionContextBase, connection: Connection) {
+  const saved = await savedRoute(ctx.storage, ctx.projectId);
+  if (!saved) return "off";
+  const { route } = saved;
+  if (!(await matchesAudience(ctx.storage, route, connection))) return "needs_review";
+  const result = await ctx.commands.execute(showRoutine, { params: { routineId: route.routineId } }).catch(() => null);
+  if (!result?.ok || !result.value) return "unavailable";
+  const routine = result.value;
+  if (!routine.enabled || !routine.agentEnabled) return "paused";
   if (
-    !connection?.desired ||
-    !connection.runId ||
-    connection.deviceId !== route.deviceId ||
-    connection.teamId !== route.teamId ||
-    !target ||
-    target.audienceRevision !== route.audienceRevision ||
-    target.teamId !== route.teamId ||
-    target.channelId !== route.channelId
+    routine.id !== route.routineId ||
+    routine.revision !== route.routineRevision ||
+    routine.deviceId !== route.deviceId
   )
-    return;
-  return { route, revision: record.revision, generation: connectionDeliveryGeneration(connection) };
+    return "needs_review";
+  return "approved";
 }
 
 export async function alertAllowed(ctx: CommandContext, delivery: Delivery) {

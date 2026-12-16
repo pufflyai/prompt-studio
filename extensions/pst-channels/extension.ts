@@ -1,4 +1,5 @@
 import { defineExtension, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
+import { approveAlerts, destinationChoices, disableAlerts, routineChoices } from "./src/alert-setup";
 import { inboundCommands } from "./src/bindings";
 import { channelCommands } from "./src/commands";
 import { configurationCommands, configurationPages, configurationViews } from "./src/configuration";
@@ -15,6 +16,10 @@ export default defineExtension({
   commands: [
     openSlackTools,
     configureAlerts,
+    routineChoices,
+    destinationChoices,
+    approveAlerts,
+    disableAlerts,
     queueAlert,
     supervisorDestinations,
     ...Object.values(connectionCommands),

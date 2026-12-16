@@ -345,3 +345,39 @@ test("Settings uses the French bundle for connection status, controls and creden
   expect(group?.params[0]?.name).toBe(french["settings.workspace"]);
   expect(form.credentialFields?.CHANNELS_SLACK_BOT_TOKEN).toBe(french["settings.botToken"]);
 });
+
+test("first-time Slack setup distinguishes bot verification, the default binding and routine approval", async () => {
+  const { ctx, storage } = await setup();
+  const form = channelSettings.body;
+  const values = { ...(await form.query(ctx)).values, teamId: "T123", channelId: "C123" };
+  await form.onApply(ctx, { renderer, values });
+  const status = () => connectionCommands.status.run(ctx, {});
+  const update = async (change: Partial<Connection>) => {
+    const current = await readConnection(storage);
+    await writeConnection(storage, current.record, { ...current.value!, ...change });
+  };
+  await update({ health: "verified" });
+  expect(await status()).toMatchObject({ health: "verified", defaultReplies: "send_only", supervisorAlerts: "off" });
+  await update({ inboundAppId: "A123" });
+  expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
+  const before = (await form.query(ctx)).groups?.[0]?.description;
+  const { writeBinding } = await import("./inbound-store");
+  const binding = {
+    schema: 1 as const,
+    generation: 1,
+    workspaceId: baseConnection.workspaceId,
+    teamId: "T123",
+    channelId: "C123",
+    appId: "A456",
+    enabled: true,
+    senderIds: ["U123"],
+    harness: { harnessId: "test" },
+  };
+  await writeBinding(storage, binding);
+  expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
+  await writeBinding(storage, { ...binding, appId: "A123" });
+  expect(await status()).toMatchObject({ defaultReplies: "bound", supervisorAlerts: "off" });
+  expect((await form.query(ctx)).groups?.[0]?.description).not.toBe(before);
+  await writeBinding(storage, { ...binding, appId: "A123", enabled: false });
+  expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
+});

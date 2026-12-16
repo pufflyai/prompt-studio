@@ -1,5 +1,6 @@
 import { readCollectionPage } from "@pstdio/sdk/data";
 import { defineCommand, definePage, defineView, l10n, workbenchModes } from "@pstdio/sdk/extensions";
+import { alertActions } from "./alert-setup";
 import { bindingParams, inboundAppParams, inboundCommands } from "./bindings";
 import { channelCommands, destinationParams, resolveParams } from "./commands";
 import { configurationCommands } from "./configuration";
@@ -7,7 +8,6 @@ import { connectionCommands, connectionCreateParams } from "./connection";
 import { conversationProblem } from "./conversation-problems";
 import { grantCommands, issueGrantParams } from "./grant-commands";
 import { channelsChanged, listDeliveries, readConnection } from "./store";
-import { alertParams, configureAlerts } from "./supervisor-alerts";
 
 const matchColumns = (value: string | undefined, fields: string[]) =>
   value ? { any: fields.map((field) => ({ field, op: "textContains" as const, value })) } : undefined;
@@ -200,12 +200,7 @@ const grants = defineView({
     ],
     refreshEvents: [channelsChanged],
     toolbarActions: [
-      {
-        id: "alerts",
-        label: configureAlerts.title,
-        command: configureAlerts.ref,
-        input: alertParams,
-      },
+      ...alertActions,
       {
         id: "issue",
         label: grantCommands.issueGrant.title,
