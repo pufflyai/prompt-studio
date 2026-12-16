@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createRegistryClient, releaseBundleHost, starterExtensionIds } from "pstdio-extensions/distribution";
+import { createRegistryClient, selectReleaseBundle, starterExtensionIds } from "pstdio-extensions/distribution";
 import { extensionReleaseTargets } from "./extension-release-targets";
 import { requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 
@@ -30,15 +30,13 @@ for (const entry of publicEntries) {
     if (starterExtensionIds.includes(entry.id)) {
       const missing: string[] = [];
       for (const host of runtimeHosts) {
-        const bundle = release.bundles?.find(
-          (bundle) => bundle.host === host && bundle.sourceSha256 === release.sha256,
-        );
+        const bundle = selectReleaseBundle(release, host);
         if (!bundle) missing.push(host);
         else initialRuntimeBytes[host]! += bundle.sizeBytes;
       }
       if (missing.length) throw new Error(`Initial tool has no verified runtime variant for ${missing.join(", ")}.`);
     }
-    const nativeBundle = release.bundles?.find((bundle) => bundle.host === releaseBundleHost());
+    const nativeBundle = selectReleaseBundle(release);
     if (nativeBundle) await client.downloadBundle(release, nativeBundle);
     console.log(`${release.id}@${release.version} ${release.sha256}`);
   } catch (error) {

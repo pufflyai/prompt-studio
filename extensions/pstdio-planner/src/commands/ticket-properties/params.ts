@@ -9,7 +9,7 @@ import {
 import { ticketTagAttributeId } from "../../data/mappers";
 import { isSingleSelectTicketTag, tagValueIds } from "../../data/ticket-tags";
 import type { StoredStatus, StoredTag, Ticket } from "../../data/types";
-import type { StoredPlan } from "../../timeline/contracts";
+import type { StoredPlan } from "../../milestones/contracts";
 import { reviewLinkLabel, reviewLinkTooltip } from "../../views/review-link-values";
 
 export interface TicketPropertiesInput {

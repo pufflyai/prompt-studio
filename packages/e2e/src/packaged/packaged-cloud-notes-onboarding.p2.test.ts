@@ -25,13 +25,16 @@ test(
         await waitForCloud(async () => (await b.account.projectSyncStatus(project.id)).offlineReady);
         await browserExpect(field).toHaveValue(chosenFolder);
         const open = page.getByRole("dialog").filter({ has: field }).getByRole("button", { name: "Open", exact: true });
-        const deadline = Date.now() + 15_000;
+        // HTTP 202 only admits the download. Device B must also attach its local folder.
+        // Leave the rest of the test time for editing, reloading and syncing both copies.
+        const folderTimeout = 30_000;
+        const deadline = Date.now() + folderTimeout;
         const [accepted] = await Promise.all([
           page.waitForResponse(
             (res) =>
               res.request().method() === "POST" &&
               new URL(res.url()).pathname.endsWith(`/account/projects/${project.id}/download`),
-            { timeout: 15_000 },
+            { timeout: folderTimeout },
           ),
           open.click(),
         ]);
@@ -117,5 +120,5 @@ test(
       }
     });
   },
-  PACKAGED_TEST_TIMEOUT,
+  Math.max(PACKAGED_TEST_TIMEOUT, 60_000),
 );

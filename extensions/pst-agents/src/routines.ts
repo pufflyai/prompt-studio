@@ -40,10 +40,7 @@ function nextScheduledTime(
   )
     return routine.nextDueAt;
   // Switching interval length must never bring the next check forward over cancelled runs.
-  if (
-    (routine.cadence === "hourly" && cadence === "every-two-hours") ||
-    (routine.cadence === "every-two-hours" && cadence === "hourly")
-  )
+  if (routine.cadence && routine.cadence !== "daily" && cadence && cadence !== "daily")
     return nextOccurrence(
       time,
       timezone,
@@ -214,6 +211,26 @@ export async function dispatchOccurrence(
   return executeOccurrence(ctx, id);
 }
 
+function routineProgress(
+  current: Awaited<ReturnType<typeof loadRoutine>>,
+  run: Awaited<ReturnType<typeof refreshRun>>,
+  success: boolean,
+  checkpoint?: string,
+) {
+  // Advance the counter once, in the same commit that settles this occurrence.
+  const prior = current.routine.conversation;
+  const uses = prior && run.threadId === prior.root ? prior.uses + 1 : 1;
+  const conversation = success && uses < 8 ? { root: run.threadId ?? run.id, uses } : null;
+  return {
+    recordId: current.record.recordId,
+    expectedRevision: current.record.revision,
+    set: {
+      "/conversation": conversation,
+      ...(success && checkpoint !== undefined ? { "/successfulCheckpoint": checkpoint } : {}),
+    },
+  };
+}
+
 async function settleOccurrence(
   ctx: CommandContext,
   saved: NonNullable<Awaited<ReturnType<typeof loadOccurrence>>>,
@@ -246,12 +263,7 @@ async function settleOccurrence(
       reason = "channel_unavailable";
     } else if (notification) reason = notification;
   }
-  if (success && saved.occurrence.checkpointCandidate !== undefined)
-    edits.push({
-      recordId: current.record.recordId,
-      expectedRevision: current.record.revision,
-      set: { "/successfulCheckpoint": saved.occurrence.checkpointCandidate },
-    });
+  edits.push(routineProgress(current, run, success, saved.occurrence.checkpointCandidate));
   await updateOccurrence(ctx, saved, { status, reason }, edits);
 }
 

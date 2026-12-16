@@ -17,7 +17,7 @@ Ticket navigation groups linked resources by their owning resource type, includi
 
 ## What Planner adds
 
-- A **Project Timeline** for milestones, tracks, dependencies, and review gates. See [Timeline](docs/0005-timeline.md).
+- Dated **milestones** for groups of tickets. See [Milestones](docs/0005-milestones.md).
 - A **Tickets** board in the project sidebar, and a page for each ticket. See [Dashboard](docs/0003-dashboard.md).
 - Statuses and tags for each project. See [Tags and statuses](docs/0001-tags-and-statuses.md).
 - **Implement ticket** (`start-work`): Planner creates a workspace linked to the ticket and starts an agent there. The agent does version control, keeps the ticket status current, and records hand-ins and reviews in the ticket's Activity. See [Starting work](docs/0002-starting-work.md).
@@ -41,7 +41,7 @@ Open Settings → Project Planner → Workflow & automation. **Update canvas des
 
 The ticket skills read the project option with `pst pstdio.planner refinement-policy`. The result contains `updateCanvasDesign`. When enabled, the agent follows the project's canvas skill and updates the live design before completing the ticket or changing production UI. The ticket links the canvas page, exact preview names, source paths, and a short walkthrough. This replaces the artifact prototype requirement. If the option is off, the agent records why it skipped the design step. If Canvas is unavailable, the agent uses the project's existing design workflow and records why no canvas was linked. Tickets without UI changes do not require one.
 
-Install the optional **Artifacts** extension from Extensions to use prototypes. Its package name is `artifacts`. Refinement does not install it automatically. Shared ticket workflow options belong to Planner alongside its refinement and implementation skills.
+Install the optional **Pages** extension from Extensions to use prototypes. Its extension ID is `pstdio.artifacts`. Refinement does not install it automatically. Shared ticket workflow options belong to Planner alongside its refinement and implementation skills.
 
 ## Implementation options
 

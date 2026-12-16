@@ -1,6 +1,7 @@
 import type { StackProps } from "@chakra-ui/react";
 import { Stack } from "@chakra-ui/react";
 import {
+  Component,
   type FocusEventHandler,
   type KeyboardEvent,
   type MouseEvent,
@@ -36,7 +37,47 @@ interface TreeListNodeRowProps {
   onMoveNode?: (sourceNodeId: string, targetNodeId?: string, position?: "before" | "after" | "inside") => void;
 }
 
-export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
+// Each row only depends on its own selection and expansion. The tree creates new
+// event handlers on navigation, so dispatch through the latest props even when a row is reused.
+export class TreeListNodeRow extends Component<TreeListNodeRowProps> {
+  private focus: FocusEventHandler<HTMLElement> = (event) => this.props.onFocus?.(event);
+  private navigate: NonNullable<TreeListNodeRowProps["onNavigate"]> = (event) => this.props.onNavigate?.(event);
+  private toggle = (id: string) => this.props.onToggleNode?.(id);
+  private move: NonNullable<TreeListNodeRowProps["onMoveNode"]> = (...args) => this.props.onMoveNode?.(...args);
+
+  shouldComponentUpdate(next: TreeListNodeRowProps) {
+    const current = this.props;
+    const id = current.node.id;
+    return (
+      current.node !== next.node ||
+      current.sectionId !== next.sectionId ||
+      current.level !== next.level ||
+      current.rowVariant !== next.rowVariant ||
+      current.nodeGap !== next.nodeGap ||
+      current.linkComponent !== next.linkComponent ||
+      current.tabIndex !== next.tabIndex ||
+      isActiveNode(id, current.activeNodeId) !== isActiveNode(id, next.activeNodeId) ||
+      isInList(id, current.expandedNodeIds) !== isInList(id, next.expandedNodeIds) ||
+      Boolean(current.onNavigate) !== Boolean(next.onNavigate) ||
+      Boolean(current.onMoveNode) !== Boolean(next.onMoveNode)
+    );
+  }
+
+  render() {
+    const { onNavigate, onMoveNode } = this.props;
+    return (
+      <NodeRow
+        {...this.props}
+        onFocus={this.focus}
+        onToggleNode={this.toggle}
+        onNavigate={onNavigate && this.navigate}
+        onMoveNode={onMoveNode && this.move}
+      />
+    );
+  }
+}
+
+const NodeRow = (props: TreeListNodeRowProps) => {
   const {
     sectionId,
     node,

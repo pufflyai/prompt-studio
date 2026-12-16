@@ -1,5 +1,11 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import { loadOccurrence, loadRoutine, readRoutinePrompt, updateOccurrence } from "./routine-store";
+import {
+  loadOccurrence,
+  loadRoutine,
+  matchesRoutineSession,
+  readRoutinePrompt,
+  updateOccurrence,
+} from "./routine-store";
 import { AgentBusy, loadRun, retrySavedRun, wakeAgent, wakeRunId } from "./runs";
 
 const working = new Set<string>();
@@ -12,6 +18,27 @@ async function retryOccurrence(ctx: CommandContext, saved: SavedOccurrence, runI
     return updateOccurrence(ctx, saved, { runId, status: "cancelled", reason: run.reason ?? "admission_refused" });
   }
   return updateOccurrence(ctx, saved, { runId, status: run.requestId ? "submitted" : "ready" });
+}
+
+async function routineThread(ctx: CommandContext, { routine, agent }: Awaited<ReturnType<typeof loadRoutine>>) {
+  if (!routine.conversation) return;
+  const root = (await loadRun(ctx.storage, routine.conversation.root))?.run;
+  if (
+    !root?.sessionId ||
+    root.threadId ||
+    root.triggerKind !== "routine" ||
+    root.routineId !== routine.id ||
+    root.routineRevision !== routine.revision ||
+    root.projectId !== ctx.projectId ||
+    root.deviceId !== agent.deviceId ||
+    root.agentId !== agent.id ||
+    root.configRevision !== agent.configRevision ||
+    root.identityRevision !== agent.identityRevision ||
+    root.memoryRevision !== agent.memoryRevision
+  )
+    return;
+  const session = await ctx.sessions.get(root.sessionId);
+  if (matchesRoutineSession(root, session)) return root.id;
 }
 
 async function executeSavedOccurrence(ctx: CommandContext, initial: SavedOccurrence) {
@@ -35,7 +62,7 @@ async function executeSavedOccurrence(ctx: CommandContext, initial: SavedOccurre
   if (!current.agent.enabled) return updateOccurrence(ctx, saved, { status: "cancelled", reason: "agent_off" });
   const run = await wakeAgent(
     ctx,
-    { agentId: current.agent.id, key: `routine:${id}`, prompt },
+    { agentId: current.agent.id, key: `routine:${id}`, prompt, threadId: await routineThread(ctx, current) },
     { kind: "routine", routineId: current.routine.id, routineRevision: saved.occurrence.revision },
   );
   if (run.status === "refused")

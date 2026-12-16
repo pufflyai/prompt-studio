@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildChatMessageRows, buildChatTranscript, getChatStickyRowIndex, hasChatRowGap } from "./chat-message-rows";
+import { buildChatMessageRows, buildChatTranscript, getChatTurnPromptIndex, hasChatRowGap } from "./chat-message-rows";
 import type { SessionMessage } from "./message-types";
 import { getToolGroupLabel } from "./tool-invocation-parts";
 
@@ -20,7 +20,7 @@ describe("chat rendering rows", () => {
     const responses = Array.from({ length: 5_000 }, (_, index) => message(`response-${index}`));
     const rows = buildChatMessageRows([], [{ userMessage: message("user", "user"), responses }]);
     expect(rows).toHaveLength(5_001);
-    expect(rows[0]).toMatchObject({ type: "user", key: "user", endIndex: 5_000 });
+    expect(rows[0]).toMatchObject({ type: "user", key: "user" });
     expect(rows[2_500]).toMatchObject({
       type: "response",
       messageIds: ["response-2499"],
@@ -32,10 +32,10 @@ describe("chat rendering rows", () => {
       showAssistantActions: true,
       isActiveTurn: true,
     });
-    expect(getChatStickyRowIndex(rows, 2_500)).toBe(0);
+    expect(getChatTurnPromptIndex(rows, 2_500)).toBe(0);
   });
 
-  test("keeps leading responses and each turn's actions and sticky context", () => {
+  test("keeps leading responses and each turn's actions and prompt index", () => {
     const rows = buildChatMessageRows(
       [message("leading")],
       [
@@ -48,11 +48,10 @@ describe("chat rendering rows", () => {
     expect(rows[0]).toMatchObject({ userIndex: null, showAssistantActions: true, isActiveTurn: false });
     expect(rows[2]).toMatchObject({ showAssistantActions: false, isActiveTurn: false });
     expect(rows[5]).toMatchObject({ userIndex: 4, showAssistantActions: true, isActiveTurn: false });
-    expect(rows[6]).toMatchObject({ endIndex: 6 });
-    expect(getChatStickyRowIndex(rows, 0)).toBeNull();
-    expect(getChatStickyRowIndex(rows, 3)).toBe(1);
-    expect(getChatStickyRowIndex(rows, 4)).toBe(4);
-    expect(getChatStickyRowIndex(rows, 6)).toBe(6);
+    expect(getChatTurnPromptIndex(rows, 0)).toBeNull();
+    expect(getChatTurnPromptIndex(rows, 3)).toBe(1);
+    expect(getChatTurnPromptIndex(rows, 4)).toBe(4);
+    expect(getChatTurnPromptIndex(rows, 6)).toBe(6);
     expect(rows.map((_row, index) => hasChatRowGap(rows, index))).toEqual([
       true,
       false,
@@ -67,7 +66,7 @@ describe("chat rendering rows", () => {
   test("allows a conversation with only leading responses to stream", () => {
     const rows = buildChatMessageRows([message("first"), message("last")], []);
     expect(rows.at(-1)).toMatchObject({ showAssistantActions: true, isActiveTurn: true });
-    expect(getChatStickyRowIndex(rows, 1)).toBeNull();
+    expect(getChatTurnPromptIndex(rows, 1)).toBeNull();
   });
 
   test("keeps actions hidden before incomplete tools when a turn stops", () => {
@@ -105,7 +104,7 @@ test("counts repeated polling prompts and errors until the conversation moves on
     "later",
     "e",
   ]);
-  expect(rows[0]).toMatchObject({ messageIds: ["first", "retry"], endIndex: 2 });
+  expect(rows[0]).toMatchObject({ messageIds: ["first", "retry"] });
   expect(rows[1]).toMatchObject({ messageIds: ["a", "b", "c", "d"], userIndex: 0 });
   expect(rows[6]).toMatchObject({ userIndex: 5, isActiveTurn: true });
 });

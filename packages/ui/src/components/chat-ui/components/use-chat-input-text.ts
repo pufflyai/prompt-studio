@@ -1,29 +1,55 @@
 import { useState } from "react";
 import { getTextFromSerializedEditorState } from "../../rich-text";
 
-// The editor's content and its plain text. A seed is not a user edit, so adopting the host's
-// `defaultState` never reports a change. Text the editor already shows (the host echoing the
-// user's own typing) keeps the mounted editor, its selection and its history.
-export const useChatInputText = (defaultState: string) => {
-  const [adoptedState, setAdoptedState] = useState(defaultState);
-  const [editorState, setEditorState] = useState(defaultState);
-  const [editorKey, setEditorKey] = useState(0);
-  const [text, setText] = useState(() => getTextFromSerializedEditorState(defaultState));
-
-  const remountEditor = (state: string) => {
-    setEditorState(state);
-    setEditorKey((key) => key + 1);
+const createDraft = (initialState: string, initialText = getTextFromSerializedEditorState(initialState)) => {
+  let state = initialState;
+  let text = initialText;
+  const listeners = new Set<() => void>();
+  return {
+    read: () => text,
+    serialized: () => state,
+    change(value: string, serialized: string) {
+      text = value;
+      state = serialized;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
+};
 
-  if (adoptedState !== defaultState) {
-    setAdoptedState(defaultState);
-    // Compare serialized text on both sides: the plain editor text has no paragraph newlines.
-    const nextText = getTextFromSerializedEditorState(defaultState);
-    if (nextText !== getTextFromSerializedEditorState(editorState)) {
-      remountEditor(defaultState);
-      setText(nextText);
+// Lexical owns edits. Only the action row subscribes to the draft, and only its action can change.
+// A replacement from the host or a submission starts a new editor with its own history.
+export const useChatInputText = (defaultState: string, replaceDraft = false) => {
+  const [seed, setSeed] = useState(() => ({
+    adopted: defaultState,
+    editorState: defaultState,
+    editorKey: 0,
+    draft: createDraft(defaultState),
+  }));
+  const remountEditor = (state: string, text?: string, adopted?: string) => {
+    setSeed((current) => ({
+      // A pending submission can finish after the host has adopted the cleared draft.
+      adopted: adopted ?? current.adopted,
+      editorState: state,
+      editorKey: current.editorKey + 1,
+      draft: createDraft(state, text),
+    }));
+  };
+  if (seed.adopted !== defaultState || replaceDraft) {
+    const current = seed.draft.serialized();
+    if (
+      defaultState !== current &&
+      getTextFromSerializedEditorState(defaultState) !== getTextFromSerializedEditorState(current)
+    ) {
+      remountEditor(defaultState, undefined, defaultState);
+    } else if (seed.adopted !== defaultState) {
+      setSeed({ ...seed, adopted: defaultState });
     }
   }
-
-  return { editorKey, editorState, remountEditor, setEditorState, setText, text };
+  return { ...seed, remountEditor };
 };

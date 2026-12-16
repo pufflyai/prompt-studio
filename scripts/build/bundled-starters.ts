@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createRegistryClient, starterExtensionIds, workspaceStarters, packExtensionSource, releaseBundleHost, type EmbeddedRegistrySeed, type RegistryRelease } from "pstdio-extensions/distribution";
+import { createRegistryClient, selectReleaseBundle, starterExtensionIds, workspaceStarters, packExtensionSource, releaseBundleHost, type EmbeddedRegistrySeed, type RegistryRelease } from "pstdio-extensions/distribution";
 import { buildReleaseRuntimeArtifact } from "./release-runtime-artifact";
 
 /** Release artifacts contain the same published packages and native runtimes as a PSX install. */
@@ -23,7 +23,7 @@ export const bundledStarters = async (root: string, registryRef: string, target:
     if (published) {
       release = await client.latest(id, EXTENSION_API_VERSION, undefined, process.env.PSTDIO_BUILD_RELEASE_CHANNEL === "nightly");
       source = await client.downloadSource(release);
-      const descriptor = release.bundles?.find((bundle) => bundle.host === host && bundle.sourceSha256 === release.sha256);
+      const descriptor = selectReleaseBundle(release, host);
       if (!descriptor) throw new Error(`Bundled starter ${release.id} has no qualified runtime for ${host}`);
       runtime = await client.downloadBundle(release, descriptor, undefined, host);
     } else {

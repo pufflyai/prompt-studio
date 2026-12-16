@@ -13,6 +13,8 @@ export interface ParamEditorProps {
   onOpenResource?: (ref: ResourceRefValue) => void;
   /** Renders host-backed harness rows in place of the standard parameter row. */
   renderHarnessControl?: (param: HarnessControl) => ReactNode;
+  /** Host content below a group’s controls, inside its collapsible section. */
+  renderGroupFooter?: (group: InputGroup) => ReactNode;
   /** Text and number notification delay in milliseconds. Use 0 for forms that stage edits before saving. */
   changeDelay?: number;
   readOnly?: boolean;
@@ -52,6 +54,7 @@ export const ParamEditor = (props: ParamEditorProps) => {
       {groups.map((group, index) => (
         <ParamEditorSection
           key={group.id}
+          footer={props.renderGroupFooter?.(group)}
           title={group.title}
           description={group.description}
           params={group.params}

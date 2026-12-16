@@ -44,7 +44,7 @@ export const ArtifactReader = (props: ArtifactReaderProps) => {
     preview = (
       <Center height="full">
         <Text role="alert" color="fg.muted" title={readError}>
-          {t("reader.unavailable", "Artifacts unavailable")}
+          {t("reader.unavailable", "Pages unavailable")}
         </Text>
       </Center>
     );

@@ -23,9 +23,9 @@ export async function expectPackagedDependencyBlockers(input: {
       blockedReason: `Complete ${parent.shorthand} before implementing this dependent contract.`,
     }),
   ).toMatchObject({ blockedReason: null, dependsOn: [parent.id] });
-  const waiting = (await execute("timeline.plan.read", {})) as { sections: { rows: unknown[] }[] };
-  expect(waiting.sections.flatMap(({ rows }) => rows)).toContainEqual(
-    expect.objectContaining({ id: child.id, flags: expect.arrayContaining(["waiting"]) }),
+  const waiting = (await execute("query-tickets", {})) as { rows: { id: string; attributes: unknown }[] };
+  expect(waiting.rows).toContainEqual(
+    expect.objectContaining({ id: child.id, attributes: expect.objectContaining({ needsAttention: "yes" }) }),
   );
   await execute("update-ticket", { id: child.id, blockedReason: "Needs credentials" });
   await execute("update-ticket", { id: parent.id, status: "Done" });

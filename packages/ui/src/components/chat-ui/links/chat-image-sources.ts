@@ -5,7 +5,7 @@ import { type ChatLinkHandler, parseChatLink } from "./chat-link";
 
 export const emptyChatImageSources: ReadonlyMap<string, string> = new Map();
 const emptyImageHistory = new WeakMap<ChatMessagePart, ReadonlyMap<string, string>>();
-type ChatImageHistory = Pick<typeof emptyImageHistory, "get">;
+export type ChatImageHistory = Pick<typeof emptyImageHistory, "get">;
 
 const imageSourceKey = (source: string, handler?: ChatLinkHandler) => {
   const parsed = parseChatLink({ source, origin: "markdown" });

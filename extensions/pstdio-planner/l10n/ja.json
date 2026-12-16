@@ -2,9 +2,7 @@
   "navigation.files": "ファイル",
   "navigation.workspaces": "ワークスペース",
   "navigation.sessions": "セッション",
-  "timeline.page.title": "プロジェクトタイムライン",
   "timeline.settings.read.title": "マイルストーンを読み取る",
-  "timeline.view.title": "プロジェクトタイムライン",
   "commands.openTickets": "チケットを開く",
   "archiveState.active": "アクティブ",
   "archiveState.archived": "アーカイブ済み",
@@ -143,7 +141,6 @@
   "timeline.autoBuild.requireMerged": "依存タスクのマージを必須にする",
   "timeline.autoBuild.stuck": "Auto Build が止まっています。依存関係、ブロック要因、レビュー依頼を確認してください。",
   "timeline.autoBuild.supervisor": "監督エージェント",
-  "timeline.loading": "タイムラインを読み込んでいます…",
   "attempts.expectedAttemptState.deprecated": "0.44 で非推奨。所有権チェックと expectedRevision を使用してください。0.45 で削除されました。",
   "autoBuild.candidates.deprecated": "0.44 で非推奨。対象の作業と待機理由を確認するには pst tickets next を使用してください。0.45 で削除されました。",
   "reviewRequests.expectedAttemptState.deprecated": "0.44 で非推奨。ワークスペースの所有者とリビジョンチェックを使用してください。0.45 で削除されました。"

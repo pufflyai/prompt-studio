@@ -25,6 +25,25 @@ function ActivityPreview({ loading }: { loading: boolean }) {
   const [session, setSession] = useState<string>();
   const routines = usePreviewRoutines(t, enabled);
   const [items, setItems] = useState<ActivityTurn[]>(() => [
+    ...[
+      "I assigned PS-148 to the dashboard agent.",
+      "The dashboard agent opened a pull request. Checks are running.",
+    ].map((text, index) => ({
+      id: index ? "routine-follow-up" : "routine",
+      threadId: "routine",
+      isAutomated: true,
+      actor: { name: "Supervisor" },
+      createdAt: new Date(Date.now() - (8 - index * 4) * 3600000).toISOString(),
+      markdown: "",
+      answer: { text, createdAt: Date.now() - (8 - index * 4) * 3600000, truncated: false },
+      actions: [],
+      status: "completed" as const,
+      startsSession: !index,
+      canReply: true,
+      canReflect: false,
+      canOpen: true,
+      needsResolution: false,
+    })),
     {
       id: "first",
       threadId: "first",
@@ -57,7 +76,7 @@ function ActivityPreview({ loading }: { loading: boolean }) {
       createdAt: new Date(Date.now() - 9 * 60000).toISOString(),
       markdown: "What happens when the ticket list is narrow?",
       answer: {
-        text: "The status and priority icons wrap below the title. I’ll keep them on the same row and let the title truncate first.\n\nI’ll also keep the full title available on hover and keyboard focus.",
+        text: "The status and priority icons wrap below the title. I asked the dashboard agent to keep the icons on one row and make the full title available on hover and keyboard focus.",
         createdAt: Date.now() - 8 * 60000,
         truncated: false,
       },

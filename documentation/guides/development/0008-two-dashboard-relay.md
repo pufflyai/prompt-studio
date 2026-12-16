@@ -6,7 +6,7 @@ Run this from the repository root:
 bun run dev:relay
 ```
 
-The command starts the real Better Auth manager, PostgreSQL, RustFS and relay, then runs two Prompt Studio dashboards through `dev:isolated`. It prints a **Notes** URL for each dashboard. Create a note in one dashboard and open it in the other. The launcher installs the working-tree Cloud, Notes, Artifacts, and harness extensions, plus a small native controls fixture. Publish HTML through Artifacts or edit **Shared message** in **Relay test** to check other storage paths.
+The command starts the real Better Auth manager, PostgreSQL, RustFS and relay, then runs two Prompt Studio dashboards through `dev:isolated`. It prints a **Notes** URL for each dashboard. Create a note in one dashboard and open it in the other. The launcher installs the working-tree Cloud, Notes, Pages, and harness extensions, plus a small native controls fixture. Publish HTML through Pages or edit **Shared message** in **Relay test** to check other storage paths.
 
 Each app has its own environment identity, home, PGlite database, project folder, API token and device login. Both apps are devices of the same fixture account. Both bind the same shared workbench identity, which is a cloud project of that account. Dependency files and their Bun cache share one Docker volume; runtime data and credentials do not. Keeping the cache on the dependency filesystem lets Bun hardlink packages instead of copying them across volume mounts. See [Bun's cache documentation](https://bun.com/docs/pm/global-cache).
 

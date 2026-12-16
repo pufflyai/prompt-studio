@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createLevelNavigation, createWorkbench } from "../../model";
 import { toTreeListSection } from "./tree-list-adapter";
-import { pinnedOnlyNodeIds, withoutPinnedOnlyRows } from "./tree-pinned-only";
+import { pinnedOnlyNodeIds, pinnedSelection, withoutPinnedOnlyRows } from "./tree-pinned-only";
 
 test("keeps pinned-only rows out of the body and drops sections they emptied", () => {
   const ids = pinnedOnlyNodeIds([
@@ -77,4 +77,14 @@ test("hides an enclosing header item moved into content when entering a navigati
   workbench.pageLocations.navigate({ kind: "page", page });
   expect((await contentAfterMovingHome()).flatMap((section) => section.nodes.map((node) => node.id))).toEqual(["file"]);
   workbench.dispose();
+});
+
+test("selection in the session list leaves other slots alone and still reaches nested pinned items", () => {
+  const sections = [
+    { id: "pinned", nodes: [{ id: "folder", label: "Folder", children: [{ id: "child", label: "Child" }] }] },
+  ];
+  expect(pinnedSelection(sections, "session")).toBeUndefined();
+  expect(pinnedSelection(sections, "child")).toBe("child");
+  expect(pinnedSelection(sections, ["session", "other"])).toBeUndefined();
+  expect(pinnedSelection(sections, ["session", "child", "folder"])).toEqual(["child", "folder"]);
 });

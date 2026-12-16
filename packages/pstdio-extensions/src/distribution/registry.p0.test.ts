@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { chooseCompatibleRelease, createRegistryClient, parseRegistrySourceRef, registrySourceRef } from "./registry";
+import {
+  chooseCompatibleRelease,
+  createRegistryClient,
+  parseRegistrySourceRef,
+  registrySourceRef,
+  selectReleaseBundle,
+} from "./registry";
 
 const release = (version: string, enginesPstdio: string, withdrawn = false) => ({
   id: "pstdio.notes",
@@ -54,6 +60,44 @@ test("reads a release with all native variants retained across several host tool
   try {
     const selected = await createRegistryClient(registry.url.origin).latest(source.id, "0.6.6");
     expect(selected).toEqual({ ...source, bundles });
+  } finally {
+    await registry.stop(true);
+  }
+});
+
+test("downloads a verified runtime across an additive host API update only", async () => {
+  const source = release("1.0.0", "^0.6.0");
+  const bytes = new TextEncoder().encode("published runtime");
+  const host = "4:0.6.6:1.4.4:revision:linux:x64";
+  const bundle = {
+    host,
+    sourceSha256: source.sha256,
+    sha256: new Bun.CryptoHasher("sha256").update(bytes).digest("hex"),
+    sizeBytes: bytes.length,
+  };
+  const registry = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(bytes) });
+  try {
+    const client = createRegistryClient(registry.url.origin);
+    const target = host.replace("0.6.6", "0.6.7");
+    const wrongSource = { ...bundle, host: target, sourceSha256: "b".repeat(64) };
+    const exact = { ...bundle, host: target };
+    expect(selectReleaseBundle({ ...source, bundles: [wrongSource, bundle] }, target)).toBe(bundle);
+    expect(selectReleaseBundle({ ...source, bundles: [bundle, exact] }, target)).toBe(exact);
+    for (const other of [
+      "3:0.6.7:1.4.4:revision:linux:x64",
+      target.replace("1.4.4", "1.4.5"),
+      target.replace("revision", "other"),
+      target.replace("linux", "darwin"),
+      target.replace("x64", "arm64"),
+    ]) {
+      expect(selectReleaseBundle({ ...source, bundles: [bundle] }, other)).toBeUndefined();
+    }
+    expect(await client.downloadBundle(source, bundle, undefined, target)).toEqual(bytes);
+    for (const other of ["0.6.5", "0.7.0", "0.6.7:extra"]) {
+      await expect(client.downloadBundle(source, bundle, undefined, host.replace("0.6.6", other))).rejects.toThrow(
+        "host",
+      );
+    }
   } finally {
     await registry.stop(true);
   }

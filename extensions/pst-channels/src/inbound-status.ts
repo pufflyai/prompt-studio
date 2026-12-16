@@ -18,6 +18,7 @@ export const setInboundStatus = async (
   const current = await readInbound(ctx.storage, event.id);
   if (current.value?.status !== event.status) return false;
   const {
+    customReplyDigest: _draft,
     diagnostic: _previousDiagnostic,
     waitingForDeliveryId: _previousDelivery,
     attachments: _staleAttachments,
@@ -25,13 +26,15 @@ export const setInboundStatus = async (
     ...request
   } = event;
   // File outcomes are saved while the request is prepared, so the caller's copy can be older.
-  const { attachments, fileRetry } = current.value;
+  const { attachments, fileRetry, customReplyDigest } = current.value;
+  const retain = status === "replying" && customReplyDigest;
   // Keep showing files that were left out alongside any later request problem.
   const problem = [diagnostic, hasSkippedFiles(current.value) ? "files_unavailable" : undefined]
     .filter(Boolean)
     .join(" ");
   const next: Inbound = {
     ...request,
+    ...(retain ? { customReplyDigest } : {}),
     ...(attachments ? { attachments } : {}),
     ...(fileRetry ? { fileRetry } : {}),
     status,
@@ -40,7 +43,7 @@ export const setInboundStatus = async (
   };
   const ended = status === "failed" || status === "skipped";
   const cleanup = ended ? unsubmittedFiles(next) : [];
-  const saved = await saveWithCleanup(ctx.storage, current.record, next, cleanup);
+  const saved = await saveWithCleanup(ctx.storage, current.record, next, cleanup, !!customReplyDigest && !retain);
   if (saved && (ended || status === "completed" || status === "uncertain")) ctx.clearReaction?.(event);
   if (saved && cleanup.length) await removeQueuedFiles(ctx).catch(() => undefined);
   if (saved) await ctx.events.emit(channelsChanged, { section: "conversations" });
