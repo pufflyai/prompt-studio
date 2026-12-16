@@ -8,6 +8,19 @@ export type InboundContext = CommandContext & {
   clearReaction?: (event: Inbound) => void;
 };
 
+// Both the first confirmed write and terminal status can request cleanup
+// during one reply pass. Keep the terminal callback as a recovery fallback.
+export const replyContext = (ctx: InboundContext): InboundContext => {
+  let cleared = false;
+  return {
+    ...ctx,
+    clearReaction(event) {
+      if (!cleared) ctx.clearReaction?.(event);
+      cleared = true;
+    },
+  };
+};
+
 export const setInboundStatus = async (
   ctx: InboundContext,
   event: Inbound,

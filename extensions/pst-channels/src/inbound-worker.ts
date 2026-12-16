@@ -1,7 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
-import { type InboundContext, setInboundStatus } from "./inbound-status";
+import { type InboundContext, replyContext, setInboundStatus } from "./inbound-status";
 import {
   allowsInbound,
   type Inbound,
@@ -138,7 +138,8 @@ const getAdmission = async (
 };
 
 const dispatchReply = (
-  ctx: CommandContext,
+  ctx: InboundContext,
+  event: Inbound,
   reply: Delivery,
   running: Connection,
   transport: DeliveryTransport,
@@ -148,8 +149,12 @@ const dispatchReply = (
     id: reply.id,
     journal: deliveryJournal(ctx.storage),
     transport: {
-      post: ({ target, text, authorize }) =>
-        transport.post({ target: { ...target, generation: running.generation }, text, authorize }),
+      async post({ target, text, authorize }) {
+        const result = await transport.post({ target: { ...target, generation: running.generation }, text, authorize });
+        // Slack has replied even if saving the receipt fails.
+        if (result.kind === "delivered") ctx.clearReaction?.(event);
+        return result;
+      },
     },
     workerId: running.runId ?? undefined,
     authorize,
@@ -183,8 +188,7 @@ const sendMultipart = async (
       if (permission === "pending") return "queued";
       if (!permission) return "abandoned";
       const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text));
-      const result = await dispatchReply(ctx, pending, running, transport, authorize);
-      if (result?.status === "delivered") ctx.clearReaction?.(event);
+      const result = await dispatchReply(ctx, event, pending, running, transport, authorize);
       if (result?.status === "failed") failed = result;
       return readStatus(result) ?? "queued";
     },
@@ -198,7 +202,7 @@ const sendMultipart = async (
 };
 
 const sendReply = async (
-  ctx: CommandContext,
+  ctx: InboundContext,
   event: Inbound,
   receipt: SessionSubmissionReceipt,
   running: Connection,
@@ -212,7 +216,7 @@ const sendReply = async (
     if (!text) return;
     reply = await replyDelivery(ctx, event, replyId(event), text);
   }
-  const result = await dispatchReply(ctx, reply, running, transport, authorize);
+  const result = await dispatchReply(ctx, event, reply, running, transport, authorize);
   if (!result) return;
   if (result.status === "delivered") return setInboundStatus(ctx, event, "completed");
   if (result.status === "uncertain") {
@@ -312,11 +316,12 @@ const advanceInbound = async (
     if (!current) return "pending";
     return current.requestId === receipt.requestId && (await allow());
   };
+  const replyCtx = replyContext(ctx);
   const stream = transport.stream;
   if (binding.replyMode === "stream" && stream)
-    return sendStreamReply(ctx, event, receipt, running, stream, allowReply);
-  if (binding.replyMode === "multipart") return sendMultipart(ctx, event, receipt, running, transport, allowReply);
-  return sendReply(ctx, event, receipt, running, transport, allowReply);
+    return sendStreamReply(replyCtx, event, receipt, running, stream, allowReply);
+  if (binding.replyMode === "multipart") return sendMultipart(replyCtx, event, receipt, running, transport, allowReply);
+  return sendReply(replyCtx, event, receipt, running, transport, allowReply);
 };
 
 const recordAdmissionError = async (ctx: CommandContext, event: Inbound, error: unknown) => {

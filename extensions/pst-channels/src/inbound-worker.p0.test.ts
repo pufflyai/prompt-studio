@@ -1021,3 +1021,32 @@ test("terminal cleanup retries a failed gateway frame", async () => {
     controller.abort();
   }
 });
+
+test.each([
+  "ordinary",
+  "multipart",
+])("a confirmed %s post clears eyes even if saving its receipt fails", async (mode) => {
+  const { storage, ctx, transport, finish, posts } = await setup();
+  if (mode === "multipart") await writeBinding(storage, { ...binding, replyMode: "multipart" });
+  const calls: string[] = [];
+  const worker = { ...ctx, addReaction: () => calls.push("add"), clearReaction: () => calls.push("remove") };
+  const drain = () => drainInbound(worker, running, transport, async () => true);
+  await acceptInbound(storage, root);
+  await drain();
+  await drain();
+  finish(0);
+  await drain();
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  storage.records.commitIfCurrent = async (input) => {
+    if (input.edits.some((edit) => (edit.replace as { status?: string })?.status === "delivered")) {
+      storage.records.commitIfCurrent = commit;
+      calls.push("receipt");
+      throw new Error("temporary receipt failure");
+    }
+    return commit(input);
+  };
+  await drain();
+  expect(calls).toEqual(["add", "remove", "receipt"]);
+  await drain();
+  expect(posts).toHaveLength(1);
+});
