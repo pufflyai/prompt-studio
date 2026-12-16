@@ -9,6 +9,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
+import { alertSession } from "./alert-session";
 import { changed } from "./events";
 import {
   currentTarget,
@@ -207,6 +208,10 @@ const submit = async (
       return admit({ kind: "existing", sessionId: scope.thread.sessionId });
     }
     if (scope.thread) throw unavailable();
+    if (input.alertOccurrenceId) {
+      const sessionId = await alertSession(ctx, agent.id, input.alertOccurrenceId, agent.deviceId);
+      return admit({ kind: "existing", sessionId });
+    }
     if (!supportsSupervisorHarness(agent.harness.harnessId)) throw unavailable();
     await requireExecutionWorkspace(ctx, agent);
     // A new thread starts from the instructions and memory of the agent record that guards admission.
@@ -314,7 +319,7 @@ const submissionParams = {
 export const startExternal = defineCommand({
   id: "external-start",
   title: l10n("external.start", "Start an approved external Supervisor session"),
-  params: submissionParams,
+  params: { ...submissionParams, alertOccurrenceId: params.text() },
   run: (ctx, fields) => resolveExternal(ctx, fields, "start"),
 });
 

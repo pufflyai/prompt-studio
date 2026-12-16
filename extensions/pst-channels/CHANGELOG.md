@@ -1,5 +1,13 @@
 # channels
 
+## 0.4.0
+
+_2026-12-16_
+
+### Minor Changes
+
+- e7de2f9: Continue Slack alert threads in the Supervisor session that sent the alert and show Supervisor how to find earlier conversations.
+
 ## 0.3.0
 
 _2026-12-16_

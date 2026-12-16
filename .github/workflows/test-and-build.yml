@@ -207,8 +207,10 @@ jobs:
         env:
           REVIEW_WEBKIT: ${{ matrix.webkit }}
         run: *install_host_browsers
+      # Public test images use a temporary Docker configuration (ADR 0180).
       - name: Run assigned review checks in the disposable checkout
         env:
+          DOCKER_CONFIG: ${{ runner.temp }}/public-test-docker
           CI_PROFILE: production
           E2E_REQUIRE_WEBVIEW_BROWSERS: "1"
           REVIEW_GROUP: ${{ matrix.name }}
@@ -311,6 +313,7 @@ jobs:
       # Direct argv preserves the native shell and keeps file inputs out of shell syntax.
       - name: Run the selected native file with its owning runner
         env:
+          DOCKER_CONFIG: ${{ runner.os == 'Linux' && format('{0}/public-test-docker', runner.temp) || env.DOCKER_CONFIG }}
           PLAN_DISPLAY: ${{ runner.os == 'Linux' && steps.native_plan.outputs.desktop == 'true' && 'true' || 'false' }}
         run: >-
           bun -e 'const args = ["bun", "scripts/test.ts", "--plan", "test-results/ci/native-file-plan.json"]; if (process.env.DIAGNOSTIC_PREBUILT_DESKTOP === "true") args.push("--prebuilt"); const child = Bun.spawnSync(args, { stdio: ["inherit", "inherit", "inherit"] }); process.exit(child.exitCode);'
@@ -723,6 +726,8 @@ jobs:
           read -r -a filters <<< "$LERNA_FILTER"
           bun run build -- "${filters[@]}" --include-dependencies
       - name: Test selected isolated integration contracts
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/public-test-docker
         uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
@@ -1254,6 +1259,7 @@ jobs:
       - name: Test packaged ${{ matrix.suite }} e2e (${{ matrix.shard }})
         if: ${{ !cancelled() && matrix.suite != 'vite' && steps.packaged_cli.outcome == 'success' }}
         env:
+          DOCKER_CONFIG: ${{ matrix.suite == 'cli' && format('{0}/public-test-docker', runner.temp) || env.DOCKER_CONFIG }}
           DEBUG: pw:browser
           E2E_REQUIRE_WEBVIEW_BROWSERS: "1"
           GH_TOKEN: ${{ github.token }}

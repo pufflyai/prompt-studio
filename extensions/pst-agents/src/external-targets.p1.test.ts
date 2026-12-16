@@ -17,6 +17,7 @@ import { channelApprovalIndex } from "./indexes";
 import { applyMemory } from "./memory";
 import { configureAgent, loadAgent, updateIdentity } from "./profiles";
 import { routineFixture } from "./routine.test-fixture";
+import { createRoutine, dispatchOccurrence, reconcileRoutine } from "./routines";
 import { saveRecords } from "./storage";
 
 const owner = { kind: "human", principalId: "local-owner" } as const;
@@ -629,4 +630,31 @@ test("an accepted Slack receipt wins a competing admission refusal", async () =>
   });
   expect(removed).toEqual([]);
   expect(f.inputs).toHaveLength(1);
+});
+
+test("a reply to a routine alert resumes that run’s session, including after a lost response", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const routine = await createRoutine(f.ctx, {
+    agentId: f.agent.id,
+    time: "09:00",
+    timezone: "UTC",
+    prompt: "Check the release",
+  });
+  const occurrence = await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T09:00:00.000Z", { manual: true });
+  const receipt = [...f.receipts.values()][0]!;
+  receipt.status = "completed";
+  receipt.exitCause = "completed";
+  await reconcileRoutine(f.ctx, routine.id);
+  const input = { ...f.start(), revision, prompt: "Yes, prioritize it." };
+  const ctx = f.context(gateway);
+  const fromAlert = { ...input, alertOccurrenceId: occurrence.id };
+  f.loseResponse();
+  await expect(startExternal.run(ctx, fromAlert)).rejects.toThrow("lost response");
+  expect((await readExternal.run(ctx, input)).target?.sessionId).toBe(receipt.sessionId);
+  expect((await continueExternal.run(ctx, { ...input, eventId: "event2" })).target?.sessionId).toBe(receipt.sessionId);
+  expect(f.inputs.map(({ target }) => target.kind)).toEqual(["new", "existing", "existing"]);
+  const unknown = { ...fromAlert, threadId: "1710000000.000002", alertOccurrenceId: "f".repeat(64) };
+  await expect(startExternal.run(ctx, unknown)).rejects.toMatchObject({ code: "target_unavailable" });
+  expect(f.inputs).toHaveLength(3);
 });

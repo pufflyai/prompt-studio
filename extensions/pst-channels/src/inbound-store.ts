@@ -1,6 +1,8 @@
 import type { ExtensionStorageApi, StoragePredicate, StorageRecord, StorageRecordIndex } from "@pstdio/sdk/extensions";
+import { alertOccurrence } from "./alert-thread";
 import type { IngressDisposition, SlackMessage } from "./slack-ingress";
 import { save, schemaValue, stageDeliveryPayload } from "./store";
+import type { ThreadConversation } from "./thread-conversation";
 
 export type Binding = {
   schema: 1;
@@ -49,6 +51,7 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   status: InboundStatus;
   createdAt: number;
   diagnostic?: string;
+  alertOccurrenceId?: string;
   customReplyDigest?: string;
   waitingForDeliveryId?: string;
   sessionId?: string;
@@ -58,14 +61,6 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   /** Slack asked to slow down while this file was read. */
   fileRetry?: { slackFileId: string; attempts: number; retryAt: number };
 };
-export type ThreadConversation = {
-  schema: 1;
-  id: string;
-  firstMessageId: string;
-  sessionId: string;
-  priorSessionId?: string;
-};
-
 const tasksInProgress = ["queued", "submitting", "submitted", "replying"] satisfies InboundStatus[];
 const unfinished: StoragePredicate = {
   any: [
@@ -277,7 +272,8 @@ export const acceptInbound = async (
     !message.text.includes(`<@${message.botUserId}>`)
   )
     return "ignored";
-  const disposition = await threadDisposition(storage, message);
+  const alertOccurrenceId = await alertOccurrence(storage, binding, message);
+  const disposition = alertOccurrenceId ? "accept" : await threadDisposition(storage, message);
   if (disposition === "retry" || disposition === "ignored") return disposition;
   const anchor = disposition === "accept" ? undefined : disposition;
   const rootId = message.messageTs === message.threadTs ? id : anchor?.rootId;
@@ -297,6 +293,7 @@ export const acceptInbound = async (
   const asset = await stageDeliveryPayload(storage, text);
   const next: Inbound = {
     ...identity,
+    ...(alertOccurrenceId ? { alertOccurrenceId } : {}),
     schema: 1,
     id,
     generation: binding.generation,

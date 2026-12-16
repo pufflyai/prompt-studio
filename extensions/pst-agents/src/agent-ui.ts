@@ -1,11 +1,19 @@
-import { type CommandContext, defineCommand, params, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
 import {
+  type CommandContext,
+  defineCommand,
+  params,
+  type SessionSubmissionReceipt,
+  type StoragePredicate,
+} from "@pstdio/sdk/extensions";
+import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
+import { activityAnswers, activityIds } from "./activity-answers";
+import {
+  activityActions,
   readActivityAnswers,
   readActivityTurn,
-  readSessionActions,
   readSessions,
   readTurnReceipt,
+  savedAnswer,
   taskText,
 } from "./activity-details";
 import { showAgentState } from "./agent-state";
@@ -38,12 +46,6 @@ import { stateSetEnabled } from "./state-commands";
 
 const agentId = params.text({ required: true, label: "Supervisor" });
 const cursor = params.text({ label: "Page cursor" });
-function savedAnswer(run: AgentRun, sessionAvailable: boolean, receipt: SessionSubmissionReceipt | null) {
-  if (!sessionAvailable || receipt) return null;
-  if (run.triggerKind === "routine") return run.routineReply ?? null;
-  if (run.triggerKind === "scheduled") return run.scheduledReply ?? null;
-  return null;
-}
 const canReflectOnReceipt = (receipt: SessionSubmissionReceipt | null) =>
   receipt?.status === "completed" && receipt.exitCause === "completed";
 export const activitySubmit = defineCommand({
@@ -67,7 +69,7 @@ export const activitySubmit = defineCommand({
 export const activityList = defineCommand({
   id: "ui.activity.list",
   title: "Read Supervisor activity",
-  params: { agentId, cursor, threadId: params.text() },
+  params: { agentId, cursor, threadId: params.text(), deferAnswers: params.boolean(), ids: params.json() },
   async run(ctx, input) {
     const agent = await ownedAgent(ctx, input.agentId);
     const state = await showAgentState(ctx, agent.id);
@@ -86,39 +88,28 @@ export const activityList = defineCommand({
     const threadSessionId = thread?.sessionId ?? threadReceipt?.sessionId;
     if (thread && !threadSessionId) throw new Error("This conversation is unavailable. Return to Activity.");
     const matchAgent = { field: "agentId", op: "eq" as const, value: agent.id };
+    const all: StoragePredicate[] = [matchAgent];
+    if (thread && threadSessionId)
+      all.push({
+        any: [
+          { field: "id", op: "eq", value: thread.id },
+          { field: "sessionId", op: "eq", value: threadSessionId },
+          { field: "threadId", op: "eq", value: thread.id },
+        ],
+      });
+    if (input.ids)
+      all.push({ any: activityIds.parse(input.ids).map((value) => ({ field: "id", op: "eq" as const, value })) });
     const page = await ctx.storage.records.query({
       index: runIndex.name,
       fields: ["id"],
       limit: 12,
       ...(input.cursor ? { cursor: input.cursor } : {}),
-      where:
-        thread && threadSessionId
-          ? {
-              all: [
-                matchAgent,
-                {
-                  any: [
-                    { field: "id", op: "eq", value: thread.id },
-                    { field: "sessionId", op: "eq", value: threadSessionId },
-                    { field: "threadId", op: "eq", value: thread.id },
-                  ],
-                },
-              ],
-            }
-          : matchAgent,
+      where: { all },
     });
     const readSession = readSessions(ctx);
     const readAnswer = readActivityAnswers(ctx);
-    const sessionActions = new Map<string, ReturnType<typeof readSessionActions>>();
-    const actionsFor = (id: string, automated: boolean) => {
-      if (automated) return [];
-      const existing = sessionActions.get(id);
-      if (existing) return existing;
-      const reading = readSessionActions(ctx, id);
-      sessionActions.set(id, reading);
-      return reading;
-    };
-    const upcoming = state.enabled && !input.cursor ? upcomingRoutines(ctx, agent) : Promise.resolve([]);
+    const actionsFor = activityActions(ctx);
+    const upcoming = state.enabled && !input.cursor && !input.ids ? upcomingRoutines(ctx, agent) : Promise.resolve([]);
     const items = await Promise.all(
       page.records.map(async ({ fields }) => {
         const saved = await loadRun(ctx.storage, String(fields.id));
@@ -131,7 +122,10 @@ export const activityList = defineCommand({
         const task = isAutomated ? "" : await taskText(ctx, saved, Boolean(session));
         const [answer, actions] =
           sessionId && receipt && !isLearning
-            ? await Promise.all([readAnswer(receipt, run), actionsFor(sessionId, isAutomated)])
+            ? await Promise.all([
+                readAnswer(receipt, run, session, input.deferAnswers),
+                actionsFor(sessionId, isAutomated),
+              ])
             : [savedAnswer(run, Boolean(session), receipt), []];
 
         return {
@@ -142,7 +136,10 @@ export const activityList = defineCommand({
           markdown: task,
           attachments: run.attachments,
           status,
-          answer,
+          answer: answer ?? null,
+          answerPending: answer === undefined,
+          sessionId,
+          workspaceId: run.workspaceId,
           actions: actions.filter((action) => action.requestId === receipt?.requestId),
           canReply: Boolean(
             state.enabled &&
@@ -310,6 +307,7 @@ export const uiCommands = [
   activityCancel,
   activitySubmit,
   activityList,
+  activityAnswers,
   settingsRead,
   proposalsList,
   routinesList,
@@ -324,6 +322,7 @@ export const uiCommandMap = {
   "ui.activity.cancel": activityCancel,
   "ui.activity.submit": activitySubmit,
   "ui.activity.list": activityList,
+  "ui.activity.answers": activityAnswers,
   "ui.settings.read": settingsRead,
   "ui.routines.list": routinesList,
   "ui.activity.open": activityOpen,

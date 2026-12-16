@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { admitAuthorizedDelivery, deliveryGrantAllows, issueOutboundGrant, revokeOutboundGrant } from "./authorization";
 import { channelCommands } from "./commands";
+import { acceptInbound, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
+import { drainInbound } from "./inbound-worker";
 import { outboundWorker } from "./outbound";
 import {
   channelIndexes,
@@ -12,6 +14,7 @@ import {
   writeConnection,
   writeDestination,
 } from "./store";
+import { readFinal } from "./thread-reply";
 
 const subject = {
   kind: "session-request" as const,
@@ -136,7 +139,7 @@ test("the owning local worker consumes authorized deliveries and no other task c
   });
 });
 
-test("only an approved Supervisor routine can queue an urgent alert and disabling it fences pending posts", async () => {
+async function alertFixture() {
   const { storage } = await setup();
   const ctx = makeCommandContext({
     storage,
@@ -150,7 +153,14 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   ctx.commands.execute = (async () => ({
     ok: true,
     status: "success",
-    value: { id: "routine", revision, deviceId: owner.deviceId, enabled: true, agentEnabled: true },
+    value: {
+      id: "routine",
+      agentId: "project-agent",
+      revision,
+      deviceId: owner.deviceId,
+      enabled: true,
+      agentEnabled: true,
+    },
   })) as typeof ctx.commands.execute;
   const commands = await import("./supervisor-alerts");
   const input = {
@@ -170,6 +180,21 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   };
   const automated = { ...ctx, invocation: { ...ctx.invocation, authority: worker } };
   const human = { ...ctx, invocation: { ...ctx.invocation, authority: owner } };
+  return {
+    ctx,
+    commands,
+    automated,
+    human,
+    input,
+    storage,
+    changeRevision: (value: string) => {
+      revision = value;
+    },
+  };
+}
+
+test("only an approved Supervisor routine can queue an urgent alert and disabling it fences pending posts", async () => {
+  const { ctx, commands, automated, human, input, storage, changeRevision } = await alertFixture();
   expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: false });
   await expect(
     commands.configureAlerts.run(automated, {
@@ -206,12 +231,153 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   expect((await listDeliveries(storage)).records).toHaveLength(1);
   const queued = await deliveryJournal(storage).read(`alert-${input.occurrenceId}`);
   expect(await commands.alertAllowed(ctx, queued!)).toBe(true);
-  revision = "paused";
+  changeRevision("paused");
   expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
-  revision = "approved";
+  changeRevision("approved");
   expect(commands.alertParams.routineId.required).not.toBe(true);
   await commands.configureAlerts.run(human, { destination: "" });
   expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
+});
+
+test("only a confirmed alert from the same Supervisor source links replies to its occurrence", async () => {
+  const { ctx, commands, automated, human, input, storage } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
+  const source = {
+    schema: 1 as const,
+    generation: 1,
+    teamId: "T123",
+    channelId: "C123",
+    appId: "A123",
+    enabled: true,
+    workspaceId: "workspace-a",
+    senderIds: ["U123"],
+    agentTarget: { agentId: "project-agent", revision: "v1" },
+  };
+  await writeBinding(storage, source);
+  await commands.configureAlerts.run(human, {
+    destination: "daily",
+    routineId: "routine@approved",
+    audience: "T123/C123",
+  });
+  // Existing projects approved the same routine before routes stored its agent ID.
+  const route = await storage.records.read(storage.records.id("supervisor-alerts"));
+  const { agentId: _agent, ...older } = route.value as Record<string, string>;
+  await storage.records.commit({
+    operationId: storage.ids.create(),
+    edits: [{ recordId: route.recordId, expectedRevision: route.revision, replace: older }],
+  });
+  const lookup = automated.commands.execute;
+  automated.commands.execute = async () => {
+    throw new Error("temporarily unavailable");
+  };
+  expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: false, retry: true });
+  expect((await listDeliveries(storage)).records).toHaveLength(0);
+  automated.commands.execute = lookup;
+  await commands.queueAlert.run(automated, input);
+  const queued = await deliveryJournal(storage).read(`alert-${input.occurrenceId}`);
+  const followup = {
+    teamId: "T123",
+    channelId: "C123",
+    appId: "A123",
+    senderId: "U123",
+    botUserId: "U222",
+    eventId: "Ev123",
+    threadTs: "1710000000.000001",
+    messageTs: "1710000001.000001",
+    kind: "message" as const,
+    text: "Yes, prioritize it.",
+  };
+  expect(await acceptInbound(storage, followup)).toBe("ignored");
+  await deliveryJournal(storage).save(queued!, {
+    ...queued!,
+    status: "delivered",
+    receipt: followup.threadTs,
+    revision: 2,
+  });
+  expect(await acceptInbound(storage, { ...followup, senderId: "U456" })).toBe("ignored");
+  expect(await acceptInbound(storage, followup)).toBe("persisted");
+  expect((await readInbound(storage, inboundId(followup))).value).toMatchObject({
+    alertOccurrenceId: input.occurrenceId,
+  });
+  const event = (await readInbound(storage, inboundId(followup))).value!;
+  const settled: string[] = [];
+  const text = await readFinal(
+    ctx,
+    { ...event, channelId: "D123" },
+    {
+      key: "key",
+      requestId: "request",
+      projectId: ctx.projectId,
+      deviceId: "device-a",
+      sessionId: "session-a",
+      status: "completed",
+      assistantMessageIds: ["quiet"],
+    },
+    {
+      messages: [{ id: "quiet", role: "assistant", parts: [{ type: "text", text: "NO_SLACK_REPLY" }] }],
+      settle: async (status) => settled.push(status),
+    },
+  );
+  expect(text).toBeUndefined();
+  expect(settled).toEqual(["completed"]);
+  const calls: unknown[] = [];
+  const gateway = {
+    ...ctx,
+    commands: {
+      ...ctx.commands,
+      execute: (async (command, args) => {
+        if (command.id === "external-start") calls.push(args.params);
+        return { ok: true, status: "success", value: { contractVersion: 1, status: "queued", target: null } };
+      }) as typeof ctx.commands.execute,
+    },
+  };
+  const drain = () =>
+    drainInbound(
+      gateway,
+      { ...connection.value!, inboundAppId: "A123" },
+      {
+        post: async () => ({ kind: "rejected" }),
+      },
+      async () => true,
+    );
+  await drain();
+  await drain();
+  expect(calls).toEqual([
+    expect.objectContaining({
+      alertOccurrenceId: input.occurrenceId,
+      prompt: expect.stringContaining(input.message),
+      threadId: followup.threadTs,
+    }),
+  ]);
+  await writeBinding(storage, { ...source, generation: 2 });
+  expect(await acceptInbound(storage, { ...followup, messageTs: "1710000002.000001" })).toBe("ignored");
+});
+
+test("alerts from another Supervisor keep the configured target for mentions", async () => {
+  const { commands, automated, human, input, storage } = await alertFixture();
+  const connection = await readConnection(storage);
+  await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
+  await writeBinding(storage, {
+    schema: 1,
+    generation: 1,
+    teamId: "T123",
+    channelId: "C123",
+    appId: "A123",
+    enabled: true,
+    workspaceId: "workspace-a",
+    senderIds: ["U123"],
+    agentTarget: { agentId: "other", revision: "v1" },
+  });
+  await commands.configureAlerts.run(human, {
+    destination: "daily",
+    routineId: "routine@approved",
+    audience: "T123/C123",
+  });
+  expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: true });
+  const alert = await deliveryJournal(storage).read(`alert-${input.occurrenceId}`);
+  expect(alert?.alertSource).toBeUndefined();
 });
 
 test("Slack owners can select an enabled routine and exact audience and see when approval needs renewal", async () => {
