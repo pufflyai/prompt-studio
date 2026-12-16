@@ -13,17 +13,25 @@ hit Docker Hub's failed-login limit while fetching Bun. The workflow does not
 log in to Docker Hub. We cannot repair credentials on hosted runners or
 change Docker Hub's limits.
 
+The [release dry run](https://github.com/pufflyai/prompt-studio/actions/runs/49904366093)
+also failed to pull BuildKit and RustFS. The missing service images blocked
+candidate certification before production tests could run.
+
 ## Temporary workaround
 
-Give the Linux test steps that use public images their own Docker configuration
+Give Linux tests and service image builds their own Docker configuration
 directory in runner temporary storage. This lets Docker request anonymous
 pulls without using the runner account's registry settings. Keep the existing
-images, tests, and failure handling. Release publishing and developer machines
-keep their own settings. Anonymous rate limits and registry outages can still
+images, tests, and failure handling. Use the same directory from Buildx
+setup through export so the build can find its builder. Apply the same
+isolation to the disposable stores used to check the exported images.
+Release publishing and developer machines keep their own settings.
+Anonymous rate limits and registry outages can still
 block tests.
 
 ## Removal
 
-Remove the test overrides when default hosted pulls work reliably again or
+Remove the overrides when default hosted pulls work reliably again or
 the repository provides authenticated pulls. Verify the PSX integration and
-packaged publishing tests on fresh Linux runners with the replacement setup.
+packaged publishing tests, service builds and production service checks on
+fresh Linux runners with the replacement setup.
