@@ -50,7 +50,7 @@ export function AgentActivity(props: ScreenProps) {
   const visible = currentItems.filter((item) => !item.isLearning);
   const items = visible.slice().reverse();
   const [sendTask] = useState(() =>
-    createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input })),
+    createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input }), query.refresh),
   );
   const [sendReflection] = useState(() =>
     createReflectionSender(async (input) => {
@@ -125,7 +125,6 @@ export function AgentActivity(props: ScreenProps) {
           });
 
           setSentId(result.id);
-          await query.refresh();
         }, threadId);
       }}
       onCancelUpcoming={({ id, dueAt }) => {

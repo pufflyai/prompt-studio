@@ -15,7 +15,7 @@ import {
   requireExecutionWorkspace,
   requireProfileGeneration,
 } from "./profiles";
-import { matchesRoutineSession, routineAdmissionGuard } from "./routine-store";
+import { routineAdmissionGuard } from "./routine-store";
 import {
   hasFinishedScheduledSession,
   isExpired,
@@ -45,6 +45,7 @@ import {
   type WakeRequest,
   wakeSchema,
 } from "./run-schema";
+import { replyTarget, replyThread } from "./run-thread";
 import { bindRunWorkspace } from "./run-workspace";
 import { hash, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
@@ -140,26 +141,45 @@ async function saveReceipt(
 
 export class AgentBusy extends Error {}
 
-async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null) {
-  if (!activeRunId) return;
-  if (admissions.has(flightId(ctx.projectId, activeRunId))) throw new AgentBusy("This agent is starting a request.");
-  const saved = await readRun(ctx.storage, activeRunId);
-  if (isTerminalRequest(saved) || saved.status === "abandoned" || saved.status === "refused") return;
-  const { run: active, receipt } = await refreshForAvailability(ctx, saved);
-  if (active.status === "refused") return;
+async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null, thread?: AgentRun) {
+  let id = activeRunId;
+  while (id) {
+    if (admissions.has(flightId(ctx.projectId, id))) throw new AgentBusy("This agent is starting a request.");
+    const saved = await readRun(ctx.storage, id);
+    const { run, receipt } = await refreshForAvailability(ctx, saved);
+    if (run.requestStatus === "completed") return;
+    // A refused or cancelled tail does not prove that earlier turns finished.
+    if (isTerminalRequest(run) || run.status === "abandoned" || run.status === "refused") {
+      id = run.previousRunId ?? null;
+      continue;
+    }
+    return checkActiveRun(ctx, run, receipt, thread);
+  }
+}
+
+async function checkActiveRun(
+  ctx: ExtensionContextBase,
+  active: AgentRun,
+  receipt?: SessionSubmissionReceipt,
+  thread?: AgentRun,
+) {
+  const sameThread = thread && (active.threadId ?? active.id) === thread.id && active.sessionId === thread.sessionId;
   if (active.admissionKey) {
-    if (isTerminalRequest(active) || (!receipt && (await hasFinishedScheduledSession(ctx, active)))) return;
+    if (!receipt && (await hasFinishedScheduledSession(ctx, active))) return;
+    if (sameThread && receipt) return active;
     throw new AgentBusy("This agent already has an active request.");
   }
   if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
   if (active.status === "submitting") throw new AgentBusy("This agent is starting a session.");
   if (active.status === "submitted" && active.sessionId) {
     const session = await ctx.sessions.get(active.sessionId);
+    if (sameThread) return active;
     if (session && activeStatuses.has(session.status)) throw new AgentBusy("This agent already has an active session.");
   }
 }
 
 async function refreshForAvailability(ctx: ExtensionContextBase, saved: AgentRun) {
+  if (isTerminalRequest(saved) || saved.status === "abandoned" || saved.status === "refused") return { run: saved };
   try {
     return await refreshRunWithEvidence(ctx, saved.id);
   } catch (error) {
@@ -207,11 +227,8 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         attachments: run.attachments?.map(({ fileId }) => ({ file_id: fileId })),
       };
       if (run.threadId) {
-        const thread = await replyThread(ctx, run.agentId, agent.deviceId, run.threadId, run.triggerKind === "routine");
-        return ctx.sessions.submissions.submit({
-          ...submission,
-          target: thread.target,
-        });
+        const target = await replyTarget(ctx, agent, run, run.threadId);
+        return ctx.sessions.submissions.submit({ ...submission, target });
       }
       bound = await bindRunWorkspace(ctx, saved, runRef(ctx, run));
       if (bound.run.requestId || bound.run.status === "refused" || bound.run.status === "abandoned") return null;
@@ -255,41 +272,6 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
   }
 }
 
-function unavailableThread() {
-  const error = new Error("This conversation is unavailable. Start a new thread.");
-  error.name = "SessionCreateRefused";
-  return error;
-}
-
-async function replyThread(ctx: CommandContext, agentId: string, deviceId: string, id: string, routine = false) {
-  const thread = (await loadRun(ctx.storage, id))?.run;
-  if (
-    !thread ||
-    thread.threadId ||
-    thread.agentId !== agentId ||
-    thread.projectId !== ctx.projectId ||
-    thread.deviceId !== deviceId ||
-    thread.triggerKind === "learning"
-  )
-    throw unavailableThread();
-
-  const receipt =
-    !thread.sessionId && thread.admissionKey ? await ctx.sessions.submissions.get({ key: thread.admissionKey }) : null;
-  const sessionId =
-    thread.sessionId ??
-    (receipt?.deviceId === deviceId && receipt.projectId === ctx.projectId ? receipt.sessionId : null);
-  const session = sessionId ? await ctx.sessions.get(sessionId) : null;
-  if (!sessionId || !session || session.archived) throw unavailableThread();
-  if (routine && !matchesRoutineSession(thread, session)) throw unavailableThread();
-  const expectedRun = {
-    status: session.status,
-    startedAt: session.lastRequestStarted,
-    endedAt: session.lastRequestEnded,
-  };
-  const target = { kind: "existing" as const, sessionId, ...(routine ? { expectedRun } : {}) };
-  return { ...thread, sessionId, target };
-}
-
 export async function wakeAgent(
   ctx: CommandContext,
   input: WakeRequest,
@@ -314,11 +296,11 @@ export async function wakeAgent(
   }
   if (trigger.kind === "scheduled") requireProfileGeneration(trigger.profileGeneration, agent);
   await requireEnabledAgent(ctx, agent.id);
-  await ensureAvailable(ctx, agent.activeRunId);
   const thread = request.threadId ? await replyThread(ctx, agent.id, agent.deviceId, request.threadId) : undefined;
+  const prior = await ensureAvailable(ctx, agent.activeRunId, trigger.kind === "manual" ? thread : undefined);
   if (!thread) await requireExecutionWorkspace(ctx, agent);
   const asset = await stageMarkdown(ctx.storage, prompt);
-  const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash);
+  const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash, prior);
   if (request.attachments?.length) receipt.attachments = request.attachments;
   if (trigger.kind === "scheduled") receipt.admissionOwner = await currentAdmissionOwner(ctx);
   await requireDevice(ctx, agent);

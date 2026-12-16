@@ -21,6 +21,7 @@ export const runSchema = z.strictObject({
   params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
   workspaceId: z.string(),
   threadId: z.string().optional(),
+  previousRunId: z.string().optional(),
   contextWorkspaceId: z.string().optional(),
   configRevision: z.string(),
   profileGeneration: z.string().optional(),
@@ -92,14 +93,18 @@ export function createRunIntent(
   trigger: RunTrigger,
   id: string,
   promptHash: string,
+  prior?: AgentRun,
 ): AgentRun {
+  const reply = trigger.kind === "manual" && thread;
+  // The Activity index breaks timestamp ties by hash, which can reverse rapid replies.
+  const earliest = reply ? Date.parse((prior ?? reply).createdAt) + 1 : 0;
   const model = thread ? thread.model : agent.harness.model;
   const harnessParams = thread ? thread.params : agent.harness.params;
   return {
     id,
     projectId,
     agentId: agent.id,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date(Math.max(Date.now(), earliest)).toISOString(),
     promptHash,
     harness: thread?.harness ?? agent.harness.harnessId,
     ...(thread ? { threadId: thread.id } : {}),
@@ -111,7 +116,8 @@ export function createRunIntent(
     memoryRevision: thread?.memoryRevision ?? agent.memoryRevision,
     ...(agent.learningPolicyRevision ? { learningPolicyRevision: agent.learningPolicyRevision } : {}),
     status: "uncertain",
-    sessionId: null,
+    sessionId: reply ? reply.sessionId : null,
+    ...(prior ? { previousRunId: prior.id } : {}),
     agentName: supervisorName,
     admissionKey: `agent-run:${id}`,
     deviceId: agent.deviceId,
@@ -143,6 +149,7 @@ export function isMatchingRunReceipt(
       receipt.key === run.admissionKey &&
       receipt.projectId === run.projectId &&
       receipt.deviceId === run.deviceId &&
-      (!run.requestId || (receipt.requestId === run.requestId && receipt.sessionId === run.sessionId)),
+      (!run.sessionId || receipt.sessionId === run.sessionId) &&
+      (!run.requestId || receipt.requestId === run.requestId),
   );
 }

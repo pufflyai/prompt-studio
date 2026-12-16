@@ -648,3 +648,70 @@ test.each(["pending link", "multibyte", "quiet", "legacy", "paused", "already pa
   "Activity and delivery respect the model's %s choice",
   checkDelivery,
 );
+
+test("rapid Activity replies queue in order and keep the agent busy until the thread drains", async () => {
+  const { ctx, agent, inputs, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const start = (key: string) => activitySubmit.run(ctx, { agentId: agent.id, key, prompt: key });
+  const other = await start("older");
+  receipts.get(other.admissionKey!)!.status = "completed";
+  const first = await start("start");
+  const submit = ctx.sessions.submissions.submit;
+  ctx.sessions.submissions.submit = async (input) => {
+    const receipt = await submit(input);
+    if (input.target.kind === "existing") receipt.status = "queued";
+    return receipt;
+  };
+  const reply = (key: string, threadId = first.id) =>
+    activitySubmit.run(ctx, { agentId: agent.id, key, prompt: key, threadId });
+  const [second, third] = await Promise.all([reply("second"), reply("third")]);
+  expect(inputs.slice(2).map(({ prompt, target }) => [prompt, target])).toEqual(
+    ["second", "third"].map((prompt) => [prompt, { kind: "existing", sessionId: first.sessionId! }]),
+  );
+  expect(second.requestId).not.toBe(third.requestId);
+  expect((await reply("second")).requestId).toBe(second.requestId);
+  const read = async () =>
+    (await activityList.run(ctx, { agentId: agent.id, threadId: first.id })).items
+      .reverse()
+      .map(({ markdown, status }) => [markdown, status]);
+  expect(await read()).toEqual([
+    ["start", "running"],
+    ["second", "queued"],
+    ["third", "queued"],
+  ]);
+  await expect(reply("switch", other.id)).rejects.toThrow("active request");
+  for (const turn of [first, second, third]) {
+    await expect(start("new")).rejects.toThrow("active request");
+    receipts.get(turn.admissionKey!)!.status = "completed";
+  }
+  expect(await read()).toEqual([
+    ["start", "completed"],
+    ["second", "completed"],
+    ["third", "completed"],
+  ]);
+  expect((await start("new")).requestId).toBeDefined();
+});
+
+test("cancelling the last reply keeps earlier work protected and retrying an upload reuses its receipt", async () => {
+  const { ctx, agent, inputs, receipts, loseResponse } = await routineFixture();
+  const agentId = agent.id;
+  const first = await activitySubmit.run(ctx, { agentId, key: "first", prompt: "Start" });
+  const reply = {
+    agentId,
+    threadId: first.id,
+    prompt: "Review this",
+    key: "file",
+    attachments: [{ fileId: "file-id", name: "notes.txt" }],
+  };
+  loseResponse();
+  expect((await activitySubmit.run(ctx, reply)).status).toBe("uncertain");
+  const saved = await activitySubmit.run(ctx, reply);
+  expect(saved.requestId).toBe("r2");
+  expect(inputs).toHaveLength(2);
+  expect(inputs[1].attachments).toEqual([{ file_id: "file-id" }]);
+  receipts.get(saved.admissionKey!)!.status = "cancelled";
+  const next = { agentId, key: "other", prompt: "New thread" };
+  await expect(activitySubmit.run(ctx, next)).rejects.toThrow("active request");
+  receipts.get(first.admissionKey!)!.status = "completed";
+  expect((await activitySubmit.run(ctx, next)).requestId).toBe("r3");
+});

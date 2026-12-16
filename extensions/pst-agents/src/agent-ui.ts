@@ -33,6 +33,7 @@ import { configure, create, pause, run as runRoutine, show } from "./routine-com
 import { routineIndex } from "./routine-indexes";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
 import { type AgentRun, taskFiles } from "./run-schema";
+import { submitInOrder } from "./run-thread";
 import { loadRun, openRunSession, refreshRun, runKind, wakeAgent } from "./runs";
 import { stateSetEnabled } from "./state-commands";
 
@@ -57,8 +58,10 @@ export const activitySubmit = defineCommand({
     attachments: params.json(),
   },
   async run(ctx, input) {
-    await ownedAgent(ctx, input.agentId);
-    const result = await wakeAgent(ctx, { ...input, attachments: taskFiles.optional().parse(input.attachments) });
+    const result = await submitInOrder(ctx, input.threadId, async () => {
+      await ownedAgent(ctx, input.agentId);
+      return wakeAgent(ctx, { ...input, attachments: taskFiles.optional().parse(input.attachments) });
+    });
     await changed(ctx, input.agentId);
     return result;
   },

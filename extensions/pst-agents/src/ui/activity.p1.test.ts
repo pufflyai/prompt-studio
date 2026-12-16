@@ -30,3 +30,29 @@ test("switching threads preserves the original request key after a lost response
   expect(keys[1]).not.toBe(keys[0]);
   expect(keys[2]).toBe(keys[0]);
 });
+
+test("rapid replies get distinct keys and receipts without waiting for Activity refresh", async () => {
+  const keys: string[] = [];
+  const receipt = Promise.withResolvers<void>();
+  const refresh = Promise.withResolvers<void>();
+  let refreshing = false;
+  const send = createTaskSender(
+    async ({ key }) => {
+      keys.push(key);
+      await receipt.promise;
+      return { requestId: key };
+    },
+    () => {
+      refreshing = true;
+      return refresh.promise;
+    },
+  );
+  const first = send("Continue", true, "thread");
+  const next = send("Continue", true, "thread");
+  receipt.resolve();
+  expect((await first)?.requestId).toBe(keys[0]);
+  expect(refreshing).toBe(true);
+  expect((await next)?.requestId).toBe(keys[1]);
+  expect(new Set(keys).size).toBe(2);
+  refresh.resolve();
+});
