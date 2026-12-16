@@ -92,7 +92,7 @@ export const PerformancePopoverContent = (props: PerformancePopoverContentProps)
   ) : null;
 
   return (
-    <Stack gap="0" minH="0" maxH="100dvh" overflow="hidden" data-testid="performance-popover">
+    <Stack gap="0" data-testid="performance-popover">
       <PopoverHeader
         icon={<Gauge />}
         title={t("popover.title", "Performance")}

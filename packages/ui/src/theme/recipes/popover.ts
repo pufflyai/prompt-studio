@@ -45,7 +45,7 @@ export const popoverRecipe = defineSlotRecipe({
       responsive: {
         content: { width: "unset" },
       },
-      // Status bar widget details: the parts own their padding, so a scroll area reaches the right edge.
+      // The webview keeps its content height, including when the window scrolls the popover.
       widget: {
         content: {
           "--status-widget-fill": "{colors.bg}",
@@ -55,10 +55,11 @@ export const popoverRecipe = defineSlotRecipe({
           gap: "0",
           width: "performance-popover",
           maxW: "calc(100vw - var(--chakra-spacing-md) * 2)",
-          maxH: "70dvh",
-          overflow: "hidden",
+          maxH: "var(--available-height)",
+          overflowY: "auto",
+          overscrollBehaviorY: "contain",
         },
-        body: { minH: "0", display: "flex", flexDirection: "column", "& iframe": { maxHeight: "70dvh" } },
+        body: { minH: "0", display: "flex", flexDirection: "column" },
       },
     },
     size: {

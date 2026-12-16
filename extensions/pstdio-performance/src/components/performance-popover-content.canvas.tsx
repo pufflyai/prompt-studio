@@ -106,6 +106,7 @@ export const ManyExtensions: Story = {
 };
 export const ShortViewport: Story = {
   id: "extensions-performance-popover--short-viewport",
+  description: "The workbench scrolls the popover when its content exceeds the space available above the status bar.",
   args: {
     snapshot: manyExtensionsSnapshot,
     renderOverlay: {
@@ -115,7 +116,7 @@ export const ShortViewport: Story = {
   },
   decorators: [
     (Story) => (
-      <Box height="xs" display="flex" flexDirection="column" minH="0">
+      <Box maxH="xs" overflowY="auto">
         <Story />
       </Box>
     ),
