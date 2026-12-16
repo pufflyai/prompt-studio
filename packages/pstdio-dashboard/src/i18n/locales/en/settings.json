@@ -1,8 +1,7 @@
 {
   "desktopAlerts": {
     "title": "Notifications",
-    "intro": "Get alerts when an agent needs you or finishes work. Names you give sessions and projects and messages from allowed extensions may appear on your lock screen. Enabling sends a test notification.",
-    "enable": "Enable desktop notifications",
+    "intro": "Session and project names you enter may appear on your lock screen.",
     "unsupported": "Desktop notifications are unavailable on this device.",
     "mode": "Notify me",
     "away": "When not viewing the session",
@@ -16,7 +15,7 @@
     "sound": "Play sound",
     "extensions": "Extensions",
     "trust": "Allow only trusted extensions. Their messages may appear on your lock screen.",
-    "blocked": "Check that system settings allow notifications for Prompt Studio, then try again.",
+    "blocked": "Prompt Studio couldn’t send the notification. Check notification permissions in system settings and try again.",
     "test": "Send test notification",
     "unavailable": "Could not open this notification’s destination.",
     "error": "Could not update desktop notifications."

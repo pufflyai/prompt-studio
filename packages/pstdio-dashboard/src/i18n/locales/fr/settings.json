@@ -1,8 +1,7 @@
 {
   "desktopAlerts": {
     "title": "Notifications",
-    "intro": "Les noms de session et de projet saisis peuvent apparaître sur l’écran verrouillé. Recevez une alerte quand un agent a besoin de vous ou termine son travail. Les messages des extensions autorisées peuvent apparaître sur l’écran verrouillé. L’activation envoie un test.",
-    "enable": "Activer les notifications de bureau",
+    "intro": "Les noms de session et de projet saisis peuvent apparaître sur l’écran verrouillé.",
     "unsupported": "Notifications indisponibles sur cet appareil.",
     "mode": "Me prévenir",
     "away": "Quand je ne regarde pas la session",
@@ -16,7 +15,7 @@
     "sound": "Émettre un son",
     "extensions": "Extensions",
     "trust": "Autorisez uniquement les extensions fiables. Leurs messages peuvent apparaître sur l’écran verrouillé.",
-    "blocked": "Vérifiez les autorisations de notification de Prompt Studio dans les réglages système et réessayez.",
+    "blocked": "Prompt Studio n’a pas pu envoyer la notification. Vérifiez les autorisations de notification dans les réglages système et réessayez.",
     "test": "Envoyer une notification de test",
     "unavailable": "Impossible d’ouvrir la destination de cette notification.",
     "error": "Impossible de mettre à jour les notifications."

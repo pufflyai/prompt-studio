@@ -16,9 +16,9 @@ test("concurrent saves in another window cannot undo revocations", () => {
 });
 
 const away = { focused: true, visible: false };
-test("notifications require opt-in and respect preferences, focus and repeated delivery", () => {
+test("session alerts start on and respect preferences, focus and repeated delivery", () => {
   const allow = createNotificationPolicy();
-  expect(allow(event, null, away)).toBe(false);
+  expect(allow(event, settings, away)).toBe(true);
   expect(allow({ ...event, id: "2" }, settings, { focused: true, visible: true })).toBe(false);
   expect(allow({ ...event, id: "2" }, settings, away)).toBe(false);
   expect(allow({ ...event, id: "3" }, settings, away)).toBe(true);

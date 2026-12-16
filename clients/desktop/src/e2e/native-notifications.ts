@@ -11,10 +11,7 @@ export const expectNativeNotifications = (app: ElectronApplication, page: Page, 
     await app.evaluate(({ Notification }) => {
       const shown: Electron.Notification[] = [];
       Object.assign(globalThis, { shown });
-      Notification.isSupported = () => {
-        if (!Reflect.get(globalThis, "enabled")) throw new Error("Probed before opt-in");
-        return true;
-      };
+      Notification.isSupported = () => true;
       Notification.prototype.show = function () {
         shown.push(this);
       };
@@ -22,10 +19,7 @@ export const expectNativeNotifications = (app: ElectronApplication, page: Page, 
     const before = await page.evaluate(() =>
       (globalThis as unknown as Window).promptStudioDesktop.notifications.read(),
     );
-    expect(before.settings).toBeNull();
-    await app.evaluate(() => {
-      Reflect.set(globalThis, "enabled", true);
-    });
+    expect(before.settings).toEqual(initialNotificationSettings());
     // The test runtime signs events outside the sandbox, as the API host does.
     const signed = (projectId: string, id = "turn") => {
       const issuedAt = Date.now();
@@ -38,7 +32,8 @@ export const expectNativeNotifications = (app: ElectronApplication, page: Page, 
         const bridge = (globalThis as unknown as Window).promptStudioDesktop.notifications;
         await bridge.submit(signal, () => false);
         const before = await bridge.read();
-        await bridge.save(settings);
+        await bridge.save(settings, before.settings);
+        await bridge.test();
         await bridge.submit(closed, () => false);
         // The project closes while main is validating the event. Visibility
         // must be sampled after that check, when the target is no longer live.
@@ -59,15 +54,15 @@ export const expectNativeNotifications = (app: ElectronApplication, page: Page, 
         switched: signed("first", "switched"),
       },
     );
-    expect(result.before).toBeNull();
+    expect(result.before).toEqual(initialNotificationSettings());
     expect(result.after?.mode).toBe("always");
     const shown = await app.evaluate(() => {
       const { shown } = globalThis as unknown as { shown: Electron.Notification[] };
       return shown.map((n) => [n.title, n.silent]);
     });
     expect(shown).toEqual([
-      ["Test notification", true],
       ["Agent finished", true],
+      ["Test notification", true],
     ]);
     const clicked = page
       .evaluate(async () => {
@@ -83,7 +78,18 @@ export const expectNativeNotifications = (app: ElectronApplication, page: Page, 
       .catch(() => []);
     await page.locator('[data-click-ready="yes"]').waitFor({ state: "attached" });
     await app.evaluate(() => {
-      (globalThis as unknown as { shown: Electron.Notification[] }).shown[1]!.emit("click");
+      (globalThis as unknown as { shown: Electron.Notification[] }).shown[0]!.emit("click");
     });
     expect(await clicked).toEqual([true, true, false]);
+
+    const read = () => page.evaluate(() => (globalThis as unknown as Window).promptStudioDesktop.notifications.read());
+    await app.evaluate(() => {
+      (globalThis as unknown as { shown: Electron.Notification[] }).shown[1]!.emit("failed", {}, "Denied");
+    });
+    expect((await read()).blocked).toBe(true);
+    await page.evaluate(() => (globalThis as unknown as Window).promptStudioDesktop.notifications.test());
+    await app.evaluate(() => {
+      (globalThis as unknown as { shown: Electron.Notification[] }).shown[2]!.emit("show");
+    });
+    expect((await read()).blocked).toBe(false);
   });

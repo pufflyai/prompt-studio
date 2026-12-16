@@ -502,7 +502,7 @@
       "chapter": 5,
       "title": "Desktop notifications",
       "level": 2,
-      "statement": "On desktop, add Notifications to the global Workbench panels in RB 5.A.2. The toast ban in RB 4.A.6 covers in-app feedback. People can opt in to native operating system alerts for pending questions, approvals, final success and failure. Core applies device preferences, focus suppression and duplicate filtering. Extensions require separate permission for each installation and can only request navigation to a resource of their own kind. Clicking an alert opens its destination after access checks. Dismissal leaves work unchanged. The application stores no alert history.",
+      "statement": "On desktop, add Notifications to the global Workbench panels in RB 5.A.2. The toast ban in RB 4.A.6 covers in-app feedback. Native operating system alerts for pending questions, approvals, final success and failure start on and silent. By default they skip the session the person is viewing. People can choose Never to disable all alerts on this device. Core applies device preferences, focus suppression and duplicate filtering. Extensions require separate permission for each installation and can only request navigation to a resource of their own kind. Clicking an alert opens its destination after access checks. Dismissal leaves work unchanged. The application stores no alert history.",
       "rationale": "Let people return to work that needs them while they use another app.",
       "status": "proposed",
       "section": "Desktop notifications",

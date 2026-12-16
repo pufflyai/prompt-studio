@@ -68,13 +68,13 @@ export const initialNotificationSettings = (): NotificationSettings => ({
   extensions: [],
 });
 export interface NotificationAccess {
-  settings: NotificationSettings | null;
+  settings: NotificationSettings;
   supported: boolean;
   blocked: boolean;
 }
 export interface DesktopNotificationBridge {
   read: () => Promise<NotificationAccess>;
-  save: (settings: NotificationSettings, previous?: NotificationSettings | null) => Promise<void>;
+  save: (settings: NotificationSettings, previous: NotificationSettings) => Promise<void>;
   test: () => Promise<void>;
   submit: (signal: DesktopSignal, visible: () => boolean | undefined) => Promise<void>;
   onUnavailable?: (listener: () => void) => () => void;

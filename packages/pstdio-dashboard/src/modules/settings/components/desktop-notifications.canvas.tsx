@@ -22,7 +22,7 @@ const examples = {
 };
 
 interface PreviewArgs {
-  permission: "ask" | "allowed" | "blocked" | "unsupported";
+  permission: "allowed" | "blocked" | "unsupported";
   example: (typeof events)[number][0];
   focus: "session" | "other" | "background";
 }
@@ -69,13 +69,10 @@ const SimulatedDesktop = (props: SimulatedDesktopProps) => {
 
 const NotificationSettings = (props: PreviewArgs) => {
   const { permission, example, focus } = props;
-  const [enabled, setEnabled] = useState(false);
   const [options, setOptions] = useState(initialNotificationSettings);
   const { mode } = options;
   const [testing, setTesting] = useState(false);
-  const asking = permission === "ask" && !enabled;
-  const available = permission === "allowed" || (permission === "ask" && enabled);
-  const active = available && mode !== "never";
+  const active = permission === "allowed" && mode !== "never";
   const visible = mode === "always" || focus === "background" || (mode === "away" && focus !== "session");
   const sample = testing ? "test" : example;
   return (
@@ -86,11 +83,10 @@ const NotificationSettings = (props: PreviewArgs) => {
             <DesktopNotificationSettings
               supported={permission !== "unsupported"}
               blocked={permission === "blocked"}
-              settings={asking ? null : options}
+              settings={options}
               sources={new Map([["planner", "pstdio.planner"]])}
               save={(next) => {
                 setOptions(next);
-                setEnabled(true);
                 setTesting(false);
               }}
               test={() => setTesting(true)}
@@ -133,7 +129,6 @@ export const DesktopNotifications = {
       label: "System access",
       options: [
         { value: "allowed", label: "Allowed" },
-        { value: "ask", label: "First use" },
         { value: "blocked", label: "Blocked" },
         { value: "unsupported", label: "Unavailable" },
       ],

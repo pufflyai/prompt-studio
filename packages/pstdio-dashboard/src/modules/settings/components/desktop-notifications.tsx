@@ -1,6 +1,6 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
-import { initialNotificationSettings, type NotificationAccess, type NotificationSettings } from "pstdio-api-contracts";
+import type { NotificationAccess, NotificationSettings } from "pstdio-api-contracts";
 import { useTranslation } from "react-i18next";
 
 interface Props extends NotificationAccess {
@@ -13,15 +13,6 @@ export const DesktopNotificationSettings = (props: Props) => {
   const { settings, supported, blocked, sources, save, test } = props;
   const { t } = useTranslation("settings");
   if (!supported) return <Text textStyle="body/S">{t("desktopAlerts.unsupported")}</Text>;
-  if (!settings)
-    return (
-      <Stack gap="md" align="start">
-        <Text textStyle="body/S">{t("desktopAlerts.intro")}</Text>
-        <Button size="sm" variant="primary" onClick={() => save(initialNotificationSettings())}>
-          {t("desktopAlerts.enable")}
-        </Button>
-      </Stack>
-    );
   const modes = (["away", "background", "always", "never"] as const).map((id) => ({
     id,
     name: t(`desktopAlerts.${id}`),
@@ -35,6 +26,9 @@ export const DesktopNotificationSettings = (props: Props) => {
   );
   return (
     <Stack gap="0">
+      <Text mx="sm" mb="xs" color="fg.muted" textStyle="body/S">
+        {t("desktopAlerts.intro")}
+      </Text>
       <ParamEditorRow
         param={{
           type: "selection",
@@ -77,9 +71,11 @@ export const DesktopNotificationSettings = (props: Props) => {
           )}
           <Box my="sm" borderTopWidth="1px" borderColor="border.subtle" />
           {toggle("sound")}
-          <Text mx="sm" textStyle="body/S" role={blocked ? "alert" : undefined}>
-            {t("desktopAlerts.blocked")}
-          </Text>
+          {blocked && (
+            <Text mx="sm" textStyle="body/S" role="alert">
+              {t("desktopAlerts.blocked")}
+            </Text>
+          )}
           <Button alignSelf="start" mx="sm" mt="md" size="sm" variant="outline" onClick={test}>
             {t("desktopAlerts.test")}
           </Button>

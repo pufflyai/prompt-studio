@@ -3,6 +3,7 @@ import type { IpcMain, IpcMainInvokeEvent, Notification, WebContents } from "ele
 import {
   type DesktopSignal,
   desktopSignalSchema,
+  initialNotificationSettings,
   type NotificationSettings,
   notificationSettingsSchema,
 } from "pstdio-api-contracts";
@@ -25,11 +26,13 @@ interface Options extends NotificationOptions {
   getProjectTabs: (controller: DesktopWindowController) => DesktopProjectTabsState | Promise<DesktopProjectTabsState>;
 }
 
-const loadSettings = (path: string): NotificationSettings | null => {
+export const loadSettings = (path: string): NotificationSettings => {
   try {
     return notificationSettingsSchema.parse(JSON.parse(readFileSync(path, "utf8")));
-  } catch {
-    return null;
+  } catch (error) {
+    // Only a new profile gets defaults. Never override a potentially muted device on a read error.
+    const defaults = initialNotificationSettings();
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? defaults : { ...defaults, mode: "never" };
   }
 };
 
@@ -101,7 +104,7 @@ export const registerNotificationIpc = (options: Options) => {
     }
   };
   const show = (sender: WebContents, signal?: DesktopSignal) => {
-    if (!settings || settings.mode === "never" || !Native.isSupported() || sender.isDestroyed()) return;
+    if (settings.mode === "never" || !Native.isSupported() || sender.isDestroyed()) return;
     const key = crypto.randomUUID();
     try {
       const alert = new Native({ ...copy(signal), silent: !settings.sound });
@@ -136,15 +139,14 @@ export const registerNotificationIpc = (options: Options) => {
     (await options.getProjectTabs(window)).projectIds.includes(id);
   ipcMain.handle(channels.notificationRead, (event) => {
     controller(event);
-    return { settings, supported: !settings || Native.isSupported(), blocked };
+    return { settings, supported: Native.isSupported(), blocked };
   });
   ipcMain.handle(channels.notificationSave, (event, value, previous) => {
     controller(event);
-    const before = previous == null ? null : notificationSettingsSchema.parse(previous);
+    const before = notificationSettingsSchema.parse(previous);
     const next = notificationSettingsSchema.parse(
       mergeNotificationSettings(settings, before, notificationSettingsSchema.parse(value)),
     );
-    const first = !settings;
     writeFileSync(`${path}.tmp`, JSON.stringify(next), { mode: 0o600 });
     renameSync(`${path}.tmp`, path);
     settings = next;
@@ -159,8 +161,6 @@ export const registerNotificationIpc = (options: Options) => {
       }
     }
     changed();
-    // Only the explicit enable action initiates the system's first notification.
-    if (first) show(event.sender);
   });
   ipcMain.handle(channels.notificationTest, (event) => {
     controller(event);
@@ -173,7 +173,7 @@ export const registerNotificationIpc = (options: Options) => {
   >();
   ipcMain.handle(channels.notificationSubmit, async (event, value) => {
     const window = controller(event);
-    if (!settings) return;
+    if (settings.mode === "never") return;
     const runtime = options.runtime();
     if (!runtime) return;
     const signal = await authenticatedSignal(desktopSignalSchema.parse(value), runtime);

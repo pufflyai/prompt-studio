@@ -2,12 +2,10 @@ import type { DesktopSignal, NotificationSettings } from "pstdio-api-contracts";
 
 // Apply only the changes made in this window. A stale copy must not restore a revoked grant.
 export const mergeNotificationSettings = (
-  current: NotificationSettings | null,
-  previous: NotificationSettings | null,
+  current: NotificationSettings,
+  previous: NotificationSettings,
   next: NotificationSettings,
 ) => {
-  if (!current) return next;
-  if (!previous) return current;
   const merged = { ...current };
   for (const key of ["question", "approval", "failure", "success", "sound"] as const)
     if (previous[key] !== next[key]) merged[key] = next[key];
@@ -35,7 +33,7 @@ export const createNotificationPolicy = (now = Date.now) => {
   const recent = new Map<string, number>();
   const allow = (
     signal: DesktopSignal,
-    settings: NotificationSettings | null,
+    settings: NotificationSettings,
     focus: { focused: boolean; visible: boolean },
   ) => {
     const time = now();
@@ -43,10 +41,10 @@ export const createNotificationPolicy = (now = Date.now) => {
     const category = signal.kind === "success" || signal.kind === "failure" ? "outcome" : signal.kind;
     const key = JSON.stringify([signal.projectId, category, signal.id, starting]);
     // A workbench can become visible during the five-second wait.
-    if (starting && settings && suppress(settings, focus)) waits[signal.kind].delete(signal.id);
+    if (starting && suppress(settings, focus)) waits[signal.kind].delete(signal.id);
     if (handled.has(key)) return false;
     remember(handled, key, time);
-    if (!settings || settings.mode === "never") return false;
+    if (settings.mode === "never") return false;
     if (suppress(settings, focus)) return false;
     if (signal.kind === "extension") return !focus.visible && extensionAllowed(signal, settings, recent, time);
     return sessionAllowed(signal, settings, waits, time);

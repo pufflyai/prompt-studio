@@ -1,8 +1,7 @@
 {
   "desktopAlerts": {
     "title": "Notificaciones",
-    "intro": "Los nombres de sesión y proyecto que introduzcas pueden aparecer en la pantalla bloqueada. Recibe alertas cuando un agente necesite ayuda o termine. Los mensajes de extensiones permitidas pueden aparecer en la pantalla bloqueada. Al activar se envía una prueba.",
-    "enable": "Activar notificaciones de escritorio",
+    "intro": "Los nombres de sesión y proyecto que introduzcas pueden aparecer en la pantalla bloqueada.",
     "unsupported": "Notificaciones no disponibles en este dispositivo.",
     "mode": "Avisarme",
     "away": "Cuando no esté viendo la sesión",
@@ -16,7 +15,7 @@
     "sound": "Reproducir sonido",
     "extensions": "Extensiones",
     "trust": "Permite solo extensiones de confianza. Sus mensajes pueden aparecer en la pantalla bloqueada.",
-    "blocked": "Comprueba que el sistema permita notificaciones de Prompt Studio e inténtalo de nuevo.",
+    "blocked": "Prompt Studio no pudo enviar la notificación. Comprueba los permisos de notificación del sistema e inténtalo de nuevo.",
     "test": "Enviar notificación de prueba",
     "unavailable": "No se pudo abrir el destino de la notificación.",
     "error": "No se pudieron actualizar las notificaciones."
