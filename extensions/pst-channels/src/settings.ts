@@ -81,12 +81,15 @@ const setupFields = async (
       return t(l10n("settings.sourcesUnavailable", "Cannot load Slack sources. Reopen Slack settings to try again."));
     if (sourceCount > 0)
       return t(
-        l10n("settings.testSource", "Test replies by mentioning the app from an allowed account in a listed channel."),
+        l10n(
+          "settings.testSource",
+          "Check Slack event subscriptions and channel read permissions. Mention the app from an allowed account to test replies.",
+        ),
       );
     return t(
       l10n(
         "settings.addSource",
-        "Choose Add source to receive mentions. For Supervisor, first approve the channel in Supervisor → Instructions → Channels.",
+        "Check Slack event subscriptions and channel read permissions, then choose Add source. For Supervisor, first approve the channel in Supervisor → Instructions → Channels.",
       ),
     );
   };

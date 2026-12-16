@@ -8,6 +8,7 @@ Use qualified Channels commands in the linked local project.
 - Check `pst pstdio.channels status` for connection health, `defaultReplies` (the default destination only) and `supervisorAlerts`. Test each source with a mention from an allowed account.
 - List configured aliases with `pst pstdio.channels destinations list`. An alias identifies a Slack channel or DM.
 - Inspect delivery state with `pst pstdio.channels deliveries list` and `pst pstdio.channels deliveries show --id <delivery-id>`.
+- Before connecting, grant the bot `chat:write`. For replies, enable Socket Mode and event subscriptions, grant the app token `connections:write`, and grant the bot `users:read` and the read scope for each conversation type. Use the same Slack app for both tokens.
 - In **Settings → Channels → Slack**, have the owner enter the bot token and the app token for incoming messages. Connect, save and verify the workspace. Disconnect before replacing credentials. Keep tokens out of chat and commands.
 - Invite the app to each intended channel. Check Slack subscriptions for `app_mention` and the relevant message events. Choose **Add source** for each channel link or ID. Use **Edit source** to change it or **Remove source** to stop incoming requests.
 - **Allowed users** takes Slack profile links or member IDs. Blank allows everyone in the channel. Keep existing restrictions unless the owner explicitly approves broader access. **Respond to** defaults to mentions only.
