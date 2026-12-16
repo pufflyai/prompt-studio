@@ -293,6 +293,7 @@ export const createWorkbenchExtensionMetadata = (
     extensionId: section.extensionId,
     title: section.contribution.title,
     order: section.contribution.order,
+    submenuIcon: section.contribution.submenuIcon,
   })),
   settingsPanels: input.runtime.settingsPanels.map((panel) => ({
     id: panel.id,
@@ -300,6 +301,9 @@ export const createWorkbenchExtensionMetadata = (
     extensionId: panel.extensionId,
     view: normalizedRef(panel.contribution.view, panel.extensionId),
     slot: panel.contribution.slot,
+    settingKeys: Array.isArray(panel.contribution.settingKeys)
+      ? panel.contribution.settingKeys.filter((key) => typeof key === "string")
+      : undefined,
     section: panel.contribution.section ? normalizedRef(panel.contribution.section, panel.extensionId) : undefined,
   })),
   commandPaletteResources: compact(input.runtime.commandPaletteResources.map(toCommandPaletteResource)),

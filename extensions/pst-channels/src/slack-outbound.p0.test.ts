@@ -1,10 +1,14 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { WebClient } from "@slack/web-api";
+import { gatewayIngress, readGatewayIngress } from "./gateway-ingress";
 import { gatewayStream } from "./gateway-protocol";
+import { reactionWarning, receiveReactions, retryCleanup } from "./gateway-reactions";
 import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
-import { openSlackOutbound } from "./slack-outbound";
+import { reactionMarkers } from "./reaction-markers";
+import { openSlackOutbound, removeEyes } from "./slack-outbound";
 
 test("the pinned adapter verifies the installation, posts one final message and keeps Slack's receipt", async () => {
   const calls: string[] = [];
@@ -294,3 +298,398 @@ test("the gateway downloads only Slack-hosted files with its bot token and withi
     rmSync(stateRoot, { recursive: true, force: true });
   }
 }, 15_000);
+
+test.each([
+  "successful",
+  "missing_scope",
+])("gateway orders eyes (%s) on the original message without blocking receipts or exposing Slack errors", async (addError) => {
+  const calls: string[] = [];
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let audience = { is_ext_shared: true, is_pending_ext_shared: false };
+  const warnings: string[] = [];
+  const warned = Promise.withResolvers<string>();
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      if (method === "/api/conversations.info")
+        return Response.json({ ok: true, channel: { id: "C123", ...audience } });
+      if (method === "/api/chat.startStream") return Response.json({ ok: true, ts: "1710000002.000003" });
+      const fields = await request.formData();
+      calls.push([method, fields.get("channel"), fields.get("timestamp"), fields.get("name")].join(" "));
+      if (method === "/api/reactions.add") {
+        started.resolve();
+        await release.promise;
+        return Response.json(addError === "successful" ? { ok: true } : { ok: false, error: addError });
+      }
+
+      return Response.json({ ok: false, error: "missing_scope", detail: "private" });
+    },
+  });
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-reaction-"));
+  const address = { teamId: "T123", generation: 1 };
+
+  try {
+    const transport = await openSlackOutbound({
+      teamId: address.teamId,
+      token: "xoxb-fake-for-loopback-only",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+    try {
+      const audienceTarget = { ...address, channelId: "C123", botUserId: "U123" };
+      expect(await transport.audience!(audienceTarget)).toBe(false);
+      audience = { is_ext_shared: false, is_pending_ext_shared: true };
+      expect(await transport.audience!(audienceTarget)).toBe(false);
+      expect(calls).toEqual([]);
+      audience.is_pending_ext_shared = false;
+      const receive = receiveReactions(address, transport.botUserId, transport.react, (frame) => {
+        for (const value of gatewayStream()(frame)) {
+          const warning = reactionWarning(address, value);
+          if (!warning) continue;
+          warnings.push(warning);
+          warned.resolve(warning);
+        }
+      });
+      const send = (action: string, target: object) =>
+        receive({ version: 1, ...address, ...target, kind: "eyes", action });
+      const message = {
+        teamId: "T123",
+        botUserId: "U123",
+        channelId: "C123",
+        threadTs: "1710000000.000001",
+        messageTs: "1710000001.000002",
+      };
+      send("add", { ...message, botUserId: "U456" });
+      const ingress = gatewayIngress(address, (frame) => {
+        const accepted = readGatewayIngress([...gatewayStream()(frame)][0], address)!;
+        send("add", accepted.message);
+        ingress.receive({
+          ...address,
+          version: 1,
+          kind: "ingressReceipt",
+          correlationId: accepted.correlationId,
+          disposition: "persisted",
+        });
+      });
+      const receipt = ingress.ingest({
+        ...message,
+        appId: "A123",
+        eventId: "Ev123",
+        senderId: "U456",
+        kind: "app_mention",
+        text: "hello",
+      });
+      await started.promise;
+      expect(await receipt).toBe("persisted");
+      expect(
+        await transport.stream!({
+          target: { ...address, ...message },
+          action: { kind: "start", recipientId: "U456", text: "first" },
+        }),
+      ).toEqual({ kind: "delivered", messageId: "1710000002.000003" });
+      send("remove", message);
+      expect(calls).toEqual(["/api/reactions.add C123 1710000001.000002 eyes"]);
+      release.resolve();
+
+      const denied = addError === "missing_scope";
+      const warning = denied ? "Slack reactions.add failed." : "Slack reactions.remove failed.";
+      expect(await warned.promise).toBe(warning);
+      expect(warnings).toEqual([warning]);
+      expect(calls).toEqual([
+        "/api/reactions.add C123 1710000001.000002 eyes",
+        ...(denied ? [] : ["/api/reactions.remove C123 1710000001.000002 eyes"]),
+      ]);
+      if (!denied) {
+        await expect(transport.react("remove", message.channelId, message.messageTs)).rejects.toThrow();
+        expect(calls).toHaveLength(3);
+      }
+    } finally {
+      await transport.close();
+    }
+  } finally {
+    release.resolve();
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("reaction writes use none of the audience budget needed for admission and replies", async () => {
+  const calls: string[] = [];
+  let lookups = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      calls.push(method);
+      if (method === "/api/conversations.info") {
+        if (++lookups > 3) return new Response("", { status: 429, headers: { "retry-after": "30" } });
+        const id = (await request.formData()).get("channel");
+        return Response.json({ ok: true, channel: { id, is_ext_shared: false } });
+      }
+      return Response.json({ ok: true });
+    },
+  });
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-reaction-"));
+  const address = { teamId: "T123", generation: 1 };
+  const message = { ...address, channelId: "C123", messageTs: "1710000001.000002", botUserId: "U123" };
+  try {
+    const transport = await openSlackOutbound({
+      ...address,
+      token: "xoxb-fake-for-loopback-only",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+    try {
+      await Promise.all(
+        ["C123", "C456", "C123"].map((channel, index) => transport.react("add", channel, `1710000001.00000${index}`)),
+      );
+      expect(await transport.audience!(message)).toBe(true);
+      expect(calls.filter((method) => method === "/api/reactions.add")).toHaveLength(3);
+      expect(await transport.audience!(message)).toBe(true);
+      expect(await transport.audience!(message)).toBe(true);
+      expect(lookups).toBe(3);
+      expect(await transport.audience!(message)).toBe("pending");
+      await transport.react("add", "C456", message.messageTs);
+      expect(lookups).toBe(4);
+    } finally {
+      await transport.close();
+    }
+  } finally {
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  "present",
+  "deleted",
+])("only owned reactions are cleared after a gateway restart (%s message)", async (message) => {
+  const calls: string[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      if (method === "/api/conversations.info")
+        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: false } });
+      const ts = (await request.formData()).get("timestamp");
+      calls.push([method, ts].join(" "));
+      if (method === "/api/reactions.remove" && message === "deleted")
+        return Response.json({ ok: false, error: "message_not_found" });
+      if (method === "/api/reactions.add" && ts === "1710000001.000003")
+        return Response.json({ ok: false, error: "already_reacted" });
+      return Response.json({ ok: true });
+    },
+  });
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-restart-"));
+  const open = () =>
+    openSlackOutbound({
+      teamId: "T123",
+      token: "xoxb-fake-for-loopback-only",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+  try {
+    const first = await open();
+    try {
+      await first.react("add", "C123", "1710000001.000002");
+      await first.react("add", "C123", "1710000001.000003");
+    } finally {
+      await first.close();
+    }
+    const second = await open();
+    try {
+      await second.react("remove", "C123", "1710000001.000003");
+      await second.react("remove", "C123", "1710000001.000002");
+      await second.react("remove", "C123", "1710000001.000002");
+    } finally {
+      await second.close();
+    }
+    expect(calls).toEqual([
+      "/api/reactions.add 1710000001.000002",
+      "/api/reactions.add 1710000001.000003",
+      "/api/reactions.remove 1710000001.000002",
+    ]);
+  } finally {
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("a lost add response survives restart, transient removal failure and a late Slack write", async () => {
+  let visible = false;
+  const calls: string[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      if (method === "/api/conversations.info")
+        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: false } });
+      calls.push(method);
+      if (calls.length <= 2) return new Response("Lost response", { status: 502 });
+      if (calls.length === 3 || calls.length === 4) {
+        // Slack commits the original write just after the second absence.
+        if (calls.length === 4) visible = true;
+        return Response.json({ ok: false, error: "no_reaction" });
+      }
+      if (!visible) return Response.json({ ok: false, error: "no_reaction" });
+      visible = false;
+      return Response.json({ ok: true });
+    },
+  });
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-lost-"));
+  const open = () =>
+    openSlackOutbound({
+      teamId: "T123",
+      token: "xoxb-fake-for-loopback-only",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+  try {
+    const first = await open();
+    try {
+      await expect(first.react("add", "C123", "1710000001.000002")).rejects.toThrow();
+    } finally {
+      await first.close();
+    }
+    const second = await open();
+    try {
+      await second.react("remove", "C123", "1710000001.000002");
+    } finally {
+      await second.close();
+    }
+    expect(calls).toEqual([
+      "/api/reactions.add",
+      "/api/reactions.remove",
+      "/api/reactions.remove",
+      "/api/reactions.remove",
+      "/api/reactions.remove",
+    ]);
+    expect(visible).toBe(false);
+  } finally {
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("terminal cleanup respects a long rate limit and survives repeated errors", async () => {
+  let attempts = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      attempts++;
+      if (attempts === 1) return new Response("", { status: 429, headers: { "retry-after": "90" } });
+      if (attempts < 4) return new Response("", { status: 502 });
+      return Response.json({ ok: true });
+    },
+  });
+  try {
+    const client = new WebClient("xoxb-fake-for-loopback-only", {
+      slackApiUrl: new URL("api/", server.url).href,
+      rejectRateLimitedCalls: true,
+      retryConfig: { retries: 0 },
+    });
+    const delays: number[] = [];
+    let warnings = 0;
+    await removeEyes(
+      client,
+      { channel: "C123", timestamp: "1710000001.000002", name: "eyes" },
+      async (ms) => {
+        delays.push(ms);
+      },
+      async () => true,
+      () => {
+        warnings++;
+      },
+    );
+    expect(warnings).toBe(1);
+    expect(delays).toEqual([90000, 2000, 4000]);
+    expect(attempts).toBe(4);
+  } finally {
+    await server.stop(true);
+  }
+});
+
+test("cleanup retries an unreadable marker without removing unowned reactions", async () => {
+  const root = mkdtempSync(join(tmpdir(), "channels-marker-"));
+  try {
+    const args = { channel: "C123", timestamp: "1710000001.000002", name: "eyes" };
+    const markers = reactionMarkers(root, "T123", "U123");
+    const inaccessible = reactionMarkers(join(root, "x".repeat(300)), "T123", "U123");
+    let retries = 0;
+    let warnings = 0;
+    const client = new WebClient("fake", { slackApiUrl: "http://127.0.0.1:1/", retryConfig: { retries: 0 } });
+    await removeEyes(
+      client,
+      args,
+      async () => {
+        if (++retries > 1) throw new Error("unexpected retry");
+      },
+      () => (retries ? markers : inaccessible).owns(args.channel, args.timestamp),
+      () => {
+        warnings++;
+      },
+    );
+    expect(retries).toBe(1);
+    expect(warnings).toBe(1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("failed marker storage still permits cleanup in the current gateway", async () => {
+  const root = mkdtempSync(join(tmpdir(), "channels-volatile-"));
+  try {
+    const markers = reactionMarkers(join(root, "missing"), "T123", "U123");
+    let warned = false;
+    const target = ["C123", "1710000001.000002"] as const;
+    await markers.remember(...target, () => {
+      warned = true;
+    });
+    expect(warned).toBe(true);
+    expect(await markers.owns(...target)).toBe(true);
+    await markers.forget(...target);
+    expect(await markers.owns(...target)).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("restart retries an unavailable marker directory", async () => {
+  const root = mkdtempSync(join(tmpdir(), "channels-scan-"));
+  const directory = join(root, "gateway");
+  const markers = reactionMarkers(directory, "T123", "U123");
+  const controller = new AbortController();
+  const recovered: string[] = [];
+  let warnings = 0;
+  try {
+    const ready = Promise.withResolvers<void>();
+    const scan = retryCleanup(
+      () => markers.recover((channel, ts) => recovered.push(channel, ts)),
+      controller.signal,
+      () => {
+        warnings++;
+        ready.resolve();
+      },
+    );
+    await ready.promise;
+    mkdirSync(directory);
+    await markers.remember("C123", "1710000001.000002");
+    await scan;
+    expect(warnings).toBe(1);
+    expect(recovered).toEqual(["C123", "1710000001.000002"]);
+  } finally {
+    controller.abort();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

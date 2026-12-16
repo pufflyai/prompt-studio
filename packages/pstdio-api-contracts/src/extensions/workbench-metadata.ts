@@ -96,8 +96,11 @@ const fileBodySchema = extensionFileRendererRecordSchema
   .omit(rendererBaseOmissions)
   .extend({ kind: z.literal("file") });
 const controlsBodySchema = extensionControlsRendererRecordSchema
-  .omit(rendererBaseOmissions)
-  .extend({ kind: z.literal("controls") });
+  .omit({ ...rendererBaseOmissions, toolbarActions: true })
+  .extend({
+    kind: z.literal("controls"),
+    toolbarActions: z.array(viewToolbarActionSchema.extend({ command: commandRefSchema })).optional(),
+  });
 const kanbanBodySchema = extensionKanbanRendererRecordSchema
   .omit({ ...rendererBaseOmissions, createRow: true, rowActions: true, toolbarActions: true })
   .extend({
@@ -261,6 +264,7 @@ const workbenchExtensionSettingsPanelRecordSchema = z.object({
   view: viewRefSchema,
   slot: z.object({ id: z.string() }),
   section: settingsSectionRefSchema.optional(),
+  settingKeys: z.array(z.string()).optional(),
 });
 
 const workbenchExtensionStatusBarItemRecordSchema = z.object({

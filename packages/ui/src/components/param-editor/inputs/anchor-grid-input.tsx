@@ -8,6 +8,7 @@ import { ANCHOR_GRID_VALUES } from "./anchor-grid";
 interface AnchorGridInputProps {
   id: string;
   name: string;
+  hideLabel?: boolean;
   description?: string;
   defaultValue: AnchorGridValue;
   onChange: (id: string, value: AnchorGridValue) => void;
@@ -30,7 +31,7 @@ export const AnchorGridInput = (props: AnchorGridInputProps) => {
 
   if (readOnly) {
     return (
-      <ParamEditorControlItem name={name} description={description} fullWidth={fullWidth}>
+      <ParamEditorControlItem hideLabel={props.hideLabel} name={name} description={description} fullWidth={fullWidth}>
         <ParamEditorReadOnlyValue>{value}</ParamEditorReadOnlyValue>
       </ParamEditorControlItem>
     );
@@ -68,7 +69,12 @@ export const AnchorGridInput = (props: AnchorGridInputProps) => {
   );
 
   return (
-    <ParamEditorControlItem name={name} description={description} orientation={fullWidth ? "stacked" : "inline"}>
+    <ParamEditorControlItem
+      hideLabel={props.hideLabel}
+      name={name}
+      description={description}
+      orientation={fullWidth ? "stacked" : "inline"}
+    >
       {grid}
     </ParamEditorControlItem>
   );

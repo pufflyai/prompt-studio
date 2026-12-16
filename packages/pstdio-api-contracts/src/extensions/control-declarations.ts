@@ -186,6 +186,19 @@ export const controlGroupSchema = z.strictObject({
 export const controlsQueryResultSchema = z.strictObject({
   params: z.array(controlParamSchema).optional(),
   groups: z.array(controlGroupSchema).optional(),
+  actionBindings: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        groupId: z.string().optional(),
+        params: z.record(z.string(), z.unknown()).optional(),
+      }),
+    )
+    .refine(
+      (bindings) => new Set(bindings.map(({ groupId, id }) => JSON.stringify([groupId, id]))).size === bindings.length,
+      "Bind each action at most once per group.",
+    )
+    .optional(),
   values: controlValuesSchema.optional(),
   credentialFields: z.record(z.string(), z.string()).optional(),
   readOnly: z.boolean().optional(),

@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Box, Stack, Text } from "@chakra-ui/react";
 import type { ControlsQueryResult, ControlValueMap } from "@pstdio/sdk/extensions";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage, ScrollArea, SettingsContentSkeleton } from "@pstdio/ui";
@@ -28,11 +28,13 @@ import { collectionReadIdentity, useCollectionOperations } from "../use-collecti
 import { usePageParams } from "../use-page-params";
 import { useRendererRead } from "../use-renderer-read";
 import { mergeControlDraft } from "./control-draft";
-import { ControlsFooter, type ControlsFooterProps } from "./controls-footer";
+import { controlsExtras, credentialPlacement, retainCredentialLayout } from "./controls-extras";
+import { ControlsFooter } from "./controls-footer";
 import { HarnessControl } from "./harness-control";
+import { SettingsControlsReset } from "./settings-controls-reset";
 import { useSettingsCredentials } from "./use-settings-credentials";
 
-interface WorkbenchControlsViewProps {
+export interface WorkbenchControlsViewProps {
   workbench: WorkbenchCore;
   visible?: boolean;
   contribution: RegisteredControlsRendererContribution;
@@ -42,6 +44,7 @@ interface WorkbenchControlsViewProps {
 interface ControlsViewState {
   params: Param[];
   groups: InputGroup[];
+  actionBindings?: ControlsQueryResult["actionBindings"];
   values: ControlValueMap;
   readOnly: boolean;
   loading: boolean;
@@ -154,16 +157,26 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       contribution.id,
       query.queryScope?.projectId,
     );
-    setState((previous) => ({
-      ...previous,
-      params: result.params ?? [],
-      groups: result.groups ?? [],
-      values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
-      readOnly: Boolean(result.readOnly),
-      loading: false,
-    }));
+    setState((previous) => {
+      const readOnly = Boolean(result.readOnly);
+      // Changing parents would discard the host's uncontrolled password inputs.
+      const layout =
+        credentials.dirty && credentialPlacement(previous) !== credentialPlacement(result)
+          ? retainCredentialLayout(previous, result)
+          : result;
+      return {
+        ...previous,
+        params: layout.params ?? [],
+        groups: layout.groups ?? [],
+        actionBindings: result.actionBindings,
+        values: mergeControlDraft(previous.values, saved, previous.changed, editingSettings ? result : undefined),
+        readOnly,
+        loading: false,
+      };
+    });
   }, [
     accepted,
+    credentials.dirty,
     editingSettings,
     contribution.defaultValues,
     contribution.id,
@@ -255,14 +268,21 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
         }
       : undefined,
   );
+  const closeError = () => setState((previous) => ({ ...previous, error: undefined }));
   const actionError = state.error ? (
-    <AlertMessage
-      compact
-      status="error"
-      title={state.error}
-      onClose={() => setState((previous) => ({ ...previous, error: undefined }))}
-    />
+    <AlertMessage compact status="error" title={state.error} onClose={closeError} />
   ) : null;
+  const actionsDisabled = dirty || pending || state.readOnly || state.loading;
+  const content = (
+    <ControlsContent
+      {...controlsExtras(props, credentials.fields, Boolean(settingsPage), actionsDisabled, state)}
+      state={read.value ? state : initialState}
+      contribution={contribution}
+      readOnly={readOnly || (Boolean(settingsPage) && pending)}
+      onChange={handleChange}
+      renderParamField={renderParamField}
+    />
+  );
   if (settingsPage)
     return (
       <Stack gap="md" position="relative">
@@ -274,15 +294,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
           submit={submit}
           error={actionError}
         />
-        <ControlsContent
-          hasCredentials={Boolean(credentials.fields)}
-          state={read.value ? state : initialState}
-          contribution={contribution}
-          readOnly={readOnly || pending}
-          onChange={handleChange}
-          renderParamField={renderParamField}
-        />
-        {credentials.fields}
+        {content}
       </Stack>
     );
   return (
@@ -290,16 +302,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
       {read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null}
       {actionError && <ActionErrorSlot>{actionError}</ActionErrorSlot>}
       <ScrollArea flex="1" minH="0" minW="0" w="full" size="xs" contentProps={layout.contentProps}>
-        {read.value || read.loading ? (
-          <ControlsContent
-            hasCredentials={Boolean(credentials.fields)}
-            state={read.value ? state : initialState}
-            contribution={contribution}
-            readOnly={readOnly}
-            onChange={handleChange}
-            renderParamField={renderParamField}
-          />
-        ) : null}
+        {read.value || read.loading ? content : null}
       </ScrollArea>
       <ControlsFooter
         visible={showFooter}
@@ -313,30 +316,9 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   );
 };
 
-const SettingsControlsReset = (props: Omit<ControlsFooterProps, "visible"> & { error: ReactNode; dirty: boolean }) => {
-  const { t: translate } = useWorkbenchTranslation();
-  // Once a source change clears the credential draft the Save footer disappears.
-  if (props.contribution.apply) return props.dirty ? null : props.error;
-  if (!props.contribution.reset) return null;
-  return (
-    <Flex gap="xs">
-      <Box position="relative" flex="1" minW="0">
-        {props.error && <ActionErrorSlot edge="top">{props.error}</ActionErrorSlot>}
-      </Box>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={props.pending}
-        onClick={() => void props.submit(true).catch(() => undefined)}
-      >
-        {translate("resetDefaults")}
-      </Button>
-    </Flex>
-  );
-};
-
 interface ControlsContentProps {
-  hasCredentials?: boolean;
+  extras?: ReactNode;
+  groupFooter: (group: InputGroup) => ReactNode;
   state: ControlsViewState;
   contribution: RegisteredControlsRendererContribution;
   readOnly: boolean;
@@ -350,26 +332,32 @@ const ControlsContent = (props: ControlsContentProps) => {
   if (state.loading) return <SettingsContentSkeleton />;
   if (state.params.length || state.groups.length)
     return (
-      <ParamEditor
-        changeDelay={contribution.apply ? 0 : undefined}
-        fullWidth={!settingsPage}
-        params={state.params}
-        groups={state.groups}
-        defaultValues={state.values}
-        readOnly={readOnly}
-        onChange={onChange}
-        renderHarnessControl={(param) => (
-          <HarnessControl
-            param={param}
-            value={state.values[param.id] ?? param.defaultValue}
-            readOnly={readOnly}
-            renderParamField={renderParamField}
-            onChange={(value) => onChange(param.id, value)}
-          />
-        )}
-      />
+      <>
+        <ParamEditor
+          changeDelay={contribution.apply ? 0 : undefined}
+          variant={settingsPage ? "settings" : "default"}
+          fullWidth={!settingsPage}
+          params={state.params}
+          groups={state.groups}
+          renderGroupFooter={props.groupFooter}
+          defaultValues={state.values}
+          readOnly={readOnly}
+          onChange={onChange}
+          renderHarnessControl={(param) => (
+            <HarnessControl
+              presentation={settingsPage ? "settings" : undefined}
+              param={param}
+              value={state.values[param.id] ?? param.defaultValue}
+              readOnly={readOnly}
+              renderParamField={renderParamField}
+              onChange={(value) => onChange(param.id, value)}
+            />
+          )}
+        />
+        {props.extras}
+      </>
     );
-  if (props.hasCredentials) return null;
+  if (props.extras) return props.extras;
   return (
     <Box p="md">
       <Text textStyle="label/M/medium" color="fg">

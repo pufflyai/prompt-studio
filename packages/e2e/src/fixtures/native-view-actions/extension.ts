@@ -1,4 +1,14 @@
-import { defineCommand, defineExtension, definePage, defineView, params, workbenchModes } from "@pstdio/sdk/extensions";
+import {
+  defineCommand,
+  defineExtension,
+  definePage,
+  defineSettingsPanel,
+  defineSettingsSection,
+  defineView,
+  params,
+  workbenchModes,
+  workbenchSlots,
+} from "@pstdio/sdk/extensions";
 
 const regions = defineCommand({
   id: "regions",
@@ -97,4 +107,59 @@ const pages = [table, board].map((view) =>
     slots: [],
   }),
 );
-export default defineExtension({ commands: [regions, locales, run, copy], views: [table, board], pages });
+const settingsActions = [
+  ...toolbarActions,
+  {
+    id: "advanced",
+    label: "Advanced experiment",
+    command: run.ref,
+    input: {
+      ...input,
+      note: params.text({ label: "Local note", metadata: { visibleWhen: { key: "region", equals: "eu" } } }),
+    },
+    presentation: "secondary" as const,
+    submitLabel: "Apply advanced settings",
+  },
+];
+const section = defineSettingsSection({
+  id: "experiments",
+  title: "Experiments",
+  submenuIcon: "MessagesSquare",
+  order: 50,
+});
+const settings = defineView({
+  id: "experiments",
+  title: "Experiment settings",
+  body: {
+    kind: "controls",
+    toolbarActions: settingsActions,
+    query: () => ({
+      actionBindings: settingsActions.map(({ id }) => ({ id, groupId: "provider", params: { region: "eu" } })),
+      credentialFields: { EXPERIMENT_ACCESS_TOKEN: "Experiment token" },
+      groups: [
+        {
+          id: "provider",
+          title: "Experiment provider",
+          collapsible: true,
+          defaultCollapsed: true,
+          params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "demo" }],
+        },
+      ],
+    }),
+    onApply: async () => undefined,
+  },
+});
+export default defineExtension({
+  commands: [regions, locales, run, copy],
+  views: [table, board, settings],
+  pages,
+  settingsSections: [section],
+  settingsPanels: [
+    defineSettingsPanel({
+      id: "experiments",
+      view: settings.ref,
+      section: section.ref,
+      slot: workbenchSlots.projectSettings,
+    }),
+  ],
+});

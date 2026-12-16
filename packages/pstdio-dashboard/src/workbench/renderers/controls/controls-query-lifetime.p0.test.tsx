@@ -259,39 +259,40 @@ test("settings save and reset credential-only edits outside extension values", a
   let readOnly = false;
   let rejectApply = true;
   let labels: Record<string, string> = { GH_TOKEN: "Token" };
+  let showAction = true;
+  let grouped = true;
   const CredentialFields = (_props: SettingsCredentialFieldsProps) => null;
   registry.registerControlsRenderer({
     id: "settings",
     title: "Settings",
+    toolbarActions: [{ id: "inbound", label: "Socket Mode", run: () => undefined }],
     queryScope: { projectId: "project", extensionId: "example" },
     executeQuery: () => ({
-      params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
-      values: { channel: "first" },
+      groups: [
+        {
+          id: "slack",
+          title: "Slack",
+          collapsible: grouped,
+          params: [
+            { id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "", readOnly: !grouped },
+          ],
+        },
+      ],
+      values: { channel: grouped ? "first" : "updated" },
       readOnly,
       credentialFields: labels,
+      actionBindings: showAction ? [{ id: "inbound" }] : [],
     }),
     apply: async ({ values, validateOnly }) => {
       if (validateOnly) {
-        writes.push("validate");
+        writes.push(["validate", values]);
         return;
       }
       if (rejectApply) throw new Error("apply failed");
       writes.push(values);
     },
   });
-  await act(async () => {
-    tree = create(
-      <ChakraProvider value={psTheme}>
-        <SettingsPageContext value={{ workbench: core, title: "Settings", credentialFields: CredentialFields }}>
-          <WorkbenchControlsView
-            workbench={core}
-            contribution={registry.getControlsRenderer("settings")!}
-            placement={{ instanceId: "one", panelId: "settings", closable: false }}
-          />
-        </SettingsPageContext>
-      </ChakraProvider>,
-    );
-  });
+  await mountSettings(core, CredentialFields);
   const fields = () => tree!.root.findByType(CredentialFields);
   const actions = () => settingsLeaveGuard(core).getActions()!;
   const enter = () =>
@@ -303,6 +304,20 @@ test("settings save and reset credential-only edits outside extension values", a
       });
     });
   const original = fields();
+  const group = tree!.root.findByType("section");
+  expect(group.findAllByType(CredentialFields)).toHaveLength(1);
+  const toggleButton = () =>
+    group.findAllByType("button").find((button) => button.props["aria-expanded"] !== undefined)!;
+  const setupButton = () => group.findAllByType("button").find((button) => button.children.includes("Socket Mode"));
+  expect(setupButton()).toBeDefined();
+  const toggle = () => act(async () => toggleButton().props.onClick());
+  await enter();
+  expect(setupButton()?.props.disabled).toBe(true);
+  await toggle();
+  expect(toggleButton().props["aria-expanded"]).toBe(false);
+  expect(actions().dirty).toBe(true);
+  await toggle();
+  expect(fields()).toBe(original);
   expect(original.props).toMatchObject({ projectId: "project", extensionId: "example" });
   await enter();
   expect(actions().dirty).toBe(true);
@@ -311,14 +326,28 @@ test("settings save and reset credential-only edits outside extension values", a
   expect(actions().dirty).toBe(false);
   expect(writes).toEqual([]);
   await enter();
+  const beforeRefresh = fields();
+  showAction = false;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(setupButton()).toBeUndefined();
+  expect(fields()).toBe(beforeRefresh);
+  expect(actions().dirty).toBe(true);
+  showAction = true;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(fields()).toBe(beforeRefresh);
+  grouped = false;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(tree!.root.findByType(ParamEditor).props.groups[0].params[0].readOnly).toBe(true);
+  expect(fields()).toBe(beforeRefresh);
+  expect(actions().dirty).toBe(true);
   await act(async () => {
     await expect(Promise.resolve(actions().save())).rejects.toThrow("apply failed");
   });
-  expect(writes).toEqual(["validate", "host"]);
+  expect(writes).toEqual([["validate", { channel: "updated" }], "host"]);
   expect(actions().dirty).toBe(true);
   rejectApply = false;
   await act(async () => actions().save());
-  expect(writes).toEqual(["validate", "host", { channel: "first" }]);
+  expect(writes).toEqual([["validate", { channel: "updated" }], "host", { channel: "updated" }]);
   expect(actions().dirty).toBe(false);
   await enter();
   readOnly = true;
@@ -330,4 +359,37 @@ test("settings save and reset credential-only edits outside extension values", a
   labels = {};
   await act(async () => registry.refreshControlsRenderer("settings"));
   expect(tree!.root.findAllByType(CredentialFields)).toHaveLength(0);
+});
+
+const mountSettings = async (core: WorkbenchCore, fields: (props: SettingsCredentialFieldsProps) => null) => {
+  await act(async () => {
+    tree = create(
+      <ChakraProvider value={psTheme}>
+        <SettingsPageContext value={{ workbench: core, title: "Settings", credentialFields: fields }}>
+          <WorkbenchControlsView
+            workbench={core}
+            contribution={getWorkbenchRenderers(core).getControlsRenderer("settings")!}
+            placement={{ instanceId: "one", panelId: "settings", closable: false }}
+          />
+        </SettingsPageContext>
+      </ChakraProvider>,
+    );
+  });
+};
+
+test("a settings command remains available when the panel has no editable fields", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  getWorkbenchRenderers(core).registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    queryScope: { projectId: "project", extensionId: "example" },
+    toolbarActions: [{ id: "connect", label: "Connect", run: () => undefined }],
+    executeQuery: () => ({ groups: [{ id: "connection", title: "Connection", params: [] }], values: {} }),
+  });
+  await mountSettings(core, () => null);
+  const connect = tree!.root.findAllByType("button").find((button) => button.children.includes("Connect"));
+  expect(connect).toBeDefined();
+  expect(connect?.props.disabled).toBeFalsy();
 });

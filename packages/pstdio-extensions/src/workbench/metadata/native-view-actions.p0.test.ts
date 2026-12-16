@@ -130,3 +130,23 @@ test.each(["dataTable", "kanban"] as const)("%s toolbar actions survive the publ
     toolbarActions: [{ ...action, command: { ...run.ref, extensionId: "pstdio.lab" } }],
   });
 });
+
+test("settings controls keep the owning command and dialog fields for toolbar actions", () => {
+  const change = defineCommand({
+    id: "change",
+    title: "Change",
+    params: { name: { type: "text" } },
+    run: async () => undefined,
+  });
+  const action = { id: "edit", label: "Edit", command: change.ref, input: { name: { type: "text" as const } } };
+  const view = defineView({
+    id: "settings",
+    title: "Settings",
+    body: { kind: "controls", query: () => ({}), toolbarActions: [action] },
+  });
+  const runtime = normalizeExtensionSources([source(defineExtension({ commands: [change], views: [view] }))]);
+  const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
+  expect(metadata.views[0]?.body).toMatchObject({
+    toolbarActions: [{ ...action, command: { ...change.ref, extensionId: "pstdio.lab" } }],
+  });
+});

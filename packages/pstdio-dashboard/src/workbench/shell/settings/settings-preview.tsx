@@ -1,11 +1,10 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Button, Stack } from "@chakra-ui/react";
 import {
+  AlertMessage,
   DeleteConfirmationModal,
   NumberInputField,
   NumberInputRoot,
   SettingsContentSkeleton,
-  SimpleCard,
-  SimpleCardBody,
   Switch,
   TagEditor,
   type TagEditorValue,
@@ -69,20 +68,22 @@ const PreviewFields = (props: { id: string; loading?: boolean }) => {
   if (id === "danger")
     return (
       <>
-        <SimpleCard variant="destructive">
-          <SimpleCardBody>
-            <Stack gap="sm">
-              <Text textStyle="label/M/medium" color="fg.error">
-                Delete project
-              </Text>
-              <Text color="fg.muted">Delete this project and all related data. This action cannot be undone.</Text>
-              <Button size="sm" variant="destructive" alignSelf="start" onClick={() => setDeleting(true)}>
-                <WorkbenchIcon name="Trash2" size="1em" />
-                Delete project
-              </Button>
-            </Stack>
-          </SimpleCardBody>
-        </SimpleCard>
+        <AlertMessage
+          status="error"
+          dismissible={false}
+          compact
+          size="md"
+          w="full"
+          title="Delete project"
+          endElement={
+            <Button size="sm" onClick={() => setDeleting(true)}>
+              <WorkbenchIcon name="Trash2" size="1em" />
+              Delete project
+            </Button>
+          }
+        >
+          Delete this project and all related data. This action cannot be undone.
+        </AlertMessage>
         <DeleteConfirmationModal
           open={deleting}
           onClose={() => setDeleting(false)}
@@ -97,8 +98,8 @@ const PreviewFields = (props: { id: string; loading?: boolean }) => {
   if (id === "appearance" || id === "updates")
     return (
       <ParamEditor
+        variant="settings"
         changeDelay={0}
-        fullWidth
         params={[
           {
             id: "theme",
@@ -128,6 +129,7 @@ const PreviewGeneralFields = (props: { id: string; value: string; setValue: (val
     return (
       <Stack gap="sm">
         <ParamEditorRow
+          variant="settings"
           param={{
             id: "limited",
             name: "Limit concurrent sessions",
@@ -143,6 +145,7 @@ const PreviewGeneralFields = (props: { id: string; value: string; setValue: (val
         />
         {value !== "" ? (
           <ParamEditorRow
+            variant="settings"
             param={{
               id: "limit",
               name: "Maximum concurrent sessions",
@@ -162,6 +165,7 @@ const PreviewGeneralFields = (props: { id: string; value: string; setValue: (val
           />
         ) : null}
         <ParamEditor
+          variant="settings"
           params={[
             {
               id: "model",
@@ -176,8 +180,8 @@ const PreviewGeneralFields = (props: { id: string; value: string; setValue: (val
     );
   return (
     <ParamEditor
+      variant="settings"
       changeDelay={0}
-      fullWidth={id === "folder"}
       groups={[
         {
           id: "general",

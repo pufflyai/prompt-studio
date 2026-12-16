@@ -2,6 +2,7 @@ import type { CommandContext } from "@pstdio/sdk/extensions";
 import { supportsTaskAuthority } from "./authorization";
 import { readGatewayIngress } from "./gateway-ingress";
 import { encodeGatewayFrame, gatewayStream, readGatewayHealth, slackTokenVariable } from "./gateway-protocol";
+import { gatewayReactions, reactionWarning, recoverReaction } from "./gateway-reactions";
 import { gatewayRequests } from "./gateway-transport";
 import { acceptInbound } from "./inbound-store";
 import { outboundWorker, ownsGateway } from "./outbound";
@@ -52,20 +53,34 @@ export const runGateway = async (
     transport.close();
     void child.kill().catch(() => undefined);
   };
+  const reactions = gatewayReactions(address, (frame) => child.write(frame), controller.signal);
+  const activeGateway = async () =>
+    ownsGateway((await readConnection(ctx.storage)).value, running) &&
+    (await ctx.account.projectSyncStatus()).state === "local" &&
+    !controller.signal.aborted;
   const transport = gatewayRequests(address, (frame) => child.write(frame), requestStop);
   ctx.signal.addEventListener("abort", requestStop, { once: true });
   const timeout = setTimeout(requestStop, inboundAppId ? 25_000 : 15_000);
+  const handleReaction = (frame: unknown) => {
+    if (inboundAppId && frame && typeof frame === "object" && "kind" in frame && frame.kind === "checkReaction") {
+      void recoverReaction(ctx.storage, address, inboundAppId, frame, reactions.remove, controller.signal, () =>
+        ctx.logger.warn("Slack reaction recovery failed."),
+      );
+      return true;
+    }
+    const warning = reactionWarning(address, frame);
+    if (warning) ctx.logger.warn(warning);
+    return !!warning;
+  };
   const acceptFrame = async (frame: unknown) => {
+    if (handleReaction(frame)) return;
     const status = readGatewayHealth(frame, running);
     if (!status) {
       const ingress = inboundAppId && readGatewayIngress(frame, address);
       if (ingress && ingress.message.appId === inboundAppId) {
-        const active = ownsGateway((await readConnection(ctx.storage)).value, running);
-        const local = (await ctx.account.projectSyncStatus()).state === "local";
-        const disposition =
-          active && local && !controller.signal.aborted
-            ? await acceptInbound(ctx.storage, ingress.message).catch(() => "retry" as const)
-            : "retry";
+        const disposition = (await activeGateway())
+          ? await acceptInbound(ctx.storage, ingress.message).catch(() => "retry" as const)
+          : "retry";
         const reply = {
           version: 1 as const,
           ...address,
@@ -84,7 +99,12 @@ export const runGateway = async (
     const saved = await reportHealth(health);
     if (!saved) requestStop();
     else if (status === "verified" && !worker && supportsTaskAuthority(ctx)) {
-      worker = outboundWorker(ctx, running, transport, controller.signal).then(requestStop, requestStop);
+      worker = outboundWorker(
+        { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+        running,
+        transport,
+        controller.signal,
+      ).then(requestStop, requestStop);
     }
   };
   if (ctx.signal.aborted) requestStop();

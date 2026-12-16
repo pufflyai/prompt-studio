@@ -739,6 +739,18 @@ Use `ctx.workspaces.getDevice()` to read the executing runtime’s `deviceId` an
 network is unavailable. The response has an empty marketplace list and includes local source and policy
 status. Use the default list to discover available extensions and published upgrades.
 
+## Commands in controls views (API 0.6.7)
+
+A native `controls` view can declare `toolbarActions` with the same command references and input schemas as a data table. Settings places actions and host-managed credentials inside the section when the form consists of one collapsible group. Secondary actions appear in the overflow menu. Save or reset pending edits before opening a command. The command receives its declared arguments and uses the normal authorization flow. Credential drafts stay in the host.
+
+A settings section can set `submenuIcon` to a Lucide icon name to group its panels in a submenu. Project panels appear under Project and global panels under Workbench. The submenu starts collapsed like Templates. Omit the field for a fixed heading.
+
+A controls query may return `actionBindings` to show a subset of its declared actions, optionally per group. For example, `{ id: "edit", groupId: "service", params: { revision: "v1" } }` places the declared Edit action under that group and passes the saved revision to its command. Bind each action at most once per group. Omit `groupId` for the form toolbar. Omit `actionBindings` to show all declared actions together. Validate the arguments and current authority again in the command.
+
+In a command dialog, set `metadata: { visibleWhen: { key: "target", equals: "new" } }` on an optional input to show it only for that selection. Required inputs and selectors backed by option commands always stay visible. Hidden fields keep their draft locally and are omitted on submit. Command handlers still validate all inputs from other callers.
+
+Extensions using these features require `engines.pstdio` of `^0.6.7` or later. Older hosts reject the declaration.
+
 ## Compact board lanes (API 0.6.7)
 
 A companion can declare a `boardLanes` contribution targeting a qualified kanban view and optionally a column grouping. The lane is available for enum column groups, such as workflow status. The host supplies the project, visible column keys, view filter and sort context, and a bounded cursor request. When the request supplies a row ID, return a complete page containing just that eligible row or no rows. It aligns the returned rows with the existing columns. The lane provider returns stable row IDs, titles and a filter rule for each row. It can supply a base filter on the first page, applied before selection and a disclosure command for one row at a time. Return null from disclosure when the row no longer belongs in the lane.

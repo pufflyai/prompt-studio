@@ -1,5 +1,14 @@
 # pstdio-onboarding
 
+## 0.4.3
+
+_2026-12-16_
+
+### Patch Changes
+
+- cd23000: Support the Prompt Studio 0.7 extension API.
+- f825359: Rename Artifacts to Pages in the workbench, extension catalog, and onboarding.
+
 ## 0.4.2
 
 _2026-12-14_

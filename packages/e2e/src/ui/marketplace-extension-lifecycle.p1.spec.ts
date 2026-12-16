@@ -124,161 +124,120 @@ test("refreshes installed extensions when a previously loaded marketplace stops 
   }
 });
 
-// Critical risk: late settings must not replace the panel the user selected.
-test("preserves the Contributions tab selected while extension settings load", async ({ page, request }) => {
+// Critical risk: late connection controls must not replace the panel the user selected.
+test("preserves the Contributions tab selected while extension management controls load", async ({ page, request }) => {
   const project = await createProject(request);
   await openExtensions(page, project.id);
   const release = Promise.withResolvers<void>();
   let held = 0;
-  await page.route(
-    new RegExp(`/v1/projects/${project.id}/extensions/[^/]+/(settings|contributions)$`),
-    async (route) => {
-      held += 1;
-      await release.promise;
-      await route.continue();
-    },
-  );
+  await page.route(new RegExp(`/v1/projects/${project.id}/extensions/[^/]+/contributions$`), async (route) => {
+    held += 1;
+    await release.promise;
+    const response = await route.fetch();
+    const connection = {
+      id: "test.automation.connection.reports",
+      localId: "reports",
+      extensionId: "test.automation",
+      label: "Reports",
+      authType: "bearer",
+      supportsCheck: true,
+    };
+    await route.fulfill({ response, json: { ...(await response.json()), connections: [connection] } });
+  });
   await page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" }).click();
   const contributions = page.getByRole("tab", { name: "Contributions", exact: true });
   try {
-    await expect.poll(() => held).toBe(2);
+    await expect.poll(() => held).toBe(1);
     await contributions.click();
   } finally {
     release.resolve();
   }
-  await expect(page.getByRole("tab", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Management", exact: true })).toBeVisible();
   await expect(contributions).toHaveAttribute("aria-selected", "true");
 });
 
-test("disables and enables an extension automation", async ({ page, request }) => {
+// Critical risk: a schedule change must survive navigation and a fresh read of project schedules.
+test("project automation settings persist each switch independently", async ({ page, request }) => {
   const project = await createProject(request);
-  await openExtensions(page, project.id);
-  const installedRow = page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" });
-
-  await installedRow.click();
-  const automationRow = page.getByTestId("extension-automation-row").filter({ hasText: "Contract heartbeat" });
-  await expect(automationRow).toBeVisible();
-  const automationCheckbox = automationRow.locator("input[type='checkbox']");
-  const automationSwitch = automationRow.locator("[data-scope='switch'][data-part='control']");
-  await expect(automationCheckbox).toBeChecked();
-
-  const disableAutomationReads = await holdProjectExtensionReads(page, project.id);
-  const patch = Promise.withResolvers<import("@playwright/test").Route>();
-  await page.route("**/automations/**", (route) => patch.resolve(route), { times: 1 });
-  const disableAutomationResponse = page.waitForResponse(
-    (response) => response.request().method() === "PATCH" && response.url().includes("/automations/"),
-  );
-  await automationSwitch.click();
-  const heldPatch = await patch.promise;
-  try {
-    await expect(automationCheckbox).not.toBeChecked();
-    await expect(automationCheckbox).toBeDisabled();
-    await page
-      .getByRole("navigation", { name: "breadcrumb" })
-      .getByRole("button", { name: "Extensions", exact: true })
-      .click();
-    await expect(installedRow.getByTestId("extension-automation-status")).toHaveText("1/2");
-  } finally {
-    await heldPatch.continue();
-  }
-  expect((await disableAutomationResponse).status()).toBe(200);
-  await disableAutomationReads.wait();
-  await disableAutomationReads.release();
-
-  await installedRow.click();
-  const enabledAutomationRow = page.getByTestId("extension-automation-row").filter({ hasText: "Contract heartbeat" });
-  const enabledAutomationCheckbox = enabledAutomationRow.locator("input[type='checkbox']");
-  const enabledAutomationSwitch = enabledAutomationRow.locator("[data-scope='switch'][data-part='control']");
-  await expect(enabledAutomationCheckbox).not.toBeChecked();
-
-  const enableAutomationReads = await holdProjectExtensionReads(page, project.id);
-  const enableAutomationResponse = page.waitForResponse(
-    (response) => response.request().method() === "PATCH" && response.url().includes("/automations/"),
-  );
-  await enabledAutomationSwitch.click();
-  expect((await enableAutomationResponse).status()).toBe(200);
-  await expect(enabledAutomationCheckbox).toBeChecked();
-  await page
-    .getByRole("navigation", { name: "breadcrumb" })
-    .getByRole("button", { name: "Extensions", exact: true })
-    .click();
-  await expect(installedRow.getByTestId("extension-automation-status")).toHaveText("2/2");
-  await enableAutomationReads.wait();
-  await enableAutomationReads.release();
-
-  await openExtensions(page, project.id);
-  await expect(installedRow.getByTestId("extension-automation-status")).toHaveText("2/2");
-});
-
-// Critical risk: overlapping saves can overwrite an automation preference.
-test("keeps all dropdown automation switches disabled while a change is saving", async ({ page, request }) => {
-  const project = await createProject(request);
-  await openExtensions(page, project.id);
-  const installedRow = page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" });
-  await installedRow.getByTestId("extension-automations-trigger").click();
-  const popover = page.getByTestId("extension-automations-popover").filter({ visible: true });
-  const heartbeat = popover.getByRole("checkbox", { name: "Toggle automation Contract heartbeat", exact: true });
-  const statusCheck = popover.getByRole("checkbox", { name: "Toggle automation Contract status check", exact: true });
-  await expect(heartbeat).toBeEnabled();
-  await expect(statusCheck).toBeEnabled();
-
-  const patch = Promise.withResolvers<import("@playwright/test").Route>();
-  await page.route("**/automations/**", (route) => patch.resolve(route), { times: 1 });
-  const response = page.waitForResponse(
-    (entry) => entry.request().method() === "PATCH" && entry.url().includes("/automations/"),
-  );
-  await heartbeat.focus();
-  await page.keyboard.press("Space");
-  const heldPatch = await patch.promise;
-  try {
-    await expect(heartbeat).toBeDisabled();
-    await expect(statusCheck).toBeDisabled();
-  } finally {
-    await heldPatch.continue();
-  }
-  expect((await response).status()).toBe(200);
-  await expect(heartbeat).toBeEnabled();
-  await expect(statusCheck).toBeEnabled();
-});
-
-// Critical risk: automation controls must be reachable without leaving the extension list.
-test("turns automations off and on in the extension list dropdown", async ({ page, request }) => {
-  const project = await createProject(request);
-  await openExtensions(page, project.id);
-  const installedRow = page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" });
-  const trigger = installedRow.getByTestId("extension-automations-trigger");
-  await trigger.click();
-  const popover = page.getByTestId("extension-automations-popover").filter({ visible: true });
-  await expect(popover).toBeVisible();
-  const checkbox = popover.getByRole("checkbox", { name: "Toggle automation Contract heartbeat" });
-  await expect(checkbox).toBeChecked();
-
-  for (const enabled of [false, true]) {
-    const reads = await holdProjectExtensionReads(page, project.id);
-    const patch = Promise.withResolvers<import("@playwright/test").Route>();
-    await page.route("**/automations/**", (route) => patch.resolve(route), { times: 1 });
-    const response = page.waitForResponse(
-      (entry) => entry.request().method() === "PATCH" && entry.url().includes("/automations/"),
+  await bypassOnboarding(page, project.id);
+  await page.goto(`/projects/${project.id}/`);
+  const open = async () => {
+    await page.getByRole("option", { name: "Settings", exact: true }).click();
+    await page.getByRole("option", { name: "Automations", exact: true }).click();
+  };
+  await open();
+  const group = page.getByRole("region", { name: "Automation fixture", exact: true });
+  const heartbeat = group.getByRole("checkbox", { name: "Contract heartbeat" });
+  const status = group.getByRole("checkbox", { name: "Contract status check" });
+  await expect(heartbeat).toBeChecked();
+  const waitForSave = () =>
+    page.waitForResponse(
+      (response) => response.request().method() === "PATCH" && response.url().includes("/automations/"),
     );
-    await checkbox.focus();
-    await page.keyboard.press("Space");
-    const heldPatch = await patch.promise;
-    await expect(checkbox).toBeDisabled();
-    await heldPatch.continue();
-    expect((await response).status()).toBe(200);
-    await expect(checkbox).toBeChecked({ checked: enabled });
-    await expect(trigger).toHaveText(enabled ? "2/2" : "1/2");
-    await expect(popover).toBeVisible();
-    await expect(page.getByTestId("extensions-panel")).toBeVisible();
+  const reads = await holdProjectExtensionReads(page, project.id);
+  try {
+    const saved = waitForSave();
+    await group.getByText("Contract heartbeat", { exact: true }).click();
+    expect((await saved).ok()).toBe(true);
     await reads.wait();
+    await page.getByRole("option", { name: "Appearance", exact: true }).click();
+    await page.getByRole("option", { name: "Automations", exact: true }).click();
+    await expect(heartbeat).not.toBeChecked();
+    await expect(status).toBeChecked();
+  } finally {
     await reads.release();
   }
+  await page.getByRole("button", { name: "Close Automations" }).click();
+  await expect(group).toBeHidden();
+  const metadata = await request.get(`${apiBase}/v1/projects/${project.id}/extensions/ui`);
+  expect(metadata.ok()).toBe(true);
+  expect((await metadata.json()).automations).toContainEqual(
+    expect.objectContaining({ extensionId: "test.automation", localId: "heartbeat", enabled: false }),
+  );
+  await open();
+  await expect(heartbeat).not.toBeChecked();
+  const restored = waitForSave();
+  await heartbeat.press("Space");
+  expect((await restored).ok()).toBe(true);
+  await expect(heartbeat).toBeChecked();
+});
 
-  await trigger.click();
-  await expect(popover).not.toBeVisible();
-  await installedRow.click();
-  const automationRow = page.getByTestId("extension-automation-row").filter({ hasText: "Contract heartbeat" });
-  await expect(automationRow.getByRole("checkbox")).toBeChecked();
-  await openExtensions(page, project.id);
-  await expect(installedRow.getByTestId("extension-automation-status")).toHaveText("2/2");
+test("automation settings keep keyboard focus, queue the latest choice and recover a rejected save", async ({
+  page,
+  request,
+}) => {
+  const project = await createProject(request);
+  await bypassOnboarding(page, project.id);
+  await page.goto(`/projects/${project.id}/`);
+  await page.getByRole("option", { name: "Settings", exact: true }).click();
+  await page.getByRole("option", { name: "Automations", exact: true }).click();
+  const group = page.getByRole("region", { name: "Automation fixture", exact: true });
+  const heartbeat = group.getByRole("checkbox", { name: "Contract heartbeat" });
+  const status = group.getByRole("checkbox", { name: "Contract status check" });
+  const first = Promise.withResolvers<import("@playwright/test").Route>();
+  const writes: boolean[] = [];
+  await page.route("**/automations/**", async (route) => {
+    writes.push(route.request().postDataJSON().enabled);
+    if (writes.length === 1) return first.resolve(route);
+    if (writes.length === 2) return route.continue();
+    await route.fulfill({ status: 400, json: { error: "Could not save this schedule" } });
+  });
+  await expect(heartbeat).toBeChecked();
+  await heartbeat.press("Space");
+  const held = await first.promise;
+  try {
+    await expect(heartbeat).not.toBeChecked();
+    await expect(heartbeat).toBeFocused();
+    await expect(status).toBeEnabled();
+    await page.keyboard.press("Space");
+    await expect(heartbeat).toBeChecked();
+    expect(writes).toEqual([false]);
+  } finally {
+    await held.continue();
+  }
+  await expect.poll(() => writes).toEqual([false, true]);
+  await page.keyboard.press("Space");
+  await expect(group.getByRole("alert")).toContainText("Could not save this schedule");
+  await expect(heartbeat).toBeChecked();
+  await expect(heartbeat).toBeFocused();
 });

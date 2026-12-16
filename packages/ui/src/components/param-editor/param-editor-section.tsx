@@ -2,10 +2,12 @@ import { Button, Collapsible, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import type { HarnessControl } from "@pstdio/sdk/extensions";
 import { ChevronDown } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
+import { SettingsGroup } from "../settings/settings-list";
 import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorRow } from "./param-editor-row";
 
 interface ParamEditorSectionProps {
+  footer?: ReactNode;
   title?: string;
   description?: string;
   params: Param[];
@@ -20,7 +22,7 @@ interface ParamEditorSectionProps {
   collapsible?: boolean;
   defaultCollapsed?: boolean;
   isFirst?: boolean;
-  variant?: "default" | "small";
+  variant?: "default" | "small" | "settings";
 }
 
 const ParamEditorSectionTitle = (props: { title: string; description?: string }) => {
@@ -92,7 +94,7 @@ const ParamEditorSectionBody = (props: Omit<ParamEditorSectionProps, "title" | "
   if (variant === "small") sectionPadding = "none";
 
   return (
-    <Stack gap="0" py={sectionPadding}>
+    <Stack gap="0" py={variant === "settings" ? "0" : sectionPadding}>
       {params.map((param) =>
         param.type === "harness" && props.renderHarnessControl ? (
           <Fragment key={param.id}>{props.renderHarnessControl(param)}</Fragment>
@@ -134,6 +136,35 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
   const canCollapse = Boolean(hasTitle && collapsible);
   const contentOpen = canCollapse ? open : true;
 
+  if (variant === "settings") {
+    const body = (
+      <>
+        <ParamEditorSectionBody {...props} />
+        {props.footer}
+      </>
+    );
+    if (!canCollapse)
+      return (
+        <SettingsGroup title={title} description={description}>
+          {body}
+        </SettingsGroup>
+      );
+    return (
+      <SettingsGroup
+        title={
+          <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Icon as={ChevronDown} transform={open ? "rotate(0deg)" : "rotate(-90deg)"} />
+            {title}
+          </Button>
+        }
+        description={description}
+      >
+        <Collapsible.Root open={open}>
+          <Collapsible.Content>{body}</Collapsible.Content>
+        </Collapsible.Root>
+      </SettingsGroup>
+    );
+  }
   return (
     <Stack as="section" gap="0" borderTopWidth={isFirst ? "0" : "1px"} borderColor="border.subtle" minW="0">
       {title ? (
@@ -160,6 +191,7 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
             isFirst={isFirst}
             variant={variant}
           />
+          {props.footer}
         </Collapsible.Content>
       </Collapsible.Root>
     </Stack>

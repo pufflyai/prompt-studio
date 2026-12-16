@@ -1,5 +1,6 @@
 import { Box, Flex, Input } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
+import type { SettingsControlProps } from "../../settings/settings-list";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
 import { formatReadOnlyDate } from "./date-value";
@@ -14,6 +15,7 @@ interface DateInputProps {
   description: string;
   readOnly?: boolean;
   hideLabel?: boolean;
+  controlProps?: SettingsControlProps;
   tooltipPlacement?: "top" | "right" | "bottom" | "left";
   fullWidth?: boolean;
   size?: "xs" | "sm";
@@ -90,6 +92,7 @@ export const DateInput = (props: DateInputProps) => {
             width="100%"
             size={size}
             type="date"
+            {...props.controlProps}
             placeholder={hideLabel ? name : undefined}
             value={value}
             min={min}
@@ -111,6 +114,7 @@ export const DateInput = (props: DateInputProps) => {
             width="8.75rem"
             size={size}
             type="date"
+            {...props.controlProps}
             placeholder={hideLabel ? name : undefined}
             value={value}
             min={min}

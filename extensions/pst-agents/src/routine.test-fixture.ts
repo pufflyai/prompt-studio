@@ -72,7 +72,18 @@ export async function routineFixture() {
             return receipt;
           },
         },
-        get: async () => ({ status: "completed", lastExit: { cause: "completed" } }) as never,
+        get: async (id) => {
+          const target = inputs[Number(id.slice(1)) - 1]?.target;
+          return {
+            status: "completed",
+            lastExit: { cause: "completed" },
+            ...(target?.kind === "new" && {
+              agent: target.harness?.harnessId,
+              workspaceId: target.workspaceId,
+              lastSelectedModel: target.harness?.model ?? null,
+            }),
+          } as never;
+        },
       },
     },
   });

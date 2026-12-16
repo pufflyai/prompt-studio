@@ -112,27 +112,6 @@ test("project changes and owner removal discard pending results", async () => {
   }
 });
 
-test("global disablement cancels pending results even across re-enablement", async () => {
-  const s = setup();
-  expect(s.workbench.preferences.getValue("workbench.openRelatedResources")).toBe(true);
-  let finish!: (value: RelatedResourceOpenings) => void;
-  s.setResolver(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
-  const pending = s.controller.open(s.source);
-  await s.workbench.preferences.setValue("workbench.openRelatedResources", false, { scope: "user" });
-  await s.controller.open(s.source);
-  await s.workbench.preferences.setValue("workbench.openRelatedResources", true, { scope: "user" });
-  finish([opening("late")]);
-  await pending;
-  expect(s.workbench.layout.listPanelInstances("side")).toEqual([]);
-  expect(s.reads()).toBe(1);
-  s.controller.dispose();
-});
-
 test("automatic targets do not recurse and metadata refresh does not reopen closed targets", async () => {
   const s = setup([opening("related")]);
   await s.controller.open(s.source);

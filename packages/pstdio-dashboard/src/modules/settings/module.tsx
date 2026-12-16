@@ -1,5 +1,7 @@
 import { workbenchText } from "@/i18n/workbench-text";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
+import { ExtensionIcon } from "@/shared/components/extension-icon";
+import { useEnabledProjectExtension } from "@/shared/extensions/use-project-extensions";
 import { registerFlaggedPanel } from "@/shared/settings/flagged-panel";
 import {
   dashboardNavigationSections,
@@ -20,6 +22,11 @@ import {
   registerDashboardSettingsContributions,
 } from "./settings-contributions";
 import { SettingsCredentials } from "./settings-credentials";
+
+const SettingsExtensionIcon = (props: { projectId?: string; extensionId: string; size: "xs" | "sm" }) => {
+  const { extension } = useEnabledProjectExtension(props.projectId, props.extensionId);
+  return <ExtensionIcon name={extension?.icon} size={props.size} />;
+};
 
 const createSettingsFooterNode = () => ({
   id: "dashboard.settings",
@@ -56,6 +63,9 @@ export const createSettingsModule = () =>
 
       const surface = createWorkbenchSettingsModule({
         credentialFields: SettingsCredentials,
+        renderExtensionIcon: (extensionId, size) => (
+          <SettingsExtensionIcon projectId={getDashboardSelectedProjectId(ctx)} extensionId={extensionId} size={size} />
+        ),
         resolveScopeId: (scope) => (scope === "project" ? getDashboardSelectedProjectId(ctx) : undefined),
       }).activate(ctx);
 

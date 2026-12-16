@@ -16,7 +16,7 @@ test("workbench controls follow a saved language after reload and can return to 
   await page.goto(`/projects/${project.id}/`);
   await page.getByRole("option", { name: "Settings", exact: true }).click();
   await page.getByRole("option", { name: "Appearance", exact: true }).click();
-  await page.getByRole("button", { name: "Use system language", exact: true }).click();
+  await page.getByRole("button", { name: "Language Use system language", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "Svenska", exact: true }).click();
   await expect(page.getByText("Språk", { exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "Kortkommandon", exact: true })).toBeVisible();
@@ -31,7 +31,7 @@ test("workbench controls follow a saved language after reload and can return to 
   if (!(await appearance.isVisible())) await settings.click();
   await expect(page.getByRole("option", { name: "Kortkommandon", exact: true })).toBeVisible();
   await appearance.click();
-  await page.getByRole("button", { name: "Svenska", exact: true }).click();
+  await page.getByRole("button", { name: "Språk Svenska", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "Följ systemet", exact: true }).click();
 
   await page.reload();

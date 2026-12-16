@@ -1,6 +1,5 @@
-import { Stack, Text } from "@chakra-ui/react";
-import { AlertMessage, SettingsContentSkeleton } from "@pstdio/ui";
-import { ParamEditorRow, type ReadOnlyParam, type SelectionParam } from "@pstdio/ui/param-editor";
+import { Stack } from "@chakra-ui/react";
+import { AlertMessage, SettingsContentSkeleton, SettingsField, SettingsGroup, SettingsRow } from "@pstdio/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,58 +26,43 @@ interface UpdateChannelContentProps {
 export const UpdateChannelContent = (props: UpdateChannelContentProps) => {
   const { channel, version, saving, error, onChange, onDismissError } = props;
   const { t } = useTranslation("settings");
-  const channelParam: SelectionParam = {
-    id: "channel",
-    name: t("updates.channel"),
-    type: "selection",
-    defaultValue: channel ?? "",
-    placeholder: t("updates.loading"),
-    disabled: channel === undefined,
-    options: [
-      { id: "stable", name: t("updates.stable") },
-      { id: "nightly", name: t("updates.nightly") },
-    ],
-  };
-  const versionParam: ReadOnlyParam = {
-    id: "version",
-    name: t("updates.currentVersion"),
-    type: "readOnly",
-    value: version ?? null,
-  };
-
   return (
     <Stack gap="md">
       {error ? <AlertMessage status="error" title={error} onClose={onDismissError} /> : null}
-      <Stack gap="0">
+      <SettingsGroup>
         {channel === undefined && !error ? (
           <SettingsContentSkeleton />
         ) : (
-          <ParamEditorRow
-            param={channelParam}
-            onChange={(_id, value) => {
-              if (value === "stable" || value === "nightly") onChange(value);
+          <SettingsField
+            field={{
+              id: "channel",
+              type: "selection",
+              label: t("updates.channel"),
+              value: channel ?? "",
+              placeholder: t("updates.loading"),
+              disabled: channel === undefined,
+              options: [
+                { id: "stable", name: t("updates.stable") },
+                { id: "nightly", name: t("updates.nightly") },
+              ],
+              status: saving ? t("updates.saving", { defaultValue: "Saving…" }) : undefined,
+              description:
+                channel &&
+                (channel === "nightly" ? (
+                  <>
+                    {t("updates.nightlyHelper")} {t("updates.switchBackNote")}
+                  </>
+                ) : (
+                  t("updates.stableHelper")
+                )),
+              onChange: (value) => {
+                if (value === "stable" || value === "nightly") onChange(value);
+              },
             }}
           />
         )}
-        {saving ? (
-          <Text role="status" px="sm" textStyle="label/S/regular" color="fg.muted">
-            {t("updates.saving", { defaultValue: "Saving…" })}
-          </Text>
-        ) : null}
-        {channel && (
-          <Stack gap="2xs" px="sm" pb="xs">
-            <Text textStyle="label/S/regular" color="fg.muted">
-              {channel === "nightly" ? t("updates.nightlyHelper") : t("updates.stableHelper")}
-            </Text>
-            {channel === "nightly" && (
-              <Text textStyle="label/S/regular" color="fg.muted">
-                {t("updates.switchBackNote")}
-              </Text>
-            )}
-          </Stack>
-        )}
-        {version ? <ParamEditorRow param={versionParam} /> : null}
-      </Stack>
+        {version && <SettingsRow label={t("updates.currentVersion")}>{version}</SettingsRow>}
+      </SettingsGroup>
     </Stack>
   );
 };

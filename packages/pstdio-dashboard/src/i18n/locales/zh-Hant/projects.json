@@ -106,11 +106,13 @@
       },
       "automations": {
         "title": "自動化",
-        "toggleAriaLabel": "切換自動化 {{name}}",
-        "listStatus": "{{count}} 個自動化中已啟用 {{enabled}} 個",
         "cron": "cron {{cron}}",
-        "stateOn": "開",
-        "stateOff": "關"
+        "everyMinute": "每分鐘",
+        "everyHour": "每小時",
+        "dailyAt": "每天 {{time}}",
+        "empty": "尚無排程自動化工作",
+        "emptyHint": "已啟用的擴充功能所提供的排程會顯示在這裡。",
+        "loadFailed": "無法載入自動化工作"
       },
       "connections": {
         "title": "連線",
@@ -159,8 +161,9 @@
       "detail": {
         "back": "擴充功能",
         "sourcePath": "來源資料夾",
+        "configure": "設定",
         "tabs": {
-          "settings": "設定",
+          "management": "管理",
           "contributions": "貢獻"
         },
         "noContributions": "此擴充功能未宣告任何貢獻。",

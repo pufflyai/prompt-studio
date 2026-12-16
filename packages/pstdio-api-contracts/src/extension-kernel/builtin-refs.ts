@@ -130,7 +130,7 @@ export const workbenchSlots = {
   /** App-wide settings available from every project. */
   globalSettings: hostRef("settings-panel", "global.settings"),
   projectSettings: hostRef("settings-panel", "project.settings"),
-  /** Custom controls shown in the owner's extension detail Settings tab. */
+  /** Custom controls in the owner's project-scoped Settings entry. */
   extensionSettings: hostRef("settings-panel", "extension.settings"),
   statusBarLeading: hostRef("status-bar-item", "status-bar.leading"),
   statusBarCenter: hostRef("status-bar-item", "status-bar.center"),

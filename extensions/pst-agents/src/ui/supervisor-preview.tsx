@@ -126,7 +126,8 @@ export function PreviewMemories({ t }: { t: Translate }) {
 }
 
 interface PreviewRoutine {
-  cadence?: "hourly" | "every-two-hours" | "daily";
+  revision?: string;
+  cadence?: "hourly" | "every-two-hours" | "every-four-hours" | "daily";
   id: string;
   name: string;
   prompt: string;
@@ -143,7 +144,15 @@ function nextTime(time: string) {
   return next.toISOString();
 }
 function routine(id: string, name: string, prompt: string, time = "09:00"): PreviewRoutine {
-  return { id, name, prompt, time, enabled: true, dueAt: nextTime(time) };
+  return {
+    id,
+    name,
+    prompt,
+    time,
+    revision: id ? crypto.randomUUID() : undefined,
+    enabled: true,
+    dueAt: nextTime(time),
+  };
 }
 
 export function usePreviewRoutines(t: Translate, enabled: boolean) {
@@ -151,6 +160,7 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
     {
       ...projectStatusCheck,
       id: "status",
+      revision: "5d4ce837-2c96-4aaa-acac-a740b1d67a1a",
       enabled: true,
       dueAt: nextOccurrence(
         projectStatusCheck.time,
@@ -177,8 +187,9 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
       onChange={(patch) => setEdit((current) => current && { ...current, ...patch })}
       onCancel={() => setEdit(undefined)}
       onSave={() => {
-        if (edit.id) setRoutines(routines.map((item) => (item.id === edit.id ? edit : item)));
-        else setRoutines([{ ...edit, id: crypto.randomUUID() }, ...routines]);
+        const saved = { ...edit, id: edit.id || crypto.randomUUID(), revision: crypto.randomUUID() };
+        if (edit.id) setRoutines(routines.map((item) => (item.id === edit.id ? saved : item)));
+        else setRoutines([saved, ...routines]);
         setEdit(undefined);
       }}
     />
@@ -213,7 +224,9 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
               onRun={() => setRunning(item.id)}
               onPause={() =>
                 setRoutines(
-                  routines.map((entry) => (entry.id === item.id ? { ...entry, enabled: !entry.enabled } : entry)),
+                  routines.map((entry) =>
+                    entry.id === item.id ? { ...entry, enabled: !entry.enabled, revision: crypto.randomUUID() } : entry,
+                  ),
                 )
               }
             />
