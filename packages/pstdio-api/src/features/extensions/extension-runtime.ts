@@ -243,6 +243,16 @@ export const checkExtensionSource = async (
       extensionsRoot,
       options,
     });
+  return checkLocalSource(sourcePath, extensionsRoot, options);
+};
+
+type CheckSource = Parameters<typeof normalizeExtensionSources>[0][number];
+const checkLocalSource = async (
+  sourcePath: string,
+  extensionsRoot: string,
+  options: CheckExtensionHostOptions,
+  sources?: CheckSource[],
+) => {
   const check = emptyCheck(extensionsRoot, existsSync(extensionsRoot), options.hostCapabilities);
   const diagnostics: RuntimeExtensionDiagnostic[] = [];
   const source = await loadExtensionPackage({ path: sourcePath, sourceKind: "local_path" }, diagnostics, {
@@ -266,6 +276,7 @@ export const checkExtensionSource = async (
     // Convention checks (icon names, contribution id casing, dangling command
     // references) report authoring problems the schemas cannot catch.
     addRuntimeDiagnostics(check, collectConventionDiagnostics(runtime));
+    sources?.push(source);
     return { check, loaded };
   } catch (error) {
     const fallback = collectFallbackMetadata(sourcePath);
@@ -312,11 +323,23 @@ export const checkExtensionsRoot = async (extensionsRoot: string, options: Check
     .filter((entry) => entry.isDirectory())
     .sort((left, right) => left.name.localeCompare(right.name));
 
+  const sources: CheckSource[] = [];
   for (const entry of extensionDirectories) {
-    const sourceCheck = await checkExtensionSource(join(extensionsRoot, entry.name), extensionsRoot, options);
+    const sourceCheck = await checkLocalSource(join(extensionsRoot, entry.name), extensionsRoot, options, sources);
     mergeCheck(check, sourceCheck.check);
   }
 
+  // Isolated checks intentionally defer references to another package's board.
+  if (sources.some((source) => source.definition?.boardLanes !== undefined)) {
+    const combined = normalizeExtensionSources(sources);
+    check.boardLanes = combined.boardLanes;
+    // Cross-package warnings keep running projects usable, but an installed check
+    // must flag a missing or ambiguous target as a configuration error.
+    for (const diagnostic of combined.diagnostics) {
+      if (diagnostic.code !== "invalid_board_lane" || diagnostic.severity !== "warning") continue;
+      addRuntimeDiagnostics(check, [{ ...diagnostic, severity: "error" }]);
+    }
+  }
   return check;
 };
 

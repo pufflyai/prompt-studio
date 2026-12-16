@@ -260,6 +260,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
     <Stack data-testid="kanban-renderer" height="100%" minH="0" gap="0" background="bg" overflow="hidden">
       {hideToolbar ? null : (
         <KanbanRendererToolbar
+          schemaUnavailable={contentPlaceholder != null}
           extensionLaneAvailable={props.extensionLaneAvailable}
           itemLabel={props.itemLabel}
           rows={rows}

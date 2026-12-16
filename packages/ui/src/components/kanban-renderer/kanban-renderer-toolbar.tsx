@@ -24,6 +24,7 @@ import { useResolvedAttributes } from "./use-resolved-attributes";
 
 export interface KanbanRendererToolbarProps<TRow extends KanbanRendererRow = KanbanRendererRow> {
   resourceList?: boolean;
+  schemaUnavailable?: boolean;
   extensionLaneAvailable?: boolean;
   rows: TRow[];
   storageKey: string;
@@ -58,7 +59,7 @@ export const KanbanRendererToolbar = <TRow extends KanbanRendererRow>(props: Kan
   const viewState = useCollectionViews({ ...props, initialState, fields: attributes });
   const { settings, setSettings, sorts, setSorts } = useKanbanRendererStore(storageKey, (state) => state, initialState);
   // A local draft can outlive a tag or option removed on another device.
-  const schemaReady = !props.page || Boolean(props.page.result && !props.page.loading);
+  const schemaReady = !props.schemaUnavailable && (!props.page || Boolean(props.page.result && !props.page.loading));
   useEffect(() => {
     if (!schemaReady || props.resourceList || !settings.swimlanes) return;
     const swimlanes = cleanSwimlanes(settings, attributes);

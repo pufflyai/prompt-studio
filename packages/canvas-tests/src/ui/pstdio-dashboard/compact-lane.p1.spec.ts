@@ -84,9 +84,17 @@ test("clears a deleted row on a paged lane without disclosure", async ({ page })
     "packages/pstdio-workbench/src/react/renderers/kanban/compact-lane.canvas.tsx#WithoutDisclosure",
   );
   const button = (name: string) => view.getByRole("button", { name, exact: true });
+  await button("More resources").click();
   await button("Bravo").click();
   await expect(button("Clear Bravo filter")).toBeVisible();
   await button("Remove Bravo").click();
   await expect(button("Clear Bravo filter")).toHaveCount(0);
   await expect(button("Alpha child")).toBeVisible();
+  await button("Restore Bravo").click();
+  await button("Bravo").click();
+  await expect(button("Clear Bravo filter")).toBeVisible();
+  await button("Move Bravo").click();
+  await expect(button("Charlie child")).toBeVisible();
+  await expect(button("Bravo child")).toHaveCount(0);
+  await expect(button("Clear Bravo filter")).toBeVisible();
 });

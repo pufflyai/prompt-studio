@@ -190,11 +190,14 @@ test("saved swimlanes use an independent field and survive option changes", () =
     options: [
       { value: "web", label: "Web" },
       { value: "ios", label: "iOS" },
+      { value: "", label: "Unassigned" },
     ],
   });
   const schema = [...fields, track];
   const view = { ...draft(and()), settings: { ...board, swimlanes: { field: "track", values: ["ios", "web"] } } };
   const save = (settings: object) => validateBoardView("kanban", { ...view, settings }, schema, {});
+  const emptyOption = { ...view.settings, swimlanes: { field: "track", values: ["", "web"] } };
+  expect(save(emptyOption).settings).toEqual(emptyOption);
   expect(save(view.settings).settings).toEqual(view.settings);
   expect(() => save({ ...view.settings, rowGrouping: "track" })).toThrow();
   expect(() => save({ ...view.settings, swimlanes: { field: "track", values: ["web", "web"] } })).toThrow();

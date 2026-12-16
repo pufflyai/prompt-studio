@@ -1,4 +1,5 @@
-import { emptyGroupKey, groupKey } from "../collection-view/collection-view-grouping";
+import { getAttributeStringValues } from "../collection-view/collection-view-fields";
+import { emptyGroupLabel } from "../collection-view/collection-view-grouping";
 import type { KanbanRendererBoardColumn, KanbanRendererBoardItem } from "./kanban-renderer-board";
 import { getEnumOptions } from "./kanban-renderer-enum-helpers";
 import type { AttributeDescriptor, KanbanRendererRow, KanbanRendererSettings } from "./types";
@@ -47,13 +48,16 @@ export const buildSwimlanes = (
     return lane;
   };
   for (const option of selected.length ? selected : options) addLane(option.label, option.value, option.color);
-  const empty = emptyGroupKey(field);
+  const empty = emptyGroupLabel(field);
   const membership = new Map<string, Swimlane>();
   const hasOther = options.some((option) => !lanes.has(option.value));
   if (hasOther) addLane("Other");
   for (const row of rows) {
-    const key = groupKey(row, field);
-    const lane = key === empty ? (lanes.get("") ?? addLane(empty, "")) : (lanes.get(key) ?? lanes.get(undefined));
+    const [value] = getAttributeStringValues(row, field);
+    const lane =
+      value !== undefined && byValue.has(value)
+        ? (lanes.get(value) ?? lanes.get(undefined))
+        : (lanes.get("") ?? addLane(empty, ""));
     if (lane) membership.set(row.id, lane);
   }
   partitionColumns(columns, membership);

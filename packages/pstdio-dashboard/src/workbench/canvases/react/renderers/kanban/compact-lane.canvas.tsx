@@ -68,6 +68,7 @@ const sample = (disclose: boolean) => {
         const [cursorRevision, offset] = cursor?.split("/") ?? [];
         if (cursorRevision !== undefined && Number(cursorRevision) !== revision)
           throw new Error("Lane snapshot changed.");
+        if (!disclose && !cursor) return { rows: [], nextCursor: `${revision}/0` };
         const start = Number(offset ?? 0);
         const end = start + Math.min(limit, 2);
         return {
@@ -125,6 +126,10 @@ const sample = (disclose: boolean) => {
       ];
       publish();
     },
+    restore: () => {
+      eligibleTitles = [...titles];
+      publish();
+    },
     remove: () => {
       eligibleTitles = eligibleTitles.filter((row) => row.id !== "Bravo");
       publish();
@@ -159,7 +164,11 @@ const SampleLane = ({ disclose = true }: { disclose?: boolean }) => {
         </HStack>
         <HStack>
           <Button onClick={fixture.move}>Move Bravo</Button>
-          <Button onClick={fixture.invalidateCursor}>Invalidate titles</Button>
+          {disclose ? (
+            <Button onClick={fixture.invalidateCursor}>Invalidate titles</Button>
+          ) : (
+            <Button onClick={fixture.restore}>Restore Bravo</Button>
+          )}
           <Button
             onClick={() =>
               setFilter({

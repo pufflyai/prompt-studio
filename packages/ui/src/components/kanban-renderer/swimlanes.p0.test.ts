@@ -84,3 +84,21 @@ test("drop feedback frames a collapsed group by itself", () => {
   expect(groupDropFeedback(group, header)).toMatchObject({ "data-drop-first": true, "data-drop-last": true });
   expect(groupDropFeedback(undefined, header)).toBeUndefined();
 });
+
+test("a real enum value matching the unassigned label keeps its own lane and drop value", () => {
+  const field: AttributeDescriptor = {
+    ...track,
+    type: { kind: "enum", options: [{ value: "No track", label: "Untriaged" }] },
+  };
+  const collision = { ...rows[0]!, attributes: { track: "No track" } };
+  const lanes = buildSwimlanes(
+    { ...settings, swimlanes: { field: "track" } },
+    [field],
+    [collision, rows[3]!],
+    columns,
+  )!;
+  expect(lanes.map((lane) => [lane.label, lane.value, lane.count])).toEqual([
+    ["Untriaged", "No track", 1],
+    ["No track", "", 1],
+  ]);
+});

@@ -13,10 +13,10 @@ export const kanbanMoveHandlers = <TRow extends KanbanRendererRow>(
   },
 ) => {
   const { settings, sorts, onMove, onActionError, onAttributeChange, onReorder } = input;
-  // Empty buckets use a display label as their grouping key, but writes clear the field.
+  // Only enum options disambiguate an empty bucket from literal text such as "No team".
   const destination = (fieldId: string, key: string) => {
     const field = input.attributes.find((attribute) => attribute.id === fieldId);
-    return field && key === emptyGroupKey(field) ? "" : key;
+    return field?.type.kind === "enum" && key === emptyGroupKey(field) ? "" : key;
   };
   const handleBoardMoveItem = async (
     rowId: string,

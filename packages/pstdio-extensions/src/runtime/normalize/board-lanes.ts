@@ -20,8 +20,13 @@ const boardLaneSchema = z.object({
   refreshEvents: z.array(eventRef).optional(),
 });
 
-const reject = (runtime: Accumulator, extensionId: string, message: string) => {
-  runtime.diagnostics.push(createDiagnostic({ extensionId, code: "invalid_board_lane", message }));
+const reject = (
+  runtime: Accumulator,
+  extensionId: string,
+  message: string,
+  severity: "warning" | "error" = "error",
+) => {
+  runtime.diagnostics.push(createDiagnostic({ extensionId, code: "invalid_board_lane", message, severity }));
   return [];
 };
 
@@ -74,15 +79,29 @@ export const normalizeBoardLanes = (runtime: Accumulator, isolatedSource = false
     return [{ extensionId, lane, targetOwner, queryHandlerId, disclosureHandlerId }];
   });
   runtime.boardLanes = eligible.flatMap(({ extensionId, lane, targetOwner, queryHandlerId, disclosureHandlerId }) => {
-    const unique =
-      eligible.filter((claim) => claim.targetOwner === targetOwner && claim.lane.target.id === lane.target.id)
-        .length === 1;
-    if (!unique) return reject(runtime, extensionId, "Only one lane provider can target a kanban view.");
+    // Disabling a board or enabling a competing package must not prevent a project runtime refresh.
+    const peers = eligible.filter(
+      (claim) => claim.targetOwner === targetOwner && claim.lane.target.id === lane.target.id,
+    );
+    if (peers.length > 1) {
+      const duplicate = peers.filter((peer) => peer.extensionId === extensionId).length > 1;
+      return reject(
+        runtime,
+        extensionId,
+        "Only one lane provider can target a kanban view.",
+        duplicate ? "error" : "warning",
+      );
+    }
 
     const view = runtime.views.find((item) => item.extensionId === targetOwner && item.localId === lane.target.id);
     if (!view && isolatedSource && targetOwner !== extensionId) return [];
     if (view?.contribution.body.kind !== "kanban")
-      return reject(runtime, extensionId, "Board lane target must be an enabled kanban view.");
+      return reject(
+        runtime,
+        extensionId,
+        "Board lane target must be an enabled kanban view.",
+        targetOwner === extensionId ? "error" : "warning",
+      );
     return [
       {
         extensionId,

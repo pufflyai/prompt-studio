@@ -62,7 +62,7 @@ export const kanbanViewSettingsSchema = z.object({
   columnGrouping: z.string(),
   rowGrouping: z.string(),
   swimlanes: z
-    .object({ field: z.string().min(1), values: z.array(z.string().min(1)).min(1).optional() })
+    .object({ field: z.string().min(1), values: z.array(z.string()).min(1).optional() })
     .strict()
     .or(z.literal("extension"))
     .nullable()

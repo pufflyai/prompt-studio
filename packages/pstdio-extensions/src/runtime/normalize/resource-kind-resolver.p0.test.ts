@@ -190,9 +190,21 @@ test("companion lane handlers require the authorized project and enabled target 
   const isolated = normalizeExtensionSources([companion], [], { isolatedSource: true });
   expect(isolated.diagnostics.filter((item) => item.code === "invalid_board_lane")).toEqual([]);
   expect(isolated.boardLanes).toHaveLength(0);
-  expect(normalizeExtensionSources([companion]).diagnostics.some((item) => item.code === "invalid_board_lane")).toBe(
-    true,
-  );
+  // Missing providers and cross-package conflicts must not block runtime replacement.
+  const unbound = normalizeExtensionSources([companion]);
+  expect(unbound.diagnostics.filter((d) => d.code === "invalid_board_lane").map((d) => d.severity)).toEqual([
+    "warning",
+  ]);
+  const ambiguous = normalizeExtensionSources([
+    companion,
+    source("other", companion.definition),
+    source("notes", defineExtension({ views: boards })),
+  ]);
+  expect(ambiguous.boardLanes).toHaveLength(0);
+  expect(ambiguous.diagnostics.filter((d) => d.code === "invalid_board_lane").map((d) => d.severity)).toEqual([
+    "warning",
+    "warning",
+  ]);
   const runtime = normalizeExtensionSources([companion, source("notes", defineExtension({ views: boards }))]);
   const { createCommandRunner } = await import("../runner/runner");
   const { makeStorage, stubEnvironment } = await import("../runner/runner.test-fixture");

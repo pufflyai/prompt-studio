@@ -81,6 +81,8 @@ const readLaneWindow = async (
   }
 };
 
+const emptyLane = (result?: LaneWindow) => !result || (!result.rows.length && result.complete);
+
 export const BoardLane = (props: BoardLaneProps) => {
   const { columns, contribution, selected, lane, onSelect, onRefresh, ownerKey, workbench } = props;
   const { t } = useWorkbenchTranslation();
@@ -95,7 +97,7 @@ export const BoardLane = (props: BoardLaneProps) => {
     subscribe: contribution.subscribe,
     queryScope: contribution.queryScope,
   };
-  const page = useRendererRead<LaneWindow>({
+  const page = useRendererRead<LaneWindow & { revision: string }>({
     ...binding,
     ownerKey: `${ownerKey}:lane`,
     sourceId: contribution.id,
@@ -103,7 +105,10 @@ export const BoardLane = (props: BoardLaneProps) => {
     refreshKey: String(pages),
     onAccept: (value) =>
       props.onResults(value.baseRule, [...new Set(value.rows.map(({ columnKey }) => columnKey))].sort()),
-    load: (signal, _publish, accepted) => readLaneWindow(lane, keys, pages, signal, accepted, context),
+    load: async (signal, _publish, accepted) => ({
+      ...(await readLaneWindow(lane, keys, pages, signal, accepted, context)),
+      revision: crypto.randomUUID(),
+    }),
   });
   const result = page.value;
   const current = result?.rows.find((row) => row.id === selected?.id);
@@ -114,7 +119,8 @@ export const BoardLane = (props: BoardLaneProps) => {
     ...binding,
     ownerKey: `${ownerKey}:lane-eligibility`,
     sourceId: contribution.id,
-    queryKey: rendererQueryKey([scope, selectedId]),
+    // A previous window may have reported this ID missing before it was reintroduced.
+    queryKey: rendererQueryKey([scope, selectedId, result?.revision]),
     enabled: Boolean(missing && !absentFromCompleteLane),
     load: async (signal) => {
       if (!selectedId) return null;
@@ -138,10 +144,10 @@ export const BoardLane = (props: BoardLaneProps) => {
     enabled: Boolean(expanded && lane.disclose),
     load: (signal) => lane.disclose!({ ...context, rowId: expanded!, columnKeys: keys }, signal),
   });
-  const paging = useSwimlanePaging(
-    result && !result.complete && !page.error && !page.loading ? () => setPages(result.pages + 1) : undefined,
-  );
-  if (!selected && !page.error && (!result || (!result.rows.length && result.complete))) return null;
+  const nextPage =
+    result && !result.complete && !page.error && !page.loading ? () => setPages(result.pages + 1) : undefined;
+  const paging = useSwimlanePaging(nextPage);
+  if (!selected && !page.error && emptyLane(result)) return null;
   return (
     <Stack
       {...paging}
@@ -170,6 +176,11 @@ export const BoardLane = (props: BoardLaneProps) => {
       {page.error && <RendererReadNotice error={page.error} retry={() => void page.retry()} />}
       {missing && !absentFromCompleteLane && eligibility.error && (
         <RendererReadNotice error={eligibility.error} retry={() => void eligibility.retry()} />
+      )}
+      {nextPage && !result?.rows.length && (
+        <Button size="xs" alignSelf="start" onClick={nextPage}>
+          {t("moreResources")}
+        </Button>
       )}
       {result && result.rows.length > 0 && (
         <HStack align="start" gap="xs">
