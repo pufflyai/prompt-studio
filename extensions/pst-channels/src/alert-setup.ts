@@ -15,7 +15,7 @@ const listRoutines = commandRef<{ agentId: string; cursor?: string }, { items: R
 
 export const routineChoices = defineCommand({
   id: "alert-routines",
-  title: "List enabled Supervisor routines for Slack",
+  title: l10n("alerts.listRoutines", "List enabled Supervisor routines for Slack"),
   async run(ctx) {
     const { value } = await readConnection(ctx.storage);
     if (!value) return [];
@@ -45,7 +45,7 @@ export const routineChoices = defineCommand({
 
 export const destinationChoices = defineCommand({
   id: "alert-destinations",
-  title: "List Slack destinations for alerts",
+  title: l10n("alerts.listDestinations", "List Slack destinations for alerts"),
   async run(ctx) {
     const { value } = await readConnection(ctx.storage);
     if (!value) return [];

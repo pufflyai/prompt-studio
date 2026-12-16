@@ -20,10 +20,14 @@ async function defaultReplyStatus(ctx: ExtensionContextBase, connection: Connect
   return "bound";
 }
 
-export async function setupStatus(ctx: ExtensionContextBase, connection: Connection) {
+// Only status reads may degrade. Approval and delivery still require a verified route.
+export const alertStatus = (ctx: ExtensionContextBase, connection: Connection) =>
+  supervisorAlertStatus(ctx, connection).catch(() => "unavailable" as const);
+
+async function setupStatus(ctx: ExtensionContextBase, connection: Connection) {
   const [defaultReplies, supervisorAlerts] = await Promise.all([
-    defaultReplyStatus(ctx, connection),
-    supervisorAlertStatus(ctx, connection),
+    defaultReplyStatus(ctx, connection).catch(() => "unavailable" as const),
+    alertStatus(ctx, connection),
   ]);
   return { defaultReplies, supervisorAlerts };
 }

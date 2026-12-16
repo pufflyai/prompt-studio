@@ -101,7 +101,7 @@
   "settings.alertsApproved": "Une routine Supervisor est autorisée à envoyer des alertes.",
   "settings.alertsReview": "Vérifiez la routine et la destination, puis relancez « Autoriser les alertes Supervisor dans Slack ».",
   "settings.alertsPaused": "Supervisor ou sa routine est en pause. Après la reprise, vérifiez l’autorisation des alertes.",
-  "settings.alertsUnavailable": "Impossible de vérifier la routine autorisée. Vérifiez Supervisor sur cet appareil.",
+  "settings.alertsUnavailable": "Impossible de vérifier l’autorisation des alertes. Vérifiez Supervisor sur cet appareil.",
   "alerts.approve": "Autoriser les alertes Supervisor dans Slack",
   "alerts.disable": "Désactiver les alertes Supervisor dans Slack",
   "alerts.chooseRoutine": "Routine Supervisor",
@@ -116,5 +116,8 @@
   "destinations.alias": "Alias de destination",
   "destinations.aliasHelp": "Utilisez des minuscules, des chiffres et des traits d’union.",
   "destinations.channel": "Identifiant du canal Slack",
-  "destinations.channelHelp": "Choisissez le canal Slack ou le message direct. Vérifiez qui peut le lire avant d’enregistrer."
+  "destinations.channelHelp": "Choisissez le canal Slack ou le message direct. Vérifiez qui peut le lire avant d’enregistrer.",
+  "alerts.listRoutines": "Lister les routines Supervisor activées pour Slack",
+  "alerts.listDestinations": "Lister les destinations Slack pour les alertes",
+  "settings.sourcesUnavailable": "Impossible de charger les sources Slack. Rouvrez les paramètres Slack pour réessayer."
 }

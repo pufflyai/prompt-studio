@@ -462,3 +462,32 @@ test("first-time Slack setup distinguishes bot verification, the default binding
   await writeBinding(storage, { ...binding, appId: "A123", enabled: false });
   expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
 });
+
+test("unreadable setup records leave the connection status and disconnect control available", async () => {
+  const { ctx, storage } = await setup({ ...baseConnection, health: "verified", inboundAppId: "A123" });
+  const read = storage.records.read.bind(storage.records);
+  let failed = storage.records.id("destination/default");
+  storage.records.read = async (id) => {
+    if (id === failed) throw new Error("storage unavailable");
+    return read(id);
+  };
+  expect(await connectionCommands.status.run(ctx, {})).toMatchObject({
+    health: "verified",
+    defaultReplies: "unavailable",
+    supervisorAlerts: "off",
+  });
+  const form = await channelSettings.body.query(ctx);
+  expect(form.groups?.[0]?.params).toContainEqual(expect.objectContaining({ id: "enabled", defaultValue: true }));
+  expect(form.groups?.[0]?.params).toContainEqual(
+    expect.objectContaining({ id: "defaultReplies", value: expect.stringContaining("Cannot") }),
+  );
+  failed = storage.records.id("supervisor-alerts");
+  expect(await connectionCommands.status.run(ctx, {})).toMatchObject({
+    health: "verified",
+    defaultReplies: "no_default",
+    supervisorAlerts: "unavailable",
+  });
+  expect((await channelSettings.body.query(ctx)).groups?.[0]?.params).toContainEqual(
+    expect.objectContaining({ id: "supervisorAlerts", value: expect.stringContaining("Cannot") }),
+  );
+});

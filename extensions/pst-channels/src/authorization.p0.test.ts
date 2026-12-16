@@ -246,6 +246,9 @@ test("Slack owners can select an enabled routine and exact audience and see when
   }) as typeof ctx.commands.execute;
   const { status } = (await import("./connection")).connectionCommands;
   const { routineChoices, destinationChoices, approveAlerts, disableAlerts } = await import("./alert-setup");
+  const { channelSettings } = await import("./settings");
+  const alertField = async () =>
+    (await channelSettings.body.query(ctx)).groups?.[0]?.params.find((item) => item.id === "supervisorAlerts");
   const routines = await routineChoices.run(ctx, {});
   const destinations = await destinationChoices.run(ctx, {});
   expect(routines).toHaveLength(1);
@@ -258,8 +261,11 @@ test("Slack owners can select an enabled routine and exact audience and see when
   await approveAlerts.run(human, selection);
   expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "approved" });
   expect((await listDeliveries(storage)).records).toHaveLength(0);
+  const approved = await alertField();
+  expect(approved).toBeDefined();
   routine.enabled = false;
   expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "paused" });
+  expect(await alertField()).not.toEqual(approved);
   routine.enabled = true;
   routine.revision = "v2";
   expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "needs_review" });
