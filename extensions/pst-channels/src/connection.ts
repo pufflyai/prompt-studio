@@ -207,7 +207,7 @@ const createConnection = defineCommand({
 
 export const changeSlackWorkspace = (value: Connection, teamId: string): Connection => {
   if (value.teamId === teamId) return value;
-  const { inboundAppId: _previousApp, ...connection } = value;
+  const { inboundAppId: _previousApp, teamName: _name, ...connection } = value;
   return { ...connection, teamId };
 };
 

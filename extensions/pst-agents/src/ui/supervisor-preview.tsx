@@ -127,7 +127,7 @@ export function PreviewMemories({ t }: { t: Translate }) {
 
 interface PreviewRoutine {
   revision?: string;
-  cadence?: "hourly" | "every-two-hours" | "daily";
+  cadence?: "hourly" | "every-two-hours" | "every-four-hours" | "daily";
   id: string;
   name: string;
   prompt: string;

@@ -317,3 +317,46 @@ export const requireDeliverySubject = async (
   )
     throw denied();
 };
+
+// A short command can omit a grant only when there is one unambiguous,
+// current authorization for this exact task and audience.
+export async function grantForTask(storage: ExtensionStorageApi, authority: VerifiedAuthority, destination: string) {
+  if (!aliasPattern.test(destination)) throw denied();
+  const { value: target } = await readDestination(storage, destination);
+  if (!target) throw denied();
+  let match: string | undefined;
+  let cursor: string | undefined;
+  const now = Date.now();
+  do {
+    const page = await storage.records.query({
+      index: "grants",
+      where: {
+        all: [
+          { field: "destination", op: "eq", value: destination },
+          { field: "expiresAt", op: "gt", value: now },
+          { field: "subject", op: "eq", value: authority.subject.kind },
+        ],
+      },
+      fields: ["id"],
+      limit: 50,
+      cursor,
+    });
+    for (const { fields } of page.records) {
+      const { value: g } = await readGrant(storage, String(fields.id));
+      if (
+        !g ||
+        !activeGrant(g, now) ||
+        g.deviceId !== authority.deviceId ||
+        g.projectId !== authority.projectId ||
+        !sameDestination(g, target) ||
+        !subjectMatches(g.subject, authority.subject)
+      )
+        continue;
+      if (match) throw channelError("ambiguous_grant", "Multiple grants apply. Specify --authorization-grant.");
+      match = g.id;
+    }
+    cursor = page.cursor ?? undefined;
+  } while (cursor);
+  if (!match) throw denied();
+  return match;
+}

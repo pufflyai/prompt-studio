@@ -8,7 +8,7 @@ export { artifact } from "./resource-kinds";
 
 export const view = defineView({
   id: "artifacts",
-  title: l10n("views.artifacts", "Artifacts"),
+  title: l10n("views.artifacts", "Pages"),
   icon: "file-code",
   body: {
     kind: "webview",
@@ -26,7 +26,7 @@ export const view = defineView({
 });
 export const library = definePage({
   id: libraryPageRef.id,
-  title: l10n("pages.artifacts", "Artifacts"),
+  title: l10n("pages.artifacts", "Pages"),
   path: libraryPageRef.id,
   icon: "file-code",
   mode: workbenchModes.project,

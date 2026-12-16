@@ -56,7 +56,8 @@ export const destinationChoices = defineCommand({
       for (const { fields } of page.records) {
         if (fields.teamId !== value.teamId) continue;
         const audience = `${fields.teamId}/${fields.channelId}`;
-        choices.push({ value: `${fields.alias}@${audience}`, label: `${fields.alias} · ${audience}` });
+        const name = fields.channelName ? `#${fields.channelName} · ` : "";
+        choices.push({ value: `${fields.alias}@${audience}`, label: `${name}${fields.alias} · ${audience}` });
       }
       cursor = page.cursor ?? undefined;
     } while (cursor);
@@ -67,7 +68,7 @@ export const destinationChoices = defineCommand({
 export const approveAlerts = defineCommand({
   id: "approve-supervisor-alerts",
   title: l10n("alerts.approve", "Approve Supervisor alerts in Slack"),
-  palette: [{ group: "Channels", icon: "message-square" }],
+  palette: [{ group: "Slack" }],
   requiresOwnerConfirmation: true,
   params: {
     routine: params.select({
@@ -84,7 +85,7 @@ export const approveAlerts = defineCommand({
       label: l10n("alerts.chooseDestination", "Slack destination"),
       description: l10n(
         "alerts.reviewDestination",
-        "Save a channel in Settings → Channels or add one in Open Slack tools → Destinations. Approval replaces the previous selection and allows one message per run.",
+        "Choose Add source in Settings → Channels → Slack or run “Add Slack destination” for sending only. Approval replaces the previous selection and allows one message per run.",
       ),
       options: { command: destinationChoices.ref, valueField: "value", labelField: "label" },
     }),
@@ -100,12 +101,7 @@ export const approveAlerts = defineCommand({
 export const disableAlerts = defineCommand({
   id: "disable-supervisor-alerts",
   title: l10n("alerts.disable", "Turn off Supervisor alerts in Slack"),
-  palette: [{ group: "Channels", icon: "message-square" }],
+  palette: [{ group: "Slack" }],
   requiresOwnerConfirmation: true,
   run: (ctx) => configureAlerts.run(ctx, { destination: "" }),
 });
-
-export const alertActions = [
-  { id: "alerts", label: approveAlerts.title, command: approveAlerts.ref, input: approveAlerts.params },
-  { id: "disable-alerts", label: disableAlerts.title, command: disableAlerts.ref },
-] as const;

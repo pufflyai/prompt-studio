@@ -29,4 +29,5 @@ export * from "./renderers";
 export * from "./settings";
 export * from "./targets";
 export * from "./upgrade-review";
+export { viewToolbarActionSchema } from "./view-toolbar-action";
 export * from "./workbench-metadata";

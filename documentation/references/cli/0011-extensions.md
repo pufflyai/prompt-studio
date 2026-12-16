@@ -80,7 +80,7 @@ pst extensions add pstdio.planning
 ~~~
 
 Onboarding lists the individual tools included in the selected work areas. Shared tools install once.
-Even with an older Coding pack, install Artifacts and Skill Browser separately from Extensions. Existing installations stay in place.
+Even with an older Coding pack, install Pages and Skill Browser separately from Extensions. Existing installations stay in place.
 The Extensions page lists individual extensions only. Upgrading a pack installs newly added members. Removing it keeps its members and their data. A failed member install can be retried.
 Publish your own pack with `pst extensions publish ./my-pack`; declare members
 in its [extensionPack manifest field](../extensions/0002-manifest-and-installation.md#extension-packs).

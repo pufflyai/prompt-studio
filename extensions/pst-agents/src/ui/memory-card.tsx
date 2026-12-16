@@ -1,6 +1,5 @@
 import { Box, Button, Center, HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
-import { resolveIconComponent, Tooltip } from "@pstdio/ui";
-import { RichMessage } from "@pstdio/ui/rich-text";
+import { LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import type { MemoryCategory } from "../memory-categories";
 import type { Translate } from "./shared";
@@ -77,7 +76,7 @@ export function MemoryCard({
         </Center>
       </Tooltip>
       <Box minW="0" flex="1" overflowWrap="anywhere">
-        <RichMessage key={content} defaultState={content} fullWidth />
+        <LazyRichMessage key={content} defaultState={content} fullWidth />
       </Box>
       <HStack gap="2xs" flexShrink="0" color="fg.muted">
         <Tooltip content={edit}>
@@ -107,7 +106,7 @@ export function DeleteMemoryPrompt({ t, content }: { t: Translate; content: stri
   return (
     <>
       <Text textStyle="label/M/medium">{t("agents.confirmRemoveMemory", "Remove this memory entry?")}</Text>
-      <RichMessage key={content} defaultState={content} fullWidth />
+      <LazyRichMessage key={content} defaultState={content} fullWidth />
     </>
   );
 }

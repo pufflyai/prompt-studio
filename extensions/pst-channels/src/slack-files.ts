@@ -252,8 +252,9 @@ export const saveWithCleanup = async (
   observed: StorageRecord,
   next: Inbound,
   fileIds: string[],
+  clearReply = false,
 ) => {
-  if (!fileIds.length) return writeInbound(storage, observed, next);
+  if (!fileIds.length) return save(storage, observed, next, clearReply ? null : undefined);
   let cleanup = await readCleanup(storage);
   if (!cleanup.record.exists) {
     await save(storage, cleanup.record, { schema: 1, files: [] });
@@ -262,7 +263,12 @@ export const saveWithCleanup = async (
   const outcome = await storage.records.commitIfCurrent({
     operationId: storage.ids.create(),
     edits: [
-      { recordId: observed.recordId, expectedRevision: observed.revision, replace: next },
+      {
+        recordId: observed.recordId,
+        expectedRevision: observed.revision,
+        replace: next,
+        ...(clearReply ? { asset: null } : {}),
+      },
       {
         recordId: cleanup.record.recordId,
         expectedRevision: cleanup.record.revision,

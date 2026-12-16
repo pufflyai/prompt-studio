@@ -159,10 +159,10 @@ test("restores markdown scroll when returning to a retained ticket or file", asy
   await expectEditorLine(page, fileLine);
 
   await page.getByRole("button", { name: "Back to project", exact: true }).click();
-  await page.getByRole("option", { name: "Artifacts", exact: true }).click();
+  await page.getByRole("option", { name: "Pages", exact: true }).click();
   await expect(
     page
-      .frameLocator('iframe[title="Artifacts"]:visible')
+      .frameLocator('iframe[title="Pages"]:visible')
       .getByText("Your first artifact starts with an idea", { exact: true }),
   ).toBeVisible();
   await page.getByRole("option", { name: "Tickets", exact: true }).click();

@@ -2,20 +2,26 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
-import { workspaceStarters } from "pstdio-extensions/distribution";
+import { workspaceExtensions, workspaceStarters } from "pstdio-extensions/distribution";
 import { preparePackagedExtensionSource } from "../packaged/packaged-extension-source";
 import { type RuntimeDescriptor, runtimeAuthorization } from "../packaged/packaged-serve-helpers";
 
 const repo = join(import.meta.dirname, "../../../..");
+const desktopFixtureExtensions = ["workspaces", "base-themes", "agent-quotas", "pstdio-terminal"];
 
 export const prepareMemoryExtensions = async (root: string, signal: AbortSignal, includeFixtures = true) => {
   const defaults = workspaceStarters(repo);
-  const entries = [
-    ...defaults.map((entry) => ({ name: entry.name, path: entry.dir })),
-    // The deterministic harness supplies the completed conversation. Workspaces, which supplies the file browser,
-    // is a default; a second copy under another name stops default setup with conflicting directories.
-    ...(includeFixtures ? [{ name: "workbench-fixture", path: "packages/workbench-fixture" }] : []),
-  ];
+  const entries = defaults.map(({ name, dir }) => ({ name, path: dir }));
+  if (includeFixtures) {
+    const extensions = workspaceExtensions(repo);
+    for (const name of desktopFixtureExtensions) {
+      if (defaults.some((entry) => entry.name === name)) continue;
+      const matches = extensions.filter((entry) => entry.id === `pstdio.${name}`);
+      if (matches.length !== 1) throw new Error(`Expected one desktop fixture extension for ${name}`);
+      entries.push({ name, path: matches[0]!.dir });
+    }
+    entries.push({ name: "workbench-fixture", path: "packages/workbench-fixture" });
+  }
   const sources: { installName: string; source: string }[] = [];
   for (const entry of entries) {
     const source = await preparePackagedExtensionSource(join(root, entry.name), join(repo, entry.path), {

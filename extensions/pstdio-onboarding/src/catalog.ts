@@ -45,7 +45,7 @@ const extensions: Record<string, ExtensionChoice> = {
   workspaces: { name: "Workspaces" },
   "pstdio-terminal": { name: "Terminal" },
   planner: { name: "Project Planner" },
-  artifacts: { name: "Artifacts" },
+  artifacts: { name: "Pages" },
   notes: { name: "Notes" },
 };
 export const resolveExtensionChoices = (inventory?: Parameters<typeof resolveHarnessIcons>[0]) =>

@@ -93,7 +93,7 @@
     },
     {
       "id": 19,
-      "title": "Artifacts",
+      "title": "Pages",
       "group": "Extensions"
     },
     {
@@ -2936,9 +2936,9 @@
     {
       "ref": "RBE 19.A.1",
       "chapter": 19,
-      "title": "Artifacts retain published revisions",
+      "title": "Pages retains published revisions",
       "level": 2,
-      "statement": "Artifacts publish inspectable HTML snapshots separately from editable drafts. Publishing creates a revision; browsing an older revision does not overwrite the draft. Artifact storage, revision ownership and its resource destination remain extension-owned.",
+      "statement": "Pages publishes inspectable HTML snapshots separately from editable drafts. Publishing creates a revision; browsing an older revision does not overwrite the draft. Artifact storage, revision ownership and its resource destination remain extension-owned.",
       "rationale": "",
       "status": "proposed",
       "section": "Behavior",

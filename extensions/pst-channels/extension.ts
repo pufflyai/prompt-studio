@@ -2,19 +2,23 @@ import { defineExtension, defineSkill, l10n, packageAsset } from "@pstdio/sdk/ex
 import { approveAlerts, destinationChoices, disableAlerts, routineChoices } from "./src/alert-setup";
 import { inboundCommands } from "./src/bindings";
 import { channelCommands } from "./src/commands";
-import { configurationCommands, configurationPages, configurationViews } from "./src/configuration";
 import { connectionCommands, connectionOpened, connectionSchedule } from "./src/connection";
 import { grantCommands } from "./src/grant-commands";
 import { inboxIndexes } from "./src/inbound-store";
-import { channelSettings, settingsPanel } from "./src/settings";
+import { conversations, grants } from "./src/inspect";
+import { channelSettings, channelsSection, settingsPanel } from "./src/settings";
 import { channelIndexes } from "./src/store";
 import { configureAlerts, queueAlert } from "./src/supervisor-alerts";
 import { supervisorDestinations } from "./src/supervisor-destinations";
-import { channelViews, openSlackTools, slackTools } from "./src/views";
 
+import { removeSource, saveSource, targetOptions } from "./src/target-options";
 export default defineExtension({
   commands: [
-    openSlackTools,
+    saveSource,
+    removeSource,
+    targetOptions,
+    conversations,
+    grants,
     configureAlerts,
     routineChoices,
     destinationChoices,
@@ -25,13 +29,12 @@ export default defineExtension({
     ...Object.values(connectionCommands),
     ...Object.values(inboundCommands),
     ...Object.values(channelCommands),
-    ...Object.values(configurationCommands),
     ...Object.values(grantCommands),
   ],
   hooks: [connectionOpened],
   schedules: [connectionSchedule],
-  views: [channelSettings, ...channelViews, ...configurationViews],
-  pages: [slackTools, ...configurationPages],
+  views: [channelSettings],
+  settingsSections: [channelsSection],
   settingsPanels: [settingsPanel],
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   storageIndexes: [...channelIndexes, ...inboxIndexes],

@@ -1,17 +1,20 @@
 import { expect, test } from "bun:test";
-import {
-  type CommandContext,
-  DEFAULT_DATA_TABLE_SETTINGS,
-  type SessionSubmissionInput,
-  type SessionSubmissionReceipt,
-} from "@pstdio/sdk/extensions";
+import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { channelCommands } from "./commands";
 import { type DeliveryTransport, resolveDelivery } from "./delivery";
 import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
+import { conversations } from "./inspect";
 import type { SlackMessage } from "./slack-ingress";
-import { type Connection, channelIndexes, deliveryJournal, listDeliveries } from "./store";
-import { channelViews } from "./views";
+import {
+  type Connection,
+  channelIndexes,
+  deliveryJournal,
+  listDeliveries,
+  readConnection,
+  writeConnection,
+} from "./store";
 
 const binding: Binding = {
   schema: 1,
@@ -466,27 +469,13 @@ test.each([
   expect(stored?.diagnostic).toBe(scenario.diagnostic);
   expect(posts).toHaveLength(0);
 
-  const view = channelViews.find(({ id }) => id === "conversations");
-  if (!view) throw new Error("Missing Channels conversation view");
   for (const [locale, guidance] of [
     ["en-GB", scenario.english],
     ["fr-CA", scenario.french],
   ] as const) {
-    const { rows } = await view.body.query(ctx, {
-      renderer: { rendererId: view.ref.id },
-      filter: { conjunction: "and", rules: [] },
-      sorts: [],
-      settings: DEFAULT_DATA_TABLE_SETTINGS,
-      page: {
-        offset: 0,
-        limit: 25,
-        fields: ["id", "status", "diagnostic"],
-        search: "",
-        viewer: { locale, timeZone: "UTC", now: "2026-12-11T00:00:00Z" },
-      },
-    });
-    expect(rows[0]?.values).toMatchObject({ diagnostic: expect.stringContaining(guidance) });
-    expect(JSON.stringify(rows)).not.toContain(privateReason);
+    const { items } = await conversations.run(ctx, { locale });
+    expect(items[0]).toMatchObject({ diagnostic: expect.stringContaining(guidance) });
+    expect(JSON.stringify(items)).not.toContain(privateReason);
   }
 });
 
@@ -548,4 +537,64 @@ test.each([
   await drain();
   expect(posts).toHaveLength(0);
   expect((await readInbound(storage, inboundId(root))).value?.diagnostic).toBe("missing_reply");
+});
+
+test.each(["completed", "disabled"])("selected session accepts only its exact request’s reply (%s)", async (result) => {
+  const { storage, ctx, drain, submitted, finish, posts } = await setup();
+  const { harness: _, ...rest } = binding;
+  await writeBinding(storage, { ...rest, sessionId: "chosen" });
+  await writeConnection(storage, (await readConnection(storage)).record, running);
+  ctx.sessions.get = async () =>
+    ({ ...(await ctx.sessions.getConversation("chosen")).session, id: "chosen" }) as NonNullable<
+      Awaited<ReturnType<typeof ctx.sessions.get>>
+    >;
+  await acceptInbound(storage, root);
+  for (let n = 0; n < 3; n++) await drain();
+  expect(submitted[0]?.target).toEqual({ kind: "existing", sessionId: "chosen" });
+  const caller = (requestId: string) =>
+    makeCommandContext({
+      storage,
+      params: {},
+      overrides: {
+        projectId: ctx.projectId,
+        sessions: ctx.sessions,
+        account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+        invocation: {
+          ...ctx.invocation,
+          authority: {
+            version: 1,
+            projectId: ctx.projectId,
+            deviceId: running.deviceId,
+            subject: { kind: "session-request", sessionId: "chosen", requestId, deviceId: running.deviceId },
+          },
+        },
+      },
+    });
+  await expect(channelCommands.reply.run(caller("other"), { message: "wrong" })).rejects.toThrow();
+  const answer = () => channelCommands.reply.run(caller("request-1"), { message: "\uFEFFJust this reply" });
+  expect(await answer()).toMatchObject({ status: "pending" });
+  await answer();
+  expect((await listDeliveries(storage)).records).toHaveLength(0);
+  if (result === "disabled") {
+    await writeBinding(storage, { ...binding, enabled: false });
+    await drain();
+    const item = await readInbound(storage, inboundId(root));
+    expect(item.value?.status).toBe("skipped");
+    expect(item.record.asset).toBeFalsy();
+    expect((await listDeliveries(storage)).records).toHaveLength(0);
+    expect(posts).toHaveLength(0);
+    return;
+  }
+  finish(0);
+  await drain();
+  await drain();
+  expect(posts.map((p) => [p.target.threadTs, p.text])).toEqual([[root.threadTs, "Just this reply"]]);
+  await expect(answer()).rejects.toThrow();
+});
+test("mentions only ignores replies without another mention", async () => {
+  const { storage } = await setup();
+  await writeBinding(storage, { ...binding, mentionsOnly: true });
+  expect(await acceptInbound(storage, root)).toBe("persisted");
+  expect(await acceptInbound(storage, reply)).toBe("ignored");
+  expect(await acceptInbound(storage, { ...reply, kind: "app_mention" })).toBe("persisted");
 });

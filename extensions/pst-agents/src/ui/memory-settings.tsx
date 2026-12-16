@@ -1,6 +1,6 @@
 import { Button, Card, createListCollection, Field, HStack, Portal, Select, Stack, Text } from "@chakra-ui/react";
-import { EmptyState } from "@pstdio/ui";
-import { MarkdownEditor, RichMessage } from "@pstdio/ui/rich-text";
+import { EmptyState, LazyRichMessage } from "@pstdio/ui";
+import { LazyMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import { useState } from "react";
 import type { MemoryOperation } from "../memory";
 import { type MemoryCategory, memoryCategories } from "../memory-categories";
@@ -86,7 +86,7 @@ export function MemorySettings({ client, agentId, t, data, refresh }: MemorySett
             </Select.Root>
             <Field.Root>
               <Field.Label>{t("agents.memoryEntry", "Memory entry")}</Field.Label>
-              <MarkdownEditor
+              <LazyMarkdownEditor
                 isEditable
                 key={edit.entryId}
                 ariaLabel={t("agents.memoryEntry", "Memory entry")}
@@ -110,7 +110,7 @@ export function MemorySettings({ client, agentId, t, data, refresh }: MemorySett
             {reviewed === data.memory.revision ? (
               <>
                 {!deleted && (
-                  <RichMessage
+                  <LazyRichMessage
                     key={data.memory.revision}
                     defaultState={latest?.content ?? data.memory.entries.map((entry) => entry.content).join("\n\n")}
                     fullWidth

@@ -14,7 +14,7 @@ ${Array.from({ length: 20 }, (_, index) => `<p>Scrollable result ${index + 1}</p
 ${Array.from({ length: 24 }, (_, index) => `<p>Document section ${index + 1}</p>`).join("")}`,
 };
 const meta = {
-  title: "Extensions/Artifacts/Reader",
+  title: "Extensions/Pages/Reader",
   description:
     "Artifacts open as single-resource pages, like Tickets, without resource tabs. The outlined Versions button is right aligned in the reader panel header. Its bounded dropdown uses ScrollArea and shows each saved version's creation date. Export HTML remains in the breadcrumb actions menu.",
   component: ArtifactReader,

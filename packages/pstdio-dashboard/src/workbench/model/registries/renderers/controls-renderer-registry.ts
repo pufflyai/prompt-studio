@@ -8,6 +8,7 @@ import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
 import type { ResourceRef } from "../resources/resource-registry";
 import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistry } from "./renderer-registry";
+import type { ViewToolbarAction } from "./view-toolbar-action";
 
 export type ControlsRendererRegion = "main-right-menu" | "secondary" | "overlay";
 
@@ -46,6 +47,7 @@ export interface ControlsRendererContribution {
   emptyTitle?: string;
   emptyDescription?: string;
   layout?: ControlsRendererLayout;
+  toolbarActions?: ViewToolbarAction[];
   defaultValues?: ControlValueMap;
 
   /** Load the control declarations + current values for the active resource. */

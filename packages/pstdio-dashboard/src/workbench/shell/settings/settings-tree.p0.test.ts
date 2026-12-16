@@ -100,3 +100,52 @@ test("one unavailable settings collection does not block the other entries", asy
   expect(sections[0].nodes[0].children).toEqual([]);
   expect(sections[0].nodes[1].children?.[0].label).toBe("Available item");
 });
+
+test("project submenus sit beside collections and open each child independently", async () => {
+  const settings = createSettingsRegistry();
+  settings.registerSection({ id: "project", title: "Project", scope: "project" });
+  settings.registerPanel({
+    id: "templates",
+    title: "Templates",
+    kind: "collection",
+    section: "project",
+    scope: "project",
+    order: 40,
+    viewId: "templates",
+    items: () => ["Example"],
+    itemId: String,
+    itemLabel: String,
+  });
+  for (const id of ["Mail", "Chat"]) {
+    settings.registerPanel({
+      id,
+      title: id,
+      section: "project",
+      scope: "project",
+      order: 50,
+      kind: "view",
+      viewId: id,
+      submenu: { id: "services", title: "Services", icon: "MessagesSquare" },
+    });
+  }
+  const input = { settings, hasProjectScope: true, matchesWhen: () => true };
+  expect(await buildSettingsTreeBody(input)).toMatchObject([
+    {
+      label: "Project",
+      collapsible: false,
+      nodes: [
+        { label: "Templates", collapsible: true, children: [{ label: "Example" }] },
+        {
+          label: "Services",
+          icon: "MessagesSquare",
+          collapsible: true,
+          children: [
+            { label: "Mail", target: { args: { panelId: "Mail" } } },
+            { label: "Chat", target: { args: { panelId: "Chat" } } },
+          ],
+        },
+      ],
+    },
+  ]);
+  expect(await buildSettingsTreeBody({ ...input, hasProjectScope: false })).toEqual([]);
+});
