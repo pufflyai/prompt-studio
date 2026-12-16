@@ -1,0 +1,736 @@
+import { expect, setSystemTime, test } from "bun:test";
+import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { type DeliveryTransport, type PostResult, resolveDelivery, type SlackStreamAction } from "./delivery";
+import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
+import { drainInbound } from "./inbound-worker";
+import { earlyPlanText } from "./plan-opening";
+import { planOpening, planStepIds, planStoppedNote } from "./reply-plan";
+import type { SlackMessage } from "./slack-ingress";
+import { type Connection, channelIndexes, deliveryJournal, save, stageDeliveryPayload } from "./store";
+import { isDirected, maxRequestPromptLength, slackRequest } from "./thread-reply";
+
+type Messages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
+
+const agentTarget = { agentId: "agent-a", revision: "approved" };
+const binding: Binding = {
+  schema: 1,
+  generation: 1,
+  enabled: true,
+  teamId: "T123",
+  appId: "A123",
+  channelId: "C123",
+  senderIds: ["U123"],
+  workspaceId: "workspace-a",
+  agentTarget,
+};
+const running: Connection = {
+  schema: 1,
+  generation: 1,
+  desired: true,
+  teamId: "T123",
+  inboundAppId: "A123",
+  workspaceId: "workspace-a",
+  deviceId: "device-a",
+  health: "verified",
+  runId: "gateway-run",
+};
+const root: SlackMessage = {
+  appId: "A123",
+  botUserId: "U999",
+  teamId: "T123",
+  channelId: "C123",
+  senderId: "U123",
+  kind: "app_mention",
+  eventId: "Ev123",
+  messageTs: "1710000000.000001",
+  threadTs: "1710000000.000001",
+  text: "Fix the failing build",
+};
+const requestId = "native-session:1";
+const prompt = (id: string): Messages[number] => ({
+  id: `user-${id}`,
+  role: "user",
+  parts: [{ type: "text", text: "Fix the failing build" }],
+  sender: { type: "user", id: "slack", name: "Slack", requestId: id },
+});
+const planned: Messages = [
+  prompt(requestId),
+  {
+    id: "opening",
+    role: "assistant",
+    parts: [
+      { type: "text", text: "I will check the latest CI run and assign the fix." },
+      { type: "tool", tool: "shell" },
+    ],
+  },
+];
+const opening = "I will check the latest CI run and assign the fix.";
+const answered: Messages = [
+  ...planned,
+  { id: "answer", role: "assistant", parts: [{ type: "text", text: "The build is green again." }] },
+];
+
+const setup = async ({ replyMode }: { replyMode?: Binding["replyMode"] } = {}) => {
+  const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
+  await writeBinding(storage, { ...binding, ...(replyMode ? { replyMode } : {}) });
+  const audiencePartition = Bun.CryptoHasher.hash(
+    "sha256",
+    JSON.stringify([agentTarget.agentId, agentTarget.revision, "A123", "T123", "C123", root.threadTs, 1]),
+    "hex",
+  );
+  const state = {
+    messages: [prompt(requestId)] as Messages,
+    receipt: null as (SessionSubmissionReceipt & { audiencePartition: string }) | null,
+    prompts: [] as string[],
+    // A command error the Supervisor returns instead of a receipt, such as a deleted session.
+    refusal: null as string | (() => string) | null,
+  };
+  const defaults = makeCommandContext({ storage, params: {} });
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      projectId: "project-a",
+      sessions: {
+        ...defaults.sessions,
+        submissions: { get: async () => null, submit: async () => Promise.reject(new Error("unused")) },
+        getConversation: async () => ({ session: {} as never, messages: state.messages }),
+      },
+      commands: {
+        ...defaults.commands,
+        execute: (async (command, input) => {
+          const refusal = typeof state.refusal === "function" ? state.refusal() : state.refusal;
+          if (refusal) {
+            const status = refusal === "target_unavailable" ? "rejected" : "failed";
+            return { ok: false, status, code: refusal, reason: refusal };
+          }
+          if (command.id === "external-start") {
+            state.prompts.push(String((input.params as { prompt: string }).prompt));
+            state.receipt = {
+              key: "external-key",
+              sessionId: "native-session",
+              requestId,
+              projectId: "project-a",
+              deviceId: "device-a",
+              status: "running",
+              assistantMessageIds: [],
+              audiencePartition,
+            };
+          }
+          return {
+            ok: true,
+            status: "success",
+            value: {
+              contractVersion: 1,
+              runId: "external-key",
+              status: state.receipt ? "submitted" : "queued",
+              target: state.receipt,
+            },
+          };
+        }) as CommandContext["commands"]["execute"],
+      },
+    },
+  });
+  const posts: string[] = [];
+  const gateway = { up: true, calls: 0, down: (_call: number) => false };
+  const permission = async (authorize?: () => Promise<boolean | "pending">): Promise<PostResult | undefined> => {
+    // Like the Slack outbound, a failed lookup leaves the write for a later attempt.
+    const allowed = authorize ? await authorize().catch(() => "pending" as const) : true;
+    if (allowed === "pending") return { kind: "authorizationPending" };
+    if (allowed !== true) return { kind: "accessDenied" };
+  };
+  const hooks = {
+    beforeWrite: async () => {},
+    stream: async (_action: SlackStreamAction): Promise<PostResult | undefined> => undefined,
+  };
+  const actions: SlackStreamAction[] = [];
+  const transport: DeliveryTransport = {
+    async post({ text, authorize }) {
+      await hooks.beforeWrite();
+      const denied = await permission(authorize);
+      if (denied) return denied;
+      posts.push(text);
+      return { kind: "delivered", messageId: "1710000010.000001" };
+    },
+    async stream({ action, authorize }) {
+      const outcome = await hooks.stream(action);
+      if (outcome) return outcome;
+      const denied = await permission(authorize);
+      if (denied) return denied;
+      actions.push(action);
+      return { kind: "delivered", messageId: "messageId" in action ? action.messageId : "1710000020.000001" };
+    },
+  };
+  const drain = async (times = 1, connection = running) => {
+    for (let index = 0; index < times; index++)
+      await drainInbound(ctx, connection, transport, async () => {
+        gateway.calls++;
+        return gateway.up && !gateway.down(gateway.calls);
+      });
+  };
+  const finish = (status: SessionSubmissionReceipt["status"], messages = answered) => {
+    state.messages = messages;
+    if (state.receipt) state.receipt = { ...state.receipt, status, assistantMessageIds: ["opening", "answer"] };
+  };
+  const inbound = async () => (await readInbound(storage, inboundId(root))).value;
+  await acceptInbound(storage, root);
+  return { ctx, storage, state, posts, actions, hooks, gateway, transport, drain, finish, inbound };
+};
+
+test("reads only a settled opening that belongs to the request", () => {
+  const opening = planned[1]!;
+  const textOnly = { ...opening, parts: [{ type: "text" as const, text: "I will look." }] };
+  expect(earlyPlanText(requestId, [prompt(requestId)])).toBeUndefined();
+  expect(earlyPlanText(requestId, [prompt(requestId), textOnly])).toBeUndefined();
+  expect(earlyPlanText(requestId, [prompt(requestId), textOnly, answered[2]!])).toBe("I will look.");
+  expect(earlyPlanText(requestId, planned)).toBe("I will check the latest CI run and assign the fix.");
+  expect(earlyPlanText("other:2", planned)).toBeUndefined();
+  const toolFirst = { ...opening, parts: [{ type: "tool" as const, tool: "shell" }] };
+  expect(earlyPlanText(requestId, [prompt(requestId), toolFirst])).toBeNull();
+  expect(earlyPlanText(requestId, [...planned, prompt("native-session:2")])).toBe(
+    "I will check the latest CI run and assign the fix.",
+  );
+  // A follow-up nobody addressed to the agent posts a plan only once the agent acts on it.
+  expect(earlyPlanText(requestId, planned, false)).toBe("I will check the latest CI run and assign the fix.");
+  const unaddressed = [prompt(requestId), textOnly, answered[2]!];
+  expect(earlyPlanText(requestId, unaddressed, false)).toBeUndefined();
+  expect(earlyPlanText(requestId, [...unaddressed, prompt("native-session:2")], false)).toBeNull();
+  // Codex emits the opening and the tool call as separate assistant messages.
+  const separate = [
+    prompt(requestId),
+    textOnly,
+    { id: "tool", role: "assistant" as const, parts: planned[1]!.parts.slice(1) },
+  ];
+  expect(earlyPlanText(requestId, separate, false)).toBe("I will look.");
+  // A finished step settles an opening that is still followed by a long silence.
+  for (const part of [{ type: "step-finish" as const }, { type: "reasoning" as const, text: "Checking CI" }]) {
+    const finished = { ...textOnly, parts: [...textOnly.parts, part] };
+    expect(earlyPlanText(requestId, [prompt(requestId), finished])).toBe("I will look.");
+    expect(earlyPlanText(requestId, [prompt(requestId), finished], false)).toBeUndefined();
+  }
+  const streaming = { ...textOnly, parts: [...textOnly.parts, { type: "loading" as const }] };
+  expect(earlyPlanText(requestId, [prompt(requestId), streaming])).toBeUndefined();
+  // Text after the first finished step is progress, not part of the opening.
+  const progress = {
+    ...textOnly,
+    parts: [
+      ...textOnly.parts,
+      { type: "reasoning" as const, text: "" },
+      { type: "text" as const, text: "Update one." },
+    ],
+  };
+  expect(earlyPlanText(requestId, [prompt(requestId), progress])).toBe("I will look.");
+});
+
+test.each([
+  { kind: "message" as const, text: "<@U999> please rerun CI", directed: true },
+  { kind: "message" as const, text: "thanks everyone", directed: false },
+  { kind: "app_mention" as const, text: "please rerun CI", directed: true },
+])("treats a thread follow-up as addressed to the agent: $text ($kind)", async ({ kind, text, directed }) => {
+  const { ctx, storage } = await setup();
+  const followUp = { ...root, kind, text, eventId: `Ev-${kind}-${directed}`, messageTs: "1710000005.000001" };
+  await acceptInbound(storage, followUp);
+  const stored = (await readInbound(storage, inboundId(followUp))).value!;
+  expect(await isDirected(ctx, stored)).toBe(directed);
+});
+
+test("a plan waiting on an approval still posts", async () => {
+  const { state, posts, drain } = await setup();
+  await drain(2);
+  state.messages = planned;
+  state.receipt = { ...state.receipt!, status: "awaiting-input" };
+  await drain(2);
+  expect(posts).toEqual(["I will check the latest CI run and assign the fix."]);
+});
+
+test("a request that ends while its plan is being authorized never posts the plan", async () => {
+  const { state, posts, actions, hooks, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  hooks.beforeWrite = async () => {
+    if (state.receipt) state.receipt = { ...state.receipt, status: "cancelled" };
+  };
+  await drain(2);
+  expect(posts).toEqual([]);
+  finish("cancelled", planned);
+  await drain(3);
+  expect(posts).toEqual([]);
+  expect(actions).toEqual([]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "request_failed" });
+});
+
+test("a revoked conversation never receives partial Supervisor text", async () => {
+  const { storage, state, posts, actions, drain, finish, inbound } = await setup();
+  await drain(2);
+  await writeBinding(storage, { ...binding, senderIds: [] });
+  state.messages = planned;
+  await drain(3);
+  finish("completed");
+  await drain(3);
+  expect(posts).toEqual([]);
+  expect(actions).toEqual([]);
+  expect((await inbound())?.status).toBe("skipped");
+});
+
+test("a queued follow-up never ends the active request's opening early", async () => {
+  const { state, posts, drain } = await setup();
+  await drain(2);
+  const queued: Messages[number] = {
+    id: "queued-prompt-native-session-2",
+    role: "user",
+    parts: [{ type: "text", text: "Also check the docs" }],
+  };
+  state.messages = [prompt(requestId), queued];
+  await drain(2);
+  const growing = { id: "opening", role: "assistant" as const, parts: [{ type: "text" as const, text: "I will ch" }] };
+  state.messages = [prompt(requestId), growing, queued];
+  await drain(2);
+  expect(posts).toEqual([]);
+  state.messages = [...planned, queued];
+  await drain(2);
+  expect(posts).toEqual(["I will check the latest CI run and assign the fix."]);
+});
+
+test("the plan opening counts toward the Supervisor prompt limit with many shared files", async () => {
+  const { ctx, storage } = await setup();
+  const long = {
+    ...root,
+    eventId: "Ev-long",
+    messageTs: "1710000006.000001",
+    threadTs: "1710000006.000001",
+    text: "x".repeat(12_000),
+  };
+  await acceptInbound(storage, long);
+  const event = (await readInbound(storage, inboundId(long))).value!;
+  const files = Array.from({ length: 20 }, (_, index) => ({
+    slackFileId: `F${String(index).padStart(3, "0")}`,
+    name: `${"n".repeat(112)}-${index}.mov`,
+    skipped: "too_large" as const,
+  }));
+  const extraFileNames = Array.from({ length: 30 }, (_, index) => `${"m".repeat(112)}-${index}.mov`);
+  const { text } = await slackRequest(ctx, { ...event, extraFileNames }, files, planOpening);
+  expect(text.startsWith(planOpening)).toBe(true);
+  expect(text.length).toBeLessThanOrEqual(maxRequestPromptLength);
+  expect(text.length).toBeGreaterThan(maxRequestPromptLength - 300);
+});
+
+test("a Supervisor that withdraws approval while the plan is being written never posts it", async () => {
+  const { state, posts, hooks, drain, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  hooks.beforeWrite = async () => {
+    state.refusal = "target_unavailable";
+  };
+  await drain(2);
+  hooks.beforeWrite = async () => {};
+  await drain(2, { ...running, runId: "reconnected" });
+  expect(posts).toEqual([]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "target_unavailable" });
+});
+
+test("revoked Supervisor approval after the plan posted sends nothing more", async () => {
+  const { state, posts, drain, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  state.refusal = "target_unavailable";
+  await drain(3);
+  expect(posts).toEqual([opening]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "target_unavailable" });
+});
+
+test("a text-only opening posts while the request waits for an approval", async () => {
+  const { state, posts, drain } = await setup();
+  await drain(2);
+  state.messages = [
+    prompt(requestId),
+    { id: "opening", role: "assistant", parts: [{ type: "text", text: "I will look." }] },
+  ];
+  await drain(2);
+  expect(posts).toEqual([]);
+  state.receipt = { ...state.receipt!, status: "awaiting-input" };
+  await drain(2);
+  expect(posts).toEqual(["I will look."]);
+});
+
+test("an addressed opening that stays unchanged posts without another signal", async () => {
+  const { state, posts, drain } = await setup();
+  try {
+    setSystemTime(new Date("2026-12-15T12:00:00Z"));
+    await drain(2);
+    const opening: Messages[number] = { id: "opening", role: "assistant", parts: [{ type: "text", text: "I will" }] };
+    state.messages = [prompt(requestId), opening];
+    await drain(2);
+    setSystemTime(new Date("2026-12-15T12:00:04Z"));
+    // Text that is still growing restarts the wait.
+    state.messages = [prompt(requestId), { ...opening, parts: [{ type: "text", text: "I will look." }] }];
+    await drain(2);
+    setSystemTime(new Date("2026-12-15T12:00:08Z"));
+    await drain(2);
+    expect(posts).toEqual([]);
+    setSystemTime(new Date("2026-12-15T12:00:10Z"));
+    await drain(2);
+    expect(posts).toEqual(["I will look."]);
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("text that is still streaming never settles by waiting", async () => {
+  const { state, posts, drain } = await setup();
+  try {
+    setSystemTime(new Date("2026-12-15T12:00:00Z"));
+    await drain(2);
+    const parts = [{ type: "text" as const, text: "I will" }, { type: "loading" as const }];
+    state.messages = [prompt(requestId), { id: "opening", role: "assistant", parts }];
+    await drain(2);
+    setSystemTime(new Date("2026-12-15T12:01:00Z"));
+    await drain(2);
+    expect(posts).toEqual([]);
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("a gateway that recovers mid-check never skips the Supervisor approval check", async () => {
+  const { state, posts, gateway, drain } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  // The session is gone when the event is read, and approval is revoked before the stopped note.
+  let lookups = 0;
+  state.refusal = () => (lookups++ === 0 ? "expired_submission_key" : "target_unavailable");
+  // The gateway drops on every other check, so a second look would always find it back.
+  gateway.calls = 0;
+  gateway.down = (call) => call % 2 === 0;
+  await drain(3);
+  expect(posts).toEqual([opening]);
+});
+
+test("a plain text fragment never settles by waiting", async () => {
+  const { state, posts, drain } = await setup();
+  try {
+    setSystemTime(new Date("2026-12-15T12:00:00Z"));
+    await drain(2);
+    // Codex streams text deltas as ordinary messages without a loading marker.
+    state.messages = [
+      prompt(requestId),
+      { id: "opening", role: "assistant", parts: [{ type: "text", text: "I will" }] },
+    ];
+    await drain(2);
+    setSystemTime(new Date("2026-12-15T12:01:00Z"));
+    await drain(2);
+    expect(posts).toEqual([]);
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("an opening that changes and changes back waits again before it posts", async () => {
+  const { state, posts, drain } = await setup();
+  const say = (text: string) => {
+    state.messages = [prompt(requestId), { id: "opening", role: "assistant", parts: [{ type: "text", text }] }];
+  };
+  try {
+    setSystemTime(new Date("2026-12-15T12:00:00Z"));
+    await drain(2);
+    say("I will look.");
+    await drain(2);
+    setSystemTime(new Date("2026-12-15T12:00:03Z"));
+    say("I will look. Then");
+    await drain(2);
+    setSystemTime(new Date("2026-12-15T12:00:06Z"));
+    say("I will look.");
+    await drain(2);
+    expect(posts).toEqual([]);
+    setSystemTime(new Date("2026-12-15T12:00:12Z"));
+    await drain(2);
+    expect(posts).toEqual(["I will look."]);
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("an opening settles on waiting for input or on a full-width sentence end", () => {
+  const fragment = {
+    id: "opening",
+    role: "assistant" as const,
+    parts: [{ type: "text" as const, text: "Checking CI" }],
+  };
+  expect(earlyPlanText(requestId, [prompt(requestId), fragment])).toBeUndefined();
+  expect(earlyPlanText(requestId, [prompt(requestId), fragment], true, () => false, true)).toBe("Checking CI");
+  const japanese = { ...fragment, parts: [{ type: "text" as const, text: "確認します。" }] };
+  expect(earlyPlanText(requestId, [prompt(requestId), japanese], true, () => true)).toBe("確認します。");
+});
+
+test("posts the plan while the Supervisor runs and the answer as a new reply, without duplicates", async () => {
+  const { state, posts, actions, drain, finish, inbound } = await setup();
+  await drain(3);
+  expect(state.prompts[0]).toContain("write one or two sentences saying what you will do");
+  expect(posts).toEqual([]);
+  state.messages = planned;
+  await drain(3);
+  expect(posts).toEqual([opening]);
+  expect((await inbound())?.status).toBe("submitted");
+  finish("completed");
+  // A restarted gateway must reuse the delivered plan and the journaled answer.
+  await drain(2, { ...running, runId: "restarted" });
+  await drain(3);
+  expect(posts).toEqual([opening, "The build is green again."]);
+  expect(actions).toEqual([]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("a stream reply starts a new message below the plan", async () => {
+  const { state, posts, actions, drain, finish, inbound } = await setup({ replyMode: "stream" });
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  finish("completed");
+  await drain(4);
+  expect(posts).toEqual([opening]);
+  expect(actions.map(({ kind }) => kind)).toEqual(["start", "stop"]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("multipart replies post every segment below the plan", async () => {
+  const { state, posts, drain, finish, inbound } = await setup({ replyMode: "multipart" });
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const long = `${"a".repeat(2900)}\n\n${"b".repeat(200)}`;
+  finish("completed", [...planned, { id: "answer", role: "assistant", parts: [{ type: "text", text: long }] }]);
+  await drain(4);
+  expect(posts).toEqual([opening, `${"a".repeat(2900)}\n\n`, "b".repeat(200)]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test.each(["failed", "cancelled"] as const)("a %s run notes below its plan that it stopped", async (end) => {
+  const { state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  finish(end, planned);
+  await drain(3);
+  expect(posts).toEqual([opening, planStoppedNote]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "request_failed" });
+});
+
+const spoken = (...parts: Messages[number]["parts"]): Messages => [
+  prompt(requestId),
+  // The receipt lists both assistant messages, so the first one stays empty here.
+  { id: "opening", role: "assistant", parts: [] },
+  { id: "answer", role: "assistant", parts },
+];
+
+test.each([
+  undefined,
+  "multipart",
+  "stream",
+] as const)("an answer written in the same message as its plan never repeats the plan (%s)", async (replyMode) => {
+  const { state, posts, actions, drain, finish, inbound } = await setup({ replyMode });
+  await drain(2);
+  state.messages = spoken({ type: "text", text: opening }, { type: "reasoning", text: "" });
+  await drain(2);
+  expect(posts).toEqual([opening]);
+  finish(
+    "completed",
+    spoken({ type: "text", text: opening }, { type: "reasoning", text: "" }, { type: "text", text: "Nothing to fix." }),
+  );
+  await drain(4);
+  const sent = [...posts, ...actions.flatMap((action) => ("text" in action ? [action.text] : []))];
+  expect(sent).toEqual([opening, "Nothing to fix."]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("a run whose only text was its plan never posts it again and notes that no answer followed", async () => {
+  const { state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = spoken({ type: "text", text: opening }, { type: "step-finish" });
+  await drain(2);
+  finish("completed", state.messages);
+  await drain(4);
+  expect(posts).toEqual([opening, planStoppedNote]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "missing_reply" });
+});
+
+test("the plan never takes space from a long answer in the same message", async () => {
+  const { state, posts, drain, finish } = await setup();
+  await drain(2);
+  state.messages = spoken({ type: "text", text: opening }, { type: "reasoning", text: "" });
+  await drain(2);
+  const long = "a".repeat(2990);
+  finish(
+    "completed",
+    spoken({ type: "text", text: opening }, { type: "reasoning", text: "" }, { type: "text", text: long }),
+  );
+  await drain(4);
+  expect(posts).toEqual([opening, long]);
+});
+
+test("a reply drafted with the reply command posts below the plan instead of a stopped note", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const draft = "I assigned the fix to the build team.";
+  const { record, value } = await readInbound(storage, inboundId(root));
+  const customReplyDigest = Bun.CryptoHasher.hash("sha256", draft, "hex");
+  await save(storage, record, { ...value!, customReplyDigest }, await stageDeliveryPayload(storage, draft));
+  // The transcript has no final text, because the answer went through the reply command.
+  finish("completed", planned);
+  await drain(4);
+  expect(posts).toEqual([opening, draft]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("a failed run without a plan gets no stopped note", async () => {
+  const { posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  finish("failed", [prompt(requestId)]);
+  await drain(3);
+  expect(posts).toEqual([]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "request_failed" });
+});
+
+test("a stopped note Slack refuses leaves a visible problem instead of a plain failure", async () => {
+  const { state, transport, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  transport.post = async () => ({ kind: "rejected" });
+  finish("failed", planned);
+  await drain(3);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "plan_note_failed" });
+});
+
+test("a plan that has not reached Slack when the run completes is withdrawn", async () => {
+  const { storage, state, posts, transport, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  const post = transport.post;
+  transport.post = async () => ({ kind: "rateLimited", retryAfterMs: 60_000 });
+  await drain(2);
+  expect(posts).toEqual([]);
+  transport.post = post;
+  finish("completed");
+  await drain(4);
+  expect(posts).toEqual(["The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
+  // The outbound retry loop skips a withdrawn plan, so it can never arrive after the answer.
+  const plan = await deliveryJournal(storage).read(planStepIds((await inbound())!, requestId).plan);
+  expect(plan).toMatchObject({ status: "abandoned", error: "superseded" });
+});
+
+test("an uncertain plan never holds back the answer", async () => {
+  const { state, posts, transport, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  const post = transport.post;
+  transport.post = async () => ({ kind: "uncertain" });
+  await drain(2);
+  transport.post = post;
+  finish("completed");
+  await drain(4);
+  expect(posts).toEqual(["The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("a completed request without an answer notes below its plan that it stopped", async () => {
+  const { state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  finish("completed", planned);
+  await drain(4);
+  expect(posts).toEqual([opening, planStoppedNote]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "missing_reply" });
+});
+
+test("an answer already journaled never gets a stopped note when the transcript later lacks it", async () => {
+  const { storage, state, posts, transport, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  const post = transport.post;
+  transport.post = async (input) => {
+    await post(input);
+    return { kind: "uncertain" };
+  };
+  finish("completed");
+  await drain(2);
+  const event = (await inbound())!;
+  const journal = deliveryJournal(storage);
+  const answerId = `slack-reply-${event.id}-${event.generation}`;
+  const answer = (await journal.read(answerId))!;
+  expect(answer.status).toBe("uncertain");
+  await resolveDelivery(journal, answerId, answer.revision, { kind: "confirm", messageId: "1710000011.000001" });
+  transport.post = post;
+  state.messages = planned;
+  await drain(3);
+  expect(posts).toEqual([opening, "The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("a session deleted after its plan posted still notes that it stopped", async () => {
+  const { state, posts, drain, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  state.refusal = "expired_submission_key";
+  await drain(3);
+  expect(posts).toEqual([opening, planStoppedNote]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "expired_submission_key" });
+});
+
+test("a lookup that fails without a refusal keeps the stopped note for a later pass", async () => {
+  const { state, posts, drain, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  // The session is gone, then the approval lookup loses its command connection.
+  let calls = 0;
+  state.refusal = () => {
+    if (calls++ === 0) return "expired_submission_key";
+    throw new Error("Commands are disconnected.");
+  };
+  await drain(1);
+  expect(posts).toEqual([opening]);
+  expect((await inbound())?.status).toBe("submitted");
+  state.refusal = "expired_submission_key";
+  await drain(2);
+  expect(posts).toEqual([opening, planStoppedNote]);
+  expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "expired_submission_key" });
+});
+
+test("losing the gateway while authorizing the answer leaves it for the next worker", async () => {
+  const { state, posts, hooks, gateway, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  hooks.beforeWrite = async () => {
+    gateway.up = false;
+  };
+  finish("completed");
+  await drain(2);
+  expect(posts).toEqual([opening]);
+  hooks.beforeWrite = async () => {};
+  gateway.up = true;
+  await drain(3, { ...running, runId: "replacement" });
+  expect(posts).toEqual([opening, "The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("the stopped note uses its own journal entry, so a restart never repeats it", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  await drain(2);
+  finish("failed", planned);
+  await drain(3);
+  await drain(3, { ...running, runId: "restarted" });
+  expect(posts).toEqual([opening, planStoppedNote]);
+  const note = await deliveryJournal(storage).read(planStepIds((await inbound())!, requestId).stoppedNote);
+  expect(note?.status).toBe("delivered");
+});

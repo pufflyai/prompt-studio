@@ -6,6 +6,7 @@ import { type DeliveryTransport, resolveDelivery } from "./delivery";
 import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
 import { conversations } from "./inspect";
+import { planOpening } from "./reply-plan";
 import type { SlackMessage } from "./slack-ingress";
 import {
   type Connection,
@@ -324,7 +325,7 @@ test.each([
       execute: (async (command, input) => {
         if (command.id === "external-start") {
           attempts++;
-          expect(input.params).toMatchObject({ prompt: task.text });
+          expect(input.params).toMatchObject({ prompt: `${planOpening}${task.text}` });
           saved = {
             key: "external-key",
             sessionId: "native-session",

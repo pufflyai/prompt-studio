@@ -1,0 +1,140 @@
+import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
+import { setInboundStatus } from "./inbound-status";
+import type { Binding, Inbound } from "./inbound-store";
+import { maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
+import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
+import { type Connection, deliveryJournal, readDeliveryText } from "./store";
+import { draftReply, replyDelivery, replyId } from "./task-reply";
+import { readFinal } from "./thread-reply";
+
+const digestOf = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
+
+// Whether any reply format already journaled the final answer, even if the transcript can no longer show it.
+export const finalReplyStarted = async (ctx: CommandContext, event: Inbound, requestId: string) => {
+  const journal = deliveryJournal(ctx.storage);
+  const streamPlan = ctx.storage.records.id(`reply-stream-plan/${digestOf([event.conversationId, requestId])}`);
+  return (
+    !!(await journal.read(replyId(event))) ||
+    !!(await journal.read(digestOf([event.conversationId, requestId, 0]))) ||
+    (await ctx.storage.records.read(streamPlan)).exists
+  );
+};
+
+export const dispatchReply = (
+  ctx: CommandContext,
+  reply: Delivery,
+  running: Connection,
+  transport: DeliveryTransport,
+  authorize: () => Promise<DeliveryAuthorization>,
+) =>
+  dispatchDelivery({
+    id: reply.id,
+    journal: deliveryJournal(ctx.storage),
+    transport: {
+      post: ({ target, text, authorize }) =>
+        transport.post({ target: { ...target, generation: running.generation }, text, authorize }),
+    },
+    workerId: running.runId ?? undefined,
+    authorize,
+    loadText: (pending) => readDeliveryText(ctx.storage, pending),
+  });
+
+export type FinalReply = {
+  ctx: CommandContext;
+  event: Inbound;
+  receipt: SessionSubmissionReceipt;
+  running: Connection;
+  transport: DeliveryTransport;
+  authorize: () => Promise<DeliveryAuthorization>;
+  replyMode: Binding["replyMode"];
+  // The early plan Slack shows above the answer, if any.
+  posted?: string;
+};
+
+const readAnswer = ({ ctx, event, receipt, posted }: FinalReply, limit?: number) =>
+  readFinal(ctx, event, receipt, limit, undefined, posted);
+
+const sendMultipart = async (reply: FinalReply) => {
+  const { ctx, event, receipt, running, transport, authorize } = reply;
+  const text = await readAnswer(reply, maxSlackReplyLength);
+  if (!text) return;
+  const plan = planReplySegments(event.conversationId, receipt.requestId, text);
+  const journal = deliveryJournal(ctx.storage);
+  let failed: Delivery | undefined;
+  let waitingForDeliveryId: string | undefined;
+  const readStatus = (delivery: Delivery | undefined) => {
+    if (delivery?.status === "sending" || delivery?.status === "uncertain") waitingForDeliveryId = delivery.id;
+    return delivery?.status;
+  };
+  const status = await reconcileReplySegments(plan, {
+    async read(id) {
+      return readStatus(await journal.read(id));
+    },
+    async send(part) {
+      const permission = await authorize();
+      if (permission === "pending") return "queued";
+      if (!permission) return "abandoned";
+      const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text));
+      const result = await dispatchReply(ctx, pending, running, transport, authorize);
+      if (result?.status === "failed") failed = result;
+      return readStatus(result) ?? "queued";
+    },
+  });
+  if (status === "delivered") return setInboundStatus(ctx, event, "completed");
+  if (status === "uncertain" || status === "sending") {
+    return setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", waitingForDeliveryId);
+  }
+  if (status === "abandoned") return setInboundStatus(ctx, event, "failed", "delivery_abandoned");
+  if (failed?.retryAt === null) return setInboundStatus(ctx, event, "failed", failed.error ?? "delivery_failed");
+};
+
+const sendReply = async (final: FinalReply) => {
+  const { ctx, event, running, transport, authorize } = final;
+  const journal = deliveryJournal(ctx.storage);
+  let reply = await journal.read(replyId(event));
+  if (!reply) {
+    // A reply drafted with the reply command replaces the transcript's final text.
+    const text = event.customReplyDigest ? await draftReply(ctx, event) : await readAnswer(final);
+    if (!text) return;
+    reply = await replyDelivery(ctx, event, replyId(event), text);
+  }
+  const result = await dispatchReply(ctx, reply, running, transport, authorize);
+  if (!result) return;
+  if (result.status === "delivered") return setInboundStatus(ctx, event, "completed");
+  if (result.status === "uncertain") {
+    return setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", result.id);
+  }
+  if (result.status === "abandoned") return setInboundStatus(ctx, event, "failed", "delivery_abandoned");
+  if (result.status === "failed" && result.retryAt === null) {
+    return setInboundStatus(ctx, event, "failed", result.error ?? "delivery_failed");
+  }
+};
+
+const sendStreamReply = async (reply: FinalReply, stream: NonNullable<DeliveryTransport["stream"]>) => {
+  const { ctx, event, receipt, running, authorize } = reply;
+  const text = await readAnswer(reply, maxSlackStreamLength);
+  if (!text) return;
+  const { status, waitingForDeliveryId } = await streamSlackReply({
+    ctx,
+    event,
+    requestId: receipt.requestId,
+    running,
+    stream,
+    authorize,
+    text,
+  });
+  if (status === "delivered") return setInboundStatus(ctx, event, "completed");
+  if (status === "uncertain")
+    return setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", waitingForDeliveryId);
+  if (status === "abandoned") return setInboundStatus(ctx, event, "failed", "delivery_abandoned");
+  if (status === "failed") return setInboundStatus(ctx, event, "failed", "delivery_failed");
+};
+
+/** Delivers the completed request's final text in the binding's reply format. */
+export const sendFinal = (reply: FinalReply) => {
+  const stream = reply.transport.stream;
+  if (reply.replyMode === "stream" && stream) return sendStreamReply(reply, stream);
+  if (reply.replyMode === "multipart") return sendMultipart(reply);
+  return sendReply(reply);
+};

@@ -23,6 +23,10 @@ const messages = {
   ),
   agent_off: l10n("conversations.agentOff", "Supervisor is off. Turn it on to accept new Slack messages."),
   request_failed: l10n("conversations.requestFailed", "The request did not complete. Check the session for details."),
+  plan_note_failed: l10n(
+    "conversations.planNoteFailed",
+    "The request stopped, but Slack refused the note saying so below its early plan. Tell the thread that the plan was not finished.",
+  ),
   execution_device_unavailable: l10n(
     "conversations.executionDeviceUnavailable",
     "The session is unavailable on the assigned device. Check the connection and the Slack binding.",

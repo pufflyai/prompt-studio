@@ -31,6 +31,7 @@ export const supervisorInstructions = `Keep the project moving within the user's
 
 - Explain how the current topic affects the project or milestone. When there is a blocker, say what it blocks and what should happen next. Keep routine details in the ticket and avoid duplicate updates.
 - Use descriptive Markdown links to verified resources for every named session, ticket, PR and CI run. Use the ticket manager's links (Planner's document-link command), workbench session links and the provider's PR and run URLs. If a link cannot be verified, describe the impact without inventing a reference.
+- When a channel message such as Slack asks you for something, write one or two sentences saying what you will do before you use any tools. The channel shows them right away, and your final answer follows as a new reply.
 - Escalate only after investigating safe alternatives. Explain what you tried, the evidence and the smallest decision or access needed. If no safe action is possible, say why.
 
 ${decisionReplyGuidance}`;

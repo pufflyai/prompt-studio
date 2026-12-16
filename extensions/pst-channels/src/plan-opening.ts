@@ -1,0 +1,116 @@
+import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { maxSlackMessageLength } from "./gateway-protocol";
+import { save, schemaValue } from "./store";
+import { quietReply } from "./thread-reply";
+
+export type ConversationMessages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
+
+/**
+ * Returns the agent's opening text for the request once it is complete: the text before its first
+ * tool call, or a whole message that a later message followed. Returns undefined while it may still
+ * appear or grow, and null when the request has no opening to post. A thread follow-up that was not
+ * addressed to the agent may need no reply, so its opening counts only once the agent starts using a
+ * tool, in the same message or a later one for the same request. `isComplete` settles an opening
+ * that has nothing after it, for example while the request waits for input.
+ */
+export const earlyPlanText = (
+  requestId: string,
+  messages: ConversationMessages,
+  directed = true,
+  isComplete: (opening: string) => boolean = () => false,
+  awaitingInput = false,
+): string | null | undefined => {
+  const start = messages
+    .map((message) => message.role === "user" && message.sender?.requestId === requestId)
+    .lastIndexOf(true);
+  if (start < 0) return;
+  for (let index = start + 1; index < messages.length; index++) {
+    const message = messages[index];
+    if (!message || message.role === "user") return null;
+    if (message.role !== "assistant") continue;
+    const { opening, usedTool, settled, streaming } = openingOf(message);
+    if (!opening) {
+      if (usedTool) return null;
+      continue;
+    }
+    if (opening === quietReply) return null;
+    // Text still streaming never settles by waiting. Harnesses that stream plain text deltas give no
+    // marker, so waiting settles only an opening that ends a sentence.
+    const waited = isComplete(opening);
+    const complete = settled || awaitingInput || (!streaming && endsSentence(opening) && waited);
+    return classifyOpening({ opening, usedTool, settled: complete, streaming }, messages.slice(index + 1), directed);
+  }
+};
+
+const endsSentence = (text: string) => /[.!?:)…。！？：）]["'”’）」』)]*$/u.test(text);
+
+const classifyOpening = (
+  { opening, usedTool, settled }: ReturnType<typeof openingOf>,
+  later: ConversationMessages,
+  directed: boolean,
+) => {
+  const nextUser = later.findIndex((next) => next.role === "user");
+  const rest = nextUser < 0 ? later : later.slice(0, nextUser);
+  // Harnesses may put the opening and its first tool call in separate messages.
+  const acting = usedTool || rest.some((next) => next.role === "tool" || next.parts.some(isTool));
+  // Text is complete once the agent finishes its step or moves on to reasoning, a tool or another message.
+  if (!acting && !settled && rest.length === 0 && nextUser < 0) return;
+  if (acting || directed) return limitOpening(opening);
+  // An unaddressed follow-up may still end quietly. Its turn is over once another request begins.
+  return nextUser >= 0 ? null : undefined;
+};
+
+const isTool = (part: ConversationMessages[number]["parts"][number]) => part.type === "tool";
+
+const limitOpening = (opening: string) => {
+  if (opening.length <= maxSlackMessageLength) return opening;
+  return `${opening.slice(0, maxSlackMessageLength - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;
+};
+
+const openingOf = (message: ConversationMessages[number]) => {
+  const firstTool = message.parts.findIndex(isTool);
+  const before = message.parts.slice(0, firstTool < 0 ? undefined : firstTool);
+  // The opening ends where the agent finishes its step or moves on to reasoning. Later text is progress.
+  const firstText = before.findIndex((part) => part.type === "text" && part.text.trim());
+  const boundary = before.findIndex(
+    (part, index) => firstText >= 0 && index > firstText && (part.type === "step-finish" || part.type === "reasoning"),
+  );
+  const head = boundary < 0 ? before : before.slice(0, boundary);
+  const opening = head
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("")
+    .trim();
+  const lastText = head.map((part) => part.type === "text").lastIndexOf(true);
+  const streaming = boundary < 0 && head.slice(lastText + 1).some((part) => part.type === "loading");
+  return { opening, usedTool: firstTool >= 0, settled: boundary >= 0, streaming };
+};
+
+/** How long an opening must stay unchanged before it counts as complete without another signal. */
+export const openingSettleMs = 5_000;
+
+// Reads the opening, treating text that stayed the same for a while, or that waits for input, as
+// complete. Records the latest unsettled opening so a later pass can see whether it changed.
+export const readOpening = async (
+  ctx: CommandContext,
+  id: string,
+  receipt: SessionSubmissionReceipt,
+  messages: ConversationMessages,
+  directed: boolean,
+) => {
+  const record = await ctx.storage.records.read(ctx.storage.records.id(`reply-plan-opening/${id}`));
+  const last = schemaValue<{ schema: 1; text: string; seenAt: number }>(record);
+  const observed = { text: "" };
+  const text = earlyPlanText(
+    receipt.requestId,
+    messages,
+    directed,
+    (opening) => {
+      observed.text = opening;
+      return last?.text === opening && Date.now() - last.seenAt >= openingSettleMs;
+    },
+    receipt.status === "awaiting-input",
+  );
+  if (text === undefined && observed.text && last?.text !== observed.text)
+    await save(ctx.storage, record, { schema: 1, text: observed.text, seenAt: Date.now() });
+  return text;
+};
