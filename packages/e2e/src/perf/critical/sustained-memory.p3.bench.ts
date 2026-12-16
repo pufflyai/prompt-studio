@@ -21,6 +21,7 @@ await runScenario("B5", (capture) =>
         assert(value !== undefined && Number.isFinite(value), "Renderer heap counter missing");
         return value;
       },
+      context.signal,
     );
     let closed = false;
     try {
@@ -51,7 +52,8 @@ await runScenario("B5", (capture) =>
       await Bun.sleep(workload.sampleIntervalMs);
       closed = true;
       const memory = await sampler.close();
-      capture.detail("memory", memory);
+      capture.detail(memory.samplingError ? "incomplete-memory" : "memory", memory);
+      assert.equal(memory.samplingError, undefined);
       assert.equal(memory.missingSamples, 0);
       assert.equal(memory.missingMs, 0);
       assert(memory.maximumGapMs <= 1_000, "Whole-app samples must cover at least 1 Hz");

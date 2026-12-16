@@ -81,6 +81,10 @@ Use `B9` and `darwin-arm64` to select this workload in the manual Benchmarks wor
 
 B1 is first on every desktop host, with a new home and no owned runtime. Native first-launch OS checks remain part of the measured launch; do not clear quarantine or prewarm the app. The direct-executable macOS activation helper follows [temporary ADR 0150](../../adrs/0150-temporary-macos-native-test-activation.md); it does not establish signed-install or M5 portability by itself.
 
+Elapsed desktop launch and recovery times use a monotonic clock. B1 startup-window paint compares the Chromium and runner time origins across processes. A system clock adjustment between those origins can skew that one measurement.
+
+B4 version 3 observes incremental chat command chunks and direct session patches on the existing stream. It counts each replay prefix once across both transports, excluding snapshots and redelivery. Paint observations use the visible conversation log after two animation frames.
+
 B2/B3/B4/B5/B8 share the same 100-message/file/idle-terminal fixture. Restore and check actual conversation contents, file text and usable controls. B3 verifies attachment to the same runtime PID/instance. B8 separates feedback from usable recovery and verifies old-process termination. Repeated crashes and terminal/error screens remain functional tests.
 
 ## Native memory sampling procedure
@@ -91,7 +95,7 @@ B5 workload version 3 retains the version 2 native budgets in [RB 14.A.3](../../
 
 Use `resident-average` and `resident-peak` to inspect summed resident bytes (working set on Windows) on all three platforms. A shared page can appear in several processes. Linux also records proportional set size (PSS) from [smaps_rollup](https://docs.kernel.org/filesystems/proc.html) in the raw memory observation. This apportions shared pages across mappings. If any process is inaccessible, the proportional average is unavailable. Neither diagnostic replaces a native limit.
 
-B5 measures all owned desktop/runtime descendants, validates process generations, clips the time-weighted average to the measured interval and retains raw process readings. Each reading applies until the next timestamp. All averages use the same clipped interval. The one-second gap check includes intervals crossing either edge of the measurement window. Raw samples identify desktop and runtime root PIDs in that order. Missing native memory samples, incomplete cycles, sampling gaps over one second or an incomplete ten-minute window fail. RSS, JS heap and physical footprint including compression remain distinct. Do not force GC.
+B5 measures all owned desktop/runtime descendants, validates process generations, clips the time-weighted average to the measured interval and retains raw process readings. Each reading applies until the next timestamp. All averages and peaks use the same overlapping intervals. The one-second gap check includes intervals crossing either edge of the measurement window. Raw samples identify desktop and runtime root PIDs in that order. Missing native memory samples, incomplete cycles, sampling gaps over one second or an incomplete ten-minute window fail. RSS, JS heap and physical footprint including compression remain distinct. Do not force GC.
 
 The user-approved timing and memory decisions do not turn earlier measurements into passing evidence. Preserve failed and unrun phases, incomplete samples and unresolved B6 paging guards in the ledger. Do not relax workloads or execution timeouts to meet a target.
 

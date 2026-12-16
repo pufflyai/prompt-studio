@@ -65,7 +65,7 @@ export const scenarios = [
   },
   {
     id: "B4",
-    workloadVersion: 2,
+    workloadVersion: 3,
     label: "Work during agent streaming",
     platforms: primary,
     file: "packages/e2e/src/perf/critical/streaming-work.p3.bench.ts",

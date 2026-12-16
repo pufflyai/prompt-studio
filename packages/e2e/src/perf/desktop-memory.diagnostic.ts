@@ -179,8 +179,10 @@ try {
   }
   sampler.phase("after");
   await Bun.sleep(500);
-  metadata.memory = await sampler.close();
+  const memory = await sampler.close();
+  metadata.memory = memory;
   sampler = undefined;
+  if (memory.samplingError) throw new Error(memory.samplingError);
   metadata.completed = true;
 } catch (error) {
   metadata.completed = false;

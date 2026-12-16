@@ -39,10 +39,13 @@ export const installStreamingClock = (page: Page) =>
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           scheduled = false;
-          const text = document.body.textContent ?? "";
+          const log = [...document.querySelectorAll<HTMLElement>('[role="log"]')].find((element) =>
+            element.checkVisibility({ visibilityProperty: true }),
+          );
+          const text = log?.innerText ?? "";
           for (let index = pending.length - 1; index >= 0; index--) {
             const entry = pending[index]!;
-            if (text.includes(entry.text)) {
+            if (clock.visible && text.includes(entry.text.trimEnd())) {
               clock.paints.push({ ...entry, painted: performance.now() });
               pending.splice(index, 1);
             }
@@ -52,13 +55,28 @@ export const installStreamingClock = (page: Page) =>
       );
     };
     new MutationObserver(paint).observe(document, { subtree: true, childList: true, characterData: true });
-    const collect = (value: unknown, received: number) => {
-      if (!value || typeof value !== "object") return;
-      if ("text" in value && typeof value.text === "string" && /^Step \d+\./.test(value.text)) {
-        clock.received++;
-        if (clock.visible) pending.push({ text: value.text, received });
-      }
-      for (const item of Object.values(value)) if (item && typeof item === "object") collect(item, received);
+    // The session browser forwards each incremental message as a chat command
+    // chunk. A reconnect snapshot or a repeated delivery is not another update.
+    const seen = new Set<string>();
+    const collect = (event: string, received: number) => {
+      const lines = event.split("\n");
+      const kind = lines
+        .find((line) => line.startsWith("event:"))
+        ?.slice(6)
+        .trim();
+      if (kind !== "chunk" && kind !== "patch") return;
+      const data = lines
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5))
+        .join("\n");
+      const frame = JSON.parse(data).data;
+      const patch = kind === "chunk" ? frame?.patch : frame;
+      if (!/^\/messages\/\d+$/.test(patch?.path)) return;
+      const text = patch.value?.parts?.[0]?.text;
+      if (typeof text !== "string" || !/^Step \d+\./.test(text) || seen.has(text)) return;
+      seen.add(text);
+      clock.received++;
+      if (clock.visible) pending.push({ text, received });
     };
     const original = window.fetch.bind(window);
     Reflect.set(window, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -70,19 +88,13 @@ export const installStreamingClock = (page: Page) =>
       const observed = response.body.pipeThrough(
         new TransformStream({
           transform(chunk, controller) {
-            buffered += decoder.decode(chunk, { stream: true }).replaceAll("\r\n", "\n");
+            const received = performance.now();
+            buffered = (buffered + decoder.decode(chunk, { stream: true })).replaceAll("\r\n", "\n");
             let boundary = buffered.indexOf("\n\n");
             while (boundary >= 0) {
               const event = buffered.slice(0, boundary);
               buffered = buffered.slice(boundary + 2);
-              if (event.split("\n").includes("event: patch")) {
-                const data = event
-                  .split("\n")
-                  .filter((line) => line.startsWith("data: "))
-                  .map((line) => line.slice(6))
-                  .join("\n");
-                collect(JSON.parse(data), performance.now());
-              }
+              collect(event, received);
               boundary = buffered.indexOf("\n\n");
             }
             controller.enqueue(chunk);

@@ -1,9 +1,14 @@
 type Sample = {
   at: number;
   total: number | null;
+  heap: number | null;
+  count: number;
   rss: number | null;
   pss: number | null;
 };
+
+const peak = (previous: number | null, value: number | null) =>
+  previous === null || value === null || !Number.isFinite(value) ? null : Math.max(previous, value);
 
 // A reading describes the interval until the next sample. Use the same portion
 // of that interval for every counter, including both edges of the measurement.
@@ -12,6 +17,8 @@ export const memoryWindow = (samples: Sample[], start: number, end: number) => {
   let coveredUntil = start;
   let maximumGapMs = 0;
   let native = 0;
+  let maximumProcessCount = 0;
+  let heapPeakBytes: number | null = 0;
   let measuredPeakBytes = 0;
   let rssPeakBytes = 0;
   let resident: number | null = 0;
@@ -30,6 +37,8 @@ export const memoryWindow = (samples: Sample[], start: number, end: number) => {
       continue;
     }
     native += current.total * duration;
+    maximumProcessCount = Math.max(maximumProcessCount, current.count);
+    heapPeakBytes = peak(heapPeakBytes, current.heap);
     measuredPeakBytes = Math.max(measuredPeakBytes, current.total);
     if (current.rss !== null) rssPeakBytes = Math.max(rssPeakBytes, current.rss);
     resident = current.rss === null || resident === null ? null : resident + current.rss * duration;
@@ -46,6 +55,8 @@ export const memoryWindow = (samples: Sample[], start: number, end: number) => {
     missingMs,
     maximumGapMs,
     averageBytes: mean(native),
+    maximumProcessCount,
+    heapPeakBytes: missingMs || !durationMs ? null : heapPeakBytes,
     measuredPeakBytes: missingMs || !durationMs ? null : measuredPeakBytes,
     rssPeakBytes: missingMs || !durationMs || resident === null ? null : rssPeakBytes,
     residentAverageBytes: mean(resident),

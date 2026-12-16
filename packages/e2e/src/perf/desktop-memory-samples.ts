@@ -54,6 +54,7 @@ export const sampleDesktopMemory = (
   roots: () => number[],
   output: string,
   heap?: () => Promise<number>,
+  signal?: AbortSignal,
 ) => {
   const nativeMemory = {
     darwin: { field: "physicalFootprintBytes", label: "macOS physical footprint including compressed memory" },
@@ -83,6 +84,12 @@ export const sampleDesktopMemory = (
   observer.on("error", fail);
   observer.stdin.on("error", fail);
   observer.on("close", () => fail(new Error("Kernel memory observer exited")));
+  const interrupt = () => {
+    fail(new Error("Memory sampling interrupted"));
+    observer.kill("SIGKILL");
+  };
+  if (signal?.aborted) interrupt();
+  else signal?.addEventListener("abort", interrupt, { once: true });
   const read = (pid: number) => {
     if (failure) return Promise.reject(failure);
     pending = Promise.withResolvers<KernelProcessReading | null>();
@@ -188,18 +195,13 @@ export const sampleDesktopMemory = (
     close: async () => {
       if (phase === "measure") measuredUntil = performance.now();
       stopped = true;
-      // Bound the final read using the existing one-second sampling guard.
-      const expired = Promise.withResolvers<never>();
-      const deadline = setTimeout(() => {
-        const error = new Error("Missing closing memory sample within the 1 Hz guard");
-        fail(error);
-        observer.kill("SIGKILL");
-        expired.reject(error);
-      }, 1_000);
+      let samplingError: string | undefined;
       try {
-        await Promise.race([running, expired.promise]);
+        await running;
+      } catch (error) {
+        samplingError = String(error);
       } finally {
-        clearTimeout(deadline);
+        signal?.removeEventListener("abort", interrupt);
         lines.close();
         identities.clear();
         observer.stdin.end();
@@ -209,18 +211,17 @@ export const sampleDesktopMemory = (
       const measured = samples.filter((sample) => sample.phase === "measure");
       return {
         metric,
+        samplingError,
         ...memoryWindow(samples, measuredAt, measuredUntil),
         measuredSamples: measured.length,
         missingSamples: measured.filter((sample) => sample.total === null).length,
         startupPeakBytes: Math.max(
           0,
-          ...samples.filter((sample) => sample.phase !== "measure").map((sample) => sample.total ?? 0),
+          ...samples
+            .filter((sample) => sample.phase === "startup" || sample.phase === "settle")
+            .map((sample) => sample.total ?? 0),
         ),
         finalBytes: measured.at(-1)?.total,
-        maximumProcessCount: Math.max(0, ...measured.map((sample) => sample.count)),
-        heapPeakBytes: measured.some((sample) => sample.heap === null || !Number.isFinite(sample.heap))
-          ? null
-          : Math.max(...measured.map((sample) => sample.heap!)),
         cycles: [...new Set(measured.map((sample) => sample.cycle))].map((cycle) => ({
           cycle,
           retainedBytes: measured.findLast((sample) => sample.cycle === cycle)?.total,
