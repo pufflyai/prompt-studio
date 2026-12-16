@@ -78,8 +78,8 @@ const setupFields = async (ctx: ExtensionContextBase, t: ReturnType<typeof label
     bound: t(l10n("settings.bound", "Default channel binding saved. Test from an allowed account.")),
   };
   const alerts = {
-    off: t(l10n("settings.alertsOff", "Off. Run “Approve Supervisor alerts in Slack” from the command palette.")),
-    approved: t(l10n("settings.alertsApproved", "Approved for one Supervisor routine.")),
+    off: t(l10n("settings.alertsOff", "Supervisor alerts are off. Run “Approve Supervisor alerts in Slack” from the command palette.")),
+    approved: t(l10n("settings.alertsApproved", "Supervisor alerts are approved for one routine.")),
     needs_review: t(
       l10n(
         "settings.alertsReview",
@@ -93,17 +93,18 @@ const setupFields = async (ctx: ExtensionContextBase, t: ReturnType<typeof label
       l10n("settings.alertsUnavailable", "Cannot verify the approved routine. Check Supervisor on this device."),
     ),
   };
+  // Keep each instruction in one wrapping cell. Compact settings truncate separate labels.
   return [
     {
       type: "readOnly" as const,
       id: "defaultReplies",
-      name: t(l10n("settings.replies", "Replies")),
+      name: "",
       value: replies[defaultReplies],
     },
     {
       type: "readOnly" as const,
       id: "supervisorAlerts",
-      name: t(l10n("settings.alerts", "Alerts")),
+      name: "",
       value: alerts[supervisorAlerts],
     },
   ];
