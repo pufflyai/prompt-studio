@@ -10,7 +10,7 @@ Prompt Studio publishes these tools as extensions. They use the public extension
 | --- | --- | --- |
 | [Planner](../../../extensions/pstdio-planner/README.md) | Tickets, agent attempts, and reviews | `pstdio.planner` |
 | [Notes](../../../extensions/pstdio-notes/README.md) | Markdown notes saved in the project folder | `pstdio.notes` |
-| [Artifacts](../../../extensions/pstdio-artifacts/README.md) | Interactive HTML pages with saved revisions | `pstdio.artifacts` |
+| [Pages](../../../extensions/pstdio-artifacts/README.md) | Interactive HTML pages with saved revisions | `pstdio.artifacts` |
 
 New projects start with Home, Sessions, Onboarding, and Prompt Studio Skills. Onboarding offers agent harnesses and optional tools. Choosing Coding also installs Workspaces. Cloud and performance monitoring can be installed later through Extensions.
 
@@ -24,7 +24,7 @@ The extension is installed and turned on for this project. Its tools appear in t
 
 ![Extensions page filtered to Artifacts, showing an Available row with an Install button.](../../images/install-extension.png)
 
-Use the search field to find a tool by name. **Available** lists extensions you can install; **Installed** lists those installed for the project or your user. This example shows Artifacts before installation. The list changes as you add extensions.
+Use the search field to find a tool by name. **Available** lists extensions you can install; **Installed** lists those installed for the project or your user. The screenshot shows Pages under its former name, Artifacts. The list changes as you add extensions.
 
 ## Install from the terminal
 

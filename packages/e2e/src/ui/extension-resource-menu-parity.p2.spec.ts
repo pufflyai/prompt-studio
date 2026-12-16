@@ -94,7 +94,7 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
     const b = await execute(request, project.id, "artifacts", "publish", { file_path: "b.html" });
     await prepareResourceActionsDashboard(page, project.id);
     await page.goto(`/projects/${project.id}/extensions/pstdio.artifacts/artifacts`);
-    const library = page.frameLocator('iframe[title="Artifacts"]:visible').last();
+    const library = page.frameLocator('iframe[title="Pages"]:visible').last();
     await library.getByRole("button", { name: "Artifact B", exact: true }).click();
     await expect(page).toHaveURL(
       (url) =>

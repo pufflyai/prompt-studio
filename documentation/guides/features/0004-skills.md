@@ -28,7 +28,7 @@ To read skills in the dashboard, install the Skill Browser extension from the ex
 
 ## Ship a skill with your tool
 
-Put the skill folder in the extension package and declare it with `defineSkill`. This is how the Artifacts extension ships its skill:
+Put the skill folder in the extension package and declare it with `defineSkill`. This is how the Pages extension ships its skill:
 
 ```ts
 defineSkill({

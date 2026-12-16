@@ -333,7 +333,7 @@ test("main shortcuts navigate and open creation forms", { tag: "@smoke" }, async
     ["W", "Workspaces", /\/workspaces$/],
     ["N", "Notes", /\/notes$/],
     ["K", "Tickets", /\/tickets$/],
-    ["A", "Artifacts", /\/artifacts$/],
+    ["A", "Pages", /\/artifacts$/],
   ] as const) {
     await page.getByRole("option", { name: "Home", exact: true }).click();
     await showSidenavEntry(page, label);
