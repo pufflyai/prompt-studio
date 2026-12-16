@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import type { App } from "electron";
 import { WindowsCliInstallation } from "./windows-cli-installation";
 
 const execute = promisify(execFile);
@@ -25,8 +26,14 @@ export const runWindowsInstallerEvent = async (
   event: NonNullable<ReturnType<typeof windowsInstallerEvent>>,
   executable: string,
   resources: string,
+  app: App,
 ) => {
   if (event === "obsolete") return;
+  if (event === "uninstall") {
+    if (app.isDefaultProtocolClient("pstdio")) app.removeAsDefaultProtocolClient("pstdio");
+  } else {
+    app.setAsDefaultProtocolClient("pstdio");
+  }
   const installRoot = dirname(dirname(executable));
   const installation = new WindowsCliInstallation({
     installRoot,

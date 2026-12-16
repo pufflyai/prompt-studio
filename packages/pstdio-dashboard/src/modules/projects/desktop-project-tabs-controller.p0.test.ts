@@ -5,9 +5,11 @@ import { join } from "node:path";
 import { getWriter, markInitialCollectionsSyncComplete } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
+import { setDashboardExtensionsReadyProject } from "@/shared/extensions/extension-readiness";
 import { createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
 import { openProjectTabSettings } from "./components/desktop-project-tabs";
 import { DesktopProjectTabsController } from "./desktop-project-tabs-controller";
+import { connectDesktopResourceLinks } from "./desktop-resource-links";
 import { createProjectsModule } from "./module";
 
 const disposals: Array<() => void> = [];
@@ -331,4 +333,41 @@ test("a project tab's settings action opens settings in that project's retained 
   expect(tabs.getActiveWorkbench()).toBe(second);
   expect(opened).toEqual(["second:second"]);
   expect(getDashboardSelectedProjectId(first)).toBe("first");
+});
+
+test("desktop resource links select only available projects and yield to newer tab selections", async () => {
+  const { tabs, workbenchOf } = setup({ selected: "first" });
+  let projectId = "missing";
+  let notify: (() => void) | undefined;
+  const disconnect = connectDesktopResourceLinks(
+    {
+      onResourceLink(listener: () => void) {
+        notify = listener;
+        return () => {
+          notify = undefined;
+        };
+      },
+      takeResourceLink: async () => ({ projectId, extensionId: "pstdio.planner", type: "ticket", id: "ticket" }),
+    },
+    tabs,
+  );
+  await Promise.resolve();
+  expect(tabs.getActiveWorkbench()).toBe(workbenchOf("first"));
+  expect(tabs.getProjectIds()).not.toContain("missing");
+
+  projectId = "second";
+  notify!();
+  await Promise.resolve();
+  const second = workbenchOf("second")!;
+  expect(tabs.getActiveWorkbench()).toBe(second);
+  const notices: string[] = [];
+  const subscription = second.notifications.subscribe((event) => notices.push(event.type));
+  tabs.select("first");
+  setDashboardExtensionsReadyProject(second, projectId);
+  await Promise.resolve();
+  expect(tabs.getActiveWorkbench()).toBe(workbenchOf("first"));
+  expect(notices).toEqual([]);
+  subscription.dispose();
+  disconnect!();
+  expect(notify).toBeUndefined();
 });

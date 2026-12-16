@@ -95,13 +95,14 @@ test("Prompt Studio links preview the configured resource without a workspace an
       `${candidate.source}&projectId=other`,
       "pstdio://extension-resource/ticket",
       "pstdio://extension-resource/ticket/%ZZ",
+      `pstdio://extension-resource/extra/../workspace/linked?projectId=${projectId}`,
     ]) {
       const invalid = { ...candidate, source: uri };
       expect(await handler.resolveResource!(invalid)).toBeNull();
       await handler.open(invalid);
     }
     expect(requested).toEqual([]);
-    expect(errors).toHaveLength(4);
+    expect(errors).toHaveLength(5);
   } finally {
     await workbench.dispose();
     runtime.__PSTDIO_CONFIG__ = previous;

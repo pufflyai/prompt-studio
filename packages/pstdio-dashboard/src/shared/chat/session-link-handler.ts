@@ -1,7 +1,12 @@
 import { PstdioApiError } from "@pstdio/sdk/client";
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { type ChatLinkCandidate, type ChatLinkHandler, isGuessedChatLink, parseChatLink } from "@pstdio/ui/chat-ui";
-import { defaultPageResourceCodec, parseWorkbenchPageUrl, serializeWorkbenchPageUrl } from "pstdio-api-contracts";
+import {
+  defaultPageResourceCodec,
+  parseResourceLink,
+  parseWorkbenchPageUrl,
+  serializeWorkbenchPageUrl,
+} from "pstdio-api-contracts";
 import {
   type ResourceLinkSource,
   resourceLinkFallback,
@@ -105,13 +110,8 @@ const hasWorkspaceFile = async (input: SessionLinkHandlerInput, linkPath: string
 };
 
 const resolveResourceUri = async (workbench: WorkbenchCore, projectId: string, uri: string, signal?: AbortSignal) => {
-  const resource = defaultPageResourceCodec.fromUri(uri);
-  if (!resource || uri.includes("#")) throw new Error("This Prompt Studio resource link is invalid.");
-  const params = new URL(uri).searchParams;
-  for (const [key, value] of params) {
-    if ((key !== "extensionId" && key !== "projectId") || !value.trim() || params.getAll(key).length > 1)
-      throw new Error("This Prompt Studio resource link has invalid parameters.");
-  }
+  const resource = parseResourceLink(uri);
+  if (!resource) throw new Error("This Prompt Studio resource link is invalid.");
   if (resource.projectId && resource.projectId !== projectId)
     throw new Error("This resource belongs to another project.");
   const opening = await resolveDashboardResourceOpening(workbench, { ...resource, projectId }, signal);

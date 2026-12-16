@@ -31,3 +31,20 @@ export const defaultPageResourceCodec: PageResourceCodec = {
   },
   fromUri,
 };
+
+/** Validate the original external link before URL normalization can hide extra path segments. */
+export const parseResourceLink = (uri: string) => {
+  if (!/^pstdio:\/\/extension-resource\/[^/?#]+\/[^/?#]+(?:\?[^#]*)?$/.test(uri) || /\s/.test(uri)) return;
+  try {
+    if (/\p{Cc}/u.test(decodeURIComponent(uri))) return;
+  } catch {
+    return;
+  }
+  const resource = fromUri(uri);
+  if (!resource?.type.trim() || !resource.id.trim()) return;
+  const params = new URL(uri).searchParams;
+  for (const [key, value] of params) {
+    if ((key !== "extensionId" && key !== "projectId") || !value.trim() || params.getAll(key).length > 1) return;
+  }
+  return resource;
+};

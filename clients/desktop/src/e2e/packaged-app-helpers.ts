@@ -106,11 +106,16 @@ const launchPackaged = async <T>(
   home: string,
   runtimeEnvironment: Record<string, string>,
   waitForStartup: (home: string) => Promise<T>,
+  resourceLink?: string,
 ) => {
   const startedAt = Date.now();
   const child = spawnPackagedProcess(
     packageLayout.executable,
-    ["--remote-debugging-port=0", `--user-data-dir=${join(home, "electron-user-data")}`],
+    [
+      "--remote-debugging-port=0",
+      `--user-data-dir=${join(home, "electron-user-data")}`,
+      ...(resourceLink ? [resourceLink] : []),
+    ],
     {
       cwd: home,
       env: { ...packagedEnvironment(home), ...runtimeEnvironment },
@@ -152,8 +157,17 @@ const launchPackaged = async <T>(
   }
 };
 
-export const launchPackagedWindow = async (home: string, runtimeEnvironment: Record<string, string> = {}) => {
-  const { startup: runtime, ...window } = await launchPackaged(home, runtimeEnvironment, waitForDescriptor);
+export const launchPackagedWindow = async (
+  home: string,
+  runtimeEnvironment: Record<string, string> = {},
+  resourceLink?: string,
+) => {
+  const { startup: runtime, ...window } = await launchPackaged(
+    home,
+    runtimeEnvironment,
+    waitForDescriptor,
+    resourceLink,
+  );
   return { ...window, runtime };
 };
 
@@ -171,8 +185,12 @@ export const launchPackagedRecovery = async (home: string, runtimeEnvironment: R
   return window;
 };
 
-export const launchPackagedApp = async (home: string, runtimeEnvironment: Record<string, string> = {}) => {
-  const app = await launchPackagedWindow(home, runtimeEnvironment);
+export const launchPackagedApp = async (
+  home: string,
+  runtimeEnvironment: Record<string, string> = {},
+  resourceLink?: string,
+) => {
+  const app = await launchPackagedWindow(home, runtimeEnvironment, resourceLink);
   try {
     const page = await waitForWorkbenchPage(app.lifecyclePage, app.runtime.origin);
     const visibleAt = await waitForVisibleElement(page, "#root");
@@ -220,6 +238,21 @@ export const waitForExit = (child: ChildProcess) =>
     expect(child.exitCode).toBe(0);
     expect(child.signalCode).toBeNull();
   });
+
+export const forwardPackagedLink = async (home: string, uri: string) => {
+  const child = spawnPackagedProcess(
+    packageLayout.executable,
+    [`--user-data-dir=${join(home, "electron-user-data")}`, uri],
+    {
+      cwd: home,
+      env: packagedEnvironment(home),
+      stdio: "pipe",
+    },
+  );
+  child.stdout.resume();
+  child.stderr.resume();
+  await waitForExit(child);
+};
 
 export const runPackagedCli = (home: string, args: string[], runtimeEnvironment: Record<string, string> = {}) =>
   test.step(`Run packaged CLI ${args[0] ?? ""}`, () =>
