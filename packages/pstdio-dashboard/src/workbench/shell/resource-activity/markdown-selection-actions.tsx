@@ -44,6 +44,7 @@ export const ResourceMarkdownSelectionActions = (props: {
     context: { resource: placement?.resource, placement: placement?.placementIdentity },
   });
   const close = () => {
+    activity?.references?.prune("");
     setDraft(undefined);
     editor.clearHighlight();
   };
@@ -148,7 +149,10 @@ export const ResourceMarkdownSelectionActions = (props: {
                       draft={draft}
                       busy={publishing}
                       onBusyChange={setPublishing}
-                      onChange={setDraft}
+                      onChange={(next) => {
+                        activity.references?.prune(next.body);
+                        setDraft(next);
+                      }}
                       onPosted={() => close()}
                       publish={activity.publish}
                     />

@@ -256,7 +256,7 @@ const NativeChatConversation = (
             chatInputDraft={session.draftText}
             canSubmitDraft={host.account?.blocked ? (text) => host.account?.isCommand(text) === true : undefined}
             onChatInputChange={(text) => {
-              if (text) references?.prune(text);
+              references?.prune(text);
               session.changeDraft({ text });
             }}
             {...chatRunProps(conversation, run, Boolean(pendingActions.stop))}

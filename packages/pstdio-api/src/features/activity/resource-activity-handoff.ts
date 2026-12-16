@@ -54,7 +54,8 @@ const handoffPrompt = async (
 // Include only explicit, owner-qualified references from the handed-off comment itself.
 const handoffReferences = (entry: ResourceActivityEntry) => {
   const refs = new Map<string, ResourceRef>();
-  const references = /```[\s\S]*?(?:```|$)|`[^`\n]*`|\[#[-\p{L}\p{N}_]+\]\((pst:\/\/extension-resource\/[^)\s]+)\)/gu;
+  const references =
+    /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`|\[#[-\p{L}\p{N}_]+\]\((pst:\/\/extension-resource\/[^)\s]+)\)/gu;
   for (const match of entry.body.matchAll(references)) {
     const ref = match[1] ? parseResourceLink(match[1]) : undefined;
     if (
@@ -100,8 +101,8 @@ const launch = async (
         workspaceId: options?.workspaceId,
         harness: { harnessId: target.harnessId, model: target.modelId },
         anchors: [
-          ...handoffReferences(entry),
           { ...access.resource, role: "primary", metadata: { ...access.resource.metadata, activityEntryId: entry.id } },
+          ...handoffReferences(entry),
         ],
       },
     )

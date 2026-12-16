@@ -73,15 +73,14 @@ const createReferences = (
         id: resourceKey(resource),
         label,
         description: resource.type,
-        select() {
+        select(otherText) {
+          const occupied = new Set(
+            [...otherText.matchAll(/#([\p{L}\p{N}_-]+)/gu)].map((match) => match[1]!.toLowerCase()),
+          );
           const base = shorthand ?? title.replace(/[^\p{L}\p{N}_-]+/gu, "-");
           let name = base;
           let i = 1;
-          while (
-            selected.has(name.toLowerCase()) &&
-            resourceKey(selected.get(name.toLowerCase())) !== resourceKey(resource)
-          )
-            name = `${base}-${++i}`;
+          while (occupied.has(name.toLowerCase()) || selected.has(name.toLowerCase())) name = `${base}-${++i}`;
           selected.set(name.toLowerCase(), resource);
           return `#${name}`;
         },

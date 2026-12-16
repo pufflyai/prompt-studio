@@ -434,6 +434,13 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
   expect((await app.deps.sessionService.query(project.id, { anchor: mentioned })).rows.map((row) => row.id)).toEqual([
     launches[0]!.sessionId!,
   ]);
+  const reply = (replyToId: string) =>
+    api.publish(ref, { key: `reply-${replyToId}`, kind: "comment", body: mention, replyToId });
+  expect((await reply(handoff.id)).sessionId).toBe(launches[0]!.sessionId);
+  expect((await reply(fileOnly.id)).sessionId).toBeUndefined();
+  const agent = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: session.id });
+  const discussion = await agent.publish(ref, { key: "discussion", kind: "comment", body: "Check this" });
+  expect((await reply(discussion.id)).sessionId).toBe(session.id);
   expect(launches[1]!.sessionId).toBe(launches[0]!.sessionId);
   await createResourceActivityStore(app.deps.extensionStorageService, project.id).update(ref, handoff.id, (entry) => ({
     ...entry,
@@ -447,7 +454,7 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     body: JSON.stringify({ resource: ref }),
   });
   expect(response.status).toBe(200);
-  expect((await response.json()).items).toHaveLength(8);
+  expect((await response.json()).items).toHaveLength(12);
   const ready = Promise.withResolvers<void>();
   const updated = Promise.withResolvers<void>();
   let close = () => {};

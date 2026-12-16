@@ -11,17 +11,23 @@ export const prepareReferences = async (
   selections: ReadonlyMap<string, ResourceRef> = new Map(),
 ) => {
   const matches = [...text.matchAll(tokens)].filter((match) => match[1]);
-  const names = new Set(matches.map((match) => match[1]!.toLowerCase()));
+  // A picked alias belongs to one occurrence. Repeated typed tokens still require a unique shorthand.
+  const picked = new Map<number, ResourceRef>();
+  const remainingPicks = new Map(selections);
+  const names = new Set<string>();
+  for (const match of matches) {
+    const name = match[1]!.toLowerCase();
+    const ref = remainingPicks.get(name);
+    if (ref) {
+      picked.set(match.index, ref);
+      remainingPicks.delete(name);
+    } else names.add(name);
+  }
   const resolved = new Map<string, ResourceRef>();
   // Limit concurrent provider queries even for pasted text.
   const remaining = names.values();
   const resolve = async () => {
     for (const name of remaining) {
-      const selected = selections.get(name);
-      if (selected) {
-        resolved.set(name, selected);
-        continue;
-      }
       const candidates = await search(name).catch(() => []);
       const exact = candidates.filter(({ resource }) => resource.shorthand?.toLowerCase() === name);
       if (exact.length === 1) resolved.set(name, exact[0]!.resource);
@@ -29,8 +35,8 @@ export const prepareReferences = async (
   };
   await Promise.all(Array.from({ length: Math.min(names.size, 3) }, resolve));
   const targets = new Map<string, ResourceRef>();
-  const body = text.replace(tokens, (literal, name?: string) => {
-    const ref = name && resolved.get(name.toLowerCase());
+  const body = text.replace(tokens, (literal, name: string | undefined, offset: number) => {
+    const ref = picked.get(offset) ?? (name && resolved.get(name.toLowerCase()));
     if (!ref) return literal;
     targets.set(resourceKey(ref), ref);
     const uri = defaultPageResourceCodec.toUri(ref).replaceAll("(", "%28").replaceAll(")", "%29");

@@ -18,7 +18,7 @@ export const sendWithReferences = async (
   resource: ResourceRef | undefined,
   references: ComposerReferences | undefined,
   text: string,
-  send: (text: string) => Promise<unknown>,
+  send: (text: string, confirmed?: () => void) => Promise<unknown>,
 ) => {
   if (!references || !resource || !text.includes("#")) return send(text);
   const prepared = await references.prepare(text);
@@ -26,10 +26,13 @@ export const sendWithReferences = async (
   const receipt: { text: string; created?: ResourceRef } = { text: prepared.text };
   if (resource.type === "session-draft") pending.set(session, receipt);
   try {
-    const result = await send(prepared.text);
-    const target = resource.type === "session" ? resource : receipt.created;
-    if (result !== false && target && (!resource.projectId || resource.projectId === target.projectId))
-      references.posted(prepared.targets, target.id);
+    const confirmed = () => {
+      const target = resource.type === "session" ? resource : receipt.created;
+      if (target && (!resource.projectId || resource.projectId === target.projectId))
+        references.posted(prepared.targets, target.id);
+    };
+    const result = await send(prepared.text, confirmed);
+    if (result !== false) confirmed();
     return result;
   } finally {
     if (pending.get(session) === receipt) pending.delete(session);

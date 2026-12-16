@@ -1,6 +1,6 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { LexicalTypeaheadMenuPlugin, MenuOption } from "@lexical/react/LexicalTypeaheadMenuPlugin";
-import { $createTextNode, $getSelection, $setSelection, COMMAND_PRIORITY_HIGH } from "lexical";
+import { $createTextNode, $getRoot, $getSelection, $setSelection, COMMAND_PRIORITY_HIGH } from "lexical";
 import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CommandMenu } from "../prompt-input/plugins/command-menu-plugin";
@@ -53,7 +53,14 @@ const ReferenceMenu = ({ search }: { search: ReferenceSearch }) => {
         return { leadOffset: text.length - token.length - 1, matchingString: token, replaceableString: `#${token}` };
       }}
       onSelectOption={(option, node, close) => {
-        node?.replace($createTextNode(`${option.suggestion.select()} `)).selectEnd();
+        if (node) {
+          const otherText = $getRoot()
+            .getAllTextNodes()
+            .filter((part) => !part.is(node))
+            .map((part) => part.getTextContent())
+            .join(" ");
+          node.replace($createTextNode(`${option.suggestion.select(otherText)} `)).selectEnd();
+        }
         close();
       }}
       menuRenderFn={(anchor, { options, selectedIndex, setHighlightedIndex, selectOptionAndCleanUp }) =>

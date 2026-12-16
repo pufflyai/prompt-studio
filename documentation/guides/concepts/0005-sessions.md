@@ -12,7 +12,7 @@ While a response is running, press Enter to queue the draft. Press Command+Enter
 
 Type `#` in the chat input or an Activity comment and start typing a name. Choose a result with the mouse or arrow keys and Enter. You can also type a unique shorthand such as `#PS-123` directly. Unknown or ambiguous shorthands stay as text.
 
-After you send, select the reference to open the resource. **Related resources** connects it to the session in both directions. A standalone Activity comment keeps the clickable reference without linking to an open chat. If linking fails, choose **Retry** to retry only the link.
+After you send, select the reference to open the resource. **Related resources** connects it to the session in both directions. Replies in Activity use the session that started the discussion or received its handoff. A standalone Activity comment keeps the clickable reference without linking to an open chat. If linking fails, choose **Retry** to retry only the link.
 
 ## Keep sessions nearby
 

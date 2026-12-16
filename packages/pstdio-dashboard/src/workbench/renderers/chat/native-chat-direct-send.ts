@@ -1,6 +1,7 @@
 import type { ChatDraft, ChatRendererSnapshot, ResourceRef } from "@pstdio/sdk/extensions";
 import type { ChatInputQuestionResponse } from "@pstdio/ui/chat-ui";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
+import { hasDeliveredChatMessage } from "../../extension-host/contributions/chat-submission-identity";
 import type { ComposerReferences } from "../../shell/resource-links/composer-references";
 import { sendWithReferences } from "./chat-references";
 import { nativeChatInputHandler } from "./native-chat-account-submit";
@@ -40,7 +41,8 @@ const nativeChatDirectSend = (input: NativeChatSendInput) => {
     restoreFailedDraft: input.restoreFailedDraft,
     run: async (action) => {
       let accepted = false;
-      return sendWithReferences(session, resource, input.references, action.text, async (text) => {
+      let uncertainId: string | undefined;
+      return sendWithReferences(session, resource, input.references, action.text, async (text, confirmed) => {
         await session.run(
           { ...action, text },
           undefined,
@@ -52,10 +54,23 @@ const nativeChatDirectSend = (input: NativeChatSendInput) => {
               attachments: action.attachments,
             });
             accepted = result.status === "accepted";
+            if (result.status === "uncertain") uncertainId = result.deliveryId;
             return result;
           },
           action.text,
         );
+        const id = uncertainId;
+        if (id && confirmed) {
+          const check = () => {
+            const { conversation, pending } = session.getSnapshot();
+            if (hasDeliveredChatMessage(conversation.messages ?? [], id, action.attachments)) {
+              unsubscribe();
+              confirmed();
+            } else if (!pending?.some((item) => item.deliveryId === id)) unsubscribe();
+          };
+          const unsubscribe = session.subscribe(check);
+          check();
+        }
         return accepted;
       });
     },

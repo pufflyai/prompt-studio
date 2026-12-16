@@ -22,7 +22,7 @@ test("only successful submissions link their own session and a failed link can r
   const links: ResourceRef[][] = [];
   let reject = false;
   const service: ResourceLinksService = {
-    search: async () => [{ resource: ticket }, { resource: report }],
+    search: async () => [{ resource: ticket }, { resource: report }, { resource: { ...sessionRef, label: "RP-6" } }],
     resolve: async () => [],
     list: async () => ({ items: [] }),
     subscribe: () => () => {},
@@ -71,6 +71,15 @@ test("only successful submissions link their own session and a failed link can r
     await post();
     expect(posts[0]).toContain("[#RP-6](pst://extension-resource/report/report?");
     expect(links).toEqual([]);
+    const references = composer.references!;
+    const matches = await references.search("RP", new AbortController().signal);
+    const pick = matches.find((item) => item.description === "session")!;
+    const token = pick.select("See #RP-6 and ");
+    const combined = await references.prepare(`See #RP-6 and ${token} then ${token}`);
+    expect(combined.targets.map((target) => target.id)).toEqual([report.id, sessionRef.id]);
+    expect(combined.text.endsWith(` then ${token}`)).toBe(true);
+    references.prune("");
+    expect((await references.prepare(token)).targets).toEqual([]);
     reject = true;
     await post();
     const retry = workbench.notifications.listNotifications()[0]!.actions![0]!;
@@ -102,6 +111,36 @@ test("only successful submissions link their own session and a failed link can r
     expect(links).toHaveLength(1);
     await handlers.onSubmitMessage("Check #PS-123", []);
     expect(links[1]).toEqual([sessionRef, ticket]);
+    for (const early of [true, false]) {
+      const deliveryId = crypto.randomUUID();
+      const count = links.length;
+      const echo = () =>
+        session.accept({
+          revision: count + 1,
+          snapshot: { messages: [{ id: deliveryId, role: "user", parts: [{ type: "text", text: "#PS-123" }] }] },
+        });
+      const direct = nativeChatSendHandlers({
+        host: {
+          steer: async () => {
+            if (early) echo();
+            return { status: "uncertain", deliveryId, message: "Unconfirmed" };
+          },
+        },
+        session,
+        conversation: { streaming: true, streamingStartedAt: 123, queueSteeringUnavailableReason: null },
+        draft,
+        resource: sessionRef,
+        references,
+        run: session.run,
+      });
+      await direct.onSubmitNow!("#PS-123", []);
+      if (!early) {
+        expect(links).toHaveLength(count);
+        echo();
+      }
+      await Promise.resolve();
+      expect(links[count]).toEqual([sessionRef, ticket]);
+    }
     await session.dispose();
   } finally {
     act(() => root?.unmount());
