@@ -106,7 +106,16 @@ test("older hosts explain how to supply missing credentials", async () => {
 
 test("a verified bot connection explains when receiving Slack messages still needs setup", async () => {
   const { ctx } = await setup({ ...baseConnection, health: "verified" });
-  expect((await channelSettings.body.query(ctx)).groups?.[0]?.params).toContainEqual(
+  const host = await channelSettings.body.query(ctx, { renderer, supportsCredentialFields: true });
+  const legacy = await channelSettings.body.query(ctx);
+  expect(legacy.groups?.[0]?.params).toContainEqual(
+    expect.objectContaining({
+      id: "defaultReplies",
+      type: "readOnly",
+      value: expect.stringContaining("CHANNELS_SLACK_APP_TOKEN"),
+    }),
+  );
+  expect(host.groups?.[0]?.params).toContainEqual(
     expect.objectContaining({
       id: "defaultReplies",
       type: "readOnly",

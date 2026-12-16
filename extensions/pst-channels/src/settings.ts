@@ -53,16 +53,28 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
   return status[value.health];
 };
 
-const setupFields = async (ctx: ExtensionContextBase, t: ReturnType<typeof labels>, value?: Connection) => {
+const setupFields = async (
+  ctx: ExtensionContextBase,
+  t: ReturnType<typeof labels>,
+  value?: Connection,
+  supportsCredentials?: boolean,
+) => {
   if (value?.health !== "verified") return [];
   const { defaultReplies, supervisorAlerts } = await setupStatus(ctx, value);
   const replies = {
-    send_only: t(
-      l10n(
-        "settings.sendOnly",
-        "Sending only. Turn Slack off and save. While off, save the Socket Mode app token. In Open Slack tools → Connections, configure inbound with the Slack app ID and restart.",
-      ),
-    ),
+    send_only: supportsCredentials
+      ? t(
+          l10n(
+            "settings.sendOnly",
+            "Sending only. Turn Slack off and save. While off, save the Socket Mode app token. In Open Slack tools → Connections, configure inbound with the Slack app ID and restart.",
+          ),
+        )
+      : t(
+          l10n(
+            "settings.sendOnlyLegacy",
+            "Sending only. Turn Slack off and save. Set CHANNELS_SLACK_APP_TOKEN before launch and grant access in Extensions. In Open Slack tools → Connections, configure inbound with the Slack app ID and restart.",
+          ),
+        ),
     no_default: t(
       l10n(
         "settings.noDefault",
@@ -227,7 +239,7 @@ export const channelSettings = defineView({
             defaultCollapsed: !value && !input?.supportsCredentialFields,
             description: connectionSummary(t, value, input?.supportsCredentialFields),
             params: [
-              ...(await setupFields(ctx, t, value)),
+              ...(await setupFields(ctx, t, value, input?.supportsCredentialFields)),
               {
                 id: "teamId",
                 type: "text",
