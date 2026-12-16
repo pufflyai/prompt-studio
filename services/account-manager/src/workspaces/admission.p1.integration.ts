@@ -40,9 +40,13 @@ test("a workspace that crosses the UTC month boundary reserves its full cost in 
 
 test("independent deployment controllers share the same effective monthly budget", async () => {
   const token = "local-budget-policy-test-token";
-  const config = { namespace: "workspace-pods", token, templates: { test: { cents: 100, minutes: 120 } } };
+  const config = {
+    namespace: "workspace-pods",
+    token,
+    templates: { test: { cents: 100, minutes: 120 }, large: { cents: 10000, minutes: 120 } },
+  };
   const warnings: unknown[] = [];
-  const endpoints = ["staging", "production"].map((deployment) =>
+  const endpoints = ["staging", "production", "other"].map((deployment) =>
     createWorkspaceAdmission(pool, { ...config, deployment }, (event) => warnings.push(event)),
   );
   const request = (target: number, path: string, body: unknown) =>
@@ -71,6 +75,11 @@ test("independent deployment controllers share the same effective monthly budget
   await owner.query("INSERT INTO pstdio_workspace_budget.months SELECT month, 19680 FROM unnest($1::date[]) AS month", [
     monthly,
   ]);
+  // Use 30,000 cents of the shared 50,000 across previously admitted work.
+  // This exceeds the former ceiling while leaving 320 cents after fixed costs.
+  for (let i = 0; i < 3; i++) {
+    expect((await request(2, "", { ...launch(), template_name: "large" })).status).toBe(200);
+  }
   using clock = spyOn(performance, "now").mockReturnValue(0);
   const flights = Array.from({ length: 5 }, (_, i) => ({ target: i % 2, input: launch() }));
   const decisions = await Promise.all(flights.map(({ target, input }) => request(target, "", input)));
@@ -108,7 +117,7 @@ test("independent deployment controllers share the same effective monthly budget
   expect((await request(1, "", launch())).status).toBe(403);
   expect(warnings).toHaveLength(count + 1);
 
-  // The three admitted launches have charged 300 cents. Exactly 100 more must fit.
+  // The three small launches have charged another 300 cents. Exactly 100 more must fit.
   await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 19600");
   expect((await request(1, "", launch())).status).toBe(200);
   expect((await request(1, "", launch())).status).toBe(403);

@@ -181,7 +181,7 @@ export function createWorkspaceAdmission(
       // Reserve the entire amount in every touched UTC month. Retain the charge after releasing the slot.
       const { rows: months } = await client.query<BudgetMonth>(
         `WITH required AS (SELECT unnest($1::date[]) AS month)
-         SELECT required.month::text, (20000 - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
+         SELECT required.month::text, (50000 - funded.fixed_cents - coalesce(sum(charge.cents), 0))::int AS remaining
          FROM required LEFT JOIN ${schema}.months funded ON funded.month = required.month
          LEFT JOIN ${schema}.charges charge ON charge.month = required.month
          GROUP BY required.month, funded.fixed_cents ORDER BY required.month`,

@@ -197,8 +197,11 @@ runtime, boot, node scale-down, storage, transfer and applicable taxes in the
 reservation calculation. Keep warm capacity outside the dynamic worker pools
 unless its maximum cost is already included in the monthly fixed allocation.
 
-A single shared transaction checks the monthly ceiling of 20,000 cents for
-both deployments and reserves the full maximum before allowing a workspace.
+A single shared transaction checks the monthly ceiling of 50,000 cents ($500) for
+all deployments and reserves the full maximum before allowing a workspace.
+The ceiling applies to every UTC month. Upgrading the admission sidecar keeps
+all recorded charges and needs no ledger reset. The separate 20,000-cent
+limits on fixed allocations and individual reservations still apply.
 An unconfigured month or an overdue unresolved reservation closes admission.
 Terminal workspaces free their slot after the controller supplies termination
 evidence. The full charge remains reserved against that month's allowance.
