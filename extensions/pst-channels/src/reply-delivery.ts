@@ -1,4 +1,5 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { readAnswerDecision, saveAnswerDecision } from "./answer-decision";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
 import { type InboundContext, replyJournal, setInboundStatus } from "./inbound-status";
@@ -81,9 +82,26 @@ export type FinalReply = {
 const readAnswer = ({ ctx, event, receipt, answer }: FinalReply, limit = maxSlackMessageLength) =>
   answer === undefined ? readFinal(ctx, event, receipt, { limit }) : shorten(answer, limit);
 
+// Multipart and stream replies take several Slack writes. The answer is decided before the first
+// one, so a retry finishes the reply even when the transcript no longer shows it.
+const decideAnswer = async (reply: FinalReply, limit: number) => {
+  if (reply.answer !== undefined) return shorten(reply.answer, limit);
+  const { ctx, event, receipt } = reply;
+  const { record, decided } = await readAnswerDecision(ctx.storage, event, receipt.requestId);
+  if (decided?.answer) return shorten(decided.answer, limit);
+  if (decided) {
+    await setInboundStatus(ctx, event, "failed", decided.diagnostic ?? "missing_reply");
+    return;
+  }
+  // Long enough for every reply format, so a changed format still sends the same answer.
+  const answer = await readFinal(ctx, event, receipt, { limit: Math.max(maxSlackReplyLength, maxSlackStreamLength) });
+  if (!answer || !(await saveAnswerDecision(ctx.storage, record, answer))) return;
+  return shorten(answer, limit);
+};
+
 const sendMultipart = async (reply: FinalReply) => {
   const { ctx, event, receipt, running, transport, authorize } = reply;
-  const text = await readAnswer(reply, maxSlackReplyLength);
+  const text = await decideAnswer(reply, maxSlackReplyLength);
   if (!text) return;
   const plan = planReplySegments(event.conversationId, receipt.requestId, text);
   const journal = deliveryJournal(ctx.storage);
@@ -139,7 +157,7 @@ const sendReply = async (final: FinalReply) => {
 
 const sendStreamReply = async (reply: FinalReply, stream: NonNullable<DeliveryTransport["stream"]>) => {
   const { ctx, event, receipt, running, authorize } = reply;
-  const text = await readAnswer(reply, maxSlackStreamLength);
+  const text = await decideAnswer(reply, maxSlackStreamLength);
   if (!text) return;
   const { status, waitingForDeliveryId } = await streamSlackReply({
     ctx,
