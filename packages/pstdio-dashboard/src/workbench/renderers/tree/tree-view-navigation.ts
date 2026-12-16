@@ -13,13 +13,10 @@ export const shouldSelectTreeNodeForNavigationTarget = (target: NavigationTarget
 };
 
 export const createToggleTreeSection =
-  (workbench: WorkbenchCore, treeViewId: string, expandedIds: string[], stateScope?: string) => (sectionId: string) => {
-    getWorkbenchRenderers(workbench).setSectionExpanded(
-      treeViewId,
-      sectionId,
-      !expandedIds.includes(sectionId),
-      stateScope,
-    );
+  (workbench: WorkbenchCore, treeViewId: string, stateScope?: string) => (sectionId: string) => {
+    const trees = getWorkbenchRenderers(workbench);
+    const expandedIds = trees.getTreeState(treeViewId, stateScope).expandedSectionIds;
+    trees.setSectionExpanded(treeViewId, sectionId, !expandedIds.includes(sectionId), stateScope);
   };
 
 interface ToggleTreeNodeContext {
@@ -30,7 +27,6 @@ interface ToggleTreeNodeContext {
   header: TreeViewSection[];
   footer: TreeViewSection[];
   childrenByNodeId: Record<string, TreeNode[]>;
-  expandedNodeIds: string[];
   loadChildren(node: TreeNode): void;
 }
 
@@ -40,8 +36,9 @@ export const createToggleTreeNode = (context: ToggleTreeNodeContext) => (nodeId:
     findNodeInSections([...context.header, ...context.footer], nodeId, context.childrenByNodeId);
   if (!node) return;
 
-  const expanded = context.expandedNodeIds.includes(nodeId);
-  getWorkbenchRenderers(context.workbench).setNodeExpanded(context.treeViewId, nodeId, !expanded, context.stateScope);
+  const trees = getWorkbenchRenderers(context.workbench);
+  const expanded = trees.getTreeState(context.treeViewId, context.stateScope).expandedNodeIds.includes(nodeId);
+  trees.setNodeExpanded(context.treeViewId, nodeId, !expanded, context.stateScope);
   if (expanded) return;
 
   context.loadChildren(node);

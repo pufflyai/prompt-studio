@@ -32,14 +32,23 @@ export const folderErrorMessage = (choice: ProjectCopy, error: unknown) => {
   return `Prompt Studio could not prepare the project folder.${reason} Retry to finish opening it.`;
 };
 
-/** An already downloaded project without a folder here gets the folder a person chose for it. */
-export const recordChosenFolder = (
-  copies: ReturnType<typeof createProjectCopyStore>,
-  login: CopyDevice,
-  projectId: string,
-  name: string,
-  folder: string,
-) => {
+interface ProjectCopyRequest {
+  copies: ReturnType<typeof createProjectCopyStore>;
+  folderErrors: Map<string, string>;
+  choice?: ProjectCopy;
+  folder?: string;
+  login: CopyDevice;
+  id: string;
+  project(id: string): Promise<{ name: string } | null | undefined>;
+}
+
+export const requestProjectCopy = async (input: ProjectCopyRequest) => {
+  const { copies, folderErrors, choice, folder, login, id: projectId } = input;
+  if (choice) return requestManualCopy(copies, folderErrors, choice, folder);
+  if (!folder) return;
+  // Automatic discovery can finish before another sync source makes the project unready again.
+  // Persist the choice now so the next ready notification can attach the folder.
+  const name = (await input.project(projectId))?.name ?? projectId;
   const { managerOrigin, accountId, userId, deviceId } = login;
   return copies.write({
     managerOrigin,
@@ -53,15 +62,8 @@ export const recordChosenFolder = (
   });
 };
 
-/** A folder chosen while a retry runs is kept for when the download finishes. */
-export const keepChosenFolder = async <T>(
-  copies: ReturnType<typeof createProjectCopyStore>,
-  folderErrors: Map<string, string>,
-  choice: ProjectCopy | undefined,
-  folder: string | undefined,
-  result: T,
-) => {
-  if (folder) await requestManualCopy(copies, folderErrors, choice, folder);
+export const keepChosenFolder = async <T>(request: ProjectCopyRequest, result: T) => {
+  if (request.folder) await requestProjectCopy(request);
   return result;
 };
 

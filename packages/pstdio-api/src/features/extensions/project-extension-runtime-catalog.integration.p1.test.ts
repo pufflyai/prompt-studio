@@ -17,6 +17,7 @@ let sourcePath: string;
 let projectId: string;
 let previousPstdioHome: string | undefined;
 let previousDefaultExtensions: string | undefined;
+let previousLogTargets: string | undefined;
 
 const writeExtension = (root: string, commandTitle: string, name = "lab") => {
   const extensionRoot = join(root, "extensions", name);
@@ -150,6 +151,9 @@ beforeEach(async () => {
   tempRoot = mkdtempSync(join(tmpdir(), "pstdio-runtime-catalog-integration-"));
   previousPstdioHome = process.env.PSTDIO_HOME;
   previousDefaultExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
+  previousLogTargets = process.env.PSTDIO_LOG_TARGETS;
+  // Keep diagnostics in the test output without blocking worker shutdown on the shared log lock.
+  process.env.PSTDIO_LOG_TARGETS = "stdout";
   process.env.PSTDIO_HOME = join(tempRoot, "home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   handle = await createTestApp({
@@ -181,12 +185,17 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await handle.close();
-  if (previousPstdioHome === undefined) delete process.env.PSTDIO_HOME;
-  else process.env.PSTDIO_HOME = previousPstdioHome;
-  if (previousDefaultExtensions === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
-  else process.env.PSTDIO_DEFAULT_EXTENSIONS = previousDefaultExtensions;
-  rmSync(tempRoot, { recursive: true, force: true });
+  try {
+    await handle.close();
+  } finally {
+    if (previousPstdioHome === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = previousPstdioHome;
+    if (previousDefaultExtensions === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
+    else process.env.PSTDIO_DEFAULT_EXTENSIONS = previousDefaultExtensions;
+    if (previousLogTargets === undefined) delete process.env.PSTDIO_LOG_TARGETS;
+    else process.env.PSTDIO_LOG_TARGETS = previousLogTargets;
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
 });
 
 test.each([

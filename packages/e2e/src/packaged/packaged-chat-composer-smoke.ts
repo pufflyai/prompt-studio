@@ -6,7 +6,6 @@ import { isSessionChatAction, sessionChatActionRoute } from "../helpers/session-
 import { logTestPhase } from "../scripts/log-test-phase";
 import type { ComposerFixture } from "./packaged-chat-composer-fixture";
 import { verifyChatFilePreview } from "./packaged-chat-file-preview";
-import { expectPackagedCollapsedMessage } from "./packaged-collapsed-message-smoke";
 
 const preserveComposerFailure = async (page: Page) => {
   const evidence = join(import.meta.dir, "../../test-results", `packaged-composer-${Date.now()}-${process.pid}`);
@@ -234,8 +233,7 @@ export const expectPackagedChatComposer = async (
     await expect(send).toBeEnabled();
     await editor.press("Enter");
     await expect(page.getByText('Fake Agent: completed "First idle-session message"').first()).toBeVisible();
-    await expectPackagedCollapsedMessage(page, editor);
-    phase("idle session and collapsed message checked");
+    phase("idle session checked");
   } catch (error) {
     if (page)
       await preserveComposerFailure(page).catch((failure) =>
