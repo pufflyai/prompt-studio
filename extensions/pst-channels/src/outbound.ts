@@ -14,7 +14,7 @@ import {
 } from "./store";
 import { alertAllowed } from "./supervisor-alerts";
 
-const lookupPending = async (ctx: CommandContext, status: "queued" | "failed") =>
+const lookupPending = async (ctx: CommandContext, status: "queued" | "failed" | "sending") =>
   ctx.storage.records.query({
     index: "deliveries",
     where: {
@@ -72,8 +72,13 @@ export const outboundWorker = async (
 
   while (await localGateway()) {
     await drainInbound(ctx, running, transport, localGateway);
-    const [queued, retryable] = await Promise.all([lookupPending(ctx, "queued"), lookupPending(ctx, "failed")]);
-    for (const { fields } of [...queued.records, ...retryable.records]) {
+    // Sending deliveries this worker no longer attempts become uncertain, without posting again.
+    const [interrupted, queued, retryable] = await Promise.all([
+      lookupPending(ctx, "sending"),
+      lookupPending(ctx, "queued"),
+      lookupPending(ctx, "failed"),
+    ]);
+    for (const { fields } of [...interrupted.records, ...queued.records, ...retryable.records]) {
       if (signal.aborted) return;
       if (typeof fields.id !== "string") continue;
       const result = await dispatchDelivery({
@@ -86,7 +91,7 @@ export const outboundWorker = async (
         authorize,
         loadText: (pending) => readDeliveryText(ctx.storage, pending),
       });
-      if (result) await ctx.events.emit(channelsChanged, { section: "deliveries" });
+      if (result && result.status !== "sending") await ctx.events.emit(channelsChanged, { section: "deliveries" });
     }
     await sleep(500, undefined, { signal }).catch((error: unknown) => {
       if (!signal.aborted) throw error;

@@ -713,6 +713,51 @@ test("a plan that has not reached Slack when the run completes is withdrawn", as
   expect(plan).toMatchObject({ status: "abandoned", error: "superseded" });
 });
 
+// Fails the next save that marks a delivery delivered, after Slack accepted its post.
+const failNextDeliveredSave = (storage: ReturnType<typeof createMemoryStorage>) => {
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  let armed = true;
+  storage.records.commitIfCurrent = async (input) => {
+    const delivered = input.edits.some(
+      (edit) => "replace" in edit && (edit.replace as { status?: string } | undefined)?.status === "delivered",
+    );
+    if (armed && delivered) {
+      armed = false;
+      throw new Error("storage unavailable");
+    }
+    return commit(input);
+  };
+};
+
+test("a plan whose delivered status failed to save becomes uncertain and is never posted again", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  failNextDeliveredSave(storage);
+  await drain(3);
+  expect(posts).toEqual([opening]);
+  const plan = await deliveryJournal(storage).read(planStepIds((await inbound())!, requestId).plan);
+  expect(plan).toMatchObject({ status: "uncertain", error: "delivery_uncertain", workerId: running.runId });
+  finish("completed");
+  await drain(4);
+  expect(posts).toEqual([opening, "The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("a reply whose delivered status failed to save becomes uncertain and is never posted again", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = toolFirst("").slice(0, 2);
+  await drain(2);
+  failNextDeliveredSave(storage);
+  finish("completed", toolFirst("The build is green again."));
+  await drain(4);
+  expect(posts).toEqual(["The build is green again."]);
+  const event = (await inbound())!;
+  expect(event).toMatchObject({ status: "uncertain", diagnostic: "delivery_uncertain" });
+  expect(await deliveryJournal(storage).read(replyId(event))).toMatchObject({ status: "uncertain" });
+});
+
 test("an uncertain plan never holds back the answer", async () => {
   const { state, posts, transport, drain, finish, inbound } = await setup();
   await drain(2);
