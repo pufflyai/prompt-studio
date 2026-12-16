@@ -1,6 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers, type WorkbenchWidgetPlacement } from "../../model";
+import { useWorkbenchPanelMenusPresent } from "./use-panel-menu";
 import { treeMenuHasContent, usePanelMenuContent } from "./use-panel-menu-content";
 
 test("a resource menu omits its sole self row but retains other resources and pagination", () => {
@@ -141,6 +142,44 @@ test("a menu starts observing when its tree registers after the placement mounts
       });
     });
     expect(calls).toBe(1);
+  } finally {
+    await act(async () => renderer?.unmount());
+    renderer = undefined;
+    await workbench.dispose();
+  }
+});
+
+test("empty panel menu slots ignore unrelated navigation but follow late placeholders", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const workbench = createWorkbench();
+  const renders: boolean[] = [];
+  const Probe = () => {
+    renders.push(useWorkbenchPanelMenusPresent(workbench, "secondary"));
+    return null;
+  };
+  try {
+    await act(async () => {
+      renderer = create(<Probe />);
+    });
+    expect(renders).toEqual([false]);
+    await act(async () =>
+      workbench.pages.setNavigationLocation({ page: { kind: "page", extensionId: "example", id: "list" } }),
+    );
+    expect(renders).toEqual([false]);
+    await act(async () => workbench.layout.setRegionSize("main", 450));
+    expect(renders).toEqual([false]);
+    let placeholder: { dispose(): void };
+    await act(async () => {
+      placeholder = workbench.layout.registerPlaceholder({
+        id: "menu",
+        title: "Tools",
+        region: "secondary-left-menu",
+        rendererId: "tools",
+      });
+    });
+    expect(renders.at(-1)).toBe(true);
+    await act(async () => placeholder.dispose());
+    expect(renders.at(-1)).toBe(false);
   } finally {
     await act(async () => renderer?.unmount());
     renderer = undefined;
