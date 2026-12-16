@@ -23,11 +23,11 @@ Mention Supervisor once, and later replies from allowed teammates in that thread
 
 ## How it works
 
-Ask Supervisor from Activity, Slack or `pst`, or let its routines check the project. It tracks the work in tickets and hands it to agents.
+Chat with Supervisor in Prompt Studio, in Slack or from `pst`, or let its routines check the project. It tracks the work in tickets and hands it to agents.
 
-![Activity, Slack threads, the pst CLI and routines reach Supervisor, which starts with approved instructions and project memory. It creates and updates tickets, starts agents on ready tickets, resumes or replaces stalled work, diagnoses failing checks, proposes memory changes you approve, and reports in Activity and Slack threads](../../../../../documentation/images/prompt-studio-0-52-supervisor-light.svg)
+![Supervisor’s chat in Prompt Studio, Slack threads, the pst CLI and routines reach Supervisor, which starts with approved instructions and project memory. It creates and updates tickets, starts agents on ready tickets, resumes or replaces stalled work, diagnoses failing checks, proposes memory changes you approve, and posts updates in Prompt Studio and Slack threads](../../../../../documentation/images/prompt-studio-0-52-supervisor-light.svg)
 
-![Activity, Slack threads, the pst CLI and routines reach Supervisor, which starts with approved instructions and project memory. It creates and updates tickets, starts agents on ready tickets, resumes or replaces stalled work, diagnoses failing checks, proposes memory changes you approve, and reports in Activity and Slack threads](../../../../../documentation/images/prompt-studio-0-52-supervisor-dark.svg)
+![Supervisor’s chat in Prompt Studio, Slack threads, the pst CLI and routines reach Supervisor, which starts with approved instructions and project memory. It creates and updates tickets, starts agents on ready tickets, resumes or replaces stalled work, diagnoses failing checks, proposes memory changes you approve, and posts updates in Prompt Studio and Slack threads](../../../../../documentation/images/prompt-studio-0-52-supervisor-dark.svg)
 
 Supervisor learns from completed tasks by proposing memory changes, and you approve each one.
 
@@ -57,7 +57,7 @@ pst pstdio.agents memory read \
 ## Other improvements
 
 - Press **Command+Enter** on Mac or **Ctrl+Enter** on Windows and Linux to send a follow-up while a supported agent is working.
-- Reply to individual review findings in **Activity** and resolve each discussion separately.
+- Reply to individual review findings on a ticket and resolve each discussion separately.
 - Drag inward from a closed panel’s edge to reopen and resize it.
 - Install an extension from a folder or link a shared folder to receive updates.
 

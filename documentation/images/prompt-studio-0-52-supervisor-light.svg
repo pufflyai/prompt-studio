@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="766" viewBox="0 0 640 766" role="img" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
-<title>Supervisor diagram: Activity, Slack threads, the pst CLI and routines that run every two hours reach Supervisor, which starts with approved instructions and project memory. It creates and updates tickets, starts agents on ready tickets, resumes or replaces stalled work, diagnoses failing checks on pull requests, proposes memory changes you approve, and reports in Activity and Slack threads.</title>
+<title>Supervisor diagram: Supervisor’s chat in Prompt Studio, Slack threads, the pst CLI and routines that run every two hours reach Supervisor, which starts with approved instructions and project memory. It creates and updates tickets, starts agents on ready tickets, resumes or replaces stalled work, diagnoses failing checks on pull requests, proposes memory changes you approve, and posts updates in Prompt Studio and Slack threads.</title>
 <rect width="640" height="766" rx="20" fill="#FFFFFF"/>
 <text x="20" y="32" font-size="15" font-weight="600" letter-spacing="1.2" fill="#5A5F67">ASK OR SCHEDULE</text>
 <rect x="20" y="48" width="290" height="76" rx="14" fill="#F0F5F1"/>
-<text x="165" y="80" text-anchor="middle" font-size="21" font-weight="600" fill="#22252C">Activity</text>
-<text x="165" y="106" text-anchor="middle" font-size="16" fill="#5A5F67">reply or start a conversation</text>
+<text x="165" y="80" text-anchor="middle" font-size="21" font-weight="600" fill="#22252C">Prompt Studio</text>
+<text x="165" y="106" text-anchor="middle" font-size="16" fill="#5A5F67">chat with Supervisor</text>
 <rect x="330" y="48" width="290" height="76" rx="14" fill="#F0F5F1"/>
 <text x="475" y="80" text-anchor="middle" font-size="21" font-weight="600" fill="#22252C">Slack thread</text>
 <text x="475" y="106" text-anchor="middle" font-size="16" fill="#5A5F67">mention once</text>
@@ -40,5 +40,5 @@
 <text x="165" y="728" text-anchor="middle" font-size="16" fill="#5A5F67">learns, with your approval</text>
 <rect x="330" y="670" width="290" height="76" rx="14" fill="#F0F5F1"/>
 <text x="475" y="702" text-anchor="middle" font-size="21" font-weight="600" fill="#22252C">Updates</text>
-<text x="475" y="728" text-anchor="middle" font-size="16" fill="#5A5F67">in Activity and Slack threads</text>
+<text x="475" y="728" text-anchor="middle" font-size="16" fill="#5A5F67">in Prompt Studio and Slack</text>
 </svg>
