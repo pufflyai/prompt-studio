@@ -206,6 +206,10 @@ test("saved swimlanes use an independent field and survive option changes", () =
   expect(
     cleanBoardView(defaults, view, [...fields, { ...track, options: track.options?.slice(0, 1) }]).settings,
   ).toMatchObject({ swimlanes: { field: "track", values: ["web"] } });
+  const remaining = [...fields, { ...track, options: track.options?.slice(2) }];
+  expect(cleanBoardView(defaults, view, remaining).settings).toMatchObject({ swimlanes: null });
+  const all = { ...view, settings: { ...board, swimlanes: { field: "track" } } };
+  expect(cleanBoardView(defaults, all, remaining).settings).toEqual(all.settings);
   expect(cleanBoardView(defaults, view, fields).settings).toEqual({ ...board, swimlanes: null });
   for (const swimlanes of [null, "extension"] as const) {
     const settings = { ...board, swimlanes };

@@ -8,6 +8,41 @@ import { installFixture } from "./install-extension.fixture";
 
 const fixture = installFixture();
 const { createProject, packageJson, extensionFiles, addFolder } = fixture;
+test("scoped diagnostics resolve a repo lane against a user board", async () => {
+  const project = await createProject("Cross-root lanes");
+  const user = join(fixture.tempRoot, "pstdio-home/extensions/board");
+  const repo = join(project.repoPath, ".pstdio/extensions/tracks");
+  const manifest = JSON.parse(packageJson("board"));
+  delete manifest.pstdio;
+  try {
+    await Bun.write(join(user, "package.json"), JSON.stringify(manifest));
+    await Bun.write(
+      join(user, "extension.ts"),
+      `export default {
+        views:[{id:"tickets",ref:{kind:"view",id:"tickets"},title:"Tickets",body:{kind:"kanban",query:async()=>({rows:[]})}}]
+      }`,
+    );
+    await Bun.write(join(repo, "package.json"), packageJson("tracks"));
+    await Bun.write(
+      join(repo, "extension.ts"),
+      `export default {
+        commands:[{id:"lookup",title:"Lookup",ref:{kind:"command",id:"lookup"},readOnly:true,run:async()=>({rows:[],nextCursor:null})}],
+        boardLanes:[{target:{extensionId:"test.board",kind:"view",id:"tickets"},query:{kind:"command",id:"lookup"}}]
+      }`,
+    );
+    const path = `/v1/projects/${project.id}/extensions/diagnostics`;
+    const scoped = await (await fixture.handle.app.request(`${path}?scope=repo`)).json();
+    expect(scoped.roots).toHaveLength(1);
+    expect(scoped.roots[0].check.errorCount).toBe(0);
+    expect(scoped.roots[0].check.boardLanes).toMatchObject([{ viewId: "test.board.view.tickets" }]);
+    const both = await (await fixture.handle.app.request(path)).json();
+    expect(both.roots[0].check.boardLanes ?? []).toHaveLength(0);
+    expect(both.roots[1].check.boardLanes).toEqual(scoped.roots[0].check.boardLanes);
+  } finally {
+    rmSync(user, { recursive: true, force: true });
+  }
+});
+
 describe("POST /v1/projects/:projectId/extensions/install", () => {
   test("copies the folder into the project's extensions folder and enables it", async () => {
     const project = await createProject("Drop Project");

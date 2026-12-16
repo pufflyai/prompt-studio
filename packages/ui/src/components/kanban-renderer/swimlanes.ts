@@ -47,7 +47,8 @@ export const buildSwimlanes = (
     lanes.set(value, lane);
     return lane;
   };
-  for (const option of selected.length ? selected : options) addLane(option.label, option.value, option.color);
+  if (config.values && !selected.length) return;
+  for (const option of selected) addLane(option.label, option.value, option.color);
   const empty = emptyGroupLabel(field);
   const membership = new Map<string, Swimlane>();
   const hasOther = options.some((option) => !lanes.has(option.value));
@@ -102,6 +103,6 @@ export const cleanSwimlanes = (settings: KanbanRendererSettings, attributes: Att
   if (!config.values) return config;
   const options = new Set(getEnumOptions(field.type).map((o) => o.value));
   const values = config.values.filter((value) => options.has(value));
-  if (values.length === config.values.length) return config;
-  return values.length ? { field: config.field, values } : { field: config.field };
+  if (!values.length) return null;
+  return values.length === config.values.length ? config : { field: config.field, values };
 };

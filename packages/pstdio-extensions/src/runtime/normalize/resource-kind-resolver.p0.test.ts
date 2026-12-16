@@ -208,7 +208,13 @@ test("companion lane handlers require the authorized project and enabled target 
   const runtime = normalizeExtensionSources([companion, source("notes", defineExtension({ views: boards }))]);
   const { createCommandRunner } = await import("../runner/runner");
   const { makeStorage, stubEnvironment } = await import("../runner/runner.test-fixture");
-  const runner = createCommandRunner(runtime, { buildEnvironment: () => stubEnvironment(makeStorage().api) });
+  const events: string[] = [];
+  const runner = createCommandRunner(runtime, {
+    buildEnvironment: () => stubEnvironment(makeStorage().api),
+    onDidDispatchEvent: (id) => {
+      events.push(id);
+    },
+  });
   expect(runtime.boardLanes).toHaveLength(1);
   const lane = runtime.boardLanes![0]!;
   const withoutView = createCommandRunner(normalizeExtensionSources([companion]), {
@@ -257,6 +263,7 @@ test("companion lane handlers require the authorized project and enabled target 
     params: { viewId: lane.viewId, projectId: "p", columnKeys: ["closed"], limit: 1 },
   });
   expect(wrongColumns.ok).toBe(false);
+  expect(events).toEqual([]);
   const competing = normalizeExtensionSources([
     companion,
     source("invalid", invalidClaim.definition),

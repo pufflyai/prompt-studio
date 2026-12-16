@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Icon, IconButton, Text } from "@chakra-ui/react";
+import { Box, Button, Flex, Icon, IconButton, Text, useSlotRecipe } from "@chakra-ui/react";
 import {
   closestCenter,
   DndContext,
@@ -50,55 +50,39 @@ interface LaneRowProps {
 
 const LaneRow = (props: LaneRowProps) => {
   const { option, onRemove, canReorder } = props;
+  const styles = useSlotRecipe({ key: "kanbanLaneRow" })();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: option.value,
     disabled: !canReorder,
   });
   return (
-    <HStack
+    <Flex
       ref={setNodeRef}
-      gap="2xs"
-      borderRadius="sm"
-      position="relative"
-      zIndex={isDragging ? 1 : undefined}
-      bg={isDragging ? "bg.muted" : undefined}
+      css={styles.row}
+      data-dragging={isDragging || undefined}
       style={{ transform: CSS.Translate.toString(transform && { ...transform, x: 0 }), transition }}
     >
-      <HStack
+      <Flex
         ref={setActivatorNodeRef}
         {...(canReorder && attributes)}
         {...listeners}
         aria-label={canReorder ? `Reorder ${option.label} lane` : undefined}
-        flex="1"
-        minW="0"
-        gap="xs"
-        px="xs"
-        minH="1.75rem"
-        borderRadius="sm"
-        cursor={canReorder ? "grab" : undefined}
-        _active={{ cursor: canReorder ? "grabbing" : undefined }}
-        _hover={{ bg: canReorder ? "bg.hover" : undefined }}
-        focusVisibleRing="inside"
-        userSelect="none"
+        data-reorderable={canReorder || undefined}
+        css={styles.handle}
       >
-        {canReorder && <Icon as={GripVertical} boxSize="0.875rem" color="fg.muted" />}
-        <Box
-          colorPalette={option.color ?? "gray"}
-          bg="colorPalette.solid"
-          boxSize="2"
-          flexShrink={0}
-          borderRadius="xs"
-        />
+        {canReorder && <Icon as={GripVertical} css={styles.grip} />}
+        <Box colorPalette={option.color ?? "gray"} css={styles.swatch} />
         <LaneName name={option.label} />
-      </HStack>
+      </Flex>
       <IconButton size="2xs" variant="ghost" aria-label={`Remove ${option.label} lane`} onClick={onRemove}>
         <X />
       </IconButton>
-    </HStack>
+    </Flex>
   );
 };
 
 export const SwimlaneControls = ({ attributes, settings, extensionLaneAvailable, onChange }: SwimlaneControlProps) => {
+  const styles = useSlotRecipe({ key: "kanbanLaneRow" })();
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
@@ -137,7 +121,7 @@ export const SwimlaneControls = ({ attributes, settings, extensionLaneAvailable,
         }}
       />
       {field && (
-        <ScrollArea maxH="12rem" flexShrink={0}>
+        <ScrollArea maxH="kanban-lane-list" flexShrink={0}>
           <DndContext
             sensors={sensors}
             collisionDetection={(args) => (args.pointerCoordinates ? pointerWithin(args) : closestCenter(args))}
@@ -159,11 +143,7 @@ export const SwimlaneControls = ({ attributes, settings, extensionLaneAvailable,
               key={option.value}
               variant="ghost"
               size="xs"
-              width="full"
-              height="auto"
-              minH="1.75rem"
-              justifyContent="flex-start"
-              color="fg.muted"
+              css={styles.add}
               aria-label={`Add ${option.label} lane`}
               onClick={() => update([...values, option.value])}
             >

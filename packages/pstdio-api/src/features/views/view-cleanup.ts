@@ -84,7 +84,7 @@ const cleanKanbanSettings = (settings: KanbanViewSettings, defaults: KanbanViewS
     columnGrouping,
     rowGrouping,
     ...(swimlanes
-      ? { swimlanes: laneField ? { field: laneField.id, ...(values?.length ? { values } : {}) } : null }
+      ? { swimlanes: laneField && values?.length !== 0 ? { field: laneField.id, ...(values ? { values } : {}) } : null }
       : {}),
     ...(subGroupings ? { subGroupings } : {}),
     displayProperties: settings.displayProperties.filter((id) => idsFor(fields, "displayable").includes(id)),

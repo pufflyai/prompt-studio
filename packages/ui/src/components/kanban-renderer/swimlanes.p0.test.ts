@@ -78,6 +78,14 @@ test("a draft drops stale options and clears a removed field", () => {
   expect(cleanSwimlanes(settings, [track])).toBe(settings.swimlanes);
 });
 
+test("losing the final explicit option disables lanes without opting into other tracks", () => {
+  const removed = { ...settings, swimlanes: { field: "track", values: ["gone"] } };
+  expect(cleanSwimlanes(removed, [track])).toBeNull();
+  expect(buildSwimlanes(removed, [track], rows, columns)).toBeUndefined();
+  const all = { ...settings, swimlanes: { field: "track" } };
+  expect(cleanSwimlanes(all, [track])).toBe(all.swimlanes);
+});
+
 test("drop feedback frames a collapsed group by itself", () => {
   const group = base.groups[0];
   const header = { key: "header", group };

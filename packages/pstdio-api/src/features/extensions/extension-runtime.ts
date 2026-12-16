@@ -313,34 +313,39 @@ const collectFallbackMetadata = (sourcePath: string) => {
   };
 };
 
-export const checkExtensionsRoot = async (extensionsRoot: string, options: CheckExtensionHostOptions = {}) => {
+export const checkExtensionsRoot = async (path: string, options?: CheckExtensionHostOptions) =>
+  (await checkExtensionRoots([path], options))[0]!;
+
+export const checkExtensionRoots = async (paths: string[], options: CheckExtensionHostOptions = {}) => {
   if (isPreparationHost)
-    return runExtensionPreparation<ExtensionsCheckResponse>("source.check-root", { extensionsRoot, options });
-  const check = emptyCheck(extensionsRoot, existsSync(extensionsRoot), options.hostCapabilities);
-  if (!existsSync(extensionsRoot)) return check;
-
-  const extensionDirectories = readdirSync(extensionsRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .sort((left, right) => left.name.localeCompare(right.name));
-
+    return runExtensionPreparation<ExtensionsCheckResponse[]>("source.check-roots", { paths, options });
+  const checks = paths.map((path) => emptyCheck(path, existsSync(path), options.hostCapabilities));
   const sources: CheckSource[] = [];
-  for (const entry of extensionDirectories) {
-    const sourceCheck = await checkLocalSource(join(extensionsRoot, entry.name), extensionsRoot, options, sources);
-    mergeCheck(check, sourceCheck.check);
-  }
-
-  // Isolated checks intentionally defer references to another package's board.
-  if (sources.some((source) => source.definition?.boardLanes !== undefined)) {
-    const combined = normalizeExtensionSources(sources);
-    check.boardLanes = combined.boardLanes;
-    // Cross-package warnings keep running projects usable, but an installed check
-    // must flag a missing or ambiguous target as a configuration error.
-    for (const diagnostic of combined.diagnostics) {
-      if (diagnostic.code !== "invalid_board_lane" || diagnostic.severity !== "warning") continue;
-      addRuntimeDiagnostics(check, [{ ...diagnostic, severity: "error" }]);
+  for (const check of checks) {
+    if (!check.extensionsRootExists) continue;
+    const root = check.extensionsRoot;
+    const directories = readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .sort((left, right) => left.name.localeCompare(right.name));
+    for (const entry of directories) {
+      const result = await checkLocalSource(join(root, entry.name), root, options, sources);
+      mergeCheck(check, result.check);
     }
   }
-  return check;
+
+  if (!sources.some((source) => source.definition?.boardLanes !== undefined)) return checks;
+  const combined = normalizeExtensionSources(sources);
+  // Attribute each lane and its installed configuration errors to its provider.
+  for (const check of checks) {
+    const ids = new Set(check.extensions.map((extension) => extension.id));
+    check.boardLanes = combined.boardLanes?.filter((lane) => ids.has(lane.extensionId));
+    for (const diagnostic of combined.diagnostics) {
+      if (diagnostic.code !== "invalid_board_lane" || diagnostic.severity !== "warning") continue;
+      if (diagnostic.extensionId && ids.has(diagnostic.extensionId))
+        addRuntimeDiagnostics(check, [{ ...diagnostic, severity: "error" }]);
+    }
+  }
+  return checks;
 };
 
 export { formatExtensionsCheck } from "pstdio-extensions/authoring";
