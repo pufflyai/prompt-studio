@@ -170,6 +170,33 @@ the state before deploying a schema change. Before routing users, verify actual
 OAuth sign-in, relay sync on two devices, and workspace launch and shutdown. A
 successful process health probe alone establishes only that its listener is up.
 
+## Check the workspace budget before uploading a project
+
+For deployments using the shared admission ledger, give the Workspaces gateway
+a separate read-only PostgreSQL login. Grant it database connection access and
+only these columns. Keep the admission writer and its token in the sidecar.
+
+```sql
+GRANT USAGE ON SCHEMA pstdio_workspace_budget TO pstdio_workspace_reader;
+GRANT SELECT (reserved_until, released_at) ON pstdio_workspace_budget.reservations TO pstdio_workspace_reader;
+GRANT SELECT (month, fixed_cents) ON pstdio_workspace_budget.months TO pstdio_workspace_reader;
+GRANT SELECT (month, cents) ON pstdio_workspace_budget.charges TO pstdio_workspace_reader;
+```
+
+Set `WORKSPACES_BUDGET_READER_URL` in the Workspaces runtime Secret. The chart
+copies the public job duration and cost from the admission sidecar's
+`WORKSPACE_JOB_RESERVATIONS`. Roll out the new image and chart together. An
+unconfigured reader leaves the existing controller-only check in place.
+A configured reader needs a valid job reservation and access to the ledger.
+
+Run `pst pstdio.cloud-control status` before a test or preview. An overdue
+reservation requires [verified cleanup](../../documentation/lessons-learned/0037-cloud-workspace-results-and-cleanup.md).
+For a missing or exhausted month, check the funding and retained charges for
+each UTC month the job touches. A stopped job still counts. Only the budget
+owner can approve additional funding. Check again after correction. The
+controller still decides admission atomically, so a concurrent launch can take
+the last slot or funds after the gateway check.
+
 ## DigitalOcean admission policy
 
 Keep staging and production controllers on the same budget database. Apply
@@ -215,9 +242,15 @@ ledger do not change provider billing or remove orphaned infrastructure.
 
 ### Diagnose queued launches with idle nodes
 
-If launches expire with `queue_timeout` before a Pod appears, check the
-`workspace-admission` container logs. The controller receives the same global
-`active-capacity` refusal for a full pool and a budget refusal. Alert on either
+Check `pst pstdio.cloud-control status` and the logs for both Workspaces and
+`workspace-admission`. A full pool returns `active-capacity` and stays queued.
+A missing or exhausted budget or overdue reservation blocks new jobs. The
+gateway reports the reason before upload when its reader is configured.
+If the controller denies a submitted job, Cloud Control reports the denial
+and requests cleanup.
+
+Gateway warnings identify the deployment by the public account manager
+hostname. Sidecar warnings use the configured deployment ID. Alert on either
 of these structured events even when no workspaces are running.
 
 - `workspace.budget_exhausted` means the shared `remainingCents` for the

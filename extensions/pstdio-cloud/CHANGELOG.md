@@ -1,5 +1,14 @@
 # pstdio-cloud
 
+## 0.6.1
+
+_2026-12-16_
+
+### Patch Changes
+
+- 320ddf3: Use shared settings controls for Cloud deployment and team preferences. Open Planner workflow settings first and keep fields managed by that editor out of the generated form.
+- cd23000: Support the Prompt Studio 0.7 extension API.
+
 ## 0.6.0
 
 _2026-12-14_

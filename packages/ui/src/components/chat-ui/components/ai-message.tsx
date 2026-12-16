@@ -80,6 +80,9 @@ const recipe = defineSlotRecipe({
       sent: {},
       unsent: { content: { opacity: 0.6 } },
     },
+    layout: {
+      stacked: { root: { flexDirection: "column", gap: "0" } },
+    },
     shape: {
       rounded: {},
       pill: {

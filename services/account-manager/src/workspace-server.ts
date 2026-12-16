@@ -1,6 +1,9 @@
+import { Pool } from "pg";
 import { identitySchema } from "pstdio-sync-contracts";
 import { z } from "zod";
+import { createWorkspaceBudgetReader, workspacePolicyConfig } from "./workspaces/admission";
 import { createWorkspaceGateway } from "./workspaces/gateway";
+import { jobFamily } from "./workspaces/job-template";
 import { workspaceJobs } from "./workspaces/jobs";
 
 const address = z
@@ -38,6 +41,8 @@ const config = z
       .pipe(z.array(z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)))
       .default([]),
     WORKSPACES_JOBS: z.string().optional(),
+    WORKSPACES_BUDGET_READER_URL: z.string().min(1).optional(),
+    WORKSPACE_JOB_RESERVATIONS: z.string().optional(),
     WORKSPACES_JOB_STORAGE: z.string().optional(),
     WORKSPACES_HOST: z.string().default("127.0.0.1"),
     WORKSPACES_PORT: z.coerce.number().int().min(1).max(65535).default(8080),
@@ -47,13 +52,29 @@ const config = z
     "Configure workspace jobs or manual workspace templates.",
   )
   .parse(process.env);
+const budgetReader =
+  config.WORKSPACES_BUDGET_READER_URL &&
+  new Pool({
+    connectionString: config.WORKSPACES_BUDGET_READER_URL,
+    max: 2,
+    connectionTimeoutMillis: 2500,
+    statement_timeout: 3500,
+  });
+if (budgetReader) budgetReader.on("error", () => {});
+
 function configuredJobs() {
   if (!config.WORKSPACES_JOBS) return;
   try {
-    return workspaceJobs({
+    const jobs = workspaceJobs({
       ...JSON.parse(config.WORKSPACES_JOB_STORAGE ?? ""),
       policy: JSON.parse(config.WORKSPACES_JOBS),
     });
+    if (!budgetReader) return jobs;
+    const templates = workspacePolicyConfig.shape.templates.parse(JSON.parse(config.WORKSPACE_JOB_RESERVATIONS ?? ""));
+    const reservation = templates[jobFamily];
+    if (!reservation) throw new Error("Missing workspace job reservation");
+    const deployment = new URL(config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN).hostname;
+    return { ...jobs, budgetBlock: createWorkspaceBudgetReader(budgetReader, deployment, jobFamily, reservation) };
   } catch {
     throw new Error("Invalid workspace job policy or storage configuration");
   }
@@ -98,6 +119,8 @@ const server = Bun.serve({
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
-    void server.stop();
+    void server.stop().then(() => {
+      if (budgetReader) return budgetReader.end();
+    });
   });
 }

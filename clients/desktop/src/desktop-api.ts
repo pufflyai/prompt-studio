@@ -1,4 +1,8 @@
-import type { WebviewFilesDownloadParams, WebviewFilesSaveResult } from "pstdio-api-contracts/extension-kernel";
+import type {
+  ResourceRef,
+  WebviewFilesDownloadParams,
+  WebviewFilesSaveResult,
+} from "pstdio-api-contracts/extension-kernel";
 import type { PerformanceRecordingExport, PerformanceSnapshot } from "pstdio-api-contracts/performance-diagnostics";
 import type { UpdateChannel } from "pstdio-paths";
 import type { DesktopState } from "./lifecycle/lifecycle-machine";
@@ -85,6 +89,8 @@ export interface PromptStudioDesktopApi {
   setUpdateChannel: (channel: UpdateChannel) => Promise<void>;
   quitApp: () => Promise<void>;
   openWindow: (launch: DesktopWindowLaunch) => Promise<void>;
+  takeResourceLink: () => Promise<ResourceRef | undefined>;
+  onResourceLink: (listener: () => void) => () => void;
   takeWindowLaunch: () => Promise<DesktopWindowLaunch | null>;
   confirmProjectWindow: () => Promise<void>;
   getWorkbenchState: () => Promise<DesktopWorkbenchState>;
@@ -134,6 +140,8 @@ export const DESKTOP_CHANNELS = {
   setUpdateChannel: "pstdio:desktop:set-update-channel",
   quitApp: "pstdio:desktop:quit-app",
   openWindow: "pstdio:desktop:open-window",
+  resourceLink: "pstdio:desktop:resource-link",
+  takeResourceLink: "pstdio:desktop:take-resource-link",
   takeWindowLaunch: "pstdio:desktop:take-window-launch",
   confirmProjectWindow: "pstdio:desktop:confirm-project-window",
   getWorkbenchState: "pstdio:desktop:get-workbench-state",

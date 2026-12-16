@@ -1,13 +1,19 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { getApiClient } from "@/lib/api";
 import { getWriter, markInitialCollectionsSyncComplete } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
+import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import { setDashboardExtensionsRegisteredProject } from "@/shared/extensions/extension-readiness";
 import { createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
+import { registerWorkspaceProviderViews, workspacePages } from "@/workspaces-provider.test-support";
 import { openProjectTabSettings } from "./components/desktop-project-tabs";
+import { getLocalProjectDeletion } from "./data/local-project-deletion";
 import { DesktopProjectTabsController } from "./desktop-project-tabs-controller";
+import { connectDesktopResourceLinks } from "./desktop-resource-links";
 import { createProjectsModule } from "./module";
 
 const disposals: Array<() => void> = [];
@@ -331,4 +337,144 @@ test("a project tab's settings action opens settings in that project's retained 
   expect(tabs.getActiveWorkbench()).toBe(second);
   expect(opened).toEqual(["second:second"]);
   expect(getDashboardSelectedProjectId(first)).toBe("first");
+});
+
+test("desktop resource links select only available projects and yield to newer tab selections", async () => {
+  const { tabs, workbenchOf } = setup({ selected: "first" });
+  let projectId = "missing";
+  let notify: (() => void) | undefined;
+  const disconnect = connectDesktopResourceLinks(
+    {
+      onResourceLink(listener: () => void) {
+        notify = listener;
+        return () => {
+          notify = undefined;
+        };
+      },
+      takeResourceLink: async () => ({ projectId, extensionId: "pstdio.planner", type: "ticket", id: "ticket" }),
+    },
+    tabs,
+  );
+  await Promise.resolve();
+  expect(tabs.getActiveWorkbench()).toBe(workbenchOf("first"));
+  expect(tabs.getProjectIds()).not.toContain("missing");
+
+  projectId = "second";
+  const hidden = spyOn(getLocalProjectDeletion(), "hidden").mockImplementation((id) => id === projectId);
+  try {
+    notify!();
+    await Promise.resolve();
+    expect(tabs.getActiveWorkbench()).toBe(workbenchOf("first"));
+    expect(tabs.getProjectIds()).not.toContain("second");
+  } finally {
+    hidden.mockRestore();
+  }
+
+  notify!();
+  await Promise.resolve();
+  const second = workbenchOf("second")!;
+  expect(tabs.getActiveWorkbench()).toBe(second);
+  const notices: string[] = [];
+  const subscription = second.notifications.subscribe((event) => notices.push(event.type));
+  tabs.select("first");
+  setDashboardExtensionsRegisteredProject(second, projectId);
+  await Promise.resolve();
+  expect(tabs.getActiveWorkbench()).toBe(workbenchOf("first"));
+  expect(notices).toEqual([]);
+  subscription.dispose();
+  disconnect!();
+  expect(notify).toBeUndefined();
+});
+
+test("a newer page wins while a link waits for project tools, and registered tools handle the next link", async () => {
+  const { tabs } = setup({ selected: "first" });
+  const first = tabs.getActiveWorkbench()!;
+  first.pageLocations.setProject("first");
+  registerWorkspaceProviderViews(first);
+  first.modes.registerMode({ id: "project", activate: () => undefined });
+  const resource = { projectId: "first", extensionId: "pstdio", type: "workspace", id: "linked" };
+  const lookup = spyOn(getApiClient().projects, "resolveResourceOpenings").mockResolvedValue([]);
+  let notify: (() => void) | undefined;
+  const disconnect = connectDesktopResourceLinks(
+    {
+      onResourceLink(listener: () => void) {
+        notify = listener;
+        return () => {
+          notify = undefined;
+        };
+      },
+      takeResourceLink: async () => resource,
+    },
+    tabs,
+  );
+  try {
+    await Promise.resolve();
+    expect(first.pageLocations.navigate({ kind: "page", page: workspacePages.list }).ok).toBe(true);
+    setDashboardExtensionsRegisteredProject(first, "first");
+    await Promise.resolve();
+    expect(lookup).not.toHaveBeenCalled();
+    notify!();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(lookup.mock.calls[0]?.[1]).toEqual([resource]);
+  } finally {
+    disconnect!();
+    lookup.mockRestore();
+  }
+});
+
+test("opening an external link preserves a project creation draft and yields to a Main tab click", async () => {
+  const { tabs } = setup({ selected: "first" });
+  const first = tabs.getActiveWorkbench()!;
+  first.layout.registerPanel({ id: "first.tab", title: "First", region: "main", rendererId: "first.renderer" });
+  first.layout.registerPanel({ id: "second.tab", title: "Second", region: "main", rendererId: "second.renderer" });
+  const tab = first.layout.openPanel("first.tab", { pinned: true });
+  first.layout.openPanel("second.tab", { pinned: true });
+  const draft = first.overlays.openOverlay(dashboardWidgetIds.createProject, { title: "Create project" });
+  setDashboardExtensionsRegisteredProject(first, "first");
+  const pending = Promise.withResolvers<[]>();
+  const lookup = spyOn(getApiClient().projects, "resolveResourceOpenings").mockReturnValue(pending.promise);
+  const disconnect = connectDesktopResourceLinks(
+    {
+      onResourceLink: () => () => {},
+      takeResourceLink: async () => ({ projectId: "first", extensionId: "pstdio", type: "workspace", id: "linked" }),
+    },
+    tabs,
+  );
+  try {
+    await Promise.resolve();
+    await Promise.resolve();
+    const signal = lookup.mock.calls[0]?.[2]?.signal;
+    expect(signal?.aborted).toBe(false);
+    first.layout.activatePanel(tab.instanceId);
+    expect(signal?.aborted).toBe(true);
+    expect(first.layout.getLayout().regions.overlay.widgets.some((entry) => entry.widgetId === draft)).toBe(true);
+  } finally {
+    pending.resolve([]);
+    disconnect!();
+    lookup.mockRestore();
+  }
+});
+
+test("the project picker keeps an unfinished creation form until the user closes it", async () => {
+  const { tabs } = setup({});
+  const picker = tabs.getActiveWorkbench()!;
+  const draft = picker.overlays.openOverlay(dashboardWidgetIds.createProject, { title: "Create project" });
+  const disconnect = connectDesktopResourceLinks(
+    {
+      onResourceLink: () => () => {},
+      takeResourceLink: async () => ({ projectId: "first", extensionId: "pstdio", type: "workspace", id: "linked" }),
+    },
+    tabs,
+  );
+  try {
+    await Promise.resolve();
+    expect(tabs.getActiveWorkbench() === picker).toBe(true);
+    picker.overlays.closeOverlay(draft);
+    await Promise.resolve();
+    expect(tabs.getState().active?.projectId).toBe("first");
+  } finally {
+    disconnect!();
+  }
 });

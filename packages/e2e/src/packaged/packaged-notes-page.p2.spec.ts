@@ -51,7 +51,7 @@ test("Notes creates dedicated pages and reclaims Side views into the current tab
     const workspaces = (await workspaceResponse.json()).items as { id: string; is_default: boolean }[];
     const workspace = workspaces.find((workspace) => workspace.is_default)!;
     expect(workspace).toBeDefined();
-    const resource = `pstdio://extension-resource/workspace/${workspace.id}?extensionId=pstdio&projectId=${project.id}`;
+    const resource = `pst://extension-resource/workspace/${workspace.id}?extensionId=pstdio&projectId=${project.id}`;
     const tabbedUrl = `${started.baseUrl}/projects/${project.id}/extensions/pstdio.workspaces/workspace?resource=${encodeURIComponent(resource)}`;
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage();

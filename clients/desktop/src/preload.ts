@@ -119,6 +119,14 @@ const desktopApi: PromptStudioDesktopApi = Object.freeze({
   setUpdateChannel: (channel: UpdateChannel) => ipcRenderer.invoke(DESKTOP_CHANNELS.setUpdateChannel, channel),
   quitApp: () => ipcRenderer.invoke(DESKTOP_CHANNELS.quitApp),
   openWindow: (launch: DesktopWindowLaunch) => ipcRenderer.invoke(DESKTOP_CHANNELS.openWindow, launch),
+  takeResourceLink: () => ipcRenderer.invoke(DESKTOP_CHANNELS.takeResourceLink),
+  onResourceLink: (listener: () => void) => {
+    const receive = () => listener();
+    ipcRenderer.on(DESKTOP_CHANNELS.resourceLink, receive);
+    return () => {
+      ipcRenderer.removeListener(DESKTOP_CHANNELS.resourceLink, receive);
+    };
+  },
   takeWindowLaunch: () => ipcRenderer.invoke(DESKTOP_CHANNELS.takeWindowLaunch),
   confirmProjectWindow: () => ipcRenderer.invoke(DESKTOP_CHANNELS.confirmProjectWindow),
   getWorkbenchState: () => ipcRenderer.invoke(DESKTOP_CHANNELS.getWorkbenchState),

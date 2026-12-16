@@ -21,8 +21,8 @@ await runScenario("B1", (capture) =>
       return performance.timeOrigin + paint.startTime;
     });
     const budgets = desktopBudgets();
-    capture.record("window", painted - app.startedAt, budgets.startupWindowMs);
-    capture.record("shell", Date.now() - app.startedAt, budgets.coldStartMs);
+    capture.record("window", painted - (performance.timeOrigin + app.startedAt), budgets.startupWindowMs);
+    capture.record("shell", performance.now() - app.startedAt, budgets.coldStartMs);
     const { items: projects } = await request(app.runtime, "/projects/query");
     assert.equal(projects.length, 0, "First launch must begin with an empty home");
     const folder = join(context.home, "first-project");
@@ -40,7 +40,7 @@ await runScenario("B1", (capture) =>
     await selectProject(app.page, project.name);
     await expect(app.page.frameLocator('iframe[title="Home"]').getByTestId("start-page")).toBeVisible();
     capture.record("first-interaction", (await afterPaint(app.page)) - before);
-    capture.record("usable", Date.now() - app.startedAt);
+    capture.record("usable", performance.now() - app.startedAt);
     // Harvest existing phase logs after timing the complete cold journey.
     // Keep only timings and public phase/extension names, never request payloads.
     try {

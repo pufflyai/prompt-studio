@@ -148,6 +148,11 @@ export class DesktopWindowController {
     this.window.webContents.send(DESKTOP_CHANNELS.startupAppearanceChanged, appearance);
   }
 
+  notifyResourceLink() {
+    const contents = this.#workbench?.webContents;
+    if (contents && !contents.isDestroyed() && !contents.isCrashed()) contents.send(DESKTOP_CHANNELS.resourceLink);
+  }
+
   notifyUpdate() {
     const contents = this.#workbench?.webContents;
     if (contents && !contents.isDestroyed()) contents.send(DESKTOP_CHANNELS.updateNotice);

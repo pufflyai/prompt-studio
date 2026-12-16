@@ -41,7 +41,7 @@ const metadata: Record<string, unknown> = {
   },
   referenceLimitation: totalmem() < 32 * 1024 ** 3 ? "This machine has less RAM than the 32 GiB M5 reference" : null,
   workload:
-    "Default extensions plus Workspaces and deterministic harness; 100 completed messages, one file, one idle terminal; 30-second settle then 40 fixed 15-second open/close cycles",
+    "Starters plus Workspaces, Base Themes, Agent Quotas, Terminal and the deterministic harness. 100 completed messages, one file and one idle terminal. 30-second settle then 40 fixed 15-second open/close cycles.",
   samplingIntervalMs: 500,
   budgetBytes: 2_000_000_000,
 };
@@ -179,8 +179,10 @@ try {
   }
   sampler.phase("after");
   await Bun.sleep(500);
-  metadata.memory = await sampler.close();
+  const memory = await sampler.close();
+  metadata.memory = memory;
   sampler = undefined;
+  if (memory.samplingError) throw new Error(memory.samplingError);
   metadata.completed = true;
 } catch (error) {
   metadata.completed = false;
