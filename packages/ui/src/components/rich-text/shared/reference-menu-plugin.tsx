@@ -123,6 +123,27 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
   );
 };
 export const ReferenceMenuPlugin = (props: DraftProps) => {
-  const search = useContext(ReferenceSearchContext)?.search;
+  const [editor] = useLexicalComposerContext();
+  const references = useContext(ReferenceSearchContext);
+  const search = references?.search;
+  const beforePaste = references?.beforePaste;
+  useEffect(() => {
+    if (!beforePaste) return;
+    // Identical prepends and appends produce the same string. Bound the common
+    // prefix with the actual caret before Lexical inserts clipboard content.
+    const onPaste = () => {
+      const root = editor.getRootElement();
+      const selection = root?.ownerDocument.getSelection();
+      if (!root || !selection?.isCollapsed || !selection.anchorNode || !root.contains(selection.anchorNode)) return;
+      const prefix = root.ownerDocument.createRange();
+      prefix.selectNodeContents(root);
+      prefix.setEnd(selection.anchorNode, selection.anchorOffset);
+      beforePaste(prefix.toString().length);
+    };
+    return editor.registerRootListener((root, previous) => {
+      previous?.removeEventListener("paste", onPaste, true);
+      root?.addEventListener("paste", onPaste, true);
+    });
+  }, [editor, beforePaste]);
   return search ? <ReferenceMenu search={search} {...props} /> : null;
 };

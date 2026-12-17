@@ -35,6 +35,12 @@ const checkRepeatedReferences = async (references: NonNullable<ReturnType<typeof
     sessionRef.id,
   ]);
   references.prune("");
+  const same = pick.select("");
+  references.prune(`${same} `);
+  references.beforePaste(0);
+  const prepended = await references.prepare(`${same} ${same} `);
+  expect(prepended.targets.map((ref) => ref.id)).toEqual([report.id, sessionRef.id]);
+  references.prune("");
   const original = pick.select("original ");
   references.prune(`original ${original}`);
   references.prune(`${original} before original ${original}`);
@@ -130,6 +136,16 @@ test("only successful submissions link their own session and a failed link can r
     expect(posts[0]).toContain("[#RP-6](pst://extension-resource/report/report?");
     expect(links).toEqual([]);
     const references = composer.references!;
+    const suggestion = (await references.search("RP", new AbortController().signal)).find(
+      (item) => item.description === "session",
+    )!;
+    const aliasText = suggestion.select("");
+    const markdown = `\\${aliasText}&#x20;`;
+    references.prune(markdown);
+    const prepared = await references.prepareActivity(markdown, "start");
+    expect(prepared.targets.map((item) => item.id)).toEqual([sessionRef.id]);
+    expect(prepared.text.startsWith("[#RP-6](")).toBe(true);
+    references.prune("");
     await checkRepeatedReferences(references);
     reject = true;
     await post();

@@ -4,12 +4,13 @@ import type { ResourceLinksService } from "./resource-links-types";
 // Keep code samples and existing Markdown links intact. A URL fragment isn't a mention.
 // Inline code can contain shorter runs of backticks. Only an equal-length run closes the span.
 const tokens =
-  /(?:^|(?:^|(?<=\n))[ \t]*\r?\n)(?:(?: {4}| {0,3}\t)[^\r\n]*(?:\r?\n|$))+|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[[^[\]\n]*\]\([^\n)]*\)|(?:^|(?<=[\s(]))#([\p{L}\p{N}_-]+)/gu;
+  /(?:^|(?:^|(?<=\n))[ \t]*\r?\n)(?:(?: {4}| {0,3}\t)[^\r\n]*(?:\r?\n|$))+|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[[^[\]\n]*\]\([^\n)]*\)|(?:^|(?<=[\s(]))\\?#([\p{L}\p{N}_-]+)/gu;
 
-export const referenceOccurrences = (text: string) => {
+// Markdown export escapes a leading hash. A backslash typed by the author is itself escaped.
+export const referenceOccurrences = (text: string, markdown = false) => {
   const count = new Map<string, number>();
   return [...text.matchAll(tokens)]
-    .filter((match) => match[2])
+    .filter((match) => match[2] && (markdown || !match[0].startsWith("\\")))
     .map((match) => {
       const name = match[2]!.toLowerCase();
       const ordinal = count.get(name) ?? 0;
@@ -47,11 +48,12 @@ export const prepareReferences = async (
   text: string,
   search: ResourceLinksService["search"],
   selections: ReadonlyMap<string, ResourceRef> = new Map(),
+  markdown = false,
 ) => {
   // A picked alias belongs to one occurrence. Repeated typed tokens still require a unique shorthand.
   const picked = new Map<number, ResourceRef>();
   const names = new Set<string>();
-  for (const { name, key, offset } of referenceOccurrences(text)) {
+  for (const { name, key, offset } of referenceOccurrences(text, markdown)) {
     const ref = selections.get(key);
     if (ref) picked.set(offset, ref);
     else names.add(name);
@@ -68,11 +70,12 @@ export const prepareReferences = async (
   await Promise.all(Array.from({ length: Math.min(names.size, 3) }, resolve));
   const targets = new Map<string, ResourceRef>();
   const body = text.replace(tokens, (literal, _ticks: string | undefined, name: string | undefined, offset: number) => {
+    if (!markdown && literal.startsWith("\\")) return literal;
     const ref = picked.get(offset) ?? (name && resolved.get(name.toLowerCase()));
     if (!ref) return literal;
     targets.set(resourceKey(ref), ref);
     const uri = defaultPageResourceCodec.toUri(ref).replaceAll("(", "%28").replaceAll(")", "%29");
-    return `[${literal}](${uri})`;
+    return `[#${name}](${uri})`;
   });
   return { text: body, targets: [...targets.values()] };
 };

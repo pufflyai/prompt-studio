@@ -123,7 +123,7 @@ test("selected text opens an editable comment popover and publishes the authored
     await expect(activity.locator("article[data-activity-entry]")).toHaveCount(2);
     await expect(thread.getByText("Independent top-level draft.", { exact: true })).toHaveCount(0);
 
-    await commentInput.pressSequentially("Compare #keybo");
+    await commentInput.pressSequentially("#keybo");
     await expect(page.getByRole("option", { name: /Discuss keyboard handling/ })).toBeVisible();
     await commentInput.press("Enter");
     await expect(commentInput).toContainText(`#${target.shorthand}`);

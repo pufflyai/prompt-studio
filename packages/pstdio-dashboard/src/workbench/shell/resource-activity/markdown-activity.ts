@@ -21,7 +21,7 @@ export const useMarkdownActivity = (
   shared: boolean,
 ) => {
   const resource = placement?.resource;
-  const references = useComposerReferences(workbench, shared ? resource : undefined);
+  const references = useComposerReferences(workbench, shared ? resource : undefined, undefined, true);
   const viewId = placement?.viewId;
   const owner = placement?.instanceId;
   const menu =

@@ -14,6 +14,6 @@ export type ReferenceSearch = (
   signal: AbortSignal,
   page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string> },
 ) => Promise<ReferenceSuggestion[]>;
-export const ReferenceSearchContext = createContext<{ search: ReferenceSearch; prune(text: string): void } | undefined>(
-  undefined,
-);
+export const ReferenceSearchContext = createContext<
+  { search: ReferenceSearch; prune(text: string): void; beforePaste?(offset: number): void } | undefined
+>(undefined);

@@ -48,6 +48,8 @@ type DraftSelections = {
   counts: Map<string, number>;
   text?: string;
   inserted?: string;
+  pasteOffset?: number;
+  markdown?: boolean;
   activity?: { key: string; text: string; prepared: ReturnType<typeof prepareReferences> };
 };
 const draftSelections = new WeakMap<object, DraftSelections>();
@@ -79,10 +81,10 @@ const moveSuffix = (state: DraftSelections, text: string, counts: Map<string, nu
   // Reserve the unchanged prefix first. An appended copy can also match the entire suffix.
   const length = Math.min(prior.length, text.length);
   let prefix = 0;
-  while (prefix < length && prior[prefix] === text[prefix]) prefix++;
+  while (prefix < (state.pasteOffset ?? length) && prefix < length && prior[prefix] === text[prefix]) prefix++;
   let same = 0;
   while (same < length - prefix && prior.at(-1 - same) === text.at(-1 - same)) same++;
-  for (const { key, name, offset } of referenceOccurrences(prior).reverse()) {
+  for (const { key, name, offset } of referenceOccurrences(prior, state.markdown).reverse()) {
     if (offset < prior.length - same) break;
     const target = state.selected.get(key);
     const delta = (counts.get(name) ?? 0) - (state.counts.get(name) ?? 0);
@@ -96,9 +98,10 @@ const pruneSelections = (state: DraftSelections, text: string) => {
   const { selected, counts } = state;
   if (!selected.size) return;
   const next = new Map<string, number>();
-  for (const { name } of referenceOccurrences(text)) next.set(name, (next.get(name) ?? 0) + 1);
+  for (const { name } of referenceOccurrences(text, state.markdown)) next.set(name, (next.get(name) ?? 0) + 1);
   moveSuffix(state, text, next);
   state.text = text;
+  state.pasteOffset = undefined;
   state.inserted = undefined;
   // After removing a duplicate we cannot tell which occurrence survived. Resolve the literal again.
   for (const key of selected.keys()) {
@@ -113,10 +116,15 @@ const createReferences = (
   service: ResourceLinksService,
   source: ResourceRef,
   draft?: object,
+  markdown = false,
 ) => {
   const projectId = source.projectId!;
   const state: DraftSelections = (draft && draftSelections.get(draft)) ?? { selected: new Map(), counts: new Map() };
+  state.markdown = markdown;
   if (draft) draftSelections.set(draft, state);
+  const beforePaste = (offset: number) => {
+    if (state.selected.size) state.pasteOffset = offset;
+  };
   const { selected } = state;
   const prune = (text: string) => pruneSelections(state, text);
   const search: ReferenceSearch = async (query, signal, page) => {
@@ -139,7 +147,7 @@ const createReferences = (
         icon: resource.icon ?? kind?.icon,
         shorthand,
         select(prefix: string, query?: string) {
-          const prior = referenceOccurrences(prefix);
+          const prior = referenceOccurrences(prefix, markdown);
           const base = shorthand ?? title.replace(/[^\p{L}\p{N}_-]+/gu, "-");
           let name = base;
           let i = 1;
@@ -165,7 +173,7 @@ const createReferences = (
   };
   const prepare = (text: string) => {
     prune(text);
-    return prepareReferences(text, service.search, new Map(selected));
+    return prepareReferences(text, service.search, new Map(selected), markdown);
   };
   // Activity keys are idempotent only for byte-identical payloads. A lost
   // response must not trigger a new lookup under the original key.
@@ -214,10 +222,15 @@ const createReferences = (
   const moveTo = (draft: object) => {
     draftSelections.set(draft, state);
   };
-  return { search, prepare, prepareActivity, posted, linkHandler, prune, moveTo };
+  return { search, prepare, prepareActivity, posted, linkHandler, prune, beforePaste, moveTo };
 };
 export type ComposerReferences = ReturnType<typeof createReferences>;
-export const useComposerReferences = (workbench?: WorkbenchCore, resource?: ResourceRef, draft?: object) => {
+export const useComposerReferences = (
+  workbench?: WorkbenchCore,
+  resource?: ResourceRef,
+  draft?: object,
+  markdown = false,
+) => {
   const options = workbench && providers.get(workbench.resources.store);
   const source =
     resource &&
@@ -231,17 +244,19 @@ export const useComposerReferences = (workbench?: WorkbenchCore, resource?: Reso
   const [current, setCurrent] = useState<{
     key: string | undefined;
     draft?: object;
+    markdown?: boolean;
     options?: WorkbenchResourceLinksOptions;
     value?: ComposerReferences;
   }>({ key: undefined });
-  if (current.key !== key || current.options !== options || current.draft !== draft) {
+  if (current.key !== key || current.options !== options || current.draft !== draft || current.markdown !== markdown) {
     const next = {
       key,
       options,
+      markdown,
       draft,
       value:
         workbench && source && options
-          ? createReferences(workbench, options.createService(source), source, draft)
+          ? createReferences(workbench, options.createService(source), source, draft, markdown)
           : undefined,
     };
     setCurrent(next);

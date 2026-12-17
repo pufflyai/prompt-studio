@@ -20,7 +20,7 @@ export const useResourceActivityComposer = (
   const { replyToId, reviewFinding, onPublished, onAction } = options;
   const draftKey = reviewFinding ? `finding:${reviewFinding.reviewId}:${reviewFinding.index}` : replyToId;
   const store = resourceActivityDraft(workbench, resourceKey(resource), draftKey);
-  const references = useComposerReferences(workbench, resource, store);
+  const references = useComposerReferences(workbench, resource, store, true);
   const draft = useSyncExternalStore(store.subscribe, store.get, store.get);
   const changeDraft = (next: ActivityDraft) => {
     references?.prune(next.body);

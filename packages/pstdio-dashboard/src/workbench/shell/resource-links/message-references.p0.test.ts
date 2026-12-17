@@ -71,3 +71,12 @@ test("a typed shorthand must be unique across provider pages", async () => {
     if (ambiguous) expect(result.text).toBe(text);
   }
 });
+
+test("an Activity line-start escape is Markdown syntax, an authored backslash remains literal", async () => {
+  const text = "\\#PS-123";
+  expect((await prepareReferences(text, search)).targets).toEqual([]);
+  expect((await prepareReferences(text, search, new Map(), true)).targets).toEqual([ticket]);
+  for (const literal of ["\\\\#PS-123", "code `\\#PS-123`", "    \\#PS-123"]) {
+    expect(await prepareReferences(literal, search, new Map(), true)).toEqual({ text: literal, targets: [] });
+  }
+});
