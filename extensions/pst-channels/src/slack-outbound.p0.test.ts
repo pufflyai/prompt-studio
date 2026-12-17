@@ -11,6 +11,10 @@ import { reactionMarkers } from "./reaction-markers";
 import { openSlackOutbound } from "./slack-outbound";
 import { removeEyes } from "./slack-reactions";
 
+// Supervisor replies link tickets with dashboard paths, which Slack cannot open.
+const ticketUri = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.planner&projectId=planner";
+const reply = `Hello from Prompt Studio, see [PS-7](/projects/planner/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticketUri)})`;
+
 test("the pinned adapter verifies the installation, posts one final message and keeps Slack's receipt", async () => {
   const calls: string[] = [];
   const server = Bun.serve({
@@ -26,7 +30,7 @@ test("the pinned adapter verifies the installation, posts one final message and 
       expect(method).toBe("/api/chat.postMessage");
       expect(fields.get("channel")).toBe("C123");
       expect(fields.get("thread_ts")).toBeNull();
-      expect(fields.get("markdown_text")).toBe("Hello from Prompt Studio");
+      expect(fields.get("markdown_text")).toBe(`Hello from Prompt Studio, see [PS-7](${ticketUri})`);
       return Response.json({
         ok: true,
         channel: "C123",
@@ -50,7 +54,7 @@ test("the pinned adapter verifies the installation, posts one final message and 
       expect(
         await transport.post({
           target: { teamId: "T123", channelId: "C123", generation: 1 },
-          text: "Hello from Prompt Studio",
+          text: reply,
         }),
       ).toEqual({ kind: "delivered", messageId: "1710000000.000001" });
     } finally {
@@ -105,7 +109,9 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
         messageId,
       });
       isPrivate = false;
-      expect(await transport.stream!({ target, action: { kind: "append", messageId, text: "second" } })).toEqual({
+      expect(
+        await transport.stream!({ target, action: { kind: "append", messageId, text: `second: ${reply}` } }),
+      ).toEqual({
         kind: "delivered",
         messageId,
       });
@@ -124,7 +130,14 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
             markdown_text: "first",
           },
         ],
-        ["/api/chat.appendStream", { channel: target.channelId, ts: messageId, markdown_text: "second" }],
+        [
+          "/api/chat.appendStream",
+          {
+            channel: target.channelId,
+            ts: messageId,
+            markdown_text: `second: Hello from Prompt Studio, see [PS-7](${ticketUri})`,
+          },
+        ],
         ["/api/chat.stopStream", { channel: target.channelId, ts: messageId }],
       ]);
       writeError = "restricted_action_thread_locked";

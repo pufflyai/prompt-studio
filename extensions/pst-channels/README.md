@@ -90,6 +90,8 @@ Supervisor bindings need an Agents extension that accepts attachments on `extern
 
 Incoming payloads are staged before Slack receives an acknowledgement. Queue pressure leaves the event for Slack to retry. Slack Connect and bot messages are ignored. Assistant replies include the correlated final text, capped at 3,000 characters, and are addressed to the original thread. Session failures, missing final text and uncertain Slack deliveries appear in `pst pstdio.channels conversations list`.
 
+Slack cannot open Prompt Studio page links such as `/projects/…/ticket?resource=…`, because they have no origin. Before posting, Channels rewrites each such Markdown link to the `pst://extension-resource/…` link it carries, which opens the desktop app at that ticket or resource. Page links without a resource, or whose resource names another project or repeats its identity, keep only their text. Links in code stay as written.
+
 ## Use Supervisor
 
 In **Settings → Channels → Slack**, choose **Add source** or **Edit source**, select **Supervisor** as the target and save. Allowed members can use Supervisor’s instructions and project memory. Everyone who can see the thread can read replies. New threads use the current instructions and project memory. Existing threads stay with their original session. Private user memory stays outside this integration.

@@ -15,6 +15,7 @@ import type { Reaction } from "./gateway-reactions";
 import { reactionMarkers } from "./reaction-markers";
 import { errorCode, postFailure } from "./slack-errors";
 import { slackFileId, slackFileName } from "./slack-ingress";
+import { slackLinks } from "./slack-links";
 import { addEyes, removeEyes } from "./slack-reactions";
 import { SlackState } from "./slack-state";
 
@@ -290,14 +291,15 @@ export const openSlackOutbound = async ({
             thread_ts: threadTs,
             recipient_team_id: teamId,
             recipient_user_id: action.recipientId,
-            markdown_text: action.text,
+            markdown_text: slackLinks(action.text),
           });
           return result.ts && slackMessageId.test(result.ts)
             ? { kind: "delivered", messageId: result.ts }
             : { kind: "uncertain" };
         }
         const { messageId: ts } = action;
-        if (action.kind === "append") await client.chat.appendStream({ channel, ts, markdown_text: action.text });
+        if (action.kind === "append")
+          await client.chat.appendStream({ channel, ts, markdown_text: slackLinks(action.text) });
         else await client.chat.stopStream({ channel, ts });
         return { kind: "delivered", messageId: ts };
       } catch (error) {
@@ -321,7 +323,7 @@ export const openSlackOutbound = async ({
       }
       try {
         const thread = adapter.encodeThreadId({ channel: target.channelId, threadTs: target.threadTs ?? "" });
-        const receipt = await adapter.postMessage(thread, { markdown: text });
+        const receipt = await adapter.postMessage(thread, { markdown: slackLinks(text) });
         return slackMessageId.test(receipt.id) ? { kind: "delivered", messageId: receipt.id } : { kind: "uncertain" };
       } catch (error) {
         return postFailure(error);
