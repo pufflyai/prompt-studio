@@ -1,14 +1,17 @@
 import type {
   CommandDefinition,
   CommandNotice,
+  ContractRef,
   JsonObject,
   NavigationTarget,
   ParamObjectSchema,
   ParamsOf,
   WebviewArtifactFile,
+  WebviewCommandImplementation,
   WebviewPreferencesGetParams,
   WebviewPreferencesSetParams,
 } from "pstdio-api-contracts/extension-kernel";
+import { contractRefId } from "pstdio-api-contracts/extension-kernel";
 import { getCommandValue } from "./command-outcome";
 import type { SettingsMap } from "./define-extension";
 import type { GuestHost } from "./define-extension-view";
@@ -73,6 +76,14 @@ export type WebviewArtifactsClient = {
   imageUrl: (mount: ArtifactMountKey, path: string) => Promise<string>;
 };
 
+// Kept apart from `commands`, whose keys are the extension's own command names.
+export type WebviewContractsClient = {
+  /** Commands that implement the contract. Needs `commandsDiscover(contract)`. Titles are already translated. */
+  discover: (contract: Pick<ContractRef, "extensionId" | "id">) => Promise<WebviewCommandImplementation[]>;
+  /** Runs a discovered command. Needs `commands.execute`. Failures throw. */
+  execute: <TResult = unknown>(implementation: WebviewCommandImplementation, params?: JsonObject) => Promise<TResult>;
+};
+
 export type WebviewClient<TCommands, TSettings = undefined> = {
   editing: WebviewEditingClient;
   files: WebviewFilesClient;
@@ -99,6 +110,7 @@ export type WebviewClient<TCommands, TSettings = undefined> = {
   };
   artifacts: WebviewArtifactsClient;
   commands: WebviewCommandsClient<TCommands>;
+  contracts: WebviewContractsClient;
   streams: WebviewStreamsClient<TCommands>;
   events: WebviewEventsClient;
   queries: ReturnType<typeof createWebviewQueryClient>;
@@ -203,6 +215,18 @@ export const createWebviewClient = <TCommands extends object, TSettings = undefi
     imageUrl: (mount, path) => host.call("artifacts.read", { op: "imageUrl", mount: artifactMountId(mount), path }),
   };
 
+  const contracts: WebviewContractsClient = {
+    discover: (contract) => host.call("commands.discover", { contractId: contractRefId(contract) }),
+    execute: async (implementation, params) => {
+      const response = await host.call("commands.execute", {
+        commandId: implementation.commandId,
+        params,
+        ...(options?.workspaceId ? { workspaceId: options.workspaceId } : {}),
+      });
+      return getCommandValue(response.outcome) as never;
+    },
+  };
+
   const events = createWebviewEventsClient(host, extensionId);
   const editing: WebviewEditingClient = createWebviewEditingClient(host);
   const hostClient: Pick<WebviewClient<TCommands, TSettings>, "navigation" | "placement" | "notify" | "preferences"> = {
@@ -230,6 +254,7 @@ export const createWebviewClient = <TCommands extends object, TSettings = undefi
     page: createWebviewPageClient(host),
     artifacts,
     commands,
+    contracts,
     streams,
     events,
     settings,

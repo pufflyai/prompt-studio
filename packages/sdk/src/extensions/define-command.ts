@@ -1,11 +1,13 @@
 import type {
   CommandDefinition,
   CommandStreamDeclaration,
+  ContractRef,
   ContributionDefinition,
   HookDefinition,
   JsonValue,
   MiddlewareDefinition,
   ParamObjectSchema,
+  ParamsOf,
   Struct,
 } from "pstdio-api-contracts/extension-kernel";
 
@@ -16,8 +18,14 @@ type CommandContribution<
 > = CommandDefinition<TSchema, TResult, Record<string, unknown>, TChunk> & ContributionDefinition<"command">;
 type CommandInput<TSchema extends ParamObjectSchema | undefined, TResult, TChunk extends JsonValue> = Omit<
   CommandDefinition<TSchema, TResult, Record<string, unknown>, TChunk>,
-  "ref"
->;
+  "ref" | "implements"
+> & {
+  /** Contracts this command fulfils. Each contract's params must be valid here, and the result must fit the contract. */
+  implements?: readonly ContractRef<
+    TSchema extends ParamObjectSchema ? ParamsOf<TSchema> : Record<string, never>,
+    TResult
+  >[];
+};
 
 /**
  * Define a single command outside an extension's object literal. Use this when commands

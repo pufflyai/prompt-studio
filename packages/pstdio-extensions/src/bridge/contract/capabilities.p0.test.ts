@@ -187,3 +187,11 @@ test("clipboard permission validates without a host bridge handler", () => {
     [],
   );
 });
+
+test("webview discovery grants cover only the declared contract",async()=>{
+ const contractId="example.owner.contract.search";
+ const gate=createHostCapabilityGate({capabilities:{"commands.discover":()=>[]},declaredCapabilities:["commands.discover:"+contractId]});
+ expect(await gate.call({method:"commands.discover",params:{contractId}})).toEqual([]);
+ await expectRejection(gate.call({method:"commands.discover",params:{contractId:contractId+".other"}})).toThrow("Webview did not declare");
+ expect(validateWebviewCapabilityNames(["commands.discover"])).toHaveLength(1);
+});

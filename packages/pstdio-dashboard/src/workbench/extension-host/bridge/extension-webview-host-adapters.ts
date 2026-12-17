@@ -89,6 +89,12 @@ export interface ExtensionWebviewHostAdapters {
     ): Promise<import("pstdio-api-contracts/extension-kernel").TextEditingResult<Request>>;
   };
   performance?: PerformanceDiagnosticsAdapter;
+  /** Lists commands that implement a contract. The bridge gate has already checked the contract grant. */
+  commandContracts?: {
+    discover(
+      input: WebviewHostCapabilityParams["commands.discover"],
+    ): MaybePromise<WebviewHostCapabilityResults["commands.discover"]>;
+  };
   harnesses?: {
     read(input: { harnessId?: string; model?: string }): MaybePromise<WebviewHostCapabilityResults["harnesses.read"]>;
   };

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import {subscribeToExtensionEventFeed} from "@/shared/extensions/extension-webview-broadcast";
 import { QueryObserver } from "@tanstack/react-query";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -21,6 +22,8 @@ for (const table of ["extension_instances", "installed_extension_sources"] as co
       queryFn: async () => available,
       staleTime: Number.POSITIVE_INFINITY,
     });
+    const events:string[]=[];
+    const stop=subscribeToExtensionEventFeed(event=>{if(event.id==="view.extensions.changed" && event.projectId===projectId)events.push(event.id)},owner);
     const unsubscribe = observer.subscribe(() => undefined);
     const workbench = createWorkbench();
     selectDashboardProject(workbench, { id: projectId, name: "Query refresh" });
@@ -34,10 +37,12 @@ for (const table of ["extension_instances", "installed_extension_sources"] as co
     const writer = owner.getWriter(table)!;
     try {
       await flushMicrotasks();
+      events.length=0;
       available = [];
       writer.upsert({ id: projectId });
       await flushMicrotasks();
       await flushMicrotasks();
+      expect(events.length).toBeGreaterThan(0);
       expect(observer.getCurrentResult().data).toEqual([]);
       available = ["example.remote.harness.helper"];
       writer.upsert({ id: projectId, enabled: true });
@@ -45,6 +50,7 @@ for (const table of ["extension_instances", "installed_extension_sources"] as co
       await flushMicrotasks();
       expect(observer.getCurrentResult().data).toEqual(available);
     } finally {
+      stop();
       extensions.dispose();
       unsubscribe();
       observer.destroy();

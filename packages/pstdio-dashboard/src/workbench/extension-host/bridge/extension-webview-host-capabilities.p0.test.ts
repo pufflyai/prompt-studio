@@ -34,6 +34,7 @@ const requests = {
   "files.list": {},
   "files.delete": { id: "file" },
   "artifacts.read": { op: "readText", mount: "notes", path: "note.md" },
+  "commands.discover": { contractId: "acme.dashboards.contract.data-source.query" },
   "account.read": { op: "status" },
   "account.manage": { op: "logout" },
 };

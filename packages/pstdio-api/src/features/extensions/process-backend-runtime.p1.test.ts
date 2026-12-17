@@ -17,6 +17,7 @@ const previous = { home: process.env.PSTDIO_HOME, defaults: process.env.PSTDIO_D
 const assetBody = `${"part".repeat(65_537)}asset body`;
 
 const entry = `
+const contract = { kind:"contract",extensionId:"example.owner",id:"write" };
 const item = (ctx) => ctx.storage.collection("items");
 export default {
   storage: { logs: ["worker-events"] },
@@ -39,6 +40,7 @@ export default {
     },
   ],
   commands: [
+    {id:"discover",ref:{kind:"command",id:"discover"},title:"Discover",run:ctx=>ctx.commands.discover(contract)},
     { id: "authority", ref: { kind: "command", id: "authority" }, title: "Authority",
       run: (ctx) => ({ authority: ctx.invocation.authority, pid: process.pid }) },
     {
@@ -63,7 +65,7 @@ export default {
     {
       id: "save",
       ref: { kind: "command", id: "save" },
-      title: "Save",
+      title: "Save", implements:[contract],
       async run(ctx, params) {
         await item(ctx).put(params.id, { text: params.text });
         ctx.logger.info("saved");
@@ -362,6 +364,12 @@ const captureHostContext = async () => {
   }
   return captured!;
 };
+
+test("worker discovery and the filtered command endpoint use the same project snapshot",async()=>{
+ const response=await handle.app.request(`/v1/projects/${projectId}/extensions/commands?implements=example.owner.contract.write`);
+ expect(await response.json()).toMatchObject({commands:[{id:"example.isolated.command.save",implements:["example.owner.contract.write"]}]});
+ expect((await execute("discover")).outcome).toMatchObject({ok:true,value:[{command:{extensionId:"example.isolated",kind:"command",id:"save"}}]});
+});
 
 test("a process-mode command runs in its worker and uses host storage through ctx", async () => {
   const { outcome } = await execute("save", { id: "a", text: "hello" });

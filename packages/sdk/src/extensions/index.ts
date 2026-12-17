@@ -159,7 +159,7 @@ export {
   type TerminalSessionExit,
 } from "./terminal-session-bridge";
 export type { WebviewAccountClient } from "./webview-account-client";
-export { type ArtifactMountKey, artifactMountId, artifactsRead } from "./webview-capabilities";
+export { type ArtifactMountKey, artifactMountId, artifactsRead, commandsDiscover } from "./webview-capabilities";
 export {
   createWebviewClient,
   type WebviewArtifactsClient,

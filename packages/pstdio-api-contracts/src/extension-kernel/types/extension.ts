@@ -178,8 +178,12 @@ export interface CommandDefinition<
   /** Declares a read eligible to run while its webview is retained. */
   readOnly?: true;
   stream?: CommandStreamDeclaration<TChunk>;
-  /** Contracts this command fulfils. Other extensions find it with `ctx.commands.discover`. */
-  implements?: readonly ContractRef<SchemaParams<TSchema>, TResult>[];
+  /**
+   * Contracts this command fulfils. Other extensions find it with `ctx.commands.discover`.
+   * `defineCommand` also checks the result type; it stays open here so every command stays assignable.
+   */
+  // biome-ignore lint/suspicious/noExplicitAny: the result check lives in defineCommand
+  implements?: readonly ContractRef<SchemaParams<TSchema>, any>[];
   run: CommandRunHandler<SchemaParams<TSchema>, TResult, TSettings, TChunk>;
 }
 
