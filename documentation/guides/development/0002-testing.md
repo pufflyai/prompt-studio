@@ -111,6 +111,21 @@ When an exceptional case needs source benchmark qualification, use `gh workflow 
 
 After repairs, rerun failed or affected checks and record their inputs. A complete full-suite rerun is not required. Documentation and routine cosmetic changes retain [scoped verification](../../guidance/0005-testing.md#4-prove-it-works). Explicit full-validation requests still apply. Existing runs keep their original commands, revisions and interrupted or completed status.
 
+### Recover from a full disk
+
+Before cloning, review checks the free space on each volume. Allow 8 GiB for the private cache and checkout (measured after 84 assignments), another 5 GiB in the system temp folder for plans with extension fixtures (rounded from 4.9 GB recovered after fixture cleanup), and 1 GiB of headroom per workload volume. That is 14 GiB when both share a disk. A separate report volume needs room for two copies of the initial report. These estimates exclude Docker storage. Other processes can consume space faster than the one-second checks.
+
+1. An `insufficient_capacity` outcome blocks review. If the report cannot be replaced, check the terminal for a recovery report in the run directory or a printed summary. Keep the last readable checkpoints and native evidence. Use `--list` with the original options at the same commit to recover the plan.
+2. Free space only from your own completed runs after preserving evidence. If installation never finished, restart the original command. If validation started, compare the plan's setup, static and package checks against `checks.json` in the run directory. Missing results are unverified.
+3. For test assignments, find `test-results/ci/planned/*/execution.json` inside the disposable checkout. Match its plan digest. List outstanding assignments with the command below. If there is no checkpoint, all assignments still need verification.
+
+```sh
+jq -r '(.results | map(select(.complete and .outcome == "success") | .runId)) as $passed |
+  (.runIds - $passed)[]' "$execution"
+```
+
+4. Use the report's `plan.testPlan.runs` to map IDs to files and runners. Check failures and quarantine evidence before continuing. Resolve the cause first. Never retry unchanged assertion failures. From the retained checkout (use `cd -P` for canonical browser paths), run the outstanding checks with their owning commands. For example, use `bun scripts/test.ts --file <repository-relative-file>` for a source test. Keep new evidence separate and record its revision and scope. Reuse complete passing evidence only for unchanged inputs. A continuation leaves the original aggregate unfinished.
+
 ### Desktop tests in GitHub Actions
 
 Agents on a developer’s Mac pass `--desktop-in-ci` when listing and running review checks. Native Electron tests can bring the app to the front of the macOS desktop.

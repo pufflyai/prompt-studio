@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { readReviewSource } from "./local-review-source";
 import { runCiChecks } from "./run-ci-checks";
 import { executePlan } from "./run-test-plan";
 import type { TestPriority } from "./test-policy";
+import { writeCheckpoint } from "./write-checkpoint";
 
 type ReviewCheck = { id: string; command: string[]; cwd: string; priority?: TestPriority };
 const runSequence = async (
@@ -56,7 +56,7 @@ export const executeReview = async (
   const results: { id: string; priority: TestPriority; command: string[]; outcome: string; elapsedMs: number }[] = [];
   let outcome = "incomplete";
   const save = () =>
-    writeFile(
+    writeCheckpoint(
       report,
       `${JSON.stringify({ head, plan, results, outcome: controller.signal.aborted ? "interrupted" : outcome }, null, 2)}\n`,
     );

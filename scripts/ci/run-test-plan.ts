@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { runCiChecks } from "./run-ci-checks";
@@ -8,6 +8,7 @@ import { type SetupStep, type TestPlan, validateTestPlan } from "./test-plan";
 import { testExecutionId, testPlanSource } from "./test-plan-source";
 import { stopsAtFirstFailure } from "./test-policy";
 import { reconcileTestResults, type TestRunResult } from "./verify-test-results";
+import { writeCheckpoint } from "./write-checkpoint";
 
 interface Options {
   root: string;
@@ -62,7 +63,7 @@ export const executePlan = async (plan: TestPlan, options: Options) => {
   const record = (values: Parameters<typeof testPhase>[1]) => phases.push(testPhase(identity, values));
   const started = performance.now();
   const save = () =>
-    writeFileSync(
+    writeCheckpoint(
       options.report ?? join(directory, "execution.json"),
       JSON.stringify(
         {
