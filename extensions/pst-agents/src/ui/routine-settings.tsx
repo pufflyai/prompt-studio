@@ -77,13 +77,7 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
         />
       )}
       {(query.error || (!edit && error)) && (
-        <ErrorMessage
-          error={query.error ?? error}
-          onRetry={() => {
-            void query.retry();
-          }}
-          t={t}
-        />
+        <ErrorMessage error={query.error ?? error} onRetry={query.error ? query.retry : undefined} t={t} />
       )}
       {!query.items.some((routine) => routine.id === edit?.id) && form}
       {!query.loading && query.items.length === 0 && !edit && (
