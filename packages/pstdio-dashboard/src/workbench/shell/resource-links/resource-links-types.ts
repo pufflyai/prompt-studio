@@ -35,7 +35,7 @@ export interface ResourceLinksService {
   search(
     query: string,
     signal?: AbortSignal,
-    page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string> },
+    page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string>; requireComplete?: boolean },
   ): Promise<ResourceLinkCandidate[]>;
   resolve(resources: ResourceRef[], signal?: AbortSignal): Promise<ResourceLinkCandidate[]>;
   subscribe(listener: () => void): () => void;

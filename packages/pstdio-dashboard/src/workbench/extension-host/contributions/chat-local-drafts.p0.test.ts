@@ -137,3 +137,20 @@ test("a provider draft saved by an older release still loads and keeps saving", 
     session.dispose();
   }
 });
+
+test("explicit skill choices persist with their exact local draft only", () => {
+  const { storage } = createStorage();
+  const saved = { ...draft, text: "Use the demo skill today" };
+  const local = createLocalChatDraft("conversation", storage);
+  local.skills.setSkillOffsets(saved.text, [0]);
+  local.save(saved);
+  const reopened = createLocalChatDraft("conversation", storage);
+  expect(reopened.read()).toEqual(saved);
+  expect(reopened.skills.getSkillOffsets(saved.text)).toEqual([0]);
+  expect(reopened.skills.getSkillOffsets("different")).toBeUndefined();
+  reopened.skills.setSkillOffsets(saved.text, []);
+  reopened.save(saved);
+  const literal = createLocalChatDraft("conversation", storage);
+  literal.read();
+  expect(literal.skills.getSkillOffsets(saved.text)).toBeUndefined();
+});

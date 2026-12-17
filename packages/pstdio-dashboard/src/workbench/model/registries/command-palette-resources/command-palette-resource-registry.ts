@@ -7,7 +7,7 @@ export interface CommandPaletteResourceQueryContext {
   limit: number;
   signal?: AbortSignal;
   resourceType?: string;
-  page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string> };
+  page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string>; requireComplete?: boolean };
 }
 
 // A single dynamic palette result. `activate` is supplied by whoever registers the
@@ -108,7 +108,9 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
           try {
             const results = await provider.query(context);
             return { providerId: provider.id, title: provider.title, results };
-          } catch {
+          } catch (error) {
+            // Binding a typed shorthand requires proving that there is no second match.
+            if (context.page?.requireComplete) throw error;
             // Error isolation: a failing provider must not blank the palette or break peers.
             return { providerId: provider.id, title: provider.title, results: [] };
           }

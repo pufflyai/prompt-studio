@@ -36,6 +36,7 @@ export interface ChatSessionInput {
   saveDraft?(draft: ChatDraft): Promise<unknown>;
   /** Keep each edit synchronously, before the asynchronous save settles. */
   stageDraft?(draft: ChatDraft): void;
+  draftSkills?: ReturnType<typeof import("./chat-local-drafts").createLocalChatDraft>["skills"];
 }
 
 /** A provider draft replaces the composer only when nobody typed while the action ran. */
@@ -292,8 +293,9 @@ export const createChatSession = (input: ChatSessionInput) => {
     reader.reset();
     finite.stop();
   };
+  const readView = () => (retired ? retiredState : state);
   return {
-    ...createChatViewReaders(() => (retired ? retiredState : state), projection.subscriptions.subscribe),
+    ...createChatViewReaders(readView, projection.subscriptions.subscribe, input.draftSkills),
     query: finite.query,
     actionOperations: input.actionOperations,
     suspend: stop,

@@ -65,6 +65,8 @@ export interface ChatPanelComposerProps {
 }
 
 export interface ChatInputDraftSource {
+  getSkillOffsets?(text: string): number[] | undefined;
+  setSkillOffsets?(text: string, offsets: number[]): void;
   subscribe(listener: () => void): () => void;
   getSnapshot(): string;
 }

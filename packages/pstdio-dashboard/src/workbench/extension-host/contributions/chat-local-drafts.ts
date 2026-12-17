@@ -21,7 +21,10 @@ const readDraft = (storage: WorkbenchStorageLike | undefined, key: string) => {
   if (!raw) return undefined;
   try {
     // Older releases stored a restore list with the draft; parsing drops it.
-    return chatDraftSchema.parse(JSON.parse(raw));
+    const saved = JSON.parse(raw);
+    const draft = chatDraftSchema.parse(saved);
+    const offsets = saved.skillOffsets;
+    return { draft, offsets: Array.isArray(offsets) && offsets.every(Number.isSafeInteger) ? offsets : undefined };
   } catch {
     return undefined;
   }
@@ -34,6 +37,7 @@ const owners = new WeakMap<WorkbenchStorageLike, Map<string, symbol>>();
 export const createLocalChatDraft = (key: string, input?: WorkbenchStorageLike) => {
   const storage = resolveStorage(input);
   const storageKey = draftStorageKey(key);
+  let choices: { text: string; offsets: number[] } | undefined;
   const owner = Symbol(key);
   const scoped = storage && (owners.get(storage) ?? new Map<string, symbol>());
   if (storage && scoped) {
@@ -41,13 +45,27 @@ export const createLocalChatDraft = (key: string, input?: WorkbenchStorageLike) 
     scoped.set(storageKey, owner);
   }
   return {
-    read: () => readDraft(storage, key),
+    skills: {
+      getSkillOffsets: (text: string) => (choices?.text === text ? choices.offsets : undefined),
+      setSkillOffsets(text: string, offsets: number[]) {
+        choices = offsets.length ? { text, offsets } : undefined;
+      },
+    },
+    read() {
+      const saved = readDraft(storage, key);
+      if (saved?.offsets) choices = { text: saved.draft.text, offsets: saved.offsets };
+      return saved?.draft;
+    },
     // Written on every change, as desktop layout is, so quitting right after typing keeps it.
     // The desktop main process batches the disk writes.
     save(draft: ChatDraft) {
       if (!storage || scoped?.get(storageKey) !== owner) return;
       if (isEmpty(draft)) storage.removeItem?.(storageKey);
-      else storage.setItem(storageKey, JSON.stringify(draft));
+      else
+        storage.setItem(
+          storageKey,
+          JSON.stringify(choices?.text === draft.text ? { ...draft, skillOffsets: choices.offsets } : draft),
+        );
     },
     dispose() {
       if (scoped?.get(storageKey) === owner) scoped.delete(storageKey);

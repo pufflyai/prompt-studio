@@ -1,4 +1,5 @@
 import { Box, chakra, Icon, Text, useSlotRecipe } from "@chakra-ui/react";
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { FileText } from "lucide-react";
 import { Fragment, type RefObject, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -19,6 +20,7 @@ interface ReferenceListProps {
 
 export const ReferenceList = (props: ReferenceListProps) => {
   const { anchor, options, pending, more, selectedIndex, onSelect, onHighlight } = props;
+  const [editor] = useLexicalComposerContext();
   const menu = useComposerMenuPosition();
   const active = useTypeaheadScope(anchor);
   const menuId = useId();
@@ -28,6 +30,20 @@ export const ReferenceList = (props: ReferenceListProps) => {
     const element = viewport.current;
     if (element && element.clientHeight > 0 && element.scrollHeight <= element.clientHeight) more?.();
   }, [more]);
+  // Lexical briefly detaches its anchor when an editor update repositions the caret.
+  // Browsers reset descendant scroll offsets on detach, even when the query stayed the same.
+  const scroll = useRef(0);
+  useLayoutEffect(() => {
+    const target = anchor.current;
+    const element = viewport.current;
+    if (!target || !element) return;
+    const restore = new MutationObserver(() => {
+      if (target.isConnected && element.scrollTop === 0 && scroll.current) element.scrollTop = scroll.current;
+    });
+    restore.observe(target, { attributes: true, attributeFilter: ["id"] });
+    return () => restore.disconnect();
+  }, [anchor]);
+
   const highlighted = options[selectedIndex ?? -1];
   const last = useRef<{ options: ReferenceOption[]; highlighted?: ReferenceOption }>(undefined);
   useLayoutEffect(() => {
@@ -36,13 +52,21 @@ export const ReferenceList = (props: ReferenceListProps) => {
     if (previous?.highlighted && previous.options !== options && !pending) {
       const index = options.indexOf(previous.highlighted);
       if (index >= 0 && index !== selectedIndex) {
+        previous.highlighted.ref?.current?.scrollIntoView({ block: "nearest" });
+        // Following the same row to its new position must not request another page.
+        if (viewport.current) scroll.current = viewport.current.scrollTop;
         onHighlight(index);
         return;
       }
     }
     last.current = { options, highlighted };
+    const root = editor.getRootElement();
+    const row = highlighted?.ref?.current;
+    if (pending) scroll.current = 0;
+    if (row && active && !pending) root?.setAttribute("aria-activedescendant", row.id);
+    else root?.removeAttribute("aria-activedescendant");
     if (previous?.highlighted !== highlighted) highlighted?.ref?.current?.scrollIntoView({ block: "nearest" });
-  }, [highlighted, options, pending, selectedIndex, onHighlight]);
+  }, [editor, active, highlighted, options, pending, selectedIndex, onHighlight]);
 
   return (
     <Box
@@ -61,6 +85,8 @@ export const ReferenceList = (props: ReferenceListProps) => {
         showHorizontalScrollbar={false}
         viewportProps={{
           onScroll: ({ currentTarget }) => {
+            if (scroll.current === currentTarget.scrollTop) return;
+            scroll.current = currentTarget.scrollTop;
             if (currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 100) more?.();
           },
         }}

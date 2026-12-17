@@ -138,6 +138,7 @@ export const createChatSessionProvider = (source: {
         }
       : undefined,
     stageDraft: localDraft?.save,
+    draftSkills: localDraft?.skills,
     watch: body.stream
       ? (signal) => {
           const input = source.input();

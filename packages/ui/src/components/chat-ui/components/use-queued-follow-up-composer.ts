@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { PromptSelectionSnapshot } from "../../rich-text/prompt-input/plugins/preserve-selection-plugin";
-import { createSerializedPromptState } from "../utils/editor-state";
+import { createSerializedPromptState, skillOffsets } from "../utils/editor-state";
 import type { ChatInputQuestionResponse } from "./chat-input-question-prompt";
 import type { ChatInputDraftSource } from "./chat-panel-composer";
 import type { QueuedFollowUp } from "./message-types";
@@ -48,7 +48,9 @@ const useComposerDraft = (input: QueuedFollowUpComposerInput, editing: boolean) 
     readEligibility,
   );
   const text = replacement ?? draft.current.text;
-  const state = draft.current.text === text ? draft.current.state : undefined;
+  const saved = draft.current.text === text ? draft.current.state : undefined;
+  const offsets = !saved && draftSource?.getSkillOffsets?.(text);
+  const state = offsets ? createSerializedPromptState(text, offsets) : saved;
   useLayoutEffect(() => {
     if (draft.current.text !== text) draft.current = { text };
   }, [text]);
@@ -173,6 +175,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
   const changeState = (text: string, state: string) => {
     if (!editKey) {
       draft.current = { text, state };
+      input.draftSource?.setSkillOffsets?.(text, skillOffsets(state));
       return;
     }
     saveEdit(editKey, text, state);

@@ -28,7 +28,7 @@ const uniqueShorthand = async (name: string, search: ResourceLinksService["searc
   do {
     signal.throwIfAborted();
     const next = new Map<string, string>();
-    const candidates = await search(name, signal, { cursors, next });
+    const candidates = await search(name, signal, { cursors, next, requireComplete: true });
     for (const { resource } of candidates) {
       if (resource.shorthand?.toLowerCase() !== name) continue;
       if (match && resourceKey(resource) !== resourceKey(match)) return;
