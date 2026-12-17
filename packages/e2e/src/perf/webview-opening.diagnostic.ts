@@ -52,13 +52,31 @@ const installRecorder = () => {
       resources: event.data.resources,
     });
   });
+  const timings: Array<{ event: string; at: number; duration?: number }> = [];
+  Object.assign(state, { openingDetails: timings });
+  const stamp = (event: string) => timings.push({ event, at: performance.timeOrigin + performance.now() });
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) {
+      if (timings.length < 500) timings.push({ event: entry.entryType === "paint" ? entry.name : "longtask", at: performance.timeOrigin + entry.startTime, duration: entry.duration });
+    }
+  }).observe({entryTypes: ["longtask", "paint"]});
+  const seen = new WeakSet<HTMLIFrameElement>();
   const snapshots = new WeakSet<HTMLIFrameElement>();
   const observe = () => {
     if (!state.openingRootObservedAt && document.querySelector("#root")?.firstChild)
       state.openingRootObservedAt = performance.timeOrigin + performance.now();
+    for (const frame of document.getElementsByTagName("iframe")) {
+      if ((frame.title === "typical" || frame.title === "large") && !seen.has(frame)) {
+        seen.add(frame);
+        stamp(frame.title + "-insert");
+        frame.addEventListener("load", () => stamp(frame.title + "-load"));
+      }
+    }
     for (const frame of document.querySelectorAll<HTMLIFrameElement>('iframe[title="Previous view content"]')) {
       if (snapshots.has(frame)) continue;
       snapshots.add(frame);
+      stamp("snapshot-insert");
+      frame.addEventListener("load", () => stamp("snapshot-load"), { once: true });
       const kind = /Useful (typical|large) content/.exec(frame.srcdoc)?.[1];
       if (!kind) continue;
       frame.addEventListener(
@@ -234,6 +252,7 @@ const after = async (page: Page, kind: string, scenario: string, start: number, 
       const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
       const at = (time: number) => (time ? performance.timeOrigin + time : undefined);
       return {
+        details: (window as typeof window & { openingDetails?: unknown }).openingDetails,
         document: performance.timeOrigin,
         rootObserved: (window as typeof window & { openingRootObservedAt?: number }).openingRootObservedAt,
         viewports: [...document.querySelectorAll<HTMLIFrameElement>(`iframe[title="${kind}"]`)].map((frame) => {
