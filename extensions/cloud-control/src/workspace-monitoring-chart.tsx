@@ -13,7 +13,7 @@ interface ActivityChartProps extends Pick<MonitoringSummary, "points" | "peak" |
 }
 
 export function ActivityChart({ points, peak, from, to, locale, t }: ActivityChartProps) {
-  const format = monitoringFormat(locale, t);
+  const format = monitoringFormat(locale, t, "UTC");
   const title = t("cloud-workspaces.history-running-title", "Running workspaces");
   const color = chartColor("vis.categorical.1");
   const steps = points.flatMap((point, index) => {
@@ -48,7 +48,7 @@ export function ActivityChart({ points, peak, from, to, locale, t }: ActivityCha
           tooltip: {
             use: tooltip,
             content: ([point]) => ({
-              title: point && new Date(point.datum.time).toLocaleString(locale),
+              title: point && format.date.format(point.datum.time),
               rows: point ? [{ label: title, value: format.number.format(point.datum.count) }] : [],
             }),
           },

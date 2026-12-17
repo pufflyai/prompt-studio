@@ -4,6 +4,7 @@ import { EmptyState, ScrollArea } from "@pstdio/ui";
 import { type DashboardDataSource, type DashboardDefinition, DashboardRenderer } from "@pstdio/ui/dashboard-renderer";
 import { type ReactNode, useEffect, useState } from "react";
 import { gcpComputeCostUnavailable } from "./gcp-compute-cost";
+import { MonitoringPeriodGuard, MonitoringPeriodPicker } from "./monitoring-period-picker";
 import type { Snapshot, WindowRange } from "./relay/model";
 import { RelayMonitoringOverview } from "./relay/overview";
 import { poll } from "./relay/poll";
@@ -17,13 +18,7 @@ import type {
   NodeMonitoring,
 } from "./workspace-monitoring-client";
 import { monitoringRange } from "./workspace-monitoring-range";
-import {
-  MonitoringAction,
-  MonitoringError,
-  MonitoringRangeControl,
-  monitoringFormat,
-  type Translate,
-} from "./workspace-monitoring-ui";
+import { MonitoringAction, MonitoringError, monitoringFormat, type Translate } from "./workspace-monitoring-ui";
 import { RunningNodesChart } from "./workspace-node-history-chart";
 import { WorkspaceTemplateChart } from "./workspace-template-chart";
 
@@ -95,7 +90,7 @@ export function WorkspaceMonitoringOverview({
   };
 
   return (
-    <ScrollArea flex="1" minH="0">
+    <ScrollArea flex="1" w="full" minW="0" minH="0" contentProps={{ width: "full" }}>
       <Stack pb="md" gap="0">
         {notice && (
           <Box px="md" pt="md">
@@ -104,8 +99,12 @@ export function WorkspaceMonitoringOverview({
         )}
         <DashboardRenderer value={definition} sources={sources} renderToolbar={() => null} />
         <Stack px="md" gap="lg">
-          {/* Two `xs` widths, including the gap, match the dashboard's two-column minimum. */}
-          <SimpleGrid minChildWidth="min(100%, calc({sizes.xs} - {spacing.md} / 2))" gap="md" alignItems="start">
+          {/* Keep the two pairs together even on wide displays. */}
+          <SimpleGrid
+            minChildWidth="min(100%, max({sizes.2xs}, calc(50% - {spacing.md} / 2)))"
+            gap="md"
+            alignItems="start"
+          >
             <Stack as="section" minW="0" gap="sm">
               <Text as="h2" textStyle="heading/S">
                 {t("cloud-workspaces.history-running-title", "Running workspaces")}
@@ -136,9 +135,9 @@ export function WorkspaceMonitoringOverview({
               )}
             </Stack>
             <RunningNodesChart key={range} nodes={nodes} locale={locale} t={t} />
+            {summary && <WorkspaceTemplateChart summary={summary} locale={locale} t={t} />}
+            <WorkspaceComputeCost cost={cost} locale={locale} t={t} />
           </SimpleGrid>
-          {summary && <WorkspaceTemplateChart summary={summary} locale={locale} t={t} />}
-          <WorkspaceComputeCost cost={cost} locale={locale} t={t} />
           <RelayMonitoringOverview snapshot={relay} charts={relayCharts} t={t} />
         </Stack>
       </Stack>
@@ -152,6 +151,17 @@ const relayRanges = { hour: "1h", day: "24h", week: "7d" } satisfies Record<
 >;
 
 export function WorkspaceMonitoringDashboard(props: DashboardProps) {
+  return (
+    <MonitoringPeriodGuard
+      range={props.range}
+      t={props.t}
+      onChange={(value) => props.update({ "monitoring-range": value })}
+    >
+      <DashboardContent {...props} />
+    </MonitoringPeriodGuard>
+  );
+}
+function DashboardContent(props: DashboardProps) {
   const { client, range, update, locale, t } = props;
   const [summary, setSummary] = useState<MonitoringSummary>();
   const [counts, setCounts] = useState<DeploymentCounts>();
@@ -167,13 +177,13 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
   useEffect(() => {
     const health = poll(
-      client.commands["relay.history"].query({ range: relayRange, section: "Health" }),
+      client.commands["relay.history"].query({ range: relayRange, timeRange: range, section: "Health" }),
       setRelay,
       () => setRelay(null),
       () => {},
     );
     const charts = poll(
-      client.commands["relay.history"].query({ range: relayRange, section: "Charts" }),
+      client.commands["relay.history"].query({ range: relayRange, timeRange: range, section: "Charts" }),
       setRelayCharts,
       () => setRelayCharts(null),
       () => {},
@@ -182,7 +192,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
       health.stop();
       charts.stop();
     };
-  }, [client, relayRange, refresh]);
+  }, [client, range, relayRange, refresh]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
   useEffect(() => {
@@ -191,7 +201,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
     const request = client.commands["deployed.monitoring-summary"].query({ range });
     const countQuery = client.commands["deployed.monitoring-counts"].query(undefined);
     const nodeQuery = client.commands["deployed.monitoring-active-nodes"].query({ range });
-    const costQuery = client.commands["deployed.monitoring-compute-cost"].query({ range });
+    const costQuery = client.commands["deployed.monitoring-compute-cost"].query(undefined);
     const loadSummary = async () => {
       try {
         const value = await request.refresh(abort.signal);
@@ -254,7 +264,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
             {summary?.name}
           </Text>
           <Flex align="center" gap="xs" wrap="wrap">
-            <MonitoringRangeControl range={range} onChange={(value) => update({ "monitoring-range": value })} t={t} />
+            <MonitoringPeriodPicker range={range} onChange={(value) => update({ "monitoring-range": value })} t={t} />
             <MonitoringAction
               label={t("cloud-workspaces.refresh", "Refresh")}
               icon="refresh"

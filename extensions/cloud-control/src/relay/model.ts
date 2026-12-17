@@ -34,7 +34,7 @@ export interface FailureRow {
 }
 export interface Snapshot {
   deployment?: { id: string; managerOrigin: string };
-  range: WindowRange;
+  range: string;
   section: Section;
   queriedAt: number;
   start: number;
@@ -77,6 +77,10 @@ export const checks = [
 ] as const;
 export const windows = { "1h": 3600, "24h": 86400, "7d": 604800 };
 export const lanes: Record<string, string> = {
+  dns_tls: "DNS and TLS",
+  failures: "Failures",
+  cleanup: "Cleanup",
+  monitoring: "Monitoring",
   http: "HTTP",
   access: "Access",
   sync: "Sync",
@@ -87,6 +91,8 @@ export const panelDefinitions = [
   { id: "latency", title: "Request latency", kind: "line", unit: "ms" },
   { id: "errors", title: "Request failures", kind: "bar", unit: "requests / bin" },
   { id: "storage", title: "Stored data · configured accounts", kind: "area", unit: "GiB" },
+  { id: "cpu", title: "Relay CPU", kind: "line", unit: "% of one core" },
+  { id: "memory", title: "Relay memory", kind: "line", unit: "MiB RSS" },
   { id: "resources", title: "CPU and memory · busiest instance", kind: "line", unit: "%" },
   { id: "cleanup", title: "Expired cleanup backlog", kind: "area", unit: "MiB" },
   { id: "live", title: "Live canary delivery", kind: "line", unit: "ms" },
@@ -99,10 +105,10 @@ export const panelDefinitions = [
 ] as const;
 export const visible: Record<Section, readonly string[]> = {
   Health: [],
-  Charts: panelDefinitions.map(({ id }) => id),
-  Overview: ["latency", "errors", "storage", "resources", "cleanup", "capacity"],
+  Charts: ["latency", "errors", "cpu", "memory"],
+  Overview: ["latency", "errors", "storage", "cpu", "memory", "resources", "cleanup", "capacity"],
   Sync: ["sync", "live", "latency", "errors", "ingestion"],
   Storage: ["storage", "capacity", "blobs", "cleanup", "ingestion"],
-  Infrastructure: ["resources", "deployments", "tls", "capacity", "ingestion"],
+  Infrastructure: ["cpu", "memory", "resources", "deployments", "tls", "capacity", "ingestion"],
   Failures: ["errors", "latency", "cleanup", "ingestion"],
 };

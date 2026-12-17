@@ -7,6 +7,7 @@ import { jwt } from "better-auth/plugins/jwt";
 import { oneTimeToken } from "better-auth/plugins/one-time-token";
 import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
 import { type AccountSignInProvider, identitySchema, teamInviteEmailSchema } from "pstdio-sync-contracts";
+import { createDirectoryReader } from "./account-directory";
 import { createAccountProfileReader } from "./account-profile";
 import { type ManagerAuthConfig, parseManagerAuthConfig } from "./auth-config";
 import * as authSchema from "./auth-schema";
@@ -135,6 +136,7 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
     ? Buffer.from(digestCredential(config.projectDeletionRelayToken), "hex")
     : null;
   return {
+    readDirectory: createDirectoryReader(connection.db, config),
     countPersonalAccounts: () =>
       connection.db.transaction(async (tx) => {
         await tx.execute(sql`set local statement_timeout = '2s'`);

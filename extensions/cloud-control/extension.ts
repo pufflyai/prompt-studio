@@ -12,6 +12,7 @@ import { catalogView } from "./src/catalog-view";
 import { commandFailureDetails } from "./src/command-diagnostics";
 import { commands } from "./src/commands";
 import { deployedConnection, deployedSettings } from "./src/deployed-controller";
+import { listExtensions, listUsers, psxView, usersView } from "./src/deployed-directory";
 import { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./src/deployed-launch";
 import {
   deployedMachineLogs,
@@ -68,6 +69,8 @@ const workspaceCommands = [
   openPromptStudio,
   openDeployed,
   readDeployed,
+  listExtensions,
+  listUsers,
   ...Object.values(workspaceHistoryCommands),
   ...Object.values(monitoringCommands),
   ...Object.values(relayCommands),
@@ -171,6 +174,8 @@ export default defineExtension({
     templateFileView,
     deployedMachinesView,
     deployedTemplatesView,
+    psxView,
+    usersView,
     deployedTestOutputView,
     deployedWorkspaceLogsView,
     workspaceMonitoringView,

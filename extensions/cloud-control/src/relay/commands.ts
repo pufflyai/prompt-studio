@@ -4,6 +4,7 @@ import { readFailures, readLogPage } from "./failures";
 import { inputSchema, readSnapshot } from "./source";
 
 const inputs = {
+  timeRange: params.text(),
   range: params.text({ defaultValue: "24h" }),
   section: params.text({ defaultValue: "Overview" }),
 };

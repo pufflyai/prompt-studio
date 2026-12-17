@@ -30,17 +30,20 @@ export const createAccountProfileReader =
       .from(account)
       .where(and(eq(account.providerId, "microsoft"), eq(account.accountId, `${tenant}:${owner.ownerSubject}`)));
     if (!provider?.idToken) return undefined;
-    try {
-      // The provider validated this token before storage. Read it only for display, bound to its original owner.
-      const profile = decodeJwt(provider.idToken);
-      if (profile.iss !== owner.ownerIssuer || profile.sub !== owner.ownerSubject || profile.aud !== clientId)
-        return undefined;
-      for (const candidate of [profile.email, profile.preferred_username]) {
-        const email = z.email().safeParse(candidate);
-        if (email.success) return { email: email.data };
-      }
-    } catch {
-      // Missing profile data must not prevent an otherwise valid device from using its account.
-    }
-    return undefined;
+    return microsoftProfile(provider.idToken, owner.ownerIssuer!, owner.ownerSubject, clientId);
   };
+
+export function microsoftProfile(token: string, issuer: string, subject: string, clientId: string) {
+  try {
+    // The provider validated this token before storage. Read it only for display, bound to its original owner.
+    const profile = decodeJwt(token);
+    if (profile.iss !== issuer || profile.sub !== subject || profile.aud !== clientId) return undefined;
+    for (const candidate of [profile.email, profile.preferred_username]) {
+      const email = z.email().safeParse(candidate);
+      if (email.success) return { email: email.data };
+    }
+  } catch {
+    // Missing profile data must not prevent an otherwise valid device from using its account.
+  }
+  return undefined;
+}

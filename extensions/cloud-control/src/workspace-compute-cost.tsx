@@ -1,9 +1,9 @@
 import { Stack, Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import { Chart, chartColor } from "@pstdio/ui/charts";
-import { defineChart, dot, lineY } from "@tanstack/charts";
+import { colorLegend, defineChart, dot, lineY } from "@tanstack/charts";
 import { focusGroupX } from "@tanstack/charts/focus";
-import { decorative } from "@tanstack/charts/mark/decorative";
+
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 import type { ComputeCostMonitoring } from "./workspace-monitoring-client";
@@ -18,19 +18,11 @@ interface WorkspaceComputeCostProps {
 export function WorkspaceComputeCost({ cost, locale, t }: WorkspaceComputeCostProps) {
   const format = monitoringFormat(locale, t);
   const title = t("cloud-workspaces.monitoring-monthly-cost", "Estimated monthly cost");
-  const historyTitle = t("cloud-workspaces.monitoring-compute-hourly", "GCP VM compute cost per hour");
   const history = cost?.history;
-  let segment = 0;
-  const points =
-    history?.points.flatMap(({ time, hourlyUsd }) => {
-      if (hourlyUsd !== null) return [{ time, hourlyUsd, segment }];
-      segment += 1;
-      return [];
-    }) ?? [];
-  const isolated = points.filter(
-    ({ segment }, index) => points[index - 1]?.segment !== segment && points[index + 1]?.segment !== segment,
-  );
-  const color = chartColor("vis.categorical.2");
+  const points = history?.points ?? [];
+  const accrued = t("cloud-workspaces.cost-accrued", "Month to date");
+  const predicted = t("cloud-workspaces.cost-forecast", "Forecast");
+  const date = new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "short", day: "numeric" });
   const reason = {
     "monitoring-disabled": t(
       "cloud-workspaces.monitoring-gcp-disabled",
@@ -59,14 +51,18 @@ export function WorkspaceComputeCost({ cost, locale, t }: WorkspaceComputeCostPr
       {cost?.monthlyUsd != null && (
         <>
           <Text textStyle="heading/M" fontVariantNumeric="tabular-nums">
-            {format.money(cost.monthlyUsd)}
+            {accrued} · {format.money(points.at(-1)?.costUsd ?? null)}
+          </Text>
+          <Text textStyle="label/M/medium">
+            {predicted} · {format.money(cost.monthlyUsd)}
           </Text>
           <Text color="fg.muted">
             {t(
-              "cloud-workspaces.monitoring-gcp-estimate-basis",
-              "Compute only, using Google Cloud on-demand list prices and 730 hours for the {{count}} observed VMs.",
-              { count: format.number.format(cost.instances ?? 0) },
+              "cloud-workspaces.cost-basis",
+              "GKE compute at on-demand rates, projected to month end from average usage (UTC).",
             )}
+            {history?.partial &&
+              ` ${t("cloud-workspaces.cost-partial", "Missing periods are estimated from available observations.")}`}
           </Text>
         </>
       )}
@@ -86,23 +82,29 @@ export function WorkspaceComputeCost({ cost, locale, t }: WorkspaceComputeCostPr
           }
         />
       )}
-      {history && points.length > 0 && (
+      {history && cost?.monthlyUsd != null && points.length > 0 && (
         <Chart
-          ariaLabel={historyTitle}
+          ariaLabel={title}
           height="3xs"
           definition={defineChart(
             {
               marks: [
-                lineY(points, { x: "time", y: "hourlyUsd", z: "segment", stroke: color }),
-                decorative(dot(isolated, { x: "time", y: "hourlyUsd", fill: color })),
+                lineY(points, { x: "time", y: "costUsd", color: () => accrued }),
+                lineY(history.forecast, { x: "time", y: "costUsd", color: () => predicted, strokeDasharray: "5 4" }),
+                dot(points.slice(-1), { x: "time", y: "costUsd", color: () => accrued }),
               ],
+              color: {
+                domain: [accrued, predicted],
+                range: [chartColor("vis.categorical.3"), chartColor("vis.alert.warning")],
+                legend: colorLegend({ placement: "bottom" }),
+              },
               scales: {
                 x: {
                   scale: scaleLinear().domain([history.start, history.end]),
-                  axis: { ticks: { format: (time) => format.date.format(Number(time) * 1000) } },
+                  axis: { ticks: { format: (time) => date.format(Number(time) * 1000) } },
                 },
                 y: {
-                  scale: scaleLinear().domain([0, Math.max(0.01, ...points.map(({ hourlyUsd }) => hourlyUsd))]),
+                  scale: scaleLinear().domain([0, Math.max(0.01, cost.monthlyUsd)]),
                   axis: { ticks: { format: (value) => format.money(Number(value)) } },
                   grid: true,
                 },
@@ -114,8 +116,15 @@ export function WorkspaceComputeCost({ cost, locale, t }: WorkspaceComputeCostPr
               tooltip: {
                 use: tooltip,
                 content: ([point]) => ({
-                  title: point && format.date.format(point.datum.time * 1000),
-                  rows: point ? [{ label: historyTitle, value: format.money(point.datum.hourlyUsd) }] : [],
+                  title: point && date.format(point.datum.time * 1000),
+                  rows: point
+                    ? [
+                        {
+                          label: point.datum.time > points.at(-1)!.time ? predicted : accrued,
+                          value: format.money(point.datum.costUsd),
+                        },
+                      ]
+                    : [],
                 }),
               },
             },

@@ -33,7 +33,7 @@ export function WorkspaceTemplateChart({
   locale,
   t,
 }: WorkspaceTemplateChartProps) {
-  const format = monitoringFormat(locale, t);
+  const format = monitoringFormat(locale, t, "UTC");
   const title = t("cloud-workspaces.monitoring-template-title", "Running workspaces by template");
   const series = templateHistory?.filter(({ points }) => points.length > 0) ?? [];
   const points = series.flatMap(({ template, points }) =>
@@ -112,7 +112,7 @@ export function WorkspaceTemplateChart({
                     const sample = points.findLast((point) => point.time <= time);
                     return sample ? [{ label: template, value: format.number.format(sample.count) }] : [];
                   });
-                  return { title: new Date(time).toLocaleString(locale), rows };
+                  return { title: format.date.format(time), rows };
                 },
               },
             },

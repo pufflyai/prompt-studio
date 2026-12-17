@@ -12,6 +12,7 @@ import type { LabTemplate } from "./lab-model";
 import { deployedInstanceTarget } from "./lab-navigation";
 import { machineStateLabel } from "./machine-status";
 import type { ControllerMachine } from "./machines";
+import { projectTemplateName } from "./project-template-history";
 import { changed } from "./resources";
 import { jobFile, parseJob, projectFile } from "./testing/job-templates";
 
@@ -30,7 +31,7 @@ export const openDeployed = defineCommand({
 const projectMachine = (machine: ControllerMachine) => ({
   id: machine.id,
   name: machine.external_id,
-  template: `${machine.template.name}@${machine.template.version}`,
+  template: projectTemplateName(machine) || `${machine.template.name}@${machine.template.version}`,
   state: machineStateLabel(machine.state),
   createdAt: machine.created_at,
   error: machine.reason_code ?? "",
