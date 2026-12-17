@@ -5,7 +5,7 @@ import { z } from "zod";
 import { session, verification } from "./auth-schema";
 import { ownerSchema } from "./contracts";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
-import { requestPreviewKeyRevocation } from "./preview-keys";
+import { resetPreviewAccess } from "./preview-keys";
 import {
   captureProjectDeletionReceipts,
   deletionReceiptSchema,
@@ -289,7 +289,6 @@ export const restoreManager = async (db: ManagerDatabase, requestId: string, inp
     await transaction.delete(verification);
     await transaction.delete(session);
     // Restored devices log in again, so no device credential survives a restore.
-    await requestPreviewKeyRevocation(transaction, "all");
     await transaction.delete(devices);
     // Pending invitation secrets are deliberately excluded from snapshots. Restore also invalidates outstanding links.
     await transaction.update(teamInvitations).set({ state: "canceled" }).where(eq(teamInvitations.state, "pending"));
@@ -311,6 +310,7 @@ export const restoreManager = async (db: ManagerDatabase, requestId: string, inp
       accounts,
       snapshot.accounts.map((account) => ({ ...account, state: "disabled" as const })),
     );
+    await resetPreviewAccess(transaction);
     await insertBatches(transaction, teams, newTeams);
     await restoreManagedPackages(transaction, snapshot, newTeamIds);
     await insertBatches(

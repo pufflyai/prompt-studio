@@ -46,11 +46,14 @@ test("fresh revocations bypass a backlog of failed deletes", async () => {
   const service = { controller, previewServiceToken, managerOrigin: config.origin };
   const fresh = crypto.randomUUID();
   let delivered = false;
+  let recovered = false;
+  const retried = new Set<string>();
   const transport = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     if (request.method !== "DELETE") return manager(request);
-    if (!request.url.endsWith(fresh)) return new Response(null, { status: 503 });
-    delivered = true;
+    if (request.url.endsWith(fresh)) delivered = true;
+    else if (!recovered) return new Response(null, { status: 503 });
+    else retried.add(request.url);
     return Response.json({ revoked: true });
   }) as typeof fetch;
   try {
@@ -64,6 +67,10 @@ test("fresh revocations bypass a backlog of failed deletes", async () => {
       const until = Date.now() + 2500;
       while (!delivered && Date.now() < until) await Bun.sleep(50);
       expect(delivered).toBe(true);
+      recovered = true;
+      const deadline = Date.now() + 3500;
+      while (retried.size < 96 && Date.now() < deadline) await Bun.sleep(50);
+      expect(retried.size).toBe(96);
     } finally {
       clearInterval(timer);
     }
@@ -71,7 +78,7 @@ test("fresh revocations bypass a backlog of failed deletes", async () => {
     await db`DELETE FROM manager_preview_keys WHERE "accountId"='backlog'`;
     await Promise.all([db.close(), auth.close()]);
   }
-});
+}, 10000);
 
 // PocketCoder binds each invitation and subsequent cookie to the issuing machine key.
 function controllerFixture() {
@@ -228,6 +235,16 @@ test("open preview cookies follow device removal and account disable across work
   }
 }, 15000);
 
+async function expectRevoked(read: () => Promise<number>) {
+  const deadline = Date.now() + 4000;
+  let status = await read();
+  while (status === 200 && Date.now() < deadline) {
+    await Bun.sleep(75);
+    status = await read();
+  }
+  expect(status).toBe(401);
+}
+
 // The external controller checkout is available for deployment verification (see infra/helm/README.md).
 if (process.env.POCKETCODER_SRC) {
   const { createPreviewFlow } = await import(
@@ -243,11 +260,24 @@ if (process.env.POCKETCODER_SRC) {
       workspaceApiBaseUrl: "https://api.example.org",
       previewServiceToken,
     });
-    const manager = implementation.createManagerHandler(auth, config.origin);
+    let manager = implementation.createManagerHandler(auth, config.origin);
+    const imported = createAuthorityFixture(implementation);
+    await imported.initialize();
+    const restored = imported.owner();
+    const recoveredAuth = implementation.createManagerAuthentication({
+      ...config,
+      databaseUrl: imported.databaseUrl,
+      workspaceApiBaseUrl: "https://api.example.org",
+      previewServiceToken,
+    });
     const flow = await createPreviewFlow();
     const { server, baseUrl, workspace, publicViews } = flow;
     const { principal } = await server.store.getMachineKeyWithPrincipal(server.keyId);
-    await server.store.updatePrincipal(principal.id, [...principal.scopes, "keys:write"], principal.templateNames);
+    await server.store.updatePrincipal(
+      principal.id,
+      [...principal.scopes, "keys:write", "keys:read"],
+      principal.templateNames,
+    );
     const service = {
       managerOrigin: config.origin,
       previewServiceToken,
@@ -301,27 +331,42 @@ if (process.env.POCKETCODER_SRC) {
         const cookie = exchange.headers.get("set-cookie")!.split(";")[0]!;
         return async () => {
           const page = await fetch(`${baseUrl}/`, { headers: { ...headers, cookie } });
-          await page.text();
+          await page.body?.cancel();
           return page.status;
         };
       }
       const first = await owner.registerDevice({ accountId, ...deviceProfile() });
       const second = await owner.registerDevice({ accountId, ...deviceProfile() });
+      const snapshot = await owner.snapshot();
       const a = await open(first);
       const b = await open(second);
       const c = await open(second);
       const statuses = () => Promise.all([a(), b(), c()]);
       expect(await statuses()).toEqual([200, 200, 200]);
       await owner.removeDevice({ accountId, deviceId: first.deviceId });
-      await Bun.sleep(1600);
-      expect(await statuses()).toEqual([401, 200, 200]);
+      await expectRevoked(async () => {
+        const [removed, ...others] = await statuses();
+        expect(others).toEqual([200, 200]);
+        return removed;
+      });
       await owner.disable({ accountId, requestId: "disable" });
-      await Bun.sleep(1600);
+      await Promise.all([expectRevoked(b), expectRevoked(c)]);
       expect(await statuses()).toEqual([401, 401, 401]);
+      await owner.reconcile({
+        accountId,
+        requestId: "re-enable",
+        state: "active",
+        owner: { issuer: "https://accounts.google.com", subject: accountId },
+      });
+      const later = await open(await owner.registerDevice({ accountId, ...deviceProfile() }));
+      expect(await later()).toBe(200);
+      await restored.restore("fresh-manager", snapshot);
+      manager = implementation.createManagerHandler(recoveredAuth, config.origin);
+      await expectRevoked(later);
     } finally {
       clearInterval(timer);
       await flow.close();
-      await Promise.all([auth.close(), owner.close()]);
+      await Promise.all([auth.close(), owner.close(), recoveredAuth.close(), restored.close(), imported.close()]);
     }
   }, 20000);
 }

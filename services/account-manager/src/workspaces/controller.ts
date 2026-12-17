@@ -29,6 +29,13 @@ interface Credential {
   expires: number;
 }
 
+export function workspacePrincipalName(issuer: string, accountId: string) {
+  const digest = createHash("sha256")
+    .update(JSON.stringify([issuer, accountId]))
+    .digest("hex");
+  return `pstdio-cloud-${digest}`;
+}
+
 export function createWorkspaceController(options: ControllerOptions, request = fetch) {
   const { origin, operatorToken, issuer, templates } = options;
 
@@ -70,10 +77,7 @@ export function createWorkspaceController(options: ControllerOptions, request = 
   const credentials = new Map<string, Credential>();
   const pending = new Map<string, Promise<Credential>>();
   const issue = async (accountId: string, scopes: string[], expires: number) => {
-    const digest = createHash("sha256")
-      .update(JSON.stringify([issuer, accountId]))
-      .digest("hex");
-    const name = `pstdio-cloud-${digest}`;
+    const name = workspacePrincipalName(issuer, accountId);
     const current = (await findPrincipal(name)) ?? (await provision(name));
     // Retain access to existing workspaces after a family is removed from launch policy.
     const permitted = [...new Set([...current.templates, ...templates])].sort();

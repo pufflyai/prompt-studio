@@ -2,6 +2,8 @@ import { z } from "zod";
 import { DeviceAccessDenied } from "../renewal-errors";
 import type { ControllerOptions } from "./controller";
 
+import { recoverPreviews } from "./preview-recovery";
+
 interface Service {
   managerOrigin: string;
   previewServiceToken?: string;
@@ -86,7 +88,7 @@ export async function revokePendingPreviews(service: Service, request = fetch, r
 
 export function startPreviewRevocations(service: Service, request = fetch) {
   // Keep slow controller retries from blocking the first attempt for a newly removed device.
-  const worker = (retry: boolean) => {
+  const worker = (limit: number, run: () => Promise<number>) => {
     let busy = false;
     return async () => {
       if (busy) return;
@@ -94,8 +96,8 @@ export function startPreviewRevocations(service: Service, request = fetch) {
       try {
         let count: number;
         do {
-          count = await revokePendingPreviews(service, request, retry);
-        } while (!retry && count === 32);
+          count = await run();
+        } while (count === limit);
       } catch {
         console.warn("Cloud preview revocation failed. Retrying pending keys.");
       } finally {
@@ -103,10 +105,19 @@ export function startPreviewRevocations(service: Service, request = fetch) {
       }
     };
   };
-  const fresh = worker(false);
-  const retry = worker(true);
+  const fresh = worker(32, () => revokePendingPreviews(service, request));
+  const retry = worker(8, () => revokePendingPreviews(service, request, true));
+  const recover = worker(32, () =>
+    recoverPreviews(
+      service.controller,
+      request,
+      (body) => command(service, body, request),
+      (principal, key) => revokeKey(service, principal, key, request),
+    ),
+  );
   return setInterval(() => {
     void fresh();
     void retry();
+    void recover();
   }, 1000);
 }

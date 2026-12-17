@@ -74,10 +74,13 @@ POCKETCODER_SRC=/absolute/path/to/pocketcoder MANAGER_TEST_ADMIN_URL="$TEST_DATA
 ```
 
 Bootstrap a non-owner PocketCoder principal for the Workspace API with
-`principals:admin`, `keys:write`, `templates:read`, `workspaces:create`,
+`principals:admin`, `keys:read`, `keys:write`, `templates:read`, `workspaces:create`,
 `workspaces:read`, `workspaces:cancel`, `logs:read`, `conversations:read`,
 and `previews:open`. Grant the template families the controller uses for
-Cloud Workspaces. PocketCoder can issue the key through `principals.config`.
+Cloud Workspaces. After a restore, Workspaces uses `keys:read` to find and
+revoke preview-only keys issued before recovery for the restored accounts,
+including keys created after the backup. Keep the manager issuer URL stable
+and clocks synchronized across services. PocketCoder can issue the key through `principals.config`.
 The default controller RBAC writes Secrets in the workspace namespace. To
 write the token directly into the Workspace API Secret in the release
 namespace, precreate that Secret and grant the controller service account

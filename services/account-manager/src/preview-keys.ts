@@ -3,7 +3,7 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-
 import { z } from "zod";
 import { digestCredential } from "./credential";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
-import { previewKeys } from "./schema";
+import { accounts, previewKeys, previewResets } from "./schema";
 
 export const requestPreviewKeyRevocation = (
   transaction: ManagerTransaction,
@@ -20,6 +20,12 @@ export const requestPreviewKeyRevocation = (
       ),
     );
 
+export async function resetPreviewAccess(transaction: ManagerTransaction) {
+  await requestPreviewKeyRevocation(transaction, "all");
+  await transaction.execute(sql`INSERT INTO ${previewResets} ("accountId","cutoff")
+    SELECT id,statement_timestamp() FROM ${accounts} WHERE "ownerIssuer" IS NOT NULL`);
+}
+
 const command = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("register"),
@@ -28,6 +34,8 @@ const command = z.discriminatedUnion("action", [
     keyId: z.uuid(),
     expiresAt: z.iso.datetime(),
   }),
+  z.object({ action: z.literal("resets") }),
+  z.object({ action: z.literal("reset-complete"), ids: z.array(z.uuid()).min(1).max(32) }),
   z.object({ action: z.literal("poll"), retry: z.boolean() }),
   z.object({ action: z.literal("ack"), ids: z.array(z.uuid()).min(1).max(32) }),
 ]);
@@ -55,6 +63,25 @@ export function previewKeyService(
         .delete(previewKeys)
         .where(and(isNotNull(previewKeys.revokeRequestedAt), inArray(previewKeys.keyId, input.ids)));
       return { ok: true };
+    }
+    if (input.action === "reset-complete") {
+      await db.delete(previewResets).where(inArray(previewResets.id, input.ids));
+      return { ok: true };
+    }
+    if (input.action === "resets") {
+      const due = db
+        .select({ id: previewResets.id })
+        .from(previewResets)
+        .where(lte(previewResets.nextAttempt, sql`now()`))
+        .orderBy(asc(previewResets.nextAttempt))
+        .limit(32)
+        .for("update", { skipLocked: true });
+      const resets = await db
+        .update(previewResets)
+        .set({ nextAttempt: sql`clock_timestamp()+interval '3 seconds'` })
+        .where(inArray(previewResets.id, due))
+        .returning({ id: previewResets.id, accountId: previewResets.accountId, cutoff: previewResets.cutoff });
+      return { resets };
     }
     if (!input.retry) await db.delete(previewKeys).where(lte(previewKeys.expiresAt, sql`now()`));
     // Lease attempted keys to the retry worker. A lost response or worker restart leaves them recoverable.

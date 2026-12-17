@@ -1,5 +1,5 @@
 {
-  "id": "1811cbcb-0dfe-4459-887d-5a14920babad",
+  "id": "faf17b46-63e6-492c-b0d4-181e4dc9242e",
   "prevId": "c2f5e4e3-0220-4ed7-a21f-ddb0f04eba0d",
   "version": "7",
   "dialect": "postgresql",
@@ -385,6 +385,62 @@
           ],
           "isUnique": false,
           "where": "\"manager_preview_keys\".\"revokeRequestedAt\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.manager_preview_resets": {
+      "name": "manager_preview_resets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "accountId": {
+          "name": "accountId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cutoff": {
+          "name": "cutoff",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "nextAttempt": {
+          "name": "nextAttempt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "manager_preview_resets_due": {
+          "name": "manager_preview_resets_due",
+          "columns": [
+            {
+              "expression": "nextAttempt",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
