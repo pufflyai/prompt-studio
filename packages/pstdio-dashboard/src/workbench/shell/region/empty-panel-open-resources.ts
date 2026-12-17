@@ -1,12 +1,12 @@
 import { workbenchText } from "@/workbench/model/shared/localization";
-import type {
-  ResourceBrowseEntry,
-  ResourceRef,
-  WorkbenchCompositionAddablePanel,
-  WorkbenchCore,
-  WorkbenchResourceSearchRequest,
+import {
+  type ResourceBrowseEntry,
+  type ResourceRef,
+  resourcePickerLimit,
+  type WorkbenchCompositionAddablePanel,
+  type WorkbenchCore,
+  type WorkbenchResourceSearchRequest,
 } from "../../model";
-import { resourcePickerLimit } from "../../model";
 
 export interface OpenResourceChoice {
   kind: string;
@@ -35,14 +35,15 @@ const createResourceSearch = (
       query,
       groups.flatMap((group) =>
         group.results.flatMap((result) => {
-          if (!result.resource) return [];
-          const resource = { ...result.resource, label: result.label };
+          const target = result.resource;
+          if (!target) return [];
+          const resource = { ...target, label: result.label };
           return [
             {
               resource,
               searchText: [query, result.label, ...(result.keywords ?? [])].join(" "),
               description: result.description,
-              activate: () => open(result.resource!),
+              activate: () => open(target),
             },
           ];
         }),

@@ -47,7 +47,9 @@ export const useWorkbenchCommandPaletteResourceEntries = (input: UseWorkbenchCom
               group.results.map((result) => ({
                 id: `workbench-command-palette-resource:${result.id}`,
                 mode: SEARCH_MODE_ID,
-                assetType: result.resource?.type ?? group.providerId,
+                assetType:
+                  workbench.commandPaletteResources.store.getState().providers[group.providerId]?.resourceKind ??
+                  group.providerId,
                 label: result.label,
                 searchText: `${query} ${result.label} ${(result.keywords ?? []).join(" ")}`.trim(),
                 description: result.description,

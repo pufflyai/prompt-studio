@@ -18,8 +18,9 @@ export const searchLinkResources = async (
     page: page?.requireComplete ? page : undefined,
   });
   signal?.throwIfAborted();
+  const local = page?.cursors ? [] : ctx.resources.listResources(query);
   const entries: ResourceLinkCandidate[] = [
-    ...(page?.cursors ? [] : ctx.resources.listResources(query))
+    ...(query.trim() ? local : ctx.commandPaletteResources.recentFirst(local))
       .filter((item) =>
         [item.searchText, item.resource.label, item.resource.shorthand, item.resource.id]
           .filter(Boolean)
@@ -55,7 +56,8 @@ export const searchLinkResources = async (
   const unique = new Map<string, ResourceLinkCandidate>();
   for (const entry of entries) {
     const canonical = linkableResource(entry.resource, projectId);
-    if (canonical) unique.set(resourceKey(canonical), { ...entry, resource: canonical });
+    if (canonical && !unique.has(resourceKey(canonical)))
+      unique.set(resourceKey(canonical), { ...entry, resource: canonical });
   }
   const items = [...unique.values()];
   return page?.requireComplete ? items : limitResourceTypes(items, (item) => item.resource.type);

@@ -1,7 +1,6 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
 import type { PaletteEntry } from "@pstdio/ui";
-import type { ResourceBrowseEntry, WorkbenchCore } from "../../model";
-import { limitResourceTypes, resourcePickerLimit } from "../../model";
+import { limitResourceTypes, type ResourceBrowseEntry, resourcePickerLimit, type WorkbenchCore } from "../../model";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { WorkbenchIcon } from "../shared/icon";
 import { SEARCH_MODE_ID } from "./palette-view";
@@ -85,7 +84,8 @@ export const createWorkbenchResourcePaletteEntries = (input: {
           value?.toLowerCase().includes(needle),
         )),
   );
-  return limitResourceTypes(matches, (entry) => entry.resource.type, input.limit ?? resourcePickerLimit)
+  const ordered = needle || input.resources ? matches : workbench.commandPaletteResources.recentFirst(matches);
+  return limitResourceTypes(ordered, (entry) => entry.resource.type, input.limit ?? resourcePickerLimit)
     .map((entry) => createResourceEntry({ workbench, entry, onClose }))
     .filter((entry): entry is WorkbenchResourcePaletteEntry => entry !== undefined);
 };

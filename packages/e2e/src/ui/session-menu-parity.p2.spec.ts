@@ -64,8 +64,11 @@ test("Session menus share resource actions and switch through the full history",
   const options = picker.getByRole("option");
   await expect.poll(() => options.count()).toBeGreaterThan(0);
   expect(await options.count()).toBeLessThan(titles.length);
-  // Recent visits bring both older sessions back into the first twenty.
-  await expect(picker.getByRole("option", { name: / · Keep open$/ })).toBeVisible();
+  const viewport = picker.locator('[data-scope="scroll-area"][data-part="viewport"]');
+  await viewport.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(picker.getByRole("option", { name: /Keep open$/ })).toBeVisible();
   await search.fill("history 00");
   await expect(options).toHaveText([/^[a-z]+-[a-z]+ · History 00$/]);
   await expect(picker.getByRole("img", { name: "Session status: pending" })).toBeVisible();

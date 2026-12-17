@@ -123,7 +123,7 @@ const EntryBody = (props: {
       {entry.handoffError && (
         <AlertMessage
           status="error"
-          title={translate("sessionStartFailed")}
+          title={translate(entry.sessionId ? "linkResource" : "sessionStartFailed")}
           endElement={
             <Button
               disabled={controller.busy}
@@ -134,7 +134,7 @@ const EntryBody = (props: {
                 })
               }
             >
-              {translate("retryHandoff")}
+              {translate(entry.sessionId ? "retry" : "retryHandoff")}
             </Button>
           }
         >

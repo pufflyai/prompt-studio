@@ -1,9 +1,19 @@
-import { Box, Icon } from "@chakra-ui/react";
+import { Box, Icon, useRecipe } from "@chakra-ui/react";
 import { $applyNodeReplacement, DecoratorNode, type NodeKey, type SerializedLexicalNode } from "lexical";
 import { BookOpen } from "lucide-react";
 import type { ReactNode } from "react";
 
 type SerializedSkill = SerializedLexicalNode & { name: string; text: string };
+
+const SkillChip = ({ name }: { name: string }) => {
+  const styles = useRecipe({ key: "skillChip" });
+  return (
+    <Box as="span" css={styles()}>
+      <Icon as={BookOpen} aria-hidden />
+      <span>{name}</span>
+    </Box>
+  );
+};
 
 // The agent receives a plain instruction. Only explicit skill selections become atomic editor tokens.
 export class SkillNode extends DecoratorNode<ReactNode> {
@@ -47,27 +57,7 @@ export class SkillNode extends DecoratorNode<ReactNode> {
   }
 
   decorate() {
-    return (
-      <Box
-        as="span"
-        display="inline-flex"
-        alignItems="center"
-        verticalAlign="middle"
-        gap="2xs"
-        bg="bg.muted"
-        color="fg"
-        borderRadius="md"
-        py="2xs"
-        px="xs"
-        textStyle="label/S/medium"
-        maxW="full"
-      >
-        <Icon as={BookOpen} boxSize="3.5" flexShrink="0" aria-hidden />
-        <Box as="span" truncate>
-          {this.__name}
-        </Box>
-      </Box>
-    );
+    return <SkillChip name={this.__name} />;
   }
 }
 

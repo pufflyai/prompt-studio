@@ -57,6 +57,21 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   await suggestion.click();
   await expect(editor).toBeFocused();
   await expect(editor).toContainText(`#${nickname}`);
+  // The chosen identity survives a reload, even if a different owner later
+  // offers the same shorthand.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ({ name, id }) =>
+          Object.entries(localStorage).some(
+            ([key, value]) =>
+              key.startsWith("pstdio-workbench:chat-draft:") &&
+              JSON.parse(value).references?.[`${name}:0`]?.includes(`/session/${id}?`),
+          ),
+        { name: nickname, id: sessions[0]!.id },
+      ),
+    )
+    .toBe(true);
   expect(additions).toEqual([]);
   await editor.pressSequentially(` <something> [something] and #${ticket.shorthand}`);
   await expect(menu).toContainText("Restore keyboard focus");

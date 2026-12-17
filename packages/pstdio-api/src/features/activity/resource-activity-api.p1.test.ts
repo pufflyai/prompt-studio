@@ -446,11 +446,14 @@ test("Activity preserves discussion evidence and links the handed-off thread", a
   });
   expect((await app.deps.sessionService.query(project.id, { anchor: ref })).rows).toHaveLength(0);
   const { early, unknown, missing } = await publishEarlyReplies(api, handoff.id, fileOnly.id, sample);
+  for (let i = 0; i < 100; i++)
+    await api.publish(ref, { key: `later-${i}`, kind: "comment", body: "Another discussion" });
   const launches = await Promise.all([
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
   ]);
   expect(launches[0]!.sessionId).toBeString();
+  expect(launches[0]!.handoffError).toContain("could not be linked");
   expect((await app.deps.sessionService.get(launches[0]!.sessionId!))?.title).toBe(
     "Continue this work #T-2 #T-2 ``#T-3``\n\n    #T-3",
   );
@@ -487,7 +490,9 @@ test("Activity preserves discussion evidence and links the handed-off thread", a
     body: JSON.stringify({ resource: ref }),
   });
   expect(response.status).toBe(200);
-  expect((await response.json()).items).toHaveLength(15);
+  const page = await response.json();
+  expect(page.items).toHaveLength(50);
+  expect(page.nextCursor).toBeString();
   const ready = Promise.withResolvers<void>();
   const updated = Promise.withResolvers<void>();
   let close = () => {};

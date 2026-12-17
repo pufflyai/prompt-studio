@@ -1,4 +1,4 @@
-import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
+import { defaultPageResourceCodec, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import type { ReferenceSearch } from "@pstdio/ui";
 import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { parseResourceLink } from "pstdio-api-contracts";
@@ -111,6 +111,28 @@ const pruneSelections = (state: DraftSelections, text: string) => {
   }
   state.counts = next;
 };
+// A restored label must not silently resolve to a different owner. Store
+// canonical identities only, in the same local record as the unsent text.
+export const savedReferenceSelections = (draft: object, text: string) => {
+  const state = draftSelections.get(draft);
+  if (!state?.selected.size || state.text !== text) return;
+  return Object.fromEntries([...state.selected].map(([key, ref]) => [key, defaultPageResourceCodec.toUri(ref)]));
+};
+
+export const restoreReferenceSelections = (draft: object, text: string, projectId: string, stored: unknown) => {
+  if (!stored || typeof stored !== "object") return;
+  const selected = new Map<string, ResourceRef>();
+  for (const { key } of referenceOccurrences(text)) {
+    const uri = (stored as Record<string, unknown>)[key];
+    const ref = typeof uri === "string" ? parseResourceLink(uri) : undefined;
+    if (ref?.extensionId && ref.projectId === projectId) selected.set(key, ref);
+  }
+  if (!selected.size) return;
+  const state = { selected, counts: new Map<string, number>() };
+  pruneSelections(state, text);
+  draftSelections.set(draft, state);
+};
+
 const createReferences = (
   workbench: WorkbenchCore,
   service: ResourceLinksService,

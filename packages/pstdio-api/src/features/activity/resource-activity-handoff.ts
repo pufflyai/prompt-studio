@@ -52,14 +52,14 @@ const handoffPrompt = async (
     .map((item) => `${item.author.name}: ${item.body}`)
     .join("\n\n");
   const prompt = `Resource: ${JSON.stringify(access.resource)}\n\n${snapshot.text}\n\nRelevant discussion:\n${discussion}\n\nRequested work:\n${entry.body}`;
-  // Only replies in this discussion can add links to the new session.
-  return { prompt, replies: comments.filter((item) => item.replyToId === entry.id) };
+  return prompt;
 };
-const handoffReferences = (entry: ResourceActivityEntry, replies: ResourceActivityEntry[]) => {
+
+const handoffReferences = async (store: ActivityStore, entry: ResourceActivityEntry) => {
   const refs = new Map<string, ResourceRef>();
   const references =
     /(?:^|(?:^|(?<=\n))[ \t]*\r?\n)(?:(?: {4}| {0,3}\t)[^\r\n]*(?:\r?\n|$))+|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[#[-\p{L}\p{N}_]+\]\((pst:\/\/extension-resource\/[^\s)[\]]+)\)/gu;
-  for (const comment of [entry, ...replies]) {
+  const collect = (comment: ResourceActivityEntry) => {
     for (const match of comment.body.matchAll(references)) {
       const ref = match[2] ? parseResourceLink(match[2]) : undefined;
       if (
@@ -69,7 +69,19 @@ const handoffReferences = (entry: ResourceActivityEntry, replies: ResourceActivi
       )
         refs.set(resourceKey(ref), ref);
     }
-  }
+  };
+  collect(entry);
+  // The prompt excerpt is bounded. References belong to the whole discussion,
+  // including replies pushed off the first page before it gained a session.
+  let cursor: string | undefined;
+  do {
+    const page = await store.query(entry.resource, { limit: 100, cursor });
+    for (const reply of page.items) {
+      if (reply.kind === "comment" && reply.replyToId === entry.id && !reply.sessionId) collect(reply);
+    }
+    if (page.items.some((item) => item.id === entry.id)) break;
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
   return [...refs.values()];
 };
 const launch = async (
@@ -81,7 +93,7 @@ const launch = async (
 ) => {
   const existing = await findSession(deps, access.resource, entry.id);
   if (existing && existing.status !== "failed" && existing.status !== "cancelled") return existing.id;
-  const { prompt, replies } = await handoffPrompt(deps, store, access, entry);
+  const prompt = await handoffPrompt(deps, store, access, entry);
   const target = entry.target!;
   if (existing) {
     const linkedWorkspace = await deps.workspaceSessionService.getWorkspaceBySessionId(existing.id);
@@ -111,19 +123,29 @@ const launch = async (
       ],
     },
   );
-  // Mentions are optional. Apply ordinary link policy independently so a stale owner
-  // cannot block the primary handoff or the other references.
-  const projectId = access.resource.projectId;
+  return session.id;
+};
+
+const linkDiscussion = async (
+  deps: ExtensionsRouteDeps,
+  store: ActivityStore,
+  entry: ResourceActivityEntry,
+  sessionId: string,
+) => {
+  const projectId = entry.resource.projectId!;
   const links = createResourceLinksApi(deps, { projectId });
-  const source = { projectId, extensionId: "pstdio", type: "session", id: session.id };
-  for (const target of handoffReferences(entry, replies)) {
+  const source = { projectId, extensionId: "pstdio", type: "session", id: sessionId };
+  let failed = false;
+  for (const target of await handoffReferences(store, entry)) {
     try {
       await links.addAnchors(source, [target], true);
     } catch (err) {
+      failed = true;
       apiLogger.warn({ err, event: "activity.handoff.reference_skipped" }, "Could not link Activity reference");
     }
   }
-  return session.id;
+  if (failed)
+    throw new Error("Some references could not be linked. Retry to link them without starting another session.");
 };
 export const handoffResourceActivity = (
   deps: ExtensionsRouteDeps,
@@ -138,15 +160,19 @@ export const handoffResourceActivity = (
       throw new Error("Choose one harness and model on a root comment before confirming a handoff.");
     if (entry.handoffDeviceId !== (await deps.environmentService.get()).environmentId)
       throw new Error("This handoff belongs to another device. Retry on the device where it was created.");
-    if (entry.sessionId) return entry;
+    if (entry.sessionId && !entry.handoffError) return entry;
+    let sessionId = entry.sessionId;
     try {
-      const sessionId = await launch(deps, store, access, entry, options);
-      return await store.update(access.resource, id, (current) => ({ ...current, sessionId, handoffError: undefined }));
+      sessionId ??= await launch(deps, store, access, entry, options);
+      await linkDiscussion(deps, store, entry, sessionId);
     } catch (error) {
-      await store.update(access.resource, id, (current) => ({
+      const saved = await store.update(access.resource, id, (current) => ({
         ...current,
+        sessionId,
         handoffError: error instanceof Error ? error.message : String(error),
       }));
+      if (sessionId) return saved;
       throw error;
     }
+    return store.update(access.resource, id, (current) => ({ ...current, sessionId, handoffError: undefined }));
   });

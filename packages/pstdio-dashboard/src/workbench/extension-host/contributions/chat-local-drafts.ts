@@ -1,6 +1,7 @@
 import type { ChatDraft } from "@pstdio/sdk/extensions";
 import { chatDraftSchema } from "pstdio-api-contracts";
 import type { WorkbenchStorageLike } from "../../persistence/local-storage-persistence-helpers";
+import { restoreReferenceSelections, savedReferenceSelections } from "../../shell/resource-links/composer-references";
 
 const draftStorageKey = (key: string) => `pstdio-workbench:chat-draft:${key}`;
 
@@ -24,7 +25,11 @@ const readDraft = (storage: WorkbenchStorageLike | undefined, key: string) => {
     const saved = JSON.parse(raw);
     const draft = chatDraftSchema.parse(saved);
     const offsets = saved.skillOffsets;
-    return { draft, offsets: Array.isArray(offsets) && offsets.every(Number.isSafeInteger) ? offsets : undefined };
+    return {
+      draft,
+      references: saved.references as unknown,
+      offsets: Array.isArray(offsets) && offsets.every(Number.isSafeInteger) ? offsets : undefined,
+    };
   } catch {
     return undefined;
   }
@@ -37,6 +42,7 @@ const owners = new WeakMap<WorkbenchStorageLike, Map<string, symbol>>();
 export const createLocalChatDraft = (key: string, input?: WorkbenchStorageLike) => {
   const storage = resolveStorage(input);
   const storageKey = draftStorageKey(key);
+  let referenceDraft: object | undefined;
   let choices: { text: string; offsets: number[] } | undefined;
   const owner = Symbol(key);
   const scoped = storage && (owners.get(storage) ?? new Map<string, symbol>());
@@ -51,8 +57,12 @@ export const createLocalChatDraft = (key: string, input?: WorkbenchStorageLike) 
         choices = offsets.length ? { text, offsets } : undefined;
       },
     },
-    read() {
+    read(source?: { session: object; projectId: string }) {
       const saved = readDraft(storage, key);
+      if (source) {
+        referenceDraft = source.session;
+        if (saved) restoreReferenceSelections(source.session, saved.draft.text, source.projectId, saved.references);
+      }
       if (saved?.offsets) choices = { text: saved.draft.text, offsets: saved.offsets };
       return saved?.draft;
     },
@@ -64,7 +74,11 @@ export const createLocalChatDraft = (key: string, input?: WorkbenchStorageLike) 
       else
         storage.setItem(
           storageKey,
-          JSON.stringify(choices?.text === draft.text ? { ...draft, skillOffsets: choices.offsets } : draft),
+          JSON.stringify({
+            ...draft,
+            skillOffsets: choices?.text === draft.text ? choices.offsets : undefined,
+            references: referenceDraft ? savedReferenceSelections(referenceDraft, draft.text) : undefined,
+          }),
         );
     },
     dispose() {

@@ -66,6 +66,7 @@ export interface CommandPaletteResourceRegistryStoreState {
 
 export interface CommandPaletteResourceRegistry {
   store: WorkbenchStore<CommandPaletteResourceRegistryStoreState>;
+  recentFirst<T extends { resource: ResourceRef }>(entries: readonly T[]): readonly T[];
   registerRecentResources(read: () => CommandPaletteResourceResult[]): Disposable;
   registerProvider(provider: CommandPaletteResourceProvider): Disposable;
   listProviders(): CommandPaletteResourceProvider[];
@@ -80,6 +81,7 @@ const withRecent = (
   recent: CommandPaletteResourceResult[],
   provider: CommandPaletteResourceProvider,
 ) => {
+  if (!provider.resourceKind) return live;
   const byKey = new Map(live.flatMap((item) => (item.resource ? [[resourceKey(item.resource), item] as const] : [])));
   const owners = new Set(
     live.flatMap((item) =>
@@ -91,7 +93,7 @@ const withRecent = (
     if (!ref) return [];
     const current = byKey.get(resourceKey(ref));
     if (current) return [current];
-    if (ref.type !== provider.resourceKind || !owners.has(ref.extensionId) || !ref.shorthand) return [];
+    if (ref.type !== provider.resourceKind || !owners.has(ref.extensionId) || (!ref.shorthand && !ref.label)) return [];
     return [item];
   });
   const used = new Set(first);
@@ -107,6 +109,12 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
   let readRecent: (() => CommandPaletteResourceResult[]) | undefined;
   return {
     store,
+    recentFirst(entries) {
+      const ranks = new Map((readRecent?.() ?? []).map((item, i) => [resourceKey(item.resource), i]));
+      if (!ranks.size) return entries;
+      const rank = (resource: ResourceRef) => ranks.get(resourceKey(resource)) ?? ranks.size;
+      return [...entries].sort((a, b) => rank(a.resource) - rank(b.resource));
+    },
     registerRecentResources(read) {
       readRecent = read;
       return createDisposable(() => {
@@ -153,7 +161,7 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
           (!context.resourceType || provider.resourceKind === context.resourceType) &&
           (!context.page?.cursors || context.page.cursors.has(provider.id)),
       );
-      const recent = !context.query.trim() && !context.page ? (readRecent?.() ?? []) : [];
+      const recent = !context.query.trim() && !context.page && !context.resourceType ? (readRecent?.() ?? []) : [];
       const groups = await Promise.all(
         providers.map(async (provider) => {
           try {
@@ -174,7 +182,7 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
         ...group,
         results: limitResourceTypes(
           group.results,
-          (item) => item.resource?.type ?? group.providerId,
+          () => store.getState().providers[group.providerId]?.resourceKind ?? group.providerId,
           context.limit,
           counts,
         ),

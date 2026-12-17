@@ -361,3 +361,19 @@ test("recent opens precede live activity results and searches keep provider rele
   expect((await list(""))[0]?.label).toBe("0");
   await w.dispose();
 });
+
+test("recent workspaces rank their own rows without promoting file search targets", async () => {
+  const { w } = harness();
+  await w.navigation.openTarget(open("workspace", "24"));
+  const rows = Array.from({ length: 25 }, (_, i) => ({ resource: resource("workspace", String(i)) }));
+  expect(w.commandPaletteResources.recentFirst(rows)[0]?.resource.id).toBe("24");
+  w.commandPaletteResources.registerProvider({
+    id: "files",
+    title: "Files",
+    query: async () =>
+      ["one", "two"].map((id) => ({ id, label: id, resource: resource("workspace", "24"), activate() {} })),
+  });
+  const [files] = await w.commandPaletteResources.queryProviders({ query: "", limit: 20 });
+  expect(files?.results.map((row) => row.id)).toEqual(["one", "two"]);
+  await w.dispose();
+});
