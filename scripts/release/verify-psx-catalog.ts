@@ -8,8 +8,10 @@ import { requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 
 const registry = Bun.argv[2];
 if (!registry) throw new Error("Usage: bun scripts/release/verify-psx-catalog.ts <registry-url>");
-const client = createRegistryClient(registry);
-const health = await fetch(`${registry.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(10_000) });
+// Allow cold registry requests the same time as release packaging.
+const requestTimeoutMs = 60_000;
+const client = createRegistryClient(registry, requestTimeoutMs);
+const health = await fetch(`${registry.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(requestTimeoutMs) });
 if (!health.ok || (await health.json()).status !== "ok")
   throw new Error(`Registry health check failed (${health.status}).`);
 
