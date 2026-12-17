@@ -11,6 +11,7 @@ import {
   ticketResourceReference,
 } from "../data/ticket-resource-hierarchy";
 import type { TicketSummary } from "../data/ticket-summary";
+import { recentTicketOrder, ticketViewIndex } from "../data/ticket-view-index";
 import { activeTicket } from "../data/ticket-view-state";
 
 const contains = (field: string, value: string) => ({ field, op: "textContains" as const, value });
@@ -52,8 +53,7 @@ export const queryTicketResources = async (ctx: QueryArgs[0], input: QueryArgs[1
   const selected = new Map<string, TicketSummary>();
   const visible = (ticket: TicketSummary | undefined, phase: "exact" | "matches"): ticket is TicketSummary =>
     !!ticket && (phase === "exact" || ticketDisplayTitle(ticket).toLowerCase().includes(query));
-  const orderBy: { field: string; direction: "asc" | "desc" }[] = [{ field: "position", direction: "asc" }];
-  if (!query) orderBy.unshift({ field: "updatedInstant", direction: "desc" });
+  const orderBy = query ? ticketViewIndex.orderBy : recentTicketOrder;
   const collect = async (predicate: StoragePredicate | undefined, phase: "exact" | "matches", start?: string) => {
     let cursor = start,
       revision: string | undefined;

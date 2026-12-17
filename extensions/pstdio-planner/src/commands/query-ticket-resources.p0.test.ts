@@ -1,5 +1,6 @@
-import { expect, setSystemTime, test } from "bun:test";
+import { expect, setSystemTime, spyOn, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { plannerStorageIndexes } from "../data/storage-indexes";
 import { archiveTicketCommand } from "./archive-ticket";
 import { makeCommandArgs, makeCommandContext } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
@@ -84,6 +85,7 @@ test("empty ticket suggestions prefer recent updates over board position", async
   } finally {
     setSystemTime();
   }
+  const reads = spyOn(storage.records, "query");
   const result = await queryTicketResources(makeCommandContext({ storage, params: {} }), {
     query: "",
     providerId: "tickets",
@@ -91,4 +93,8 @@ test("empty ticket suggestions prefer recent updates over board position", async
     renderer: { rendererId: "tickets" },
   });
   expect(result.items.map((item) => item.label)).toEqual(["T-2 Newer"]);
+  const page = reads.mock.calls.find(([input]) => input.orderBy?.[0]?.field === "updatedInstant")?.[0];
+  expect(page?.limit).toBe(1);
+  const index = plannerStorageIndexes().find((entry) => entry.name === page?.index);
+  expect(index?.alternateOrders).toContainEqual(page?.orderBy);
 });
