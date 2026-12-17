@@ -85,3 +85,29 @@ test("an externally interrupted deletion keeps keyboard focus on recovery", asyn
   await preview.getByRole("button", { name: "Start cleanup elsewhere" }).dispatchEvent("click");
   await expect(preview.getByRole("button", { name: "Finish deletion" })).toBeFocused();
 });
+
+test("external cleanup cannot discard a blurred editor draft", async ({ page }) => {
+  const preview = await openCanvasPreview(page, "extensions/pst-agents/src/ui/supervisor.canvas.tsx#DeletionRecovery");
+  await preview.getByRole("button", { name: "Edit", exact: true }).first().click();
+  const title = preview.getByRole("textbox", { name: /Title/ });
+  await title.fill("Keep these changes");
+  await title.blur();
+  await preview.getByRole("button", { name: "Start cleanup elsewhere" }).dispatchEvent("click");
+  await expect(preview.getByRole("alert")).toBeVisible();
+  await expect(title).toHaveValue("Keep these changes");
+  await preview.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(preview.getByRole("button", { name: "Finish deletion" })).toBeFocused();
+});
+
+test("moving an interrupted routine off page does not hide the failure", async ({ page }) => {
+  const preview = await openCanvasPreview(page, "extensions/pst-agents/src/ui/supervisor.canvas.tsx#DeletionRecovery");
+  const remove = preview.getByRole("button", { name: "Delete routine", exact: true }).first();
+  await remove.click();
+  await remove.click();
+  await expect(preview.getByRole("alert")).toBeVisible();
+  await preview.getByRole("button", { name: "Move to later page" }).click();
+  await expect(preview.getByText("Check 19", { exact: true })).toBeAttached();
+  await expect(preview.getByRole("alert")).toBeVisible();
+  await preview.getByRole("button", { name: "Run scheduler" }).click();
+  await expect(preview.getByRole("alert")).toHaveCount(0);
+});

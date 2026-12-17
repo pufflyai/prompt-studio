@@ -230,6 +230,7 @@ export function DeletionRecovery() {
         "routines.show": async ({ routineId }: { routineId: string }) => {
           const item = items.find((row) => row.id === routineId);
           if (!item) return { deleted: true };
+          if (item.deleting) return { deleted: true, deleting: true };
           return { ...item, prompt: item.promptPreview };
         },
         "ui.routines.list": async ({ cursor }: { cursor?: string }) => ({

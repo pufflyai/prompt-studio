@@ -27,8 +27,7 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
   }>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ message: string; deletionId?: string }>();
-  const error =
-    !failure?.deletionId || query.items.some((item) => item.id === failure.deletionId) ? failure?.message : undefined;
+  const error = failure?.message;
   const [starting, setStarting] = useState<string>();
   const occurrences = useRef(new Map<string, string>());
   const addButton = useRef<HTMLButtonElement>(null);
@@ -36,10 +35,11 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
   const focusedRoutine = useRef<string | null>(null);
   const [pendingFocus, setPendingFocus] = useState<string>();
   useLayoutEffect(() => {
-    if (busy) return;
+    if (busy || edit) return;
     if (!pendingFocus) {
       const focused = query.items.find((item) => item.id === focusedRoutine.current);
       if (focused?.deleting && focused.canDelete && document.activeElement === document.body) {
+        focusedRoutine.current = null;
         setPendingFocus(focused.id);
         return;
       }
@@ -51,7 +51,7 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
     }
     if (document.activeElement === document.body) (deletionButton.current ?? addButton.current)?.focus();
     setPendingFocus(undefined);
-  }, [busy, pendingFocus, query.items]);
+  }, [busy, edit, pendingFocus, query.items]);
   useDraftGuard(!!edit);
   const run = async (operation: () => Promise<void>, deletionId?: string) => {
     setBusy(true);
@@ -68,17 +68,22 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
 
   // Ordering by next due time can move an edited routine beyond the loaded pages.
   const edited = query.items.find((item) => item.id === edit?.id);
-  const missingId = edited ? undefined : edit?.id;
+  const trackedId = edit?.id ?? failure?.deletionId;
+  const missingId = query.items.some((item) => item.id === trackedId) ? undefined : trackedId;
   const [removedId, setRemovedId] = useState<string>();
   useEffect(() => {
     if (!missingId || !query.data) return;
     let current = true;
     void client.commands["routines.show"]({ routineId: missingId }).then(
       (result) => {
-        if (current) setRemovedId("deleted" in result ? missingId : undefined);
+        if (!current) return;
+        setRemovedId("deleted" in result ? missingId : undefined);
+        if ("deleted" in result && !("deleting" in result)) {
+          setFailure((previous) => (previous?.deletionId === missingId ? undefined : previous));
+        }
       },
       (cause) => {
-        if (current) setFailure({ message: String(cause) });
+        if (current) setFailure((previous) => previous ?? { message: String(cause) });
       },
     );
     return () => {

@@ -106,7 +106,7 @@ export const show = defineCommand({
     const deleted = { id: input.routineId, enabled: false, deleted: true } as const;
     if (record.deleted) return deleted;
     const { routine, agent } = await loadStoredRoutine(ctx, input.routineId, record);
-    if (routine.deleting) return deleted;
+    if (routine.deleting) return { ...deleted, deleting: true } as const;
     return { ...routine, agentEnabled: agent.enabled, prompt: await readRoutinePrompt(ctx.storage, record.asset) };
   },
 });
