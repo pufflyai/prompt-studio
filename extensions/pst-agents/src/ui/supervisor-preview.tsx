@@ -93,6 +93,7 @@ export function PreviewMemories({ t }: { t: Translate }) {
 }
 
 interface PreviewRoutine {
+  deleting?: boolean;
   revision?: string;
   cadence?: "hourly" | "every-two-hours" | "every-four-hours" | "daily";
   id: string;
@@ -138,6 +139,7 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
     },
     routine("review", "Review open pull requests", "Summarize changes that need a review.", "13:30"),
     routine("blockers", "Check blocked tickets", "Find tickets waiting on another team.", "16:00"),
+    { ...routine("cleanup", "Archive old updates", ""), enabled: false, deleting: true },
   ]);
   const [edit, setEdit] = useState<PreviewRoutine>();
   const [running, setRunning] = useState<string>();

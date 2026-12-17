@@ -37,6 +37,7 @@ export function RoutineCard({
     time: string;
     timezone: string;
     enabled: boolean;
+    deleting?: boolean;
     promptPreview: string;
   };
   busy?: boolean;
@@ -49,6 +50,17 @@ export function RoutineCard({
   t: Translate;
 }) {
   const [deleting, setDeleting] = useState(false);
+  if (routine.deleting)
+    return (
+      <HStack justify="space-between" flexWrap="wrap">
+        <Text textStyle="label/M/medium" overflowWrap="anywhere">
+          {routine.name}
+        </Text>
+        <Button size="xs" disabled={busy} onClick={onDelete}>
+          {t("routines.finishDelete", "Finish deletion")}
+        </Button>
+      </HStack>
+    );
   const remove = t("routines.delete", "Delete routine");
   const change = routine.enabled ? t("routines.pause", "Pause") : t("routines.resume", "Resume");
   const schedules = {

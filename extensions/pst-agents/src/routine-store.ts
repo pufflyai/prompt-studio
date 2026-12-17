@@ -4,6 +4,7 @@ import type {
   ExtensionSession,
   ExtensionStorageApi,
   StorageGroup,
+  StorageRecord,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { changed } from "./events";
@@ -34,9 +35,9 @@ export async function readRoutinePrompt(storage: ExtensionStorageApi, asset: Ass
   return routinePrompt.parse(payload.prompt);
 }
 
-export async function loadStoredRoutine(ctx: ExtensionContextBase, id: string) {
+export async function loadStoredRoutine(ctx: ExtensionContextBase, id: string, current?: StorageRecord) {
   const record = requireRecord(
-    await ctx.storage.records.read(ctx.storage.records.id(routineKey(id))),
+    current ?? (await ctx.storage.records.read(ctx.storage.records.id(routineKey(id)))),
     "Routine not found.",
   );
   const routine = routineSchema.parse(record.value);

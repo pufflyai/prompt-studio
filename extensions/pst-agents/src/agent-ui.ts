@@ -19,8 +19,8 @@ import { runIndex } from "./indexes";
 import { readMemory } from "./memory";
 import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
-import { routineIndex, visibleRoutines } from "./routine-indexes";
-import { loadRoutine, readRoutinePrompt } from "./routine-store";
+import { routineIndex } from "./routine-indexes";
+import { loadStoredRoutine, readRoutinePrompt } from "./routine-store";
 import { type AgentRun, taskFiles } from "./run-schema";
 import { submitInOrder } from "./run-thread";
 import { loadRun, openRunSession, refreshRun, runKind, wakeAgent } from "./runs";
@@ -184,16 +184,17 @@ export const routinesList = defineCommand({
       fields: ["id"],
       limit: 20,
       ...(input.cursor ? { cursor: input.cursor } : {}),
-      where: visibleRoutines(agent.id),
+      where: { field: "agentId", op: "eq", value: agent.id },
     });
     const items = await Promise.all(
       page.records.map(async ({ fields }) => {
-        const { record, routine } = await loadRoutine(ctx, String(fields.id));
+        const { record, routine } = await loadStoredRoutine(ctx, String(fields.id));
         if (routine.agentId !== agent.id) throw new Error("This routine is unavailable.");
-        const prompt = await readRoutinePrompt(ctx.storage, record.asset);
+        const prompt = routine.deleting ? "" : await readRoutinePrompt(ctx.storage, record.asset);
         return {
           id: routine.id,
           name: routine.name,
+          deleting: routine.deleting,
           cadence: routine.cadence,
           time: routine.time,
           timezone: routine.timezone,

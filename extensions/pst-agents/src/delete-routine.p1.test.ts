@@ -50,7 +50,7 @@ test("routine deletion refuses stale revisions and active runs", async () => {
 });
 
 async function longHistory() {
-  const { ctx, routine, list, remove } = await setup();
+  const { ctx, agent, routine, list, remove } = await setup();
   const ids = Array.from({ length: 100 }, () => crypto.randomUUID());
   await saveRecords(
     ctx.storage,
@@ -65,7 +65,7 @@ async function longHistory() {
       },
     })),
   );
-  return { ctx, routine, list, remove };
+  return { ctx, agent, routine, list, remove };
 }
 
 async function remaining(ctx: Awaited<ReturnType<typeof setup>>["ctx"], id: string) {
@@ -84,7 +84,7 @@ test("deletion completes long histories without scheduled automation", async () 
 });
 
 async function interrupted() {
-  const { ctx, routine, list, remove } = await longHistory();
+  const { ctx, agent, routine, list, remove } = await longHistory();
   const { records } = ctx.storage;
   const commit = records.commitIfCurrent;
   records.commitIfCurrent = async (group) => {
@@ -93,7 +93,11 @@ async function interrupted() {
   };
   await expect(remove()).rejects.toThrow("Interrupted");
   records.commitIfCurrent = commit;
-  expect(await list()).toHaveLength(0);
+  expect(await list()).toMatchObject([{ id: routine.id, revision: routine.revision, deleting: true, enabled: false }]);
+  const cli = routineCommands.find((command) => command.id === "routines.list")!;
+  expect(await cli.run(ctx, { agentId: agent.id } as never)).toMatchObject({
+    items: [{ id: routine.id, revision: routine.revision, deleting: true, enabled: false }],
+  });
   await expect(pauseRoutine(ctx, routine.id, routine.revision, true)).rejects.toThrow();
   expect(await remaining(ctx, routine.id)).toBe(1);
   return { ctx, routine, remove };
@@ -107,6 +111,12 @@ test("the original delete request can resume interrupted cleanup", async () => {
 
 test("the scheduler finds interrupted deletions and finishes the enqueued batch", async () => {
   const { ctx, routine } = await interrupted();
+  const refreshes: unknown[] = [];
+  const emit = ctx.events.emit.bind(ctx.events);
+  ctx.events.emit = async (_event, _value, options) => {
+    refreshes.push(options);
+    return emit(_event, _value, options);
+  };
   const batches: unknown[] = [];
   ctx.automation.enqueue = async ({ input }) => {
     batches.push(input?.params);
@@ -116,5 +126,20 @@ test("the scheduler finds interrupted deletions and finishes the enqueued batch"
   expect(batches).toEqual([{ routineIds: [routine.id] }]);
   const worker = routineCommands.find((command) => command.id === "routines.dispatch-batch")!;
   await worker.run(ctx, batches[0] as never);
+  expect(refreshes).toMatchObject([{ refresh: { membership: true } }]);
+  expect(await remaining(ctx, routine.id)).toBe(0);
+});
+
+test("a worker finishing the last batch during a foreground delete is a success", async () => {
+  const { ctx, routine, remove } = await longHistory();
+  const worker = routineCommands.find((command) => command.id === "routines.dispatch")!;
+  const { records } = ctx.storage;
+  const commit = records.commitIfCurrent;
+  let commits = 0;
+  records.commitIfCurrent = async (group) => {
+    if (++commits === 2) await worker.run(ctx, { routineId: routine.id } as never);
+    return commit(group);
+  };
+  expect(await remove()).toMatchObject({ deleted: true });
   expect(await remaining(ctx, routine.id)).toBe(0);
 });

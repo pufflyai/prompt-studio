@@ -4,7 +4,6 @@ import { ownedAgent, selectedAgentId } from "./commands";
 import { deleteRoutine, deleteRoutineBatch } from "./delete-routine";
 import { supervisorId } from "./profiles";
 import { routineSettings } from "./routine-config";
-import { visibleRoutines } from "./routine-indexes";
 import { loadStoredRoutine, readRoutinePrompt, routineKey } from "./routine-store";
 import {
   configureRoutine,
@@ -91,7 +90,7 @@ const list = defineCommand({
     await ownedAgent(ctx, input.agentId);
     return readRecordPage(ctx.storage, "routines", {
       ...input,
-      where: visibleRoutines(input.agentId),
+      where: { field: "agentId", op: "eq", value: input.agentId },
     });
   },
 });
@@ -159,7 +158,7 @@ const worker = defineCommand({
       // Deletion can win at any point after the scheduler queued this ID.
       const record = await ctx.storage.records.read(ctx.storage.records.id(routineKey(routineId)));
       if (!record.deleted) {
-        const saved = await loadStoredRoutine(ctx, routineId);
+        const saved = await loadStoredRoutine(ctx, routineId, record);
         if (!saved.routine.deleting) throw error;
         await deleteRoutineBatch(ctx, saved);
       }
