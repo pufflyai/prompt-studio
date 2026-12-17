@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { SQL } from "bun";
+import { parseManagerAuthConfig } from "./auth-config";
 import { createAuthorityFixture, deviceProfile, provisionAccount } from "./authority.fixture";
 import * as implementation from "./index";
 import { authenticationConfig } from "./manager-authentication.fixture";
@@ -19,6 +21,57 @@ const controller = {
   operatorToken: "fixture-operator",
   templates: ["web"],
 };
+
+test("service credentials must fit a bearer header", () => {
+  for (const suffix of [" space", "\n", "🔑"]) {
+    expect(() =>
+      parseManagerAuthConfig({
+        ...authenticationConfig(fixture.databaseUrl),
+        previewServiceToken: crypto.randomUUID() + suffix,
+      }),
+    ).toThrow();
+  }
+});
+
+test("fresh revocations bypass a backlog of failed deletes", async () => {
+  const db = new SQL(fixture.databaseUrl);
+  const config = authenticationConfig(fixture.databaseUrl);
+  const previewServiceToken = crypto.randomUUID();
+  const auth = implementation.createManagerAuthentication({
+    ...config,
+    workspaceApiBaseUrl: "https://workspaces.example.test",
+    previewServiceToken,
+  });
+  const manager = implementation.createManagerHandler(auth, config.origin);
+  const service = { controller, previewServiceToken, managerOrigin: config.origin };
+  const fresh = crypto.randomUUID();
+  let delivered = false;
+  const transport = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    if (request.method !== "DELETE") return manager(request);
+    if (!request.url.endsWith(fresh)) return new Response(null, { status: 503 });
+    delivered = true;
+    return Response.json({ revoked: true });
+  }) as typeof fetch;
+  try {
+    await db`INSERT INTO manager_preview_keys ("keyId","principalId","accountId","deviceId","expiresAt","revokeRequestedAt")
+      SELECT gen_random_uuid(),gen_random_uuid(),'backlog','device',now()+interval '1 hour',now() FROM generate_series(1,96)`;
+    for (let i = 0; i < 3; i++) expect(await revokePendingPreviews(service, transport)).toBe(32);
+    await db`INSERT INTO manager_preview_keys ("keyId","principalId","accountId","deviceId","expiresAt","revokeRequestedAt")
+      VALUES (${fresh},gen_random_uuid(),'backlog','device',now()+interval '1 hour',now())`;
+    const timer = startPreviewRevocations(service, transport);
+    try {
+      const until = Date.now() + 2500;
+      while (!delivered && Date.now() < until) await Bun.sleep(50);
+      expect(delivered).toBe(true);
+    } finally {
+      clearInterval(timer);
+    }
+  } finally {
+    await db`DELETE FROM manager_preview_keys WHERE "accountId"='backlog'`;
+    await Promise.all([db.close(), auth.close()]);
+  }
+});
 
 // PocketCoder binds each invitation and subsequent cookie to the issuing machine key.
 function controllerFixture() {
@@ -152,7 +205,8 @@ test("open preview cookies follow device removal and account disable across work
     expect(upstream.lastKeyRevoked()).toBe(true);
     await owner.registerDevice({ accountId, ...deviceProfile(first.deviceId) });
     upstream.setUnavailable(true);
-    await expect(revokePendingPreviews(service, transport)).rejects.toThrow("pending");
+    expect(await revokePendingPreviews(service, transport)).toBe(1);
+    expect(status()).toEqual([200, 200, 200, 200]);
     upstream.setUnavailable(false);
     const timer = startPreviewRevocations(service, transport);
     try {

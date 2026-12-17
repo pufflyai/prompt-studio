@@ -28,7 +28,7 @@ const command = z.discriminatedUnion("action", [
     keyId: z.uuid(),
     expiresAt: z.iso.datetime(),
   }),
-  z.object({ action: z.literal("poll") }),
+  z.object({ action: z.literal("poll"), retry: z.boolean() }),
   z.object({ action: z.literal("ack"), ids: z.array(z.uuid()).min(1).max(32) }),
 ]);
 
@@ -56,18 +56,24 @@ export function previewKeyService(
         .where(and(isNotNull(previewKeys.revokeRequestedAt), inArray(previewKeys.keyId, input.ids)));
       return { ok: true };
     }
-    await db.delete(previewKeys).where(lte(previewKeys.expiresAt, sql`now()`));
-    // Move attempted keys behind newer work so a failing delete cannot starve the queue.
+    if (!input.retry) await db.delete(previewKeys).where(lte(previewKeys.expiresAt, sql`now()`));
+    // Lease attempted keys to the retry worker. A lost response or worker restart leaves them recoverable.
     const batch = db
       .select({ id: previewKeys.keyId })
       .from(previewKeys)
-      .where(and(isNotNull(previewKeys.revokeRequestedAt), gt(previewKeys.expiresAt, sql`now()`)))
-      .orderBy(asc(previewKeys.revokeRequestedAt), asc(previewKeys.keyId))
-      .limit(32)
+      .where(
+        and(
+          isNotNull(previewKeys.revokeRequestedAt),
+          gt(previewKeys.expiresAt, sql`now()`),
+          input.retry ? lte(previewKeys.retryAt, sql`now()`) : isNull(previewKeys.retryAt),
+        ),
+      )
+      .orderBy(asc(previewKeys.retryAt), asc(previewKeys.revokeRequestedAt), asc(previewKeys.keyId))
+      .limit(input.retry ? 8 : 32)
       .for("update", { skipLocked: true });
     const keys = await db
       .update(previewKeys)
-      .set({ revokeRequestedAt: sql`clock_timestamp()` })
+      .set({ retryAt: sql`clock_timestamp() + interval '1 second'` })
       .where(inArray(previewKeys.keyId, batch))
       .returning({ keyId: previewKeys.keyId, principalId: previewKeys.principalId });
     return { keys };

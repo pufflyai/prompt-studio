@@ -1,0 +1,48 @@
+name: Cloud preview revocation
+on:
+  pull_request:
+    paths:
+      - "services/account-manager/**"
+      - "infra/helm/**"
+      - ".github/workflows/preview-revocation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  preview-cookies:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s
+          --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: prompt-studio
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: pufflyai/pocketcoder
+          ref: b02c0cd0af7314b6c8df0afdcde1f56016303747
+          path: pocketcoder
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: prompt-studio/package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: pocketcoder
+      - run: bun install --frozen-lockfile
+        working-directory: prompt-studio
+      - name: Exchange real invitations and verify existing cookies after revocation
+        working-directory: prompt-studio/services/account-manager
+        env:
+          POCKETCODER_SRC: ${{ github.workspace }}/pocketcoder
+          MANAGER_TEST_ADMIN_URL: postgres://postgres:fixture-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/postgres
+        run: bun --no-env-file test ./src/preview-revocation.p1.integration.ts

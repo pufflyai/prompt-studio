@@ -69,8 +69,8 @@ export async function registerPreviewKey(
   }
 }
 
-export async function revokePendingPreviews(service: Service, request = fetch) {
-  const { keys } = pending.parse(await command(service, { action: "poll" }, request));
+export async function revokePendingPreviews(service: Service, request = fetch, retry = false) {
+  const { keys } = pending.parse(await command(service, { action: "poll", retry }, request));
   const results = await Promise.allSettled(
     keys.map(async ({ principalId, keyId }) => {
       await revokeKey(service, principalId, keyId, request);
@@ -79,23 +79,34 @@ export async function revokePendingPreviews(service: Service, request = fetch) {
   );
   const ids = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
   if (ids.length) await command(service, { action: "ack", ids }, request);
-  if (ids.length !== keys.length) throw new Error("Preview key revocations pending");
-  return ids.length;
+  if (ids.length !== keys.length) console.warn("Preview key revocations pending. Retrying failed deletes.");
+  // Drain a full first-attempt batch even if some deletes have to be retried.
+  return keys.length;
 }
 
 export function startPreviewRevocations(service: Service, request = fetch) {
-  let busy = false;
-  return setInterval(async () => {
-    if (busy) return;
-    busy = true;
-    try {
-      while ((await revokePendingPreviews(service, request)) === 32) {
-        // Drain full batches without waiting another tick.
+  // Keep slow controller retries from blocking the first attempt for a newly removed device.
+  const worker = (retry: boolean) => {
+    let busy = false;
+    return async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        let count: number;
+        do {
+          count = await revokePendingPreviews(service, request, retry);
+        } while (!retry && count === 32);
+      } catch {
+        console.warn("Cloud preview revocation failed. Retrying pending keys.");
+      } finally {
+        busy = false;
       }
-    } catch {
-      console.warn("Cloud preview revocation failed. Retrying pending keys.");
-    } finally {
-      busy = false;
-    }
+    };
+  };
+  const fresh = worker(false);
+  const retry = worker(true);
+  return setInterval(() => {
+    void fresh();
+    void retry();
   }, 1000);
 }

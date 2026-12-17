@@ -1,5 +1,5 @@
 {
-  "id": "18989f10-818d-46ed-b912-4ab60d68f330",
+  "id": "1811cbcb-0dfe-4459-887d-5a14920babad",
   "prevId": "c2f5e4e3-0220-4ed7-a21f-ddb0f04eba0d",
   "version": "7",
   "dialect": "postgresql",
@@ -317,6 +317,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "retryAt": {
+          "name": "retryAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "principalId": {
           "name": "principalId",
           "type": "uuid",
@@ -364,6 +370,12 @@
         "manager_preview_keys_pending": {
           "name": "manager_preview_keys_pending",
           "columns": [
+            {
+              "expression": "retryAt",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "revokeRequestedAt",
               "isExpression": false,

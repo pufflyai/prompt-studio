@@ -259,13 +259,14 @@ export const previewKeys = pgTable(
     deviceId: text().notNull(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     revokeRequestedAt: timestamp({ withTimezone: true }),
+    retryAt: timestamp({ withTimezone: true }),
     principalId: uuid().notNull(),
   },
   (table) => [
     index("manager_preview_keys_by_device").on(table.accountId, table.deviceId),
     index("manager_preview_keys_expiry").on(table.expiresAt),
     index("manager_preview_keys_pending")
-      .on(table.revokeRequestedAt)
+      .on(table.retryAt, table.revokeRequestedAt)
       .where(sql`${table.revokeRequestedAt} IS NOT NULL`),
   ],
 );

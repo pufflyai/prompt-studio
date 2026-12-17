@@ -1,6 +1,7 @@
 import { Pool } from "pg";
 import { identitySchema } from "pstdio-sync-contracts";
 import { z } from "zod";
+import { serviceToken } from "./auth-config";
 import { createWorkspaceBudgetReader, workspacePolicyConfig } from "./workspaces/admission";
 import { createWorkspaceGateway } from "./workspaces/gateway";
 import { jobFamily } from "./workspaces/job-template";
@@ -29,7 +30,7 @@ const config = z
     WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN: address.optional(),
     WORKSPACES_CONTROLLER_ORIGIN: address,
     WORKSPACES_CONTROLLER_OPERATOR_TOKEN: z.string().min(1),
-    WORKSPACES_PREVIEW_SERVICE_TOKEN: z.string().min(32).optional(),
+    WORKSPACES_PREVIEW_SERVICE_TOKEN: serviceToken.optional(),
     WORKSPACES_PREVIEW_VIEW_ORIGIN: publicOrigin.optional(),
     WORKSPACES_ALLOW_LAUNCH: z.stringbool({ truthy: ["true"], falsy: ["false"] }).default(false),
     WORKSPACES_TEMPLATES: z
