@@ -1,6 +1,6 @@
 import { Box, Button, Card, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
-import { useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { Translate } from "./shared";
 
 const Delete = resolveIconComponent("trash-2");
@@ -50,6 +50,13 @@ export function RoutineCard({
   t: Translate;
 }) {
   const [deleting, setDeleting] = useState(false);
+  const warningId = useId();
+  const focusTarget = useRef<HTMLButtonElement>(null);
+  const wasDeleting = useRef(false);
+  useLayoutEffect(() => {
+    if (wasDeleting.current !== deleting) focusTarget.current?.focus();
+    wasDeleting.current = deleting;
+  }, [deleting]);
   if (routine.deleting)
     return (
       <HStack justify="space-between" flexWrap="wrap">
@@ -85,10 +92,16 @@ export function RoutineCard({
           </Stack>
           {deleting ? (
             <HStack gap="xs">
-              <Button size="xs" variant="ghost" disabled={busy} onClick={() => setDeleting(false)}>
+              <Button ref={focusTarget} size="xs" variant="ghost" disabled={busy} onClick={() => setDeleting(false)}>
                 {t("agents.cancel", "Cancel")}
               </Button>
-              <Button size="xs" colorPalette="red" disabled={busy || running} onClick={onDelete}>
+              <Button
+                aria-describedby={warningId}
+                size="xs"
+                colorPalette="red"
+                disabled={busy || running}
+                onClick={onDelete}
+              >
                 {remove}
               </Button>
             </HStack>
@@ -109,6 +122,7 @@ export function RoutineCard({
                   size="xs"
                   variant="ghost"
                   colorPalette="red"
+                  ref={focusTarget}
                   aria-label={remove}
                   disabled={busy || running}
                   onClick={() => setDeleting(true)}
@@ -135,7 +149,7 @@ export function RoutineCard({
           )}
         </HStack>
         {deleting && (
-          <Text color="fg.muted" textStyle="paragraph/S/regular">
+          <Text id={warningId} color="fg.muted" textStyle="paragraph/S/regular">
             {t(
               "routines.deleteNote",
               "This permanently deletes the schedule and its run history. Past tasks stay in Activity.",

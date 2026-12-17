@@ -4,7 +4,9 @@ import { useState } from "react";
 import { supervisorInstructions } from "../supervisor-defaults";
 import { type ActivityTurn, ActivityView } from "./activity-view";
 import { PreviewHeader } from "./instructions-preview";
+import { RoutineSettings } from "./routine-settings";
 import { SettingsView } from "./settings-view";
+import type { Client } from "./shared";
 import { PreviewMemories, usePreviewRoutines } from "./supervisor-preview";
 
 export default { title: "Extensions/Supervisor", fullscreen: true };
@@ -191,4 +193,37 @@ export function Memories() {
 export function Routines() {
   const routines = usePreviewRoutines(t, true);
   return <SettingsView t={t} section="routines" routines={routines.panel} />;
+}
+
+// Simulate a connection loss after the first batch of a long deletion.
+export function DeletionRecovery() {
+  const [client] = useState(() => {
+    let items = ["Daily report", "Running check"].map((name, index) => ({
+      id: name,
+      name,
+      revision: String(index),
+      enabled: true,
+      active: index === 1,
+      time: "09:00",
+      timezone: "UTC",
+      promptPreview: name,
+      deleting: false,
+    }));
+    return {
+      events: { subscribe: () => () => {} },
+      commands: {
+        "ui.routines.list": async () => ({ items, nextCursor: null }),
+        "routines.delete": async ({ routineId, expectedRevision }: { routineId: string; expectedRevision: string }) => {
+          const item = items.find((row) => row.id === routineId && row.revision === expectedRevision);
+          if (!item || item.active) throw new Error("Routine unavailable");
+          if (!item.deleting) {
+            items = items.map((row) => (row === item ? { ...row, enabled: false, deleting: true } : row));
+            throw new Error("Connection interrupted");
+          }
+          items = items.filter((row) => row !== item);
+        },
+      },
+    } as unknown as Client;
+  });
+  return <RoutineSettings client={client} agentId="preview" t={t} enabled={false} />;
 }
