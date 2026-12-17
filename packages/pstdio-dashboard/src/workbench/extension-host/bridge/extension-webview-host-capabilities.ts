@@ -151,6 +151,10 @@ export const createExtensionWebviewHostCapabilities = (
         }),
     ),
     "placement.close": capability("placement.close", placement && (() => placement.close())),
+    "placement.setUnsavedChanges": capability(
+      "placement.setUnsavedChanges",
+      placement?.setUnsavedChanges && ((request) => placement.setUnsavedChanges!(request.unsaved)),
+    ),
     "notification.show": capability(
       "notification.show",
       notifications?.show &&
