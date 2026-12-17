@@ -131,8 +131,13 @@ test("rebinding the view to another resource does not transfer the old report", 
   const editor = connect(0);
   await editor.report(true);
   expect(unsaved(id)).toBe(true);
+  const completeSave = () => editor.report(false);
   expect(bind("two").resource?.id).toBe("two");
   expect(unsaved(id)).toBe(false);
+  const replacement = connect(0);
+  await replacement.report(true);
+  await expect(completeSave()).rejects.toThrow();
+  expect(unsaved(id)).toBe(true);
   await expect(editor.report(true)).rejects.toThrow();
   const stale = createWorkbenchWebviewHostCapabilities({
     workbench,
@@ -195,7 +200,6 @@ test("replacement adapters can render before the previous frame disconnects", as
   editor.hostEvents.unbind();
   editor.hostEvents.bind(() => undefined);
   await replacement["placement.setUnsavedChanges"]({ unsaved: true });
-  await expect(editor.report(false)).rejects.toThrow();
   expect(unsaved(editor.placement.widgetId)).toBe(true);
 });
 
@@ -244,4 +248,34 @@ test.each(["device", "document"])("a %s change retires stale reports even after 
     Promise.resolve().then(() => editor["placement.setUnsavedChanges"]({ unsaved: false })),
   ).rejects.toThrow();
   w.dispose();
+});
+
+test("a retained pinned editor can finish saving while its page is inactive", async () => {
+  const { w, openMain, other } = createResourceViewerFixture({ tabs: true });
+  await openMain("a");
+  const source = w.layout.getLayout().regions.main.widgets[0]!;
+  const placement = toPanelInstance(source);
+  const hostEvents = getBridgeWebviewHostEventPublisher(w, placement);
+  hostEvents.bind(() => undefined);
+  const connect = () => createWorkbenchWebviewHostCapabilities({ workbench: w, placement, hostEvents });
+  await connect()["placement.setUnsavedChanges"]({ unsaved: true });
+  other();
+  expect(hasPlacementUnsavedChanges(w, source)).toBe(true);
+  await connect()["placement.setUnsavedChanges"]({ unsaved: false });
+  await openMain("a");
+  expect(hasPlacementUnsavedChanges(w, w.layout.getLayout().regions.main.widgets[0]!)).toBe(false);
+  w.dispose();
+});
+
+test("an internal frame restart reuses the parent adapters", async () => {
+  const { connect, unsaved } = setup();
+  const editor = connect(0);
+  await editor.report(true);
+  editor.hostEvents.unbind();
+  await expect(editor.report(false)).rejects.toThrow();
+  editor.hostEvents.bind(() => undefined);
+  await editor.report(true);
+  expect(unsaved(editor.placement.widgetId)).toBe(true);
+  await editor.report(false);
+  expect(unsaved(editor.placement.widgetId)).toBe(false);
 });

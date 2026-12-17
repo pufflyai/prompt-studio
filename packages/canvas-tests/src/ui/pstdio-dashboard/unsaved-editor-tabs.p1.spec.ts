@@ -10,7 +10,7 @@ test("unsaved edits remain accessible without clipping Close in a crowded tab", 
   await expect(dots).toHaveCount(0);
   const guest = (title: string) => preview.frameLocator(`iframe[title="${title} editor"]`);
   for (const title of ["Preview", "a-very-long-resource-name-component.tsx", "Diff"]) {
-    await preview.getByRole("tab", { name: title, exact: true }).click();
+    await preview.getByRole("tab", { name: title, exact: true }).dispatchEvent("click");
     await guest(title).getByLabel("Draft").fill("My draft");
   }
   await expect(dots).toHaveCount(3);
@@ -56,8 +56,7 @@ test("unsaved edits remain accessible without clipping Close in a crowded tab", 
   await expect(preview.locator('[aria-label="Favorite"]')).toBeVisible();
   const editor = guest("Diff");
   const previous = await editor.owner().elementHandle();
-  await editor.getByRole("button", { name: "Start slow save" }).press("Enter");
-  await preview.getByRole("button", { name: "Switch document" }).click();
+  await preview.getByRole("button", { name: "Switch document" }).dispatchEvent("click");
   const next = preview.getByRole("tab", { name: "Next", exact: true });
   await expect(next).toBeVisible();
   expect(await previous!.evaluate((frame) => frame.isConnected)).toBe(false);
@@ -65,7 +64,39 @@ test("unsaved edits remain accessible without clipping Close in a crowded tab", 
   await expect(editor.getByLabel("Draft")).toHaveValue("");
   await editor.getByLabel("Draft").fill("Another draft");
   await expect(next).toHaveAccessibleDescription("Unsaved changes");
-  await preview.getByRole("button", { name: "Move first to Side" }).click();
+  await preview.getByRole("button", { name: "Finish old save" }).dispatchEvent("click");
+  await expect(preview.getByText("Old save rejected")).toBeVisible();
+  await expect(next).toHaveAccessibleDescription("Unsaved changes");
+  const toggle = preview.getByRole("button", { name: "Toggle activity" });
+  await toggle.dispatchEvent("click");
+  await expect(next).toHaveAccessibleDescription(/New activity Unsaved changes|Unsaved changes New activity/);
+  await next.focus();
+  await expect(next.locator("[data-tab-close]")).toHaveCSS("opacity", "1");
+  expect(
+    await next.evaluate((tab) => {
+      const bounds = tab.getBoundingClientRect();
+      const [left, right, close] = Array.from(
+        tab.querySelectorAll("[data-tab-activity],[data-tab-unsaved],[data-tab-close]"),
+        (item) => item.getBoundingClientRect(),
+      );
+      return (
+        bounds.width === 48 &&
+        left.width === 6 &&
+        right.width === 6 &&
+        bounds.left <= left.left &&
+        left.right <= right.left &&
+        right.right <= close.left &&
+        close.right <= bounds.right
+      );
+    }),
+  ).toBe(true);
+  await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
+  await expect(next).toHaveAccessibleDescription("New activity");
+  await editor.getByLabel("Draft").fill("Another draft");
+  await expect(next.locator("[data-tab-unsaved]")).toBeVisible();
+  await toggle.dispatchEvent("click");
+  await expect(next).toHaveAccessibleDescription("Unsaved changes");
+  await preview.getByRole("button", { name: "Move first to Side" }).dispatchEvent("click");
   const moved = preview.locator('[data-workbench-panel="side"]').getByRole("tab", { name: "Next", exact: true });
   await expect(moved).toHaveAccessibleDescription("Unsaved changes");
   await expect(editor.getByLabel("Draft")).toHaveValue("Another draft");

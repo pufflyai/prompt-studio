@@ -1,6 +1,6 @@
 import { viewerBindingKey } from "../../controllers/resource-viewers/viewer-captures";
 import { captureViewerHost, type ViewerHost } from "../../controllers/resource-viewers/viewer-host-continuity";
-import { currentViewerSource } from "../../controllers/resource-viewers/viewer-source";
+import { openViewerSource } from "../../controllers/resource-viewers/viewer-source";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import type { WorkbenchPanelInstance } from "./layout-model";
 
@@ -27,19 +27,17 @@ export const createUnsavedChangesReporter = (
 ) => {
   const host = captureViewerHost(workbench, placement.instanceId);
   const viewer = workbench.viewers.capturePlacementContext(placement);
-  const source = placement.placementIdentity && currentViewerSource(workbench, placement.placementIdentity, host);
+  const source = placement.placementIdentity && openViewerSource(workbench, placement.placementIdentity, host);
+  const identity =
+    source && ("identity" in source ? source.identity : (host.placementIdentity ?? placement.placementIdentity));
   const matches =
     !!source &&
-    viewerBindingKey(workbench, source.resource, source.identity) ===
-      viewerBindingKey(workbench, placement.resource, source.identity) &&
+    viewerBindingKey(workbench, source.resource, identity) ===
+      viewerBindingKey(workbench, placement.resource, identity) &&
     (!projectId || projectId === viewer.projectId);
-  // React renders new adapters before the departing frame unbinds. Acquire the
-  // connection on the first admitted call, after the new guest has connected.
-  let connected: (() => boolean) | undefined;
-  const current = () => {
-    connected ??= connection.captureConnection();
-    return matches && viewer.isViewerCurrent() && connection.isConnected() && connected();
-  };
+  // ExtensionFrame admits only its live window. A restart can reuse this adapter,
+  // so bind each report (not the adapter) to the admitted connection.
+  const current = () => matches && viewer.isViewerCurrent() && connection.isConnected();
   const notify = () => {
     for (const listener of subscriptions.get(host) ?? []) listener();
   };
@@ -60,7 +58,8 @@ export const createUnsavedChangesReporter = (
       notify();
     };
     const unsubscribe = connection.onDisconnect(release);
-    active.set(connection, { current, release });
+    const connected = connection.captureConnection();
+    active.set(connection, { current: () => connected() && current(), release });
     reports.set(host, active);
     notify();
   };

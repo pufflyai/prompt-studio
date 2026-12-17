@@ -4,24 +4,25 @@ import type { PageRef } from "@pstdio/sdk/extensions";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import runtimeScript from "pstdio-extensions/bridge/webview-runtime.bundle.js?raw";
 import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import {
   createWorkbenchWebviewHostAdapters,
+  createWorkbenchWebviewHostCapabilities,
   getBridgeWebviewHostEventPublisher,
   renderBridgeWebviewFrame,
 } from "../../../public/extensions";
+import { installResourceChanges } from "../../../shell/resource-changes/change-store";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const runtimeUrl = URL.createObjectURL(
   new Blob([renderInlineExtensionRuntimeHtml(runtimeScript)], { type: "text/html" }),
 );
 const editorModule = `export default { mount(root, host) {
-  root.innerHTML = '<input aria-label="Draft"><button>Save</button><button>Start slow save</button>';
+  root.innerHTML = '<input aria-label="Draft"><button>Save</button>';
   const report = unsaved => host.call('placement.setUnsavedChanges', {unsaved});
   root.querySelector('input').oninput = () => report(true);
   root.querySelector('button').onclick = () => report(false);
-  root.lastChild.onclick = () => setTimeout(() => report(false), 1000);
   return () => root.replaceChildren();
 } };`;
 const moduleUrl = `data:text/javascript;charset=utf-8,${encodeURIComponent(editorModule)}`;
@@ -138,15 +139,59 @@ export const FullTitle: Story = {
 export const UnsavedEditors = () => {
   const [workbench] = useState(() => createCrowdedWorkbench(true));
   const first = () => workbench.layout.listPanelInstances("secondary")[0]!.instanceId;
+  const [activity, setActivity] = useState(false);
+  const [finishSave, setFinishSave] = useState<() => Promise<void>>();
+  const [result, setResult] = useState("");
+  useEffect(() => {
+    if (!activity) return;
+    const changes = installResourceChanges({
+      workbench,
+      projectId: "crowded-tabs",
+      metadata: { resourceChangeProviders: [{ extensionId: "preview", type: "document", refreshEvents: [] }] },
+      resourceChanges: {
+        forNavigationItem: async () => false,
+        query: async (_, refs) =>
+          refs.map((resource) => ({ resource, stamp: { lineage: "document", revision: "2" }, changedSinceSeen: true })),
+        read: async () => {
+          throw Error("No content provider");
+        },
+        acknowledge: async () => {
+          throw Error("No content provider");
+        },
+      },
+    });
+    return () => changes.dispose();
+  }, [activity, workbench]);
+  const switchDocument = () => {
+    const placement = workbench.layout.listPanelInstances("secondary")[0]!;
+    const capabilities = createWorkbenchWebviewHostCapabilities({
+      workbench,
+      placement,
+      hostEvents: getBridgeWebviewHostEventPublisher(workbench, placement),
+    });
+    setFinishSave(() => async () => {
+      try {
+        await capabilities["placement.setUnsavedChanges"]({ unsaved: false });
+        setResult("Old save accepted");
+      } catch {
+        setResult("Old save rejected");
+      }
+    });
+    workbench.layout.updateWidgetPlacement(first(), {
+      resource: { type: "document", id: "next", label: "Next", extensionId: "preview" },
+    });
+  };
   return (
     <ChakraProvider value={psTheme}>
-      <button
-        type="button"
-        onClick={() =>
-          workbench.layout.updateWidgetPlacement(first(), { resource: { type: "document", id: "next", label: "Next" } })
-        }
-      >
+      <button type="button" onClick={switchDocument}>
         Switch document
+      </button>
+      <button type="button" onClick={finishSave}>
+        Finish old save
+      </button>
+      <output>{result}</output>
+      <button type="button" onClick={() => setActivity(!activity)}>
+        Toggle activity
       </button>
       <button type="button" onClick={() => workbench.movePanel(first(), "side")}>
         Move first to Side
