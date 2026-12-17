@@ -39,8 +39,10 @@ test("segments of a long reply are sent as split, without a second rewrite", asy
     await stageDelivery(storage, delivery(segment.id, { linksRewritten: true }), segment.text);
     expect(await readOutgoingText(storage, segment)).toBe(segment.text);
   }
-  // The quoted path keeps its text across the split, and the link after the block opens the ticket.
+  // The second post reopens the code block, so its closing fence closes it and the link after it opens
+  // the ticket.
   const sent = segments.map((segment) => segment.text);
-  expect(sent.join("")).toBe(reply.replace(`Filed [PS-7](${path})`, `Filed [PS-7](${ticket})`));
-  expect(sent.at(-1)).toEndWith(`~~~\nFiled [PS-7](${ticket}).`);
+  expect(sent[0]).toEndWith("\n~~~");
+  expect(sent[1]).toStartWith("~~~\n");
+  expect(sent[1]).toEndWith(`\n~~~\nFiled [PS-7](${ticket}).`);
 });

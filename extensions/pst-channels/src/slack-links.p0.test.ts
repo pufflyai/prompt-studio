@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { planReplySegments } from "./reply-segments";
 import { reconcileSlackStream } from "./reply-stream";
-import { slackLinks } from "./slack-links";
+import { fencedBlocks, slackLinkSpans, slackLinks } from "./slack-links";
 
 const uri = (query: string, path = "ticket/PS-7") =>
   `pst://extension-resource/${path}?extensionId=pstdio.planner${query}`;
@@ -63,8 +63,23 @@ test("code keeps Prompt Studio links as written", () => {
 const long = `${"a".repeat(2_980)} [PS-7](${page(opened)}) ${"b".repeat(200)}`;
 const expected = `${"a".repeat(2_980)} [PS-7](${opened}) ${"b".repeat(200)}`;
 // What Slack receives for each multipart message. Segments are rewritten as one reply before splitting
-// and are posted as is.
-const posted = (text: string) => planReplySegments("thread", "request", text).map((part) => part.text);
+// and are posted as is; Slack reads each post on its own, so every post must close its code blocks.
+const posted = (text: string, balanced = true) => {
+  const messages = planReplySegments("thread", "request", text).map((part) => part.text);
+  for (const message of messages) {
+    expect(message.length).toBeLessThanOrEqual(3_000);
+    if (balanced) for (const block of fencedBlocks(message)) expect(block.close).toBeLessThan(block.end);
+  }
+  return messages;
+};
+// The text of posts without the fences added between them, for comparing with the reply.
+const content = (text: string) =>
+  text
+    .split("\n")
+    .filter((line) => !/^ {0,3}(`{3,}|~{3,})\s*$/.test(line))
+    .join("");
+// Links a post shows outside code, read from that post alone.
+const shownLinks = (message: string) => slackLinkSpans(message).map(([from, to]) => message.slice(from, to));
 
 test("each multipart Slack message holds a whole ticket link", () => {
   const messages = posted(long);
@@ -98,11 +113,13 @@ const quoted = page(opened);
 const block = Array.from({ length: 80 }, (_, line) => `${line} ${quoted}`).join("\n");
 const fenced = `Steps:\n\n\`\`\`text\n${block}\n\`\`\`\n\nFiled [PS-7](${quoted}).`;
 
-test("code split across multipart messages keeps its literal paths, and the link after it opens the ticket", () => {
+test("code split across multipart messages stays code in each post, and the link after it opens the ticket", () => {
   const messages = posted(fenced);
   expect(messages.length).toBeGreaterThan(1);
-  for (const message of messages) expect(message.length).toBeLessThanOrEqual(3_000);
-  expect(messages.join("")).toBe(fenced.replace(`Filed [PS-7](${quoted})`, `Filed [PS-7](${opened})`));
+  const expectedText = fenced.replace(`Filed [PS-7](${quoted})`, `Filed [PS-7](${opened})`);
+  expect(content(messages.join("\n"))).toBe(content(expectedText));
+  // Every quoted path stays in code; only the ticket link after the block is shown as a link.
+  expect(messages.flatMap(shownLinks)).toEqual([`[PS-7](${opened})`]);
 });
 
 test("code split across stream segments stays code in the one Slack message", async () => {
@@ -122,10 +139,10 @@ test("code split across stream segments stays code in the one Slack message", as
 });
 
 // Each delivered message must fit Slack, and splitting must end.
-const delivered = (text: string) => {
-  const messages = posted(text);
+const delivered = (text: string, balanced = true) => {
+  const messages = posted(text, balanced);
   expect(messages.length).toBeLessThanOrEqual(8);
-  for (const message of messages) expect(message.length).toBeLessThanOrEqual(3_000);
+  expect(content(messages.join("\n"))).toBe(content(slackLinks(text)));
   return messages;
 };
 
@@ -133,38 +150,37 @@ test("splitting always advances, even when a fence's own lines are long", () => 
   for (const marker of ["`".repeat(1_500), "~".repeat(40), "```"]) {
     const text = `${marker}${"x".repeat(1_400)}\n${"code line\n".repeat(900)}${marker}\nDone.`;
     if (text.length > 23_200) continue;
-    expect(delivered(text).at(-1)).toEndWith("Done.");
+    // Fence markers over 100 characters are not closed and reopened between posts.
+    expect(delivered(text, marker.length <= 100).at(-1)).toEndWith("Done.");
   }
-  const opening = `\`\`\`${"info".repeat(800)}\n${"y".repeat(9_000)}\n\`\`\``;
-  expect(delivered(opening).join("")).toBe(opening);
+  delivered(`\`\`\`${"info".repeat(800)}\n${"y".repeat(9_000)}\n\`\`\``);
 });
 
 test("a reply at the length limit is delivered within eight messages", () => {
   // 92 code lines of 249 characters: under the 23,200-character limit.
   const block = `\`\`\`\n${Array.from({ length: 92 }, () => "z".repeat(249)).join("\n")}\n\`\`\``;
   expect(block.length).toBeLessThanOrEqual(23_200);
-  expect(delivered(block).join("")).toBe(block);
+  delivered(block);
   delivered("a".repeat(23_200));
   delivered(`${"word ".repeat(3_000)}\n\n${"b".repeat(8_000)}`);
 });
 
-test("a ticket link after a code block cut at a message boundary still opens the ticket", () => {
+test("a ticket link after a code block cut at a post boundary is shown as a link in its post", () => {
   const after = `Filed [PS-1542](${page(opened)}).`;
-  // An opening line, code and a newline put the closing fence at offset 3,000, then across it.
-  for (const code of [2_995, 2_993]) {
-    const text = `~~~\n${"c".repeat(code)}\n~~~\n${after}`;
-    expect(text.indexOf("\n~~~\n") + 1).toBe(code + 5);
-    const messages = delivered(text);
-    expect(messages.length).toBeGreaterThan(1);
-    expect(messages.at(-1)).toEndWith(`Filed [PS-1542](${opened}).`);
-  }
-  // A dashboard path quoted in code keeps its text.
-  const quotedCode = `~~~\n${"c".repeat(2_990)}\n${quoted}\n~~~\n${after}`;
-  expect(delivered(quotedCode).join("")).toBe(quotedCode.replace(after, `Filed [PS-1542](${opened}).`));
+  const link = `[PS-1542](${opened})`;
+  // A closing fence at offset 3,000, across it, and later; backticks and tildes.
+  for (const marker of ["```", "~~~"])
+    for (const code of [2_995, 2_993, 3_100]) {
+      const messages = delivered(`${marker}\n${"c".repeat(code)}\n${marker}\n${after}`);
+      expect(messages.length).toBeGreaterThan(1);
+      expect(shownLinks(messages.at(-1)!)).toEqual([link]);
+    }
+  // A dashboard path quoted in code stays code in its post.
+  const messages = delivered(`~~~\n${"c".repeat(2_990)}\n${quoted}\n~~~\n${after}`);
+  expect(messages.flatMap(shownLinks)).toEqual([link]);
   // An opening fence at the boundary.
-  const opening = `${"a".repeat(2_997)}\n~~~text\n${quoted}\n~~~\nFiled [PS-7](${quoted}).`;
-  const messages = delivered(opening);
-  expect(messages.join("")).toBe(opening.replace(`Filed [PS-7](${quoted})`, `Filed [PS-7](${opened})`));
+  const opening = delivered(`${"a".repeat(2_997)}\n~~~text\n${quoted}\n~~~\nFiled [PS-7](${quoted}).`);
+  expect(opening.flatMap(shownLinks)).toEqual([`[PS-7](${opened})`]);
 });
 
 test("ticket links are kept whole by budgeting with their rewritten length", () => {
@@ -177,10 +193,11 @@ test("ticket links are kept whole by budgeting with their rewritten length", () 
   let text = "";
   for (let index = 0; index < 8; index++) text += `${"t".repeat(2_850 * (index + 1) - text.length)}${link(index)}`;
   expect(text.length).toBe(23_060);
-  const messages = delivered(text);
-  for (let index = 0; index < 8; index++) {
-    const ticket = `[PS-${1000 + index}](${uri("&projectId=planner", `ticket/PS-${1000 + index}`)})`;
-    expect(messages.filter((message) => message.includes(ticket))).toHaveLength(1);
-  }
-  for (const message of messages) expect(message).not.toContain("/projects/");
+  const shown = delivered(text).flatMap(shownLinks);
+  expect(shown).toEqual(
+    Array.from(
+      { length: 8 },
+      (_, index) => `[PS-${1000 + index}](${uri("&projectId=planner", `ticket/PS-${1000 + index}`)})`,
+    ),
+  );
 });

@@ -78,7 +78,8 @@ export const reconcileSlackStream = async ({
   dispatch: (step: ReplyStep) => Promise<StepReceipt | undefined>;
 }): Promise<StreamOutcome> => {
   if (!text.trim()) return "delivered";
-  const parts = planReplySegments(conversationId, requestId, text);
+  // Appended segments build one Slack message, so a code block they cut stays open between them.
+  const parts = planReplySegments(conversationId, requestId, text, { continuous: true });
   let streamId: string | null = null;
   for (const part of parts) {
     const action: SlackStreamAction = streamId

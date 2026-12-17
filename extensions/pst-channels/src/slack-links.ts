@@ -16,7 +16,7 @@ interface Fence {
 }
 
 /** Fenced code blocks, opened by ``` or ~~~ and closed by the same marker, at least as long. */
-const fencedBlocks = (markdown: string) => {
+export const fencedBlocks = (markdown: string) => {
   const blocks: Fence[] = [];
   let offset = 0;
   let open: Omit<Fence, "end" | "close"> | undefined;
