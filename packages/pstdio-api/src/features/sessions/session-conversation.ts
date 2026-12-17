@@ -29,10 +29,9 @@ export const createSessionConversation = (
     get messageCount() {
       return messages.length;
     },
-    snapshotAndSubscribe(options?: { preferPatches: boolean }) {
+    snapshotAndSubscribe() {
       const iterator = events
         .subscribe({
-          preferPatches: options?.preferPatches,
           conversationSnapshot: () => ({ op: "replace", path: "/messages", value: [...messages] }),
         })
         [Symbol.asyncIterator]();
