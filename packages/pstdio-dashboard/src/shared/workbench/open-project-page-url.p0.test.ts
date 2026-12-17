@@ -19,11 +19,14 @@ const withDashboard = async (
     assigned: string[];
     external: string[];
     openings: ResourceRef[];
+    workbench: ReturnType<typeof createWorkbench>;
+    hold: () => () => void;
   }) => Promise<void>,
 ) => {
   const runtime = globalThis as typeof globalThis & { __PSTDIO_CONFIG__?: { apiBaseUrl?: string }; window?: unknown };
   const previous = { config: runtime.__PSTDIO_CONFIG__, window: runtime.window, open: globalThis.open };
   const openings: ResourceRef[] = [];
+  let gate: Promise<void> | undefined;
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
@@ -35,14 +38,18 @@ const withDashboard = async (
           pages: [{ id: "pstdio.planner:ticket", localId: "ticket", extensionId: "pstdio.planner", path: "ticket" }],
         });
       if (pathname === `/v1/projects/${targetProjectId}/resource-openings`) {
+        await gate;
         const { resources } = (await request.json()) as { resources: ResourceRef[] };
         openings.push(...resources);
+        // Like the runtime, a deleted resource has no entry; one without an opener has no target.
         return Response.json(
-          resources.map((resource) =>
-            resource.id === "deleted"
-              ? { resource }
-              : { resource, target: { kind: "page", page: ticketPage, resource } },
-          ),
+          resources
+            .filter((resource) => resource.id !== "deleted")
+            .map((resource) =>
+              resource.id === "no-opener"
+                ? { resource }
+                : { resource, target: { kind: "page", page: ticketPage, resource } },
+            ),
         );
       }
       return new Response("Not found", { status: 404 });
@@ -58,7 +65,9 @@ const withDashboard = async (
     external.push(href);
     return null;
   }) as typeof globalThis.open;
-  const workbench = createWorkbench({ openHref: (href) => createDashboardHrefOpener(() => workbench)(href) });
+  const workbench = createWorkbench({
+    openHref: (href, context) => createDashboardHrefOpener(() => workbench)(href, context),
+  });
   selectDashboardProject(workbench, { id: sourceProjectId, name: "Supervisor" });
   workbench.pageLocations.setProject(sourceProjectId);
   // Extension views reach the host through the webview bridge, as Supervisor Activity does.
@@ -69,6 +78,15 @@ const withDashboard = async (
       assigned,
       external,
       openings,
+      workbench,
+      hold: () => {
+        const held = Promise.withResolvers<void>();
+        gate = held.promise;
+        return () => {
+          gate = undefined;
+          held.resolve();
+        };
+      },
     });
   } finally {
     await workbench.dispose();
@@ -86,8 +104,10 @@ test("a ticket link to another project from an extension view opens that project
     expect(assigned).toEqual([ticketPath("PS-7")]);
 
     await open(ticketUri("PS-8"));
-    expect(openings).toEqual([
-      { type: "ticket", id: "PS-8", extensionId: "pstdio.planner", projectId: targetProjectId },
+    // The page link's ticket is checked first, then the resource link resolves its opener.
+    expect(openings.map(({ id, projectId }) => ({ id, projectId }))).toEqual([
+      { id: "PS-7", projectId: targetProjectId },
+      { id: "PS-8", projectId: targetProjectId },
     ]);
     const opened = new URL(assigned[1]!, "http://local");
     expect(opened.pathname).toBe(`/projects/${targetProjectId}/extensions/pstdio.planner/ticket`);
@@ -100,7 +120,16 @@ test("a ticket link to another project from an extension view opens that project
 
 test("unavailable and malformed Prompt Studio links fail with a clear message and do not navigate", async () => {
   await withDashboard(async ({ open, assigned, external }) => {
-    await expect(open(ticketUri("deleted"))).rejects.toThrow("The configured resource opener is unavailable.");
+    const deleted = "The linked resource is unavailable. It may have been deleted.";
+    await expect(open(ticketUri("deleted"))).rejects.toThrow(deleted);
+    // Planner's own dashboard URL for a deleted ticket fails here, before leaving the source project.
+    await expect(open(ticketPath("deleted"))).rejects.toThrow(deleted);
+    await expect(open(ticketUri("no-opener"))).rejects.toThrow("The configured resource opener is unavailable.");
+    // Repeated identity keys could name two projects; the parser would keep only the first.
+    for (const projectId of [targetProjectId, sourceProjectId]) {
+      const ambiguous = `/projects/${projectId}/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(`${ticketUri("PS-7", projectId)}&projectId=third-project`)}`;
+      await expect(open(ambiguous)).rejects.toThrow("This link's resource is malformed.");
+    }
     await expect(open(`/projects/${targetProjectId}/extensions/pstdio.planner/missing-page`)).rejects.toThrow(
       "This page or document link is unavailable in its project.",
     );
@@ -115,5 +144,19 @@ test("unavailable and malformed Prompt Studio links fail with a clear message an
     await expect(open("javascript:alert(1)")).rejects.toThrow("Invalid parameters for navigation.open.");
     expect(assigned).toEqual([]);
     expect(external).toEqual([]);
+  });
+});
+
+test("a newer navigation in the source project cancels a pending link to another project", async () => {
+  await withDashboard(async ({ open, assigned, workbench, hold }) => {
+    for (const href of [ticketPath("PS-7"), ticketUri("PS-8")]) {
+      const release = hold();
+      const pending = open(href);
+      await Bun.sleep(20);
+      await workbench.navigation.openTarget({ kind: "href", href: "https://example.com/newer" });
+      release();
+      await pending;
+    }
+    expect(assigned).toEqual([]);
   });
 });

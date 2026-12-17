@@ -27,7 +27,8 @@ const sidePreviewSource = (core: WorkbenchCore, context?: NavigationInvocationCo
 
 export const createCoreNavigationRegistry = (
   resolveCore: () => WorkbenchCore,
-  openHref: (href: string) => unknown = (href) => globalThis.open(href, "_blank", "noopener,noreferrer"),
+  openHref: (href: string, context?: NavigationInvocationContext) => unknown = (href) =>
+    globalThis.open(href, "_blank", "noopener,noreferrer"),
 ) =>
   createNavigationRegistry({
     getProjectId: () => resolveCore().pages.store.getState().projectId,
