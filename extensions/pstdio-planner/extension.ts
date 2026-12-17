@@ -4,7 +4,6 @@ import {
   defineKeybinding,
   defineSkill,
   defineTemplateType,
-  type ExtensionDefinition,
   l10n,
   packageAsset,
 } from "@pstdio/sdk/extensions";
@@ -44,7 +43,8 @@ const templateCommandRefs = {
   delete: templateCommands.delete.ref,
 };
 
-const planner = defineExtension({
+export default defineExtension({
+  boardLanes: [parentLane],
   storageIndexes: plannerStorageIndexes(),
   textSources: [ticketText],
   settings: {
@@ -250,6 +250,3 @@ const planner = defineExtension({
     }),
   ],
 });
-
-const extension = { ...planner, boardLanes: [parentLane] };
-export default extension satisfies ExtensionDefinition;
