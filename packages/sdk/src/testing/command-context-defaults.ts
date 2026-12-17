@@ -187,6 +187,7 @@ export const createCommandContextDefaults = (input: {
     connections: { request: unavailable, stream: unavailable, oauthStatus: unavailable, callTool: unavailable },
     commands: {
       execute: unavailable,
+      discover: unavailable,
       continue: () => ({ type: "continue" }),
       patchParams: (params) => ({ type: "patchParams", params }),
       replaceParams: (params) => ({ type: "replaceParams", params }),

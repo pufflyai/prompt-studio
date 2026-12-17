@@ -16,6 +16,11 @@ export const listExtensionCommandsRoute = createRoute({
   tags: ["Extensions"],
   request: {
     params: z.object({ projectId: z.string().openapi({ description: "Project ID" }) }).strict(),
+    query: z.object({
+      implements: z.string().min(1).optional().openapi({
+        description: "Return only commands that implement this runtime contract id.",
+      }),
+    }),
   },
   responses: {
     200: {
@@ -34,13 +39,18 @@ export const listExtensionCommandsHandler = (
 ): AppRouteHandler<typeof listExtensionCommandsRoute> => {
   const handler = async (c: Context<AppBindings>) => {
     const { projectId } = c.req.param();
+    const contractId = c.req.query("implements");
 
     try {
       const snapshot = await deps.extensionRuntimeCatalog.get(projectId);
       const stale = runtimeStaleDiagnostic(snapshot);
+      const names = new Map(snapshot.runtime.extensions.map((extension) => [extension.id, extension.displayName]));
+      const commands = contractId
+        ? snapshot.runtime.commands.filter((command) => command.implements?.includes(contractId))
+        : snapshot.runtime.commands;
       return c.json(
         {
-          commands: snapshot.runtime.commands.map(toCommandRecord),
+          commands: commands.map((command) => toCommandRecord(command, names.get(command.extensionId))),
           extensionIds: snapshot.runtime.extensions.map((extension) => extension.id),
           translations: snapshot.runtime.translations,
           diagnostics: stale ? [...snapshot.runtime.diagnostics, stale] : snapshot.runtime.diagnostics,

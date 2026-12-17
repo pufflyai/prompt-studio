@@ -74,7 +74,7 @@ export { pagePlaceholderView } from "./page-placeholder";
 export * from "./page-resource-codec";
 export * from "./page-url";
 export { type QueryDependency, queryChangeEnvelopeSchema } from "./query-change";
-export { commandRef, eventRef } from "./refs";
+export { commandRef, contractRef, contractRefId, eventRef } from "./refs";
 export { resourceKey } from "./resource-key";
 export { type ResourceLinkSource, resourceLinkFallback, resourceLinkTarget } from "./resource-link-target";
 export { serializeCommandError } from "./serialize-error";

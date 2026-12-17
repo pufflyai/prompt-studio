@@ -138,10 +138,12 @@ export const validateWebviewCapabilityNames = (declaredCapabilities: readonly st
 };
 
 // Scoped capabilities carry their grant in the params: artifacts.read names the
-// mount it reads. The gate compares that value against the declared scopes.
+// mount it reads and commands.discover the contract it looks up. The gate compares
+// that value against the declared scopes.
 const requestScope = (request: HostCapabilityRequest) => {
-  const params = request.params as { mount?: unknown } | undefined;
-  return typeof params?.mount === "string" && params.mount.length > 0 ? params.mount : undefined;
+  const params = request.params as { mount?: unknown; contractId?: unknown } | undefined;
+  const scope = request.method === "commands.discover" ? params?.contractId : params?.mount;
+  return typeof scope === "string" && scope.length > 0 ? scope : undefined;
 };
 
 export const createHostCapabilityGate = (input: CreateHostCapabilityGateInput) => {

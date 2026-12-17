@@ -14,6 +14,7 @@ import type {
   NavigationTarget,
   Struct,
 } from "@pstdio/sdk/extensions";
+import { contractRefId } from "@pstdio/sdk/extensions";
 import { qualifyNavigationTarget, queryChangeEnvelopeSchema } from "pstdio-api-contracts";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { ExtensionRuntime } from "../../types/runtime";
@@ -156,11 +157,31 @@ const buildEventsApi = (
     ),
 });
 
+// Reads the same project snapshot that `execute` runs against, so only enabled extensions appear.
+const discoverImplementations =
+  (runtime: ExtensionRuntime): CommandHelpersApi["discover"] =>
+  async (contract) => {
+    const contractId = contractRefId(contract);
+    const names = new Map(runtime.extensions.map((extension) => [extension.id, extension.displayName]));
+    return runtime.commands
+      .filter((command) => command.implements?.includes(contractId))
+      .sort((a, b) => a.extensionId.localeCompare(b.extensionId) || a.localId.localeCompare(b.localId))
+      .map((command) => ({
+        command: { extensionId: command.extensionId, kind: "command" as const, id: command.localId },
+        extensionId: command.extensionId,
+        extensionName: names.get(command.extensionId) ?? command.name,
+        title: command.title,
+        ...(command.description === undefined ? {} : { description: command.description }),
+      }));
+  };
+
 const buildCommandsApi = (
   createExecute: (origin: NestedExecuteOrigin) => CommandHelpersApi["execute"],
   origin: NestedExecuteOrigin,
+  runtime: ExtensionRuntime,
 ): CommandHelpersApi => ({
   execute: createExecute(origin),
+  discover: discoverImplementations(runtime),
   continue: () => ({ type: "continue" }),
   patchParams: (params) => ({ type: "patchParams", params }),
   replaceParams: (params) => ({ type: "replaceParams", params }),
@@ -250,7 +271,7 @@ export const createContextFactory = (
       workspaces: scope?.collectionQuery
         ? { ...hostApis.workspaces, list: rejectUnboundedCollectionRead }
         : hostApis.workspaces,
-      commands: buildCommandsApi(createExecute, origin),
+      commands: buildCommandsApi(createExecute, origin, runtime),
       events: buildEventsApi(dispatcher, ids, runtime),
       notifications: env.notifications ?? {
         desktop: async () => {

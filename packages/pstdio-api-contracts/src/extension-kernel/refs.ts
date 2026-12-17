@@ -1,6 +1,7 @@
-import type { CommandRef } from "./types/commands";
+import type { CommandRef, ContractRef } from "./types/commands";
 import type { EventRef } from "./types/events";
 import type { Struct } from "./types/json";
+import type { ParamObjectSchema } from "./types/params";
 
 interface ExternalRefInput {
   extensionId: string;
@@ -36,3 +37,28 @@ export const eventRef = <TPayload extends Struct = Struct>(input: ExternalRefInp
   ...input,
   kind: "event",
 });
+
+interface ContractRefFactory {
+  forExtension(
+    owner: ExtensionOwner,
+  ): <TParams extends Struct = Struct, TResult = unknown>(
+    id: string,
+    options?: { schema?: ParamObjectSchema },
+  ) => ContractRef<TParams, TResult>;
+}
+
+/** Build a typed contract that commands from any extension can implement. */
+export const contractRef: ContractRefFactory = {
+  forExtension:
+    (owner) =>
+    (id, options) => ({
+      extensionId: `${owner.publisher}.${owner.name}`,
+      kind: "contract",
+      id,
+      ...(options?.schema ? { schema: options.schema } : {}),
+    }),
+};
+
+/** The runtime id of a contract, used to match implementers and to scope webview grants. */
+export const contractRefId = (contract: Pick<ContractRef, "extensionId" | "id">) =>
+  `${contract.extensionId}.contract.${contract.id}`;

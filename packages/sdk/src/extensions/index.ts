@@ -149,7 +149,7 @@ export {
 } from "./page-url";
 export { params } from "./params";
 export { type QualifiedRef, qualifyRef } from "./qualify-ref";
-export { artifactChanged, commandEvent, commandRef, eventRef } from "./refs";
+export { artifactChanged, commandEvent, commandRef, contractRef, contractRefId, eventRef } from "./refs";
 export { resourceKey } from "./resource-key";
 export { applySessionMessagePatch, type SessionMessagePatch } from "./session-message-patch";
 export {

@@ -78,7 +78,7 @@ export const WEBVIEW_DECLARABLE_CAPABILITIES = [
 
 // Capabilities that must be declared with a scope suffix (`name:scope`). Each
 // declaration grants one scope; a bare declaration is invalid.
-export const WEBVIEW_SCOPED_DECLARABLE_CAPABILITIES = ["artifacts.read"] as const;
+export const WEBVIEW_SCOPED_DECLARABLE_CAPABILITIES = ["artifacts.read", "commands.discover"] as const;
 
 // Runtime plumbing the guest invokes on its own (e.g. keyboard forwarding). Enabled
 // wherever the host implements them, with no manifest declaration required.
@@ -182,6 +182,22 @@ export type WebviewArtifactsReadParams =
   | { op: "list"; mount: string; prefix?: string }
   | { op: "readText"; mount: string; path: string }
   | { op: "imageUrl"; mount: string; path: string };
+
+export interface WebviewCommandsDiscoverParams {
+  /** Runtime contract id from `contractRefId`; it must match a declared `commands.discover:<id>` scope. */
+  contractId: string;
+}
+
+/** A discovered command, with its title and extension name in the user's language. */
+export interface WebviewCommandImplementation {
+  /** Pass it as `commandId` to `commands.execute`. */
+  commandId: string;
+  command: { extensionId: string; kind: "command"; id: string };
+  extensionId: string;
+  extensionName: string;
+  title: string;
+  description?: string;
+}
 
 export interface WebviewArtifactFile {
   path: string;
@@ -291,6 +307,7 @@ export interface WebviewHostCapabilityParams {
   /** @deprecated Use extension commands and owned storage. */
   "files.delete": WebviewFilesDeleteParams;
   "artifacts.read": WebviewArtifactsReadParams;
+  "commands.discover": WebviewCommandsDiscoverParams;
   "account.read": WebviewAccountReadParams;
   "account.manage": WebviewAccountManageParams;
   "host.dispatchKeyboardEvent": WebviewKeyboardEventParams;
@@ -341,6 +358,7 @@ export interface WebviewHostCapabilityResults {
   /** @deprecated Use extension commands and owned storage. */
   "files.delete": void;
   "artifacts.read": WebviewArtifactFile[] | string;
+  "commands.discover": WebviewCommandImplementation[];
   "account.read":
     | WebviewAccountResult<Exclude<WebviewAccountReadParams, { op: "query" }>>
     | WebviewCommandQuerySnapshot

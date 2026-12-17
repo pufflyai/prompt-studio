@@ -1,7 +1,9 @@
+import type { Localizable } from "../l10n";
 import type { WorkbenchAttachmentTarget } from "../workbench-targets";
 import type { ContributionRef } from "./contribution-identity";
 import type { JsonObject, JsonValue, Struct } from "./json";
 import type { NavigationTarget } from "./navigation-target";
+import type { ParamObjectSchema } from "./params";
 import type { ResourceRef } from "./resources";
 import type { SlotInvocationContext } from "./slots";
 
@@ -10,6 +12,35 @@ export type CommandSource = "cli" | "dashboard" | "api" | "schedule" | "event" |
 export interface CommandRef<TParams extends Struct = Struct, TResult = unknown> extends ContributionRef<"command"> {
   params?: TParams;
   result?: TResult;
+}
+
+/**
+ * A command shape that many extensions can implement. The owner extension publishes it,
+ * implementers list it in `implements`, and consumers pass it to `ctx.commands.discover`.
+ * Build it with `contractRef.forExtension`. A breaking change needs a new id.
+ */
+export interface ContractRef<TParams extends Struct = Struct, TResult = unknown> {
+  /** The owning extension. A contract always belongs to one extension. */
+  readonly extensionId: string;
+  readonly kind: "contract";
+  readonly id: string;
+  /** When present, the host checks that implementers declare these params with the same types. */
+  readonly schema?: ParamObjectSchema;
+  /** Type only. Implementers must accept these params. */
+  readonly params?: TParams;
+  /** Type only. Implementers must return a value assignable to `TResult`. */
+  readonly acceptsResult?: (result: TResult) => void;
+}
+
+/** A command from an enabled extension that implements a contract. */
+export interface CommandImplementation<TParams extends Struct = Struct, TResult = unknown> {
+  /** Pass it to `ctx.commands.execute`. */
+  command: CommandRef<TParams, TResult> & { readonly extensionId: string };
+  extensionId: string;
+  /** The extension's display name, or its package name. */
+  extensionName: string;
+  title: Localizable<string>;
+  description?: Localizable<string>;
 }
 
 export interface CommandTarget<TParams extends Struct = Struct> {
@@ -128,6 +159,13 @@ export interface CommandHelpersApi {
     invocation: CommandInvocation<TParams>,
   ): CommandReplaceInvocation<TParams>;
   reject(input: Omit<CommandReject, "type">): CommandReject;
+  /**
+   * Commands from enabled extensions in this project that implement the contract,
+   * including the caller's own. Sorted by extension id, then command id.
+   */
+  discover<TParams extends Struct = Struct, TResult = unknown>(
+    contract: ContractRef<TParams, TResult>,
+  ): Promise<CommandImplementation<TParams, TResult>[]>;
 }
 
 export interface CommandRequestedEvent<TParams extends Struct = Struct> {

@@ -1,5 +1,5 @@
 import type { Localizable } from "../l10n";
-import type { CommandRef } from "./commands";
+import type { CommandRef, ContractRef } from "./commands";
 import type { ResourceHierarchyProvider, ResourceKindDefinition } from "./composition";
 import type { CommandMiddlewareHandler, CommandRunHandler, EventContext, ExtensionContextBase } from "./context";
 import type { ContributionDefinition, ResourceKindRef, ViewRef } from "./contribution-identity";
@@ -178,6 +178,8 @@ export interface CommandDefinition<
   /** Declares a read eligible to run while its webview is retained. */
   readOnly?: true;
   stream?: CommandStreamDeclaration<TChunk>;
+  /** Contracts this command fulfils. Other extensions find it with `ctx.commands.discover`. */
+  implements?: readonly ContractRef<SchemaParams<TSchema>, TResult>[];
   run: CommandRunHandler<SchemaParams<TSchema>, TResult, TSettings, TChunk>;
 }
 
