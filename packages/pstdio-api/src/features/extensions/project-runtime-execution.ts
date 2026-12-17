@@ -5,7 +5,13 @@ import {
 } from "./project-extension-runtime-snapshot";
 
 type Snapshot = ProjectExtensionRuntimeSnapshot;
+type BackendLease = { users: number; release: () => void };
+const releaseBackends = (lease?: BackendLease) => {
+  if (lease && --lease.users === 0) lease.release();
+};
+
 type Execution = {
+  backends?: BackendLease;
   snapshot: Snapshot;
   active: boolean;
   abort?: AbortController;
@@ -17,6 +23,7 @@ const INDEX_DRAIN_MS = 3_000;
 
 export const createProjectRuntimeExecutions = (onDeferredReady?: () => void) => {
   const active = new Set<Execution>();
+  let published: BackendLease | undefined;
   let installing = false;
   let drained: (() => void) | undefined;
   let blocked: Set<Execution> | undefined;
@@ -25,6 +32,13 @@ export const createProjectRuntimeExecutions = (onDeferredReady?: () => void) => 
     installing = false;
   };
   return {
+    // The fallback shares the published generation. Nested invocations inherit
+    // their parent's lease even if a replacement publishes while it is running.
+    replaceBackends(release?: () => void) {
+      const previous = published;
+      published = release && { users: 1, release };
+      releaseBackends(previous);
+    },
     clearDeferral: () => {
       blocked = undefined;
     },
@@ -67,7 +81,9 @@ export const createProjectRuntimeExecutions = (onDeferredReady?: () => void) => 
       const retirementSignals = [parentSignal, abort?.signal].filter((value) => value !== undefined);
       const generationSignal =
         retirementSignals.length <= 1 ? retirementSignals[0] : AbortSignal.any(retirementSignals);
-      const execution = { snapshot, abort, generationSignal, active: true };
+      const backends = inherited ? parent.backends : published;
+      if (backends) backends.users++;
+      const execution = { snapshot, abort, generationSignal, active: true, backends };
       active.add(execution);
       const effectiveSignal =
         signal && generationSignal ? AbortSignal.any([signal, generationSignal]) : (generationSignal ?? signal);
@@ -76,6 +92,7 @@ export const createProjectRuntimeExecutions = (onDeferredReady?: () => void) => 
           const release = () => {
             execution.active = false;
             active.delete(execution);
+            releaseBackends(backends);
             if (blocked?.delete(execution) && !blocked.size) {
               blocked = undefined;
               if (onDeferredReady) queueMicrotask(onDeferredReady);
