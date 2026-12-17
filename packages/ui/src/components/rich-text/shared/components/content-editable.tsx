@@ -38,7 +38,8 @@ export function ContentEditable({
         marginInline={fullWidth ? "0" : "auto"}
         textStyle="paragraph/M/regular"
         fontFamily="document"
-        fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
+        lineHeight="var(--chakra-pstdio-document-line-height, 171%)"
+        fontSize="calc(var(--chakra-pstdio-document-font-size, var(--chakra-font-sizes-md)) * var(--rich-text-font-scale, 1))"
         position="relative"
         outline="none"
       />
