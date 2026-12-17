@@ -10,9 +10,10 @@ const mention = /(?<=(?:^|[\s(])\*{0,3})\\?#([\p{L}\p{N}_-]+)/gu;
 export const referenceOccurrences = (text: string, markdown = false) => {
   const count = new Map<string, number>();
   const occurrences = [];
-  // Draft pruning runs while typing. Skip the parser for plain drafts.
   if (!text.includes("#")) return [];
-  const ranges = /[[`~$<]|^(?: {4}| {0,3}\t)/m.test(text) ? markdownLiteralRanges(text, !markdown) : [];
+  // Only bypass Markdown for a simple line of prose. The renderer owns all delimiter rules.
+  const plain = /^(?! {4})[\p{L}\p{N} #.,!?():_-]+$/u.test(text);
+  const ranges = plain ? [] : markdownLiteralRanges(text, !markdown);
   let i = 0;
   for (const match of text.matchAll(mention)) {
     const offset = match.index;

@@ -134,3 +134,22 @@ test("only a mention outside a link consumes a selected alias or typed match", a
 test("ordinary bracketed text still allows references", async () => {
   expect((await prepareReferences("[See #PS-123] for context", search)).targets).toEqual([ticket]);
 });
+
+test.each([
+  String.raw`\( \verb| #PS-123 | \)`,
+  String.raw`\[ \verb| #PS-123 | \]`,
+  "\\[\n  #PS-123\n\\]",
+  "$x + #PS-123$",
+  "$$\n#PS-123\n$$",
+])("math stays literal and a following mention keeps its original offset: %s", async (formula) => {
+  expect(await prepareReferences(formula, search)).toEqual({ text: formula, targets: [] });
+  const result = await prepareReferences(`${formula}\n\nSee #PS-123`, search);
+  expect(result.text).toBe(`${formula}\n\nSee [#PS-123](${defaultPageResourceCodec.toUri(ticket)})`);
+  expect(result.targets).toEqual([ticket]);
+});
+
+test("recalled drafts keep resource links inside display math intact", () => {
+  const uri = "pst://extension-resource/session/id?extensionId=pstdio&projectId=project";
+  const formula = `\\[\n[#quick-lime](${uri})\n\\]`;
+  expect(editableReferenceText(formula, "project")).toEqual({ text: formula, selections: {} });
+});

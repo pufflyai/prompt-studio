@@ -4,7 +4,7 @@ import { gfmFromMarkdown, gfmToMarkdown } from "mdast-util-gfm";
 import { type InlineMath, mathToMarkdown } from "mdast-util-math";
 import { type Handle, toMarkdown } from "mdast-util-to-markdown";
 import { gfm } from "micromark-extension-gfm";
-import { parseLegacyInlineSource, parseLegacyMath } from "./markdown-legacy-math";
+import { parseLegacyMath, parseLegacySource } from "./markdown-legacy-math";
 import { dollarMath, legacyInlineMath, mathAst } from "./markdown-math-syntax";
 
 const parserOptions = {
@@ -65,12 +65,15 @@ const markdownParser = (literalHtml: boolean) => (markdown: string, matches?: Re
 const parseDocument = markdownParser(false);
 const parseChat = markdownParser(true);
 
-export const parseMarkdownSource = (markdown: string) => parseLegacyInlineSource(markdown, parseDocument);
+export const parseMarkdownSource = (markdown: string) => parseLegacySource(markdown, parseDocument).tree;
 
 // Source edits must preserve entire links, including their labels, and literal
 // content. Use original offsets even when the renderer normalizes legacy math.
 export const markdownLiteralRanges = (markdown: string, literalHtml = false) => {
+  const { tree, displays } = parseLegacySource(markdown, literalHtml ? parseChat : parseDocument);
   const ranges: { start: number; end: number; type: string }[] = [];
+  let display = 0;
+  const appendDisplay = () => ranges.push({ ...displays[display++]!, type: "math" });
   const visit = (node: Nodes) => {
     if ("children" in node && node.type !== "link" && node.type !== "linkReference") {
       node.children.forEach(visit);
@@ -78,9 +81,14 @@ export const markdownLiteralRanges = (markdown: string, literalHtml = false) => 
     }
     const start = node.position?.start.offset;
     const end = node.position?.end.offset;
-    if (node.type !== "text" && start !== undefined && end !== undefined) ranges.push({ start, end, type: node.type });
+    if (node.type === "text" || start === undefined || end === undefined) return;
+    // A display formula can contain what looks like a link in the unnormalized source.
+    while (display < displays.length && displays[display]!.end <= start) appendDisplay();
+    if (displays[display] && displays[display]!.start < end) return;
+    ranges.push({ start, end, type: node.type });
   };
-  visit(parseLegacyInlineSource(markdown, literalHtml ? parseChat : parseDocument));
+  visit(tree);
+  while (display < displays.length) appendDisplay();
   return ranges;
 };
 
