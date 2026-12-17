@@ -190,6 +190,7 @@ export const trackHarnessSession = (
       const failUnverified = await unverifiedReattachedRequest(sessionId, deps, observed, submitted);
       await deps.sessionService.transitionStatus(sessionId, exit.status, {
         expectedOwner: entry,
+        agentOutcome: !failUnverified && !!entry,
         exitCause: timedOut ? "timeout" : undefined,
         submissionOutputPending: failUnverified
           ? "pending"

@@ -759,4 +759,23 @@ The board applies these rules before paginating and counting cards. Selection be
 
 Lane providers require `^0.6.7` and a host that includes the contribution. Use a published SDK that exports the matching lane types. The lane target and its commands must resolve in the current project. Declare dedicated handlers with `readOnly: true`. They cannot stream, mutate, request confirmation, copy to the clipboard, or expose CLI, menu, palette or automation entry points.
 
-*Updated at: 2026-12-15*
+## Desktop notifications (API 0.6.7)
+
+Use a desktop alert when someone may want to return to a specific resource now. For example, a review tool can let a person know a proposal is ready. Save durable feedback with `ctx.activity.publish`.
+
+Declare `"pstdio": { "desktopNotifications": true }` in package.json and use an SDK with desktop notification support. Check the method at runtime before requesting delivery. Hosts with the same API version may lack this optional capability, including builds before or after inbox retirement. A backend command can request delivery after saving its resource.
+
+```ts
+await ctx.notifications?.desktop?.({
+  title: "Proposal ready for review",
+  body: "Open the proposal to review it.",
+  target: { type: "proposal", id: proposal.id },
+  dedupeKey: `review-${proposal.id}`,
+})
+```
+
+Declare a `resolveMany` command with `readOnly: true` on the extension-owned resource kind. Resolve the current project’s resource to its own page, including the same resource identity on the target. Core checks that resolution before delivery and again on click. Missing resources, writable resolvers, unrelated pages and command targets are ineligible. Core supplies the project and extension identity. URLs, commands and additional fields are rejected. Use a single line of plain text for the title (100 characters), optional body (240) and deduplication key (200). Never include private data. The OS may show this text on a lock screen.
+
+Session alerts start on and silent. Each extension starts off. To try it, allow the extension under **Settings → Workbench → Notifications → Extensions**, switch away from the resource and run the command. Clicking opens the current resource if it is still accessible. A resolved promise provides no delivery receipt. Closed projects, disconnected clients, disabled sources, focus rules and system settings may prevent delivery. A desktop shows at most five alerts per installation per minute and suppresses repeated keys in the same project for one minute. It keeps no inbox or replay history.
+
+*Updated at: 2026-12-16*

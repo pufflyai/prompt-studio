@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
 test("Monitoring preserves its workspace layout and shows Relay health across widths", async ({ page }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date("2026-12-14T23:00:00Z") });
   const preview = await openCanvasPreview(
     page,
     "extensions/cloud-control/src/workspace-monitoring-dashboard.canvas.tsx#Overview",
@@ -31,7 +31,8 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
   await expect(extensions).toContainText("38");
   await expect(accounts).toContainText("127");
   await expect(templates.locator("[data-pstdio-chart]")).toBeVisible();
-  await expect(cost.getByText(/USD\s+303\.32/)).toBeVisible();
+  await expect(cost.getByText(/Month to date · USD\s+53\.61/)).toBeVisible();
+  await expect(cost.getByText(/Forecast · USD\s+124\.64/)).toBeVisible();
 
   await expect
     .poll(async () => {
@@ -40,19 +41,19 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
         cardsShareRow: psx.top === users.top && psx.right < users.left,
         chartsShareRow: workspaces.top === nodes.top && workspaces.right < nodes.left,
         chartsBelowCards: workspaces.top > Math.max(psx.bottom, users.bottom),
-        templatesSpanRow:
+        templatesBelowWorkspaces:
           templates.top > Math.max(workspaces.bottom, nodes.bottom) &&
-          templates.left === psx.left &&
-          templates.right === users.right,
-        costSpansLastRow: cost.top > templates.bottom && cost.left === templates.left && cost.right === templates.right,
+          templates.left === workspaces.left &&
+          templates.right === workspaces.right,
+        costBesideTemplates: cost.top === templates.top && cost.left === nodes.left && cost.right === nodes.right,
       };
     })
     .toEqual({
       cardsShareRow: true,
       chartsShareRow: true,
       chartsBelowCards: true,
-      templatesSpanRow: true,
-      costSpansLastRow: true,
+      templatesBelowWorkspaces: true,
+      costBesideTemplates: true,
     });
 
   for (const width of [650, 380, 300]) {
@@ -62,6 +63,23 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
     await expect
       .poll(async () => {
         const [first, ...rest] = await positions();
+        if (width === 650) {
+          const [users, workspaces, nodes, templates, cost, relay] = rest;
+          return (
+            users.top > first.bottom &&
+            users.left === first.left &&
+            users.right === first.right &&
+            workspaces.top > users.bottom &&
+            workspaces.top === nodes.top &&
+            workspaces.right < nodes.left &&
+            templates.top > Math.max(workspaces.bottom, nodes.bottom) &&
+            templates.top === cost.top &&
+            templates.right < cost.left &&
+            relay.top > Math.max(templates.bottom, cost.bottom) &&
+            relay.left === first.left &&
+            relay.right === first.right
+          );
+        }
         return rest.every((block, index) => {
           const previous = index === 0 ? first : rest[index - 1];
           return block.top > previous.bottom && block.left === first.left && block.right === first.right;
@@ -78,7 +96,7 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
   await templatePlot.focus();
   await templatePlot.press("Home");
   await templatePlot.press("ArrowRight");
-  const tooltip = templateChart.getByRole("status", { name: /test-runner: 1/ });
+  const tooltip = templateChart.getByRole("status", { name: /pst-test: 1/ });
   await expect(tooltip).toBeVisible();
   await expect(tooltip).toHaveAccessibleName(/finished-preview: 2/);
   for (const block of blocks.slice(2)) {
@@ -96,16 +114,8 @@ test("Monitoring preserves its workspace layout and shows Relay health across wi
     "Relay health over time",
     "Relay request latency",
     "Relay request failures",
-    "Stored data · configured accounts",
-    "CPU and memory · busiest instance",
-    "Expired cleanup backlog",
-    "Capacity and headroom",
-    "Live canary delivery",
-    "Observation age",
-    "Encrypted sync round trip",
-    "Blob integrity round trip",
-    "TLS certificate lifetime",
-    "Observed Relay builds",
+    "Relay CPU",
+    "Relay memory",
   ];
   await expect(relay.locator("[data-pstdio-chart]")).toHaveCount(metrics.length);
   for (const name of metrics) {

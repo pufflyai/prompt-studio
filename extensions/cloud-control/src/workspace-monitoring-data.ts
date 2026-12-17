@@ -52,7 +52,7 @@ export function workspaceUsage(
   return Math.max(0, Math.min(end, to) - Math.max(start, from));
 }
 
-function integrate(points: readonly WorkspaceCount[], buckets: readonly MonitoringWindow[]) {
+export function integrate(points: readonly WorkspaceCount[], buckets: readonly MonitoringWindow[]) {
   let index = 0;
   return buckets.map(({ from, to }) => {
     let duration = 0;

@@ -3,7 +3,7 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import extension from "../extension";
 import { copySessionNickname } from "./copy-session-nickname";
 import { newInViewer } from "./navigation";
-import { submitMessage } from "./submit-message";
+import { sessionPromptTitle, submitMessage } from "./submit-message";
 import { conversationTab } from "./tab";
 
 test("New session in an existing viewer starts a draft immediately with its workspace and device", async () => {
@@ -137,4 +137,9 @@ test.each([
   });
   await newInViewer.run(ctx, {});
   expect(opened[0]?.resource?.metadata).toEqual({ workspaceId: "workspace", ...(deviceId ? { deviceId } : {}) });
+});
+
+test("session titles retain text after a linked shorthand", () => {
+  const prompt = `Check [#PS-123](pst://extension-resource/ticket/${"a".repeat(130)}) for regressions`;
+  expect(sessionPromptTitle(prompt)).toBe("Check #PS-123 for regressions");
 });

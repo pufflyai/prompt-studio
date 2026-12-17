@@ -28,6 +28,12 @@ test("serves Cloud monitoring through an approved device sign-in", async () => {
         expiresAt: new Date(Date.now() + 120_000).toISOString(),
       });
     }
+    if (url.pathname === "/accounts/v1/workspace-access/users") {
+      expect(headers.get("authorization")).toBe("Bearer operator-grant");
+      expect(url.search).toBe("?cursor=abc");
+      expect(init?.method).toBe("POST");
+      return Response.json({ items: [], nextCursor: null });
+    }
     upstreamReads++;
     expect(url.origin).toBe(origin);
     expect(headers.get("authorization")).toBe(`Bearer ${readerToken}`);
@@ -105,6 +111,8 @@ test("serves Cloud monitoring through an approved device sign-in", async () => {
   const identity = `deployment=${deployment.id}&environment=production`;
   expect((await call(`/metrics?view=nodes&query=raw&${identity}`, "operator-grant")).status).toBe(400);
   expect((await call(`/metrics?view=toString&${identity}`, "operator-grant")).status).toBe(400);
+  expect((await call("/users", "viewer-grant")).status).toBe(403);
+  expect(await (await call("/users?cursor=abc", "operator-grant")).json()).toEqual({ items: [], nextCursor: null });
   expect(upstreamReads).toBe(0);
   expect(await (await call("/health", "operator-grant")).json()).toMatchObject({ status: "ok", deployment });
   const query = `/metrics?view=nodes&${identity}`;

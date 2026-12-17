@@ -153,7 +153,7 @@ await runScenario("B4", (capture) =>
         context.signal,
       );
       const cancelling = performance.now();
-      await request(first.runtime, `/sessions/${first.fixture.session.id}/stop`, {});
+      await request(first.runtime, `/sessions/${first.fixture.session.id}/status`, { status: "cancelled" }, "PATCH");
       await wait(
         async () => (await request(first.runtime, `/sessions/${first.fixture.session.id}`)).status === "cancelled",
         "cancelled replay",

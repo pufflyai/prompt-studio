@@ -144,7 +144,7 @@ export const buildApp = async (
   const storageRoot = input.config.storage.root;
   ensureStorageRoot(storageRoot);
 
-  const eventBus = new EventBus({ bufferSize: input.config.sync.eventBufferSize });
+  const eventBus = new EventBus({ bufferSize: input.config.sync.eventBufferSize, desktopKey: runtimeHost?.token });
   const work = createProjectWork();
   const dbs = createAppDatabaseServices(db, database.path === ":memory:" ? storageRoot : database.path, work, eventBus);
   const { environmentId } = await dbs.environmentDBService.get();

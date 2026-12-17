@@ -42,6 +42,7 @@ const reply = (status: number, body: unknown) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
 type Operation =
+  | { kind: "users" }
   | { kind: "job" }
   | { kind: "read" | "create" | "stop" }
   | { kind: "preview"; workspaceId: string; name: string }
@@ -56,6 +57,7 @@ function jobPath(method: string, path: string) {
 function operation(method: string, path: string, jobs: boolean): Operation | undefined {
   if (jobs && jobPath(method, path)) return { kind: "job" };
   if (jobs && path === `/v1/templates/${jobFamily}`) return;
+  if (method === "GET" && path === "/v1/workspaces/monitoring/users") return { kind: "users" };
   const monitor = monitoringPath(method, path);
   if (monitor) return { kind: "monitoring", path: monitor };
   if (
@@ -162,7 +164,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
   type Identity = z.infer<typeof account>;
 
   const forward = async (
-    target: Exclude<Operation, { kind: "monitoring" }>,
+    target: Exclude<Operation, { kind: "monitoring" | "users" }>,
     incoming: Request,
     identity: Identity,
     grant: string,
@@ -236,6 +238,34 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     });
   };
 
+  async function directoryPage(accountId: string, url: URL, grant: string, signal: AbortSignal) {
+    if (!options.monitoring?.accounts.includes(accountId)) return reply(403, { error: "Operator access required" });
+    const params = z
+      .strictObject({ cursor: z.string().max(512).optional() })
+      .safeParse(Object.fromEntries(url.searchParams));
+    if (!params.success) return reply(400, { error: "Invalid directory request" });
+    const response = await request(`${options.managerOrigin}/v1/workspace-access/users${url.search}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${grant}` },
+      redirect: "error",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    });
+    return forwardResponse(response);
+  }
+
+  async function operatorRead(
+    target: Extract<Operation, { kind: "monitoring" | "users" }>,
+    accountId: string,
+    url: URL,
+    grant: string,
+    signal: AbortSignal,
+  ) {
+    if (target.kind === "users") return await directoryPage(accountId, url, grant, signal);
+
+    if (!monitoring) return reply(404, { error: "Cloud monitoring unavailable" });
+    return await monitoring(accountId, target.path, url.search, signal);
+  }
+
   return async (incoming: Request) => {
     const url = new URL(incoming.url);
     if (incoming.method === "GET" && url.pathname === "/health") return reply(200, { ok: true });
@@ -250,10 +280,8 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
       if (!identity || Date.parse(identity.expiresAt) <= Date.now())
         return reply(401, { error: "Cloud sign-in required" });
 
-      if (target.kind === "monitoring") {
-        if (!monitoring) return reply(404, { error: "Cloud monitoring unavailable" });
-        return await monitoring(identity.accountId, target.path, url.search, incoming.signal);
-      }
+      if (target.kind === "users" || target.kind === "monitoring")
+        return await operatorRead(target, identity.accountId, url, grant, incoming.signal);
       return await forward(target, incoming, identity, grant, url);
     } catch {
       return reply(503, { error: "Cloud Workspaces unavailable" });

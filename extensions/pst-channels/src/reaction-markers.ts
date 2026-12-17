@@ -5,9 +5,9 @@ import { slackChannelId } from "./gateway-protocol";
 
 // Empty files are private to the verified bot. Async I/O keeps the gateway
 // responsive even when the adapter's SQLite database is locked.
-export const reactionMarkers = (root: string, team: string, bot: string) => {
+export const reactionMarkers = (root: string, team: string, bot: string, kind: "eyes" | "status" = "eyes") => {
   const volatile = new Set<string>();
-  const prefix = `eyes-${Bun.CryptoHasher.hash("sha256", JSON.stringify([team, bot]), "hex")}-`;
+  const prefix = `${kind}-${Bun.CryptoHasher.hash("sha256", JSON.stringify([team, bot]), "hex")}-`;
   const path = (channel: string, ts: string) => {
     if (!slackChannelId.test(channel) || !slackMessageId.test(ts)) throw new Error("Invalid Slack target.");
     return join(root, `${prefix}${channel}-${ts}`);

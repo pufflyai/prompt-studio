@@ -296,6 +296,7 @@ test("pack discovery matches semantic version order and the requesting host API"
     expect.objectContaining({
       id: "alice.writing",
       displayName: "Writing 2.0.0",
+      version: "2.0.0",
       extensionPack: ["alice.current"],
     }),
   );
@@ -304,6 +305,7 @@ test("pack discovery matches semantic version order and the requesting host API"
     expect.objectContaining({
       id: "alice.writing",
       displayName: "Writing 3.0.0",
+      version: "3.0.0",
       extensionPack: ["alice.future"],
     }),
   );

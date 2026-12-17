@@ -101,3 +101,4 @@ export {
   type WorkbenchExtensionRendererKind,
 } from "../extension-host/host/workbench-extension-refresh";
 export type { NativeChatHostProps, NativeChatHostServices } from "../renderers/chat/native-chat-host";
+export { revealLatestReply } from "../renderers/chat/reveal-latest";

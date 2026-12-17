@@ -88,6 +88,7 @@ export const resolveResourceRecords = async (
     extensionId?: string;
     signal?: AbortSignal;
     resourceLinksReadOnly?: boolean;
+    requireReadOnly?: boolean;
     strict?: boolean;
   },
   resources: ResourceRef[],
@@ -127,7 +128,11 @@ export const resolveResourceRecords = async (
           commandId,
           signal: input.signal,
           resourceLinksReadOnly: input.resourceLinksReadOnly,
-          body: { params: { resources: batch }, source: "api" },
+          body: {
+            params: { resources: batch },
+            source: "api",
+            ...(input.requireReadOnly ? { requireReadOnly: true } : {}),
+          },
         });
         if (input.strict && !response.outcome.ok) throw new Error(response.outcome.reason);
         value = response.outcome.ok ? response.outcome.value : undefined;

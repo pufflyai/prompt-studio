@@ -3,7 +3,7 @@ import { navigationTargetSchema } from "./extensions/navigation-target-metadata"
 import { extensionResourceRefSchema } from "./extensions/resource-ref";
 
 export const resourceOpeningsRequestSchema = z
-  .object({ resources: z.array(extensionResourceRefSchema).max(100) })
+  .object({ resources: z.array(extensionResourceRefSchema).max(100), desktopSourceId: z.string().min(1).optional() })
   .strict();
 export const resourceOpeningsResponseSchema = z.array(
   z.object({

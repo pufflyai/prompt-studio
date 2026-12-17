@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { desktopProofInput, desktopSignalSchema, desktopSignalTable } from "pstdio-api-contracts";
 export interface SyncEvent {
   table: string;
   op: "set" | "delete";
@@ -15,7 +17,9 @@ export class EventBus {
   private bufferSize: number;
   private subscribers = new Set<Subscriber>();
 
-  constructor(options?: { bufferSize?: number }) {
+  readonly #desktopKey?: string;
+  constructor(options?: { bufferSize?: number; desktopKey?: string }) {
+    this.#desktopKey = options?.desktopKey;
     this.bufferSize = options?.bufferSize ?? DEFAULT_BUFFER_SIZE;
   }
 
@@ -24,10 +28,18 @@ export class EventBus {
   }
 
   emit(table: string, op: "set" | "delete", data: unknown) {
+    if (table === desktopSignalTable && this.#desktopKey) {
+      const parsed = desktopSignalSchema.safeParse(data);
+      if (!parsed.success) return;
+      const issuedAt = Date.now();
+      const mac = createHmac("sha256", this.#desktopKey).update(desktopProofInput(parsed.data, issuedAt)).digest("hex");
+      data = { ...parsed.data, proof: { issuedAt, mac } };
+    }
     this._seq++;
     const event: SyncEvent = { table, op, data, seq: this._seq };
 
-    this.buffer.push(event);
+    // Desktop signals only reach live subscribers. Never retain their payload for replay.
+    if (table !== desktopSignalTable) this.buffer.push(event);
     if (this.buffer.length > this.bufferSize) {
       this.buffer.shift();
     }

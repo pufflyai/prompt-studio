@@ -29,6 +29,7 @@ const writeCommandExtension = (root: string) => {
     JSON.stringify({
       name: "lab",
       version: "1.0.0",
+      pstdio: { desktopNotifications: true },
       displayName: "Extension Lab",
       publisher: "pstdio",
       main: "./extension.ts",
@@ -38,7 +39,28 @@ const writeCommandExtension = (root: string) => {
   writeFileSync(
     join(extensionRoot, "extension.ts"),
     `export default {
+      views:[{id:"item",ref:{kind:"view",id:"item"},title:"Items",body:{kind:"controls",query:async()=>({fields:[],values:{}})}}],
+      pages:[{id:"items",ref:{kind:"page",id:"items"},title:"Items",path:"items",slots:[],panels:{},mode:{extensionId:"pstdio",kind:"mode",id:"project"},main:{kind:"panels"}},
+      {id:"item",ref:{kind:"page",id:"item"},title:"Item",path:"item",slots:[],panels:{},parent:{kind:"page",id:"items"},mode:{extensionId:"pstdio",kind:"mode",id:"project"},resource:{kinds:[{kind:"resource-kind",id:"item"}]},main:{kind:"view",view:{kind:"view",id:"item"},cardinality:"one"}}],
+      resourceKinds:[{id:"item",ref:{kind:"resource-kind",id:"item"},resolveMany:{kind:"command",id:"resolve"}}],
       commands: [
+        {
+          id:"resolve",ref:{kind:"command",id:"resolve"},title:"Resolve",readOnly:true,
+          async run(ctx,params){
+           const [resource]=params.resources;
+           if(!await ctx.storage.get(resource.id))return [];
+           return [{resource,target:{kind:"page",page:{kind:"page",id:"item"},
+             resource:{...resource,metadata:{document:"review"}},
+             parent:{kind:"page",page:{kind:"page",id:"items"}}}}];
+          }
+        },{
+          id:"alert",ref:{kind:"command",id:"alert"},title:"Notify",
+          async run(ctx) {
+             await ctx.storage.set("i1",true);
+             await ctx.notifications.desktop({title:"Ready",target:{type:"item",id:"i1"},dedupeKey:"one"});
+             return true;
+          }
+        },
         {
           id: "counter.bump",
           ref: { kind: "command", id: "counter.bump" },
@@ -158,7 +180,7 @@ beforeEach(async () => {
     body: JSON.stringify({
       displayName: "Extension Lab",
       extensionId: "pstdio.lab",
-      manifest: { id: "pstdio.lab", name: "lab" },
+      manifest: { id: "pstdio.lab", name: "lab", pstdio: { desktopNotifications: true } },
       name: "lab",
       sourceHash: null,
       sourceKind: "local_path",
@@ -186,6 +208,45 @@ afterEach(async () => {
 });
 
 describe("extension command execution routes", () => {
+  test("worker requests an attributed live desktop alert with no replay record", async () => {
+    const live: unknown[] = [];
+    const off = appEventBus.subscribe((event) => {
+      if (event.table === "desktop_signals") live.push(event.data);
+    });
+    const result = await createJson(`/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.alert/execute`, {
+      params: {},
+      source: "cli",
+    });
+    off();
+    expect(result.outcome).toMatchObject({ ok: true });
+    expect(live).toEqual([
+      expect.objectContaining({
+        projectId,
+        extensionId: "pstdio.lab",
+        kind: "extension",
+        sourceId: expect.any(String),
+        title: "Ready",
+        target: { type: "item", id: "i1" },
+      }),
+    ]);
+    expect(appEventBus.getSince(0).some((e) => e.table === "desktop_signals")).toBe(false);
+    const open = (id: string) =>
+      createJson(`/v1/projects/${projectId}/resource-openings`, {
+        desktopSourceId: (live[0] as { sourceId: string }).sourceId,
+        resources: [{ type: "item", id, projectId, extensionId: "pstdio.lab" }],
+      });
+    expect(await open("i1")).toMatchObject([
+      {
+        target: {
+          kind: "page",
+          resource: { id: "i1", metadata: { document: "review" } },
+          parent: { kind: "page", page: { id: "items" } },
+        },
+      },
+    ]);
+    expect(await open("missing")).toEqual([]);
+  });
+
   test("lists enabled command metadata with params and CLI paths", async () => {
     const response = await app.request(`/v1/projects/${projectId}/extensions/commands`);
 

@@ -30,7 +30,7 @@ export type ProjectClient = {
   resolveResourceOpenings(
     projectId: string,
     resources: ResourceRef[],
-    options?: { signal?: AbortSignal },
+    options?: { signal?: AbortSignal; desktopSourceId?: string },
   ): Promise<ResourceResolution[]>;
   /** The project's editable default page and resource openers. */
   composition(projectId: string): Promise<ProjectComposition>;
@@ -91,7 +91,7 @@ export const createProjectClient = (request: RequestFn): ProjectClient => ({
   resolveResourceOpenings: (projectId, resources, options) =>
     request(`/v1/projects/${encodeURIComponent(projectId)}/resource-openings`, {
       method: "POST",
-      body: { resources },
+      body: { resources, ...(options?.desktopSourceId ? { desktopSourceId: options.desktopSourceId } : {}) },
       signal: options?.signal,
     }),
   composition: (projectId) => request(`/v1/projects/${encodeURIComponent(projectId)}/composition`),

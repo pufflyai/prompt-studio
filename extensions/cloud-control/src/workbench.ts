@@ -9,6 +9,7 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { catalogView } from "./catalog-view";
+import { psxTitle, psxView, usersTitle, usersView } from "./deployed-directory";
 import { deployedMachinesView, deployedTemplatesView } from "./deployed-workbench";
 import { startInstance, stopInstance } from "./instance-commands";
 import { removeInstance } from "./instance-removal";
@@ -17,7 +18,7 @@ import { labCommands } from "./lab-commands";
 import { instancesPageRef } from "./lab-navigation";
 import { machinesView, templatesView, workspacesView } from "./native-tables";
 import { changed, deployedInstanceKind, instanceKind } from "./resources";
-import { monitoringRangeParam } from "./workspace-monitoring-range";
+
 import { workspaceMonitoringView } from "./workspace-monitoring-view";
 
 const instanceTab = (label: Localizable<string>) =>
@@ -178,7 +179,7 @@ export const deployedPage = definePage({
   path: "cloud-control-deployed",
   mode: workbenchModes.project,
   parent: instancesPageRef,
-  params: { "monitoring-range": monitoringRangeParam },
+  params: { "monitoring-range": { type: "string", default: "day" } },
   resource: { kinds: [deployedInstanceKind.ref] },
   main: { kind: "panels", landing: "monitoring" },
   slots: [
@@ -202,6 +203,20 @@ export const deployedPage = definePage({
       order: 2,
       tab: deploymentTab(l10n("cloud-workspaces.templates", "Templates")),
       item: { kind: "view", view: deployedTemplatesView.ref, presence: "open" },
+    },
+    {
+      id: "psx",
+      region: "main",
+      order: 3,
+      tab: deploymentTab(psxTitle),
+      item: { kind: "view", view: psxView.ref, presence: "open" },
+    },
+    {
+      id: "users",
+      region: "main",
+      order: 4,
+      tab: deploymentTab(usersTitle),
+      item: { kind: "view", view: usersView.ref, presence: "open" },
     },
   ],
 });

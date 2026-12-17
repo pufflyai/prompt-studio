@@ -21,6 +21,9 @@ const auth = createManagerAuthentication(
     databasePoolMax: process.env.DATABASE_POOL_MAX === undefined ? undefined : number("DATABASE_POOL_MAX"),
     origin: process.env.MANAGER_ORIGIN ?? "",
     audience: process.env.RELAY_AUDIENCE ?? "",
+    directoryAccounts: process.env.WORKSPACE_USER_DIRECTORY_ACCOUNTS?.split(",")
+      .map((value) => value.trim())
+      .filter(Boolean),
     workspaceApiBaseUrl: process.env.WORKSPACES_API_BASE_URL || undefined,
     secret: process.env.BETTER_AUTH_SECRET ?? "",
     projectDeletionRelayToken: process.env.PROJECT_DELETION_RELAY_TOKEN || undefined,

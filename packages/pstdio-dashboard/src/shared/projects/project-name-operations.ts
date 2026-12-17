@@ -3,7 +3,12 @@ import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import type { SyncedRow } from "@/lib/sync/collections";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
-import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@/workbench/public/index";
+import {
+  classifyApiWrite,
+  getWorkbenchOperations,
+  operationSubject,
+  rememberSubmittedLabel,
+} from "@/workbench/public/index";
 import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 
 const domain = "project.rename";
@@ -64,6 +69,7 @@ export const getProjectNameOperations = createRuntimeState((owner) => {
         async reconcile(verified, signal) {
           const confirmed = verified ?? (await readName(signal));
           signal.throwIfAborted();
+          if (confirmed.name === name) rememberSubmittedLabel("project", id, name);
           const row = readRow(id);
           if (
             row &&

@@ -1,7 +1,7 @@
 import { Box } from "@chakra-ui/react";
 import type { ChatAttachment, ChatDraft, ChatQueuedRequest, ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import { type ChatLinkHandler, ChatPanel } from "@pstdio/ui/chat-ui";
-import { type ComponentProps, type ComponentType, useCallback, useState, useSyncExternalStore } from "react";
+import { type ComponentProps, type ComponentType, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import { visibleChatDraftAttachments } from "../../extension-host/contributions/chat-pending-submission";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
@@ -34,6 +34,7 @@ import {
 } from "./native-chat-queue";
 import { NativeChatComposerHeader, NativeChatNotices } from "./native-chat-status";
 import { NativeChatWorkspace } from "./native-chat-workspace";
+import { followRevealRequests } from "./reveal-latest";
 import { useNativeChatActions } from "./use-native-chat-actions";
 import { useNativeChatObservation } from "./use-native-chat-observation";
 import { type NativeChatPresentation, useNativeChatPresentation } from "./use-native-chat-presentation";
@@ -137,6 +138,12 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
   const { session, conversationKey, renderParamField, unresolved, sourceRegion, sourcePlacement } = props;
   const state = useSyncExternalStore(session.subscribeToView, session.getViewSnapshot, session.getViewSnapshot);
   const { conversation, draft, messages, queuedFollowUps, pending, loading, initializing, sending } = state;
+  const [reveal, setReveal] = useState(0);
+  const { workbench, resource } = props;
+  useEffect(() => {
+    if (!workbench || resource?.type !== "session") return;
+    return followRevealRequests(workbench, resource.id, () => setReveal((previous) => previous + 1));
+  }, [workbench, resource?.type, resource?.id]);
   const observation = useNativeChatObservation(props, state);
   const pendingActions = useNativeChatActions(session, conversation);
   const run: ChatSession["run"] = (action) => runNativeChatAction(session, action, props.action, Boolean(selected));
@@ -221,6 +228,7 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
         return (
           <ChatPanel
             conversationKey={conversationKey}
+            revealLatest={reveal}
             reading={props.reading}
             onVisibleMessageIdsChange={observation.onVisibleMessageIdsChange}
             onVisibleQuestionChange={observation.onVisibleQuestionChange}
