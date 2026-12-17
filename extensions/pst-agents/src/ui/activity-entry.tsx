@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { createActivityLinks } from "./activity-links";
 import { ActivityView } from "./activity-view";
 import { createReplyLoader, createTaskSender } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
@@ -39,6 +40,12 @@ export function AgentActivity(props: ScreenProps) {
   const [busy, setBusy] = useState(false);
   const [queryThread, setQueryThread] = useState<string>();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [linkHandler] = useState(() =>
+    createActivityLinks(
+      (href) => client.navigation.open({ kind: "href", href }),
+      (message) => setError({ message: t("agents.linkFailed", "Could not open link: {{message}}", { message }) }),
+    ),
+  );
 
   const query = usePages(
     client,
@@ -119,6 +126,7 @@ export function AgentActivity(props: ScreenProps) {
       enabled={enabled}
       files={files}
       readImage={readImage}
+      linkHandler={linkHandler}
       onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
       busy={busy || !query.data}
       refreshing={query.loading}

@@ -63,7 +63,12 @@ function Response({
   const { t, name, onAction } = view;
   const message = item.answer && (
     <>
-      <LazyRichMessage key={item.answer.text} defaultState={item.answer.text} fullWidth />
+      <LazyRichMessage
+        key={item.answer.text}
+        defaultState={item.answer.text}
+        linkHandler={view.linkHandler}
+        fullWidth
+      />
       {item.answer.truncated && item.canOpen && (
         <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
           {t("agents.fullAnswer", "Read full answer ↗")}
@@ -149,7 +154,12 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
                     borderTopWidth="1px"
                     borderColor="border.subtle"
                   >
-                    <LazyRichMessage key={item.id} defaultState={item.markdown} fullWidth />
+                    <LazyRichMessage
+                      key={item.id}
+                      defaultState={item.markdown}
+                      linkHandler={view.linkHandler}
+                      fullWidth
+                    />
                     <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />
                   </Activity.Reply>
                 )}
@@ -168,7 +178,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
           <Response item={first} view={view} root />
         ) : (
           <>
-            <LazyRichMessage key={first.id} defaultState={first.markdown} fullWidth />
+            <LazyRichMessage key={first.id} defaultState={first.markdown} linkHandler={view.linkHandler} fullWidth />
             <Files files={first.attachments} runId={first.id} readImage={view.readImage} t={t} />
           </>
         )}

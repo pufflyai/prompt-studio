@@ -1,5 +1,6 @@
 import { Box, Button, IconButton, Stack, Switch, Text } from "@chakra-ui/react";
 import { Activity, EmptyState, resolveIconComponent, ScrollArea, Tooltip } from "@pstdio/ui";
+import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { ActivityFile, ReadImage } from "./activity-files";
 import { Thread } from "./activity-thread";
@@ -50,6 +51,8 @@ export interface ActivityViewProps {
   onToggle(enabled: boolean): void;
   onAction(actionId: "open", itemId: string): void;
   onRetry?(): void;
+  /** Opens Prompt Studio links in messages through the host. */
+  linkHandler?: ChatLinkHandler;
 }
 
 const Down = resolveIconComponent("arrow-down");
