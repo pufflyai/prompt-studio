@@ -30,10 +30,9 @@ export const ResourceActivityComposer = (props: {
         hasAttachments={draft.attachments.length > 0}
         onChange={(body) => controller.changeDraft({ ...draft, body, key: crypto.randomUUID() })}
         onSubmit={() => {
-          if (!busy)
-            void controller.publish().then((entry) => {
-              if (entry) onPosted?.();
-            });
+          if (busy) return;
+          void controller.publish();
+          onPosted?.();
         }}
         onAttach={() => upload.current?.click()}
         attachmentList={
