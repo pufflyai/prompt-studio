@@ -4,6 +4,7 @@ import { session_queue_entries } from "../../db/schemas.pg";
 import { combinePending } from "./combine-pending";
 import { setDispatchSenderBoundary } from "./dispatch-senders";
 import { movePending } from "./move-pending";
+import { createSteeredSubmissionOperations } from "./steered-submissions";
 import { createSteeringDeliveryOperations } from "./steering-deliveries";
 import { createSubmissionOperations, removePendingEntry } from "./submissions";
 
@@ -224,6 +225,7 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
     get,
     movePending: (input: Parameters<typeof movePending>[1]) => movePending(db, input),
     ...createSteeringDeliveryOperations(db),
+    ...createSteeredSubmissionOperations(db),
     combinePending: (input: Parameters<typeof combinePending>[1]) => combinePending(db, input),
     create,
     createSteeringDelivery,

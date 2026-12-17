@@ -1,6 +1,6 @@
 import type { SessionMessage } from "pstdio-api-contracts";
 import type { PendingQueueEntry } from "./session-scheduler-internals";
-import { submittedMessageSender } from "./submitted-message-identity";
+import { deliveryRequestPosition, submittedMessageSender } from "./submitted-message-identity";
 
 type SenderEntry = Pick<
   PendingQueueEntry,
@@ -15,7 +15,7 @@ export const recoverMessageSenders = (messages: SessionMessage[], entries: Sende
     if (!entry.sender_json) continue;
     const sender = submittedMessageSender({
       sessionId: entry.session_id,
-      submittedQueuePosition: entry.queue_position,
+      submittedQueuePosition: deliveryRequestPosition(entry),
       sender: entry.sender_json,
     });
     const candidates = result.flatMap((message, index) => {
