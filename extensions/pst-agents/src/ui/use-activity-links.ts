@@ -1,6 +1,6 @@
 import type { PageParamValue } from "@pstdio/sdk/extensions";
 import { useEffect, useRef, useState } from "react";
-import { createActivityLinks, watchActivityLinks } from "./activity-links";
+import { type ActivitySource, createActivityLinks, watchActivityLinks } from "./activity-links";
 
 interface ActivityLinkHost {
   page: { updateParams(params: Readonly<Record<string, PageParamValue | null>>): Promise<unknown> };
@@ -11,6 +11,8 @@ interface ActivityLinkHost {
 export const restoredActivity = (params: Record<string, unknown>) => ({
   thread: typeof params.thread === "string" ? params.thread : undefined,
   reply: typeof params.reply === "string" ? params.reply : undefined,
+  // An answer can load after its prompt; Back waits for the part the link was in.
+  part: params.part === "prompt" ? ("prompt" as const) : ("answer" as const),
 });
 
 /**
@@ -23,7 +25,7 @@ export function useActivityLinks(
   thread: string | undefined,
   onError: (message: string) => void,
 ) {
-  const source = useRef<string>(undefined);
+  const source = useRef<ActivitySource>(undefined);
   const current = useRef({ thread, onError });
   current.current = { thread, onError };
   const [handler] = useState(() =>
@@ -31,7 +33,9 @@ export function useActivityLinks(
       async (href) => {
         const reply = source.current;
         if (reply)
-          await host.page.updateParams({ thread: current.current.thread ?? null, reply }).catch(() => undefined);
+          await host.page
+            .updateParams({ thread: current.current.thread ?? null, reply: reply.id, part: reply.part })
+            .catch(() => undefined);
         await host.navigation.open({ kind: "href", href });
       },
       (message) => current.current.onError(message),
@@ -39,8 +43,8 @@ export function useActivityLinks(
   );
   useEffect(
     () =>
-      watchActivityLinks(window, handler, (id) => {
-        source.current = id;
+      watchActivityLinks(window, handler, (next) => {
+        source.current = next;
       }),
     [handler],
   );

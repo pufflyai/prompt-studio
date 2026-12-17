@@ -143,7 +143,7 @@ export function AgentActivity(props: ScreenProps) {
       queryThread={queryThread}
       loading={query.loading && !query.data}
       items={items}
-      focusId={restored.reply}
+      focus={restored.reply ? { id: restored.reply, part: restored.part } : undefined}
       upcoming={query.data?.upcoming ?? []}
       end={query.data?.threadId === queryThread ? query.end : undefined}
       onRetry={
@@ -193,7 +193,7 @@ export function AgentActivity(props: ScreenProps) {
         stopSeeking();
         // A remembered message no longer matches what is shown.
         if (client.page.params().reply)
-          void client.page.updateParams({ thread: null, reply: null }).catch(() => undefined);
+          void client.page.updateParams({ thread: null, reply: null, part: null }).catch(() => undefined);
       }}
       onToggle={(enabled) => {
         void run(async () => {

@@ -31,7 +31,8 @@ const pageSize = 12;
 const items: ActivityTurn[] = [
   turn(
     "linked",
-    "File the narrow-layout bug in the Planner project.",
+    // A long prompt: Back must reach the answer below it, not stop at the prompt.
+    `File the narrow-layout bug in the Planner project.\n\n${"Steps to reproduce: resize the window. ".repeat(300)}`,
     `I created [PS-7](${ticketPath}) in Planner. The full link is http://127.0.0.1:19840${ticketPath}.`,
   ),
   ...Array.from({ length: 14 }, (_, index) =>
@@ -116,7 +117,8 @@ function FollowAndReturnPreview({ initial }: { initial: Record<string, unknown> 
         </Stack>
       ) : (
         // Before the link, older pages were already loaded by scrolling up.
-        <LinkedActivity key={mount} host={host} params={params} initialPages={mount ? 1 : 2} />
+        // After Back, answers load after their prompts, as deferred answers do.
+        <LinkedActivity key={mount} host={host} params={params} initialPages={mount ? 1 : 2} deferAnswers={!!mount} />
       )}
     </>
   );
@@ -126,10 +128,12 @@ function LinkedActivity({
   host,
   params,
   initialPages,
+  deferAnswers,
 }: {
   host: Parameters<typeof useActivityLinks>[0];
   params: Record<string, unknown>;
   initialPages: number;
+  deferAnswers: boolean;
 }) {
   const [restored] = useState(() => restoredActivity(params));
   const [thread, setThread] = useState(restored.thread);
@@ -144,7 +148,14 @@ function LinkedActivity({
     const timer = setTimeout(() => setArrived(true), 150);
     return () => clearTimeout(timer);
   }, []);
-  const shown = arrived ? all.slice(-pages * pageSize) : [];
+  const [answered, setAnswered] = useState(!deferAnswers);
+  const loaded = arrived ? all.slice(-pages * pageSize) : [];
+  useEffect(() => {
+    if (!loaded.some((item) => item.id === restored.reply) || answered) return;
+    const timer = setTimeout(() => setAnswered(true), 400);
+    return () => clearTimeout(timer);
+  });
+  const shown = answered ? loaded : loaded.map((item) => ({ ...item, answer: null }));
   const data = arrived ? { threadId: thread, items: shown } : undefined;
   const stopSeeking = useLoadThroughReply(restored.reply, {
     ids: restorableIds(data, thread),
@@ -168,7 +179,7 @@ function LinkedActivity({
       error={error}
       queryThread={thread}
       loading={!arrived}
-      focusId={restored.reply}
+      focus={restored.reply ? { id: restored.reply, part: restored.part } : undefined}
       linkHandler={linkHandler}
       drafts={{}}
       files={{}}

@@ -15,8 +15,8 @@ test("a Supervisor reply opens a ticket in another project through the host and 
     page,
     "extensions/pst-agents/src/ui/activity-links.canvas.tsx#FollowAndReturn",
   );
-  // Each turn marks its message and its answer; the link is in the answer.
-  const reply = preview.locator('[data-activity-item="linked"]').last();
+  // Each turn marks its prompt and its answer; the link is in the answer.
+  const reply = preview.locator('[data-activity-item="linked"][data-activity-part="answer"]');
   const latest = preview.locator('[data-activity-item="later-13"]').last();
   // A long thread follows its latest message, so the linked reply starts out of view.
   await expect(latest).toBeInViewport();
@@ -26,15 +26,16 @@ test("a Supervisor reply opens a ticket in another project through the host and 
 
   await expect(preview.getByText(`Opened ${ticketPath}`)).toBeVisible();
   expect(await hostCalls(preview)).toEqual([
-    { kind: "params", value: { thread: "planning", reply: "linked" } },
+    { kind: "params", value: { thread: "planning", reply: "linked", part: "answer" } },
     { kind: "navigate", value: ticketPath },
   ]);
 
   await preview.getByRole("button", { name: "Back", exact: true }).click();
   // Activity reads the newest page first and loads older pages until the reply is shown.
+  // Its answer loads after its long prompt; Back waits for the answer.
   // The thread view and the reply return, not the latest message.
   await expect(preview.getByRole("button", { name: "← All activity" })).toBeVisible();
-  await expect(reply).toBeInViewport();
+  await expect(reply.getByRole("button", { name: "PS-7", exact: true })).toBeInViewport();
   await expect(latest).not.toBeInViewport();
 
   // A right click on a full dashboard URL only opens the menu.
@@ -59,14 +60,17 @@ test("Back to All Activity loads older pages until the saved reply is shown", as
     page,
     "extensions/pst-agents/src/ui/activity-links.canvas.tsx#FollowFromAllActivity",
   );
-  const reply = preview.locator('[data-activity-item="linked"]').last();
+  const reply = preview.locator('[data-activity-item="linked"][data-activity-part="answer"]');
   await reply.getByRole("button", { name: "PS-7", exact: true }).click();
   await expect(preview.getByText(`Opened ${ticketPath}`)).toBeVisible();
   // No thread was selected, so only the reply is saved.
-  expect((await hostCalls(preview))[0]).toEqual({ kind: "params", value: { thread: null, reply: "linked" } });
+  expect((await hostCalls(preview))[0]).toEqual({
+    kind: "params",
+    value: { thread: null, reply: "linked", part: "answer" },
+  });
 
   await preview.getByRole("button", { name: "Back", exact: true }).click();
   // The first page arrives after mount and holds only newer messages.
-  await expect(reply).toBeInViewport();
+  await expect(reply.getByRole("button", { name: "PS-7", exact: true })).toBeInViewport();
   await expect(preview.getByRole("button", { name: "← All activity" })).toHaveCount(0);
 });

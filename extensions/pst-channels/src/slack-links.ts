@@ -8,23 +8,24 @@ interface Fence {
   /** Where the opening line starts and where the block ends, after its closing line. */
   start: number;
   end: number;
-  /** Where the block's content starts, after the opening line. */
+  /** Where the block's content starts, after the opening line, and where its closing line starts. */
   body: number;
+  close: number;
   opening: string;
   marker: string;
 }
 
 /** Fenced code blocks, opened by ``` or ~~~ and closed by the same marker, at least as long. */
-const fencedBlocks = (markdown: string) => {
+export const fencedBlocks = (markdown: string) => {
   const blocks: Fence[] = [];
   let offset = 0;
-  let open: Omit<Fence, "end"> | undefined;
+  let open: Omit<Fence, "end" | "close"> | undefined;
   for (const line of markdown.split("\n")) {
     const end = offset + line.length + 1;
     const [, , marker, rest = ""] = fenceLine.exec(line) ?? [];
     if (open) {
       if (marker?.[0] === open.marker[0] && marker.length >= open.marker.length && !rest.trim()) {
-        blocks.push({ ...open, end: Math.min(end, markdown.length) });
+        blocks.push({ ...open, close: offset, end: Math.min(end, markdown.length) });
         open = undefined;
       }
     } else if (marker && !(marker[0] === "`" && rest.includes("`"))) {
@@ -32,7 +33,7 @@ const fencedBlocks = (markdown: string) => {
     }
     offset = end;
   }
-  if (open) blocks.push({ ...open, end: markdown.length });
+  if (open) blocks.push({ ...open, close: markdown.length, end: markdown.length });
   return blocks;
 };
 
@@ -45,10 +46,6 @@ const codeRanges = (markdown: string) => {
   }
   return ranges;
 };
-
-/** The fenced block whose content a split at `index` would cut, so a message can close and reopen it. */
-export const fenceAt = (markdown: string, index: number) =>
-  fencedBlocks(markdown).find(({ body, end }) => index >= body && index < end);
 
 /** Prompt Studio page links outside code, which a split must keep whole. */
 export const pageLinkSpans = (markdown: string) => {

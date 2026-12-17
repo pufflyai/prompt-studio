@@ -54,6 +54,12 @@ export const createActivityLinks = (
 });
 
 // A modified primary click or a middle click opens a link elsewhere. A right click only opens the menu.
+/** The Activity message a link was followed from: a turn's prompt or its answer, which share the turn ID. */
+export interface ActivitySource {
+  id: string;
+  part: "prompt" | "answer";
+}
+
 const modified = (event: MouseEvent) =>
   event.type === "auxclick"
     ? event.button === 1
@@ -67,13 +73,13 @@ const modified = (event: MouseEvent) =>
 export const watchActivityLinks = (
   target: Pick<Window, "addEventListener" | "removeEventListener">,
   handler: Pick<ChatLinkHandler, "open">,
-  onSource: (itemId: string) => void,
+  onSource: (source: ActivitySource) => void,
 ) => {
   const item = (event: Event) =>
     (event.target instanceof Element ? event.target : null)?.closest<HTMLElement>("[data-activity-item]");
   const record = (event: Event) => {
-    const id = item(event)?.dataset.activityItem;
-    if (id) onSource(id);
+    const { activityItem: id, activityPart: part } = item(event)?.dataset ?? {};
+    if (id) onSource({ id, part: part === "prompt" ? "prompt" : "answer" });
   };
   const click = (event: Event) => {
     if (!(event instanceof MouseEvent) || !modified(event) || !item(event)) return;

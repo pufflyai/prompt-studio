@@ -3,6 +3,7 @@ import { Activity, EmptyState, resolveIconComponent, ScrollArea, Tooltip } from 
 import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { ActivityFile, ReadImage } from "./activity-files";
+import type { ActivitySource } from "./activity-links";
 import { Thread } from "./activity-thread";
 import { MessageComposer } from "./message-composer";
 import { groupThreads } from "./model";
@@ -53,8 +54,8 @@ export interface ActivityViewProps {
   onRetry?(): void;
   /** Opens Prompt Studio links in messages through the host. */
   linkHandler?: ChatLinkHandler;
-  /** Scroll to this message once it renders, for example after Back from a followed link. */
-  focusId?: string;
+  /** Scroll to this message part once it renders, for example after Back from a followed link. */
+  focus?: ActivitySource;
 }
 
 const Down = resolveIconComponent("arrow-down");
@@ -72,7 +73,7 @@ export function ActivityView(props: ActivityViewProps) {
   const [showJump, setShowJump] = useState(false);
   const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
-  const focus = useRef(props.focusId);
+  const focus = useRef(props.focus);
   const accepted = props.sentId && items.some((item) => item.id === props.sentId) ? props.sentId : undefined;
   useLayoutEffect(() => {
     if (lastThread.current !== queryThread) {
@@ -89,9 +90,12 @@ export function ActivityView(props: ActivityViewProps) {
     const follow = () => {
       if (!node.clientHeight) return;
       setFooterHeight(footer.current?.offsetHeight ?? 0);
-      // A thread's first message wraps the whole thread; the innermost match is the message itself.
+      // A prompt and its answer share the turn ID, and an answer can load later: wait for the exact part.
       const focused =
-        focus.current && [...body.querySelectorAll(`[data-activity-item="${CSS.escape(focus.current)}"]`)].at(-1);
+        focus.current &&
+        body.querySelector(
+          `[data-activity-item="${CSS.escape(focus.current.id)}"][data-activity-part="${focus.current.part}"]`,
+        );
       if (focused) {
         focus.current = undefined;
         followsTail.current = false;

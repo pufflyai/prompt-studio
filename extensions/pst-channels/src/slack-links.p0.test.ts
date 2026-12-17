@@ -104,11 +104,11 @@ test("code split across multipart messages stays code in each message", () => {
     expect(message.length).toBeLessThanOrEqual(3_000);
     // Each message opens and closes its own part of the block, and its code keeps the literal path.
     expect(message.match(/^```/gm)).toHaveLength(2);
-    if (index) expect(message).toStartWith("```text\n");
+    if (index) expect(message).toStartWith("```\n");
     if (index < messages.length - 1) expect(message).toEndWith("\n```");
   }
   const unwrapped = messages.map((message, index) => {
-    const body = index ? message.slice("```text\n".length) : message;
+    const body = index ? message.slice("```\n".length) : message;
     // The closing fence follows the line break that ends the last code line.
     return index < messages.length - 1 ? body.slice(0, -"```".length) : body;
   });
@@ -130,4 +130,44 @@ test("code split across stream segments stays code in the one Slack message", as
   });
   expect(sent.length).toBeGreaterThan(1);
   expect(sent.join("")).toBe(fenced.replace(`Filed [PS-7](${quoted})`, `Filed [PS-7](${opened})`));
+});
+
+// Each delivered message must fit Slack, and splitting must end.
+const delivered = (text: string) => {
+  const messages = posted(text);
+  expect(messages.length).toBeLessThanOrEqual(8);
+  for (const message of messages) expect(message.length).toBeLessThanOrEqual(3_000);
+  return messages;
+};
+
+test("splitting always advances, even when a fence's own lines are long", () => {
+  for (const marker of ["`".repeat(1_500), "~".repeat(40), "```"]) {
+    const text = `${marker}${"x".repeat(1_400)}\n${"code line\n".repeat(900)}${marker}\nDone.`;
+    if (text.length > 23_200) continue;
+    const messages = delivered(text);
+    expect(messages.at(-1)).toEndWith("Done.");
+  }
+  const opening = `\`\`\`${"info".repeat(800)}\n${"y".repeat(9_000)}\n\`\`\``;
+  expect(delivered(opening).join("")).toContain("y".repeat(100));
+});
+
+test("a reply at the length limit is delivered within eight messages", () => {
+  // 92 code lines of 249 characters: under the 23,200-character limit.
+  const block = `\`\`\`\n${Array.from({ length: 92 }, () => "z".repeat(249)).join("\n")}\n\`\`\``;
+  expect(block.length).toBeLessThanOrEqual(23_200);
+  delivered(block);
+  delivered("a".repeat(23_200));
+  delivered(`${"word ".repeat(3_000)}\n\n${"b".repeat(8_000)}`);
+});
+
+test("a split never cuts a fence line, so code and later links stay correct", () => {
+  const text = `${"a".repeat(2_997)}\n~~~text\n${quoted}\n~~~\nFiled [PS-7](${quoted}).`;
+  const messages = delivered(text);
+  // The fence opens and closes in the same message, its code keeps the literal path,
+  // and the ticket link after it is rewritten.
+  const last = messages.at(-1)!;
+  expect(last).toStartWith("~~~text\n");
+  expect(last).toContain(`~~~text\n${quoted}\n~~~\n`);
+  expect(last).toEndWith(`Filed [PS-7](${opened}).`);
+  expect(messages[0]).not.toContain("~");
 });
