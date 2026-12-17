@@ -1,15 +1,15 @@
 import { defaultPageResourceCodec, parseWorkbenchPageUrl } from "pstdio-api-contracts";
 import type { WorkbenchCore } from "../../model";
 import { withHistoricalPageRoutes } from "../../model/controllers/page-location/page-url-resolver";
-import { canonicalResourceRef } from "../../model/shared/contributions/resource-identity";
+import { contextualResourceRef } from "../../model/shared/contributions/resource-identity";
 import { runUserAction } from "../../model/shared/run-user-action";
 
 type PageLinkWorkbench = Pick<WorkbenchCore, "pages" | "navigation" | "notifications" | "resources">;
 
 const unavailable = "This page or document is unavailable in this project.";
 const foreign = "This link belongs to another project.";
-// Only the latest activation in a workbench may navigate once its lookup finishes.
-const activations = new WeakMap<object, number>();
+// Only the latest activation in a workbench may navigate; a newer one cancels its lookup.
+const activations = new WeakMap<object, AbortController>();
 
 // Reads the link as a page location in the current project, or explains why it cannot open.
 const pageLinkTarget = (workbench: PageLinkWorkbench, url: URL) => {
@@ -24,7 +24,9 @@ const pageLinkTarget = (workbench: PageLinkWorkbench, url: URL) => {
   });
   const page = destination && pages.find((item) => item.id === destination.pageId);
   if (!destination || !page) throw new Error(unavailable);
-  const resource = destination.resource && canonicalResourceRef(destination.resource);
+  // An unqualified resource belongs to the owner the destination page accepts, not any same-named kind.
+  const resource =
+    destination.resource && contextualResourceRef(destination.resource, projectId, page.resource?.kinds ?? []);
   if (resource?.projectId && resource.projectId !== projectId) throw new Error(foreign);
   return {
     kind: "page" as const,
@@ -58,8 +60,10 @@ export const openWorkbenchPageLink = (
 ) => {
   const url = appUrl(href, origin);
   if (!url?.pathname.startsWith("/projects/")) return false;
-  const activation = (activations.get(workbench) ?? 0) + 1;
+  activations.get(workbench)?.abort();
+  const activation = new AbortController();
   activations.set(workbench, activation);
+  const signal = AbortSignal.any([activation.signal, AbortSignal.timeout(10_000)]);
   void runUserAction(workbench, "Open link", async () => {
     const target = pageLinkTarget(workbench, url);
     const { resource } = target;
@@ -67,8 +71,11 @@ export const openWorkbenchPageLink = (
     if (resource && lookup) {
       // A stale link must not let the owner fall back to another resource.
       const source = workbench.pages.store.getState().location;
-      const current = await lookup(resource, AbortSignal.timeout(10_000));
-      if (activations.get(workbench) !== activation || workbench.pages.store.getState().location !== source) return;
+      const current = await lookup(resource, signal).catch((error: unknown) => {
+        if (activation.signal.aborted) return undefined;
+        throw error;
+      });
+      if (activation.signal.aborted || workbench.pages.store.getState().location !== source) return;
       if (!current) throw new Error(unavailable);
     }
     return workbench.navigation.openTarget(target);

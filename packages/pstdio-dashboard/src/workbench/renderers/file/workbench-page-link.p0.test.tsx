@@ -15,7 +15,10 @@ const canvasPage = { kind: "page", extensionId: "pstdio.canvas", id: "design" } 
 const canvas = { type: "canvas", id: "PS-1538-link", extensionId: "pstdio.canvas" };
 
 type Lookup = (resource: { id: string }) => Promise<unknown>;
-const setup = async (lookup: Lookup = async (resource) => (resource.id === canvas.id ? resource : null)) => {
+const setup = async (
+  lookup: Lookup = async (resource) => (resource.id === canvas.id ? resource : null),
+  registerBefore?: (w: ReturnType<typeof createWorkbench>) => void,
+) => {
   const w = createWorkbench({ defaultPage: homePage, pageLocationBrowser: createMemoryWorkbenchPageLocationBrowser() });
   w.modes.registerMode({ id: "project", activate() {} });
   w.pages.registerPage({ id: "home", ref: homePage, path: "", modeId: "project", main: { kind: "panels" }, slots: [] });
@@ -36,6 +39,7 @@ const setup = async (lookup: Lookup = async (resource) => (resource.id === canva
       slots: [],
     });
   }
+  registerBefore?.(w);
   // The owner reports a deleted canvas as missing while this one is available.
   w.resources.registerKind({
     kind: "canvas",
@@ -48,7 +52,7 @@ const setup = async (lookup: Lookup = async (resource) => (resource.id === canva
     page: ticketPage,
     resource: { type: "ticket", id: "PS-1538", extensionId: "pstdio.planner" },
   });
-  const link = (resource: typeof canvas & { projectId?: string }) =>
+  const link = (resource: { type: string; id: string; extensionId?: string; projectId?: string }) =>
     serializeWorkbenchPageUrl({
       projectId: "project-1",
       location: { page: canvasPage, resource, params: { comparison: "current" } },
@@ -187,5 +191,38 @@ test("only the latest of two quick link activations navigates", async () => {
   pending.get("second")!();
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(w.pages.store.getState().location?.resource).toMatchObject({ type: "canvas", id: "second" });
+  await w.dispose();
+});
+
+test("an unqualified canvas link is checked by the owner its page accepts, not a same-named kind", async () => {
+  // Another extension's "canvas" kind, registered first, would report every canvas as present.
+  const { w, link } = await setup(undefined, (w) =>
+    w.resources.registerKind({ kind: "canvas", extensionId: "acme.boards", label: "Board", lookup: async (r) => r }),
+  );
+  expect(openWorkbenchPageLink(w, link({ type: "canvas", id: "removed-flow" }), origin)).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(activePage(w)).toBe("ticket");
+  expect(w.notifications.listNotifications().map((notice) => notice.message)).toEqual([
+    expect.stringContaining("unavailable"),
+  ]);
+  await w.dispose();
+});
+
+test("a superseded link's failed lookup shows no error after the newer link opens", async () => {
+  const pending = new Map<string, { resolve(): void; reject(): void; signal?: AbortSignal }>();
+  const { w, link } = await setup(
+    (resource) =>
+      new Promise((resolve, reject) =>
+        pending.set(resource.id, { resolve: () => resolve(true), reject: () => reject(new Error("Owner failed")) }),
+      ),
+  );
+  openWorkbenchPageLink(w, link({ ...canvas, id: "first" }), origin);
+  openWorkbenchPageLink(w, link({ ...canvas, id: "second" }), origin);
+  pending.get("second")!.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  pending.get("first")!.reject();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(w.pages.store.getState().location?.resource).toMatchObject({ type: "canvas", id: "second" });
+  expect(w.notifications.listNotifications()).toEqual([]);
   await w.dispose();
 });
