@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { useState } from "react";
+import { renderToString } from "react-dom/server";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { psTheme } from "@/theme";
 import { createSerializedPromptState } from "../utils/editor-state";
+import { ChatMessage } from "./ai-message";
 import { ChatMessageRowLayout } from "./chat-message-row-layout";
 import { MessagePartsRenderer } from "./message-parts-renderer";
 import type { SessionMessage } from "./message-types";
@@ -96,7 +98,10 @@ test("stream updates leave completed message content mounted without rendering i
   const reply = (id: string, message: string): SessionMessage => ({
     id,
     role: "assistant",
-    parts: [{ type: "text", text: message }],
+    parts: [
+      { type: "text", text: message },
+      { type: "reasoning", text: "Thinking" },
+    ],
   });
   const earlier = reply("earlier", "Previous");
   const measureElement = () => {};
@@ -141,6 +146,8 @@ test("stream updates leave completed message content mounted without rendering i
     await act(() => {
       tree = create(view("First"));
     });
+    // The transcript owns vertical scrolling, including while its tail is growing.
+    expect(tree.root.findAllByProps({ "data-scope": "scroll-area", "data-part": "viewport" })).toHaveLength(0);
     const [before] = content();
     await act(() => tree.update(view("Second")));
     expect(content()[1].message.parts[0].text).toBe("Second");
@@ -184,4 +191,20 @@ test("a delayed submission failure puts the sent draft back into the mounted edi
   } finally {
     await act(() => tree?.unmount());
   }
+});
+
+test("assistant tool spacing does not invalidate unrelated subtrees on text edits", () => {
+  const html = renderToString(
+    <ChakraProvider value={psTheme}>
+      <ChatMessage.Root from="assistant">
+        <ChatMessage.Content from="assistant">
+          <div data-chat-tool-invocations="" />
+          <div>Response</div>
+        </ChatMessage.Content>
+      </ChatMessage.Root>
+    </ChakraProvider>,
+  );
+  const rules = html.match(/[^{}]*data-chat-tool-invocations[^{}]*\{/g) ?? [];
+  expect(rules.length).toBeGreaterThan(0);
+  expect(rules.filter((rule) => rule.includes(":has("))).toEqual([]);
 });

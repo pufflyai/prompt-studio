@@ -49,10 +49,9 @@ const recipe = defineSlotRecipe({
         content: {
           width: "full",
           px: "xs",
-          "&:has(> [data-chat-tool-invocations])": {
-            gap: "0",
-            "& > :not([data-chat-tool-invocations]) + *": { mt: "sm" },
-          },
+          // A tool timeline supplies its own trailing space. Cancel just the following flex gap.
+          // A :has() rule targeting all siblings also invalidates unrelated workbench text edits.
+          "& > [data-chat-tool-invocations]:not(:last-child)": { mb: "-sm" },
           "& [data-chat-response] [data-lexical-editor] > .rich-text__p:first-child": { mt: "xs!" },
         },
       },
