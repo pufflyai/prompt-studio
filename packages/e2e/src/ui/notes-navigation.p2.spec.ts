@@ -613,12 +613,11 @@ test("shows note files that an agent writes on disk without a reload", async ({ 
     const sidebar = page.locator('[data-workbench-region="sidenav"]');
     await expect(sidebar.getByRole("option", { name: note.title, exact: true })).toBeVisible();
 
-    // An agent edits the open note with its own file tools. A macOS watch can miss changes made
-    // the moment it starts, so the write repeats until the editor shows it.
-    await expect(async () => {
-      writeFileSync(notePath, `${header}\n\nText from the agent`);
-      await expect(nativePublicTextEditor(page)).toHaveText("Text from the agent", { timeout: 1_500 });
-    }).toPass({ timeout: 15_000 });
+    // A stale editor could lead someone to overwrite an agent's work. One save must be enough.
+    await expectOpenNote(page, note.title);
+    writeFileSync(notePath, '---\ntitle: "Updated on disk"\n---\n\nText from the agent');
+    await expect(nativePublicTextEditor(page)).toHaveText("Text from the agent", { timeout: 15_000 });
+    await expectOpenNote(page, "Updated on disk");
 
     // A note folder written on disk appears in the tree.
     const added = join(documents, "agent-written");

@@ -83,7 +83,7 @@ export const boards = defineArtifactMount({ id: "boards", path: "boards", label:
 
 Writes through `ctx.artifacts.mount(...)` do not emit this event, so keep emitting your own change event from commands. A hook on `artifactChanged(mount)` receives the changed `paths`, which can name folders and removed files. See [Watched mounts](https://prompt.studio/docs/references/extensions/artifact-mounts-and-storage/#watched-mounts).
 
-When agents should edit these files, tell them the full path in your extension's skill, for example `<project folder>/.pstdio/extension-storage/acme.boards/boards/<id>.json`. Agents cannot discover the mount location on their own.
+The host watches only the project's ready, local default workspace. Give agents the absolute mount path in your extension's skill, for example `/Users/alex/project/.pstdio/extension-storage/acme.boards/boards/`. A separate worktree copy is outside the watch.
 
 `ctx.extensionFiles` is the extension's allocated folder. Its location changed in API 0.2.0, so only use relative paths with it. A mount path cannot start with `.publishers`. The host rejects paths that escape the mount.
 
