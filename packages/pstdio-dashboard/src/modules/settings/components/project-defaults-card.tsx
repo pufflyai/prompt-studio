@@ -46,7 +46,8 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
     enabled: Boolean(selectedHarnessId),
     projectId,
   });
-  const storedModelId = project?.default_agent_model ?? "";
+  // A saved model belongs to the saved harness; sessions ignore it for the fallback harness.
+  const storedModelId = storedDefault === selectedHarnessId ? (project?.default_agent_model ?? "") : "";
   const selectedModelId = models.some((model) => model.id === storedModelId)
     ? storedModelId
     : (findAgentModel(models, undefined)?.id ?? "");

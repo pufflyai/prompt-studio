@@ -12,27 +12,39 @@ const harness = (id: string, name: string) => ({
 });
 const codex = harness("codex", "Codex");
 
-const render = (agents: unknown[], savedDefault: string | null) => {
+const selectedModel = (agents: unknown[], savedDefault: string | null, savedModel: string | null = null) => {
   const queries = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   queries.setQueryData(["agents-info", "p"], agents);
-  queries.setQueryData(["project-defaults", "p"], { default_agent_id: savedDefault, default_agent_model: null });
-  queries.setQueryData(["agent-models", "codex", "p"], [{ id: "gpt-5", label: "GPT-5", isDefault: true }]);
+  queries.setQueryData(["project-defaults", "p"], { default_agent_id: savedDefault, default_agent_model: savedModel });
+  queries.setQueryData(
+    ["agent-models", "codex", "p"],
+    [
+      { id: "gpt-5", label: "GPT-5", isDefault: true },
+      { id: "shared", label: "Shared" },
+    ],
+  );
   queries.setQueryData(["harness-param-defaults", "p", "codex", ""], { schema: {}, defaults: {} });
-  return renderToStaticMarkup(
+  const html = renderToStaticMarkup(
     <QueryClientProvider client={queries}>
       <WorkbenchThemeProvider>
         <ProjectDefaultsCard projectId="p" />
       </WorkbenchThemeProvider>
     </QueryClientProvider>,
   );
+  // The menu trigger's label names the selected model.
+  return html.match(/aria-label="Select model"[^>]*>.*?<p[^>]*>([^<]*)<\/p>/s)?.[1];
 };
+
+test("a disabled harness's saved model does not carry over to the only enabled harness", () => {
+  expect(selectedModel([codex], "claude", "shared")).toBe("GPT-5");
+});
 
 for (const savedDefault of [null, "claude"]) {
   test(`with ${savedDefault ? "a disabled" : "no"} saved default, the only enabled harness and its model are selected`, () => {
-    expect(render([codex], savedDefault)).toContain(">GPT-5<");
+    expect(selectedModel([codex], savedDefault)).toBe("GPT-5");
   });
 }
 
 test("with several harnesses and no saved default, no harness is preselected", () => {
-  expect(render([harness("claude", "Claude Code"), codex], null)).not.toContain(">GPT-5<");
+  expect(selectedModel([harness("claude", "Claude Code"), codex], null)).toBe("Select model");
 });
