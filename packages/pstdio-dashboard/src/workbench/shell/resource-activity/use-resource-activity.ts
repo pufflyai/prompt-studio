@@ -1,9 +1,11 @@
 import type { ResourceActivityEntry, ResourceRef } from "@pstdio/sdk/extensions";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 import { observeResourceActivity } from "./observe-resource-activity";
 import { readActivityWindow } from "./read-activity-window";
+import { type ActivityPost, activityPostEntry, resourceActivityOutbox } from "./resource-activity-outbox";
 import { useResourceActivityComposer } from "./use-resource-activity-composer";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -111,6 +113,19 @@ export const useResourceActivity = (
       controller.abort();
     };
   }, [binding, visible, resource]);
+  const outbox = resourceActivityOutbox(workbench, resource);
+  const posts = useSyncExternalStore(outbox.subscribe, outbox.get, outbox.get);
+  useEffect(() => {
+    if (posts.some((post) => post.entry)) outbox.settle(new Set(items.map((entry) => entry.id)));
+  }, [outbox, posts, items]);
+  const loaded = optimisticResolutions.size
+    ? items.map((entry) => ({ ...entry, resolved: optimisticResolutions.get(entry.id) ?? entry.resolved }))
+    : items;
+  // Another person may have written the latest comment, so a post shows "You" until a read returns the saved author.
+  const author = { type: "user" as const, id: "", name: workbenchText("you") };
+  const postsById = new Map<string, ActivityPost>(
+    posts.map((post) => [activityPostEntry(post, resource, author).id, post]),
+  );
   const composer = useResourceActivityComposer(workbench, binding, resource, {
     onPublished: () => refresh(),
     onAction: () => setError(undefined),
@@ -119,9 +134,15 @@ export const useResourceActivity = (
     ...composer,
     composer,
     capabilities,
-    items: optimisticResolutions.size
-      ? items.map((entry) => ({ ...entry, resolved: optimisticResolutions.get(entry.id) ?? entry.resolved }))
-      : items,
+    items: posts.length
+      ? mergeEntries(
+          posts.map((post) => activityPostEntry(post, resource, author)),
+          loaded,
+        )
+      : loaded,
+    posts: postsById,
+    retryPost: (post: ActivityPost) => void outbox.retry(post.input.key).then((entry) => entry && refresh()),
+    discardPost: (post: ActivityPost) => outbox.discard(post.input.key),
     resolveFinding,
     cursor,
     unresolved,

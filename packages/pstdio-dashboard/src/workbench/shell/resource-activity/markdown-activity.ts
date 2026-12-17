@@ -3,6 +3,7 @@ import type { MarkdownSelectionAnchor } from "@pstdio/ui/rich-text";
 import { useEffect, useState } from "react";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { openOwnedViewMenu } from "../../model/controllers/panel-menus/open-view-menu";
+import { resourceActivityOutbox } from "./resource-activity-outbox";
 
 type Reveal = (anchor: MarkdownSelectionAnchor) => boolean;
 const editors = new WeakMap<WorkbenchCore, Map<string, Reveal>>();
@@ -46,8 +47,9 @@ export const useMarkdownActivity = (
   if (!owner || !menu || !activity || !resource || allowed !== resource) return;
   const key = JSON.stringify([owner, document]);
   return {
-    async publish(input: { body: string; key: string; quote: string; anchor: MarkdownSelectionAnchor }) {
-      await activity.api.publish(resource, {
+    /** Opens Activity with the comment already shown; a failed save stays there with Retry. */
+    publish(input: { body: string; key: string; quote: string; anchor: MarkdownSelectionAnchor }) {
+      void resourceActivityOutbox(workbench, resource).send(activity.api, {
         kind: "comment",
         key: input.key,
         body: input.body,

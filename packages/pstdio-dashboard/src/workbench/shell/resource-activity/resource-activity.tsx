@@ -9,6 +9,7 @@ import type { ResourceActivityBinding } from "../../model/registries/resources/r
 import { activityActor, activityChangeSummary, activityTime } from "./activity-presentation";
 import { revealActivityPassage } from "./markdown-activity";
 import { ResourceActivityComposer, ResourceActivityReplyButton } from "./resource-activity-composer";
+import { isPendingActivity } from "./resource-activity-outbox";
 import { FindingResolutionButton, ReviewFindingRows } from "./review-finding-rows";
 import { useActivityHistory } from "./use-activity-history";
 import { useResourceActivity } from "./use-resource-activity";
@@ -23,6 +24,7 @@ const EntryBody = (props: {
   const { entry, controller, workbench, ownerInstanceId } = props;
   const [passageMissing, setPassageMissing] = useState(false);
   const passage = entry.passage;
+  const post = controller.posts.get(entry.id);
   return (
     <Stack gap="xs">
       {entry.quote &&
@@ -116,6 +118,22 @@ const EntryBody = (props: {
           {translate("openSession")}
         </Button>
       )}
+      {post?.error && (
+        <AlertMessage
+          role="alert"
+          status="error"
+          title={translate("messageNotSent")}
+          dismissible={false}
+          endElement={
+            <>
+              <Button onClick={() => controller.discardPost(post)}>{translate("discard")}</Button>
+              <Button onClick={() => controller.retryPost(post)}>{translate("retry")}</Button>
+            </>
+          }
+        >
+          {post.error}
+        </AlertMessage>
+      )}
       {entry.handoffError && (
         <AlertMessage
           status="error"
@@ -194,6 +212,7 @@ const ActivityEntries = (props: {
               actions={
                 entry.kind === "comment" &&
                 !entry.replyToId &&
+                !isPendingActivity(entry) &&
                 (controller.capabilities.comments || (entry.reviewFinding && controller.capabilities.resolve)) ? (
                   <HStack gap="xs">
                     {entry.reviewFinding && controller.capabilities.resolve && (
