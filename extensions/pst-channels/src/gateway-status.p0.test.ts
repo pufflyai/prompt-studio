@@ -1,0 +1,220 @@
+import { expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gatewayStream } from "./gateway-protocol";
+import { gatewayReactions, receiveReactions } from "./gateway-reactions";
+import { gatewayStatus, receiveStatus } from "./gateway-status";
+import type { Inbound } from "./inbound-store";
+import { reactionMarkers } from "./reaction-markers";
+import { openSlackOutbound } from "./slack-outbound";
+
+const address = { teamId: "T123", generation: 1 };
+const threadTs = "1710000000.000001";
+const event: Inbound = {
+  ...address,
+  schema: 1,
+  appId: "A123",
+  eventId: "Ev1",
+  id: "one",
+  senderId: "U123",
+  conversationId: "thread",
+  status: "submitted",
+  createdAt: 1,
+  kind: "message",
+  botUserId: "U999",
+  channelId: "C123",
+  messageTs: "1710000001.000002",
+  threadTs,
+};
+const second = { ...event, id: "two", messageTs: "1710000002.000003" };
+const frame = {
+  ...address,
+  version: 1,
+  botUserId: event.botUserId,
+  channelId: event.channelId,
+  threadTs,
+  messageTs: event.messageTs,
+  kind: "threadStatus",
+  working: true,
+};
+const directory = () => mkdtemp(join(tmpdir(), "channels-status-"));
+
+test("status refreshes, survives another owner's reply and cleans up after a gateway restart", async () => {
+  const root = await directory();
+  const markers = reactionMarkers(root, address.teamId, "U999", "status");
+  const calls: boolean[] = [];
+  const controller = new AbortController();
+  const restart = new AbortController();
+  try {
+    const refreshed = Promise.withResolvers<void>();
+    const retained = Promise.withResolvers<void>();
+    const receive = receiveStatus(
+      address,
+      "U999",
+      markers,
+      async (_channel, _ts, working) => {
+        calls.push(working);
+        if (calls.length === 2) refreshed.resolve();
+        if (calls.length === 3) retained.resolve();
+      },
+      () => {},
+      controller.signal,
+      15,
+    );
+    expect(receive({ ...frame, generation: 2 })).toBeFalse();
+    receive({ ...frame, botUserId: "U123" });
+    receive({ ...frame, threadTs: "bad" });
+    receive(frame);
+    await refreshed.promise;
+    receive({ ...frame, messageTs: second.messageTs });
+    receive({ ...frame, working: false });
+    await retained.promise;
+    controller.abort();
+    expect(calls).toEqual([true, true, true]);
+    const cleared = Promise.withResolvers<void>();
+    const recovered = receiveStatus(
+      address,
+      "U999",
+      reactionMarkers(root, address.teamId, "U999", "status"),
+      async (channel, ts, working) => {
+        expect([channel, ts, working]).toEqual(["C123", threadTs, false]);
+        cleared.resolve();
+      },
+      () => {},
+      restart.signal,
+    );
+    recovered({ ...address, version: 1, kind: "threadStatus", ready: true });
+    await cleared.promise;
+  } finally {
+    controller.abort();
+    restart.abort();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  "ok",
+  "missing_scope",
+  "unknown_method",
+  "rate_limited",
+])("verified gateway uses thread status with eyes fallback on %s", async (result) => {
+  const root = await directory();
+  const calls: string[] = [];
+  const shown = Promise.withResolvers<void>();
+  const cleared = Promise.withResolvers<void>();
+  const removed = Promise.withResolvers<void>();
+  const statusResponse = (fields: FormData) => {
+    expect(fields.get("channel_id")).toBe("C123");
+    expect(fields.get("thread_ts")).toBe(threadTs);
+    if (fields.get("status") === "") {
+      calls.push("clear");
+      cleared.resolve();
+      return Response.json({ ok: true });
+    }
+    calls.push("working");
+    expect(JSON.parse(String(fields.get("loading_messages")))).toEqual([fields.get("status")]);
+    if (result === "rate_limited") return new Response("", { status: 429, headers: { "retry-after": "30" } });
+    if (result !== "ok") return Response.json({ ok: false, error: result });
+    shown.resolve();
+    return Response.json({ ok: true });
+  };
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test") return Response.json({ ok: true, user_id: "U999", team_id: "T123" });
+      const fields = await request.formData();
+      if (method === "/api/assistant.threads.setStatus") return statusResponse(fields);
+      if (method.startsWith("/api/reactions.")) {
+        expect(fields.get("timestamp")).toBe(event.messageTs);
+        calls.push(method);
+        const receipt = method.endsWith("add") ? shown : removed;
+        receipt.resolve();
+      } else if (method === "/api/chat.postMessage")
+        return Response.json({ ok: true, channel: "C123", ts: "1710000009.000001", message: { text: "response" } });
+      else throw new Error(method);
+      return Response.json({ ok: true });
+    },
+  });
+  const controller = new AbortController();
+  const transport = await openSlackOutbound({
+    stateRoot: root,
+    token: "xoxb-fake-for-loopback-only",
+    apiUrl: new URL("api/", server.url).href,
+    teamId: address.teamId,
+  });
+  try {
+    const reaction = receiveReactions(address, "U999", transport.react, () => {});
+    const write = async (data: Uint8Array) => {
+      for (const value of gatewayStream()(data)) if (!reaction(value)) receive(value);
+    };
+    const worker = gatewayStatus(address, write, controller.signal);
+    const reactions = gatewayReactions(address, write, controller.signal);
+    const receive = receiveStatus(
+      address,
+      "U999",
+      transport.statusMarkers,
+      transport.setStatus,
+      (data) => {
+        for (const value of gatewayStream()(data)) worker.fallback(value, reactions.add);
+      },
+      controller.signal,
+    );
+    worker.startWorking(event);
+    await shown.promise;
+    expect((await transport.post({ target: { ...address, channelId: "C123" }, text: "response" })).kind).toBe(
+      "delivered",
+    );
+    worker.stopWorking(event);
+    reactions.remove(event);
+    if (result !== "rate_limited") await cleared.promise;
+    if (result !== "ok") await removed.promise;
+    expect(calls.slice(0, 2)).toEqual(["working", result === "ok" ? "clear" : "/api/reactions.add"]);
+  } finally {
+    controller.abort();
+    await transport.close();
+    server.stop(true);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("an in-flight clear finishes before a newer request sets status", async () => {
+  const root = await directory();
+  const markers = reactionMarkers(root, address.teamId, "U999", "status");
+  const calls: boolean[] = [];
+  const controller = new AbortController();
+  const clearing = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const restored = Promise.withResolvers<void>();
+  try {
+    await markers.remember(event.channelId, threadTs);
+    const receive = receiveStatus(
+      address,
+      "U999",
+      markers,
+      async (_channel, _ts, working) => {
+        calls.push(working);
+        if (working) restored.resolve();
+        else {
+          clearing.resolve();
+          await release.promise;
+        }
+      },
+      () => {},
+      controller.signal,
+    );
+    receive({ ...address, version: 1, kind: "threadStatus", ready: true });
+    await clearing.promise;
+    receive({ ...frame, messageTs: second.messageTs });
+    expect(calls).toEqual([false]);
+    release.resolve();
+    await restored.promise;
+    expect(calls).toEqual([false, true]);
+  } finally {
+    controller.abort();
+    release.resolve();
+    await rm(root, { recursive: true, force: true });
+  }
+});

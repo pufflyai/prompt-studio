@@ -9,6 +9,7 @@ import {
   slackTokenVariable,
 } from "./gateway-protocol";
 import { receiveReactions, retryCleanup } from "./gateway-reactions";
+import { receiveStatus } from "./gateway-status";
 import { gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
 import { slackAppId, slackAppTokenVariable } from "./slack-ingress";
 import { openSlackOutbound, SlackConnectionError } from "./slack-outbound";
@@ -52,6 +53,14 @@ export const runGatewayProgram = async (args: string[]) => {
     const writePermissions = gatewayWritePermissions(address, write);
     let closeInbound: (() => Promise<void>) | undefined;
     const cleanup = new AbortController();
+    const status = receiveStatus(
+      address,
+      transport.botUserId,
+      transport.statusMarkers,
+      transport.setStatus,
+      write,
+      cleanup.signal,
+    );
     let posting: Promise<void> | undefined;
     try {
       if (appId) {
@@ -85,7 +94,7 @@ export const runGatewayProgram = async (args: string[]) => {
         );
       for await (const chunk of process.stdin) {
         for (const frame of read(chunk)) {
-          if (reaction(frame) || ingress.receive(frame) || writePermissions.receive(frame)) continue;
+          if (status(frame) || reaction(frame) || ingress.receive(frame) || writePermissions.receive(frame)) continue;
           if (posting) throw new Error("Unexpected concurrent Slack post.");
           // Keep the read loop available for Slack ingress acknowledgements while a post is in flight.
           posting = serveGatewayPost(address, transport, frame, writePermissions.check, (chunk) => {

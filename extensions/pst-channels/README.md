@@ -71,7 +71,9 @@ The adapter state stores expiry, subscription, lock and queue metadata in local 
 
 ## Accept Slack threads
 
-Grant the bot `reactions:write` and reauthorize existing Slack apps after adding the scope. Channels requests 👀 on the original message when its audience check passes, before submitting the request to the agent. Queued follow-ups wait for their own check. It clears the reaction when the reply starts or the request is skipped or fails. Messages still work if Slack denies the reaction.
+For a native working indicator, enable AI features (the agent messaging experience) in the Slack app and grant the bot `chat:write`. Channels uses [assistant.threads.setStatus](https://docs.slack.dev/reference/methods/assistant.threads.setStatus/) for ordinary Slack threads. It shows the app as thinking after the audience and binding checks pass. The gateway refreshes the status every minute because Slack expires it after two minutes. The first reply, including an opening plan, or the end of the request clears it. Queued requests in the same thread keep the indicator active.
+
+Grant `reactions:write` for the 👀 fallback and reinstall the Slack app after changing scopes. If Slack rejects or rate-limits the status, Channels tries to acknowledge the original message with 👀 until the answer starts or the request ends. Messages and replies still work if Slack denies both indicators.
 
 Grant the bot the read scope for each conversation type it can reply to. Use `channels:read` for public channels, `groups:read` for private channels, `im:read` for DMs, and `mpim:read` for group DMs. Channels checks the current audience before every thread reply and withholds the reply if Slack reports an external or pending share, or the audience cannot be verified.
 

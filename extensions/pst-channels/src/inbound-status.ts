@@ -6,7 +6,10 @@ import { hasSkippedFiles, removeQueuedFiles, saveWithCleanup, unsubmittedFiles }
 import { channelsChanged, deliveryJournal } from "./store";
 
 export type InboundContext = CommandContext & {
-  addReaction?: (event: Inbound) => void;
+  workingIds?: Pick<ReadonlySet<string>, "has">;
+  startWorking?: (event: Inbound) => void;
+  stopWorking?: (event: Inbound) => void;
+  statusReady?: () => void;
   clearReaction?: (event: Inbound) => void;
 };
 
@@ -30,6 +33,7 @@ export const replyJournal = (ctx: InboundContext, event: Inbound): DeliveryJourn
   return {
     read: journal.read,
     save(previous, next) {
+      if (next.status === "delivered" || next.status === "uncertain") ctx.stopWorking?.(event);
       if (
         next.status === "delivered" ||
         next.status === "uncertain" ||
@@ -86,7 +90,10 @@ export const setInboundStatus = async (
     !!customReplyDigest && !retain,
     removals,
   );
-  if (saved && (ended || status === "completed" || status === "uncertain")) ctx.clearReaction?.(event);
+  if (saved && (ended || status === "completed" || status === "uncertain")) {
+    ctx.stopWorking?.(event);
+    ctx.clearReaction?.(event);
+  }
   if (saved && cleanup.length) await removeQueuedFiles(ctx).catch(() => undefined);
   if (saved) await ctx.events.emit(channelsChanged, { section: "conversations" });
   return saved;

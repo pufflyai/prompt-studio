@@ -8,6 +8,7 @@ import { channelCommands } from "./commands";
 import { type DeliveryTransport, resolveDelivery } from "./delivery";
 import { gatewayStream } from "./gateway-protocol";
 import { gatewayReactions, receiveReactions, recoverReaction } from "./gateway-reactions";
+import { gatewayStatus } from "./gateway-status";
 import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
 import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
@@ -161,7 +162,7 @@ const setup = async (beforeAdmission?: (input: SessionSubmissionInput) => void |
     const key = submitted[index]!.key;
     completed.set(key, { ...completed.get(key)!, status: "completed", assistantMessageIds });
   };
-  return { storage, drain, submitted, posts, finish, ctx, transport };
+  return { storage, drain, submitted, posts, finish, ctx, transport, completed };
 };
 
 test("a lost admission response is recovered, ordered replies reuse the one thread session, and only correlated final text posts", async () => {
@@ -593,7 +594,7 @@ test.each(["reply", "skip", "fail"])("only new authorized messages arm acknowled
   const accept = (message: SlackMessage) => acceptInbound(storage, message);
   const worker = {
     ...ctx,
-    addReaction: () => calls.push("add"),
+    startWorking: () => calls.push("add"),
     clearReaction: (event: { messageTs: string }) => calls.push(`remove ${event.messageTs}`),
   };
   const drain = () => drainInbound(worker, running, transport, async () => true);
@@ -621,7 +622,7 @@ test("eyes stay until Slack accepts the first stream chunk and clear before stop
   await writeBinding(storage, { ...binding, replyMode: "stream" });
   const calls: string[] = [];
   const reactions = gatewayReactions(running, async () => calls.push("remove"));
-  const worker = { ...ctx, addReaction: () => calls.push("add"), clearReaction: reactions.remove };
+  const worker = { ...ctx, startWorking: () => calls.push("add"), clearReaction: reactions.remove };
   transport.stream = async ({ action }) => {
     calls.push(action.kind);
     return { kind: "delivered", messageId: "1710000010.123456" };
@@ -643,7 +644,7 @@ test("multipart clears eyes after the first post while the second waits for retr
   messages[0]!.parts = [{ type: "text", text: "a".repeat(4000) }];
   const calls: string[] = [];
   const reactions = gatewayReactions(running, async () => calls.push("remove"));
-  const worker = { ...ctx, addReaction: () => calls.push("add"), clearReaction: reactions.remove };
+  const worker = { ...ctx, startWorking: () => calls.push("add"), clearReaction: reactions.remove };
   transport.post = async () => {
     calls.push("post");
     if (calls.length === 4) return { kind: "rateLimited", retryAfterMs: 2000 };
@@ -761,7 +762,7 @@ test.each([
       });
       const drain = () =>
         drainInbound(
-          { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+          { ...ctx, startWorking: reactions.add, clearReaction: reactions.remove },
           running,
           requests,
           async () => true,
@@ -841,7 +842,7 @@ test("queued follow-ups survive a gateway restart and get eyes once at admission
   transport.audience = async () => true;
   const drain = () =>
     drainInbound(
-      { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+      { ...ctx, startWorking: reactions.add, clearReaction: reactions.remove },
       running,
       transport,
       async () => true,
@@ -877,7 +878,7 @@ test("a stalled acknowledgement cannot hold the audience receipt or admission", 
   });
   const drain = () =>
     drainInbound(
-      { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+      { ...ctx, startWorking: reactions.add, clearReaction: reactions.remove },
       running,
       requests,
       async () => true,
@@ -916,7 +917,7 @@ test("file preparation can retry without dispatching a second acknowledgement", 
     return { kind: "retry" };
   };
   await acceptInbound(storage, { ...root, files: [{ id: "F001" }] });
-  const drain = () => drainInbound({ ...ctx, addReaction: reactions.add }, running, transport, async () => true);
+  const drain = () => drainInbound({ ...ctx, startWorking: reactions.add }, running, transport, async () => true);
   await drain();
   await drain();
   reactions = restart();
@@ -932,7 +933,7 @@ test("file preparation can retry without dispatching a second acknowledgement", 
 test.each(["completed", "disabled"])("selected session accepts only its exact request’s reply (%s)", async (result) => {
   const { storage, ctx, transport, submitted, finish, posts } = await setup();
   const reactions: string[] = [];
-  const worker = { ...ctx, addReaction: () => reactions.push("add"), clearReaction: () => reactions.push("remove") };
+  const worker = { ...ctx, startWorking: () => reactions.push("add"), clearReaction: () => reactions.push("remove") };
   const drain = () => drainInbound(worker, running, transport, async () => true);
   const { harness: _, ...rest } = binding;
   await writeBinding(storage, { ...rest, sessionId: "chosen" });
@@ -1074,7 +1075,7 @@ for (const mode of ["ordinary", "multipart", "stream"] as const) {
     const { storage, ctx, transport, finish } = await setup();
     if (mode !== "ordinary") await writeBinding(storage, { ...binding, replyMode: mode });
     const calls: string[] = [];
-    const worker = { ...ctx, addReaction: () => calls.push("add"), clearReaction: () => calls.push("remove") };
+    const worker = { ...ctx, startWorking: () => calls.push("add"), clearReaction: () => calls.push("remove") };
     const drain = () => drainInbound(worker, running, transport, async () => true);
     await acceptInbound(storage, root);
     await drain();
@@ -1106,3 +1107,53 @@ for (const mode of ["ordinary", "multipart", "stream"] as const) {
     }
   });
 }
+
+test.each([
+  "completed",
+  "cancelled",
+  "failed",
+  "skipped",
+  "uncertain",
+])("queued Slack status survives restart and clears on %s", async (outcome) => {
+  const { storage, ctx, transport, finish, completed, submitted } = await setup();
+  const calls: unknown[] = [];
+  const restart = () => gatewayStatus(running, async (data) => calls.push(...gatewayStream()(data)), ctx.signal);
+  let tracker = restart();
+  transport.audience = async () => true;
+  const drain = () => drainInbound({ ...ctx, ...tracker }, running, transport, async () => true);
+  await acceptInbound(storage, root);
+  await drain();
+  await drain();
+  await acceptInbound(storage, reply);
+  await drain();
+  expect(calls).toMatchObject([
+    { ready: true },
+    { working: true, messageTs: root.messageTs },
+    { working: true, messageTs: reply.messageTs },
+  ]);
+  calls.length = 0;
+  tracker = restart();
+  finish(0);
+  await drain();
+  await drain();
+  expect(calls).toMatchObject([
+    { working: true, messageTs: root.messageTs },
+    { working: true, messageTs: reply.messageTs },
+    { ready: true },
+    { working: false, messageTs: root.messageTs },
+  ]);
+  await drain();
+  await drain();
+  if (outcome === "skipped") await writeBinding(storage, { ...binding, enabled: false });
+  else if (outcome === "failed" || outcome === "cancelled") {
+    const key = submitted[1]!.key;
+    completed.set(key, { ...completed.get(key)!, status: outcome });
+  } else {
+    if (outcome === "uncertain") transport.post = async () => ({ kind: "uncertain" });
+    finish(1);
+  }
+  await drain();
+  await drain();
+  expect(calls).toHaveLength(5);
+  expect(calls.at(-1)).toMatchObject({ working: false, messageTs: reply.messageTs });
+});

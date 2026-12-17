@@ -21,6 +21,7 @@ import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
 import { type Connection, save } from "./store";
 import { slackRequest } from "./thread-reply";
+import { restoreWorking } from "./working-inbox";
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
 const matchingBinding = async (ctx: CommandContext, event: Inbound) => {
@@ -99,7 +100,7 @@ const getAdmission = async (
   if (!(await allow())) return null;
   // Receipt recovery, Slack audience verification and the live binding
   // guard all passed. Dispatch before submission without awaiting any reaction I/O.
-  if (!event.files?.length) ctx.addReaction?.(event);
+  if (!event.files?.length) ctx.startWorking?.(event);
   if (binding.agentTarget)
     return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text, attachments);
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
@@ -167,10 +168,10 @@ const advanceInbound = async (
     if (audience === false) await setInboundStatus(ctx, event, "skipped", "audience_unavailable");
     if (audience !== true) return null;
     // Authorize file access before potentially long downloads. Use the same
-    // fresh audience for eyes, then recheck the binding before submission.
+    // fresh audience for thread status, then recheck the binding before submission.
     if (event.files?.length) {
       if (!(await allow())) return null;
-      ctx.addReaction?.(event);
+      ctx.startWorking?.(event);
     }
     return prepareSlackFiles(ctx, event, target, transport.slackFile?.bind(transport));
   });
@@ -265,6 +266,9 @@ export const drainInbound = async (
   if (!running.inboundAppId || !ctx.sessions.submissions) return;
   await removeQueuedFiles(ctx).catch(() => undefined);
   const items = await pendingInbound(ctx.storage, 100);
+  await restoreWorking(ctx, items, running, transport, localGateway).catch(() =>
+    ctx.logger.warn("Could not restore Slack working status."),
+  );
   const handled = new Set<string>();
   for (const { fields } of items.records) {
     if (

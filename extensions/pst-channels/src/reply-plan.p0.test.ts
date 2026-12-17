@@ -1415,12 +1415,19 @@ test("a multipart answer without a plan keeps its first text across retries", as
 });
 
 test("the plan keeps the eyes reaction, and the answer clears it", async () => {
-  const { state, posts, drain, finish, cleared } = await setup();
+  const { ctx, state, posts, drain, finish, cleared } = await setup();
+  let stopped = false;
+  Object.assign(ctx, {
+    stopWorking: () => {
+      stopped = true;
+    },
+  });
   await drain(2);
   state.messages = planned;
   await drain(2);
   expect(posts).toEqual([opening]);
   expect(cleared).toEqual([]);
+  expect(stopped).toBeTrue();
   finish("completed");
   await drain(4);
   expect(posts).toEqual([opening, "The build is green again."]);
