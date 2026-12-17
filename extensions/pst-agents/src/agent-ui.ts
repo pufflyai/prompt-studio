@@ -1,10 +1,4 @@
-import {
-  type CommandContext,
-  defineCommand,
-  params,
-  type SessionSubmissionReceipt,
-  type StoragePredicate,
-} from "@pstdio/sdk/extensions";
+import { type CommandContext, defineCommand, params, type StoragePredicate } from "@pstdio/sdk/extensions";
 import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
 import { activityAnswers, activityIds } from "./activity-answers";
 import {
@@ -21,17 +15,6 @@ import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./com
 import { openConfiguration, openSettings, runPage } from "./editors";
 import { changed } from "./events";
 import { runIndex } from "./indexes";
-import {
-  configureLearningCommand,
-  learningApproveCommand,
-  learningPolicyCommand,
-  learningRejectCommand,
-  learningShowCommand,
-  reflectCommand,
-} from "./learning-commands";
-import { openPolicy } from "./learning-settings";
-import { learningIndex, readPolicy } from "./learning-storage";
-import { openLearning } from "./learning-views";
 import { readMemory } from "./memory";
 import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
@@ -44,8 +27,6 @@ import { stateSetEnabled } from "./state-commands";
 
 const agentId = params.text({ required: true, label: "Supervisor" });
 const cursor = params.text({ label: "Page cursor" });
-const canReflectOnReceipt = (receipt: SessionSubmissionReceipt | null) =>
-  receipt?.status === "completed" && receipt.exitCause === "completed";
 export const activitySubmit = defineCommand({
   id: "ui.activity.submit",
   title: wake.title,
@@ -73,7 +54,6 @@ export const activityList = defineCommand({
   async run(ctx, input) {
     const agent = await ownedAgent(ctx, input.agentId);
     const state = await showAgentState(ctx, agent.id);
-    const learning = state.enabled && (await readPolicy(ctx, agent.id)).enabled;
     const thread = input.threadId ? (await loadRun(ctx.storage, input.threadId))?.run : undefined;
     if (
       input.threadId &&
@@ -116,6 +96,7 @@ export const activityList = defineCommand({
         if (!saved || saved.run.agentId !== agent.id) throw new Error("This Activity item is unavailable.");
         const run = saved.run;
         const { receipt, status, sessionId, session, needsResolution } = await readActivityTurn(ctx, run, readSession);
+        // Reviews from the removed memory proposals feature stay hidden.
         const isLearning = run.triggerKind === "learning";
         const isRoutine = run.triggerKind === "routine";
         const isAutomated = isRoutine || run.triggerKind === "scheduled";
@@ -152,8 +133,6 @@ export const activityList = defineCommand({
           isLearning,
           isAutomated,
           isScheduled: run.triggerKind === "scheduled",
-          canReflect:
-            learning && run.status !== "abandoned" && run.triggerKind !== "learning" && canReflectOnReceipt(receipt),
           canOpen: Boolean(session) || needsResolution,
           needsResolution,
         };
@@ -165,31 +144,6 @@ export const activityList = defineCommand({
       items,
       upcoming: await upcoming,
       threadId: input.threadId,
-      nextCursor: page.cursor,
-    };
-  },
-});
-
-const proposalsList = defineCommand({
-  id: "ui.proposals.list",
-  title: "List memory proposals",
-  params: { agentId, cursor, history: params.boolean() },
-  async run(ctx, input) {
-    const agent = await ownedAgent(ctx, input.agentId);
-    const match = { field: "agentId", op: "eq" as const, value: agent.id };
-    const page = await ctx.storage.records.query({
-      index: learningIndex.name,
-      fields: ["id", "state", "createdAt"],
-      limit: 12,
-      ...(input.cursor ? { cursor: input.cursor } : {}),
-      where: input.history ? match : { all: [match, { field: "state", op: "eq", value: "pending" }] },
-    });
-    return {
-      items: page.records.map(({ fields }) => ({
-        id: String(fields.id),
-        state: String(fields.state),
-        createdAt: String(fields.createdAt),
-      })),
       nextCursor: page.cursor,
     };
   },
@@ -308,7 +262,6 @@ export const uiCommands = [
   activityList,
   activityAnswers,
   settingsRead,
-  proposalsList,
   routinesList,
   activityOpen,
 ];
@@ -331,14 +284,5 @@ export const uiCommandMap = {
   "routines.pause": pause,
   "routines.run": runRoutine,
   "open-settings": openSettings,
-  "ui.proposals.list": proposalsList,
-  "learning.configure": configureLearningCommand,
-  "learning.policy": learningPolicyCommand,
-  "learning.open": openLearning,
-  "learning.open-settings": openPolicy,
-  "learning.show": learningShowCommand,
-  "learning.approve": learningApproveCommand,
-  "learning.reject": learningRejectCommand,
-  reflect: reflectCommand,
   "open-configuration": openConfiguration,
 };

@@ -24,8 +24,7 @@ export function requireScheduledSnapshot(run: AgentRun, agent: Agent) {
   if (
     run.configRevision !== agent.configRevision ||
     run.identityRevision !== agent.identityRevision ||
-    run.memoryRevision !== agent.memoryRevision ||
-    run.learningPolicyRevision !== agent.learningPolicyRevision
+    run.memoryRevision !== agent.memoryRevision
   ) {
     const error = new Error("Supervisor settings changed before this wake could start.");
     error.name = "SessionCreateRefused";

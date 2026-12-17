@@ -12,14 +12,11 @@ import {
   channelApprovalIndex,
   externalWorkspaceIndex,
   identityIndex,
+  learningIndex,
   memoryIndex,
   runIndex,
   scheduledWakeIndex,
 } from "./src/indexes";
-import { learningCompletionHook, learningDispatch, learningSchedule } from "./src/learning-automation";
-import { learningCommands } from "./src/learning-commands";
-import { learningIndex } from "./src/learning-storage";
-import { learningPages, learningResource, learningViewCommands, learningViews } from "./src/learning-views";
 import { retentionCommands } from "./src/retention-commands";
 import { routineCommands, routineSchedule } from "./src/routine-commands";
 import { occurrenceIndex, routineIndex } from "./src/routine-indexes";
@@ -41,12 +38,9 @@ export default defineExtension({
     ...historyCommands,
     ...routineViewCommands,
     ...externalTargetCommands,
-    ...learningCommands,
-    ...learningViewCommands,
-    learningDispatch,
   ],
-  hooks: [learningCompletionHook, scheduledWakeCompletionHook],
-  schedules: [routineSchedule, learningSchedule],
+  hooks: [scheduledWakeCompletionHook],
+  schedules: [routineSchedule],
   workspaceTypes: [agentWorkspace],
   storageIndexes: [
     agentIndex,
@@ -60,9 +54,9 @@ export default defineExtension({
     occurrenceIndex,
     learningIndex,
   ],
-  resourceKinds: [agentResource, agentContextResource, runResource, ...routineResources, learningResource],
-  views: [...views, ...editorViews, ...routineViews, ...learningViews],
-  pages: [...pages, ...editorPages, ...routinePages, ...learningPages],
+  resourceKinds: [agentResource, agentContextResource, runResource, ...routineResources],
+  views: [...views, ...editorViews, ...routineViews],
+  pages: [...pages, ...editorPages, ...routinePages],
   navigationTrees: [agentsNavigation],
   keybindings: [
     defineKeybinding({

@@ -10,11 +10,11 @@ import {
   channelApprovalIndex,
   externalWorkspaceIndex,
   identityIndex,
+  learningIndex,
   memoryIndex,
   runIndex,
   scheduledWakeIndex,
 } from "./indexes";
-import { configureLearning, learningIndex, readPolicy } from "./learning-storage";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { configureAgent, createAgent, loadAgent, profileGeneration } from "./profiles";
 import { deleteAgent } from "./retention";
@@ -857,28 +857,6 @@ for (const linked of [true, false]) {
 
 test("Activity shows the reply when an exact receipt returns after dismissal", async () => {
   const f = await fixture();
-  const policy = await readPolicy(f.ctx, f.agent.id);
-  await configureLearning(
-    {
-      ...f.ctx,
-      invocation: {
-        ...f.ctx.invocation,
-        authority: {
-          version: 1,
-          projectId: f.ctx.projectId,
-          deviceId: "device",
-          subject: { kind: "human", principalId: "owner" },
-        },
-      },
-    },
-    {
-      agentId: f.agent.id,
-      expectedRevision: policy.revision,
-      expectedConfigRevision: policy.configRevision,
-      enabled: true,
-      maxReviewsPerDay: 1,
-    },
-  );
   const submit = f.ctx.sessions.submissions.submit;
   const get = f.ctx.sessions.submissions.get;
   f.ctx.sessions.submissions.get = async () => null;
@@ -902,7 +880,7 @@ test("Activity shows the reply when an exact receipt returns after dismissal", a
     messages: [{ id: "reply", role: "assistant", parts: [{ type: "text", text: reply }] }],
   });
   expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
-    { id: wakeId, status: "completed", answer: { text: reply }, canReply: false, canReflect: false },
+    { id: wakeId, status: "completed", answer: { text: reply }, canReply: false },
   ]);
   const opened: string[] = [];
   f.ctx.sessions.get = async () => ({ id: receipt.sessionId, title: "Supervisor", status: "completed" }) as never;

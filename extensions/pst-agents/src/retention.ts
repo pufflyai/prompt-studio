@@ -1,7 +1,12 @@
 import type { ExtensionContextBase, StorageQueryRecord, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { channelApprovalIndex, externalWorkspaceIndex, scheduledWakeIndex } from "./indexes";
-import { learningIndex, policyKey } from "./learning-storage";
+import {
+  channelApprovalIndex,
+  externalWorkspaceIndex,
+  learningIndex,
+  learningPolicyKey,
+  scheduledWakeIndex,
+} from "./indexes";
 import { type Agent, agentSchema, loadAgent, requireDevice, requireLocalProject } from "./profiles";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { isExpired } from "./run-expiry";
@@ -72,11 +77,8 @@ async function collectCandidate(
 }
 
 async function findCandidates(ctx: ExtensionContextBase, history: History, agent: Agent, now: Date) {
-  const owner = { field: "agentId", op: "eq" as const, value: agent.id };
-  const where =
-    history.pointer === "memoryRevision"
-      ? { all: [owner, { field: "visible", op: "eq" as const, value: true }] }
-      : owner;
+  // Unapproved snapshots left by removed memory proposals expire with ordinary history.
+  const where = { field: "agentId", op: "eq" as const, value: agent.id };
   const newest = await ctx.storage.records.query({ index: history.index, where, limit: historyCount, fields: [] });
   const recent = new Set(newest.records.map(({ recordId }) => recordId));
   const records: StorageRecord[] = [];
@@ -240,7 +242,7 @@ async function eraseSettings(ctx: ExtensionContextBase, profile: StorageRecord, 
     }
   }
   for (const index of [routineIndex, channelApprovalIndex, learningIndex]) await erase(index.name, agent.id);
-  const policy = await records.read(records.id(policyKey(agent.id)));
+  const policy = await records.read(records.id(learningPolicyKey(agent.id)));
   if (policy.exists && !policy.deleted) {
     await requireRetentionOwner(ctx, agent);
     await guardedDelete(ctx, profile, [policy]);
