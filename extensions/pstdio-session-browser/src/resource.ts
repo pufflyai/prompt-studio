@@ -1,6 +1,7 @@
 import type { ExtensionSession, ResourceAnchor, ResourceRef } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "../refs";
 import { sessionDisplayStatus, sessionIndicator } from "./session-indicator";
+import { sessionNickname } from "./session-nickname";
 
 export const sessionResource = (session: ExtensionSession, projectId: string) => {
   const indicator = sessionIndicator(sessionDisplayStatus(session));
@@ -10,6 +11,7 @@ export const sessionResource = (session: ExtensionSession, projectId: string) =>
     extensionId: "pstdio",
     projectId,
     label: session.title,
+    shorthand: sessionNickname(session.id),
     icon: indicator.icon,
     iconColor: indicator.color,
     iconLabel: indicator.label,

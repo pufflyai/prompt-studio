@@ -21,6 +21,11 @@ const calendarOnly = (path: string): StorageRecordIndex["fields"][string] => ({
   },
 });
 
+export const recentTicketOrder: NonNullable<StorageRecordIndex["orderBy"]> = [
+  { field: "updatedInstant", direction: "desc" },
+  { field: "position", direction: "asc" },
+];
+
 export const ticketViewIndex: StorageRecordIndex = {
   name: "ticket-view",
   keyPrefix: TICKET_KEY_PREFIX,
@@ -94,5 +99,6 @@ export const ticketViewIndex: StorageRecordIndex = {
       { field: "createdInstant", direction: "desc" },
       { field: "position", direction: "asc" },
     ],
+    recentTicketOrder,
   ],
 };
