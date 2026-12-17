@@ -13,11 +13,13 @@ export const routineIndex = {
     deviceId: { path: ["deviceId"], type: "string" },
     nextDueAt: { path: ["nextDueAt"], type: "string" },
     active: { path: ["active"], type: "boolean" },
+    deleting: { path: ["deleting"], type: "boolean" },
     enabled: { path: ["enabled"], type: "boolean" },
   },
-  equality: ["agentId", "deviceId", "active", "enabled"],
+  equality: ["agentId", "deviceId", "active", "enabled", "deleting"],
   orderBy: [{ field: "nextDueAt", direction: "asc" }],
 } satisfies StorageRecordIndex;
+
 export const occurrenceIndex = {
   name: "routine-occurrences",
   keyPrefix: "occurrence:",

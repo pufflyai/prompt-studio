@@ -98,6 +98,8 @@ Updates explain what changed for the milestone, what a wait blocks and what come
 
 Supervisor can include a separate message for a [saved Slack source](../pst-channels/README.md#supervisor-alerts). Without a matching source, the reply stays in Activity.
 
+In a local project, use the trash icon and choose **Delete routine** to remove a schedule and its occurrence history. Wait for any active run to finish first. Past tasks remain in Activity. If cleanup is interrupted, the scheduler resumes it while the project remains local. Supervisor checks that the project is local before submitting each batch of up to 99 occurrences. A batch already submitted can finish after sync starts. You can also choose **Finish deletion** in Routines or retry the delete command with the original routine ID and revision.
+
 Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates. You can ask an existing Supervisor to schedule a wake in Activity, or add that guidance to its instructions and routine prompt.
 
 ## One-time wakes
@@ -131,6 +133,7 @@ pst pstdio.agents routines create --agent-id <agent> \
   --time 09:00 --timezone Europe/Stockholm --prompt 'Review the changes.'
 pst pstdio.agents routines list --agent-id <agent>
 pst pstdio.agents routines history --routine-id <routine>
+pst pstdio.agents routines delete --routine-id <routine> --expected-revision <revision>
 ```
 
 Earlier saved prompts, configuration revisions and occurrence payloads remain readable. Legacy executable checks are no longer invoked. Already accepted work still recovers from its original receipt and frozen prompt.

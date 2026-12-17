@@ -1,10 +1,26 @@
-import { defineCommand, definePage, defineView, l10n, workbenchModes } from "@pstdio/sdk/extensions";
+import {
+  defineCommand,
+  definePage,
+  defineView,
+  type ExtensionContextBase,
+  l10n,
+  workbenchModes,
+} from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { create } from "./commands";
 import { agentsChanged } from "./events";
-import { agentPageReference, agentSetupPageReference, agentsPageReference, openAgent } from "./navigation";
-import { agentRef, projectAgents, projectSupervisor, settingsSchema } from "./profiles";
+import { agentSetupPageReference, openAgent } from "./navigation";
+import { projectAgents, projectSupervisor, settingsSchema } from "./profiles";
 import { supervisorInstructions } from "./supervisor-defaults";
+
+async function availableSupervisor(ctx: ExtensionContextBase) {
+  const supervisor = await projectSupervisor(ctx.storage);
+  if (supervisor?.deleting) throw new Error("Finish deleting Supervisor before opening it again.");
+  if (!supervisor) throw new Error("Supervisor is unavailable. Reopen this page to refresh.");
+  if (supervisor.deviceId !== (await ctx.workspaces.getDevice()).deviceId)
+    throw new Error("Use the device that runs Supervisor.");
+  return supervisor;
+}
 
 export const openProjectAgent = defineCommand({
   id: "open",
@@ -14,65 +30,24 @@ export const openProjectAgent = defineCommand({
   async run(ctx) {
     const saved = await projectAgents(ctx.storage);
     if (!saved.length) return ctx.navigation.open({ kind: "page", page: agentSetupPageReference });
-    const supervisor = await projectSupervisor(ctx.storage);
-    if (supervisor?.deleting) throw new Error("Finish deleting Supervisor before opening it again.");
-    if (!supervisor) throw new Error("Supervisor is unavailable. Reopen this page to refresh.");
-    if (supervisor.deviceId !== (await ctx.workspaces.getDevice()).deviceId)
-      throw new Error("Use the device that runs Supervisor.");
+    const supervisor = await availableSupervisor(ctx);
     openAgent(ctx, { ...supervisor, name: "Supervisor" });
   },
 });
 
-export const agentHeader = defineView({
-  id: "agent-setup",
-  title: l10n("agents.title", "Supervisor"),
-  body: {
-    kind: "actionBar",
-    refreshEvents: [agentsChanged],
-    async query(ctx) {
-      const saved = await projectAgents(ctx.storage);
-      if (!saved.length)
-        return {
-          items: [
-            {
-              id: "setup-agent",
-              label: create.title,
-              icon: "plus",
-              action: { kind: "page" as const, page: agentSetupPageReference },
-            },
-          ],
-        };
-      const supervisor = await projectSupervisor(ctx.storage);
-      if (!supervisor || supervisor.deleting || supervisor.deviceId !== (await ctx.workspaces.getDevice()).deviceId)
-        return { items: [] };
-      return {
-        items: [
-          {
-            id: "open-agent",
-            label: openProjectAgent.title,
-            icon: "bot",
-            action: {
-              kind: "page" as const,
-              page: agentPageReference,
-              resource: agentRef(ctx, { ...supervisor, name: "Supervisor" }),
-            },
-          },
-        ],
-      };
-    },
-  },
-});
-
-export const agentSetupView = defineView({
+const setupForm = defineView({
   id: "agent-setup-form",
   title: create.title,
   body: {
     kind: "controls",
     refreshEvents: [agentsChanged],
     async query(ctx) {
-      if ((await projectAgents(ctx.storage)).length)
-        throw new Error("This project already has Supervisor. Open Supervisor on its assigned device.");
+      if ((await projectAgents(ctx.storage)).length) {
+        await availableSupervisor(ctx);
+        return { params: [], readOnly: true, actionBindings: [{ id: "open" }] };
+      }
       return {
+        actionBindings: [],
         params: [
           {
             type: "harness" as const,
@@ -93,12 +68,19 @@ export const agentSetupView = defineView({
   },
 });
 
+export const agentSetupView = {
+  ...setupForm,
+  body: {
+    ...setupForm.body,
+    toolbarActions: [{ id: "open", label: openProjectAgent.title, command: openProjectAgent.ref, icon: "bot" }],
+  },
+};
+
 export const agentSetupPage = definePage({
   id: agentSetupPageReference.id,
-  title: create.title,
+  title: l10n("agents.title", "Supervisor"),
   path: "setup",
   mode: workbenchModes.project,
-  parent: agentsPageReference,
   main: { kind: "view", view: agentSetupView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });

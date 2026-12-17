@@ -188,6 +188,7 @@ export function usePreviewRoutines(t: Translate, enabled: boolean) {
                 promptPreview: item.prompt,
               }}
               onEdit={() => setEdit(item)}
+              onDelete={() => setRoutines(routines.filter((entry) => entry.id !== item.id))}
               onRun={() => setRunning(item.id)}
               onPause={() =>
                 setRoutines(

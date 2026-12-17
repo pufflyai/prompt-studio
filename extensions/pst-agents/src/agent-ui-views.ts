@@ -7,7 +7,7 @@ import {
   type ResourceRef,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { agentsPageReference } from "./navigation";
+import { agentSetupPageReference } from "./navigation";
 export const agentContextKind = "persistent-agent-context";
 export const agentContextResource = defineResourceKind({
   id: agentContextKind,
@@ -39,7 +39,7 @@ export const agentSettingsPage = definePage({
   title: l10n("agents.context", "Context"),
   path: "settings",
   mode: workbenchModes.project,
-  parent: agentsPageReference,
+  parent: agentSetupPageReference,
   resource: { kinds: [{ kind: "resource-kind", id: agentContextKind }] },
   params: {
     "context-agent": { type: "string" },

@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { z } from "zod";
-import { agentSetupView, agentStateView, openProjectAgent } from "./agent-directory";
+import extension from "../extension";
+import { agentSetupPage, agentSetupView, agentStateView, openProjectAgent } from "./agent-directory";
 import { create } from "./commands";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
@@ -98,27 +99,32 @@ test("legacy multiple profiles remain intact and cannot acquire another profile"
   expect((await readIdentity(f.storage, second.id)).markdown).toBe("Second authority");
 });
 
-async function actions(ctx: Awaited<ReturnType<typeof fixture>>["ctx"]) {
-  const table = views.find((v) => v.id === "agents")!;
-  const header = "header" in table ? views.find((v) => v.id === table.header?.view.id) : undefined;
-  if (header?.body.kind !== "actionBar") throw new Error("Missing native agent header");
-  return (await header.body.query(ctx)).items;
-}
-
-test("native project actions offer setup only while empty and opening after the sole agent is saved", async () => {
-  const f = await fixture();
-  expect((await actions(f.ctx)).map((a) => a.id)).toEqual(["setup-agent"]);
-  const agent = await createAgent(f.ctx, input);
-  const saved = await actions(f.ctx);
-  expect(saved.map((a) => a.id)).toEqual(["open-agent"]);
-  expect(saved[0]).toMatchObject({ action: { kind: "page", resource: { id: agent.id } } });
+test("Supervisor navigation is self-contained without Home or the old directory", () => {
+  const pages = extension.pages ?? [];
+  expect(pages.map((page) => page.path)).not.toContain("persistent-agents");
+  expect(pages.map((page) => page.path)).toEqual(expect.arrayContaining(["setup", "agent", "settings"]));
+  expect(agentSetupPage).not.toHaveProperty("parent");
+  for (const page of pages)
+    if (page.id !== agentSetupPage.id) expect(page).toMatchObject({ parent: agentSetupPage.ref });
 });
 
-test("native actions select the canonical Supervisor among legacy profiles", async () => {
+async function navigation(ctx: Awaited<ReturnType<typeof fixture>>["ctx"]) {
+  const tree = views.find((v) => v.id === "supervisor-navigation")!;
+  if (tree.body.kind !== "tree") throw new Error("Missing Supervisor navigation");
+  return (await tree.body.body(ctx))[0]?.nodes[0]?.children;
+}
+
+test("project navigation switches from setup to the canonical Supervisor and its settings", async () => {
   const f = await fixture();
+  expect(await navigation(f.ctx)).toMatchObject([{ id: "open", label: create.title, target: { kind: "command" } }]);
   const first = await createAgent(f.ctx, input);
   await seedLegacyAgent(f.ctx, first, { id: "legacy", name: "Saved second", identity: "Second authority" });
-  expect(await actions(f.ctx)).toMatchObject([{ id: "open-agent", action: { resource: { id: first.id } } }]);
+  expect(await navigation(f.ctx)).toMatchObject([
+    { id: "activity", target: { resource: { id: first.id } } },
+    { id: "instructions" },
+    { id: "memory" },
+    { id: "routines" },
+  ]);
 });
 
 test("owner recreation after a singleton tombstone preserves its earlier document revisions", async () => {
@@ -158,8 +164,14 @@ test("native opening respects assigned-device access and retains On/Off on the s
     operationId: crypto.randomUUID(),
     edits: [{ recordId, set: { "/deviceId": "other" } }],
   });
-  expect(await actions(f.ctx)).toEqual([]);
   await expect(openProjectAgent.run(f.ctx, {})).rejects.toThrow("Use the device that runs Supervisor");
+  await expect(agentSetupView.body.query(f.ctx)).rejects.toThrow("device");
+  expect(await navigation(f.ctx)).toBeUndefined();
+  await f.storage.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId, set: { "/deviceId": "d", "/deleting": true } }],
+  });
+  await expect(agentSetupView.body.query(f.ctx)).rejects.toThrow("deleting");
 });
 
 test("the native setup page supplies fields and applies the guarded public create command before opening the agent", async () => {
@@ -187,7 +199,7 @@ test("the native setup page supplies fields and applies the guarded public creat
   await expect(
     agentSetupView.body.onApply(f.ctx, { renderer: {} as never, values: { ...input, name: "Second" } }),
   ).rejects.toThrow("already has Supervisor");
-  await expect(agentSetupView.body.query(f.ctx)).rejects.toThrow("already has Supervisor");
+  expect(await agentSetupView.body.query(f.ctx)).toMatchObject({ params: [], actionBindings: [{ id: "open" }] });
   expect((await f.storage.records.query({ index: "agents" })).records).toHaveLength(1);
 });
 
@@ -196,7 +208,7 @@ test("setup rejects configurations that cannot launch from the project folder", 
   await expect(createAgent(f.ctx, { ...input, workspaceId: "another-worktree" })).rejects.toThrow(
     "default project folder",
   );
-  expect(await actions(f.ctx)).toMatchObject([{ id: "setup-agent" }]);
+  expect(await navigation(f.ctx)).toMatchObject([{ id: "open" }]);
 });
 
 test("setup saves the selected Claude Code model", async () => {

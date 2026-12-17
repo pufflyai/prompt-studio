@@ -12,6 +12,7 @@ import {
 } from "./activity-details";
 import { showAgentState } from "./agent-state";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
+import { deleteRoutine } from "./delete-routine";
 import { openConfiguration, openSettings, runPage } from "./editors";
 import { changed } from "./events";
 import { runIndex } from "./indexes";
@@ -19,7 +20,7 @@ import { readMemory } from "./memory";
 import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
-import { loadRoutine, readRoutinePrompt } from "./routine-store";
+import { loadStoredRoutine, readRoutinePrompt } from "./routine-store";
 import { type AgentRun, taskFiles } from "./run-schema";
 import { submitInOrder } from "./run-thread";
 import { loadRun, openRunSession, refreshRun, runKind, wakeAgent } from "./runs";
@@ -185,14 +186,19 @@ export const routinesList = defineCommand({
       ...(input.cursor ? { cursor: input.cursor } : {}),
       where: { field: "agentId", op: "eq", value: agent.id },
     });
+    const canDelete = (await ctx.account.projectSyncStatus().catch(() => undefined))?.state === "local";
     const items = await Promise.all(
-      page.records.map(async ({ fields }) => {
-        const { record, routine } = await loadRoutine(ctx, String(fields.id));
+      page.records.map(async ({ fields, recordId }) => {
+        const current = await ctx.storage.records.read(recordId);
+        if (current.deleted) return null;
+        const { record, routine } = await loadStoredRoutine(ctx, String(fields.id), current);
         if (routine.agentId !== agent.id) throw new Error("This routine is unavailable.");
-        const prompt = await readRoutinePrompt(ctx.storage, record.asset);
+        const prompt = routine.deleting ? "" : await readRoutinePrompt(ctx.storage, record.asset);
         return {
           id: routine.id,
           name: routine.name,
+          deleting: routine.deleting,
+          canDelete,
           cadence: routine.cadence,
           time: routine.time,
           timezone: routine.timezone,
@@ -204,7 +210,7 @@ export const routinesList = defineCommand({
         };
       }),
     );
-    return { items, nextCursor: page.cursor };
+    return { items: items.filter((item) => item !== null), nextCursor: page.cursor };
   },
 });
 
@@ -282,6 +288,7 @@ export const uiCommandMap = {
   "routines.configure": configure,
   "routines.show": show,
   "routines.pause": pause,
+  "routines.delete": deleteRoutine,
   "routines.run": runRoutine,
   "open-settings": openSettings,
   "open-configuration": openConfiguration,
