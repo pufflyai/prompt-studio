@@ -20,13 +20,13 @@ const withDashboard = async (
     external: string[];
     openings: ResourceRef[];
     workbench: ReturnType<typeof createWorkbench>;
-    hold: () => () => void;
+    hold: (id?: string) => () => void;
   }) => Promise<void>,
 ) => {
   const runtime = globalThis as typeof globalThis & { __PSTDIO_CONFIG__?: { apiBaseUrl?: string }; window?: unknown };
   const previous = { config: runtime.__PSTDIO_CONFIG__, window: runtime.window, open: globalThis.open };
   const openings: ResourceRef[] = [];
-  let gate: Promise<void> | undefined;
+  const gates = new Map<string | undefined, Promise<void>>();
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
@@ -38,8 +38,8 @@ const withDashboard = async (
           pages: [{ id: "pstdio.planner:ticket", localId: "ticket", extensionId: "pstdio.planner", path: "ticket" }],
         });
       if (pathname === `/v1/projects/${targetProjectId}/resource-openings`) {
-        await gate;
         const { resources } = (await request.json()) as { resources: ResourceRef[] };
+        await (gates.get(resources[0]?.id) ?? gates.get(undefined));
         openings.push(...resources);
         // Like the runtime, a deleted resource has no entry; one without an opener has no target.
         return Response.json(
@@ -79,11 +79,11 @@ const withDashboard = async (
       external,
       openings,
       workbench,
-      hold: () => {
+      hold: (id) => {
         const held = Promise.withResolvers<void>();
-        gate = held.promise;
+        gates.set(id, held.promise);
         return () => {
-          gate = undefined;
+          gates.delete(id);
           held.resolve();
         };
       },
@@ -158,5 +158,27 @@ test("a newer navigation in the source project cancels a pending link to another
       await pending;
     }
     expect(assigned).toEqual([]);
+  });
+});
+
+test("the latest of two overlapping links to another project wins, whichever lookup finishes first", async () => {
+  await withDashboard(async ({ open, assigned, hold }) => {
+    for (const order of [
+      ["PS-7", "PS-8"],
+      ["PS-8", "PS-7"],
+    ]) {
+      assigned.length = 0;
+      const release = { "PS-7": hold("PS-7"), "PS-8": hold("PS-8") };
+      const first = open(ticketPath("PS-7"));
+      await Bun.sleep(20);
+      const latest = open(ticketPath("PS-8"));
+      await Bun.sleep(20);
+      for (const id of order) {
+        release[id as keyof typeof release]();
+        await Bun.sleep(20);
+      }
+      await Promise.all([first, latest]);
+      expect(assigned).toEqual([ticketPath("PS-8")]);
+    }
   });
 });

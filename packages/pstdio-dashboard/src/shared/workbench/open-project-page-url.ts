@@ -11,7 +11,7 @@ import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { getProjectExtensionMetadata } from "@/shared/extensions/api";
 import { canonicalDashboardResource } from "@/shared/extensions/resource-identity";
 import type { WorkbenchCore } from "@/workbench/public/index";
-import { beginDashboardNavigation } from "./navigation-request";
+import { beginDashboardNavigation, cancelDashboardNavigation } from "./navigation-request";
 import { openDashboardResource } from "./resource-openers";
 
 const projectPages = async (workbench: WorkbenchCore, projectId: string) => {
@@ -184,7 +184,10 @@ export const openDashboardHref = async (workbench: WorkbenchCore, href: string, 
 
 /** The workbench `href` opener: Prompt Studio links stay in the app, other links open a browser tab. */
 export const createDashboardHrefOpener =
-  (workbench: () => WorkbenchCore) => (href: string, context?: { isViewerCurrent?(): boolean }) =>
-    isDashboardHref(href)
+  (workbench: () => WorkbenchCore) => (href: string, context?: { isViewerCurrent?(): boolean }) => {
+    // The latest link wins, even one that opens another site.
+    cancelDashboardNavigation(workbench());
+    return isDashboardHref(href)
       ? openDashboardHref(workbench(), href, context?.isViewerCurrent)
       : globalThis.open(href, "_blank", "noopener,noreferrer");
+  };
