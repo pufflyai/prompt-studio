@@ -437,10 +437,16 @@ pst extensions permissions grant acme.agent --names ANTHROPIC_API_KEY --source-i
 pst extensions permissions revoke acme.agent
 ```
 
-The owner-authenticated API backs both workflows.
-`GET`, `PUT` and `DELETE /v1/projects/{projectId}/extension-process-environment/{extensionId}`.
-`PUT` takes the names and the `sourceIdentity` the caller read, and is refused with `409` when the
-source has changed since then. Scoped machine tokens cannot call these routes.
+Both workflows use the owner-authenticated endpoint
+`/v1/projects/{projectId}/extension-process-environment/{extensionId}`.
+Scoped machine tokens cannot call it.
+
+- `GET` returns the requested and granted names, stored credential names and `sourceIdentity`.
+- `PUT` with `names` and `sourceIdentity` replaces the grant. Supplying `credentials` preserves other grants for that source.
+- `PATCH` takes `sourceIdentity` and a `credentials` object. A string saves that credential. A `null` value removes it and revokes just that name. Omitted names stay unchanged.
+- `DELETE` revokes the entire grant and removes all its stored credentials.
+
+Both `PUT` and `PATCH` return `409` if the source changed after the caller read its identity.
 
 A grant covers one project. Values saved in Settings stay available across verified updates of
 the same extension from the host's configured registry, in the same folder, when the requested
