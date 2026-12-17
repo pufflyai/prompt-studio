@@ -2,9 +2,11 @@ import { defaultPageResourceCodec, type ResourceRef, resourceKey } from "@pstdio
 import type { ReferenceSearch } from "@pstdio/ui";
 import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { parseResourceLink } from "pstdio-api-contracts";
-import { useState } from "react";
+import { createElement, useState } from "react";
 import type { WorkbenchCore, WorkbenchModuleContext } from "../../model";
 import { workbenchText } from "../../model/shared/localization";
+import { WorkbenchResourcePaletteIcon } from "../command-palette/resource-palette";
+import { type BadgeDraft, createComposerBadges } from "./composer-badges";
 import { editableReferenceText, linkReferences, prepareReferences, referenceOccurrences } from "./message-references";
 import type { WorkbenchResourceLinksOptions } from "./resource-links-module";
 import type { ResourceLinksService } from "./resource-links-types";
@@ -43,12 +45,7 @@ export const registerComposerReferences = (ctx: WorkbenchModuleContext, options:
 };
 const retries = new WeakMap<object, Map<string, () => Promise<void>>>();
 
-type DraftSelections = {
-  selected: Map<string, ResourceRef>;
-  counts: Map<string, number>;
-  text?: string;
-  inserted?: string;
-  pasteOffset?: number;
+type DraftSelections = BadgeDraft & {
   markdown?: boolean;
   activity?: { key: string; text: string; prepared: ReturnType<typeof prepareReferences> };
 };
@@ -120,7 +117,7 @@ const survivingPicks = (state: DraftSelections, text: string, next: Map<string, 
 
 const pruneSelections = (state: DraftSelections, text: string) => {
   const { selected, counts } = state;
-  if (!selected.size) return;
+  if (!selected.size || (state.text === text && !state.inserted && state.counts.size)) return;
   const next = new Map<string, number>();
   for (const { name } of referenceOccurrences(text, state.markdown)) next.set(name, (next.get(name) ?? 0) + 1);
   const kept = survivingPicks(state, text, next);
@@ -187,6 +184,7 @@ const createReferences = (
     prune(text);
     return text;
   };
+  const badges = createComposerBadges(workbench, projectId, markdown, state);
   const search: ReferenceSearch = async (query, signal, page) => {
     const candidates = await service.search(query, signal, page);
     const matches = candidates.filter(
@@ -194,17 +192,25 @@ const createReferences = (
     );
     const exact = matches.filter(({ resource }) => resource.shorthand?.toLowerCase() === query.toLowerCase());
     const suggestions = [...exact, ...matches.filter((match) => !exact.includes(match))];
-    return suggestions.map(({ resource, group }) => {
+    return suggestions.map(({ resource, group, description, indicator }) => {
       const kind = workbench.resources.getKind(resource.type, resource.extensionId);
       const title = resource.label ?? resource.shorthand ?? resource.id;
       const shorthand = resource.shorthand;
       const label = shorthand && !title.startsWith(shorthand) ? `${shorthand} · ${title}` : title;
       return {
         id: resourceKey(resource),
+        target: defaultPageResourceCodec.toUri(resource),
         label,
         description: resource.type,
         group: group || kind?.label || resource.type,
         icon: resource.icon ?? kind?.icon,
+        detail: description,
+        rowIcon: createElement(WorkbenchResourcePaletteIcon, {
+          icon: resource.icon ?? kind?.icon ?? "file-text",
+          iconColor: resource.iconColor,
+          iconLabel: resource.iconLabel,
+          indicator,
+        }),
         shorthand,
         select(prefix: string, query?: string) {
           const prior = referenceOccurrences(prefix, markdown);
@@ -282,7 +288,7 @@ const createReferences = (
   const moveTo = (draft: object) => {
     draftSelections.set(draft, state);
   };
-  return { search, prepare, prepareActivity, posted, linkHandler, prune, beforePaste, moveTo, recall };
+  return { search, ...badges, prepare, prepareActivity, posted, linkHandler, prune, beforePaste, moveTo, recall };
 };
 export type ComposerReferences = ReturnType<typeof createReferences>;
 export const useComposerReferences = (

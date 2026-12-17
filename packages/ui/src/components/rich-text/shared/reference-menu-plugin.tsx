@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import { type ReferenceSearch, ReferenceSearchContext, type ReferenceSuggestion } from "./reference-context";
 import { ReferenceList } from "./reference-list";
 import { $referencePrefix } from "./reference-prefix";
+import { $createResourceReferenceNode } from "./resource-reference-node";
 
 export class ReferenceOption extends MenuOption {
   readonly suggestion: ReferenceSuggestion;
@@ -108,7 +109,11 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
         if (node) {
           const prefix = $referencePrefix(node, readDraft);
           if (prefix === null) return close();
-          node.replace($createTextNode(`${option.suggestion.select(prefix, node.getTextContent())} `)).selectEnd();
+          const { label, icon, target, select } = option.suggestion;
+          const text = select(prefix, node.getTextContent());
+          const reference = $createResourceReferenceNode({ text, icon, label, target });
+          node.replace(reference);
+          reference.insertAfter($createTextNode(" ")).selectEnd();
         }
         close();
       }}

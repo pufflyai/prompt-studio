@@ -75,6 +75,8 @@ test("the picker caps each kind without continuing, but typed references can che
       return Array.from({ length: 28 }, (_, i) => ({
         id: String(i),
         label: `Session ${i}`,
+        description: "Latest reply",
+        indicator: { icon: "circle-check", color: "green.500", label: "Completed" },
         resource: { type: "session", id: String(i) },
         activate() {},
       }));
@@ -86,6 +88,11 @@ test("the picker caps each kind without continuing, but typed references can che
   const visible = await search(false);
   expect(visible.filter((item) => item.resource.type === "workspace")).toHaveLength(20);
   expect(visible.filter((item) => item.resource.type === "session")).toHaveLength(20);
+  expect(visible.find((item) => item.resource.type === "session")).toMatchObject({
+    group: "Sessions",
+    description: "Latest reply",
+    indicator: { icon: "circle-check", color: "green.500", label: "Completed" },
+  });
   expect(next.size).toBe(0);
   expect(await search(true)).toHaveLength(63);
   expect(next.get("sessions")).toBe("next");

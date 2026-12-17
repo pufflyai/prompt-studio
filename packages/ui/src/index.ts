@@ -142,6 +142,7 @@ export {
 export { UnresolvedSubmission, UnresolvedSubmissionError } from "./components/primitives/unresolved-submission";
 export { markdownLiteralRanges } from "./components/rich-text/shared/markdown-ast";
 export {
+  type ReferencePick,
   type ReferenceSearch,
   ReferenceSearchContext,
   type ReferenceSuggestion,

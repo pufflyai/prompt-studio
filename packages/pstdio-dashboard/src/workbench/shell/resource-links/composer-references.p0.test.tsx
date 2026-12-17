@@ -62,10 +62,24 @@ const checkRepeatedReferences = async (references: NonNullable<ReturnType<typeof
   references.prune("");
   const token = pick.select("See #RP-6 and ");
   const combined = await references.prepare(`See #RP-6 and ${token} then ${token}`);
+  expect(references.picks(`See #RP-6 and ${token} then ${token}`)).toMatchObject([
+    { offset: "See #RP-6 and ".length, text: token },
+  ]);
   expect(combined.targets.map((target) => target.id)).toEqual([report.id, sessionRef.id]);
   expect(combined.text.endsWith(` then ${token}`)).toBe(true);
   references.prune("");
   expect((await references.prepare(token)).targets).toEqual([]);
+  const restored = { offset: 0, text: token, target: pick.target };
+  references.syncBadges(token, [restored]);
+  references.syncBadges(token, []);
+  expect(references.picks(token)).toEqual([]);
+  references.syncBadges(token, [restored]);
+  expect((await references.prepare(token)).targets.map((ref) => ref.id)).toEqual([sessionRef.id]);
+  references.prune("");
+  references.syncBadges(token, [
+    { ...restored, target: pick.target?.replace("projectId=project", "projectId=elsewhere") },
+  ]);
+  expect(references.picks(token)).toEqual([]);
   const unchanged = pick.select("");
   references.prune(`${unchanged} and #RP-6`);
   expect((await references.prepare(`${unchanged} and #RP-`)).targets.map((item) => item.id)).toEqual([sessionRef.id]);

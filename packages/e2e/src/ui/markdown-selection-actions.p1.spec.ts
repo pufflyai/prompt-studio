@@ -90,7 +90,11 @@ test("selected text opens an editable comment popover and publishes the authored
     const option = page.getByRole("option", { name: /Discuss keyboard handling/ });
     await expect(option).toBeVisible();
     await option.click({ delay: 100 });
-    await expect(replyInput).toContainText(`#${target.shorthand}`);
+    await expect(replyInput.locator("[data-resource-reference]")).toHaveText(`#${target.shorthand}`);
+    await page.keyboard.press("Escape");
+    await expect(replyPopover).toHaveCount(0);
+    await thread.getByRole("button", { name: "Continue reply", exact: true }).click();
+    await expect(replyInput.locator("[data-resource-reference]")).toHaveText(`#${target.shorthand}`);
     await replyInput.fill("Clarify the timeout budget.");
     const receivedReply = Promise.withResolvers<void>();
     const releaseReply = Promise.withResolvers<void>();
@@ -126,7 +130,7 @@ test("selected text opens an editable comment popover and publishes the authored
     await commentInput.pressSequentially("#keybo");
     await expect(page.getByRole("option", { name: /Discuss keyboard handling/ })).toBeVisible();
     await commentInput.press("Enter");
-    await expect(commentInput).toContainText(`#${target.shorthand}`);
+    await expect(commentInput.locator("[data-resource-reference]")).toHaveText(`#${target.shorthand}`);
     await commentInput.press("Enter");
     await expect(activity.getByRole("button", { name: `#${target.shorthand}`, exact: true })).toBeVisible();
 

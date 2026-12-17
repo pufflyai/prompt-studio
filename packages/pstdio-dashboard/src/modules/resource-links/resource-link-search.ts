@@ -32,6 +32,7 @@ export const searchLinkResources = async (
       .map((item) => ({
         resource: item.resource,
         description: item.description,
+        indicator: item.indicator,
         group: item.group,
         open: item.activate
           ? async () => {
@@ -45,7 +46,8 @@ export const searchLinkResources = async (
           ? [
               {
                 resource: { ...item.resource, label: item.label, icon: item.resource.icon ?? item.icon },
-                description: item.group ?? group.title,
+                description: item.description,
+                indicator: item.indicator,
                 group: item.group ?? group.title,
                 open: () => item.activate(),
               },

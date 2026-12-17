@@ -7,11 +7,14 @@ import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { $getRoot } from "lexical";
 import type { ReactElement } from "react";
-import { type ForwardRefRenderFunction, forwardRef, useRef } from "react";
+import { type ForwardRefRenderFunction, forwardRef, useContext, useRef } from "react";
 import { ContentEditable } from "../shared/components/content-editable";
 import ToggleEditablePlugin from "../shared/plugins/ToggleEditablePlugin";
 import { TreeViewPlugin } from "../shared/plugins/TreeViewPlugin/TreeViewPlugin";
+import { $promptBadges } from "../shared/reference-badges";
+import { type ReferencePick, ReferenceSearchContext } from "../shared/reference-context";
 import { ReferenceMenuPlugin } from "../shared/reference-menu-plugin";
+import { ResourceReferenceNode } from "../shared/resource-reference-node";
 import { CommentPlugin } from "./plugins/CommentPlugin/CommentPlugin";
 import { CommentNode } from "./plugins/CommentPlugin/nodes/CommentNode/CommentNode";
 import { CommandMenuPlugin, type PromptCommand } from "./plugins/command-menu-plugin";
@@ -46,13 +49,14 @@ export interface PromptEditorProps {
   commands?: PromptCommand[];
 }
 
-const nodes = [CommentNode, MarkNode, SkillNode];
+const nodes = [CommentNode, MarkNode, SkillNode, ResourceReferenceNode];
 
 export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptEditorProps> = (props, ref) => {
   const { initialSelection, onSelectionChange, defaultState, debug = false, isEditable = true, placeholder } = props;
   const { focusRequested = false, onFocusRequestComplete } = props;
   const { onChange, onError = () => {}, onSubmit, onRecallPrevious, onRecallNext, commands = [] } = props;
 
+  const references = useContext(ReferenceSearchContext);
   const initialConfig = {
     namespace: "PROMPT_EDITOR",
     nodes,
@@ -62,6 +66,7 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
     theme,
   };
 
+  const previousPicks = useRef<ReferencePick[]>([]);
   const previousTextRef = useRef<string>(getTextFromSerializedEditorState(defaultState));
   const placeholderNode: ReactElement | ((isEditable: boolean) => ReactElement | null) = placeholder ?? (
     <Text
@@ -96,7 +101,16 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
               const root = $getRoot();
               const rawText = $getTextContent(root);
 
-              if (rawText !== previousTextRef.current) {
+              // A pre-submit remount clears the editor before the host reads its picks.
+              const badges = references ? $promptBadges() : [];
+              if (rawText) references?.syncBadges?.(rawText, badges);
+              // Two recalled messages can have the same aliases but different targets.
+              const prior = previousPicks.current;
+              const changedPicks =
+                badges.length !== prior.length ||
+                badges.some((badge, i) => badge.target !== prior[i]?.target || badge.offset !== prior[i]?.offset);
+              previousPicks.current = badges;
+              if (rawText !== previousTextRef.current || changedPicks) {
                 previousTextRef.current = rawText;
                 onChange?.(rawText, editorState.toJSON());
               }

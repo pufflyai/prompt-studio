@@ -1,11 +1,12 @@
 import type { ResourceAnchor, ResourceAnchorPage, ResourceAnchorQuery, ResourceRef } from "@pstdio/sdk/extensions";
-import type { NavigationTarget } from "../../model";
+import type { NavigationTarget, ResourceBrowseEntry } from "../../model";
 import type { OperationStatus } from "../../model/registries/mutations/operation-types";
 
 export interface ResourceLinkCandidate {
   resource: ResourceRef;
   target?: NavigationTarget;
   description?: string;
+  indicator?: ResourceBrowseEntry["indicator"];
   group?: string;
   fallbackLabel?: string;
   open?: (placement?: "registered", source?: ResourceRef) => void | Promise<void>;

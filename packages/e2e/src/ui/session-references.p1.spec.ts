@@ -58,7 +58,13 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   const alias = label.includes(" · ") ? label.split(" · ")[0]! : "Session-A";
   await suggestion.click();
   await expect(editor).toBeFocused();
-  await expect(editor).toContainText(`#${alias}`);
+  await expect(editor.locator("[data-resource-reference]")).toHaveText(`#${alias}`);
+  await expect(editor.locator("[data-resource-reference] svg")).toBeVisible();
+  await editor.press("ControlOrMeta+a");
+  await editor.press("Backspace");
+  await expect(editor).toHaveText("");
+  await editor.press("ControlOrMeta+z");
+  await expect(editor.locator("[data-resource-reference]")).toHaveText(`#${alias}`);
   // The chosen identity survives a reload, even if a different owner later
   // offers the same shorthand.
   await expect
@@ -75,13 +81,17 @@ test("choosing a # reference keeps chat focus and links only after send", async 
     )
     .toBe(true);
   expect(additions).toEqual([]);
+  await page.reload();
+  await expect(editor.locator("[data-resource-reference]")).toHaveText(`#${alias}`);
+  await editor.click();
+  await editor.press("ControlOrMeta+End");
   await editor.pressSequentially(` <something> [something] and #${ticket.shorthand}`);
   await expect(menu).toContainText("Restore keyboard focus");
   await expect(menu.getByRole("option", { name: /Restore keyboard focus/ }).locator("svg")).toBeVisible();
   expect(await clearOfEditor()).toBe(true);
   await editor.press("Enter");
   await expect(menu).toBeHidden();
-  await expect(editor).toContainText(`#${ticket.shorthand}`);
+  await expect(editor.locator("[data-resource-reference]")).toHaveText([`#${alias}`, `#${ticket.shorthand}`]);
   expect(additions).toEqual([]);
   await editor.press("Enter");
   await expect(

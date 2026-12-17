@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext, type ReactNode } from "react";
 
 export interface ReferenceSuggestion {
   id: string;
@@ -6,6 +6,9 @@ export interface ReferenceSuggestion {
   description: string;
   group?: string;
   icon?: string;
+  rowIcon?: ReactNode;
+  detail?: string;
+  target?: string;
   shorthand?: string;
   select(prefix: string, query?: string): string;
 }
@@ -14,9 +17,19 @@ export type ReferenceSearch = (
   signal: AbortSignal,
   page?: { cursors?: ReadonlyMap<string, string>; next: Map<string, string> },
 ) => Promise<ReferenceSuggestion[]>;
+export interface ReferencePick {
+  offset: number;
+  text: string;
+  icon?: string;
+  label?: string;
+  target?: string;
+}
+export type ReferencePicks = (text: string) => ReferencePick[];
 export const ReferenceSearchContext = createContext<
   | {
       search: ReferenceSearch;
+      picks?: ReferencePicks;
+      syncBadges?(text: string, badges: ReferencePick[]): void;
       prune(text: string): void;
       beforePaste?(offset: number): void;
       recall?(prompt: string): string;

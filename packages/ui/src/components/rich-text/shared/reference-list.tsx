@@ -1,7 +1,9 @@
-import { Box, chakra, Icon, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, Icon, Text, useSlotRecipe } from "@chakra-ui/react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { FileText } from "lucide-react";
 import { Fragment, type RefObject, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { PaletteGroupLabel } from "@/components/command-palette/palette-list";
+import { ListRow } from "@/components/list-row/list-row";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { resolveIconComponent } from "@/utils/resolve-icon-component";
 import type { ReferenceOption } from "./reference-menu-plugin";
@@ -84,46 +86,28 @@ export const ReferenceList = (props: ReferenceListProps) => {
       >
         {!options.length && <Text role="status">{pending ? "Searching…" : "No matching resources"}</Text>}
         {options.map((option, index) => {
-          const { group, description, label, icon, shorthand } = option.suggestion;
+          const { group, description, label, icon, rowIcon, detail } = option.suggestion;
           const previous = options[index - 1]?.suggestion;
           const heading = group ?? description;
-          const title =
-            shorthand && label.startsWith(shorthand) && label !== shorthand
-              ? label.slice(shorthand.length).replace(/^\s*[·—:-]?\s*/, "")
-              : label;
           return (
             <Fragment key={option.key}>
-              {heading !== (previous?.group ?? previous?.description) && (
-                <Text css={styles.itemGroupLabel} truncate>
-                  {heading}
-                </Text>
-              )}
-              <chakra.button
+              {heading !== (previous?.group ?? previous?.description) && <PaletteGroupLabel label={heading} />}
+              <ListRow
+                variant="full-width"
                 id={active ? `typeahead-item-${index}` : `${menuId}-typeahead-item-${index}`}
                 ref={option.setRefElement}
-                role="option"
-                type="button"
+                label={label}
+                description={detail}
+                icon={rowIcon ?? <Icon as={resolveIconComponent(icon ?? "") ?? FileText} boxSize="3.5" aria-hidden />}
                 aria-label={label}
                 aria-disabled={pending}
                 tabIndex={-1}
-                css={styles.item}
-                aria-selected={selectedIndex === index}
+                isSelected={selectedIndex === index}
                 data-searchable-menu-row=""
-                data-highlighted={selectedIndex === index ? "" : undefined}
                 onMouseDown={(event) => event.preventDefault()}
                 onPointerMove={() => !pending && onHighlight(index)}
-                onClick={() => !pending && onSelect(option)}
-              >
-                <Icon as={resolveIconComponent(icon ?? "") ?? FileText} css={styles.itemIndicator} aria-hidden />
-                {shorthand && title !== label && (
-                  <Text as="span" css={styles.itemCommand}>
-                    {shorthand}
-                  </Text>
-                )}
-                <Text as="span" truncate>
-                  {title}
-                </Text>
-              </chakra.button>
+                onActivate={() => !pending && onSelect(option)}
+              />
             </Fragment>
           );
         })}

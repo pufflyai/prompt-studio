@@ -145,6 +145,7 @@ export const ResourceBadge = (props: ResourceBadgeProps) => {
       </chakra.span>
       <Tooltip content={tooltip ?? fileName} disabled={tooltip === false}>
         <Text
+          as="span"
           maxW={{ base: "14rem" }}
           textOverflow="ellipsis"
           whiteSpace="nowrap"
