@@ -1,4 +1,12 @@
 {
+  "commands.parentLaneOptions.title": "상위 티켓 레인 옵션 목록",
+  "settings.parentLane.title": "상위 티켓 레인 태그 옵션",
+  "settings.parentLane.description": "비워 두면 하위 티켓이 있는 티켓을 표시합니다. 태그 옵션을 선택하면 조건에 맞는 티켓이 보드 대신 레인에 표시됩니다.",
+  "commands.queryTicketLaneRows.title": "티켓 레인의 행 조회",
+  "commands.readTicketLaneDetails.title": "티켓 레인 상세 정보 조회",
+  "params.ticketLane.tagId": "태그",
+  "params.ticketLane.optionId": "태그 옵션",
+  "params.ticketLane.id": "상위 티켓 ID",
   "navigation.files": "파일",
   "navigation.workspaces": "작업 공간",
   "navigation.sessions": "세션",

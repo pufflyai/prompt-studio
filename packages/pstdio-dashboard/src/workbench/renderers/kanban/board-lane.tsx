@@ -110,7 +110,9 @@ export const BoardLane = (props: BoardLaneProps) => {
       revision: crypto.randomUUID(),
     }),
   });
-  const result = page.value;
+  // Reconcile the selection against the same accepted snapshot used by board reads,
+  // even while React is still committing the previous page transition.
+  const result = page.acceptedValue;
   const current = result?.rows.find((row) => row.id === selected?.id);
   const selectedId = selected?.id;
   const missing = Boolean(selectedId && result && !page.loading && !page.error && !current);

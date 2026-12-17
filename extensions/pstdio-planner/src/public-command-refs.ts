@@ -1,4 +1,4 @@
-import { commandRef } from "@pstdio/sdk/extensions";
+import { commandRef, type KanbanRendererQueryParams, type ViewFilterRule } from "@pstdio/sdk/extensions";
 
 export interface PlannerTicket {
   id: string;
@@ -45,7 +45,40 @@ const plannerCommand = commandRef.forExtension({ publisher: "pstdio", name: "pla
 
 // This module owns the planner's public command contract. Consumers import these
 // references instead of repeating the planner identity or command ids.
+export interface TicketLaneQueryScope {
+  /** Supply both IDs to select a tag option, or omit both for tickets with children. */
+  tagId?: string;
+  optionId?: string;
+  /** Board status keys, with the localized unassigned key last when present. */
+  columnKeys?: string[];
+  /** Each scope defaults to false. Use "all" to include both states. */
+  archived?: boolean | "all" | "none";
+  draft?: boolean | "all";
+}
+
 export const planner = {
+  /** Page by board position, or read one eligible row by ID. Pass the cursor and revision to continue. */
+  queryTicketLaneRows: plannerCommand<
+    TicketLaneQueryScope & {
+      sorts?: KanbanRendererQueryParams["sorts"];
+      rowId?: string;
+      limit?: number;
+      cursor?: string;
+      revision?: string;
+    },
+    {
+      rows: { id: string; title: string; columnKey: string }[];
+      nextCursor: string | null;
+      revision: string;
+      /** Keeps tickets that appear in the lane out of the lower board. */
+      baseRule?: ViewFilterRule;
+    }
+  >("query-ticket-lane-rows"),
+  /** Counts direct children outside the selected lane tag option across statuses before card filters. */
+  readTicketLaneDetails: plannerCommand<
+    TicketLaneQueryScope & { id: string },
+    { shorthand: string; optionId?: string; priority: string[]; linkedTicketCount: number } | null
+  >("read-ticket-lane-details"),
   readTickets: plannerCommand<
     { limit?: number; cursor?: string },
     { tickets: PlannerTicket[]; total: number; cursor: string | null; revision: string }

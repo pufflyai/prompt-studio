@@ -17,6 +17,7 @@ import { listTicketTemplatesCommand } from "./list-ticket-templates";
 import { listTicketsCommand } from "./list-tickets";
 import { openTicketsCommand } from "./open-tickets";
 import { pullTicketCommand } from "./pull-ticket";
+import { queryTicketLaneRowsCommand, readTicketLaneDetailsCommand } from "./query-ticket-lane-rows";
 import { queryTicketsCommand } from "./query-tickets";
 import { readTicketAttachmentCommand } from "./read-ticket-attachment";
 import { readTicketsCommand } from "./read-tickets";
@@ -128,6 +129,8 @@ export const plannerCommands = [
   proposalRefinedCommand,
   approveProposalCommand,
   breakIntoSubTicketsCommand,
+  queryTicketLaneRowsCommand,
+  readTicketLaneDetailsCommand,
   queryTicketsCommand,
   readTicketsCommand,
   listTicketsCommand,
