@@ -42,6 +42,7 @@ export const MarkdownFileContent = (props: MarkdownFileContentProps) => {
           placeholder={content.placeholder ?? "Write…"}
           sectionNavigation={sectionNavigation}
           selectionToolbar={props.selectionToolbar}
+          onOpenLink={props.onOpenLink}
           onSourceSelection={props.onSourceSelection}
           onActiveSectionChange={onActiveSectionChange}
           errorNotice={errorNotice}
@@ -62,6 +63,7 @@ export const MarkdownFileContent = (props: MarkdownFileContentProps) => {
           placeholder={content.placeholder ?? "Write…"}
           sectionNavigation={sectionNavigation}
           selectionToolbar={props.selectionToolbar}
+          onOpenLink={props.onOpenLink}
           onSourceSelection={props.onSourceSelection}
           onActiveSectionChange={onActiveSectionChange}
           errorNotice={errorNotice}
@@ -76,6 +78,7 @@ export const MarkdownFileContent = (props: MarkdownFileContentProps) => {
         <LazyMarkdownEditor
           key={editorKey}
           selectionToolbar={props.selectionToolbar}
+          onOpenLink={props.onOpenLink}
           defaultState={content.content ?? ""}
           focusOnOpen={focusOnOpen}
           isEditable={editable}

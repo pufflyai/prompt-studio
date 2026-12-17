@@ -23,6 +23,7 @@ export interface FileRendererContentViewProps {
   errorNotice: ReactNode;
   contributionCanSave: boolean;
   selectionToolbar?: MarkdownEditorProps["selectionToolbar"];
+  onOpenLink?: MarkdownEditorProps["onOpenLink"];
   onSourceSelection?: MarkdownEditorProps["onSourceSelection"];
   onActiveSectionChange?: (sectionId: string | null) => void;
   onChange: (value: string) => void;
