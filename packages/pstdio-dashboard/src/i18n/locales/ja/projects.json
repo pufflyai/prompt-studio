@@ -143,21 +143,16 @@
         "actionFailed": "接続操作に失敗しました",
         "oauthAuthorizationFailed": "ログインが完了しませんでした。接続をやり直してください。"
       },
-      "environmentAccess": {
-        "empty": "この拡張機能は環境変数を要求していません。",
-        "credentials": "認証情報",
-        "store": "接続先の Prompt Studio サーバーが稼働するコンピューターの資格情報マネージャーに値を保存し、このプロジェクトで {{extension}} に使用を許可します。既存の値を保持するには空欄のままにしてください。",
-        "title": "環境へのアクセス",
-        "description": "この拡張機能が起動するプログラムは、資格情報マネージャーまたは Prompt Studio の起動環境で選択された値を使用できます。アクセスを取り消すと、保存された認証情報が削除されます。",
-        "notAllowed": "許可されていません",
-        "partlyAllowed": "{{total}} 件中 {{count}} 件を許可",
-        "allowed": "許可済み",
-        "stale": "アクセスを許可した後に拡張機能が変更されました。名前をもう一度許可してください。",
-        "allow": "選択項目を許可",
-        "revoke": "取り消す",
-        "fileAccess": "ファイルへのアクセスは制限されません。拡張機能は引き続き、あなたのアカウントがアクセスできるすべてのファイルを読み書きできます。",
-        "actionFailed": "環境へのアクセスは変更されませんでした",
-        "loadError": "環境へのアクセスを読み込めませんでした。"
+      "credentials": {
+        "title": "認証情報",
+        "remove": "削除",
+        "undo": "元に戻す",
+        "removeLabel": "{{label}} を削除",
+        "undoLabel": "{{label}} の削除を取り消す",
+        "serverValue": "サーバーの値を使用",
+        "pendingRemoval": "保存時に削除",
+        "actionFailed": "認証情報を保存できませんでした",
+        "loadError": "認証情報を読み込めませんでした"
       },
       "detail": {
         "back": "拡張機能",

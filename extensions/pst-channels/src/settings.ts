@@ -15,7 +15,7 @@ import { changeSlackWorkspace, newSlackConnection, onAssignedDevice, startConnec
 import { slackTokenVariable } from "./gateway-protocol";
 
 import { settingsActions, sourceSettings } from "./settings-actions";
-import { alertStatus } from "./setup-status";
+import { alertStatus, readConnectionStatus } from "./setup-status";
 import { slackAppTokenVariable } from "./slack-ingress";
 import { discoverSlack, type SlackDetails } from "./slack-setup";
 import { type Connection, channelsChanged, type Health, readConnection, writeConnection } from "./store";
@@ -41,14 +41,10 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
     ),
     offline: t(l10n("settings.offline", "Offline")),
   };
-  if (!supportsCredentials && value?.health === "credential_unavailable")
-    return t(
-      l10n(
-        "settings.oldHost",
-        "Turn Slack off and save. Update Prompt Studio to enter tokens here, or set the Slack environment variables before launch and grant access in Extensions. Then turn Slack on and save.",
-      ),
-    );
+  if (!supportsCredentials && (!value || value.health === "credential_unavailable"))
+    return t(l10n("settings.oldHost", "Update Prompt Studio to enter Slack tokens here."));
   if (!value) return t(l10n("settings.connect", "Connect a workspace"));
+  if (!value.desired) return status.stopped;
   if (value.health === "verified" && !value.inboundAppId) return t(l10n("settings.sendOnly", "Sending only"));
   return status[value.health];
 };
@@ -71,12 +67,7 @@ const setupFields = async (
               "To receive messages, disconnect Slack and save. Enter the Socket Mode app token, reconnect and save.",
             ),
           )
-        : t(
-            l10n(
-              "settings.sendOnlyLegacy",
-              "To receive messages, set CHANNELS_SLACK_APP_TOKEN before launch and grant access in Extensions. Reconnect Slack.",
-            ),
-          );
+        : t(l10n("settings.sendOnlyLegacy", "Update Prompt Studio to enter the Socket Mode app token here."));
     if (sourceCount === undefined)
       return t(l10n("settings.sourcesUnavailable", "Cannot load Slack sources. Reopen Slack settings to try again."));
     if (sourceCount > 0)
@@ -156,7 +147,7 @@ const form = defineView({
       ctx,
       input?: ControlsQueryParams & { supportsCredentialFields?: boolean; locale?: string },
     ): Promise<SettingsResult> {
-      const { record, value } = await readConnection(ctx.storage);
+      const { record, value } = await readConnectionStatus(ctx);
       const t = labels(input?.locale);
       const enabled = value?.desired ?? true;
       const locked = Boolean(value?.desired || value?.runId);

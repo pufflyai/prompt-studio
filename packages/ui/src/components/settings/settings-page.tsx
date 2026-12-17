@@ -61,7 +61,7 @@ export const SettingsActions = (props: SettingsChanges) => {
         </Button>
       </HStack>
       {error ? (
-        <ActionErrorSlot edge="below">
+        <ActionErrorSlot edge="below-end">
           <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
         </ActionErrorSlot>
       ) : null}

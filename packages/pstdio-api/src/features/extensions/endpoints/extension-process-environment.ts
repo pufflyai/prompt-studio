@@ -32,7 +32,7 @@ export const grantExtensionProcessEnvironmentRoute = createRoute({
   path,
   tags: ["Extensions"],
   description:
-    "Allow the selected requested names for this project and the observed extension source. Credential edits keep other grants for the same source. A names-only request replaces the grant.",
+    "Allow the selected requested names for this project and the observed extension source. Credential edits keep other grants for the same source. A null value removes the credential and its grant. A names-only request replaces the grant.",
   request: {
     params,
     body: { content: { "application/json": { schema: grantExtensionProcessEnvironmentSchema } } },

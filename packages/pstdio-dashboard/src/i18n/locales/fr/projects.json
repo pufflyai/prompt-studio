@@ -148,21 +148,16 @@
         "actionFailed": "Échec de l’action sur la connexion",
         "oauthAuthorizationFailed": "La connexion a échoué. Réessayez de vous connecter au service."
       },
-      "environmentAccess": {
-        "empty": "Cette extension ne demande aucune variable d’environnement.",
-        "credentials": "Identifiants",
-        "store": "Les valeurs sont enregistrées dans le gestionnaire d’identifiants de l’ordinateur qui héberge le serveur Prompt Studio connecté. {{extension}} pourra les utiliser dans ce projet. Laissez les champs vides pour conserver les valeurs actuelles.",
-        "title": "Accès à l’environnement",
-        "description": "Les programmes lancés par cette extension peuvent utiliser les valeurs sélectionnées dans le gestionnaire d’identifiants ou l’environnement de démarrage de Prompt Studio. Révoquer l’accès supprime les identifiants enregistrés.",
-        "notAllowed": "Non autorisé",
-        "partlyAllowed": "{{count}} sur {{total}} autorisés",
-        "allowed": "Autorisé",
-        "stale": "L’extension a changé depuis l’autorisation. Autorisez de nouveau les noms.",
-        "allow": "Autoriser la sélection",
-        "revoke": "Révoquer",
-        "fileAccess": "Cela ne limite pas l’accès aux fichiers. L’extension peut toujours lire et modifier tous les fichiers accessibles à votre compte.",
-        "actionFailed": "L’accès à l’environnement n’a pas été modifié",
-        "loadError": "Impossible de charger l’accès à l’environnement."
+      "credentials": {
+        "title": "Identifiants",
+        "remove": "Supprimer",
+        "undo": "Annuler",
+        "removeLabel": "Supprimer {{label}}",
+        "undoLabel": "Annuler la suppression de {{label}}",
+        "serverValue": "Utiliser la valeur du serveur",
+        "pendingRemoval": "Suppression à l’enregistrement",
+        "actionFailed": "Impossible d’enregistrer les identifiants",
+        "loadError": "Impossible de charger les identifiants"
       },
       "detail": {
         "back": "Extensions",

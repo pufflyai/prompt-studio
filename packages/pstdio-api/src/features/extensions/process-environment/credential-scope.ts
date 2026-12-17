@@ -67,10 +67,12 @@ export const prepareGrant = (
   source: CheckedSource,
   previous: ProcessEnvironmentGrant | undefined,
   next: ProcessEnvironmentGrant,
-  values: Record<string, string>,
+  values: Record<string, string | null>,
 ) => {
   const current = effectiveGrant(source, previous);
   if (current && Object.keys(values).length) next.names = [...new Set([...current.names, ...next.names])];
+  // Forgetting a credential also revokes the name, so it cannot fall back to the launch environment.
+  next.names = next.names.filter((name) => values[name] !== null);
   const scope = previous?.credentialScope;
   const reusable = current ?? verifiedGrant(source, previous);
   const retained = Object.entries(reusable?.secretRefs ?? {}).filter(

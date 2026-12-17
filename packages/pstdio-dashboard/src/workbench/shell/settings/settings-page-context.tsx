@@ -5,12 +5,16 @@ import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCore } from "../../model";
 import { settingsLeaveGuard } from "./settings-leave-guard";
 
+export interface CredentialDraft {
+  save: () => Promise<{ hasCredentials: boolean }>;
+  removeOnly: boolean;
+}
 export interface SettingsCredentialFieldsProps {
   projectId: string;
   extensionId: string;
   labels: Record<string, string>;
   disabled: boolean;
-  onDraft: (draft?: { save: () => Promise<void> }) => void;
+  onDraft: (draft?: CredentialDraft) => void;
 }
 export interface SettingsHostFields {
   renderExtensionIcon?: (extensionId: string, size: "xs" | "sm") => ReactNode;

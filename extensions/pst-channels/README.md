@@ -9,15 +9,15 @@ In the linked project on that device, install this package with `pst extensions 
 ## Set up Slack
 
 1. Install a bot for a single Slack workspace. Grant `chat:write` and invite the bot to the intended channel. For replies, [configure Socket Mode, read permissions and event subscriptions](#accept-slack-threads) before entering tokens. Use the same app for both tokens.
-2. In **Settings**, expand **Channels** under **Project** and choose **Slack**. Enter the bot token and the Socket Mode app token for incoming messages. Connect and save. Check the workspace name.
-3. Choose **Add source** and paste a Slack channel link or ID. Invite the app to that channel.
+2. In **Settings**, expand **Channels** under **Project** and choose **Slack**. Enter **Slack bot token**. To receive messages, also enter **App token (to receive messages)**. Click **Save**. Check the workspace name.
+3. Once Slack shows **Connected** with an app token, choose **Add source** and paste a Slack channel link or ID. Invite the app to that channel.
 4. In **Allowed users**, enter Slack profile links or member IDs separated by commas. **Leaving this blank allows everyone in the channel to start requests.** Everyone who can see the thread can read replies.
 5. Under **Respond to**, choose **Mentions only** (default) or **Mentions and follow-ups** to continue a thread without another mention.
-6. Choose one **Target**. **New session** starts a session per thread with the provider, model and options you select. An existing session shares context across threads. For **Supervisor**, [approve the audience](#use-supervisor) first. Confirm the source.
+6. Choose one **Target**. **New session** starts a session per thread with the provider, model and options you select. An existing session shares context across threads. For **Supervisor**, [approve the audience](#use-supervisor) first. Click **Add source** to save.
 
-Mention the app from an allowed account and verify its reply in the thread. Repeat for each Slack channel. **Edit source** loads its current settings. **Remove source** stops incoming requests for that channel. Outbound permissions are separate. To disconnect or replace credentials, turn **Connect to Slack** off and save. Prompt Studio stores tokens in the host credential manager (Keychain on macOS). Blank credential fields keep saved values. Revoke the extension’s environment access to remove access.
+Mention the app from an allowed account and verify its reply in the thread. Repeat for each Slack channel. **Edit source** loads its current settings. **Remove source** stops incoming requests for that channel. Outbound permissions are separate. To disconnect or replace credentials, turn **Connect to Slack** off and save. Prompt Studio stores tokens in the host credential manager (Keychain on macOS). Blank credential fields keep saved values. To forget a token, click **Remove** beside its field and save.
 
-Slack connections can handle outbound delivery alone or also accept threads through Socket Mode. Stop the connection before changing its Slack workspace or revoking the credentials in Slack. Removing the project extension stops its host-owned gateway. Tokens saved in Settings stay available across verified updates from the same registry in the same folder when the requested names stay the same. Review name changes in **Settings → Project → Environment access** and select **Channels**. Local edits and changes of origin require a new grant.
+Slack connections can handle outbound delivery alone or also accept threads through Socket Mode. Stop the connection before changing its Slack workspace or revoking the credentials in Slack. Removing the project extension stops its host-owned gateway. Tokens saved in Settings stay available across verified updates from the same registry in the same folder when the requested names stay the same. If the requested credentials or the extension source change, re-enter the tokens in **Settings → Channels → Slack**.
 
 ```sh
 pst pstdio.channels connections create --team-id T123

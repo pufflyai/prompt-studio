@@ -20,7 +20,7 @@ export const extensionProcessEnvironmentPermissionSchema = z.object({
 
 export const grantExtensionProcessEnvironmentSchema = z.object({
   names: z.array(variableNameSchema).min(1),
-  /** Write-only. Providing values preserves other grants and credentials for the same source. */
+  /** Write-only edits. Null removes the credential and its grant. Omitted credentials for the same source are preserved. */
   credentials: z
     .record(
       variableNameSchema,
@@ -28,7 +28,8 @@ export const grantExtensionProcessEnvironmentSchema = z.object({
         .string()
         .min(1)
         .max(8192)
-        .regex(/^[^\0]+$/),
+        .regex(/^[^\0]+$/)
+        .nullable(),
     )
     .optional(),
   /** The `sourceIdentity` the person saw when choosing names. */

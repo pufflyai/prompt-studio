@@ -25,7 +25,7 @@ test.each(["outage", "rejected", "stale"])("credential saves stop before apply o
   const get = spyOn(api, "get").mockResolvedValue({ ...permission, sourceIdentity: "new" });
   if (scenario === "stale") grant.mockResolvedValueOnce({ ...permission, sourceIdentity: "new", stale: true });
   if (scenario === "outage") get.mockRejectedValueOnce(new Error("offline"));
-  let draft: { save(): Promise<void> } | undefined;
+  let draft: { save(): Promise<unknown> } | undefined;
   const input = { value: "" };
   let tree: ReactTestRenderer | undefined;
   try {
@@ -52,7 +52,7 @@ test.each(["outage", "rejected", "stale"])("credential saves stop before apply o
     await act(async () => {
       await expect(draft!.save()).rejects.toThrow(
         scenario === "stale"
-          ? i18n.t("projects:projectSettings.extensionsPanel.environmentAccess.actionFailed")
+          ? i18n.t("projects:projectSettings.extensionsPanel.credentials.actionFailed")
           : "source changed",
       );
     });
@@ -74,6 +74,50 @@ test.each(["outage", "rejected", "stale"])("credential saves stop before apply o
     await act(async () => tree?.unmount());
     get.mockRestore();
     grant.mockRestore();
+    client.clear();
+  }
+});
+
+test("a removed field cannot bring back a pending deletion when it reappears", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(["extension-process-environment", "project", "test.tool"], {
+    projectId: "project",
+    extensionId: "test.tool",
+    sourceIdentity: "same",
+    requested: ["BOT", "APP"],
+    storedNames: ["BOT"],
+    granted: ["BOT", "APP"],
+    stale: false,
+  });
+  const onDraft = () => {};
+  const form = (labels: Record<string, string>) => (
+    <ChakraProvider value={psTheme}>
+      <QueryClientProvider client={client}>
+        <SettingsCredentials
+          projectId="project"
+          extensionId="test.tool"
+          labels={labels}
+          disabled={false}
+          onDraft={onDraft}
+        />
+      </QueryClientProvider>
+    </ChakraProvider>
+  );
+  const both = { BOT: "Bot token", APP: "App token" };
+  let tree: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      tree = create(form(both));
+    });
+    const field = () => tree!.root.findAllByType(Input)[1]!;
+    expect(field().props.placeholder).toBe("Use server value");
+    await act(async () => tree!.root.findByProps({ "aria-label": "Remove App token" }).props.onClick());
+    expect(field().props.disabled).toBe(true);
+    await act(async () => tree!.update(form({ BOT: "Bot token" })));
+    await act(async () => tree!.update(form(both)));
+    expect(field().props.disabled).toBe(false);
+  } finally {
+    await act(async () => tree?.unmount());
     client.clear();
   }
 });

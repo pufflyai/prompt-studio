@@ -148,21 +148,16 @@
         "actionFailed": "Falló la acción de conexión",
         "oauthAuthorizationFailed": "No se completó el inicio de sesión. Vuelve a intentar la conexión."
       },
-      "environmentAccess": {
-        "empty": "Esta extensión no solicita variables de entorno.",
-        "credentials": "Credenciales",
-        "store": "Los valores se guardan en el gestor de credenciales del equipo donde se ejecuta el servidor de Prompt Studio conectado. {{extension}} podrá usarlos en este proyecto. Deja los campos en blanco para conservar los valores actuales.",
-        "title": "Acceso al entorno",
-        "description": "Los programas que inicia esta extensión pueden usar los valores seleccionados del gestor de credenciales o del entorno de inicio de Prompt Studio. Revocar el acceso elimina las credenciales guardadas.",
-        "notAllowed": "No permitido",
-        "partlyAllowed": "{{count}} de {{total}} permitidos",
-        "allowed": "Permitido",
-        "stale": "La extensión cambió desde que se permitió el acceso. Vuelve a permitir los nombres.",
-        "allow": "Permitir selección",
-        "revoke": "Revocar",
-        "fileAccess": "Esto no limita el acceso a archivos. La extensión puede seguir leyendo y modificando cualquier archivo al que acceda tu cuenta.",
-        "actionFailed": "No se cambió el acceso al entorno",
-        "loadError": "No se pudo cargar el acceso al entorno."
+      "credentials": {
+        "title": "Credenciales",
+        "remove": "Eliminar",
+        "undo": "Deshacer",
+        "removeLabel": "Eliminar {{label}}",
+        "undoLabel": "Deshacer la eliminación de {{label}}",
+        "serverValue": "Usar el valor del servidor",
+        "pendingRemoval": "Se eliminará al guardar",
+        "actionFailed": "No se pudieron guardar las credenciales",
+        "loadError": "No se pudieron cargar las credenciales"
       },
       "detail": {
         "back": "Extensiones",

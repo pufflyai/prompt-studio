@@ -417,8 +417,19 @@ rejected. So are names reserved for Prompt Studio and package registries: anythi
 { "pstdio": { "processEnvironment": ["ANTHROPIC_API_KEY"] } }
 ```
 
-Declaring a name grants nothing. In **Settings → Project → Environment access**, choose the extension,
-select the names and click **Allow selected**. You can also use the CLI.
+Declaring a name grants nothing. To ask for a credential, return a label for each name in
+`credentialFields` from your [Settings controls query](0014-api-versioning.md) when
+`supportsCredentialFields` is true. For example, return
+`credentialFields: { ANTHROPIC_API_KEY: "Anthropic API key" }`. Handle `validateOnly` without
+writing in your apply handler. The host renders password fields and saves their values in the
+system credential manager. The extension's query and apply handlers never receive those values.
+
+Enter a value and click **Save** to make it available to the extension in this project.
+An empty field keeps the saved value. Choose **Remove** and save to delete it and revoke
+the name. Removing credentials alone does not run the extension's apply handler.
+
+For existing integrations that use a variable from the server's launch environment, the CLI
+can grant or revoke access explicitly.
 
 ```sh
 pst extensions permissions show acme.agent
@@ -426,15 +437,15 @@ pst extensions permissions grant acme.agent --names ANTHROPIC_API_KEY --source-i
 pst extensions permissions revoke acme.agent
 ```
 
-The same owner-authenticated API backs both:
+The owner-authenticated API backs both workflows.
 `GET`, `PUT` and `DELETE /v1/projects/{projectId}/extension-process-environment/{extensionId}`.
 `PUT` takes the names and the `sourceIdentity` the caller read, and is refused with `409` when the
 source has changed since then. Scoped machine tokens cannot call these routes.
 
 A grant covers one project. Values saved in Settings stay available across verified updates of
 the same extension from the host's configured registry, in the same folder, when the requested
-names stay the same. If that list changes, review the names in **Environment access** and
-allow the ones you want. Selected saved values from the same verified origin are reused.
+names stay the same. If that list changes, review the credential fields in the extension’s
+settings and enter the values you want to use.
 
 Locally changed code, a different origin, and names inherited from the launch environment
 need fresh permission after a source change. Grants saved before origin tracking remain tied

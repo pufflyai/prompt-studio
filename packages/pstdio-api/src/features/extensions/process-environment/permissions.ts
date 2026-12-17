@@ -77,7 +77,7 @@ const describe = (projectId: string, source: CheckedSource, saved?: ProcessEnvir
 };
 
 const grantHint = (extensionId: string) =>
-  `Allow them in Settings → Project → Environment access, or run \`pst extensions permissions show ${extensionId}\` and then \`pst extensions permissions grant\`.`;
+  `Enter credentials in the extension’s settings, or run \`pst extensions permissions show ${extensionId}\` and then \`pst extensions permissions grant\`.`;
 
 interface SourceChecks {
   releaseRegistry?: string;
@@ -149,12 +149,15 @@ export const createProcessEnvironmentPermissions = (
     next: ProcessEnvironmentGrant | undefined,
     reason: Error,
     validate?: () => Promise<CheckedSource>,
-    values: Record<string, string> = {},
+    values: Record<string, string | null> = {},
   ) => {
     const source = await validate?.();
     const map = await grants();
     const previous = map.get(key);
-    if (next && source) prepareGrant(source, previous, next, values);
+    if (next && source) {
+      prepareGrant(source, previous, next, values);
+      if (!next.names.length) next = undefined;
+    }
     const affected = [...(leases.get(key) ?? [])].filter(
       (lease) =>
         lease.identity !== next?.sourceIdentity ||
@@ -183,7 +186,7 @@ export const createProcessEnvironmentPermissions = (
     next: ProcessEnvironmentGrant | undefined,
     reason: Error,
     validate?: () => Promise<CheckedSource>,
-    values?: Record<string, string>,
+    values?: Record<string, string | null>,
     afterRevoke?: () => Promise<void>,
   ) => {
     const run = (changes.get(key) ?? Promise.resolve()).then(async () => {

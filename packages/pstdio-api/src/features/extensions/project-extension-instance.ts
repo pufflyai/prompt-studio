@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { ProjectExtensionInstance } from "pstdio-api-contracts";
 import { gitSourceSchema } from "pstdio-api-contracts";
@@ -7,7 +8,12 @@ import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
 import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { parseLinkedFolderRef } from "./linked-folder-source";
+import { requestedNames } from "./process-environment/credential-scope";
 import { currentPackDetails } from "./retired-extensions";
+
+// Uninstall can retain the database row to restore user data on reinstall.
+export const hasInstalledSource = (record: { installedSource: { source_path: string } }) =>
+  existsSync(record.installedSource.source_path);
 
 export const publicExtensionVisibility = (extensionId: string | undefined, sourceRef?: string | null) =>
   extensionId && parseRegistrySourceRef(sourceRef)?.id === extensionId ? ("public" as const) : ("unknown" as const);
@@ -100,7 +106,7 @@ export const toProjectExtensionInstance = (
 ): ProjectExtensionInstance => {
   const manifest = (installedSource.manifest_json ?? {}) as Record<string, unknown>;
   const incompatible = compatibilityError(installedSource, { upgradable: options.canUpgrade });
-  const processEnvironment = (manifest.pstdio as { processEnvironment?: string[] } | undefined)?.processEnvironment;
+  const processEnvironment = requestedNames(installedSource);
   const linkedFolder = parseLinkedFolderRef(installedSource.source_ref)?.path;
   return {
     id: instance.id,
@@ -130,7 +136,7 @@ export const toProjectExtensionInstance = (
       diskSourceHash && installedSource.source_hash && diskSourceHash !== installedSource.source_hash,
     ),
     ...(linkedFolder ? { linkedFolder } : {}),
-    ...(processEnvironment ? { processEnvironment } : {}),
+    ...(processEnvironment.length ? { processEnvironment } : {}),
     ...(Array.isArray(manifest.extensionPack)
       ? currentPackDetails(
           installedSource.extension_id,

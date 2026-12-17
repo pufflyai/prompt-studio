@@ -69,6 +69,15 @@ test("approved external targets isolate Slack threads, recover admission, and re
   expect(f.workspaces).toHaveLength(2);
 });
 
+test("new Slack threads use the harness selected after channel approval", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const harness = { harnessId: "pstdio.harness-copilot.harness.copilot", model: "new-model" };
+  await configureAgent(f.ctx, { agentId: f.agent.id, expectedRevision: f.agent.configRevision, harness });
+  await startExternal.run(f.context(gateway), { ...f.start(), revision, prompt: "Review" });
+  expect(f.inputs[0]?.target).toMatchObject({ kind: "new", harness, workspaceId: f.workspaces[0] });
+});
+
 test("approved Slack requests stay on the assigned device without an account lookup", async () => {
   const f = await fixture();
   f.ctx.account.projectSyncStatus = async () => {

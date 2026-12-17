@@ -14,6 +14,7 @@ export const mapViewToolbarActions = (
     args: action.params,
     params: localizeParamSchema(action.input, text, record.extensionId),
     submitLabel: action.submitLabel,
+    confirmOnSubmitFor: action.confirmOnSubmit ? record.extensionId : undefined,
     disabled: action.disabled,
     when: action.when,
   }));

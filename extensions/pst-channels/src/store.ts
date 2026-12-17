@@ -141,8 +141,8 @@ export const readDestination = async (storage: ExtensionStorageApi, alias: strin
 export const writeDestination = (storage: ExtensionStorageApi, observed: StorageRecord, next: Destination) =>
   save(storage, observed, { ...next, audienceRevision: storage.ids.create() });
 
-// Supervisor can review this audience before approving a source. No delivery grant is created.
-export const registerSourceAudience = async (
+// Stage a new destination for the same commit as the binding. No delivery grant is created.
+export const prepareSourceAudience = async (
   storage: ExtensionStorageApi,
   teamId: string,
   channelId: string,
@@ -167,17 +167,19 @@ export const registerSourceAudience = async (
     alias = `slack-${Bun.CryptoHasher.hash("sha256", storage.ids.create(), "hex").slice(0, 20)}`;
     previous = await readDestination(storage, alias);
   }
-  if (
-    previous.value ||
-    !(await writeDestination(storage, previous.record, {
+  if (previous.value) throw new Error("The Slack destination changed. Check the channel and try again.");
+  return {
+    recordId: previous.record.recordId,
+    expectedRevision: previous.record.revision,
+    replace: {
       schema: 1,
       alias,
       teamId,
       channelId,
+      audienceRevision: storage.ids.create(),
       ...(channelName ? { channelName } : {}),
-    }))
-  )
-    throw new Error("The Slack destination changed. Check the channel and try again.");
+    } satisfies Destination,
+  };
 };
 
 export const listDestinations = (storage: ExtensionStorageApi, cursor?: string) =>

@@ -22,14 +22,7 @@ import {
   unavailable,
 } from "./external-policy";
 import { externalWorkspace, retireExternalWorkspace, SnapshotChanged } from "./external-workspace";
-import {
-  agentRef,
-  agentSchema,
-  loadAgent,
-  requireDevice,
-  requireExecutionWorkspace,
-  supportsSupervisorHarness,
-} from "./profiles";
+import { agentRef, agentSchema, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
 import { hash } from "./runs";
 import { agentKey, StaleRevision, saveRecords } from "./storage";
 
@@ -212,7 +205,6 @@ const submit = async (
       const sessionId = await alertSession(ctx, agent.id, input.alertOccurrenceId, agent.deviceId);
       return admit({ kind: "existing", sessionId });
     }
-    if (!supportsSupervisorHarness(agent.harness.harnessId)) throw unavailable();
     await requireExecutionWorkspace(ctx, agent);
     // A new thread starts from the instructions and memory of the agent record that guards admission.
     const workspace = await externalWorkspace(

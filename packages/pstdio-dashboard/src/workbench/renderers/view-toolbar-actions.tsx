@@ -48,6 +48,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
     workbench,
     actions,
     context,
+    settings: Boolean(props.settings),
     onRequestParams: setRequest,
     onCommandError: (error) => setError(error instanceof Error ? error.message : String(error)),
   });

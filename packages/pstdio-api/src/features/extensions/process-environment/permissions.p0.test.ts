@@ -48,6 +48,26 @@ const setup = () => {
 };
 
 describe("saved environment credentials", () => {
+  test("removing one credential never exposes a launch value or drops another credential", async () => {
+    const { permissions, stored, create, source } = setup();
+    const project = "project-1";
+    const id = "acme.agent";
+    const { sourceIdentity } = await permissions.read(project, id);
+    const edit = (credentials: Record<string, string | null>) =>
+      permissions.grant(project, id, { names: Object.keys(credentials), sourceIdentity, credentials });
+    await edit({ GH_TOKEN: "first", ANTHROPIC_API_KEY: "second" });
+    await edit({ GH_TOKEN: null, ANTHROPIC_API_KEY: "third" });
+    expect([...stored.values()]).toEqual(["third"]);
+    await expect(create().authorize(project, source("hash-1"), ["GH_TOKEN"])).rejects.toThrow("not granted");
+    expect(await create().read(project, id)).toMatchObject({
+      storedNames: ["ANTHROPIC_API_KEY"],
+      granted: ["ANTHROPIC_API_KEY"],
+    });
+    await edit({ ANTHROPIC_API_KEY: null });
+    expect(stored.size).toBe(0);
+    expect(await create().read(project, id)).toMatchObject({ storedNames: [], granted: [], stale: false });
+  });
+
   test("credential edits preserve other current names and never restore revoked or stale access", async () => {
     const { permissions, stored, sources, source, create } = setup();
     const project = "project-1";

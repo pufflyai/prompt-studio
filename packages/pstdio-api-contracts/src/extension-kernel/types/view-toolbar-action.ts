@@ -12,6 +12,8 @@ export interface ViewToolbarAction<TParams extends Struct = Struct> {
   params?: Record<string, unknown>;
   input?: ParamObjectSchema;
   submitLabel?: string;
+  /** In Settings, submit the input form as owner confirmation for this extension's own command. */
+  confirmOnSubmit?: boolean;
   when?: string;
   disabled?: boolean;
 }

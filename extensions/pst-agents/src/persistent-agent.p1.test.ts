@@ -16,7 +16,7 @@ const opencode = { harnessId: "pstdio.harness-open-code.harness.opencode" };
 const workspace = { id: "workspace-1", projectId: "test-project", rootPath: "/workspace" };
 const provenance = [{ kind: "user-authored" as const }];
 
-async function fixture() {
+async function fixture(harness = codex) {
   const submitted: (Extract<SessionSubmissionInput["target"], { kind: "new" }> & { prompt: string })[] = [];
   const workspaces: Array<{ id: string; params: unknown }> = [];
   let fail = false;
@@ -75,7 +75,7 @@ async function fixture() {
   const agent = await createAgent(ctx, {
     name: "Architect",
     identity: "Keep changes small.",
-    harness: codex,
+    harness,
     workspaceId: workspace.id,
   });
   return {
@@ -95,6 +95,14 @@ async function fixture() {
     },
   };
 }
+
+test("Supervisor starts a session with the selected harness in its own folder", async () => {
+  const harness = { harnessId: "pstdio.harness-pi.harness.pi", model: "provider/model" };
+  const { ctx, agent, submitted, workspaces } = await fixture(harness);
+  await wakeAgent(ctx, { agentId: agent.id, key: "first", prompt: "Review this change" });
+  expect(submitted).toHaveLength(1);
+  expect(submitted[0]).toMatchObject({ harness, workspaceId: workspaces[0]!.id });
+});
 
 describe("approved project knowledge", () => {
   test("finds the new agent and its initial memory through the project’s indexed pages", async () => {

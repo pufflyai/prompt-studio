@@ -1,8 +1,9 @@
 import { type CommandContext, commandRef, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { configureSource, inboundCommands, ownerConnection } from "./bindings";
+import { configureSource, connectBeforeAdding, currentSource, inboundCommands, ownerConnection } from "./bindings";
 import { newSlackConnection } from "./connection";
 import { type Binding, readBinding } from "./inbound-store";
 import { canReceive } from "./session-target";
+import { isSlackConnected } from "./setup-status";
 import { discoverSlack, parseChannel } from "./slack-setup";
 import { type Connection, readConnection, readDestination } from "./store";
 
@@ -104,33 +105,28 @@ const memberIds = (input: string) =>
     .join(",");
 
 // Scope the dialog to a specific installation and source, without exposing internal revisions.
-export const sourceSnapshot = (connection?: Connection, binding?: Binding) =>
+export const sourceSnapshot = (connection: Connection, binding?: Binding) =>
   Bun.CryptoHasher.hash(
     "sha256",
     JSON.stringify([
-      connection?.teamId,
-      connection?.inboundAppId,
-      connection?.workspaceId,
-      connection?.deviceId,
-      connection?.generation,
+      connection.teamId,
+      connection.inboundAppId,
+      connection.workspaceId,
+      connection.deviceId,
+      connection.generation,
       binding?.channelId,
       binding?.generation,
     ]),
     "hex",
   );
-export const currentSource = (connection: Connection, binding?: Binding) =>
-  binding &&
-  binding.teamId === connection.teamId &&
-  binding.appId === connection.inboundAppId &&
-  binding.workspaceId === connection.workspaceId &&
-  (binding.enabled || binding.pendingRetirement?.enableAfterRetirement)
-    ? binding
-    : undefined;
-
 const checkSource = async (ctx: CommandContext, channel: string, snapshot: string, editing: boolean) => {
   const { channelId, teamId } = parseChannel(channel.trim());
   if (!channelId) throw new Error("Paste a Slack channel link or ID.");
-  const { record, value: connection } = await ownerConnection(ctx);
+  const { record, value: connection } = await ownerConnection(
+    ctx,
+    editing ? "Reconnect Slack to manage this source." : connectBeforeAdding,
+  );
+  if (!editing && !(await isSlackConnected(ctx, connection))) throw new Error(connectBeforeAdding);
   if (teamId && teamId !== connection.teamId) throw new Error("Select a channel in the connected Slack workspace.");
   const { value: binding } = await readBinding(ctx.storage, channelId);
   const current = currentSource(connection, binding);

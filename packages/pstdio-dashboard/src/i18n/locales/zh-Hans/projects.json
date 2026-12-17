@@ -143,21 +143,16 @@
         "actionFailed": "连接操作失败",
         "oauthAuthorizationFailed": "登录未完成。请尝试重新连接。"
       },
-      "environmentAccess": {
-        "empty": "此扩展未请求任何环境变量。",
-        "credentials": "凭据",
-        "store": "值将保存到运行所连接的 Prompt Studio 服务器的计算机上的凭据管理器中，{{extension}} 可在此项目中使用这些值。留空可保留现有值。",
-        "title": "环境访问",
-        "description": "此扩展启动的程序可以使用凭据管理器或 Prompt Studio 启动环境中的所选值。撤销访问权限会删除已保存的凭据。",
-        "notAllowed": "未允许",
-        "partlyAllowed": "已允许 {{count}}/{{total}}",
-        "allowed": "已允许",
-        "stale": "允许访问后扩展已更改。请重新允许这些名称。",
-        "allow": "允许所选项",
-        "revoke": "撤销",
-        "fileAccess": "这不会限制文件访问。扩展仍可读取和更改你的账户可访问的任何文件。",
-        "actionFailed": "未更改环境访问",
-        "loadError": "无法加载环境访问。"
+      "credentials": {
+        "title": "凭据",
+        "remove": "移除",
+        "undo": "撤销",
+        "removeLabel": "移除{{label}}",
+        "undoLabel": "撤销移除{{label}}",
+        "serverValue": "使用服务器值",
+        "pendingRemoval": "保存时移除",
+        "actionFailed": "无法保存凭据",
+        "loadError": "无法加载凭据"
       },
       "detail": {
         "back": "扩展",
