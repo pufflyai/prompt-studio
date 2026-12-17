@@ -117,6 +117,7 @@ export const menuSlotRecipe = defineSlotRecipe({
         },
       },
       commands: {
+        content: { minWidth: "0", maxWidth: "none", zIndex: "popover" },
         item: {
           _highlighted: {
             ...highlightedItem,

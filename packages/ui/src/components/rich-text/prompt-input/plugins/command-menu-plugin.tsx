@@ -57,7 +57,7 @@ const CommandMenu = (props: CommandMenuProps) => {
   }, [highlighted]);
   return (
     <div>
-      <Box ref={menu} css={styles.content} position="fixed" minW="0" maxW="none" zIndex="popover">
+      <Box ref={menu} css={styles.content} position="fixed">
         <ScrollArea maxH="var(--composer-menu-height)" showHorizontalScrollbar={false}>
           {options.map((option, index) => (
             <Tooltip
