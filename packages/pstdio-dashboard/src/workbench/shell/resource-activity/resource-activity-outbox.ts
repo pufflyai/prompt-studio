@@ -26,12 +26,25 @@ const createOutbox = (resource: ResourceRef) => {
     posts = posts.map((post) => (post.input.key === key ? { ...post, ...change } : post));
     for (const listener of listeners) listener();
   };
+  // Saves in one thread run in send order, so the server's timestamps keep that order; threads save in parallel.
+  const lanes = new Map<string, Promise<unknown>>();
+  const lane = ({ replyToId, reviewFinding }: PublishResourceActivity) =>
+    replyToId ?? (reviewFinding ? `finding:${reviewFinding.reviewId}:${reviewFinding.index}` : "");
   const run = async (key: string) => {
     const publish = senders.get(key);
-    if (!publish) return;
+    const post = posts.find((item) => item.input.key === key);
+    if (!publish || !post) return;
     update(key, { error: undefined });
+    const name = lane(post.input);
+    const previous = lanes.get(name);
+    const saving = previous ? previous.then(publish) : publish();
+    const tail = saving.catch(() => undefined);
+    lanes.set(name, tail);
+    void tail.then(() => {
+      if (lanes.get(name) === tail) lanes.delete(name);
+    });
     try {
-      const entry = await publish();
+      const entry = await saving;
       senders.delete(key);
       update(key, { entry });
       return entry;
@@ -48,7 +61,7 @@ const createOutbox = (resource: ResourceRef) => {
   };
   return {
     get: () => posts,
-    /** Shows the comment at once; sends run concurrently, and a retry reuses the key so it cannot duplicate. */
+    /** Shows the comment at once and saves it in the background; a retry reuses the key so it cannot duplicate. */
     send: (
       api: ResourceActivityBinding["api"],
       input: PublishResourceActivity,

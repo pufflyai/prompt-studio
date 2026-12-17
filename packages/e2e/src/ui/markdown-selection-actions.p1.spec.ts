@@ -117,27 +117,33 @@ test("selected text opens an editable comment popover and publishes the authored
     await expect(thread.getByText("Clarify the timeout budget.", { exact: true })).toBeVisible();
     await expect(commentInput).toHaveText("Independent top-level draft.");
 
-    // Comments send in parallel: the composer clears at once, while earlier saves are still running.
-    const heldPosts: Array<() => Promise<void>> = [];
-    const bothReceived = Promise.withResolvers<void>();
+    // Sending never waits: the composer clears at once while the earlier comment is still saving,
+    // and comments save in send order so they keep their places once saved.
+    const firstReceived = Promise.withResolvers<void>();
+    const releaseFirst = Promise.withResolvers<void>();
     await page.route(
       "**/activity/publish",
       async (route) => {
-        heldPosts.push(() => route.continue());
-        if (heldPosts.length === 2) bothReceived.resolve();
+        firstReceived.resolve();
+        await releaseFirst.promise;
+        await route.continue();
       },
-      { times: 2 },
+      { times: 1 },
     );
     await activity.getByRole("button", { name: "Submit comment", exact: true }).click();
     await expect(commentInput).toHaveText("");
+    await firstReceived.promise;
     await commentInput.fill("A second comment right away.");
     await activity.getByRole("button", { name: "Submit comment", exact: true }).click();
     await expect(commentInput).toHaveText("");
-    await bothReceived.promise;
-    await expect(activity.locator("article[data-activity-entry]")).toHaveCount(3);
-    await Promise.all(heldPosts.map((post) => post()));
-    await expect(activity.getByText("A second comment right away.", { exact: true })).toBeVisible();
-    await expect(activity.locator("article[data-activity-entry]")).toHaveCount(3);
+    const roots = activity.locator("article[data-activity-entry]");
+    await expect(roots).toHaveCount(3);
+    releaseFirst.resolve();
+    await expect(roots.nth(1)).toContainText("Independent top-level draft.");
+    await expect(roots.nth(2)).toContainText("A second comment right away.");
+    await expect(roots.nth(2).getByRole("button", { name: "Reply", exact: true })).toBeAttached();
+    await expect(roots.nth(1).getByRole("button", { name: "Reply", exact: true })).toBeAttached();
+    await expect(roots).toHaveCount(3);
     await expect(activity.getByRole("alert")).toHaveCount(0);
     await expect(thread.getByText("Independent top-level draft.", { exact: true })).toHaveCount(0);
 

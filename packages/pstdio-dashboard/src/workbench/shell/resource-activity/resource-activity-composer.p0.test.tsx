@@ -12,7 +12,7 @@ const watch: ResourceActivityBinding["watch"] = async (_resource, input) => {
   await new Promise<void>((resolve) => input.signal.addEventListener("abort", () => resolve(), { once: true }));
 };
 
-test("posting shows the comment at once and lets the next post start while earlier saves run", async () => {
+test("posting shows each comment at once and saves comments in one thread in send order", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
   environment.IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,6 +29,8 @@ test("posting shows the comment at once and lets the next post start while earli
       publish: async (target, input) => {
         sending.push(input.body);
         await release.promise;
+        // A real save takes a round trip, so saves in send order get distinct timestamps.
+        await new Promise((resolve) => setTimeout(resolve, 2));
         return api.publish(target, input);
       },
     },
@@ -56,7 +58,8 @@ test("posting shows the comment at once and lets the next post start while earli
       expect(activity.draft.body).toBe("");
       expect(activity.busy).toBe(false);
     }
-    expect(sending).toEqual(["First", "Second"]);
+    // The second save waits for the first, so the server records them in the order they were sent.
+    expect(sending).toEqual(["First"]);
     expect(activity.items.map((entry) => entry.body)).toEqual(["Parent", "First", "Second"]);
     expect(activity.items.slice(1).every((entry) => !activity.posts.get(entry.id)?.error)).toBe(true);
     expect(reply.draft.body).toBe("Unsent reply");
@@ -64,6 +67,7 @@ test("posting shows the comment at once and lets the next post start while earli
       release.resolve();
       await Promise.all(posts);
     });
+    expect(sending).toEqual(["First", "Second"]);
     expect(activity.items.map((entry) => entry.body)).toEqual(["Parent", "First", "Second"]);
     expect(activity.posts.size).toBe(0);
     expect((await api.query({ resource })).items.map((entry) => entry.body).sort()).toEqual([
@@ -97,6 +101,8 @@ test("replies to different threads and a new comment all send at once", async ()
       publish: async (target, input) => {
         sending.push(input.body);
         await release.promise;
+        // A real save takes a round trip, so saves in send order get distinct timestamps.
+        await new Promise((resolve) => setTimeout(resolve, 2));
         return api.publish(target, input);
       },
     },
