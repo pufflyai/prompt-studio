@@ -40,7 +40,7 @@ function verifyViewer() {
   }
   const counts = read("deployed", "monitoring-counts");
   const nodes = read("deployed", "monitoring-active-nodes", "--range", "hour");
-  const cost = read("deployed", "monitoring-compute-cost", "--range", "hour");
+  const cost = read("deployed", "monitoring-compute-cost");
   if (
     counts.extensions !== null ||
     counts.accounts !== null ||
@@ -52,6 +52,18 @@ function verifyViewer() {
   }
   verifyDeployment();
   console.log("Ordinary account denied monitoring access");
+}
+
+function verifyResources(range: string, deployment: string) {
+  const infrastructure: Snapshot = read("relay", "status", "--section", "Infrastructure", "--range", range);
+  for (const id of ["cpu", "memory"]) {
+    const chart = infrastructure.panels.find((item) => item.id === id);
+    if (
+      infrastructure.deployment?.id !== deployment ||
+      !chart?.points.some((p) => p.time === infrastructure.end && p.value !== null && p.value >= 0)
+    )
+      throw new Error(`Missing current Relay ${id} reading`);
+  }
 }
 
 function verifyRelay(range: string, deployment: string) {
@@ -81,6 +93,7 @@ function verifyRelay(range: string, deployment: string) {
       throw new Error(`Unavailable Relay chart: ${id}`);
     }
   }
+  verifyResources(range, deployment);
   if (!snapshot.health.some((item) => item.state !== "Unknown")) throw new Error("Missing Relay health history");
   for (const id of [
     "http",
@@ -131,7 +144,7 @@ function verifyOperator() {
   ] as const) {
     const { activeNodes } = read("deployed", "monitoring-active-nodes", "--range", range);
     const { extensions, accounts } = read("deployed", "monitoring-counts");
-    const { monthlyUsd, instances, unpricedInstances } = read("deployed", "monitoring-compute-cost", "--range", range);
+    const { monthlyUsd, instances, unpricedInstances } = read("deployed", "monitoring-compute-cost");
     console.log({ range, activeNodes, extensions, accounts, monthlyUsd, instances, unpricedInstances });
     compare("EXPECTED_READY_NODES", activeNodes);
     compare("EXPECTED_EXTENSIONS", extensions);

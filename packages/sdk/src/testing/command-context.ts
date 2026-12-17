@@ -19,6 +19,7 @@ type ContextNamespace =
   | "workspaces"
   | "commands"
   | "events"
+  | "notifications"
   | "activity"
   | "notify"
   | "automation"
@@ -85,6 +86,7 @@ export const makeCommandContext = <TParams extends Record<string, unknown>>(inpu
     workspaces: { ...base.workspaces, ...overrides?.workspaces },
     commands: { ...base.commands, ...overrides?.commands },
     events: { ...base.events, ...overrides?.events },
+    notifications: { ...base.notifications, ...overrides?.notifications },
     activity: { ...base.activity, ...overrides?.activity },
     notify: { ...base.notify, ...overrides?.notify },
     automation: { ...base.automation, ...overrides?.automation },

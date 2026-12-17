@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runDesktopDevelopment } from "./dev-desktop-runner";
 import { resolveIsolatedHome } from "./dev-isolated";
+import { prepareMacDesktop } from "./mac-desktop-development";
 
 const STACK_NAME = "pstdio-desktop";
 const repoRoot = resolve(import.meta.dirname, "../..");
@@ -32,11 +33,15 @@ const main = async () => {
     PSTDIO_DESKTOP_EXTERNAL_RUNTIME: "1",
   };
   delete env.ELECTRON_RUN_AS_NODE;
-  const electron = spawn("bun", ["run", "--cwd", "clients/desktop", "start"], {
-    cwd: repoRoot,
-    env,
-    stdio: "inherit",
-  });
+  const desktop = resolve(repoRoot, "clients/desktop");
+  const electron =
+    process.platform === "darwin"
+      ? spawn(prepareMacDesktop(desktop, resolve(pstdioHome, "..")), ["dist/main.js"], {
+          cwd: desktop,
+          env,
+          stdio: "inherit",
+        })
+      : spawn("bun", ["run", "--cwd", "clients/desktop", "start"], { cwd: repoRoot, env, stdio: "inherit" });
   const stopElectron = () => electron.kill("SIGTERM");
   process.once("SIGINT", stopElectron);
   process.once("SIGTERM", stopElectron);

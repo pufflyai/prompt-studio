@@ -19,8 +19,8 @@ export const gatewayReactions = (
   write: (frame: Uint8Array) => Promise<unknown>,
   signal = new AbortController().signal,
 ) => {
-  // Only new submissions reach add. The durable inbox retains queued messages
-  // over restarts. Suppress repeated admission attempts until terminal cleanup.
+  // A native status may fail for the first time after file preparation.
+  // Deduplicate by actual attempts here and durable reaction markers in the gateway.
   const attempted = new Set<string>();
   const send = async (action: "add" | "remove", { teamId, botUserId, channelId, messageTs }: Target) => {
     if (teamId !== address.teamId || !botUserId) return;
@@ -28,8 +28,7 @@ export const gatewayReactions = (
   };
   return {
     add(event: Inbound) {
-      // A file outcome or retry also proves preparation already began on a prior gateway.
-      if (event.fileRetry || event.attachments?.length || attempted.has(event.id)) return;
+      if (attempted.has(event.id)) return;
       attempted.add(event.id);
       void send("add", event).catch(() => console.warn("Could not request Slack acknowledgement."));
     },

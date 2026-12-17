@@ -58,7 +58,10 @@ export function WorkspaceMonitoringDetail(props: DetailProps) {
   };
   const fields = detail
     ? [
-        [t("cloud-workspaces.template", "Template"), `${detail.template}@${detail.version}`],
+        [
+          t("cloud-workspaces.template", "Template"),
+          detail.version ? `${detail.template}@${detail.version}` : detail.template,
+        ],
         [t("cloud-workspaces.created-at", "Created at"), timestamp(detail.createdAt, unavailable)],
         [
           t("cloud-workspaces.monitoring-ready-at", "Ready at"),

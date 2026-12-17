@@ -84,6 +84,62 @@ const setup = async (options: { duringSteer?: (turns: HarnessTurnChannel) => voi
   return { handle, owner, turns, received, followUp, queue, queued, remove, idle };
 };
 
+test("only the final idle turn alerts when a provider remains open", async () => {
+  const { handle, owner, followUp, idle } = await setup();
+  const signals: unknown[] = [];
+  const off = handle.eventBus.subscribe((e) => {
+    if (e.table === "desktop_signals") signals.push(e.data);
+  });
+  const reply = (id: string) =>
+    owner.conversation!.push({
+      op: "add",
+      path: `/messages/${owner.conversation!.getMessages().length}`,
+      value: { id, role: "assistant", parts: [{ type: "text", text: "private" }] },
+    });
+  try {
+    await followUp("follow");
+    reply("a");
+    await idle();
+    expect(signals).toHaveLength(0);
+    reply("b");
+    await idle();
+    await idle();
+    expect(signals).toEqual([expect.objectContaining({ kind: "success" })]);
+  } finally {
+    off();
+    await handle.close();
+  }
+});
+
+test("a queued follow-up cannot hide a failed idle result", async () => {
+  const { handle, owner, followUp, idle, received } = await setup();
+  const signals: unknown[] = [];
+  const off = handle.eventBus.subscribe((e) => {
+    if (e.table === "desktop_signals") signals.push(e.data);
+  });
+  try {
+    await followUp("follow");
+    owner.conversation!.push({
+      op: "add",
+      path: `/messages/${owner.conversation!.getMessages().length}`,
+      value: {
+        id: "failed",
+        role: "system",
+        parts: [
+          { type: "error", errorType: "other", message: "failed" },
+          { type: "token_usage", inputTokens: 2, outputTokens: 1 },
+        ],
+      },
+    });
+    await idle();
+    expect(received).toHaveLength(1);
+    expect(signals).toEqual([expect.objectContaining({ kind: "failure" })]);
+  } finally {
+    off();
+    await handle.close();
+  }
+});
+
 test("a reply waits in the queue while the turn runs and goes in when the turn ends", async () => {
   const { handle, owner, received, followUp, queued, idle } = await setup();
   try {

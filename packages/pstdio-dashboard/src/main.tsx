@@ -25,6 +25,7 @@ import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirma
 import { DesktopStartupAppearance } from "@/modules/desktop/desktop-startup-appearance";
 import { createPerformanceMonitoring } from "@/modules/performance/module";
 import { BrowserAppHeader } from "@/modules/projects/components/browser-app-header";
+import { connectDesktopNotifications } from "@/modules/projects/desktop-notifications";
 import type { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
 import { connectDesktopResourceLinks } from "@/modules/projects/desktop-resource-links";
 import { createProjectSetupHandoff } from "@/modules/projects/setup/project-setup-handoff";
@@ -36,6 +37,7 @@ import { createDashboardProjectSelectionPersistence } from "@/shared/app/project
 import { BrowserSignInRequired } from "@/shared/components/browser-sign-in-required";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
 import { WebviewErrorContext } from "@/workbench/public/extensions";
+import { keepSubmittedLabelsIn } from "@/workbench/public/index";
 import { WorkbenchThemeProvider } from "@/workbench/public/react";
 import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import { DesktopProjectWorkbenches } from "./desktop-project-workbenches";
@@ -117,6 +119,7 @@ const renderDashboard = async () => {
       : sharedStorage;
   if (sharedStorage) await restoreDashboardLocalePreference(sharedStorage);
   keepDashboardChatDraftsIn(storage);
+  keepSubmittedLabelsIn(sharedStorage);
   const desktopLifecycle = resolveDesktopLifecycleBridge(window.promptStudioDesktop);
   const desktopWorkbenches = projectTabs
     ? startDesktopProjectWorkbenches(projectTabs.controller, storage, launch)
@@ -136,6 +139,10 @@ const renderDashboard = async () => {
     projectTabs?.controller.subscribeState,
     desktopUpgrade?.update,
   );
+  if (projectTabs && window.promptStudioDesktop?.notifications) {
+    const stop = connectDesktopNotifications(projectTabs.controller, window.promptStudioDesktop.notifications);
+    window.addEventListener("pagehide", stop, { once: true });
+  }
   if (stopDesktopCommands) window.addEventListener("pagehide", stopDesktopCommands, { once: true });
   if (stopDesktopUpdateNotices) window.addEventListener("pagehide", stopDesktopUpdateNotices, { once: true });
   // E2E specs and the packaged launch benchmark drive the visible workbench.

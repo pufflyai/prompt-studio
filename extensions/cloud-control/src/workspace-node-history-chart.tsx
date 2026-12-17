@@ -18,7 +18,7 @@ interface RunningNodesChartProps {
 export function RunningNodesChart({ nodes, locale, t }: RunningNodesChartProps) {
   const history = nodes?.nodeHistory;
   const title = t("cloud-workspaces.monitoring-running-nodes", "Running nodes");
-  const format = monitoringFormat(locale, t);
+  const format = monitoringFormat(locale, t, "UTC");
   let segment = 0;
   const points =
     history?.points.flatMap(({ time, value }) => {

@@ -227,11 +227,21 @@ const route = async (auth: Authentication, origin: string, request: Request, pat
 const workspaceAccessRoute = (auth: Authentication, request: Request, path: string) => {
   const match = /^\/v1\/devices\/([^/]+)\/workspace-access$/.exec(path);
   const check = path === "/v1/workspace-access/check";
-  if (!match && !check) return null;
+  const users = path === "/v1/workspace-access/users";
+  if (!match && !check && !users) return null;
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const access = auth.workspaceAccess;
   if (!access) return json({ error: "Cloud Workspaces unavailable" }, 404);
   const token = bearer(request);
+  if (users)
+    return access.check(token).then(async ({ accountId }) => {
+      const cursor = z
+        .string()
+        .max(512)
+        .parse(new URL(request.url).searchParams.get("cursor") ?? "");
+      const page = await auth.readDirectory(accountId, cursor);
+      return page ? json(page) : json({ error: "User directory access required" }, 403);
+    });
   return match
     ? access.issue(token, identitySchema.parse(decodeURIComponent(match[1]))).then((body) => json(body))
     : access.check(token).then((body) => json(body));
@@ -247,6 +257,7 @@ export const deviceHttp = async (auth: Authentication, address: string, request:
       "/v1/project-deletions",
       "/v1/publisher-identity",
       "/v1/workspace-access/check",
+      "/v1/workspace-access/users",
     ].includes(path) &&
     !/^\/v1\/(devices|workbenches|teams|team-invitations)(\/|$)/.test(path)
   )

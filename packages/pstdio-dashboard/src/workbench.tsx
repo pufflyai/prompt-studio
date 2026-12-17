@@ -27,6 +27,7 @@ import type { ProjectSetupHandoff } from "./modules/projects/setup/project-setup
 import { createRecentResourcesModule } from "./modules/recent-resources/module";
 import { createResourceLinksModule } from "./modules/resource-links/module";
 import { createSessionsModule } from "./modules/sessions/module";
+import { createDesktopNotificationsModule } from "./modules/settings/desktop-notifications";
 import { createSettingsModule } from "./modules/settings/module";
 import { createSidenavModule } from "./modules/sidenav/module";
 import { createTerminalModule } from "./modules/terminal/module";
@@ -84,6 +85,7 @@ export const createDashboardModules = (input: CreateDashboardModulesInput & { se
     createSessionsModule(),
     createNotificationsModule(),
     createPerformanceModule(input.settings, input.performance),
+    createDesktopNotificationsModule(),
     createUpdatesModule(),
     createTerminalModule(),
     projectOpening.module,

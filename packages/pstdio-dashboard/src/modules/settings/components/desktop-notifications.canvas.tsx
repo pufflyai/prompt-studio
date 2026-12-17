@@ -1,17 +1,12 @@
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { SettingsPage } from "@pstdio/ui";
-import { ParamEditorRow } from "@pstdio/ui/param-editor";
 import { Bell, BellRing } from "lucide-react";
+import { initialNotificationSettings } from "pstdio-api-contracts";
 import { useState } from "react";
-import { WorkbenchThemeProvider } from "../../workbench/shell/theme/workbench-theme-provider";
+import { WorkbenchThemeProvider } from "../../../workbench/public/react";
+import { DesktopNotificationSettings } from "./desktop-notifications";
 
-const modes = [
-  { id: "away", name: "When not viewing the session" },
-  { id: "background", name: "When the app is in the background" },
-  { id: "always", name: "Always" },
-  { id: "never", name: "Never" },
-];
 const events = [
   ["question", "Agent needs input"],
   ["approval", "Approval required"],
@@ -27,7 +22,7 @@ const examples = {
 };
 
 interface PreviewArgs {
-  permission: "ask" | "allowed" | "blocked" | "unsupported";
+  permission: "allowed" | "blocked" | "unsupported";
   example: (typeof events)[number][0];
   focus: "session" | "other" | "background";
 }
@@ -74,19 +69,10 @@ const SimulatedDesktop = (props: SimulatedDesktopProps) => {
 
 const NotificationSettings = (props: PreviewArgs) => {
   const { permission, example, focus } = props;
-  const [enabled, setEnabled] = useState(false);
-  const [mode, setMode] = useState("away");
-  const [options, setOptions] = useState({
-    question: true,
-    approval: true,
-    success: true,
-    failure: true,
-    sound: false,
-  });
+  const [options, setOptions] = useState(initialNotificationSettings);
+  const { mode } = options;
   const [testing, setTesting] = useState(false);
-  const asking = permission === "ask" && !enabled;
-  const available = permission === "allowed" || (permission === "ask" && enabled);
-  const active = available && mode !== "never";
+  const active = permission === "allowed" && mode !== "never";
   const visible = mode === "always" || focus === "background" || (mode === "away" && focus !== "session");
   const sample = testing ? "test" : example;
   return (
@@ -94,62 +80,17 @@ const NotificationSettings = (props: PreviewArgs) => {
       <Stack gap="md" maxW="34rem" mx="auto">
         <Box bg="bg" borderWidth="1px" borderColor="border.subtle" borderRadius="lg" h="29rem">
           <SettingsPage title="Notifications" icon={<Bell size="1em" />}>
-            {asking && (
-              <Stack gap="md" align="start">
-                <Text textStyle="body/S">
-                  Get alerts on this device when an agent needs you or finishes work. Session and project names may
-                  appear on your lock screen.
-                </Text>
-                <Button size="sm" variant="primary" onClick={() => setEnabled(true)}>
-                  Enable desktop notifications
-                </Button>
-              </Stack>
-            )}
-            {permission === "blocked" && (
-              <Text textStyle="body/S">
-                Notifications are blocked. Allow notifications for Prompt Studio in system settings, then return here.
-              </Text>
-            )}
-            {permission === "unsupported" && (
-              <Text textStyle="body/S">Desktop notifications are unavailable on this device.</Text>
-            )}
-            {available && (
-              <Stack gap="0">
-                <ParamEditorRow
-                  param={{ type: "selection", id: "mode", name: "Notify me", options: modes, defaultValue: mode }}
-                  onChange={(_, value) => {
-                    if (typeof value === "string") setMode(value);
-                    setTesting(false);
-                  }}
-                />
-                {active && (
-                  <>
-                    {events.map(([id, name]) => (
-                      <ParamEditorRow
-                        key={id}
-                        param={{ type: "boolean", id, name, defaultValue: options[id] }}
-                        onChange={(_, value) => setOptions((prev) => ({ ...prev, [id]: value === true }))}
-                      />
-                    ))}
-                    <Box my="sm" borderTopWidth="1px" borderColor="border.subtle" />
-                    <ParamEditorRow
-                      param={{ type: "boolean", id: "sound", name: "Play sound", defaultValue: options.sound }}
-                      onChange={(_, value) => setOptions((prev) => ({ ...prev, sound: value === true }))}
-                    />
-                    <Button
-                      alignSelf="start"
-                      mx="sm"
-                      mt="md"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setTesting(true)}
-                    >
-                      Send test notification
-                    </Button>
-                  </>
-                )}
-              </Stack>
-            )}
+            <DesktopNotificationSettings
+              supported={permission !== "unsupported"}
+              blocked={permission === "blocked"}
+              settings={options}
+              sources={new Map([["planner", "pstdio.planner"]])}
+              save={(next) => {
+                setOptions(next);
+                setTesting(false);
+              }}
+              test={() => setTesting(true)}
+            />
           </SettingsPage>
         </Box>
         <SimulatedDesktop
@@ -165,7 +106,7 @@ const NotificationSettings = (props: PreviewArgs) => {
 
 const themeStorage = { getItem: () => null, setItem: () => {} };
 export default {
-  title: "Proposals/PS-1528 Desktop notifications",
+  title: "Settings/Desktop notifications",
   fullscreen: true,
   description:
     "Change system access, session event and focus in the Frame editor. The preview uses local state and simulated notifications.",
@@ -188,7 +129,6 @@ export const DesktopNotifications = {
       label: "System access",
       options: [
         { value: "allowed", label: "Allowed" },
-        { value: "ask", label: "First use" },
         { value: "blocked", label: "Blocked" },
         { value: "unsupported", label: "Unavailable" },
       ],

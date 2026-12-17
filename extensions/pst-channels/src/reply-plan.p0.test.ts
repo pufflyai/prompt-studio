@@ -1415,14 +1415,70 @@ test("a multipart answer without a plan keeps its first text across retries", as
 });
 
 test("the plan keeps the eyes reaction, and the answer clears it", async () => {
-  const { state, posts, drain, finish, cleared } = await setup();
+  const { ctx, state, posts, drain, finish, cleared } = await setup();
+  let stopped = false;
+  Object.assign(ctx, {
+    stopWorking: () => {
+      stopped = true;
+    },
+  });
   await drain(2);
   state.messages = planned;
   await drain(2);
   expect(posts).toEqual([opening]);
   expect(cleared).toEqual([]);
+  expect(stopped).toBeTrue();
   finish("completed");
   await drain(4);
   expect(posts).toEqual([opening, "The build is green again."]);
   expect(cleared.length).toBeGreaterThan(0);
+});
+
+test.each([
+  "plan",
+  "multipart",
+])("an uncertain write after the first %s post can clear another owner's status", async (mode) => {
+  const { ctx, state, posts, transport, drain, finish } = await setup({ replyMode: "multipart" });
+  const posted: boolean[] = [];
+  Object.assign(ctx, {
+    stopWorking: (_event: unknown, maybePosted: boolean) => {
+      if (maybePosted) posted.push(true);
+    },
+  });
+  await drain(2);
+  if (mode === "plan") {
+    state.messages = planned;
+    await drain(2);
+    finish("completed");
+  } else {
+    state.messages = toolFirst("").slice(0, 2);
+    await drain(2);
+    finish("completed", toolFirst(`${"x".repeat(2900)}\n\n${"y".repeat(2900)}`));
+  }
+  const post = transport.post;
+  transport.post = async (input) => (posts.length ? { kind: "uncertain" } : post(input));
+  await drain(4);
+  expect(posts).toHaveLength(1);
+  expect(posted).toHaveLength(2);
+});
+
+test("abandoning an uncertain plan while running does not restore working status", async () => {
+  const { ctx, state, drain, storage, inbound, transport } = await setup();
+  await drain(2);
+  state.messages = planned;
+  transport.post = async () => ({ kind: "uncertain" });
+  await drain(2);
+  const journal = deliveryJournal(storage);
+  const plan = (await journal.read(planStepIds((await inbound())!, requestId).plan))!;
+  await resolveDelivery(journal, plan.id, plan.revision, { kind: "abandon" });
+  let restored = false;
+  Object.assign(ctx, {
+    workingIds: new Set(),
+    restoreOwner: () => {
+      restored = true;
+    },
+  });
+  await drain();
+  expect(restored).toBeFalse();
+  expect((await inbound())?.status).toBe("submitted");
 });

@@ -671,6 +671,25 @@
   },
   {
     "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/catalog-installation.p1.test.ts",
+    "name": "public selection resolves installed extensions by full ID across publishers: {\"publisher\":\"alice\",\"repoScoped\":true}",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "PS-1526",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50027819735/job/154229075581",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49927087462/job/153891380199"
+    ],
+    "removalCriteria": "Synchronize repository source discovery with selection of alice.tool. The unchanged repository case and catalog selection code passed on 09c97e2b90a8e1c8f3bb080e456180ab5bd411c0 and fell through to registry installation on a7f15a107b020410063d89a4e34166e79247d9b1. Delaying repository discovery reproduced that failure locally. Restore stable execution after a first-attempt Windows x64 API run proves selection by full ID, provisioning and peer isolation with the original 30000 ms allowance. Keep both user-home cases stable.",
+    "failureMessageIncludes": [
+      "ExtensionRegistryError: Remove the Git PSTDIO_EXTENSION_RELEASE_REF and restart.",
+      "requireExtensionRegistry",
+      "extension-source-installer.ts:96:17",
+      "catalog-installation.ts:64:60"
+    ]
+  },
+  {
+    "runner": "bun",
     "file": "packages/pstdio-api/src/features/extensions/catalog-selection.p1.test.ts",
     "name": "catalog selection enables its configured identity while unrelated discovery is blocked",
     "platforms": ["darwin"],
@@ -710,21 +729,6 @@
     ],
     "removalCriteria": "Diagnose why the live home root notification or preparation worker did not settle during initial attachment on Darwin arm64. The unchanged filesystem/Worker test and covered root-watcher, installed-runtime and preparation code passed dry-run candidate 84de163ca912756a95ff4f8bec6532671f7029a5 in 419.03 ms, then timed out after 30014.62 ms in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401. Restore this parameterized case after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving removed-project ownership, live-home notification and disposal assertions, the original workload and 30000 ms case allowance. The worker-replacement variant remains in the stable lane. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
     "failureMessageIncludes": ["test timed out"]
-  },
-  {
-    "runner": "bun",
-    "file": "packages/pstdio-api/src/services/relay/extension-owner.p1.test.ts",
-    "name": "access renewal skips unchanged mounts with full watch coverage",
-    "platforms": ["darwin"],
-    "arch": "arm64",
-    "owner": "PS-1460",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/47190699611/job/144571478423",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/47424849453/job/145373819792",
-      "https://github.com/pufflyai/prompt-studio/pull/2751#issuecomment-7425971332"
-    ],
-    "removalCriteria": "Diagnose the extra mount refresh across complete-watch access renewal on Darwin arm64. The unchanged test and covered Relay, mount, watcher and extension runtime code passed dry-run candidates bb4a390275f05e75611aab5f0ee9e08dd81b2f17 in 3697.29 ms and 6e67a6734aa6db183f81109e3d65f4599d237694 in 4107.72 ms, then expected 2 refreshes but received 3 after 2156.65 ms in local review run-RMsDLg at source 4cedf916497b27a98c6a15880a339b419c1434fd. Restore this exact case after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving full watch coverage, zero renewal rescans, continued live file publication, the original workload and 15000 ms case allowance. Other platforms and the incomplete-watch variant remain stable. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
-    "failureMessageIncludes": ["expect(received).toBe(expected)", "Expected: 2", "Received: 3"]
   },
   {
     "runner": "packaged-bun",

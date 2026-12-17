@@ -46,6 +46,7 @@ const cleanUpFailedStart = async (deps: SessionsRouteDeps, input: StartupFailure
     input.entry?.cancellationRequested ? "cancelled" : "failed",
     {
       expectedLastRequestStarted: input.session.last_request_started,
+      agentOutcome: true,
       submissionOutputPending,
     },
   );

@@ -39,19 +39,15 @@ test("the Machines table applies a native State filter", async ({ page }) => {
   const table = preview.getByRole("table");
   await expect(table.getByRole("row", { name: /Completed test run/ })).toBeVisible();
 
-  await preview.getByRole("button", { name: "Filter", exact: true }).click();
-  const picker = preview.getByTestId("filter-menu");
-  await picker.getByRole("button", { name: "State", exact: true }).click();
-  await picker.getByRole("textbox", { name: "Value", exact: true }).fill("Ready");
-  await picker.getByRole("button", { name: "Apply filter" }).click();
+  await preview.getByRole("button", { name: "All states", exact: true }).click();
+  await preview.getByRole("menuitem", { name: "Ready", exact: true }).click();
+  await expect(preview.getByRole("button", { name: "Ready", exact: true })).toBeVisible();
 
   await expect(table.getByRole("row", { name: /Web preview/ })).toBeVisible();
   await expect(table.getByRole("row", { name: /Completed test run/ })).toHaveCount(0);
 
-  await preview
-    .getByRole("button", { name: /Filter/ })
-    .first()
-    .click();
+  await preview.getByRole("button", { name: "Filter", exact: true }).click();
+  const picker = preview.getByTestId("filter-menu");
   await picker.getByRole("button", { name: "Template", exact: true }).click();
   await picker.getByRole("textbox", { name: "Value", exact: true }).fill("missing-template");
   await picker.getByRole("button", { name: "Apply filter" }).click();
@@ -109,7 +105,9 @@ test("Machines keeps both actions reachable while searching in a narrow pane", a
     page,
     "extensions/cloud-control/src/deployed-machines-table.canvas.tsx#Machines",
   );
-  await preview.getByRole("button", { name: "Narrow pane" }).click();
+  await preview.owner().evaluate((iframe) => {
+    iframe.style.width = "320px";
+  });
   await preview.getByRole("button", { name: "Search this view" }).click();
   const search = preview.getByRole("textbox", { name: "Search this view" });
   await search.fill("web");

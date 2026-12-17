@@ -67,7 +67,34 @@ if (process.platform !== "darwin") {
   );
 }
 
+const notifications: PromptStudioDesktopApi["notifications"] = {
+  read: () => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationRead),
+  save: (settings, previous) => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationSave, settings, previous),
+  test: () => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationTest),
+  submit: async (signal, visible) => {
+    const key = await ipcRenderer.invoke(DESKTOP_CHANNELS.notificationSubmit, signal);
+    if (key) await ipcRenderer.invoke(DESKTOP_CHANNELS.notificationDecision, key, visible());
+  },
+  onUnavailable: (listener) => {
+    const changed = () => listener();
+    ipcRenderer.on(DESKTOP_CHANNELS.notificationUnavailable, changed);
+    return () => ipcRenderer.off(DESKTOP_CHANNELS.notificationUnavailable, changed);
+  },
+  activate: (token) => ipcRenderer.invoke(DESKTOP_CHANNELS.notificationActivate, token),
+  onChange: (listener) => {
+    const changed = () => listener();
+    ipcRenderer.on(DESKTOP_CHANNELS.notificationChange, changed);
+    return () => ipcRenderer.off(DESKTOP_CHANNELS.notificationChange, changed);
+  },
+  onOpen: (listener) => {
+    const open = (_: Electron.IpcRendererEvent, ...args: Parameters<typeof listener>) => listener(...args);
+    ipcRenderer.on(DESKTOP_CHANNELS.notificationOpen, open);
+    return () => ipcRenderer.off(DESKTOP_CHANNELS.notificationOpen, open);
+  },
+};
+
 const desktopApi: PromptStudioDesktopApi = Object.freeze({
+  notifications,
   saveFile: (input: Parameters<PromptStudioDesktopApi["saveFile"]>[0]) =>
     ipcRenderer.invoke(DESKTOP_CHANNELS.saveFile, input),
   cancelQuit: () => ipcRenderer.invoke(DESKTOP_CHANNELS.cancelQuit),

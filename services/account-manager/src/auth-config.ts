@@ -21,6 +21,7 @@ const schema = z
     origin,
     audience: origin,
     workspaceApiBaseUrl: origin.optional(),
+    directoryAccounts: z.array(z.string().min(1)).optional(),
     secret: z.string().min(32),
     projectDeletionRelayToken: z
       .string()

@@ -34,14 +34,20 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
     icon: agent.icon ? () => <ExtensionIcon name={agent.icon} size="xs" /> : undefined,
   }));
   const storedDefault = project?.default_agent_id ?? "";
-  const selectedHarnessId = harnessOptions.some((option) => option.value === storedDefault) ? storedDefault : "";
+  // Without an enabled saved default, sessions use the only enabled harness. The menu
+  // locks a single-harness list, so select it here or its models can never be picked.
+  const onlyHarnessId = harnessOptions.length === 1 ? harnessOptions[0].value : "";
+  const selectedHarnessId = harnessOptions.some((option) => option.value === storedDefault)
+    ? storedDefault
+    : onlyHarnessId;
   const selectedHarness = agents.find((agent) => agent.id === selectedHarnessId);
 
   const { data: models = [], isLoading: isModelsLoading } = useAgentModels(selectedHarnessId, {
     enabled: Boolean(selectedHarnessId),
     projectId,
   });
-  const storedModelId = project?.default_agent_model ?? "";
+  // A saved model belongs to the saved harness; sessions ignore it for the fallback harness.
+  const storedModelId = storedDefault === selectedHarnessId ? (project?.default_agent_model ?? "") : "";
   const selectedModelId = models.some((model) => model.id === storedModelId)
     ? storedModelId
     : (findAgentModel(models, undefined)?.id ?? "");
