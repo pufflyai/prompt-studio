@@ -187,8 +187,10 @@ export const routinesList = defineCommand({
       where: { field: "agentId", op: "eq", value: agent.id },
     });
     const items = await Promise.all(
-      page.records.map(async ({ fields }) => {
-        const { record, routine } = await loadStoredRoutine(ctx, String(fields.id));
+      page.records.map(async ({ fields, recordId }) => {
+        const current = await ctx.storage.records.read(recordId);
+        if (current.deleted) return null;
+        const { record, routine } = await loadStoredRoutine(ctx, String(fields.id), current);
         if (routine.agentId !== agent.id) throw new Error("This routine is unavailable.");
         const prompt = routine.deleting ? "" : await readRoutinePrompt(ctx.storage, record.asset);
         return {
@@ -206,7 +208,7 @@ export const routinesList = defineCommand({
         };
       }),
     );
-    return { items, nextCursor: page.cursor };
+    return { items: items.filter((item) => item !== null), nextCursor: page.cursor };
   },
 });
 

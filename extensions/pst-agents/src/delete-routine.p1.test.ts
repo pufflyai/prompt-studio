@@ -5,7 +5,7 @@ import { routineFixture } from "./routine.test-fixture";
 import { routineCommands, tick } from "./routine-commands";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { loadOccurrence, occurrenceKey } from "./routine-store";
-import { dispatchOccurrence, pauseRoutine, readRoutine, reconcileRoutine } from "./routines";
+import { createRoutine, dispatchOccurrence, pauseRoutine, readRoutine, reconcileRoutine } from "./routines";
 import { loadRun } from "./runs";
 import { saveRecords } from "./storage";
 import { projectStatusCheck } from "./supervisor-defaults";
@@ -143,3 +143,44 @@ test("a worker finishing the last batch during a foreground delete is a success"
   expect(await remove()).toMatchObject({ deleted: true });
   expect(await remaining(ctx, routine.id)).toBe(0);
 });
+
+for (const command of ["ui.routines.list", "routines.list", "routines.history"]) {
+  test(`${command} skips records deleted after the index read`, async () => {
+    const { ctx, agent, routine, list, remove } = await setup();
+    const other = await createRoutine(ctx, { ...projectStatusCheck, name: "Other", agentId: agent.id });
+    const history = command === "routines.history";
+    const { records } = ctx.storage;
+    if (history) {
+      const id = crypto.randomUUID();
+      await saveRecords(ctx.storage, [
+        {
+          recordId: records.id(occurrenceKey(id)),
+          replace: {
+            id,
+            routineId: routine.id,
+            status: "completed",
+            dueAt: new Date().toISOString(),
+            revision: routine.revision,
+          },
+        },
+      ]);
+    }
+    const query = records.query.bind(records);
+    records.query = async (input) => {
+      const page = await query(input);
+      if (input.index === (history ? occurrenceIndex : routineIndex).name) {
+        records.query = query;
+        await remove();
+      }
+      return page;
+    };
+    if (command === "ui.routines.list") {
+      expect(await list()).toMatchObject([{ id: other.id }]);
+      return;
+    }
+    const cli = routineCommands.find((item) => item.id === command)!;
+    expect(await cli.run(ctx, { agentId: agent.id, routineId: routine.id } as never)).toMatchObject({
+      items: history ? [] : [{ id: other.id }],
+    });
+  });
+}
