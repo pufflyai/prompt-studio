@@ -8,13 +8,13 @@ import {
   replyIsWaiting,
 } from "./inbound-store";
 import { firstReplyDelivery } from "./reply-delivery";
-import { planStepIds } from "./reply-plan";
+import { planMayBeVisible, planStepIds } from "./reply-plan";
 import { type Connection, deliveryJournal } from "./store";
 
 const alreadyShown = async (ctx: InboundContext, event: Inbound) => {
   if (!event.requestId) return false;
   const plan = await deliveryJournal(ctx.storage).read(planStepIds(event, event.requestId).plan);
-  if (plan?.status === "delivered" || plan?.status === "uncertain") return true;
+  if (plan && planMayBeVisible(plan)) return true;
   return event.status === "replying" && (await firstReplyDelivery(ctx, event, event.requestId))?.status === "delivered";
 };
 

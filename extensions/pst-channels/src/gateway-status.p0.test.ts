@@ -97,6 +97,8 @@ test.each([
   "ok",
   "missing_scope",
   "unknown_method",
+  "deprecated_endpoint",
+  "access_denied",
   "rate_limited",
 ])("verified gateway uses thread status with eyes fallback on %s", async (result) => {
   const root = await directory();
@@ -110,7 +112,8 @@ test.each([
     if (fields.get("status") === "") {
       calls.push("clear");
       cleared.resolve();
-      if (result === "unknown_method") return Response.json({ ok: false, error: result });
+      if (["unknown_method", "deprecated_endpoint", "access_denied"].includes(result))
+        return Response.json({ ok: false, error: result });
       return Response.json({ ok: true });
     }
     calls.push("working");
@@ -178,7 +181,7 @@ test.each([
     reactions.remove(event);
     if (result !== "rate_limited") await cleared.promise;
     if (result !== "ok") await removed.promise;
-    if (result === "unknown_method") {
+    if (["unknown_method", "deprecated_endpoint", "access_denied"].includes(result)) {
       for (let i = 0; i < 100 && (await transport.statusMarkers.owns("C123", threadTs)); i++) await Bun.sleep(2);
       expect(await transport.statusMarkers.owns("C123", threadTs)).toBeFalse();
     }
@@ -357,6 +360,143 @@ test("successful admission immediately confirms a provisional owner after a fail
     await checked.promise;
     tracker.startWorking(event);
     await shown.promise;
+  } finally {
+    controller.abort();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("ready cannot overtake the retry of an active owner's restoration", async () => {
+  const calls: unknown[] = [];
+  let attempts = 0;
+  const ready = Promise.withResolvers<void>();
+  const controller = new AbortController();
+  try {
+    const tracker = gatewayStatus(
+      address,
+      async (data) => {
+        if (++attempts === 1) throw new Error("pipe unavailable");
+        for (const value of gatewayStream()(data)) {
+          calls.push(value);
+          if ((value as { ready?: boolean }).ready) ready.resolve();
+        }
+      },
+      controller.signal,
+    );
+    tracker.restoreOwner(event);
+    tracker.statusReady();
+    await ready.promise;
+    expect(calls).toMatchObject([{ working: true, messageTs: event.messageTs }, { ready: true }]);
+  } finally {
+    controller.abort();
+  }
+});
+
+test("a failed follow-up audience check preserves the confirmed owner's refresh", async () => {
+  const root = await directory();
+  const controller = new AbortController();
+  const initial = Promise.withResolvers<void>();
+  const refreshed = Promise.withResolvers<void>();
+  let calls = 0;
+  try {
+    const receive = receiveStatus(
+      address,
+      "U999",
+      reactionMarkers(root, address.teamId, "U999", "status"),
+      async () => {
+        if (++calls === 1) initial.resolve();
+        if (calls === 3) refreshed.resolve();
+      },
+      () => {},
+      controller.signal,
+      { refreshMs: 15, audience: async () => false },
+    );
+    receive(frame);
+    await initial.promise;
+    receive({ ...frame, messageTs: second.messageTs, verify: true });
+    await refreshed.promise;
+    expect(calls).toBe(3);
+  } finally {
+    controller.abort();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test.each([true, false])("late status writes are reconciled after successful cleanup (restart %s)", async (restart) => {
+  const root = await directory();
+  const markers = reactionMarkers(root, address.teamId, "U999", "status");
+  const first = new AbortController();
+  const next = new AbortController();
+  const failed = Promise.withResolvers<void>();
+  const cleared = Promise.withResolvers<void>();
+  const repaired = Promise.withResolvers<void>();
+  let visible = false;
+  let count = 0;
+  const setStatus = async (_channel: string, _ts: string, working: boolean) => {
+    if (working) {
+      failed.resolve();
+      throw new Error("timeout");
+    }
+    visible = false;
+    if (++count === 1) cleared.resolve();
+    else repaired.resolve();
+  };
+  try {
+    const receive = receiveStatus(address, "U999", markers, setStatus, () => {}, first.signal, { retryMs: 20 });
+    receive(frame);
+    await failed.promise;
+    receive({ ...frame, working: false });
+    await cleared.promise;
+    visible = true;
+    if (restart) {
+      first.abort();
+      receiveStatus(address, "U999", markers, setStatus, () => {}, next.signal, { retryMs: 20 })({
+        ...frame,
+        ready: true,
+      });
+    }
+    await repaired.promise;
+    expect(visible).toBeFalse();
+  } finally {
+    first.abort();
+    next.abort();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a successful clear retry preserves protection from the original clear arriving late", async () => {
+  const root = await directory();
+  const controller = new AbortController();
+  const markers = reactionMarkers(root, address.teamId, "U999", "status");
+  const shown = Promise.withResolvers<void>();
+  const retried = Promise.withResolvers<void>();
+  const restored = Promise.withResolvers<void>();
+  let sets = 0;
+  let clears = 0;
+  try {
+    const receive = receiveStatus(
+      address,
+      "U999",
+      markers,
+      async (_channel, _ts, working) => {
+        if (!working) {
+          if (++clears === 1) throw new Error("timeout");
+          retried.resolve();
+        } else if (++sets === 1) shown.resolve();
+        else if (sets === 3) restored.resolve();
+      },
+      () => {},
+      controller.signal,
+      { retryMs: 10 },
+    );
+    receive(frame);
+    await shown.promise;
+    receive({ ...frame, working: false });
+    await retried.promise;
+    expect(await markers.owns(event.channelId, threadTs)).toBeTrue();
+    receive({ ...frame, messageTs: second.messageTs });
+    await restored.promise;
+    expect(clears).toBe(2);
   } finally {
     controller.abort();
     await rm(root, { recursive: true, force: true });

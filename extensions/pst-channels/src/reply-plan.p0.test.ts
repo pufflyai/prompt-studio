@@ -1461,3 +1461,24 @@ test.each([
   expect(posts).toHaveLength(1);
   expect(posted).toHaveLength(2);
 });
+
+test("abandoning an uncertain plan while running does not restore working status", async () => {
+  const { ctx, state, drain, storage, inbound, transport } = await setup();
+  await drain(2);
+  state.messages = planned;
+  transport.post = async () => ({ kind: "uncertain" });
+  await drain(2);
+  const journal = deliveryJournal(storage);
+  const plan = (await journal.read(planStepIds((await inbound())!, requestId).plan))!;
+  await resolveDelivery(journal, plan.id, plan.revision, { kind: "abandon" });
+  let restored = false;
+  Object.assign(ctx, {
+    workingIds: new Set(),
+    restoreOwner: () => {
+      restored = true;
+    },
+  });
+  await drain();
+  expect(restored).toBeFalse();
+  expect((await inbound())?.status).toBe("submitted");
+});

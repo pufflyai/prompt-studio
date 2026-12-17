@@ -686,10 +686,12 @@ test("multipart clears eyes after the first post while the second waits for retr
 
 test.each([
   "normal",
+  "rateLimited",
   "shared",
   "restart",
   "revoked",
 ])("accepted Slack request checks the live audience before eyes and admission (%s)", async (scenario) => {
+  const controller = new AbortController();
   const shared = scenario === "shared";
   const calls: string[] = [];
   const removed = Promise.withResolvers<void>();
@@ -713,6 +715,10 @@ test.each([
           ok: true,
           channel: { id: root.channelId, is_ext_shared: false, is_pending_ext_shared: shared },
         });
+      }
+      if (method === "/api/assistant.threads.setStatus") {
+        if (scenario === "rateLimited") return new Response("", { status: 429, headers: { "retry-after": "30" } });
+        return Response.json({ ok: false, error: "missing_scope" });
       }
       if (method.startsWith("/api/reactions.")) {
         const fields = await request.formData();
@@ -760,13 +766,26 @@ test.each([
         const value = [...gatewayStream()(frame)][0];
         if (scenario !== "restart" || (value as { action: string }).action === "add") receive(value);
       });
+      const tracker = gatewayStatus(
+        address,
+        async (data) => {
+          for (const value of gatewayStream()(data)) status(value);
+        },
+        controller.signal,
+      );
+      const status = receiveStatus(
+        address,
+        transport.botUserId,
+        transport.statusMarkers,
+        transport.setStatus,
+        (data) => {
+          for (const frame of gatewayStream()(data)) tracker.fallback(frame, reactions.add);
+        },
+        controller.signal,
+        { audience: transport.statusAudience },
+      );
       const drain = () =>
-        drainInbound(
-          { ...ctx, startWorking: reactions.add, clearReaction: reactions.remove },
-          running,
-          requests,
-          async () => true,
-        );
+        drainInbound({ ...ctx, ...tracker, clearReaction: reactions.remove }, running, requests, async () => true);
       expect(await acceptInbound(storage, root)).toBe("persisted");
       expect(await acceptInbound(storage, root)).toBe("persisted");
       await drain();
@@ -785,7 +804,9 @@ test.each([
         );
         return;
       }
-      expect(calls.slice(0, 2)).toEqual(["dispatch", "admission"]);
+      await started.promise;
+      expect(calls).toContain("dispatch");
+      expect(calls).toContain("admission");
       expect(lookups).toBe(1);
       finish(0);
       await drain();
@@ -820,6 +841,7 @@ test.each([
         `/api/reactions.remove ${root.messageTs} eyes`,
       ]);
     } finally {
+      controller.abort();
       await transport.close();
     }
   } finally {

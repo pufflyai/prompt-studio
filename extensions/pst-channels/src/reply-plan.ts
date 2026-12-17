@@ -57,6 +57,10 @@ const settleEarlyPlan = async (ctx: CommandContext, event: Inbound, requestId: s
     const withdrawn = { ...plan, status: "abandoned" as const, error: "superseded", retryAt: null };
     return (await journal.save(plan, { ...withdrawn, revision: plan.revision + 1 })) ? false : "pending";
   }
+  return planMayBeVisible(plan);
+};
+
+export const planMayBeVisible = (plan: Delivery) => {
   // A delivered or uncertain plan may show in Slack, and so may an abandoned uncertain one.
   // A rejected, denied or withdrawn plan never reached it.
   return (
