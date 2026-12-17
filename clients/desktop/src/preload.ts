@@ -182,3 +182,96 @@ const desktopApi: PromptStudioDesktopApi = Object.freeze({
 });
 
 contextBridge.exposeInMainWorld("promptStudioDesktop", desktopApi);
+
+if (location.protocol === "http:" && process.isMainFrame) {
+  const report = (type: number, time: number, ...data: number[]) =>
+    ipcRenderer.send("diagnostic-reopen", type, performance.timeOrigin + time, data);
+  report(0, performance.now(), performance.now());
+  window.addEventListener("DOMContentLoaded", () => report(1, performance.now()));
+  // Independent landmarks for the restored surface. Rendering an element does not
+  // prove it can complete a command. Keep the existing end-to-end checks intact.
+  const targets = [
+    '[role="tab"][aria-selected="true"]',
+    ".monaco-editor .view-lines .view-line",
+    ".xterm-rows > div",
+    '[data-testid="content-editable"][contenteditable="true"]',
+  ];
+  const pending = new Map(targets.map((selector, index) => [index, selector]));
+  const watched = new WeakMap<Element, number>();
+  const visible = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const index = watched.get(entry.target);
+      if (
+        index === undefined ||
+        !pending.has(index) ||
+        !entry.isIntersecting ||
+        entry.intersectionRect.width <= 0 ||
+        entry.intersectionRect.height <= 0
+      )
+        continue;
+      if (index === 1 && !entry.target.textContent?.trim()) continue;
+      report(10 + index, entry.time, document.querySelectorAll("*").length);
+      pending.delete(index);
+    }
+    if (!pending.size) {
+      visible.disconnect();
+      observer.disconnect();
+    }
+  });
+  let scheduled = false;
+  const observer = new MutationObserver(() => {
+    if (scheduled || !pending.size) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      scheduled = false;
+      for (const [index, selector] of pending) {
+        const element = document.querySelector(selector);
+        if (!element || watched.has(element) || (index === 1 && !element.textContent?.trim())) continue;
+        watched.set(element, index);
+        visible.observe(element);
+      }
+    });
+  });
+  observer.observe(document, { childList: true, subtree: true, characterData: true });
+  for (const [k, type] of ["pointerdown", "click", "keydown", "input"].entries()) {
+    document.addEventListener(
+      type,
+      (e) => {
+        const t = e.target instanceof Element ? e.target : null;
+        const kind = ['[role="tab"]', '[role="option"]', ".xterm", '[contenteditable="true"]', "button"].findIndex(
+          (selector) => t?.closest(selector),
+        );
+        report(2 + k, e.timeStamp, performance.now() - e.timeStamp, kind);
+        if (k === 1 || k === 3)
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => report(20 + k, performance.now(), performance.now() - e.timeStamp, kind)),
+          );
+      },
+      true,
+    );
+  }
+  new PerformanceObserver((batch) => {
+    for (const entry of batch.getEntries()) {
+      const frame = entry as PerformanceEntry & {
+        renderStart: number;
+        styleAndLayoutStart: number;
+        scripts: { duration: number; forcedStyleAndLayoutDuration: number }[];
+      };
+      report(
+        7,
+        frame.startTime,
+        frame.duration,
+        frame.renderStart - frame.startTime,
+        frame.styleAndLayoutStart - frame.startTime,
+        frame.scripts.reduce((n, s) => n + s.duration, 0),
+        frame.scripts.reduce((n, s) => n + s.forcedStyleAndLayoutDuration, 0),
+      );
+    }
+  }).observe({ type: "long-animation-frame", buffered: true });
+  new PerformanceObserver((batch) => {
+    for (const entry of batch.getEntries()) {
+      if (entry.duration > 100)
+        report(8, entry.startTime, entry.duration, (entry as PerformanceResourceTiming).decodedBodySize);
+    }
+  }).observe({ type: "resource", buffered: true });
+}
