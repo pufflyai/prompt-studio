@@ -25,7 +25,10 @@ const sidePreviewSource = (core: WorkbenchCore, context?: NavigationInvocationCo
   return source?.region === "side" && source.widget.tabRetention === "preview" ? source : undefined;
 };
 
-export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =>
+export const createCoreNavigationRegistry = (
+  resolveCore: () => WorkbenchCore,
+  openHref: (href: string) => unknown = (href) => globalThis.open(href, "_blank", "noopener,noreferrer"),
+) =>
   createNavigationRegistry({
     getProjectId: () => resolveCore().pages.store.getState().projectId,
     resolveDispatcher: () => {
@@ -77,7 +80,7 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
             isViewerCurrent: context?.isViewerCurrent,
             mainAdd: context?.mainAdd,
           }),
-        openHref: (href) => globalThis.open(href, "_blank", "noopener,noreferrer"),
+        openHref,
       };
     },
   });

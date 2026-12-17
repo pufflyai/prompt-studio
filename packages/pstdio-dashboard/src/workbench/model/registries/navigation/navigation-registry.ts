@@ -192,7 +192,7 @@ const dispatchItem = async (
 
 const validateItem = (target: NavigationTargetItem, dispatcher: NavigationDispatcherContext) => {
   if (target.kind === "href" && !isNavigationTarget(target)) {
-    throw new Error("Navigation requires an HTTP or HTTPS URL.");
+    throw new Error("Navigation requires an HTTP or HTTPS URL or a Prompt Studio link.");
   }
   if (target.kind === "panel" && dispatcher.canOpenPanel?.(target) === false) {
     throw new Error(`Cannot open navigation panel target: ${target.panel.id}`);

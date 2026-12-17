@@ -274,6 +274,18 @@ The target chooses the destination. A resource supplies identity and input only.
 dashboard does not search for a matching screen by resource kind. The bridge rejects
 the call if the view did not declare `navigation.open` or the target is invalid.
 
+To follow a Prompt Studio link from webview content, such as a ticket link in Markdown,
+pass it as an `href` target. Webview content runs on its own origin, so do not open these
+links with `window.open` or a plain anchor:
+
+```ts
+await client.navigation.open({ kind: "href", href: "/projects/<project-id>/extensions/pstdio.planner/ticket?resource=…" });
+await client.navigation.open({ kind: "href", href: "pst://extension-resource/ticket/<id>?extensionId=pstdio.planner&projectId=<project-id>" });
+```
+
+The host opens the destination in the app, switching projects when the link names another
+one. The call rejects with a message when the link is malformed or its resource cannot be opened.
+
 `@pstdio/sdk/extensions/react` ships react-query hooks built on the client. `react` and
 `@tanstack/react-query` are optional peer dependencies used only by this entry.
 

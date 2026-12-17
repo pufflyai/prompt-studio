@@ -62,6 +62,7 @@ export {
 } from "./kernel-slots";
 export { isLocalizedString, type Localizable, type LocalizedString, l10n } from "./l10n";
 export { isNavigationTarget, qualifyNavigationTarget } from "./navigation";
+export { isPromptStudioHref } from "./navigation-href";
 export { packageAsset } from "./package-asset";
 export {
   normalizePageParams,

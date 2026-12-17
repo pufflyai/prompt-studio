@@ -18,7 +18,7 @@ import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { executeExtensionCommand } from "@/shared/extensions/api";
 import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
 import { beginDashboardNavigation } from "@/shared/workbench/navigation-request";
-import { openProjectPageUrl } from "@/shared/workbench/open-project-page-url";
+import { openProjectPageUrl, openProjectResource } from "@/shared/workbench/open-project-page-url";
 import { resolveDashboardResourceOpening } from "@/shared/workbench/resource-openers";
 import { workspaceFileQueryOptions, workspaceFolderQueryOptions } from "@/shared/workspaces/workspace-file-query";
 import { workspaceFileResource } from "@/shared/workspaces/workspace-file-resource";
@@ -109,12 +109,11 @@ const hasWorkspaceFile = async (input: SessionLinkHandlerInput, linkPath: string
   );
 };
 
+// A resource without a project belongs to the conversation project.
 const chatResource = (projectId: string, uri: string) => {
   const resource = parseResourceLink(uri);
   if (!resource) throw new Error("This Prompt Studio resource link is invalid.");
-  if (resource.projectId && resource.projectId !== projectId)
-    throw new Error("This resource belongs to another project.");
-  return { ...resource, projectId };
+  return { ...resource, projectId: resource.projectId ?? projectId };
 };
 
 const resolveLinkedResource = async (
@@ -199,6 +198,7 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
     const parsed = parseChatLink(candidate, input.origin);
     if (parsed?.kind === "resource" && input.projectId) {
       const resource = chatResource(input.projectId, parsed.uri);
+      if (resource.projectId !== input.projectId) return { kind: "project-resource" as const, resource };
       const opening = await resolveDashboardResourceOpening(input.workbench, resource, signal);
       return { kind: "navigation" as const, target: opening.target!, href: null };
     }
@@ -208,7 +208,7 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
   };
   type LinkedDestination = Exclude<
     NonNullable<Awaited<ReturnType<typeof resolveDestination>>>,
-    { kind: "project" | "file-manager" }
+    { kind: "project" | "project-resource" | "file-manager" }
   >;
   const linkedOpening = (
     target: LinkedDestination["target"],
@@ -247,6 +247,13 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
             workbench: input.workbench,
             href: destination.href,
             projectId: destination.projectId,
+            sourceProjectId: input.projectId!,
+          });
+          return;
+        case "project-resource":
+          await openProjectResource({
+            workbench: input.workbench,
+            resource: destination.resource,
             sourceProjectId: input.projectId!,
           });
           return;

@@ -1,4 +1,4 @@
-import { isNavigationHref } from "./navigation-href";
+import { isNavigationHref, isPromptStudioHref } from "./navigation-href";
 import { isFileSourcePosition } from "./source-position";
 import type { NavigationTarget } from "./types/navigation-target";
 import type { ResourceRef } from "./types/resources";
@@ -68,7 +68,7 @@ const isItemTarget = (value: unknown): value is Exclude<NavigationTarget, { kind
         ["kind", "operation", "from", "resource", "page", "section", "position"].includes(key),
       )
     );
-  if (value.kind === "href") return isNavigationHref(value.href);
+  if (value.kind === "href") return isNavigationHref(value.href) || isPromptStudioHref(value.href);
   return (
     value.kind === "command" &&
     isRecord(value.target) &&

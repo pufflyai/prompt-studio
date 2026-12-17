@@ -221,6 +221,8 @@ export interface createWorkbenchInput {
   initialSidePanelMode?: WorkbenchSidePanelMode;
   /** Project composition chooses a resource-free page. Missing choices leave an empty workbench. */
   defaultPage?: PageRef | (() => PageRef | undefined);
+  /** Open `href` navigation targets. Hosts route their own links in the app; the default opens a browser tab. */
+  openHref?(href: string): unknown;
 }
 
 type WorkbenchModuleActivationResult = Disposable | readonly Disposable[] | undefined;
