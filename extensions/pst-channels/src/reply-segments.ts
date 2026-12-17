@@ -1,7 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import type { DeliveryStatus } from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
-import { fencedBlocks, pageLinkSpans } from "./slack-links";
+import { slackLinkSpans, slackLinks } from "./slack-links";
 
 type ReplySegment = { id: string; text: string };
 
@@ -12,103 +12,51 @@ const highSurrogate = /[\uD800-\uDBFF]/;
 export const replySegmentId = (conversationId: string, requestId: string, ordinal: number) =>
   Bun.CryptoHasher.hash("sha256", JSON.stringify([conversationId, requestId, ordinal]), "hex");
 
-// Fences with longer markers are not closed and reopened between messages, which bounds the overhead.
-const maxRepairedMarker = 16;
-
 /**
- * How a reply is split. "pretty" prefers paragraph and code-line breaks; "tight" keeps only links and
- * fence lines whole; "plain" cuts at the size limit and always fits the segment limit.
+ * How a reply is split. "pretty" prefers paragraph breaks; "tight" only keeps links whole; "plain"
+ * cuts at the size limit and always fits the segment limit.
  */
 type SplitMode = "pretty" | "tight" | "plain";
 
-type Fence = ReturnType<typeof fencedBlocks>[number];
-interface SplitRules {
-  /** Spans a split must not cut: Prompt Studio links and fence lines. */
-  whole: [number, number][];
-  /** The code block a split at this index would cut, which is closed and reopened between messages. */
-  codeAt(index: number): Fence | undefined;
-}
-
-const splitRules = (text: string, mode: SplitMode): SplitRules => {
-  if (mode === "plain") return { whole: [], codeAt: () => undefined };
-  const fences = fencedBlocks(text);
-  const lines = fences.flatMap(({ start, body, close, end }): [number, number][] => [
-    [start, body],
-    [close, end],
-  ]);
-  return {
-    whole: [...pageLinkSpans(text), ...lines],
-    codeAt: (index) =>
-      fences.find(({ body, close, marker }) => index >= body && index < close && marker.length <= maxRepairedMarker),
-  };
-};
-
-// The preferred end of a message from `start`, at most `limit`.
-const preferredEnd = (text: string, start: number, limit: number, mode: SplitMode, rules: SplitRules) => {
-  let end = limit;
-  if (end >= text.length || mode === "plain") return end;
+// Where a segment from `start` ends.
+const segmentEnd = (text: string, start: number, mode: SplitMode, links: [number, number][]) => {
+  let end = Math.min(start + maxSlackMessageLength, text.length);
+  if (end === text.length) return end;
   if (mode === "pretty") {
     const paragraph = text.lastIndexOf("\n\n", end - 2);
     if (paragraph >= end - 100 && paragraph + 2 > start) end = paragraph + 2;
   }
-  const cut = rules.codeAt(end);
-  if (cut) {
-    end = Math.min(end, limit - cut.marker.length - 1);
-    const line = text.lastIndexOf("\n", end - 1);
-    if (mode === "pretty" && line >= end - 300 && line + 1 > start) end = line + 1;
-  }
-  const span = rules.whole.find(([from, to]) => from < end && end < to);
-  return span && span[0] > start ? span[0] : end;
-};
-
-// The message from `start`, shrunk until it fits with its fences. It always advances.
-const fitMessage = (text: string, start: number, end: number, reopen: string, rules: SplitRules) => {
-  for (;;) {
-    if (end < text.length && end - 1 > start && highSurrogate.test(text[end - 1] ?? "")) end--;
-    const cut = end < text.length ? rules.codeAt(end) : undefined;
-    const close = cut ? `${text[end - 1] === "\n" ? "" : "\n"}${cut.marker}` : "";
-    const part = `${reopen}${text.slice(start, end)}${close}`;
-    if (part.length <= maxSlackMessageLength) return { end, text: part, reopen: cut ? `${cut.marker}\n` : "" };
-    end = Math.max(start + 1, end - (part.length - maxSlackMessageLength));
-  }
+  // A link that would straddle the boundary moves whole to the next segment.
+  const link = links.find(([from, to]) => from < end && end < to);
+  if (link && link[0] > start) end = link[0];
+  // Never split a code point.
+  return end - 1 > start && highSurrogate.test(text[end - 1] ?? "") ? end - 1 : end;
 };
 
 const splitReply = (text: string, mode: SplitMode) => {
-  const rules = splitRules(text, mode);
-  const parts: { start: number; end: number; text: string }[] = [];
-  let start = 0;
-  let reopen = "";
-  while (start < text.length) {
-    const limit = Math.min(start + maxSlackMessageLength - reopen.length, text.length);
-    const message = fitMessage(text, start, preferredEnd(text, start, limit, mode, rules), reopen, rules);
-    parts.push({ start, end: message.end, text: message.text });
-    reopen = message.reopen;
-    start = message.end;
+  const links = mode === "plain" ? [] : slackLinkSpans(text);
+  const parts: { start: number; end: number }[] = [];
+  for (let start = 0; start < text.length; start = parts.at(-1)!.end) {
+    parts.push({ start, end: segmentEnd(text, start, mode, links) });
   }
   return parts;
 };
 
 /**
- * Split a reply into Slack-sized segments. Multipart segments post as separate messages and are each
- * rewritten when sent, so splits keep Prompt Studio links and fence lines whole and close and reopen a
- * cut code block. When that formatting would need more than the segment limit, splitting falls back
- * to tighter modes. A stream's segments build one message: pass `continuous` with text whose links
- * are already rewritten, and it is cut only at the size limit.
+ * Split a reply into Slack-sized segments, with its Prompt Studio links rewritten once for the whole
+ * reply, so a code block or link cut between segments cannot change how a link reads. Splits keep
+ * rewritten links whole; when that needs more than the segment limit, splitting cuts at the size limit.
+ * Segment text is final: it is posted or streamed as is.
  */
-export const planReplySegments = (
-  conversationId: string,
-  requestId: string,
-  text: string,
-  { continuous = false } = {},
-): ReplySegment[] => {
+export const planReplySegments = (conversationId: string, requestId: string, reply: string): ReplySegment[] => {
+  const text = slackLinks(reply);
   if (text.length > maxSlackReplyLength) throw new Error("The Slack reply exceeds the supported segment limit.");
-  const modes: SplitMode[] = continuous ? ["plain"] : ["pretty", "tight", "plain"];
-  for (const mode of modes) {
-    const split = splitReply(text, mode);
+  for (const mode of ["pretty", "tight", "plain"] as const) {
     // Keep later delivery IDs stable when a blank segment is omitted.
-    const parts = split.flatMap(({ start, end, text: part }, ordinal) =>
-      text.slice(start, end).trim() ? [{ id: replySegmentId(conversationId, requestId, ordinal), text: part }] : [],
-    );
+    const parts = splitReply(text, mode).flatMap(({ start, end }, ordinal) => {
+      const part = text.slice(start, end);
+      return part.trim() ? [{ id: replySegmentId(conversationId, requestId, ordinal), text: part }] : [];
+    });
     if (parts.length <= maxSlackReplySegments) return parts;
   }
   throw new Error("The Slack reply exceeds the supported segment limit.");

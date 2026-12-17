@@ -12,7 +12,14 @@ export const draftReply = async (ctx: CommandContext, event: Inbound) => {
   if (Bun.CryptoHasher.hash("sha256", bytes, "hex") !== event.customReplyDigest) throw refused();
   return new TextDecoder().decode(bytes);
 };
-export const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, text: string): Promise<Delivery> =>
+/** Stage a reply to the request's thread. `linksRewritten` marks a segment of an already rewritten reply. */
+export const replyDelivery = (
+  ctx: CommandContext,
+  event: Inbound,
+  id: string,
+  text: string,
+  linksRewritten = false,
+): Promise<Delivery> =>
   stageDelivery(
     ctx.storage,
     {
@@ -33,6 +40,7 @@ export const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, t
       error: null,
       retryAt: null,
       createdAt: Date.now(),
+      ...(linksRewritten ? { linksRewritten: true as const } : {}),
     },
     text,
   );

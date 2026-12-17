@@ -11,7 +11,6 @@ import {
 import { type InboundContext, replyJournal } from "./inbound-status";
 import type { Inbound } from "./inbound-store";
 import { planReplySegments } from "./reply-segments";
-import { slackLinks } from "./slack-links";
 import { type Connection, readDelivery, save, schemaValue } from "./store";
 
 export const maxSlackStreamLength = 12_000;
@@ -79,8 +78,7 @@ export const reconcileSlackStream = async ({
   dispatch: (step: ReplyStep) => Promise<StepReceipt | undefined>;
 }): Promise<StreamOutcome> => {
   if (!text.trim()) return "delivered";
-  // Appended segments build one Slack message, so its links are rewritten once, before splitting.
-  const parts = planReplySegments(conversationId, requestId, slackLinks(text), { continuous: true });
+  const parts = planReplySegments(conversationId, requestId, text);
   let streamId: string | null = null;
   for (const part of parts) {
     const action: SlackStreamAction = streamId

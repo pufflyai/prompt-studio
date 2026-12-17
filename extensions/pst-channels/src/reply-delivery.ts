@@ -13,7 +13,7 @@ import { type InboundContext, replyJournal, setInboundStatus } from "./inbound-s
 import type { Binding, Inbound } from "./inbound-store";
 import { maxSlackReplyLength, planReplySegments, reconcileReplySegments, shorten } from "./reply-segments";
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
-import { type Connection, deliveryJournal, readDelivery, readDeliveryText } from "./store";
+import { type Connection, deliveryJournal, readDelivery, readOutgoingText } from "./store";
 import { draftReply, replyDelivery, replyId } from "./task-reply";
 import { readFinal } from "./thread-reply";
 
@@ -71,7 +71,7 @@ export const dispatchReply = (
     },
     workerId: running.runId ?? undefined,
     authorize,
-    loadText: (pending) => readDeliveryText(ctx.storage, pending),
+    loadText: (pending) => readOutgoingText(ctx.storage, pending),
   });
 
 export type FinalReply = {
@@ -131,7 +131,7 @@ const sendMultipart = async (reply: FinalReply) => {
       const permission = await authorize();
       if (permission === "pending") return "queued";
       if (!permission) return "abandoned";
-      const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text));
+      const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text, true));
       const result = await dispatchReply(ctx, event, pending, running, transport, authorize);
       if (result?.status === "failed") failed = result;
       return readStatus(result) ?? "queued";

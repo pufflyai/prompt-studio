@@ -11,11 +11,10 @@ import { reactionMarkers } from "./reaction-markers";
 import { openSlackOutbound } from "./slack-outbound";
 import { removeEyes } from "./slack-reactions";
 
-// Supervisor replies link tickets with dashboard paths, which Slack cannot open.
+// Delivered text arrives with its links rewritten; the transport posts it as is. A dashboard path left in
+// the text, such as one quoted in a code block that an earlier part opened, keeps its text.
 const ticketUri = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.planner&projectId=planner";
 const reply = `Hello from Prompt Studio, see [PS-7](/projects/planner/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticketUri)})`;
-
-// The end of a code block that a stream's earlier append opened.
 const codeTail = `${reply}\n\`\`\``;
 
 test("the pinned adapter verifies the installation, posts one final message and keeps Slack's receipt", async () => {
@@ -33,7 +32,7 @@ test("the pinned adapter verifies the installation, posts one final message and 
       expect(method).toBe("/api/chat.postMessage");
       expect(fields.get("channel")).toBe("C123");
       expect(fields.get("thread_ts")).toBeNull();
-      expect(fields.get("markdown_text")).toBe(`Hello from Prompt Studio, see [PS-7](${ticketUri})`);
+      expect(fields.get("markdown_text")).toBe(reply);
       return Response.json({
         ok: true,
         channel: "C123",

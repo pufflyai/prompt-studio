@@ -16,7 +16,7 @@ interface Fence {
 }
 
 /** Fenced code blocks, opened by ``` or ~~~ and closed by the same marker, at least as long. */
-export const fencedBlocks = (markdown: string) => {
+const fencedBlocks = (markdown: string) => {
   const blocks: Fence[] = [];
   let offset = 0;
   let open: Omit<Fence, "end" | "close"> | undefined;
@@ -47,13 +47,18 @@ const codeRanges = (markdown: string) => {
   return ranges;
 };
 
-/** Prompt Studio page links outside code, which a split must keep whole. */
-export const pageLinkSpans = (markdown: string) => {
+// A rewritten link, which opens the desktop app.
+const slackLink = /\[((?:\\.|`[^`\n]*`|[^\]\\\n])*)\]\(pst:\/\/extension-resource\/[^)\s]+\)/g;
+
+const linkSpans = (markdown: string, pattern: RegExp) => {
   const code = codeRanges(markdown);
-  return [...markdown.matchAll(pageLink)]
+  return [...markdown.matchAll(pattern)]
     .filter(({ index }) => !code.some(([start, end]) => index >= start && index < end))
     .map(({ index, 0: link }): [number, number] => [index, index + link.length]);
 };
+
+/** Rewritten Prompt Studio links outside code, which a split must keep whole. */
+export const slackLinkSpans = (markdown: string) => linkSpans(markdown, slackLink);
 
 const decode = (value: string) => {
   try {
@@ -103,7 +108,7 @@ const resourceLink = (path: string) => {
  */
 export const slackLinks = (markdown: string) => {
   if (!markdown.includes("](")) return markdown;
-  const links = new Set(pageLinkSpans(markdown).map(([start]) => start));
+  const links = new Set(linkSpans(markdown, pageLink).map(([start]) => start));
   return markdown.replace(pageLink, (link, label: string, angled?: string, bare?: string, offset = 0) => {
     if (!links.has(offset)) return link;
     const href = resourceLink((angled ?? bare)!);

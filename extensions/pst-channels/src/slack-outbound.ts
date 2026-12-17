@@ -15,7 +15,6 @@ import type { Reaction } from "./gateway-reactions";
 import { reactionMarkers } from "./reaction-markers";
 import { errorCode, postFailure } from "./slack-errors";
 import { slackFileId, slackFileName } from "./slack-ingress";
-import { slackLinks } from "./slack-links";
 import { addEyes, removeEyes } from "./slack-reactions";
 import { SlackState } from "./slack-state";
 
@@ -322,8 +321,8 @@ export const openSlackOutbound = async ({
       }
       try {
         const thread = adapter.encodeThreadId({ channel: target.channelId, threadTs: target.threadTs ?? "" });
-        // Each posted message is whole, so its links are rewritten here, once. Stream text arrives rewritten.
-        const receipt = await adapter.postMessage(thread, { markdown: slackLinks(text) });
+        // Delivered text arrives with its links rewritten.
+        const receipt = await adapter.postMessage(thread, { markdown: text });
         return slackMessageId.test(receipt.id) ? { kind: "delivered", messageId: receipt.id } : { kind: "uncertain" };
       } catch (error) {
         return postFailure(error);

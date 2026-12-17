@@ -6,6 +6,7 @@ import {
   type StorageRecordIndex,
 } from "@pstdio/sdk/extensions";
 import { type Delivery, type DeliveryJournal, recoverDelivery } from "./delivery";
+import { slackLinks } from "./slack-links";
 
 export const channelsExtensionId = "pstdio.channels";
 export const channelsChanged = eventRef<{ section: string }>({ extensionId: channelsExtensionId, id: "changed" });
@@ -235,6 +236,16 @@ export const stageDeliveryPayload = async (storage: ExtensionStorageApi, text: s
   });
   await storage.assets.verifyComplete([payload]);
   return payload;
+};
+
+/**
+ * The text Slack receives for a delivery. Its Prompt Studio links are rewritten here, once per whole
+ * message; segments of a longer reply were rewritten before splitting.
+ */
+export const readOutgoingText = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) => {
+  const { value } = await readDelivery(storage, delivery.id);
+  const text = await readDeliveryText(storage, delivery);
+  return value?.linksRewritten ? text : slackLinks(text);
 };
 
 export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: Pick<Delivery, "id">) => {

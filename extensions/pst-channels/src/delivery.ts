@@ -23,6 +23,8 @@ export type Delivery = {
   workerId?: string;
   streamAction?: SlackStreamAction["kind"];
   expectedReceipt?: string;
+  /** The stored text already has its Prompt Studio links rewritten, as a segment of a longer reply. */
+  linksRewritten?: true;
   status: DeliveryStatus;
   attempts: number;
   receipt: string | null;
