@@ -1,6 +1,6 @@
 import { Stack } from "@chakra-ui/react";
 import type { KanbanRendererMove, ViewFilterGroup, ViewFilterRule, ViewSort } from "@pstdio/sdk/extensions";
-import { type ReactNode, useDeferredValue, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
 import type { CollectionPageControl } from "../collection-view/collection-page";
 import { withTitleField } from "../collection-view/collection-view-fields";
@@ -32,6 +32,7 @@ import type {
 } from "./types";
 import { NO_GROUPING } from "./types";
 import { kanbanRendererInitialState, useKanbanRendererStore } from "./use-kanban-renderer-store";
+import { useKanbanSearch } from "./use-kanban-search";
 import { useResolvedAttributes } from "./use-resolved-attributes";
 
 /** Board-column behavior and menu configuration for a resolved column group. */
@@ -180,11 +181,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
   const fields = withTitleField(attributes);
   useCollectionViews({ ...props, initialState, fields });
   const [createColumnId, setCreateColumnId] = useState<string | null>(null);
-  const [localSearch, setLocalSearch] = useState("");
-  const search = props.page?.request.search ?? localSearch;
-  const setSearch = props.page?.onSearchChange ?? setLocalSearch;
-  // Typing stays responsive on large boards; the narrowed rows follow a frame later.
-  const deferredSearch = useDeferredValue(search);
+  const { search, setSearch, resultSearch } = useKanbanSearch(props.page);
   const settings = useKanbanRendererStore(storageKey, (state) => state.settings, initialState);
   const filter = useKanbanRendererStore(storageKey, (state) => state.filter, initialState);
   const activeViewId = useKanbanRendererStore(storageKey, (state) => state.activeViewId, initialState);
@@ -201,7 +198,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
     fields,
     attributes,
     settings,
-    search: deferredSearch,
+    search: resultSearch,
   });
   const grouped = groupRendererRows(rows, visibleRows, attributes, settings, filter, props);
 
@@ -214,7 +211,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
           hasPageGroupCounts: props.page?.result?.groups.some(
             (group) => !group.parent && group.field === settings.columnGrouping,
           ),
-          search: deferredSearch,
+          search: resultSearch,
           visibleRows,
           grouped,
           attributes,
@@ -236,8 +233,8 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
           presorted: Boolean(props.page),
           fields,
           attributes,
-          search: deferredSearch,
-          columnTotals: deferredSearch.trim() ? columnTotals : undefined,
+          search: resultSearch,
+          columnTotals: resultSearch.trim() ? columnTotals : undefined,
           getBoardColumnConfig,
           getRowContextMenuActions,
           onAttributeChange,
@@ -273,7 +270,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
           search={search}
           onSearchChange={setSearch}
           searchResultLabel={
-            deferredSearch.trim()
+            resultSearch.trim()
               ? `${props.page?.result?.filteredTotal ?? visibleRows.length} of ${pageTotal(props.page?.result?.total, filteredRows)}`
               : undefined
           }
@@ -291,7 +288,7 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
         sourceCount={pageTotal(props.page?.result?.total, rows)}
         filteredCount={pageTotal(props.page?.result?.total, filteredRows)}
         visibleCount={visibleRows.length}
-        search={deferredSearch}
+        search={resultSearch}
         ruleCount={countFilterRules(filter)}
         onClearSearch={() => setSearch("")}
         onEditFilter={hideToolbar ? undefined : () => setOpenMenu("filter")}
