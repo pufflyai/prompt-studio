@@ -4,6 +4,21 @@ import { readBinding } from "./inbound-store";
 import { type Connection, readConnection, readDestination } from "./store";
 import { supervisorAlertStatus } from "./supervisor-alerts";
 
+// A worker can exit before it has a chance to replace its last verified status.
+export const isSlackConnected = async (ctx: ExtensionContextBase, connection: Connection) => {
+  if (!connection.desired || connection.health !== "verified" || !connection.runId) return false;
+  const run = await ctx.automation.get(connection.runId);
+  return run?.status === "running";
+};
+
+export const readConnectionStatus = async (ctx: ExtensionContextBase) => {
+  const saved = await readConnection(ctx.storage);
+  const { value } = saved;
+  if (!value?.inboundAppId || value.health !== "verified") return saved;
+  if (await isSlackConnected(ctx, value).catch(() => false)) return saved;
+  return { record: saved.record, value: { ...value, health: "offline" as const } };
+};
+
 async function defaultReplyStatus(ctx: ExtensionContextBase, connection: Connection) {
   if (!connection.inboundAppId) return "send_only";
   const { value: destination } = await readDestination(ctx.storage, "default");
@@ -37,7 +52,7 @@ export const status = defineCommand({
   title: l10n("connections.status", "Show Slack connection status"),
   cli: true,
   async run(ctx) {
-    const { record, value } = await readConnection(ctx.storage);
+    const { record, value } = await readConnectionStatus(ctx);
     return value
       ? {
           ...value,

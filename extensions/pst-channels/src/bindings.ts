@@ -4,8 +4,9 @@ import { prepareBindingApproval, verifyBindingApproval } from "./binding-approva
 import { slackChannelId, slackUserId } from "./gateway-protocol";
 import { type Binding, readBinding, writeBinding } from "./inbound-store";
 import { requireSession } from "./session-target";
+import { isSlackConnected } from "./setup-status";
 import { slackAppId } from "./slack-ingress";
-import { channelsChanged, readConnection, registerSourceAudience, writeConnection } from "./store";
+import { type Connection, channelsChanged, prepareSourceAudience, readConnection, writeConnection } from "./store";
 
 const expectedGeneration = params.number({
   label: l10n("bindings.generation", "Current route generation"),
@@ -65,15 +66,31 @@ export const inboundAppParams = {
   }),
 };
 
-export const ownerConnection = async (ctx: CommandContext) => {
+export const connectBeforeAdding = "Connect Slack before adding a source.";
+
+export const currentSource = (connection: Connection, binding?: Binding) =>
+  binding &&
+  binding.teamId === connection.teamId &&
+  binding.appId === connection.inboundAppId &&
+  binding.workspaceId === connection.workspaceId &&
+  (binding.enabled || binding.pendingRetirement?.enableAfterRetirement)
+    ? binding
+    : undefined;
+
+const requireConnectionRevision = (actual: string, expected?: string) => {
+  if (expected && expected !== actual) throw new Error("Slack changed. Choose a target again.");
+};
+
+export const ownerConnection = async (ctx: CommandContext, missingConnection = "Connect Slack first.") => {
   const identity = requireTaskAuthority(ctx);
   ownerPrincipal(identity);
   if (!ctx.sessions.submissions) {
     throw channelError("capability_unavailable", "This host does not provide durable session receipts.");
   }
   const { record, value } = await readConnection(ctx.storage);
-  if (!value || value.deviceId !== identity.deviceId)
-    throw channelError("access_denied", "Manage Slack bindings on the assigned device.");
+  if (!value) throw new Error(missingConnection);
+  if (value.deviceId !== identity.deviceId)
+    throw channelError("access_denied", "Open this project on the device where you connected Slack.");
   return { record, value };
 };
 
@@ -102,15 +119,54 @@ const bindingRetirement = (prior: Binding | undefined, enableAfterRetirement: bo
   return { previous: { agentTarget, enabled, appId, channelId, teamId, generation }, enableAfterRetirement };
 };
 
+const sourceConnectionGuard = async (ctx: CommandContext, revision: string, previous?: Binding) => {
+  // Target validation and Supervisor approval can outlive the connection.
+  const { record, value } = await readConnection(ctx.storage);
+  requireConnectionRevision(record.revision, revision);
+  if (!value?.inboundAppId) throw new Error(connectBeforeAdding);
+  if (currentSource(value, previous)) return;
+  if (!(await isSlackConnected(ctx, value))) throw new Error(connectBeforeAdding);
+  // Ordered commits check only explicit paths. A concurrent disconnect must reject the entire addition.
+  return {
+    recordId: record.recordId,
+    expectedRevision: revision,
+    set: {
+      "/desired": value.desired,
+      "/health": value.health,
+      "/runId": value.runId,
+      "/generation": value.generation,
+      "/inboundAppId": value.inboundAppId,
+    },
+  };
+};
+
 const saveBindingChange = async (
   ctx: CommandContext,
   next: Binding,
   observed: Awaited<ReturnType<typeof readBinding>>,
   connectionRevision: string,
+  source?: SourceSettings,
 ) => {
   if (observed.value?.pendingRetirement) throw new Error("Wait for the previous Slack binding to finish retiring.");
-  if (!(await writeBinding(ctx.storage, next, observed.record)))
+  const audience = source && (await prepareSourceAudience(ctx.storage, next.teamId, next.channelId, next.channelName));
+  const guard =
+    next.enabled || next.pendingRetirement?.enableAfterRetirement
+      ? await sourceConnectionGuard(ctx, connectionRevision, observed.value)
+      : undefined;
+  if (guard || audience) {
+    const result = await ctx.storage.records.commit({
+      operationId: ctx.storage.ids.create(),
+      edits: [
+        ...(guard ? [guard] : []),
+        ...(audience ? [audience] : []),
+        { recordId: observed.record.recordId, expectedRevision: observed.record.revision, replace: next },
+      ],
+    });
+    if (result.state === "refused" || result.state === "needs-attention")
+      throw new Error("Slack changed. Check the connection and try again.");
+  } else if (!(await writeBinding(ctx.storage, next, observed.record))) {
     throw new Error("The binding changed. Reload it first.");
+  }
   await ctx.events.emit(channelsChanged, { section: "bindings" });
   if (!next.pendingRetirement) return next;
   await verifyBindingApproval(ctx, {
@@ -192,17 +248,17 @@ export const configureSource = async (ctx: CommandContext, input: SourceConfig, 
     replyMode,
   } = input;
   const { record: connectionRecord, value: connection } = await ownerConnection(ctx);
-  if (connectionRevision && connectionRevision !== connectionRecord.revision)
-    throw new Error("Slack changed. Choose a target again.");
+  requireConnectionRevision(connectionRecord.revision, connectionRevision);
   if (!connection.inboundAppId) throw new Error("Connect Slack with an app token to receive messages.");
   const allowed = validateMembers(channelId, senderIds, source?.allowEveryone);
   const observed = await readBinding(ctx.storage, channelId);
+  const adding = !currentSource(connection, observed.value);
+  if (adding && !(await isSlackConnected(ctx, connection))) throw new Error(connectBeforeAdding);
   if (observed.value?.generation !== generation) throw new Error("The binding changed. Use its current generation.");
   if ([harnessId, agentId, sessionId].filter(Boolean).length !== 1 || (!harnessId && model)) {
     throw new Error("Choose a new session, existing session or approved Supervisor.");
   }
   if (sessionId) await requireSession(ctx, connection, sessionId);
-  if (source) await registerSourceAudience(ctx.storage, connection.teamId, channelId, source.channelName);
   const agentTarget = agentId
     ? await verifyBindingApproval(ctx, {
         agentId,
@@ -229,7 +285,7 @@ export const configureSource = async (ctx: CommandContext, input: SourceConfig, 
     ...(pendingRetirement ? { pendingRetirement } : {}),
     ...(replyMode === "multipart" || replyMode === "stream" ? { replyMode } : {}),
   };
-  return saveBindingChange(ctx, next, observed, connectionRecord.revision);
+  return saveBindingChange(ctx, next, observed, connectionRecord.revision, source);
 };
 
 const disableBinding = defineCommand({
@@ -240,8 +296,7 @@ const disableBinding = defineCommand({
   params: { channelId: channelIdParam, generation: expectedGeneration, connectionRevision: params.text() },
   async run(ctx, { channelId, generation, connectionRevision }) {
     const { record: connectionRecord } = await ownerConnection(ctx);
-    if (connectionRevision && connectionRevision !== connectionRecord.revision)
-      throw new Error("Slack changed. Choose a target again.");
+    requireConnectionRevision(connectionRecord.revision, connectionRevision);
     const observed = await readBinding(ctx.storage, channelId);
     const { value } = observed;
     if (!value || value.generation !== generation) throw new Error("The binding changed. Use its current generation.");

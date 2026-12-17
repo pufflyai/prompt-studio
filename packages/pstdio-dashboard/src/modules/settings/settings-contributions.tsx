@@ -13,7 +13,6 @@ import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { AppearanceSettingsPanel } from "./components/appearance-settings-panel";
 import { AutomationSettingsPanel } from "./components/automation-settings-panel";
 import { CloudSettingsPanel } from "./components/cloud-settings-panel";
-import { EnvironmentAccessPanel } from "./components/environment-access-panel";
 import { KeyboardShortcutsSettingsPanel } from "./components/keyboard-shortcuts-settings-panel";
 import { MachineTokensPanel } from "./components/machine-tokens-panel";
 import { ProjectDangerZone } from "./components/project-danger-zone";
@@ -66,46 +65,33 @@ export const machineTokensSettingsPanel = {
   viewId: settingsViewIds.machineTokens,
 };
 
-const registerProjectTools = (ctx: WorkbenchModuleContext) => {
-  const tools = [
-    { id: "automations", titleKey: "automations.title", icon: "Timer", order: 30, Panel: AutomationSettingsPanel },
-    {
-      id: "environment-access",
-      titleKey: "environmentAccess.title",
-      icon: "KeyRound",
-      order: 35,
-      Panel: EnvironmentAccessPanel,
+const registerAutomations = (ctx: WorkbenchModuleContext) => {
+  const automationTitle = () => i18n.t("projectSettings.extensionsPanel.automations.title", { ns: "projects" });
+  ctx.views.registerView({
+    id: "dashboard.settings.automations",
+    get title() {
+      return automationTitle();
     },
-  ] as const;
-  for (const { id, titleKey, icon, order, Panel } of tools) {
-    const title = () => i18n.t(`projectSettings.extensionsPanel.${titleKey}`, { ns: "projects" });
-    const viewId = `dashboard.settings.${id}`;
-    ctx.views.registerView({
-      id: viewId,
-      get title() {
-        return title();
+    body: {
+      kind: "react",
+      render: () => {
+        const projectId = getDashboardSelectedProjectId(ctx);
+        return projectId ? <AutomationSettingsPanel key={projectId} projectId={projectId} /> : null;
       },
-      body: {
-        kind: "react",
-        render: () => {
-          const projectId = getDashboardSelectedProjectId(ctx);
-          return projectId ? <Panel key={projectId} projectId={projectId} /> : null;
-        },
-      },
-    });
-    ctx.settings.registerPanel({
-      id,
-      get title() {
-        return title();
-      },
-      kind: "view",
-      section: "project",
-      scope: "project",
-      order,
-      icon,
-      viewId,
-    });
-  }
+    },
+  });
+  ctx.settings.registerPanel({
+    id: "automations",
+    get title() {
+      return automationTitle();
+    },
+    kind: "view",
+    section: "project",
+    scope: "project",
+    order: 30,
+    icon: "Timer",
+    viewId: "dashboard.settings.automations",
+  });
 };
 
 // Registers the dashboard's settings sections and panels against the workbench
@@ -183,7 +169,7 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
       },
     },
   });
-  registerProjectTools(ctx);
+  registerAutomations(ctx);
   ctx.views.registerView({
     id: settingsViewIds.template,
     get title() {

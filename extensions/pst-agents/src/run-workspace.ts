@@ -7,7 +7,6 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { agentWorkspaceProvider } from "./agent-workspace";
-import { supportsSupervisorHarness } from "./profiles";
 import { type AgentRun, runSchema } from "./run-schema";
 import { StaleRevision, saveRecords } from "./storage";
 
@@ -23,11 +22,6 @@ export async function bindRunWorkspace(ctx: CommandContext, saved: SavedRun, anc
   const source = await ctx.workspaces.getDefault();
   if (source?.id !== run.workspaceId || !source.rootPath || source.setupError || source.initializing) {
     const error = new Error("Choose the default project folder for Supervisor.");
-    error.name = "SessionCreateRefused";
-    throw error;
-  }
-  if (!supportsSupervisorHarness(run.harness)) {
-    const error = new Error("Choose Codex or OpenCode for Supervisor.");
     error.name = "SessionCreateRefused";
     throw error;
   }

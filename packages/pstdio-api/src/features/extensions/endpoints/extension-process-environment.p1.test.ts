@@ -138,6 +138,25 @@ describe("extension process environment permissions", () => {
     expect(existsSync(marker)).toBe(false);
   });
 
+  test("a settings removal revokes just the edited name without granting another launch value", async () => {
+    const { sourceIdentity } = await read();
+    const patch = (identity: string) =>
+      owner(permissionPath(), {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sourceIdentity: identity, credentials: { EXTENSION_AGENT_KEY: null } }),
+      });
+    try {
+      await grant({ sourceIdentity, names: ["EXTENSION_AGENT_KEY", "EXTENSION_OTHER_KEY"] });
+      expect((await patch("obsolete")).status).toBe(409);
+      expect(await (await patch(sourceIdentity)).json()).toMatchObject({ granted: ["EXTENSION_OTHER_KEY"] });
+      await owner(permissionPath(), { method: "DELETE" });
+      expect(await (await patch(sourceIdentity)).json()).toMatchObject({ granted: [] });
+    } finally {
+      await owner(permissionPath(), { method: "DELETE" });
+    }
+  });
+
   test("an unknown project reports the extension as missing", async () => {
     const response = await owner("/v1/projects/missing-project/extension-process-environment/example.agent");
     expect(response.status).toBe(404);
@@ -157,6 +176,7 @@ describe("extension process environment permissions", () => {
         )
       ).status,
     ).toBe(401);
+    expect((await requestWithToken(handle.app, token, permissionPath(), { method: "PATCH" })).status).toBe(401);
     expect((await requestWithToken(handle.app, token, permissionPath(), { method: "DELETE" })).status).toBe(401);
     expect((await read()).granted).toEqual([]);
   });

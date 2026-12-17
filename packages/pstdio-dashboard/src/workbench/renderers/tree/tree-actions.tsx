@@ -34,6 +34,7 @@ interface CreateTreeActionItemsInput {
 }
 
 interface CreateTreeContextMenuItemsInput {
+  settings?: boolean;
   actions?: TreeAction[];
   menuPath?: MenuPath;
   workbench: WorkbenchCoreContributionContext;
@@ -145,6 +146,10 @@ const createTreeActionMenuItems = (input: CreateTreeContextMenuItemsInput) => {
 
     const icon = action.icon ?? record?.command.icon;
     const disabled = !isTreeActionEnabled(workbench, action, context);
+    const settingsSubmission =
+      input.settings && record?.source === "extension" && action.confirmOnSubmitFor
+        ? { extensionId: action.confirmOnSubmitFor, registration: record }
+        : undefined;
     const requestParams =
       hasCommandParameters(action.params) && onRequestParams
         ? () =>
@@ -169,7 +174,7 @@ const createTreeActionMenuItems = (input: CreateTreeContextMenuItemsInput) => {
                 executeTreeAction({
                   action,
                   args,
-                  context: onAdmitted ? { ...context, onAdmitted } : context,
+                  context: onAdmitted || settingsSubmission ? { ...context, onAdmitted, settingsSubmission } : context,
                   workbench,
                 }),
             })

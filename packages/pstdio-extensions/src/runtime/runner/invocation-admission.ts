@@ -96,6 +96,6 @@ export const ownerConfirmationRejection = (
     ok: false,
     status: "rejected",
     code: "owner_confirmation_required",
-    reason: "Confirm this action in the signed-in owner's workbench.",
+    reason: "Run this action directly in the Prompt Studio desktop app.",
   };
 };

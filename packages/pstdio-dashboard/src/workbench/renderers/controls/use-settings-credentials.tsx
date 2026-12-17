@@ -1,7 +1,7 @@
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 import type { ControlsApplyInput, RegisteredControlsRendererContribution } from "../../model";
 import { workbenchText } from "../../model/shared/localization";
-import { SettingsPageContext } from "../../shell/settings/settings-page-context";
+import { type CredentialDraft, SettingsPageContext } from "../../shell/settings/settings-page-context";
 
 // Only the host renders and submits credential inputs. Never put secrets into a
 // renderer query, extension command, undo record or optimistic projection.
@@ -14,7 +14,7 @@ export const useSettingsCredentials = (
   const page = useContext(SettingsPageContext);
   const Fields = page?.credentialFields;
   const { projectId, extensionId } = contribution.queryScope ?? {};
-  const [draft, setDraft] = useState<{ save: () => Promise<void> }>();
+  const [draft, setDraft] = useState<CredentialDraft>();
   const [awaitingApply, setAwaitingApply] = useState(false);
   const [revision, setRevision] = useState(0);
   const clearInputs = () => {
@@ -53,13 +53,16 @@ export const useSettingsCredentials = (
     },
     applied: () => setAwaitingApply(false),
     dirty: Boolean(draft) || awaitingApply,
-    async save(resetForm: boolean, input: ControlsApplyInput) {
+    removeOnly: Boolean(draft?.removeOnly),
+    async save(resetForm: boolean, input: ControlsApplyInput, forgetOnly: boolean) {
       if (!draft || resetForm || !fields || !contribution.apply) return awaitingApply;
-      await contribution.apply({ ...input, validateOnly: true });
+      // A standalone removal must not try to connect with the remaining credentials.
+      if (!forgetOnly) await contribution.apply({ ...input, validateOnly: true });
       if (current.current !== draft) throw new Error(workbenchText("correctInvalidSettings"));
-      await draft.save();
+      const { hasCredentials } = await draft.save();
       clearInputs();
-      setAwaitingApply(true);
+      // Retain a failed setup's retry only while it can still use the remaining credentials.
+      setAwaitingApply(!forgetOnly || (awaitingApply && hasCredentials));
       return true;
     },
   };

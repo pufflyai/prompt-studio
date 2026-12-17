@@ -8,6 +8,8 @@ import {
   viewerResource,
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
+import { createTreeContextMenuItems, type TreeActionParamsRequest } from "../../renderers/tree/tree-actions";
+import { mapViewToolbarActions } from "../contributions/view-toolbar-actions";
 import { runWorkbenchCommandOperation } from "./workbench-command-operation";
 import {
   executeWorkbenchExtensionCommand,
@@ -44,6 +46,71 @@ test("an owner confirms the captured workbench command inputs before they are di
   dialog?.resolve(true);
   await request;
   expect(sent).toMatchObject([{ ownerConfirmed: true, params: { destination: "selected destination" } }]);
+});
+
+test("only an explicitly approved settings form can confirm its own command on submit", async () => {
+  const { w } = createResourceViewerFixture();
+  const command = { id: "save", extensionId: "example", title: "Save", requiresOwnerConfirmation: true as const };
+  const sent: unknown[] = [];
+  const host = {
+    projectId: "project",
+    workbench: w,
+    metadata: { commands: [command] },
+    executeCommand(_id: string, body: unknown) {
+      sent.push(body);
+      return { outcome: { ok: true, status: "success" } };
+    },
+  };
+  const register = () =>
+    w.commands.registerCommand(
+      { id: command.id, label: command.title },
+      {
+        execute: (args: Record<string, unknown>, context) =>
+          executeWorkbenchExtensionCommandResponse(host, command.id, { ...context, params: args }),
+      },
+      { ownerId: "dashboard.extensions", source: "extension" },
+    );
+  const original = register();
+  const open = (extensionId: string, approval: boolean, settings = true) => {
+    let form: TreeActionParamsRequest | undefined;
+    const actions = mapViewToolbarActions({
+      extensionId,
+      toolbarActions: [
+        {
+          id: "edit",
+          label: "Edit",
+          commandId: command.id,
+          input: { channel: { type: "text", required: true, metadata: { confirmOnSubmit: approval } } },
+          submitLabel: "Save changes",
+        },
+      ],
+    });
+    createTreeContextMenuItems({
+      workbench: w,
+      actions,
+      settings,
+      onRequestParams(request) {
+        form = request;
+      },
+    })[0]?.onAction?.();
+    return form!;
+  };
+  const params = { channel: "selected" };
+  const run = open("example", true).run(params);
+  expect(w.commandPalette.store.getState().confirmation).toBeNull();
+  await run;
+  expect(sent).toMatchObject([{ ownerConfirmed: true, params }]);
+  const stale = open("example", true);
+  original.dispose();
+  register();
+  for (const form of [stale, open("other", true), open("example", false), open("example", true, false)]) {
+    const pending = form.run(params);
+    const dialog = w.commandPalette.store.getState().confirmation;
+    expect(dialog?.description).toContain(params.channel);
+    dialog?.resolve(false);
+    await pending;
+  }
+  expect(sent).toHaveLength(1);
 });
 
 test.each([

@@ -26,6 +26,8 @@ export interface WorkbenchCommandExecutionContext {
   slot?: SlotInvocationContext<Record<string, unknown>>;
   /** Called after a tracked write takes ownership of the submitted draft. */
   onAdmitted?(): void;
+  /** Exact registration approved by submitting a host-rendered Settings form. */
+  settingsSubmission?: { extensionId: string; registration: RegisteredCommand };
   removalVersion?: number;
   /** Host-owned guard retained while a command or its parameter dialog is pending. */
   isViewerCurrent?(): boolean;

@@ -202,21 +202,16 @@
         "repo": "Det här projektet",
         "global": "Alla projekt"
       },
-      "environmentAccess": {
-        "empty": "Det här tillägget begär inga miljövariabler.",
-        "credentials": "Inloggningsuppgifter",
-        "store": "Värdena sparas i hanteraren för inloggningsuppgifter på datorn som kör den anslutna Prompt Studio-servern. {{extension}} får använda dem i projektet. Lämna fälten tomma för att behålla befintliga värden.",
-        "title": "Åtkomst till miljövariabler",
-        "description": "Program som tillägget startar kan använda de valda värdena från hanteraren för inloggningsuppgifter eller miljön där Prompt Studio startades. Om du återkallar åtkomsten tas sparade inloggningsuppgifter bort.",
-        "notAllowed": "Inte tillåtet",
-        "partlyAllowed": "{{count}} av {{total}} tillåtna",
-        "allowed": "Tillåtet",
-        "stale": "Tillägget har ändrats sedan åtkomsten beviljades. Tillåt variablerna på nytt.",
-        "allow": "Tillåt valda",
-        "revoke": "Återkalla",
-        "fileAccess": "Det här begränsar inte filåtkomsten. Tillägget kan fortfarande läsa och ändra filer som ditt konto har åtkomst till.",
-        "actionFailed": "Åtkomsten till miljövariabler ändrades inte",
-        "loadError": "Det gick inte att läsa in åtkomsten till miljövariabler."
+      "credentials": {
+        "title": "Inloggningsuppgifter",
+        "remove": "Ta bort",
+        "undo": "Ångra",
+        "removeLabel": "Ta bort {{label}}",
+        "undoLabel": "Ångra borttagning av {{label}}",
+        "serverValue": "Använd servervärdet",
+        "pendingRemoval": "Tas bort när du sparar",
+        "actionFailed": "Det gick inte att spara inloggningsuppgifterna",
+        "loadError": "Det gick inte att läsa in inloggningsuppgifterna"
       },
       "feedback": {
         "queued": "Väntar",

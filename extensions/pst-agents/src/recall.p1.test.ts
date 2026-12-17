@@ -70,6 +70,7 @@ test("every new Supervisor workspace explains how to browse and search its own h
   });
   const dir = `agent-workspaces/${agent.id}/${workspaceId}`;
   const guide = await ctx.extensionFiles!.readText(`${dir}/AGENTS.md`);
+  expect((await ctx.extensionFiles!.readText(`${dir}/CLAUDE.md`)).trim()).toBe("@AGENTS.md");
   expect(guide).toContain(`pst sessions list --anchor-type persistent-agent --anchor-id ${agent.id} --archived --json`);
   expect(guide).toContain(`pst pstdio.agents recall --agent-id ${agent.id} --query`);
   expect(await ctx.extensionFiles!.readText(`${dir}/INSTRUCTIONS.md`)).toBe("Stay precise");

@@ -250,6 +250,50 @@ test("refresh updates untouched controls while keeping the revision of an unsave
   expect(editor().defaultValues).toEqual(saved);
 });
 
+test("forgetting credentials skips apply only when no other settings changed", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  const writes: string[] = [];
+  const Fields = (_props: SettingsCredentialFieldsProps) => null;
+  getWorkbenchRenderers(core).registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    queryScope: { projectId: "project", extensionId: "example" },
+    executeQuery: () => ({
+      params: [{ id: "channel", type: "text", name: "Channel", defaultValue: "first" }],
+      credentialFields: { TOKEN: "Token" },
+    }),
+    apply: async ({ validateOnly }) => {
+      writes.push(validateOnly ? "validate" : "apply");
+      throw new Error("invalid settings");
+    },
+  });
+  await mountSettings(core, Fields);
+  const remove = () =>
+    act(async () => {
+      tree!.root.findByType(Fields).props.onDraft({
+        removeOnly: true,
+        save: async () => {
+          writes.push("remove");
+          return { hasCredentials: false };
+        },
+      });
+    });
+  const save = () => settingsLeaveGuard(core).getActions()!.save();
+  await remove();
+  await act(async () => save());
+  expect(writes).toEqual(["remove"]);
+  await act(async () => {
+    tree!.root.findByType(ParamEditor).props.onChange("channel", "invalid");
+  });
+  await remove();
+  await act(async () => {
+    await expect(Promise.resolve(save())).rejects.toThrow("invalid settings");
+  });
+  expect(writes).toEqual(["remove", "validate"]);
+});
+
 test("settings save and reset credential-only edits outside extension values", async () => {
   environment.IS_REACT_ACT_ENVIRONMENT = true;
   const core = createWorkbench();
@@ -300,6 +344,7 @@ test("settings save and reset credential-only edits outside extension values", a
       fields().props.onDraft({
         save: async () => {
           writes.push("host");
+          return { hasCredentials: true };
         },
       });
     });
@@ -345,9 +390,21 @@ test("settings save and reset credential-only edits outside extension values", a
   });
   expect(writes).toEqual([["validate", { channel: "updated" }], "host"]);
   expect(actions().dirty).toBe(true);
+  // An optional token can prevent the initial connection. Removing it must leave the retry available.
+  await act(async () => {
+    fields().props.onDraft({
+      removeOnly: true,
+      save: async () => {
+        writes.push("forget optional");
+        return { hasCredentials: true };
+      },
+    });
+  });
+  await act(async () => actions().save());
+  expect(actions().dirty).toBe(true);
   rejectApply = false;
   await act(async () => actions().save());
-  expect(writes).toEqual([["validate", { channel: "updated" }], "host", { channel: "updated" }]);
+  expect(writes).toEqual([["validate", { channel: "updated" }], "host", "forget optional", { channel: "updated" }]);
   expect(actions().dirty).toBe(false);
   await enter();
   readOnly = true;
@@ -355,7 +412,7 @@ test("settings save and reset credential-only edits outside extension values", a
   expect(actions().disabled).toBe(true);
   await act(async () => actions().reset());
   expect(actions().dirty).toBe(false);
-  expect(writes).toHaveLength(3);
+  expect(writes).toHaveLength(4);
   labels = {};
   await act(async () => registry.refreshControlsRenderer("settings"));
   expect(tree!.root.findAllByType(CredentialFields)).toHaveLength(0);

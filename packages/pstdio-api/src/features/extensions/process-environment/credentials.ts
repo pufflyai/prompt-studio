@@ -52,7 +52,7 @@ export const environmentCredentials = (path: string, store: CredentialStore) => 
     plan(
       previous: ProcessEnvironmentGrant | undefined,
       next: ProcessEnvironmentGrant | undefined,
-      values: Record<string, string>,
+      values: Record<string, string | null>,
     ) {
       const expired = { ...previous?.secretRefs };
       const refs: Record<string, string> = Object.create(null);

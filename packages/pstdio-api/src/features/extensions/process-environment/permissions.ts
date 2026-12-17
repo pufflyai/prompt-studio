@@ -1,7 +1,7 @@
-import type { GrantExtensionProcessEnvironmentInput } from "pstdio-api-contracts";
 import {
   approvalIdentity,
   type CheckedSource,
+  type CredentialEdit,
   effectiveGrant,
   prepareGrant,
   processEnvironmentSourceIdentity,
@@ -77,7 +77,7 @@ const describe = (projectId: string, source: CheckedSource, saved?: ProcessEnvir
 };
 
 const grantHint = (extensionId: string) =>
-  `Allow them in Settings → Project → Environment access, or run \`pst extensions permissions show ${extensionId}\` and then \`pst extensions permissions grant\`.`;
+  `Enter credentials in the extension’s settings, or run \`pst extensions permissions show ${extensionId}\` and then \`pst extensions permissions grant\`.`;
 
 interface SourceChecks {
   releaseRegistry?: string;
@@ -149,12 +149,15 @@ export const createProcessEnvironmentPermissions = (
     next: ProcessEnvironmentGrant | undefined,
     reason: Error,
     validate?: () => Promise<CheckedSource>,
-    values: Record<string, string> = {},
+    values: Record<string, string | null> = {},
   ) => {
     const source = await validate?.();
     const map = await grants();
     const previous = map.get(key);
-    if (next && source) prepareGrant(source, previous, next, values);
+    if (next && source) {
+      prepareGrant(source, previous, next, values);
+      if (!next.names.length) next = undefined;
+    }
     const affected = [...(leases.get(key) ?? [])].filter(
       (lease) =>
         lease.identity !== next?.sourceIdentity ||
@@ -183,7 +186,7 @@ export const createProcessEnvironmentPermissions = (
     next: ProcessEnvironmentGrant | undefined,
     reason: Error,
     validate?: () => Promise<CheckedSource>,
-    values?: Record<string, string>,
+    values?: Record<string, string | null>,
     afterRevoke?: () => Promise<void>,
   ) => {
     const run = (changes.get(key) ?? Promise.resolve()).then(async () => {
@@ -216,7 +219,7 @@ export const createProcessEnvironmentPermissions = (
         (await grants()).get(grantKey(projectId, extensionId)),
       ),
 
-    async grant(projectId: string, extensionId: string, request: GrantExtensionProcessEnvironmentInput) {
+    async grant(projectId: string, extensionId: string, request: CredentialEdit) {
       const names = [...new Set(request.names)];
       const supplied = Object.keys(request.credentials ?? {});
       if ((request.credentials && !supplied.length) || supplied.some((name) => !names.includes(name)))

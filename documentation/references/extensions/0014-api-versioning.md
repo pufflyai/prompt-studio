@@ -42,7 +42,8 @@ can return `credentialFields` when the host passes
 to input labels. In Settings the host calls `onApply` with `validateOnly: true`
 before saving any credentials. Validate without writing during this pass. The
 ordinary apply follows a successful credential save. Neither call receives the
-credentials. Use a host and SDK with this support and require `^0.6.6`.
+credentials. When the only change is removing credentials, the host handles it
+directly without invoking either callback. Use a host and SDK with this support and require `^0.6.6`.
 
 API 0.6.6 also adds the dashboard commands `workbenchCommands.readFeatureFlags` and
 `workbenchCommands.updateFeatureFlags`, plus `viewDataEvents.featureFlagsChanged`.

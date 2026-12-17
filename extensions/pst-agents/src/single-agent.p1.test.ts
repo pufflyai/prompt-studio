@@ -196,8 +196,11 @@ test("setup rejects configurations that cannot launch from the project folder", 
   await expect(createAgent(f.ctx, { ...input, workspaceId: "another-worktree" })).rejects.toThrow(
     "default project folder",
   );
-  await expect(createAgent(f.ctx, { ...input, harness: { harnessId: "fixture.unsupported" } })).rejects.toThrow(
-    "Codex or OpenCode",
-  );
   expect(await actions(f.ctx)).toMatchObject([{ id: "setup-agent" }]);
+});
+
+test("setup saves the selected Claude Code model", async () => {
+  const f = await fixture();
+  const harness = { harnessId: "pstdio.harness-claude-code.harness.claude-code", model: "sonnet" };
+  expect((await createAgent(f.ctx, { ...input, harness })).harness).toEqual(harness);
 });

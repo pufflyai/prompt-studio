@@ -81,6 +81,7 @@ const seedInstance = async (
     displayName: string;
     installName: string;
     enabled?: boolean;
+    processEnvironment?: string[];
     enginesPstdio?: string;
     sourceKind?: "git" | "local_path";
     version?: string | null;
@@ -95,6 +96,7 @@ const seedInstance = async (
       id: fields.extensionId,
       name: fields.name,
       displayName: fields.displayName,
+      ...(fields.processEnvironment && { pstdio: { processEnvironment: fields.processEnvironment } }),
       ...(fields.enginesPstdio ? { enginesPstdio: fields.enginesPstdio } : {}),
     },
     name: fields.name,
@@ -111,6 +113,7 @@ const seedInstance = async (
       id: fields.extensionId,
       name: fields.name,
       displayName: fields.displayName,
+      ...(fields.processEnvironment && { pstdio: { processEnvironment: fields.processEnvironment } }),
       ...(fields.enginesPstdio ? { enginesPstdio: fields.enginesPstdio } : {}),
     },
     name: fields.name,
@@ -128,6 +131,29 @@ const seedInstance = async (
 };
 
 describe("GET /v1/projects/:projectId/extensions installed inventory", () => {
+  test("environment permissions skip disabled copies whose folders are gone", async () => {
+    const project = await createProject("Environment copies");
+    const extensionId = "test.environment-copies";
+    for (const name of ["FIRST_KEY", "SECOND_KEY"]) {
+      await seedInstance(project.id, {
+        name: "environment-copies",
+        extensionId,
+        displayName: "Environment copies",
+        installName: name.toLowerCase(),
+        enabled: false,
+        processEnvironment: [name],
+      });
+    }
+    const [removed, remaining] = await handle.deps.extensionService.listProjectExtensionInstances(project.id);
+    rmSync(removed!.installedSource.source_path, { recursive: true });
+
+    const list = await app.request(`/v1/projects/${project.id}/extensions?installedOnly=true`);
+    const { extensions } = await list.json();
+    expect(extensions).toMatchObject([{ id: remaining!.instance.id, enabled: false }]);
+    const permission = await app.request(`/v1/projects/${project.id}/extension-process-environment/${extensionId}`);
+    expect((await permission.json()).requested).toEqual(extensions[0].processEnvironment);
+  });
+
   test("lists installed extensions while the marketplace catalog is pending", async () => {
     const project = await createProject("Offline extensions");
     const seeded = await seedInstance(project.id, {

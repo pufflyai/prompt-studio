@@ -186,7 +186,7 @@ export const connectionCreateParams = {
     label: l10n("connections.team", "Slack workspace ID"),
     description: l10n(
       "connections.teamHelp",
-      "Use the workspace ID beginning with T. Check your Slack credentials in Settings → Channels or the extension’s environment access.",
+      "Use the workspace ID beginning with T. Check your tokens in Settings → Channels → Slack.",
     ),
     required: true,
   }),
