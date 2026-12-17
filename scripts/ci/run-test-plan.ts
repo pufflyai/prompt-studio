@@ -19,6 +19,7 @@ interface Options {
   env?: NodeJS.ProcessEnv;
   inheritProcessGroup?: boolean;
   report?: string;
+  fixtureParent?: string;
 }
 const setupCommand = (step: SetupStep, directory: string, prebuilt?: boolean) => {
   if (step.kind === "extension-fixtures")
@@ -55,7 +56,7 @@ export const executePlan = async (plan: TestPlan, options: Options) => {
   mkdirSync(directory, { recursive: true });
   // Scratch follows the host's temp storage (including CI's Windows Dev Drive).
   // Reports stay in the checkout; their placement must not choose install storage.
-  const fixtureDirectory = mkdtempSync(join(tmpdir(), "pstdio-test-fixtures-"));
+  const fixtureDirectory = mkdtempSync(join(options.fixtureParent ?? tmpdir(), "pstdio-test-fixtures-"));
   const results: TestRunResult[] = [];
   let cleanupFailed = false;
   const phases: TestPhase[] = [];

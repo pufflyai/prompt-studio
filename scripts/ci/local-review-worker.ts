@@ -105,6 +105,7 @@ export const executeReview = async (
       const execution = await executePlan(plan.testPlan, {
         root,
         runIds,
+        fixtureParent: process.env.PSTDIO_LOCAL_REVIEW_FIXTURES,
         prebuilt: true,
         signal: controller.signal,
         inheritProcessGroup: true,

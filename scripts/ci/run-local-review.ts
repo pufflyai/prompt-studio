@@ -1,4 +1,4 @@
-import { lstat, mkdir, mkdtemp } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { startLocalReviewBuildCache } from "./local-review-build-cache";
@@ -51,6 +51,7 @@ export const runLocalReview = async (
   const phases: { id: string; elapsedMs: number; outcome: string; results: unknown; command: string[] }[] = [];
   let capacityBlocker: string | undefined;
   let capacityTimer: ReturnType<typeof setInterval> | undefined;
+  let fixtureParent: string | undefined;
   let error: string | undefined;
   let complete = false;
   let buildCache: ReturnType<typeof startLocalReviewBuildCache> | undefined;
@@ -61,11 +62,13 @@ export const runLocalReview = async (
     const result = await runCiChecks([{ id, command, cwd }], {
       priority: "P0",
       concurrency: 1,
-      env,
+      env: { ...env, PSTDIO_LOCAL_REVIEW_FIXTURES: fixtureParent },
       signal: controller.signal,
       cleanupOnExit: true,
       logDirectory: join(directory, "logs", id),
     });
+    if (result.results[0]?.storageError)
+      capacityBlocker ??= `${id} reported ENOSPC. Inspect the phase log, free space and resume unfinished work.`;
     phases.push({ id, command, elapsedMs: Date.now() - phaseStart, ...result });
     save();
     if (result.outcome !== "success")
@@ -90,6 +93,7 @@ export const runLocalReview = async (
     error,
     directory,
     source: checkout,
+    fixtureParent,
     plan: source.plan,
     phases,
     composeCleanup,
@@ -102,6 +106,16 @@ export const runLocalReview = async (
       "Latest-head ci_passed and any explicitly required exceptional checks; deferred inventory does not request release-scale validation. Local results describe their actual host and do not certify Linux CI.",
   });
   const save = () => writeCheckpoint(reportPath, JSON.stringify(report(), null, 2));
+  const cleanupFixtures = async () => {
+    // The worker can be killed while still removing prepared dependencies.
+    try {
+      if (fixtureParent) await rm(fixtureParent, { recursive: true, force: true });
+    } catch (caught) {
+      complete = false;
+      error = [error, String(caught)].filter(Boolean).join(" / ");
+      console.error(error);
+    }
+  };
   const saveFinal = () => {
     try {
       save();
@@ -133,7 +147,7 @@ export const runLocalReview = async (
     const check = reviewCapacity(
       directory,
       reportDirectory,
-      source.plan.testPlan.setup.some((step) => step.kind === "extension-fixtures"),
+      source.plan.testPlan.setup.filter((step) => step.kind === "extension-fixtures").length,
       Buffer.byteLength(JSON.stringify(report(), null, 2)),
     );
     capacityBlocker = check(true);
@@ -152,6 +166,8 @@ export const runLocalReview = async (
     await run("snapshot", ["git", "clone", "--shared", "--no-checkout", "--quiet", root, checkout], root);
     await run("checkout", ["git", "checkout", "--detach", source.head], checkout);
     await run("install", ["bun", "install", "--frozen-lockfile", "--concurrent-scripts", "1"], checkout);
+    fixtureParent = await mkdtemp(join(tmpdir(), "pstdio-review-fixtures-"));
+    save();
     buildCache = startLocalReviewBuildCache(root);
     if (buildCache.error) console.warn(`Build cache unavailable; building normally: ${buildCache.error}`);
     await run(
@@ -175,7 +191,7 @@ export const runLocalReview = async (
     error = String(caught);
     if ((caught as NodeJS.ErrnoException).code === "ENOSPC")
       capacityBlocker ??= "Disk full. Free space and resume unfinished work.";
-    console.error(error);
+    console.error(capacityBlocker ?? error);
   } finally {
     clearInterval(capacityTimer);
     await buildCache?.server?.stop(true);
@@ -190,6 +206,7 @@ export const runLocalReview = async (
       error = String(caught);
       console.error(error);
     }
+    await cleanupFixtures();
     clearTimeout(timer);
     process.off("SIGINT", interrupt);
     process.off("SIGTERM", interrupt);
