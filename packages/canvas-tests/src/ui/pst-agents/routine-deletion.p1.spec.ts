@@ -68,4 +68,9 @@ test("external deletion preserves unsaved text and prevents saving the removed r
   await expect(save).toBeDisabled();
   await expect(title).toHaveValue("Unsaved update");
   await expect(preview.getByRole("alert")).toBeVisible();
+  const cancel = preview.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeEnabled();
+  await cancel.press("Enter");
+  await expect(title).toHaveCount(0);
+  await expect(preview.getByRole("button", { name: "Add routine" })).toBeEnabled();
 });

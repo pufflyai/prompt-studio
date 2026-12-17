@@ -67,14 +67,18 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
     <RoutineEditor
       t={t}
       edit={edit}
-      busy={busy || unavailable}
+      busy={busy}
+      unavailable={unavailable}
       error={
         unavailable
           ? t("routines.unavailable", "This routine is no longer available. Copy your changes before cancelling.")
           : error
       }
       onChange={(patch) => setEdit((current) => current && { ...current, ...patch })}
-      onCancel={() => setEdit(undefined)}
+      onCancel={() => {
+        if (unavailable) setPendingFocus(edit.id);
+        setEdit(undefined);
+      }}
       onSave={() => {
         void run(async () => {
           const { id, revision, ...input } = edit;
