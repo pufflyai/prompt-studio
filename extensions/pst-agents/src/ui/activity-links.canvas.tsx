@@ -1,7 +1,7 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { type ActivityTurn, ActivityView } from "./activity-view";
-import { restoredActivity, useActivityLinks } from "./use-activity-links";
+import { restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
 
 export default { title: "Extensions/Supervisor/Activity links", fullscreen: true };
 
@@ -26,14 +26,15 @@ const turn = (id: string, markdown: string, answer: string): ActivityTurn => ({
   needsResolution: false,
 });
 
-// The linked reply is first; later replies push it out of view, as in a long thread.
+// The linked reply is first; later replies push it out of view and off the newest page, as in a long thread.
+const pageSize = 12;
 const items: ActivityTurn[] = [
   turn(
     "linked",
     "File the narrow-layout bug in the Planner project.",
     `I created [PS-7](${ticketPath}) in Planner. The full link is http://127.0.0.1:19840${ticketPath}.`,
   ),
-  ...Array.from({ length: 12 }, (_, index) =>
+  ...Array.from({ length: 14 }, (_, index) =>
     turn(`later-${index}`, `Follow-up question ${index + 1}`, `Answer ${index + 1}. `.repeat(30)),
   ),
 ];
@@ -46,6 +47,7 @@ interface HostCall {
 /**
  * Activity with a stand-in host. Following a link leaves Activity, as a project switch does;
  * Back mounts it again from the saved page parameters, as the browser does after a reload.
+ * Activity reads the newest page first, so after Back it must load older pages to reach the reply.
  */
 export const FollowAndReturn = { render: FollowAndReturnPreview };
 
@@ -110,7 +112,8 @@ function FollowAndReturnPreview() {
           </Button>
         </Stack>
       ) : (
-        <LinkedActivity key={mount} host={host} params={params} />
+        // Before the link, older pages were already loaded by scrolling up.
+        <LinkedActivity key={mount} host={host} params={params} initialPages={mount ? 1 : 2} />
       )}
     </>
   );
@@ -119,14 +122,35 @@ function FollowAndReturnPreview() {
 function LinkedActivity({
   host,
   params,
+  initialPages,
 }: {
   host: Parameters<typeof useActivityLinks>[0];
   params: Record<string, unknown>;
+  initialPages: number;
 }) {
   const [restored] = useState(() => restoredActivity(params));
   const [thread, setThread] = useState(restored.thread);
   const [error, setError] = useState<string>();
   const linkHandler = useActivityLinks(host, thread, setError);
+  const [pages, setPages] = useState(initialPages);
+  const [loading, setLoading] = useState(false);
+  const all = thread ? items.filter((item) => item.threadId === thread) : items;
+  const shown = all.slice(-pages * pageSize);
+  const stopSeeking = useLoadThroughReply(
+    restored.reply,
+    shown.map((item) => item.id),
+    {
+      hasMore: shown.length < all.length,
+      loadMore: () => {
+        if (loading) return;
+        setLoading(true);
+        setTimeout(() => {
+          setPages((value) => value + 1);
+          setLoading(false);
+        }, 100);
+      },
+    },
+  );
   return (
     <ActivityView
       t={t}
@@ -139,12 +163,15 @@ function LinkedActivity({
       drafts={{}}
       files={{}}
       upcoming={[]}
-      items={thread ? items.filter((item) => item.threadId === thread) : items}
+      items={shown}
       onFiles={() => {}}
       onDraft={() => {}}
       onSubmit={() => {}}
       onCancelUpcoming={() => {}}
-      onThread={setThread}
+      onThread={(next) => {
+        setThread(next);
+        stopSeeking();
+      }}
       onToggle={() => {}}
       onAction={() => {}}
     />

@@ -1,6 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import type { DeliveryStatus } from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
+import { slackLinks } from "./slack-links";
 
 type ReplySegment = { id: string; text: string };
 
@@ -11,7 +12,9 @@ const highSurrogate = /[\uD800-\uDBFF]/;
 export const replySegmentId = (conversationId: string, requestId: string, ordinal: number) =>
   Bun.CryptoHasher.hash("sha256", JSON.stringify([conversationId, requestId, ordinal]), "hex");
 
-export const planReplySegments = (conversationId: string, requestId: string, text: string): ReplySegment[] => {
+export const planReplySegments = (conversationId: string, requestId: string, answer: string): ReplySegment[] => {
+  // Rewrite links before splitting so a segment boundary cannot leave half a link relative.
+  const text = slackLinks(answer);
   if (text.length > maxSlackReplyLength) throw new Error("The Slack reply exceeds the supported segment limit.");
   const parts: ReplySegment[] = [];
   let start = 0;

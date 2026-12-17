@@ -53,8 +53,11 @@ export const createActivityLinks = (
   },
 });
 
+// A modified primary click or a middle click opens a link elsewhere. A right click only opens the menu.
 const modified = (event: MouseEvent) =>
-  event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0;
+  event.type === "auxclick"
+    ? event.button === 1
+    : event.button === 0 && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 
 /**
  * Report which Activity message a link was activated from, and send modified clicks on

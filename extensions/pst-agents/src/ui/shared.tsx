@@ -166,6 +166,10 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
         }
       : query.refresh,
     error: error ?? query.error,
+    hasMore: !!query.data?.nextCursor,
+    loadMore: () => {
+      void load();
+    },
     end: (
       <EndOfList
         active={!!query.data?.nextCursor && !query.loading && !loadingMore && !error}

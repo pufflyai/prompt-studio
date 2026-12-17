@@ -46,3 +46,23 @@ export function useActivityLinks(
   );
   return handler;
 }
+
+/**
+ * Load older pages until the restored reply is shown, so Activity can scroll to it after Back.
+ * `ids` is undefined until the current thread's first page arrives. Returns a function that stops.
+ */
+export function useLoadThroughReply(
+  reply: string | undefined,
+  ids: string[] | undefined,
+  pages: { hasMore: boolean; loadMore(): void },
+) {
+  const [seeking, setSeeking] = useState(!!reply);
+  const found = !!reply && !!ids?.includes(reply);
+  useEffect(() => {
+    if (!seeking || !ids) return;
+    // A deleted reply stops at the oldest page, and Activity stays at the latest message.
+    if (found || !pages.hasMore) setSeeking(false);
+    else pages.loadMore();
+  });
+  return () => setSeeking(false);
+}

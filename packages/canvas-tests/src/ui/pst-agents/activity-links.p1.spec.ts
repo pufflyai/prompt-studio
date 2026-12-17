@@ -17,7 +17,7 @@ test("a Supervisor reply opens a ticket in another project through the host and 
   );
   // Each turn marks its message and its answer; the link is in the answer.
   const reply = preview.locator('[data-activity-item="linked"]').last();
-  const latest = preview.locator('[data-activity-item="later-11"]').last();
+  const latest = preview.locator('[data-activity-item="later-13"]').last();
   // A long thread follows its latest message, so the linked reply starts out of view.
   await expect(latest).toBeInViewport();
   await expect(reply).not.toBeInViewport();
@@ -31,14 +31,23 @@ test("a Supervisor reply opens a ticket in another project through the host and 
   ]);
 
   await preview.getByRole("button", { name: "Back", exact: true }).click();
+  // Activity reads the newest page first and loads older pages until the reply is shown.
   // The thread view and the reply return, not the latest message.
   await expect(preview.getByRole("button", { name: "← All activity" })).toBeVisible();
   await expect(reply).toBeInViewport();
   await expect(latest).not.toBeInViewport();
 
+  // A right click on a full dashboard URL only opens the menu.
+  const absolute = reply.getByRole("link", { name: /127\.0\.0\.1:19840/ });
+  const before = (await hostCalls(preview)).length;
+  await absolute.click({ button: "right" });
+  await page.keyboard.press("Escape");
+  await expect(preview.getByRole("button", { name: "← All activity" })).toBeVisible();
+  expect(await hostCalls(preview)).toHaveLength(before);
+
   // A modified click on a full dashboard URL stays in the app as well.
   const modifier = process.platform === "darwin" ? "Meta" : "Control";
-  await reply.getByRole("link", { name: /127\.0\.0\.1:19840/ }).click({ modifiers: [modifier] });
+  await absolute.click({ modifiers: [modifier] });
   await expect(preview.getByText(`Opened http://127.0.0.1:19840${ticketPath}`)).toBeVisible();
   const calls = await hostCalls(preview);
   expect(calls.filter((call) => call.kind === "popup")).toEqual([]);

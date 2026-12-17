@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityView } from "./activity-view";
 import { createReplyLoader, createTaskSender } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
-import { restoredActivity, useActivityLinks } from "./use-activity-links";
+import { restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
 
 export function AgentActivity(props: ScreenProps) {
   const { client, agentId, t, pageParams = {} } = props;
@@ -54,6 +54,11 @@ export function AgentActivity(props: ScreenProps) {
     queryThread,
   );
   const currentItems = query.data?.threadId === queryThread ? query.items : [];
+  const stopSeeking = useLoadThroughReply(
+    restored.reply,
+    query.data?.threadId === queryThread ? currentItems.map((item) => item.id) : undefined,
+    query,
+  );
   const visible = currentItems.filter((item) => !item.isLearning);
   type Page = NonNullable<typeof query.data>;
   type Row = Page["items"][number];
@@ -184,6 +189,7 @@ export function AgentActivity(props: ScreenProps) {
       }}
       onThread={(thread) => {
         setQueryThread(thread);
+        stopSeeking();
         // A remembered message no longer matches what is shown.
         if (client.page.params().reply)
           void client.page.updateParams({ thread: null, reply: null }).catch(() => undefined);
