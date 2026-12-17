@@ -9,7 +9,7 @@ import type {
 import { ticketPlanningAttributes } from "../milestones/attributes";
 import { readMilestones } from "../milestones/store";
 import { sortedBySortOrder } from "../utils/sort";
-import { readTagDefinitions } from "./definition-query";
+import { indexedTags } from "./definition-query";
 import { buildTicketAttributes } from "./mappers";
 import { ensureTicketStorage } from "./read-migrated-tickets";
 import { ensureDefaultTags, seedDefaultStatuses } from "./seed";
@@ -17,6 +17,7 @@ import { boardTicketIndex } from "./storage-indexes";
 import { ticketSummaryFields } from "./ticket-query-summary";
 import { ticketViewFields } from "./ticket-view-fields";
 import { activeMilestoneValue, ticketViewState } from "./ticket-view-state";
+import type { StoredStatus } from "./types";
 import { readWorkflowStatuses, usableWorkflowStatuses } from "./workflow-statuses";
 
 export type TicketQueryContext = Pick<
@@ -45,10 +46,19 @@ export const prepareTicketViewQuery = async (
     ensureDefaultTags(ctx.storage),
     readMilestones(ctx.storage),
   ]);
+  return indexedTicketViewQuery(ctx, statuses, input, selection);
+};
+
+export const indexedTicketViewQuery = async (
+  ctx: TicketQueryContext,
+  statuses: StoredStatus[],
+  input: Partial<KanbanRendererQueryParams>,
+  selection: TicketViewSelection = {},
+) => {
   const workflow = await readWorkflowStatuses(ctx, statuses);
   const before = await ctx.storage.records.query({ index: "ticket-view", fields: [], limit: 0, orderBy: [] });
   const [definitions, state] = await Promise.all([
-    readTagDefinitions(ctx.storage),
+    indexedTags(ctx.storage),
     ticketViewState(ctx.storage, usableWorkflowStatuses(workflow)),
   ]);
   const tags = sortedBySortOrder(definitions);

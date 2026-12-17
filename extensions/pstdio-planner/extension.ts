@@ -4,11 +4,19 @@ import {
   defineKeybinding,
   defineSkill,
   defineTemplateType,
+  type ExtensionDefinition,
   l10n,
   packageAsset,
 } from "@pstdio/sdk/extensions";
 import { plannerTemplates } from "./extension-assets";
 import { plannerCommands } from "./src/commands";
+import {
+  discloseParent,
+  parentLane,
+  parentLaneOptions,
+  parentLaneSetting,
+  queryParentLane,
+} from "./src/commands/parent-lane";
 import { queryTicketResources } from "./src/commands/query-ticket-resources";
 import { savePlannerSettings } from "./src/commands/save-planner-settings";
 import { templateCommands } from "./src/commands/template-commands";
@@ -36,11 +44,21 @@ const templateCommandRefs = {
   delete: templateCommands.delete.ref,
 };
 
-export default defineExtension({
+const planner = defineExtension({
   storageIndexes: plannerStorageIndexes(),
   textSources: [ticketText],
   settings: {
     properties: {
+      [parentLaneSetting]: {
+        type: "string",
+        scope: "project",
+        title: l10n("settings.parentLane.title", "Parent lane tag option"),
+        description: l10n(
+          "settings.parentLane.description",
+          "Leave empty to show tickets with sub-tickets. Choose a tag option to show matching tickets in the lane instead of on the board.",
+        ),
+        options: { command: parentLaneOptions.ref, valueField: "id", labelField: "label" },
+      },
       "workflow.statuses": {
         type: "object",
         scope: "project",
@@ -136,6 +154,9 @@ export default defineExtension({
 
   commands: [
     ...plannerCommands,
+    parentLaneOptions,
+    queryParentLane,
+    discloseParent,
     ...plannerKeyboardCommands,
     ...Object.values(milestoneCommands),
     readStatusSettings,
@@ -229,3 +250,6 @@ export default defineExtension({
     }),
   ],
 });
+
+const extension = { ...planner, boardLanes: [parentLane] };
+export default extension satisfies ExtensionDefinition;

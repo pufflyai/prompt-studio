@@ -6,7 +6,7 @@ import type {
   StorageRecordQuery,
 } from "@pstdio/sdk/extensions";
 import { addDays } from "../milestones/days";
-import { readMilestones } from "../milestones/store";
+import { storedMilestones } from "../milestones/store";
 import { answeredReviewRequest, ticketHasPendingReview } from "./review-query-indexes";
 import { independentBlocker } from "./ticket-independent-blocker";
 import type { WorkflowStatusSelections } from "./workflow-statuses";
@@ -31,7 +31,7 @@ export const activeMilestoneValue = (values: Record<string, JsonValue>, fallback
 };
 
 export const ticketViewState = async (storage: ExtensionStorageApi, workflow: WorkflowStatusSelections) => {
-  const metadata = await readMilestones(storage);
+  const metadata = await storedMilestones(storage);
   const done: StoragePredicate = { field: "statusId", op: "in", value: workflow.completedStatusIds };
   const unfinished: StoragePredicate = { all: [activeTicket, { not: done }] };
   const today = new Intl.DateTimeFormat("en-CA").format(new Date());

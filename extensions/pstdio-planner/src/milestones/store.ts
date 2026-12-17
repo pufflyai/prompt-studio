@@ -72,8 +72,11 @@ const migrateMilestoneMetadata = (storage: ExtensionStorageApi) => {
 export const readMilestones = async (storage: ExtensionStorageApi) => {
   await preparePlannerIndexes(storage);
   await migrateMilestoneMetadata(storage);
-  return (await storage.get<MilestoneMetadata>(metadataKey)) ?? { deadlines: [] };
+  return storedMilestones(storage);
 };
+
+export const storedMilestones = async (storage: ExtensionStorageApi) =>
+  (await storage.get<MilestoneMetadata>(metadataKey)) ?? { deadlines: [] };
 
 export const saveMilestones = async (
   ctx: Pick<ExtensionContextBase, "storage" | "events">,

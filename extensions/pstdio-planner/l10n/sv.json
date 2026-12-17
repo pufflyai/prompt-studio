@@ -1,4 +1,12 @@
 {
+  "commands.parentLaneOptions.title": "Lista alternativ för överordnade ärenden",
+  "settings.parentLane.title": "Taggalternativ för överordnade ärenden",
+  "settings.parentLane.description": "Lämna tomt för att visa ärenden med underärenden. Välj ett taggalternativ för att visa matchande ärenden i raden i stället för på tavlan.",
+  "commands.queryTicketLaneRows.title": "Hämta rader i uppgiftsfältet",
+  "commands.readTicketLaneDetails.title": "Hämta detaljer för uppgiftsfältet",
+  "params.ticketLane.tagId": "Tagg",
+  "params.ticketLane.optionId": "Taggalternativ",
+  "params.ticketLane.id": "ID för överordnad uppgift",
   "commands.keyboardStatusOptions": "Lista uppgiftsstatusar",
   "commands.keyboardStatus": "Ändra uppgiftsstatus",
   "params.keyboardStatus": "Status",
