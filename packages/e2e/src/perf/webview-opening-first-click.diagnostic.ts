@@ -191,6 +191,7 @@ type Paint = {
   at: number;
   documentAt: number;
   moduleAt: number;
+  componentAt: number;
   fresh: boolean;
   dataAt: number;
   resources?: { file: string; start: number; duration: number }[];
@@ -436,6 +437,8 @@ try {
       rootObserved: observation.rootObserved,
       webviewDocument: paint.documentAt,
       module: paint.moduleAt,
+      component: paint.componentAt,
+      backend: paint.dataAt,
       paint: paint.at,
     };
     const relative = (start: number) =>

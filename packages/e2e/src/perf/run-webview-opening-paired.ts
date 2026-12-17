@@ -60,7 +60,6 @@ const run = async (
   return code;
 };
 for (const [label, checkout] of [
-  ["baseline", baselinePath],
   ["candidate", candidatePath],
 ] as const) {
   // Copy the same diagnostic implementation, fixture and launch helper into each built revision.
@@ -73,38 +72,16 @@ for (const [label, checkout] of [
     cpSync(join(import.meta.dirname, name), join(checkout, "packages/e2e/src/perf", name));
   assert.equal(await run(label, checkout, "prepare"), 0, `${label} preparation failed`);
 }
-// Five fixed A/B pairs per condition, with prewarm disabled; no observation retries. Keep revisions
-// alternating throughout; reverse condition order every pair to distribute temporal drift.
-for (let pair = 0; pair < 5; pair++) {
-  const prewarm = "off";
-  const conditions = pair % 2 ? ["settled", "during-startup"] : ["during-startup", "settled"];
-  for (const condition of conditions) {
-    for (const [label, checkout] of [
-      ["baseline", baselinePath],
-      ["candidate", candidatePath],
-    ] as const) {
-      const name = `${String(pair + 1).padStart(2, "0")}-${condition}-${label}-${prewarm}`;
+// Fixed binary and prepared home. Balance order within both conditions.
+for (let pair = 0; pair < 4; pair++) {
+  for (const condition of (pair % 2 ? ["settled", "during-startup"] : ["during-startup", "settled"])) {
+    for (const prewarm of (pair % 2 ? ["on", "off"] : ["off", "on"])) {
+      const name = `0${pair + 1}-${condition}-candidate-${prewarm}`;
       console.log(JSON.stringify({ event: "opening.paired.sample", name }));
-      assert.equal(
-        await run(label, checkout, "sample", condition, prewarm, name),
-        0,
-        `${name} failed; stopping before another native process can overlap incomplete cleanup`,
-      );
+      assert.equal(await run("candidate", candidatePath, "sample", condition, prewarm, name), 0, name);
     }
   }
 }
-assert.equal(results.length, 20, "Every requested sample must be recorded");
-assert.equal(failures.length, 0, JSON.stringify(failures));
-for (const revision of ["baseline", "candidate"])
-  for (const condition of ["during-startup", "settled"])
-    for (const prewarm of ["off"])
-      assert.ok(
-        results.filter(
-          (result) =>
-            result.name.includes(revision) &&
-            result.prewarm === prewarm &&
-            result.condition === condition &&
-            result.observedCondition === condition,
-        ).length >= 5,
-        `Insufficient observed coverage: ${revision}/${condition}/${prewarm}; raw mismatched samples retained`,
-      );
+assert.equal(results.length, 16);
+assert.equal(failures.length, 0);
+for (const result of results) assert.equal(result.condition, result.observedCondition, result.name);
