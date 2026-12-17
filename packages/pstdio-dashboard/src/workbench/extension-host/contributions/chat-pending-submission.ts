@@ -22,6 +22,8 @@ export const createChatPendingSubmission = (
   unresolved: undefined as UnresolvedSubmissionError | undefined,
   failureDismissed: false,
   onQueueReceipt: undefined as (() => void) | undefined,
+  /** A direct send's held queue row shows the server owns it, before the agent reads it. */
+  onHeld: undefined as (() => void) | undefined,
   /** The composer before failed input returned to it; a late delivery restores it if nothing changed since. */
   returned: undefined as
     | { draftEdits: number; restore(changeDraft: (draft: Partial<ChatDraft>) => void): void }
@@ -57,8 +59,9 @@ const failedSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[]
 };
 
 const pendingSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[] => {
-  // A direct send joins active work, so it shows at once without a new response placeholder.
-  if (item.direct) return item.uncertainDelivery ? [] : [item.message];
+  // A direct send joins active work, so it shows at once without a new response placeholder. Until
+  // the agent reads it, the running turn continues above it.
+  if (item.direct) return item.uncertainDelivery ? [] : [{ ...item.message, delivery: "pending" }];
   return [item.message, { id: `${item.message.id}-loading`, role: "assistant", parts: [{ type: "loading" }] }];
 };
 

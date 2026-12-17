@@ -77,6 +77,7 @@ const recipe = defineSlotRecipe({
     // A message that could not be sent is dimmed until it is resent or removed.
     delivery: {
       sent: {},
+      pending: {},
       unsent: { content: { opacity: 0.6 } },
     },
     layout: {
