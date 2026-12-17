@@ -1,5 +1,6 @@
 import { useUiScope } from "@pstdio/ui";
 import { useLayoutEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   isWorkbenchModePanelAvailable,
   type WorkbenchCore,
@@ -10,7 +11,7 @@ import {
   workbenchPanelMenuRegions,
 } from "../../model";
 import { useWorkbenchActiveModeId } from "../shared/use-workbench-location-resource";
-import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { useOptionalWorkbenchStore, useWorkbenchStore } from "../shared/use-workbench-store";
 import { resolvePanelCollapsible } from "../workbench/workbench-panel-state";
 import { resolvePanelMenuRegionState } from "./panel-menu-placements";
 import { getWorkbenchPanelMenuAttachment } from "./panel-menu-sizing";
@@ -49,23 +50,37 @@ export interface WorkbenchPanelMenuView {
   onCollapsedChange: (collapsed: boolean) => void;
 }
 
+const usePanelMenuPresence = (workbench: WorkbenchCore, panel: WorkbenchPanelRegion, side: WorkbenchPanelMenuSide) => {
+  "use no memo";
+  const region = workbenchPanelMenuRegions[panel][side];
+  const modeId = useWorkbenchActiveModeId(workbench);
+  const panelAvailable = isWorkbenchModePanelAvailable(modeId ? workbench.modes.getMode(modeId) : undefined, panel);
+  // Only placed menus can depend on the selected page or another panel's owner.
+  const layout = useWorkbenchStore(workbench.layout.store, (state) =>
+    state.layout.regions[region].widgets.length ? state : undefined,
+  );
+  const placeholder = useWorkbenchStore(workbench.layout.store, (state) => Boolean(state.placeholders[region]));
+  useOptionalWorkbenchStore(layout ? workbench.pages.store : undefined, (state) => state);
+  const regionState = layout && resolvePanelMenuRegionState(workbench, region);
+  const activePlacement =
+    regionState?.widgets.find((placement) => placement.widgetId === regionState.activeWidgetId) ??
+    regionState?.widgets[0];
+  const hasContent = usePanelMenuContent(workbench, activePlacement);
+  return { region, activePlacement, has: panelAvailable && hasContent && (Boolean(activePlacement) || placeholder) };
+};
+
 const useWorkbenchPanelMenu = (
   workbench: WorkbenchCore,
   panel: WorkbenchPanelRegion,
   side: WorkbenchPanelMenuSide,
 ): WorkbenchPanelMenuView => {
   "use no memo";
-  const region = workbenchPanelMenuRegions[panel][side];
-  const modeId = useWorkbenchActiveModeId(workbench);
-  const panelAvailable = isWorkbenchModePanelAvailable(modeId ? workbench.modes.getMode(modeId) : undefined, panel);
-  useWorkbenchStore(workbench.layout.store, (state) => state);
-  useWorkbenchStore(workbench.pages.store, (state) => state);
-  const regionState = resolvePanelMenuRegionState(workbench, region);
-  const activePlacement =
-    regionState.widgets.find((placement) => placement.widgetId === regionState.activeWidgetId) ??
-    regionState.widgets[0];
+  const { region, activePlacement, has } = usePanelMenuPresence(workbench, panel, side);
+  const size = useWorkbenchStore(
+    workbench.layout.store,
+    useShallow(() => workbench.layout.getRegionSize(region)),
+  );
   const widget = activePlacement ? workbench.layout.getWidget(activePlacement.contributionId) : undefined;
-  const hasContent = usePanelMenuContent(workbench, activePlacement);
   const collapsible = useWorkbenchStore(workbench.layout.store, () => resolvePanelCollapsible(workbench, region));
   const panelStateKey = activePlacement ? `panel-menu:${activePlacement.widgetId}` : region;
   const open = useWorkbenchStore(
@@ -80,13 +95,10 @@ const useWorkbenchPanelMenu = (
     label: getWorkbenchPanelMenuLabel(panel, side),
     title: widget?.title ?? getWorkbenchPanelMenuLabel(panel, side),
     icon: widget?.icon ?? (side === "left" ? "PanelLeftOpen" : "PanelRightOpen"),
-    has:
-      panelAvailable &&
-      hasContent &&
-      (regionState.widgets.length > 0 || Boolean(workbench.layout.getPlaceholder(region))),
+    has,
     collapsed: !open && collapsible,
     collapsible,
-    size: resolveRegionSize(workbench.layout.getRegionSize(region)),
+    size: resolveRegionSize(size),
     onOpen: () => workbench.panelMenuState.setOpen(panelStateKey, true),
     onCollapsedChange: (collapsed) => {
       if (!collapsed || collapsible) workbench.panelMenuState.setOpen(panelStateKey, !collapsed);
@@ -106,9 +118,9 @@ export const useWorkbenchPanelMenus = (workbench: WorkbenchCore, panel: Workbenc
 };
 
 export const useWorkbenchPanelMenusPresent = (workbench: WorkbenchCore, panel: WorkbenchPanelRegion) => {
-  const left = useWorkbenchPanelMenu(workbench, panel, "left");
-  const right = useWorkbenchPanelMenu(workbench, panel, "right");
-  const bottom = useWorkbenchPanelMenu(workbench, panel, "bottom");
+  const left = usePanelMenuPresence(workbench, panel, "left");
+  const right = usePanelMenuPresence(workbench, panel, "right");
+  const bottom = usePanelMenuPresence(workbench, panel, "bottom");
   return left.has || right.has || bottom.has;
 };
 

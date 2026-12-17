@@ -138,5 +138,6 @@ test("an activity-enabled item renders a dot without custom refresh events", asy
   });
   const sections = await workbench.navigationTrees.getSections(projectOwner, "content");
   expect(sections[0].nodes[0].endContent).toBeDefined();
+  expect(sections[0].nodes[0].endContentAsDescription).toBe(true);
   await workbench.dispose();
 });

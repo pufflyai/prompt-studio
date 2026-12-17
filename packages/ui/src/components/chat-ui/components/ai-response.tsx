@@ -13,7 +13,13 @@ const ChatRichContent = (props: ChatRichContentProps) => {
 
   return (
     <Box data-chat-response {...rest}>
-      <RichMessage defaultState={children} linkHandler={linkHandler} streaming={streaming} fullWidth />
+      <RichMessage
+        defaultState={children}
+        linkHandler={linkHandler}
+        streaming={streaming}
+        fullWidth
+        scrollable={false}
+      />
     </Box>
   );
 };

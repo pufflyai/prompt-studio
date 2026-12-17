@@ -1,24 +1,21 @@
-import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { canonicalExtensionId, type ExtensionReloadTarget } from "pstdio-api-contracts/extension-host";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useReloadProjectExtension } from "../use-project-extensions";
+import { useProjectExtensions, useReloadProjectExtension } from "../use-project-extensions";
 import { ExtensionReloadBanner } from "./extension-reload-banner";
 
 type ReloadNotice = ExtensionReloadTarget & { error?: string; reloaded?: boolean };
 
-export const useWebviewExtensionReload = (
-  projectId?: string,
-  extensions?: ProjectExtensionInstance[],
-  restoreViewFocus?: () => void,
-) => {
+export const useWebviewExtensionReload = (projectId?: string, restoreViewFocus?: () => void) => {
   const { t } = useTranslation("projects");
   const reload = useReloadProjectExtension(projectId);
   const [targets, setTargets] = useState<ReloadNotice[]>([]);
   const required = targets[0];
+  // A working frame does not need marketplace discovery. Recovery needs current source policy.
+  const inventory = useProjectExtensions(required ? projectId : undefined);
   const extension =
     required &&
-    extensions?.find(
+    inventory.data?.extensions.find(
       ({ id, enabled, extensionId }) =>
         enabled && id === required.instanceId && canonicalExtensionId(extensionId) === required.extensionId,
     );
@@ -31,7 +28,7 @@ export const useWebviewExtensionReload = (
   if (required?.reloaded) detail = t("projectSettings.extensionsPanel.reload.retryHint");
   else if (extension?.sourceRestriction === "team-managed")
     detail = t("projectSettings.extensionsPanel.reload.managedHint");
-  else if (!extension || extension.sourceRestriction)
+  else if (!inventory.isLoading && (!extension || extension.sourceRestriction))
     detail = t("projectSettings.extensionsPanel.reload.unavailableHint");
   const reloadExtension = () => {
     if (!required || required.reloaded || !extension || extension.sourceRestriction || reload.isPending) return;

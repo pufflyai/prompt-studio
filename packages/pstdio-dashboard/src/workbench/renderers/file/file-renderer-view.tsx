@@ -2,7 +2,7 @@ import { Box, Button, Center, Flex, Text } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { createNativeDocumentKey } from "pstdio-api-contracts";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type {
   RegisteredFileRendererContribution,
@@ -17,7 +17,6 @@ import {
 } from "../../model/registries/renderers/file-section-navigation";
 import { boundedResource, setWorkbenchSelection } from "../../model/workbench-context";
 import { useMarkdownActivity } from "../../shell/resource-activity/markdown-activity";
-import { ResourceMarkdownSelectionActions } from "../../shell/resource-activity/markdown-selection-actions";
 import { useOpenPlacementIds } from "../../shell/shared/use-open-placement-ids";
 import { usePageParams } from "../use-page-params";
 import { useWorkbenchReadNotice } from "../use-workbench-read-notice";
@@ -31,6 +30,12 @@ import { FileRendererStatusNotice } from "./file-renderer-status-notice";
 import { SelectedTextEditor } from "./selected-text-editor";
 import { useFileRendererAuthority } from "./use-file-renderer-authority";
 import { useFileRendererBinding } from "./use-file-renderer-binding";
+
+const ResourceMarkdownSelectionActions = lazy(() =>
+  import("../../shell/resource-activity/markdown-selection-actions").then((module) => ({
+    default: module.ResourceMarkdownSelectionActions,
+  })),
+);
 
 interface WorkbenchFileRendererViewProps {
   workbench: WorkbenchCore;
@@ -253,12 +258,14 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
           }}
           errorNotice={errorNotice}
           selectionToolbar={
-            <ResourceMarkdownSelectionActions
-              workbench={workbench}
-              placement={props.placement}
-              activity={commentActions}
-              documentPath={currentLoaded?.filePath}
-            />
+            <Suspense fallback={null}>
+              <ResourceMarkdownSelectionActions
+                workbench={workbench}
+                placement={props.placement}
+                activity={commentActions}
+                documentPath={currentLoaded?.filePath}
+              />
+            </Suspense>
           }
           onSourceSelection={(selection) => reportSelection(selection, currentLoaded?.filePath)}
           contributionCanSave={Boolean(contribution.save)}

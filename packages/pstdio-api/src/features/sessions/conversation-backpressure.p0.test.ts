@@ -72,3 +72,46 @@ test("queued byte diagnostics count controls without discarded output between th
   );
   await iterator.return?.();
 });
+
+test("live delivery reuses recent patches during a write without pinning a second transcript", async () => {
+  const events = createEventStore();
+  const conversation = createSessionConversation(events);
+  const iterator = conversation.snapshotAndSubscribe({ preferPatches: true }).stream[Symbol.asyncIterator]();
+  const patches = [
+    { op: "replace", path: "/status", value: "active" },
+    { op: "add", path: "/messages/0", value: message("a") },
+    { op: "replace", path: "/messages/0", value: message("b") },
+    { op: "replace", path: "/approval_request", value: { id: "approval" } },
+    { op: "add", path: "/messages/1", value: message("c") },
+  ] as const;
+  for (const patch of patches) conversation.push(patch);
+  expect(events.diagnostics().queuedEvents).toBe(2);
+  expect((await iterator.next()).value).toEqual(patches[0]);
+  expect((await iterator.next()).value).toEqual(patches[1]);
+  conversation.push({ op: "remove", path: "/messages/1" });
+  conversation.close();
+  for (const patch of patches.slice(2)) expect((await iterator.next()).value).toEqual(patch);
+  expect((await iterator.next()).value).toEqual({ op: "remove", path: "/messages/1" });
+  expect((await iterator.next()).done).toBe(true);
+});
+
+test("a live reader that falls behind or loses retained history catches up before later controls", async () => {
+  for (const maxSizeBytes of [1, 1024 * 1024]) {
+    const events = createEventStore({ maxSizeBytes });
+    const conversation = createSessionConversation(events, [message("initial")]);
+    const iterator = conversation.snapshotAndSubscribe({ preferPatches: true }).stream[Symbol.asyncIterator]();
+    const count = maxSizeBytes === 1 ? 1 : 100;
+    for (let i = 0; i < count; i++)
+      conversation.push({ op: "replace", path: "/messages/0", value: message(String(i)) });
+    expect(events.diagnostics().queuedBytes).toBe(0);
+    conversation.push({ op: "replace", path: "/status", value: "completed" });
+    conversation.close();
+    expect((await iterator.next()).value).toEqual({
+      op: "replace",
+      path: "/messages",
+      value: [message(String(count - 1))],
+    });
+    expect((await iterator.next()).value.path).toBe("/status");
+    expect((await iterator.next()).done).toBe(true);
+  }
+});

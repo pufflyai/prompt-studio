@@ -8,6 +8,7 @@ interface WorkbenchWidgetContentsProps {
   renderer: WorkbenchRendererRegistration;
   defer: boolean;
   webview?: boolean;
+  terminal?: boolean;
 }
 
 export const WorkbenchWidgetContents = (props: WorkbenchWidgetContentsProps) => {
@@ -29,5 +30,32 @@ export const WorkbenchWidgetContents = (props: WorkbenchWidgetContentsProps) => 
   if (!mounted) return null;
   const content = renderer.render({ ...input, visible: (input.visible ?? true) && active }) as ReactNode;
   // Webviews keep their bridge connected and receive visibility inside their document.
-  return webview ? content : <Activity mode={active || preview ? "visible" : "hidden"}>{content}</Activity>;
+  if (webview) return content;
+  if (props.terminal) {
+    return (
+      <TerminalActivity renderer={renderer} active={active || preview} open={input.placementOpen !== false}>
+        {content}
+      </TerminalActivity>
+    );
+  }
+  return <Activity mode={active || preview ? "visible" : "hidden"}>{content}</Activity>;
+};
+
+// Hiding Activity tears down xterm and replays its entire screen on return.
+// Keep the connected renderer while the presentation hides it. A replacement
+// in a hidden project must still wait for activation before it can open a shell.
+const TerminalActivity = (props: {
+  renderer: WorkbenchRendererRegistration;
+  active: boolean;
+  open: boolean;
+  children: ReactNode;
+}) => {
+  const { active, renderer, open, children } = props;
+  const [connected, setConnected] = useState(active && open ? renderer : undefined);
+  useEffect(() => {
+    if (!open || active) setConnected(open ? renderer : undefined);
+    else setConnected((current) => (current === renderer ? current : undefined));
+  }, [open, active, renderer]);
+  const keepAlive = open && connected === renderer;
+  return <Activity mode={active || keepAlive ? "visible" : "hidden"}>{children}</Activity>;
 };
