@@ -30,6 +30,7 @@ const setup = async () => {
       parentId: "home",
       modeId: "project",
       resource: { kinds: [{ kind: "resource-kind", extensionId: ref.extensionId, id: kind }] },
+      params: { comparison: { type: "string", default: "base" } },
       main: { kind: "view", view: { kind: "view", id: ref.id }, cardinality: "one", presentation: "page" },
       slots: [],
     });
@@ -39,13 +40,14 @@ const setup = async () => {
     page: ticketPage,
     resource: { type: "ticket", id: "PS-1538", extensionId: "pstdio.planner" },
   });
-  const href = serializeWorkbenchPageUrl({
-    projectId: "project-1",
-    location: { page: canvasPage, resource: canvas },
-    pages: w.pages.listPages(),
-    resources: defaultPageResourceCodec,
-  });
-  return { w, href };
+  const link = (resource: typeof canvas & { projectId?: string }) =>
+    serializeWorkbenchPageUrl({
+      projectId: "project-1",
+      location: { page: canvasPage, resource, params: { comparison: "current" } },
+      pages: w.pages.listPages(),
+      resources: defaultPageResourceCodec,
+    });
+  return { w, href: link(canvas), foreignResource: link({ ...canvas, projectId: "project-2" }) };
 };
 const activePage = (w: ReturnType<typeof createWorkbench>) => w.pages.store.getState().location?.page.id;
 const settle = () => act(async () => await new Promise((resolve) => setTimeout(resolve, 0)));
@@ -93,7 +95,10 @@ test("a ticket's file renderer opens an internal canvas link in the workbench, a
     });
     await settle();
     expect(activePage(w)).toBe("design");
-    expect(w.pages.store.getState().location?.resource).toMatchObject({ type: "canvas", id: canvas.id });
+    expect(w.pages.store.getState().location).toMatchObject({
+      resource: { type: "canvas", id: canvas.id },
+      params: { comparison: "current" },
+    });
     await act(async () => w.pageLocations.goBack());
     await settle();
     expect(activePage(w)).toBe("ticket");
@@ -116,11 +121,12 @@ test("external links stay with the browser", async () => {
 });
 
 test.each([
-  ["another project", "/projects/project-2/extensions/pstdio.canvas/canvases/design", "another project"],
-  ["an unknown page", "/projects/project-1/extensions/missing/page", "unavailable"],
+  ["another project", () => "/projects/project-2/extensions/pstdio.canvas/canvases/design", "another project"],
+  ["another project's resource", (links: { foreignResource: string }) => links.foreignResource, "another project"],
+  ["an unknown page", () => "/projects/project-1/extensions/missing/page", "unavailable"],
 ])("a link to %s shows a notice and stays on the ticket", async (_case, href, message) => {
-  const { w } = await setup();
-  expect(openWorkbenchPageLink(w, href, origin)).toBe(true);
+  const { w, ...links } = await setup();
+  expect(openWorkbenchPageLink(w, href(links), origin)).toBe(true);
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(activePage(w)).toBe("ticket");
   expect(w.notifications.listNotifications().map((notice) => notice.message)).toEqual([

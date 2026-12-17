@@ -31,12 +31,15 @@ export const openWorkbenchPageLink = (
     });
     const page = destination && pages.find((item) => item.id === destination.pageId);
     if (!destination || !page) throw new Error("This page or document is unavailable in this project.");
+    if (destination.resource?.projectId && destination.resource.projectId !== projectId)
+      throw new Error("This link belongs to another project.");
     return workbench.navigation.openTarget({
       kind: "page",
       page: page.ref,
       resource: destination.resource,
       section: destination.section,
       position: destination.position,
+      params: destination.params,
     });
   });
   return true;

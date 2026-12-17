@@ -95,6 +95,10 @@ export function LinkEditorContent(props: LinkEditorContentProps) {
         onClick={(event) => {
           if (openLink?.(href)) event.preventDefault();
         }}
+        // Middle-click would open host pages in a new browser tab.
+        onAuxClick={(event) => {
+          if (event.button === 1 && openLink?.(href)) event.preventDefault();
+        }}
         className="link-editor-url-field"
         fontSize="sm"
         textDecoration="underline"

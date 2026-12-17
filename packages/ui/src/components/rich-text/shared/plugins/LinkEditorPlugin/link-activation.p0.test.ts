@@ -11,7 +11,11 @@ afterEach(() => {
   globals.window = previousWindow;
 });
 
-const click = (href: string, opener: (href: string) => boolean, modifiers: { metaKey?: boolean } = {}) => {
+const click = (
+  href: string,
+  opener: (href: string) => boolean,
+  modifiers: { metaKey?: boolean; ctrlKey?: boolean } = {},
+) => {
   const browserOpened: string[] = [];
   globals.window = { open: (url: string) => browserOpened.push(url) };
   const editor = createHeadlessEditor();
@@ -26,7 +30,12 @@ const click = (href: string, opener: (href: string) => boolean, modifiers: { met
   );
   let prevented = false;
   let handled = false;
-  const event = { ...modifiers, ctrlKey: false, preventDefault: () => (prevented = true) } as unknown as MouseEvent;
+  const event = {
+    metaKey: false,
+    ctrlKey: false,
+    ...modifiers,
+    preventDefault: () => (prevented = true),
+  } as unknown as MouseEvent;
   editor.update(
     () => {
       handled = editor.dispatchCommand(CLICK_COMMAND, event);
@@ -36,9 +45,12 @@ const click = (href: string, opener: (href: string) => boolean, modifiers: { met
   return { handled, prevented, browserOpened };
 };
 
-test("Cmd+click on an internal page link opens it in the host instead of a browser window", () => {
+test.each([
+  { metaKey: true },
+  { ctrlKey: true },
+])("Cmd/Ctrl+click on an internal page link opens it in the host instead of a browser window: %o", (modifiers) => {
   const opened: string[] = [];
-  const result = click(canvasLink, (href) => opened.push(href) > 0, { metaKey: true });
+  const result = click(canvasLink, (href) => opened.push(href) > 0, modifiers);
   expect(opened).toEqual([canvasLink]);
   expect(result).toEqual({ handled: true, prevented: true, browserOpened: [] });
 });
