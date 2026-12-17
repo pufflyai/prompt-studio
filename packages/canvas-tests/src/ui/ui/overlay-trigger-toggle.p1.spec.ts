@@ -8,6 +8,7 @@ for (const [name, role, content] of [
   ["Uncontrolled popover", "dialog", "Uncontrolled details"],
   ["Popover with an ID", "dialog", "Details"],
   ["Searchable menu", "menu", undefined],
+  ["Searchable menu without an ID", "menu", undefined],
   ["Resource actions", "menu", undefined],
   ["Row menu", "menu", undefined],
 ] as const) {
@@ -32,6 +33,24 @@ for (const [name, role, content] of [
     await overlay.press("Escape");
     await expect(overlay).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+}
+
+// Critical: a menu without a name leaves screen reader users unable to tell which control they opened.
+for (const name of [
+  "Menu with an ID",
+  "Menu with a tooltip",
+  "Searchable menu",
+  "Searchable menu without an ID",
+  "Resource actions",
+]) {
+  test(`${name} names its menu after the trigger`, async ({ page }) => {
+    const preview = await openCanvasPreview(
+      page,
+      "packages/ui/examples/gallery/gallery/overlays.canvas.tsx#TriggerToggles",
+    );
+    await preview.getByRole("button", { name, exact: true }).click();
+    await expect(preview.getByRole("menu", { name, exact: true })).toBeVisible();
   });
 }
 
