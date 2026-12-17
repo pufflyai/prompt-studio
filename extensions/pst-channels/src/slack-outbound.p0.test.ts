@@ -8,7 +8,8 @@ import { gatewayStream } from "./gateway-protocol";
 import { reactionWarning, receiveReactions, retryCleanup } from "./gateway-reactions";
 import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
 import { reactionMarkers } from "./reaction-markers";
-import { openSlackOutbound, removeEyes } from "./slack-outbound";
+import { openSlackOutbound } from "./slack-outbound";
+import { removeEyes } from "./slack-reactions";
 
 test("the pinned adapter verifies the installation, posts one final message and keeps Slack's receipt", async () => {
   const calls: string[] = [];

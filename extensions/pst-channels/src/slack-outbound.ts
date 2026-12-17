@@ -13,8 +13,9 @@ import {
 import { slackChannelId } from "./gateway-protocol";
 import type { Reaction } from "./gateway-reactions";
 import { reactionMarkers } from "./reaction-markers";
-import { errorCode, platformError, postFailure } from "./slack-errors";
+import { errorCode, postFailure } from "./slack-errors";
 import { slackFileId, slackFileName } from "./slack-ingress";
+import { addEyes, removeEyes } from "./slack-reactions";
 import { SlackState } from "./slack-state";
 
 export const slackLogger: Logger = {
@@ -138,6 +139,9 @@ export const openSlackOutbound = async ({
 }): Promise<
   DeliveryTransport & {
     botUserId: string;
+    statusAudience: (channel: string) => Promise<boolean>;
+    statusMarkers: ReturnType<typeof reactionMarkers>;
+    setStatus: (channel: string, thread: string, working: boolean) => Promise<unknown>;
     react: Reaction;
     recoverReactions: ReturnType<typeof reactionMarkers>["recover"];
     close(): Promise<void>;
@@ -159,6 +163,9 @@ export const openSlackOutbound = async ({
 
   // Keep slow reactions out of the reply and audience lookup request queue.
   const reactionClient = new WebClient(token, { ...webClientOptions, slackApiUrl: apiUrl });
+  const statusClient = new WebClient(token, { ...webClientOptions, slackApiUrl: apiUrl });
+  let statusRetryAt = 0;
+  const locales = new Map<string, string>();
   const adapter = createSlackAdapter({
     apiUrl,
     mode: "webhook",
@@ -179,8 +186,14 @@ export const openSlackOutbound = async ({
 
   const shutdown = new AbortController();
   const markers = reactionMarkers(stateRoot, teamId, auth.user_id);
-  const allowsThreadReply = async (id: string) => {
-    const { channel } = await client.conversations.info({ channel: id });
+  const allowsThreadReply = async (id: string, lookup = client) => {
+    const { channel } = await lookup.conversations.info({ channel: id, include_locale: true });
+    if (channel?.id === id) {
+      locales.delete(id);
+      // One entry per possible pending conversation, scoped to this bot process.
+      if (locales.size >= 100) locales.delete(locales.keys().next().value!);
+      if (channel.locale) locales.set(id, channel.locale);
+    }
     return (
       channel?.id === id &&
       channel.is_ext_shared === false &&
@@ -219,11 +232,33 @@ export const openSlackOutbound = async ({
       shutdown.abort();
       return chat.shutdown();
     },
+    statusAudience: (id) => allowsThreadReply(id, statusClient),
+    statusMarkers: reactionMarkers(stateRoot, teamId, auth.user_id, "status"),
+    async setStatus(channel_id, thread_ts, working) {
+      if (Date.now() < statusRetryAt)
+        throw Object.assign(new Error("Slack thread status is rate limited."), {
+          code: "RATE_LIMITED",
+          retryAfter: (statusRetryAt - Date.now()) / 1000,
+        });
+      const thinking = /^fr($|[-_])/i.test(locales.get(channel_id) ?? "") ? "réfléchit…" : "is thinking…";
+      try {
+        await statusClient.assistant.threads.setStatus({
+          channel_id,
+          thread_ts,
+          status: working ? thinking : "",
+          ...(working ? { loading_messages: [thinking] } : {}),
+        });
+      } catch (error) {
+        const failure = postFailure(error);
+        if (failure.kind === "rateLimited") statusRetryAt = Math.max(statusRetryAt, Date.now() + failure.retryAfterMs);
+        throw error;
+      }
+    },
     recoverReactions: markers.recover,
     async react(action, channel, timestamp, warn) {
       const args = { channel, timestamp, name: "eyes" };
       if (action === "add") {
-        if (shutdown.signal.aborted) return;
+        if (shutdown.signal.aborted || (await markers.owns(channel, timestamp).catch(() => false))) return;
         return addEyes(reactionClient, args, markers, warn);
       }
       const removed = await removeEyes(
@@ -293,64 +328,4 @@ export const openSlackOutbound = async ({
       }
     },
   };
-};
-
-type EyesArgs = { channel: string; timestamp: string; name: string };
-
-const addEyes = async (
-  client: WebClient,
-  args: EyesArgs,
-  markers: ReturnType<typeof reactionMarkers>,
-  warn?: () => void,
-) => {
-  // The new inbox commit is the one-shot guard. Start both operations
-  // immediately. Cleanup is serialized behind them, including on a lost response.
-  const [marker, write] = await Promise.allSettled([
-    markers.remember(args.channel, args.timestamp, warn),
-    client.reactions.add(args),
-  ]);
-  if (marker.status === "rejected") throw marker.reason;
-  if (write.status === "fulfilled") return;
-  const error = write.reason;
-  const exists = platformError(error) === "already_reacted";
-  if (marker.value && (exists || postFailure(error).kind !== "uncertain"))
-    await markers.forget(args.channel, args.timestamp);
-  if (!exists) throw error;
-};
-
-// A terminal message has no later worker pass. Removal is idempotent,
-// so back off independently until Slack recovers or the gateway closes.
-export const removeEyes = async (
-  client: WebClient,
-  args: EyesArgs,
-  wait: (ms: number) => Promise<void>,
-  owns: () => Promise<boolean>,
-  warn?: () => void,
-) => {
-  let report = warn;
-  const absenceDelays = [1000, 2000, 4000, 8000, 16000, 32000, 60000];
-  let backoff = 1000;
-  while (true) {
-    try {
-      if (!(await owns())) return false;
-      await client.reactions.remove(args);
-      return true;
-    } catch (error) {
-      const reason = platformError(error);
-      if (reason === "message_not_found" || (reason === "no_reaction" && !absenceDelays.length)) return true;
-      if (reason === "no_reaction") {
-        // An ambiguous add can land after several negative responses. Retain
-        // ownership during a bounded reconciliation window across shutdowns.
-        await wait(absenceDelays.shift()!);
-        continue;
-      }
-      const failure = postFailure(error);
-      if (failure.kind === "rejected") throw error;
-      report?.();
-      report = undefined;
-      const delay = failure.kind === "rateLimited" ? Math.max(failure.retryAfterMs, backoff) : backoff;
-      await wait(delay);
-      backoff = Math.min(backoff * 2, 300_000);
-    }
-  }
 };

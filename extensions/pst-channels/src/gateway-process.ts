@@ -3,6 +3,7 @@ import { supportsTaskAuthority } from "./authorization";
 import { readGatewayIngress } from "./gateway-ingress";
 import { encodeGatewayFrame, gatewayStream, readGatewayHealth, slackTokenVariable } from "./gateway-protocol";
 import { gatewayReactions, reactionWarning, recoverReaction } from "./gateway-reactions";
+import { gatewayStatus } from "./gateway-status";
 import { gatewayRequests } from "./gateway-transport";
 import { acceptInbound } from "./inbound-store";
 import { outboundWorker, ownsGateway } from "./outbound";
@@ -53,6 +54,7 @@ export const runGateway = async (
     transport.close();
     void child.kill().catch(() => undefined);
   };
+  const working = gatewayStatus(address, (frame) => child.write(frame), controller.signal);
   const reactions = gatewayReactions(address, (frame) => child.write(frame), controller.signal);
   const activeGateway = async () =>
     ownsGateway((await readConnection(ctx.storage)).value, running) && !controller.signal.aborted;
@@ -71,7 +73,7 @@ export const runGateway = async (
     return !!warning;
   };
   const acceptFrame = async (frame: unknown) => {
-    if (handleReaction(frame)) return;
+    if (working.fallback(frame, reactions.add) || handleReaction(frame)) return;
     const status = readGatewayHealth(frame, running);
     if (!status) {
       const ingress = inboundAppId && readGatewayIngress(frame, address);
@@ -98,7 +100,7 @@ export const runGateway = async (
     if (!saved) requestStop();
     else if (status === "verified" && !worker && supportsTaskAuthority(ctx)) {
       worker = outboundWorker(
-        { ...ctx, addReaction: reactions.add, clearReaction: reactions.remove },
+        { ...ctx, ...working, clearReaction: reactions.remove },
         running,
         transport,
         controller.signal,
