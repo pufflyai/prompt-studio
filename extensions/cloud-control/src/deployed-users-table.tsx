@@ -1,3 +1,4 @@
+import { Avatar, HStack, Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import { DataTable } from "@pstdio/ui/data-table";
 import type { listUsers } from "./deployed-directory";
@@ -10,8 +11,21 @@ export function UsersTable({ rows, locale, t, actions }: Props) {
     display: value ? format.format(new Date(value)) : "—",
     sortValue: value ?? "",
   });
-  const data = rows.map(({ id, email, provider, state, createdAt, lastSeenAt }) => ({
-    email: email ?? "—",
+  const data = rows.map(({ id, email, avatarUrl, provider, state, createdAt, lastSeenAt }) => ({
+    email: {
+      sortValue: email ?? "",
+      display: (
+        <HStack gap="sm">
+          <Avatar.Root size="2xs" flexShrink={0} aria-hidden>
+            <Avatar.Fallback name={email?.split("@")[0]?.replace(/[._-]/g, " ")} />
+            {avatarUrl && <Avatar.Image src={avatarUrl} referrerPolicy="no-referrer" alt="" />}
+          </Avatar.Root>
+          <Text as="span" minW="0" overflowWrap="anywhere">
+            {email ?? "—"}
+          </Text>
+        </HStack>
+      ),
+    },
     id,
     provider,
     state,

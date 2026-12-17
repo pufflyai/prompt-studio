@@ -28,7 +28,7 @@ Both tables load more rows as you scroll. Search and filters apply to the rows l
 
 **PSX extensions** lists the stable catalog at the selected deployment’s `/psx` endpoint. Each row shows the extension icon and latest stable version. Search by extension name, version, publisher, ID, or description.
 
-**Users** lists personal accounts, including disabled accounts, in pages of 50. The creation date comes from the sign-in profile. Last seen is the latest activity from a registered device. Missing profile or activity fields appear as a dash.
+**Users** lists personal accounts, including disabled accounts, in pages of 50. Google accounts show a profile picture when a supported image is available. Other rows use initials or a placeholder. The creation date comes from the sign-in profile. Last seen is the latest activity from a registered device. Missing profile or activity fields appear as a dash.
 
 To enable Users, deploy the updated workspace gateway and Account Manager. Account Manager controls access to the directory through `WORKSPACE_USER_DIRECTORY_ACCOUNTS`, a comma-separated list of approved account IDs. Access is disabled by default. To revoke access, remove the ID from this list and restart Account Manager. It checks every page request, including requests made directly with a workspace grant.
 
@@ -45,9 +45,11 @@ pst pstdio.cloud-control deployed users-list --cursor <nextCursor>
 
 Open a workspace deployment and select **Monitoring**. The cards show distinct PSX extensions with an available stable release and personal accounts in Account Manager. Accounts include disabled personal accounts and exclude team accounts. A missing metric appears as unavailable.
 
+Use the time picker to select a rolling window from 15 minutes to 7 days or a fixed UTC interval within the last 7 days. Account and catalog counts and the Relay status badge are current. The cost chart always covers the calendar month.
+
 The workspace charts show running counts over the selected range and a time series for each template, including templates that stopped running during the range. **Running nodes** shows Ready Kubernetes nodes over the same range. The shared workspace-job runtime is separated by the project template saved at launch. Jobs without a saved name retain the runtime label.
 
-**Relay health** shows checks with observations and identifies missing checks. The updated Relay and gateway provide process CPU as a percentage of one core over five minutes, and resident memory in MiB. The optional provider chart separately reports utilization against instance limits.
+**Relay health** focuses on HTTP availability, sync and live delivery, request latency, failures, CPU and memory. The updated Relay and gateway provide process CPU as a percentage of one core over five minutes, and resident memory in MiB.
 
 **Estimated monthly cost** accumulates estimated GKE VM compute since the start of the UTC month. The dashed forecast extends the average observed cost to the end of that month. This chart always covers the calendar month. Each hour uses its opening inventory, prorated for the current hour. The gateway queries up to 30 days of observations. When history is incomplete, the estimate fills gaps using the observed average and labels the result. Missing or unsupported current inventory makes the forecast unavailable.
 

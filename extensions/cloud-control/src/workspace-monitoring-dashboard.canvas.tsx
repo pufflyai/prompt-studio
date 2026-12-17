@@ -1,16 +1,17 @@
-import { Box, ChakraProvider } from "@chakra-ui/react";
+import { Box, ChakraProvider, Flex } from "@chakra-ui/react";
 import { psTheme } from "@pstdio/ui";
 import { useState } from "react";
 import { estimateGcpComputeCost } from "./gcp-compute-cost";
+import { periodBounds } from "./monitoring-period";
+import { MonitoringPeriodPicker } from "./monitoring-period-picker";
 import { checks, panelDefinitions, type Snapshot } from "./relay/model";
 import { WorkspaceMonitoringOverview } from "./workspace-monitoring-dashboard";
 
 export default { title: "Cloud Control/Workspace monitoring" };
 
 const to = Date.UTC(2026, 11, 14, 8);
-const from = to - 3_600_000;
 
-const relay = (queriedAt: number): Snapshot => ({
+const relay = (queriedAt: number, from: number, to: number): Snapshot => ({
   range: "1h",
   section: "Health",
   start: from / 1000,
@@ -18,7 +19,7 @@ const relay = (queriedAt: number): Snapshot => ({
   queriedAt,
   connection: "connected",
   health: [
-    { check: "DNS and TLS", start: from / 1000, end: to / 1000, state: "Healthy" },
+    { check: "HTTP", start: from / 1000, end: to / 1000, state: "Healthy" },
     { check: "Sync", start: from / 1000, end: to / 1000, state: "Warning" },
   ],
   checks: checks.map(([id, label]) => ({ id, label, state: id === "sync" ? "warning" : "ok", observedAt: to / 1000 })),
@@ -60,10 +61,15 @@ const cost = estimateGcpComputeCost(
 
 export function Overview({ healthUnavailable = false }: { healthUnavailable?: boolean } = {}) {
   const [queriedAt] = useState(() => Date.now() / 1000);
-  const snapshot = relay(queriedAt);
+  const [range, setRange] = useState("day");
+  const { from, to } = periodBounds(range) ?? periodBounds("day")!;
+  const snapshot = relay(queriedAt, from, to);
   return (
     <ChakraProvider value={psTheme}>
       <Box w="full" h="3xl" minH="0" display="flex" flexDirection="column">
+        <Flex justify="end" p="md" borderBottomWidth="1px">
+          <MonitoringPeriodPicker range={range} onChange={setRange} t={(_, label) => label} />
+        </Flex>
         <WorkspaceMonitoringOverview
           summary={{
             name: "Cloud deployment",
@@ -123,7 +129,7 @@ export function Overview({ healthUnavailable = false }: { healthUnavailable?: bo
             },
           }}
           locale="en"
-          range="hour"
+          range={range}
           t={(_key, fallback, args) => fallback.replace(/{{(.*?)}}/g, (match, name) => String(args?.[name] ?? match))}
         />
       </Box>

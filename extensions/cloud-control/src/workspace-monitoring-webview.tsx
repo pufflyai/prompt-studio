@@ -27,7 +27,8 @@ export default defineExtensionView({
       const signIn = selectedWorkspaceSignIn(machine);
       const [revision, setRevision] = useState(0);
       useEffect(() => client.events.subscribe(accountEvents.changed, () => setRevision((value) => value + 1)), []);
-      const range = monitoringRange(params?.["monitoring-range"]);
+      const selected = params?.["monitoring-range"];
+      const range = !machine && typeof selected === "string" ? selected : monitoringRange(selected);
       const locale = context.locale;
       const [error, setError] = useState<string>();
       const showError = (failure: unknown) => setError(failure instanceof Error ? failure.message : String(failure));

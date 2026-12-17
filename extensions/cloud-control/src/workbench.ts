@@ -18,7 +18,7 @@ import { labCommands } from "./lab-commands";
 import { instancesPageRef } from "./lab-navigation";
 import { machinesView, templatesView, workspacesView } from "./native-tables";
 import { changed, deployedInstanceKind, instanceKind } from "./resources";
-import { monitoringRangeParam } from "./workspace-monitoring-range";
+
 import { workspaceMonitoringView } from "./workspace-monitoring-view";
 
 const instanceTab = (label: Localizable<string>) =>
@@ -179,7 +179,7 @@ export const deployedPage = definePage({
   path: "cloud-control-deployed",
   mode: workbenchModes.project,
   parent: instancesPageRef,
-  params: { "monitoring-range": monitoringRangeParam },
+  params: { "monitoring-range": { type: "string", default: "day" } },
   resource: { kinds: [deployedInstanceKind.ref] },
   main: { kind: "panels", landing: "monitoring" },
   slots: [

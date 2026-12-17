@@ -83,6 +83,12 @@ const usersPage = z.object({
       z.object({
         id: z.string(),
         email: z.string().nullable(),
+        avatarUrl: z
+          .string()
+          .max(2048)
+          .regex(/^https:\/\/lh[0-9]\.googleusercontent\.com\/[a-zA-Z0-9_=/.-]+$/)
+          .nullish()
+          .catch(null),
         provider: z.string(),
         state: z.enum(["active", "disabled"]),
         createdAt: z.string().nullable(),

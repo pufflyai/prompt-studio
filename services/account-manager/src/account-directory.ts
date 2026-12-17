@@ -29,6 +29,7 @@ async function accountDirectory(db: ManagerDatabase, cursor: string, clientId?: 
       subject: accounts.ownerSubject,
       createdAt: user.createdAt,
       email: user.email,
+      image: user.image,
       verified: user.emailVerified,
       microsoftToken: sql<string | null>`case when ${microsoft} then ${account.idToken} end`,
       lastSeenAt: max(devices.lastSeenAt),
@@ -63,7 +64,14 @@ async function accountDirectory(db: ManagerDatabase, cursor: string, clientId?: 
       if (clientId && subject && row.microsoftToken)
         email = microsoftProfile(row.microsoftToken, issuer, subject, clientId)?.email ?? null;
     }
-    return { id, state, provider, email, createdAt, lastSeenAt };
+    const avatarUrl =
+      issuer === googleIssuer &&
+      row.image &&
+      row.image.length <= 2048 &&
+      /^https:\/\/lh[0-9]\.googleusercontent\.com\/[a-zA-Z0-9_=/.-]+$/.test(row.image)
+        ? row.image
+        : null;
+    return { id, state, provider, email, avatarUrl, createdAt, lastSeenAt };
   });
   return { items, nextCursor: rows.length > pageSize ? items.at(-1)!.id : null };
 }

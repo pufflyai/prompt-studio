@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { SQL } from "bun";
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { createAuthorityFixture, deviceProfile, provisionAccount } from "./authority.fixture";
 import * as implementation from "./index";
@@ -90,10 +91,28 @@ test("only permitted workspace operators can page personal accounts, without dev
       id: accountId,
       state: "active",
       email: null,
+      avatarUrl: null,
       provider: "Google",
       createdAt: null,
       lastSeenAt: expect.any(String),
     });
+    const sql = new SQL(fixture.databaseUrl);
+    try {
+      const avatarUrl = "https://lh3.googleusercontent.com/a/sample";
+      await sql`insert into auth_users (id, name, email, "emailVerified", image, "createdAt", "updatedAt")
+              values (${accountId}, 'Example', 'sample@example.test', true, ${avatarUrl}, now(), now())`;
+      await sql`insert into auth_accounts (id, "userId", "accountId", "providerId", "createdAt", "updatedAt")
+              values (${accountId}, ${accountId}, ${accountId}, 'google', now(), now())`;
+      const readAvatar = async () => {
+        const page = await (await request(handler, path, token)).json();
+        return page.items.find((row: { id: string }) => row.id === accountId).avatarUrl;
+      };
+      expect(await readAvatar()).toBe(avatarUrl);
+      await sql`update auth_users set image='https://lh3.googleusercontent.com.other.test/a/sample' where id=${accountId}`;
+      expect(await readAvatar()).toBeNull();
+    } finally {
+      await sql.close();
+    }
   } finally {
     await Promise.all([auth.close(), owner.close()]);
   }

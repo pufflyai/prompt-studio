@@ -35,18 +35,8 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
   const titles: Record<string, string> = {
     latency: t("cloud-workspaces.relay-request-latency", "Relay request latency"),
     errors: t("cloud-workspaces.relay-request-failures", "Relay request failures"),
-    storage: t("cloud-workspaces.relay-stored-data", "Stored data · configured accounts"),
     cpu: t("cloud-workspaces.relay-cpu", "Relay CPU"),
     memory: t("cloud-workspaces.relay-memory", "Relay memory"),
-    resources: t("cloud-workspaces.relay-instance-resources", "CPU and memory · busiest instance"),
-    cleanup: t("cloud-workspaces.relay-cleanup-backlog", "Expired cleanup backlog"),
-    live: t("cloud-workspaces.relay-live-delivery", "Live canary delivery"),
-    capacity: t("cloud-workspaces.relay-capacity", "Capacity and headroom"),
-    ingestion: t("cloud-workspaces.relay-observation-age", "Observation age"),
-    sync: t("cloud-workspaces.relay-sync-round-trip", "Encrypted sync round trip"),
-    blobs: t("cloud-workspaces.relay-blob-integrity", "Blob integrity round trip"),
-    tls: t("cloud-workspaces.relay-tls-lifetime", "TLS certificate lifetime"),
-    deployments: t("cloud-workspaces.relay-observed-builds", "Observed Relay builds"),
   };
   const connected = snapshot?.connection === "connected" ? snapshot : undefined;
   const domain: [number, number] = [connected?.start ?? 0, connected?.end ?? 0];
@@ -80,7 +70,11 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
             <Text as="h3" textStyle="label/M/medium">
               {historyTitle}
             </Text>
-            <HealthTimeline intervals={connected.health} domain={domain} t={t} />
+            <HealthTimeline
+              intervals={connected.health.filter(({ check }) => ["HTTP", "Sync", "Live"].includes(check))}
+              domain={domain}
+              t={t}
+            />
           </Stack>
         </>
       )}
@@ -90,9 +84,13 @@ export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoring
         </Text>
       )}
       {charts?.connection === "connected" && (
-        <SimpleGrid minChildWidth="min(100%, {sizes.2xs})" gap="md" alignItems="start">
+        <SimpleGrid
+          minChildWidth="min(100%, max({sizes.2xs}, calc(50% - {spacing.md} / 2)))"
+          gap="md"
+          alignItems="start"
+        >
           {charts.panels
-            .filter((panel) => panel.id !== "resources" || panel.points.some((p) => p.value !== null))
+            .filter((panel) => Object.hasOwn(titles, panel.id))
             .map((panel) => {
               const title = titles[panel.id] ?? panel.title;
               return (

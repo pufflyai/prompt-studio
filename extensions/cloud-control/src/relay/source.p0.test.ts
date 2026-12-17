@@ -116,7 +116,7 @@ test("failure pages continue after a full batch at one timestamp", async () => {
   expect(second).toMatchObject({ rows: [older], next: null });
 });
 
-test("health refresh fetches only health observations while a separate snapshot fetches all Relay charts", async () => {
+test("health refresh fetches only health observations while a separate snapshot fetches the four main Relay charts", async () => {
   const { ctx, requests } = fixture();
   const health = await readSnapshot(ctx, { section: "Health" });
   expect(health.panels).toHaveLength(0);
@@ -129,22 +129,7 @@ test("health refresh fetches only health observations while a separate snapshot 
   requests.length = 0;
   const snapshot = await readSnapshot(ctx, { section: "Charts" });
   expect(snapshot.health).toHaveLength(0);
-  expect(snapshot.panels.map(({ id }) => id)).toEqual([
-    "latency",
-    "errors",
-    "storage",
-    "cpu",
-    "memory",
-    "resources",
-    "cleanup",
-    "live",
-    "capacity",
-    "ingestion",
-    "sync",
-    "blobs",
-    "tls",
-    "deployments",
-  ]);
+  expect(snapshot.panels.map(({ id }) => id)).toEqual(["latency", "errors", "cpu", "memory"]);
   expect(requests.filter(({ pathname }) => pathname === "/health")).toHaveLength(1);
   expect(requests).toHaveLength(snapshot.panels.length + 1);
 });
@@ -352,4 +337,31 @@ test("monthly history keeps completed hours fixed across refreshes and prices th
   expect(first.history?.points[1]).toEqual(next.history?.points[1]);
   expect(first.history?.points.at(-1)?.costUsd).toBeCloseTo(2.5 * 0.06701142);
   expect(next.history?.points.at(-1)?.costUsd).toBeGreaterThan(first.history!.points.at(-1)!.costUsd);
+});
+
+test("fixed UTC ranges stay aligned across Relay and node queries", async () => {
+  const { ctx, requests } = fixture();
+  const to = Math.floor(Date.now() / 60000) * 60000 - 3600000;
+  const from = to - 121 * 60000;
+  const timeRange = `${from}:${to}`;
+  const snapshot = await readSnapshot(ctx, { section: "Charts", timeRange });
+  expect(snapshot).toMatchObject({ start: from / 1000, end: to / 1000 });
+  await monitoringCommands["deployed.monitoring-active-nodes"].run(ctx, { range: timeRange });
+  const metrics = requests.filter((u) => u.pathname === "/metrics");
+  expect(metrics).toHaveLength(5);
+  for (const url of metrics) {
+    expect(Number(url.searchParams.get("start"))).toBe(from / 1000);
+    expect(Number(url.searchParams.get("end"))).toBe(to / 1000);
+    expect(Number.isInteger(Number(url.searchParams.get("step")))).toBe(true);
+  }
+});
+
+test("historical capacity uses the selected end while the status badge stays current", async () => {
+  const { ctx, requests } = fixture();
+  const to = Math.floor(Date.now() / 60000) * 60000 - 3600000;
+  await readSnapshot(ctx, { section: "Infrastructure", timeRange: `${to - 3600000}:${to}` });
+  const instant = (view: string) =>
+    Number(requests.find((url) => url.searchParams.get("view") === view)?.searchParams.get("time"));
+  expect(instant("capacity")).toBe(to / 1000);
+  expect(instant("status")).toBeGreaterThan(to / 1000);
 });

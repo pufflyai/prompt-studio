@@ -4,6 +4,7 @@ import { EmptyState, ScrollArea } from "@pstdio/ui";
 import { type DashboardDataSource, type DashboardDefinition, DashboardRenderer } from "@pstdio/ui/dashboard-renderer";
 import { type ReactNode, useEffect, useState } from "react";
 import { gcpComputeCostUnavailable } from "./gcp-compute-cost";
+import { MonitoringPeriodPicker } from "./monitoring-period-picker";
 import type { Snapshot, WindowRange } from "./relay/model";
 import { RelayMonitoringOverview } from "./relay/overview";
 import { poll } from "./relay/poll";
@@ -17,13 +18,7 @@ import type {
   NodeMonitoring,
 } from "./workspace-monitoring-client";
 import { monitoringRange } from "./workspace-monitoring-range";
-import {
-  MonitoringAction,
-  MonitoringError,
-  MonitoringRangeControl,
-  monitoringFormat,
-  type Translate,
-} from "./workspace-monitoring-ui";
+import { MonitoringAction, MonitoringError, monitoringFormat, type Translate } from "./workspace-monitoring-ui";
 import { RunningNodesChart } from "./workspace-node-history-chart";
 import { WorkspaceTemplateChart } from "./workspace-template-chart";
 
@@ -171,13 +166,13 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
   useEffect(() => {
     const health = poll(
-      client.commands["relay.history"].query({ range: relayRange, section: "Health" }),
+      client.commands["relay.history"].query({ range: relayRange, timeRange: range, section: "Health" }),
       setRelay,
       () => setRelay(null),
       () => {},
     );
     const charts = poll(
-      client.commands["relay.history"].query({ range: relayRange, section: "Charts" }),
+      client.commands["relay.history"].query({ range: relayRange, timeRange: range, section: "Charts" }),
       setRelayCharts,
       () => setRelayCharts(null),
       () => {},
@@ -186,7 +181,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
       health.stop();
       charts.stop();
     };
-  }, [client, relayRange, refresh]);
+  }, [client, range, relayRange, refresh]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
   useEffect(() => {
@@ -258,7 +253,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
             {summary?.name}
           </Text>
           <Flex align="center" gap="xs" wrap="wrap">
-            <MonitoringRangeControl range={range} onChange={(value) => update({ "monitoring-range": value })} t={t} />
+            <MonitoringPeriodPicker range={range} onChange={(value) => update({ "monitoring-range": value })} t={t} />
             <MonitoringAction
               label={t("cloud-workspaces.refresh", "Refresh")}
               icon="refresh"

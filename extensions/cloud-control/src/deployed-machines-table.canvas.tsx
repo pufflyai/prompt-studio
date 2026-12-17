@@ -46,14 +46,10 @@ const rows: DeployedMachineRow[] = [
 ];
 
 export function Machines() {
-  const [narrow, setNarrow] = useState(false);
   const [action, setAction] = useState("");
   return (
     <ChakraProvider value={psTheme}>
-      <Stack h="3xl" gap="sm" w={narrow ? "320px" : "full"} overflow="hidden">
-        <Button size="xs" onClick={() => setNarrow(!narrow)}>
-          {narrow ? "Expand pane" : "Narrow pane"}
-        </Button>
+      <Stack h="3xl" gap="sm" w="full" overflow="hidden">
         <DeployedMachinesTable
           actions={
             <>

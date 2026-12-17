@@ -10,6 +10,7 @@ import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import { machineStateLabel, machineStates } from "./machine-status";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
+import { controllerRange, periodBounds, sliceActivity } from "./monitoring-period";
 import { projectTemplateHistory, projectTemplateName } from "./project-template-history";
 import { readActiveNodes, readDeploymentCounts, readGcpComputeCost } from "./relay/source";
 import type { WorkspaceActivity } from "./workspace-history";
@@ -21,8 +22,9 @@ import {
   parseRates,
   workspaceUsage,
 } from "./workspace-monitoring-data";
-import { monitoringRange, monitoringWindow } from "./workspace-monitoring-range";
+import { monitoringWindow } from "./workspace-monitoring-range";
 
+const periodParam = params.text({ label: l10n("cloud-workspaces.time-range", "Time range") });
 const rangeParam = params.select({
   label: l10n("cloud-workspaces.time-range", "Time range"),
   options: [...historyRanges],
@@ -62,17 +64,22 @@ const summary = defineCommand({
   id: "deployed.monitoring-summary",
   title: l10n("cloud-workspaces.monitoring-summary-command", "Read deployed workspace monitoring"),
   cli: true,
-  params: { range: rangeParam },
+  params: { range: periodParam },
   async run(ctx, input) {
     const access = await workspaceAccess(ctx);
-    const range = monitoringRange(input.range);
+    const selected = input.range ?? "day";
+    const range = controllerRange(selected);
     const [settings, raw] = await Promise.all([
       ctx.settings.all(),
       getDeployed<WorkspaceActivity>(access, `/v1/workspaces/activity?range=${range}`, ctx.signal),
     ]);
-    const bounds = monitoringWindow(range, raw.points.at(-1)?.time);
+    const source = monitoringWindow(range, raw.points.at(-1)?.time);
+    const bounds = periodBounds(selected, source.to);
+    if (!bounds) throw new Error("This range is outside the available history.");
     const rates = parseRates(settings.monitoringHourlyUsd);
-    const { activity, pricing } = await projectTemplateHistory(access, raw, bounds, ctx.signal, rates);
+    const history = await projectTemplateHistory(access, raw, source, ctx.signal, rates);
+    const activity = selected === range ? history.activity : sliceActivity(history.activity, bounds);
+    const pricing = history.pricing;
     const { running, peak, points } = activity;
     const cost = monitoringActivity(
       pricing,
@@ -117,9 +124,10 @@ const activeNodes = defineCommand({
   id: "deployed.monitoring-active-nodes",
   title: l10n("cloud-workspaces.monitoring-active-nodes-command", "Read active Kubernetes nodes"),
   cli: true,
-  params: { range: rangeParam },
+  params: { range: periodParam },
   async run(ctx, { range }) {
-    const window = range ? monitoringWindow(range, Math.floor(Date.now() / 1000) * 1000) : undefined;
+    const window = range ? periodBounds(range, Math.floor(Date.now() / 1000) * 1000) : undefined;
+    if (range && !window) throw new Error("Invalid monitoring range");
     return readActiveNodes(ctx, window);
   },
 });

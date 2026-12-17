@@ -101,6 +101,7 @@ test("user pages are bound to the current operator and omit extra fields", async
     id: "person",
     state: "active" as const,
     email: "sample@example.org",
+    avatarUrl: "https://lh3.googleusercontent.com/a/sample",
     provider: "Google",
     createdAt: null,
     lastSeenAt: null,

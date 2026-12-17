@@ -285,3 +285,38 @@ test("compacted weekly history keeps project names, time-weighted runtime and ex
   expect(result.templateHistory?.[0]?.points.slice(-2)).toEqual(points.slice(-2));
   expect(result.usage.runtimeMs).toBe(hour / 2);
 });
+
+test("a custom interval clips totals, activity and project counts at both boundaries", async () => {
+  const to = Math.floor(Date.now() / 60000) * 60000;
+  const from = to - 3 * hour;
+  const points = [
+    { time: to - 24 * hour, count: 2 },
+    { time: from + hour, count: 1 },
+    { time: to, count: 7 },
+  ];
+  const { ctx, paths } = fixture(() => ({
+    running: 7,
+    peak: 7,
+    points,
+    byTemplate: [{ template: "preview", points }],
+  }));
+  const result = await monitoringCommands["deployed.monitoring-summary"].run(ctx, { range: `${from}:${to - hour}` });
+  expect(paths).toEqual(["/v1/workspaces/activity?range=day"]);
+  expect(result).toMatchObject({ from, to: to - hour, running: 1, peak: 2, usage: { runtimeMs: 3 * hour } });
+  expect(result.points).toEqual([{ time: from, count: 2 }, points[1], { time: to - hour, count: 1 }]);
+  expect(result.templateHistory?.[0]?.points).toEqual(result.points);
+});
+
+test("short rolling periods use the most recent part of the controller history", async () => {
+  const { ctx, paths } = fixture(() => ({
+    running: 2,
+    peak: 2,
+    points: [
+      { time: end - hour, count: 2 },
+      { time: end, count: 2 },
+    ],
+  }));
+  const summary = await monitoringCommands["deployed.monitoring-summary"].run(ctx, { range: "15m" });
+  expect(paths).toEqual(["/v1/workspaces/activity?range=hour"]);
+  expect(summary.usage.runtimeMs).toBe(hour / 2);
+});

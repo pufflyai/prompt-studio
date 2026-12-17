@@ -14,12 +14,12 @@ function ExtensionIcon({ icon }: { icon: string | null }) {
         src={icon}
         alt=""
         referrerPolicy="no-referrer"
-        boxSize="5"
+        boxSize="3.5"
         flexShrink={0}
         onError={() => setFailed(icon)}
       />
     );
-  return <Icon as={resolveIconComponent(icon ?? "") ?? fallback} boxSize="5" flexShrink={0} aria-hidden />;
+  return <Icon as={resolveIconComponent(icon ?? "") ?? fallback} boxSize="3.5" flexShrink={0} aria-hidden />;
 }
 
 export default directoryView(

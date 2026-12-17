@@ -105,7 +105,7 @@ export const panelDefinitions = [
 ] as const;
 export const visible: Record<Section, readonly string[]> = {
   Health: [],
-  Charts: panelDefinitions.map(({ id }) => id),
+  Charts: ["latency", "errors", "cpu", "memory"],
   Overview: ["latency", "errors", "storage", "cpu", "memory", "resources", "cleanup", "capacity"],
   Sync: ["sync", "live", "latency", "errors", "ingestion"],
   Storage: ["storage", "capacity", "blobs", "cleanup", "ingestion"],

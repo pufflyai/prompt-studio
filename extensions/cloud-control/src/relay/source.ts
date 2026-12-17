@@ -1,6 +1,7 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { estimateGcpComputeCost, gcpComputeCostUnavailable } from "../gcp-compute-cost";
+import { periodBounds } from "../monitoring-period";
 import type { MonitoringWindow } from "../workspace-monitoring-data";
 import { localOnly, MonitoringAccessError, MonitoringNotConfiguredError, openMonitoring } from "./connection";
 import {
@@ -16,6 +17,7 @@ import {
 } from "./model";
 
 export const inputSchema = z.object({
+  timeRange: z.string().optional(),
   range: z.enum(["1h", "24h", "7d"]).default("24h"),
   section: z
     .enum(["Overview", "Sync", "Storage", "Infrastructure", "Failures", "Health", "Charts"])
@@ -76,16 +78,23 @@ export async function readDeploymentCounts(ctx: CommandContext) {
   }
 }
 
-const monitoringHistorySteps = 120;
+// Prometheus accepts whole seconds. Divide the selected interval exactly so
+// the first completed bin cannot include observations from before the range.
+function historySteps(duration: number, minimumStep: number) {
+  let steps = Math.min(120, Math.floor(duration / minimumStep));
+  while (steps > 1 && duration % steps !== 0) steps--;
+  return steps;
+}
 
 function monitoringHistoryQuery(search: URLSearchParams, window: MonitoringWindow) {
   const start = window.from / 1000;
   const end = window.to / 1000;
-  const step = (end - start) / monitoringHistorySteps;
+  const steps = historySteps(end - start, 1);
+  const step = (end - start) / steps;
   search.set("start", String(start));
   search.set("end", String(end));
   search.set("step", String(step));
-  return { start, end, step };
+  return { start, end, step, steps };
 }
 
 export async function readActiveNodes(ctx: CommandContext, window?: MonitoringWindow) {
@@ -100,7 +109,7 @@ export async function readActiveNodes(ctx: CommandContext, window?: MonitoringWi
     if (!domain) return { activeNodes: observedCount(aggregate?.value?.[1]) };
 
     const observations = new Map(aggregate?.values);
-    const points = Array.from({ length: monitoringHistorySteps + 1 }, (_, index) => {
+    const points = Array.from({ length: domain.steps + 1 }, (_, index) => {
       const time = domain.start + index * domain.step;
       return { time, value: observedCount(observations.get(time)) };
     });
@@ -183,15 +192,18 @@ const pointsFor = (id: string, series: Series, start: number, end: number, step:
     });
   });
 export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<Snapshot> => {
-  const { range, section } = inputSchema.parse(raw);
+  const { range, section, timeRange } = inputSchema.parse(raw);
   await localOnly(ctx);
-  const end = Math.floor(Date.now() / 1000),
-    step = Math.max(60, Math.ceil(windows[range] / 120)),
-    start = end - Math.floor(windows[range] / step) * step;
+  const now = Math.floor(Date.now() / 1000);
+  const bounds = timeRange ? periodBounds(timeRange, now * 1000) : undefined;
+  if (timeRange && !bounds) throw new Error("Invalid monitoring range");
+  const end = bounds ? bounds.to / 1000 : now;
+  const start = bounds ? bounds.from / 1000 : end - windows[range];
+  const step = (end - start) / historySteps(end - start, 60);
   const snapshot: Snapshot = {
     range,
     section,
-    queriedAt: end,
+    queriedAt: now,
     start,
     end,
     connection: "unavailable",
@@ -219,7 +231,9 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
   const query = async (id: string, instant = false) => {
     const search = new URLSearchParams({
       view: id,
-      ...(instant ? { time: String(end) } : { start: String(start), end: String(end), step: String(step) }),
+      ...(instant
+        ? { time: String(id === "capacity" ? end : now) }
+        : { start: String(start), end: String(end), step: String(step) }),
     });
     return resultSchema.parse(await readiness.query("/metrics", search)).data.result;
   };
@@ -244,7 +258,13 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
   snapshot.panels = selected.map(
     (panel): Panel => ({
       ...panel,
-      points: pointsFor(panel.id, results.get(panel.id) ?? [], start, end, step),
+      points: pointsFor(
+        panel.id,
+        results.get(panel.id) ?? [],
+        panel.id === "errors" || panel.id === "latency" ? start + step : start,
+        end,
+        step,
+      ),
       ...(!results.has(panel.id) ? { error: "Query unavailable" } : {}),
     }),
   );
@@ -259,7 +279,7 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
         id === "monitoring" && degraded
           ? "critical"
           : stateFor(results.get("status")?.find(({ metric }) => metric.check === id)?.value?.[1]),
-      observedAt: id === "monitoring" && degraded ? readiness.queriedAt : validObserved(observed, end),
+      observedAt: id === "monitoring" && degraded ? readiness.queriedAt : validObserved(observed, now),
     };
   });
   for (const [id, check] of Object.entries(lanes)) {
