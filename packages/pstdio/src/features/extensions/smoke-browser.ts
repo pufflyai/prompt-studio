@@ -35,6 +35,8 @@ export const exerciseSmokeDashboard = async (input: {
     await waitForSmokeCondition(
       () => observation.events.some((event) => event.event === "registration-ready" && event.projectId === projectId),
       signal,
+      "host registration",
+      observation.pending,
     ).catch((error: unknown) => {
       signal.throwIfAborted();
       const url = new URL(page.url());

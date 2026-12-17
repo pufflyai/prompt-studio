@@ -811,6 +811,22 @@
   {
     "runner": "packaged-bun",
     "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "packaged extension smoke reports forged-diagnostic outside the checkout",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1540",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50107107033/job/154494731895",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50122061399/job/154546774029"
+    ],
+    "removalCriteria": "Diagnose and repair the intermittent Linux x64 dashboard readiness miss, then restore this exact case with first-attempt native evidence through the owning packaged CLI runner. The forged-diagnostic case missed the deadline in the quarantine lane of run 50107107033 (job 154494731895, 13737.11 ms), directly after the pass-mode case failed the same way. The unchanged case passed the merge-queue quarantine lane at 5869c014b749d53fbcedc191e271dc7568c53cab in about 5.2 s (run 50122061399, job 154546774029). Stable-lane smoke cases passed on the failing hosts. The page-load check waits up to 10000 ms each for host registration, an idle network and webview readiness. Every readiness deadline error now names the stalled condition and the pending request methods, origins and paths; use the first recurrence to find the cause. The signature is emitted only for a complete retained exit-1 report with Chromium metadata, a dashboard duration and exactly these checks: install-check, host-registration and runtime-diagnostics passed, webview-load not run, and page-load failed at the exact 10000 ms deadline. Keep the original assertions, workload, 10000 ms readiness deadline and 30000 ms case allowance. Execute this case once in the separate lane. Other cases and platforms, other or additional failed checks, incomplete reports, different deadlines, global setup, missing browsers, browser crashes outside the existing Chromium 1223 entry, cleanup failures, skipped cases, retries and missing or incomplete execution remain blocking. Quarantine does not certify dashboard readiness.",
+    "failureMessageIncludes": [
+      "Extension smoke missed the 10000 ms dashboard readiness deadline after complete setup (exit 1, page-load only) waiting for "
+    ]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
     "name": "packaged extension smoke reports pass outside the checkout",
     "platforms": ["linux"],
     "arch": "x64",
@@ -826,6 +842,22 @@
       "\"phase\":\"browser-setup\"",
       "Received signal 11 SI_KERNEL",
       "Possibly a General Protection Fault"
+    ]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "packaged extension smoke reports pass outside the checkout",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1540",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50107107033/job/154494731895",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50122061399/job/154546774029"
+    ],
+    "removalCriteria": "Diagnose and repair the intermittent Linux x64 dashboard readiness miss, then restore this exact case with first-attempt native evidence through the owning packaged CLI runner. The pass-mode case missed the deadline as the first case of the quarantine lane in run 50107107033 (job 154494731895, 13769.09 ms). Isolated review run 49284520344 (job 151636192587) failed the same case after reaching the dashboard phase, but its older classifier reported only an unclassified unexpected exit, so it is not signature evidence. The unchanged case passed the merge-queue quarantine lane at 5869c014b749d53fbcedc191e271dc7568c53cab in about 5.2 s (run 50122061399, job 154546774029). Stable-lane smoke cases passed on the failing hosts. The page-load check waits up to 10000 ms each for host registration, an idle network and webview readiness. Every readiness deadline error now names the stalled condition and the pending request methods, origins and paths; use the first recurrence to find the cause. The signature is emitted only for a complete retained exit-1 report with Chromium metadata, a dashboard duration and exactly these checks: install-check, host-registration and runtime-diagnostics passed, webview-load not run, and page-load failed at the exact 10000 ms deadline. Keep the original assertions, workload, 10000 ms readiness deadline and 30000 ms case allowance. Execute this case once in the separate lane. Other cases and platforms, other or additional failed checks, incomplete reports, different deadlines, global setup, missing browsers, browser crashes outside the existing Chromium 1223 entry, cleanup failures, skipped cases, retries and missing or incomplete execution remain blocking. Quarantine does not certify dashboard readiness.",
+    "failureMessageIncludes": [
+      "Extension smoke missed the 10000 ms dashboard readiness deadline after complete setup (exit 1, page-load only) waiting for "
     ]
   },
   {
