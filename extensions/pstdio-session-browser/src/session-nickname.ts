@@ -27,3 +27,11 @@ export const sessionNickname = (id: string) => {
   const end = ends[Math.floor(rest / middles.length) % ends.length];
   return `${adjective}-${start}${middle}${end}`;
 };
+
+export const isNicknamePrefix = (query: string) =>
+  !!query &&
+  adjectives.some(
+    (word) =>
+      `${word}-`.startsWith(query) ||
+      (query.startsWith(`${word}-`) && /^[a-z]{0,11}$/.test(query.slice(word.length + 1))),
+  );
