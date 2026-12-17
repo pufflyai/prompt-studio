@@ -34,7 +34,10 @@ const ticketVisibility = (input: TicketLaneQueryScope) => {
   return visibility;
 };
 
-const prepareScope = async (ctx: CommandContext, input: TicketLaneQueryScope) => {
+const prepareScope = async (ctx: CommandContext, input: TicketLaneQueryScope, pinned?: string) => {
+  // A tag or status change during preparation must invalidate this page too.
+  const revision =
+    pinned ?? (await ctx.storage.records.query({ index: "ticket-view", fields: [], orderBy: [], limit: 0 })).revision;
   const [statuses, storedTag] = await Promise.all([
     indexedStatuses(ctx.storage),
     input.tagId ? tagsCollection(ctx.storage).read(input.tagId) : undefined,
@@ -75,7 +78,7 @@ const prepareScope = async (ctx: CommandContext, input: TicketLaneQueryScope) =>
     if (unassignedColumn) any.push({ not: { field: "statusId", op: "in", value: statusIds } });
     eligible.push({ any });
   }
-  return { statuses, statusIds, visibility, matchesLane, eligible, unassignedColumn, computed, baseRule };
+  return { revision, statuses, statusIds, visibility, matchesLane, eligible, unassignedColumn, computed, baseRule };
 };
 
 export const queryTicketLaneRowsCommand = defineCommand({
@@ -93,7 +96,11 @@ export const queryTicketLaneRowsCommand = defineCommand({
     return readStableTicketPage(
       Boolean(input.cursor || input.revision),
       async () => {
-        const { eligible, statuses, statusIds, unassignedColumn, computed, baseRule } = await prepareScope(ctx, input);
+        const { revision, eligible, statuses, statusIds, unassignedColumn, computed, baseRule } = await prepareScope(
+          ctx,
+          input,
+          input.revision,
+        );
         const sorted =
           !input.rowId && input.sorts?.length
             ? await indexedTicketViewQuery(ctx, statuses, { sorts: input.sorts }, { groups: [] })
@@ -110,7 +117,7 @@ export const queryTicketLaneRowsCommand = defineCommand({
           formats: scope?.formats,
           limit: input.rowId ? 1 : Math.max(1, Math.min(input.limit ?? 50, 100)),
           cursor: input.rowId ? undefined : input.cursor,
-          revision: input.revision ?? sorted?.revision,
+          revision,
         });
         return {
           rows: page.records.map(({ fields }) => ({
@@ -141,10 +148,11 @@ export const readTicketLaneDetailsCommand = defineCommand({
     return readStableTicketPage(
       false,
       async () => {
-        const { eligible, visibility, matchesLane, computed } = await prepareScope(ctx, input);
+        const { revision, eligible, visibility, matchesLane, computed } = await prepareScope(ctx, input);
         const page = await ctx.storage.records.query({
           index: "ticket-view",
           computed,
+          revision,
           where: { all: [...eligible, { field: "id", op: "eq", value: input.id }] },
           fields: ["id", "shorthand", "tags"],
           orderBy: [],

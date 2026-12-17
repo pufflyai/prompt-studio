@@ -123,8 +123,18 @@ test("uses an existing multi-select tag and clears the lane after its option is 
   });
   expect(counter.writes).toBe(0);
 
-  await putTag(storage, { ...tag, options: [options[1]!] });
+  const query = storage.records.query.bind(storage.records);
+  let deleting = true;
+  storage.records.query = async (input) => {
+    if (deleting && input.index === "ticket-view" && input.fields?.includes("id")) {
+      deleting = false;
+      await putTag(storage, { ...tag, options: [options[1]!] });
+    }
+    return query(input);
+  };
   expect(await queryTicketLaneRowsCommand.run(ctx, scope)).toMatchObject({ rows: [], baseRule: undefined });
+  await putTag(storage, tag);
+  deleting = true;
   expect(await readTicketLaneDetailsCommand.run(ctx, { ...scope, id: "parent" })).toBeNull();
 });
 
