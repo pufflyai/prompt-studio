@@ -8,20 +8,22 @@ import {
 } from "@pstdio/sdk/extensions";
 import { filterRowsByView } from "@pstdio/ui/collection-view-model";
 import { indexedTags } from "../data/definition-query";
-import { readTicketTags } from "../data/tag-operations";
+import { previewTicketTags } from "../data/seed";
 import { ticketBoard } from "../data/ticket-board";
 import { plannerSchemaChanged, plannerTicketsChanged } from "../events";
+import { sortedBySortOrder } from "../utils/sort";
 import { queryTicketLaneRowsCommand, readTicketLaneDetailsCommand } from "./query-ticket-lane-rows";
 
 export const parentLaneSetting = "tickets.parentLaneOption";
 
 export const parentLaneOptions = defineCommand({
+  readOnly: true,
   id: "parent-lane-options",
   title: l10n("commands.parentLaneOptions.title", "List parent lane options"),
   async run(ctx) {
-    const { tags } = await readTicketTags(ctx.storage);
+    const tags = await previewTicketTags(ctx.storage);
     return tags.flatMap((tag) =>
-      tag.options.map((option) => ({ id: option.id, label: `${tag.name} → ${option.name}` })),
+      sortedBySortOrder(tag.options).map((option) => ({ id: option.id, label: `${tag.name} → ${option.name}` })),
     );
   },
 });

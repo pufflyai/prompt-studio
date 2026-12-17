@@ -7,7 +7,7 @@ import { countStorageWrites } from "../data/storage-writes.fixture";
 import { putTicket } from "../data/ticket-context.fixture";
 import type { Ticket } from "../data/types";
 import { makeCommandContext } from "./command-context.fixture";
-import { discloseParent, queryParentLane } from "./parent-lane";
+import { discloseParent, parentLaneOptions, queryParentLane } from "./parent-lane";
 import { queryTicketLaneRowsCommand, readTicketLaneDetailsCommand } from "./query-ticket-lane-rows";
 
 test("pages eligible parent tickets and counts direct children outside the selected tag option", async () => {
@@ -194,6 +194,7 @@ test("opening a saved lane does not seed project data or migrate records", async
   };
   await queryParentLane.run(ctx, input);
   await discloseParent.run(ctx, { ...input, rowId: "missing" });
+  expect(await parentLaneOptions.run(ctx, {})).toContainEqual(expect.objectContaining({ id: "default-type-feature" }));
   expect(counter.writes).toBe(0);
 });
 
@@ -212,6 +213,9 @@ test("a concurrent sync restarts a first lane read but invalidates a continuatio
   };
   const page = await queryTicketLaneRowsCommand.run(ctx, { sorts: [{ attributeId: "created", direction: "desc" }] });
   expect(page?.rows).toEqual([]);
+  const lookup = { revision: page!.revision, rowId: "missing" };
+  expect(await queryTicketLaneRowsCommand.run(ctx, lookup)).toMatchObject({ rows: [], revision: page!.revision });
   await storage.set("synced", false);
+  await expect(queryTicketLaneRowsCommand.run(ctx, lookup)).rejects.toThrow("stale");
   await expect(queryTicketLaneRowsCommand.run(ctx, { revision: page!.revision })).rejects.toThrow("stale");
 });

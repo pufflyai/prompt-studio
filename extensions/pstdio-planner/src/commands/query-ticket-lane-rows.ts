@@ -110,7 +110,7 @@ export const queryTicketLaneRowsCommand = defineCommand({
           formats: scope?.formats,
           limit: input.rowId ? 1 : Math.max(1, Math.min(input.limit ?? 50, 100)),
           cursor: input.rowId ? undefined : input.cursor,
-          revision: input.rowId ? undefined : (input.revision ?? sorted?.revision),
+          revision: input.revision ?? sorted?.revision,
         });
         return {
           rows: page.records.map(({ fields }) => ({
