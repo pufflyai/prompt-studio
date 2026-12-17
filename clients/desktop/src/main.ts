@@ -43,12 +43,6 @@ const externalRuntime = process.env.PSTDIO_DESKTOP_EXTERNAL_RUNTIME === "1";
 const projectTabs = new DesktopProjectTabsStore(join(app.getPath("userData"), "project-tabs.json"));
 const workbenchState = new DesktopWorkbenchStateStore(join(app.getPath("userData"), "workbench-state.json"));
 
-// On Linux, large retained workbenches leave substantial spare heap between collections.
-// Ask V8 for less growth headroom without capping project size or overriding caller flags.
-if (process.platform === "linux" && !app.commandLine.hasSwitch("js-flags")) {
-  app.commandLine.appendSwitch("js-flags", "--heap-growing-percent=30");
-}
-
 protocol.registerSchemesAsPrivileged([
   {
     scheme: LIFECYCLE_SCHEME,
