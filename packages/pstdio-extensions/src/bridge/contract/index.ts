@@ -15,6 +15,7 @@ export const sizesToContentHeight = (sizing?: WebviewSizing): sizing is "content
   sizing === "content-height" || sizing === "bounded-height";
 
 export type InitMessage = {
+  bindingRevision?: number;
   visible?: boolean;
   keyboardShortcuts?: readonly WebviewKeyboardShortcut[];
   sizing?: WebviewSizing;
@@ -36,6 +37,7 @@ export type ThemeUpdateMessage = {
 };
 
 export type PropsUpdateMessage = {
+  bindingRevision?: number;
   props: WebviewHostProps;
 };
 
@@ -53,6 +55,7 @@ export type HostCapabilityReply =
   | { ok: false; error: { code: string; message: string; data?: unknown } };
 
 export type HostCapabilityRequest = {
+  bindingRevision?: number;
   method: string;
   params?: unknown;
 };

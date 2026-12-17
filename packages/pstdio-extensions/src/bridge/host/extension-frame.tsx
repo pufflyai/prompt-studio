@@ -16,8 +16,8 @@ import type {
   WebviewPointerEvent,
 } from "../contract";
 import { createHostCapabilityGate, sizesToContentHeight, type WebviewSizing } from "../contract";
-import { createWebviewHostProps } from "../contract/host-props";
 import { normalizeRuntimeError } from "../normalize-error";
+import { useFrameBinding } from "./frame-binding";
 import { callFrameCapability, frameSizeCallbacks } from "./frame-capability";
 import { createFrameConnectionLifetime } from "./frame-connection-lifetime";
 import type { HostEventPublisher } from "./host-event-publisher";
@@ -113,7 +113,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   const connectedWindowRef = useRef<Window | null>(null);
   const frameCurrentRef = useRef<() => boolean>(() => false);
   const connectionLifetimeRef = useRef<ReturnType<typeof createFrameConnectionLifetime> | null>(null);
-  const propsRef = useRef(createWebviewHostProps(extensionProps));
+  const { binding, propsRef } = useFrameBinding(extensionProps, initializedRef, remoteRef);
   const themeRef = useRef(theme);
   const themeRootRef = useRef(props.themeRoot);
   themeRootRef.current = props.themeRoot;
@@ -131,7 +131,6 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   const [contentWidth, setContentWidth] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
 
-  propsRef.current = createWebviewHostProps(extensionProps);
   themeRef.current = theme;
   capabilitiesRef.current = capabilities;
   onKeyboardEventRef.current = onKeyboardEvent;
@@ -229,7 +228,9 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
         if (isCurrent()) lifecycleRef.current.onError?.(payload);
       },
       call: (request: HostCapabilityRequest) =>
-        callFrameCapability(iframe, iframeRef.current, connectedWindow, () => createCapabilityGate().call(request)),
+        callFrameCapability(iframe, iframeRef.current, connectedWindow, () =>
+          binding.dispatch(request, () => createCapabilityGate().call(request)),
+        ),
     } satisfies GuestApi;
 
     let mountFailed = false;
@@ -262,7 +263,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
             sizing: sizingRef.current,
             moduleUrl,
             styles,
-            props: initialProps,
+            ...initialProps,
             ...frameThemeInit(themeRef.current, themeRootRef.current?.()),
             extensionId: view.extensionId,
           });
@@ -271,7 +272,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
           await remote.sizingUpdate?.({ sizing: sizingRef.current });
           await remote.visibilityUpdate?.(visibleRef.current);
           // Props can change while the guest imports or mounts asynchronously.
-          if (propsRef.current !== initialProps) await remote.propsUpdate({ props: propsRef.current });
+          if (propsRef.current !== initialProps) await remote.propsUpdate(propsRef.current);
           await remote.keyboardUpdate?.(keyboardRef.current.shortcuts);
           if (isCurrent()) lifecycleRef.current.onReady?.();
         })
@@ -306,11 +307,6 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     // publisher does not rerun this effect when the remote becomes available.
     return () => hostEvents?.unbind();
   }, [hostEvents, frameKey]);
-
-  useEffect(() => {
-    if (!initializedRef.current) return;
-    remoteRef.current?.propsUpdate({ props: createWebviewHostProps(extensionProps) });
-  }, [extensionProps]);
 
   useEffect(() => {
     void remoteRef.current?.visibilityUpdate?.(visible);

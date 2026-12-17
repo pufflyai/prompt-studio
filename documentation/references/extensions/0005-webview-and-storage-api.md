@@ -365,7 +365,9 @@ and rejects extra fields, including placement and resource IDs.
 The tab keeps its label, leading icon or contributed indicator, and activity marker.
 Its accessible description includes “Unsaved changes” while the dot is visible.
 The report follows the live editor through tab switches and moves. Disconnecting,
-closing or binding to another resource ends it. This transient report never saves
+closing or binding to another resource ends it. When multiple webviews share
+a tab, the dot remains until every reporting webview clears or disconnects.
+This transient report never saves
 the document, changes close behavior or restores a draft.
 
 Require `engines.pstdio` of `^0.6.7` and a published SDK and host with this capability.

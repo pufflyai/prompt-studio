@@ -134,6 +134,12 @@ test("rebinding the view to another resource does not transfer the old report", 
   expect(bind("two").resource?.id).toBe("two");
   expect(unsaved(id)).toBe(false);
   await expect(editor.report(true)).rejects.toThrow();
+  const stale = createWorkbenchWebviewHostCapabilities({
+    workbench,
+    placement: toPanelInstance(editor.placement),
+    hostEvents: editor.hostEvents,
+  });
+  await expect(Promise.resolve().then(() => stale["placement.setUnsavedChanges"]({ unsaved: true }))).rejects.toThrow();
   bind("one");
   expect(unsaved(id)).toBe(false);
 });
@@ -174,5 +180,36 @@ test("an editor cannot report across projects with matching tab identities", asy
   expect(unsaved(editor.placement.widgetId)).toBe(true);
   workbench.pageLocations.switchProject("other");
   await expect(editor.report(true)).rejects.toThrow();
+  expect(unsaved(editor.placement.widgetId)).toBe(false);
+});
+
+test("replacement adapters can render before the previous frame disconnects", async () => {
+  const { workbench, connect, unsaved } = setup();
+  const editor = connect(0);
+  await editor.report(true);
+  const replacement = createWorkbenchWebviewHostCapabilities({
+    workbench,
+    placement: toPanelInstance(editor.placement),
+    hostEvents: editor.hostEvents,
+  });
+  editor.hostEvents.unbind();
+  editor.hostEvents.bind(() => undefined);
+  await replacement["placement.setUnsavedChanges"]({ unsaved: true });
+  await expect(editor.report(false)).rejects.toThrow();
+  expect(unsaved(editor.placement.widgetId)).toBe(true);
+});
+
+test("clearing or disconnecting a companion leaves the editor's report in place", async () => {
+  const { connect, unsaved } = setup();
+  const editor = connect(0);
+  const companion = connect(0);
+  await editor.report(true);
+  await companion.report(true);
+  await companion.report(false);
+  expect(unsaved(editor.placement.widgetId)).toBe(true);
+  await companion.report(true);
+  companion.hostEvents.unbind();
+  expect(unsaved(editor.placement.widgetId)).toBe(true);
+  await editor.report(false);
   expect(unsaved(editor.placement.widgetId)).toBe(false);
 });

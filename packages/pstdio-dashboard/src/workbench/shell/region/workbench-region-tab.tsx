@@ -115,6 +115,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
         }}
         position="relative"
         data-workbench-tab={placement.widgetId}
+        css={{ "&:has([data-keyboard-tab-shortcut])": { minWidth: "min-content" } }}
         minW={placement.closable ? "tab-min" : undefined}
         flex={placement.closable ? "1 1 0" : "0 0 auto"}
         maxW="fit-content"

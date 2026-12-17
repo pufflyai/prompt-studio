@@ -1,20 +1,22 @@
+import { resourceKey } from "@pstdio/sdk/extensions";
 import { captureViewerHost, type ViewerHost } from "../../controllers/resource-viewers/viewer-host-continuity";
+import { currentViewerSource } from "../../controllers/resource-viewers/viewer-source";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import type { WorkbenchPanelInstance } from "./layout-model";
 
 interface Connection {
+  isConnected(): boolean;
   captureConnection(): () => boolean;
   onDisconnect(listener: () => void): () => void;
 }
 
 interface Report {
-  connection: Connection;
   current(): boolean;
   release(): void;
 }
 
 // The host object follows the mounted editor even when a move replaces its widget ID.
-const reports = new WeakMap<ViewerHost, Report>();
+const reports = new WeakMap<ViewerHost, Map<Connection, Report>>();
 const subscriptions = new WeakMap<ViewerHost, Set<() => void>>();
 
 export const createUnsavedChangesReporter = (
@@ -25,34 +27,50 @@ export const createUnsavedChangesReporter = (
 ) => {
   const host = captureViewerHost(workbench, placement.instanceId);
   const viewer = workbench.viewers.capturePlacementContext(placement);
-  const connected = connection.captureConnection();
-  const current = () => (!projectId || projectId === viewer.projectId) && connected() && viewer.isViewerCurrent();
+  const source = placement.placementIdentity && currentViewerSource(workbench, placement.placementIdentity, host);
+  const matches =
+    resourceKey(source?.resource) === resourceKey(placement.resource) &&
+    source?.resource?.device?.ownerId === placement.resource?.device?.ownerId &&
+    source?.resource?.device?.id === placement.resource?.device?.id &&
+    (!projectId || projectId === viewer.projectId);
+  // React renders new adapters before the departing frame unbinds. Acquire the
+  // connection on the first admitted call, after the new guest has connected.
+  let connected: (() => boolean) | undefined;
+  const current = () => {
+    connected ??= connection.captureConnection();
+    return matches && viewer.isViewerCurrent() && connection.isConnected() && connected();
+  };
   const notify = () => {
     for (const listener of subscriptions.get(host) ?? []) listener();
   };
 
   return (unsaved: boolean) => {
     if (!current()) throw new Error("The calling editor is no longer open");
-    const previous = reports.get(host);
+    const active = reports.get(host) ?? new Map<Connection, Report>();
+    const previous = active.get(connection);
     if (!unsaved) {
-      if (previous?.connection === connection) previous.release();
+      previous?.release();
       return;
     }
-    if (previous?.connection === connection && previous.current()) return;
+    if (previous?.current()) return;
     previous?.release();
     const release = () => {
       unsubscribe();
-      reports.delete(host);
+      active.delete(connection);
       notify();
     };
     const unsubscribe = connection.onDisconnect(release);
-    reports.set(host, { connection, current, release });
+    active.set(connection, { current, release });
+    reports.set(host, active);
     notify();
   };
 };
 
-export const hasPlacementUnsavedChanges = (workbench: WorkbenchCore, placement: { widgetId: string }) =>
-  reports.get(captureViewerHost(workbench, placement.widgetId))?.current() ?? false;
+export const hasPlacementUnsavedChanges = (workbench: WorkbenchCore, placement: { widgetId: string }) => {
+  const active = reports.get(captureViewerHost(workbench, placement.widgetId));
+  for (const report of active?.values() ?? []) if (report.current()) return true;
+  return false;
+};
 
 export const subscribePlacementUnsavedChanges = (workbench: WorkbenchCore, widgetId: string, listener: () => void) => {
   const host = captureViewerHost(workbench, widgetId);

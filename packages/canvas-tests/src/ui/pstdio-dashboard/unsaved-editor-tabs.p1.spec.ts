@@ -30,6 +30,25 @@ test("unsaved edits remain accessible without clipping Close in a crowded tab", 
       }),
     ).toEqual({ width: 48, dot: 6, separated: true, fits: true });
   }
+  await page.keyboard.down("Alt");
+  await expect(tabs.first().locator("[data-keyboard-tab-shortcut]")).toBeVisible();
+  for (const tab of await tabs.all()) {
+    expect(
+      await tab.evaluate((element) => {
+        const shortcut = element.querySelector("[data-keyboard-tab-shortcut]")!.getBoundingClientRect();
+        const bounds = element.getBoundingClientRect();
+        const close = element.querySelector("[data-tab-close]")!.getBoundingClientRect();
+        const dot = element.querySelector("[data-tab-unsaved]")!.getBoundingClientRect();
+        return (
+          shortcut.left >= bounds.left &&
+          shortcut.right <= dot.left &&
+          dot.right <= close.left &&
+          close.right <= bounds.right
+        );
+      }),
+    ).toBe(true);
+  }
+  await page.keyboard.up("Alt");
   await expect(preview.locator('[aria-label="Favorite"]')).toBeVisible();
   await preview.getByRole("button", { name: "Move first to Side" }).click();
   await expect(dots).toHaveCount(3);
