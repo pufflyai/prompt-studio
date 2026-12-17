@@ -10,6 +10,7 @@ const deferred = () => {
   });
   return { promise, resolve };
 };
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const file = { id: "file-A", name: "A.txt" };
 const action = { type: "submit" as const, text: "Queued work", attachments: [file], values: { model: "B" } };
 
@@ -48,13 +49,47 @@ test("a direct send's held row identifies it while the agent has not read it yet
   expect(chat.getSnapshot().queuedFollowUps).toHaveLength(0);
   expect(chat.getSnapshot().messages).toEqual(sent);
   expect(chat.getSnapshot().pending?.[0]?.deliveryId).toBe("direct");
+  // The server owns the message now, so the composer is free while the agent finishes its tool.
+  await sending;
+  expect(chat.getSnapshot().sending).toBe(false);
   const echo = { id: "direct", role: "user" as const, parts: [{ type: "text" as const, text: input.text }] };
   chat.accept({ revision: 2, snapshot: { messages: [echo] } });
   expect(chat.getSnapshot().messages).toEqual([{ ...echo, animationKey: sent[0]!.id }]);
   response.resolve({ status: "accepted", deliveryId: "direct" });
-  await sending;
+  await settle();
   expect(chat.getSnapshot().messages).toEqual([{ ...echo, animationKey: sent[0]!.id }]);
   expect(chat.getSnapshot().queuedFollowUps).toHaveLength(0);
+  expect(chat.getSnapshot().pending ?? []).toEqual([]);
+  await chat.dispose();
+});
+
+test("a released direct send never unlocks a newer send, and a late rejection returns its text", async () => {
+  const first = Promise.withResolvers<{ status: "accepted"; deliveryId: string }>();
+  const second = Promise.withResolvers<{ status: "accepted"; deliveryId: string }>();
+  const chat = createChatSession({
+    initial: { streaming: true },
+    query: async () => ({}),
+    action: async () => ({}),
+  });
+  const input = { ...action, attachments: [] };
+  const sending = chat.run(input, undefined, () => first.promise);
+  const held = { id: "held", prompt: input.text, steeringDelivery: { id: "direct", runStartedAt: "run" } };
+  chat.accept({ revision: 1, snapshot: { queuedFollowUps: [held] } });
+  await sending;
+  const next = { ...input, text: "Also check the tests" };
+  const sendingNext = chat.run(next, undefined, () => second.promise);
+  expect(sendingNext).not.toBe(sending);
+  expect(chat.getSnapshot().sending).toBe(true);
+  first.reject(new Error("Agent stopped"));
+  await settle();
+  // The newer send still owns the composer, and the failed text comes back to it.
+  expect(chat.getSnapshot().sending).toBe(true);
+  expect(chat.getSnapshot().draft.text).toContain(input.text);
+  expect(chat.getSnapshot().error).toBe("Agent stopped");
+  expect(chat.getSnapshot().pending?.map((item) => item.text)).toEqual([next.text]);
+  second.resolve({ status: "accepted", deliveryId: "next" });
+  await sendingNext;
+  expect(chat.getSnapshot().sending).toBe(false);
   await chat.dispose();
 });
 
@@ -75,8 +110,9 @@ test("a direct send whose response is lost keeps its held delivery visible", asy
   const held = { id: "held", prompt: input.text, steeringDelivery: { id: "direct", runStartedAt: "run" } };
   chat.accept({ revision: 1, snapshot: { queuedFollowUps: [held] } });
   expect(chat.getSnapshot().pending?.[0]?.deliveryId).toBe("direct");
+  await sending;
   response.reject(new Error("Response lost"));
-  await expect(sending).rejects.toThrow("Creation could not be confirmed");
+  await settle();
   expect(chat.getSnapshot().pending?.[0]).toMatchObject({ deliveryId: "direct", unresolved: expect.anything() });
   // The send renders no message after an unresolved failure, so its held row stays visible.
   expect(chat.getSnapshot().queuedFollowUps).toMatchObject([{ id: "held", steeringDelivery: { id: "direct" } }]);
@@ -102,7 +138,7 @@ test("input handed to the live run shows in the transcript until its run ends", 
   chat.accept({ revision: 1, snapshot: { queuedFollowUps: [held, waiting] } });
   expect(chat.getSnapshot().queuedFollowUps).toEqual([waiting]);
   expect(chat.getSnapshot().messages).toEqual([
-    { id: "delivery", role: "user", parts: [{ type: "text", text: held.prompt }] },
+    { id: "delivery", role: "user", delivery: "pending", parts: [{ type: "text", text: held.prompt }] },
   ]);
   // A different run never read this input, so it stays a visible unconfirmed request.
   chat.accept({ revision: 2, snapshot: { queuedFollowUps: [{ ...held, activeRunStartedAt: "next" }, waiting] } });
@@ -502,7 +538,7 @@ test("a held direct request never confirms a separate ordinary follow-up", async
   await expect(sending).rejects.toThrow("Could not queue follow-up");
   expect(session.getSnapshot().draft).toMatchObject({ text: action.text, attachments: action.attachments });
   expect(session.getSnapshot().queuedFollowUps).toEqual([]);
-  expect(session.getSnapshot().messages.filter((message) => !message.delivery)).toMatchObject([
+  expect(session.getSnapshot().messages.filter((message) => message.delivery !== "unsent")).toMatchObject([
     { id: "other-delivery" },
   ]);
   await session.dispose();

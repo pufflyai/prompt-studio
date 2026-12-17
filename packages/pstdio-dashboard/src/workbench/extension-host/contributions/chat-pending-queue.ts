@@ -26,6 +26,7 @@ export const identifyHeldDirectSends = (pending: ChatPendingSubmission[] = [], s
     if (!held?.steeringDelivery) return item;
     used.add(held.steeringDelivery.id);
     changed = true;
+    item.onHeld?.();
     return { ...item, deliveryId: held.steeringDelivery.id };
   });
   return changed ? next : pending;
@@ -36,6 +37,7 @@ export const identifyHeldDirectSends = (pending: ChatPendingSubmission[] = [], s
 const heldDeliveryMessage = (request: ChatQueuedRequest, deliveryId: string): SessionMessage => ({
   id: deliveryId,
   role: "user",
+  delivery: "pending",
   parts: [
     { type: "text", text: request.prompt },
     ...(request.attachments ?? []).map((attachment) => ({

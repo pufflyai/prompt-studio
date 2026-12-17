@@ -8,7 +8,7 @@ import {
 import { createChatEventReader } from "./chat-event-reader";
 import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatQueryContext, createChatFiniteRead } from "./chat-finite-read";
-import { createChatSubmissionPresentation } from "./chat-pending-submission";
+import { type ChatPendingSubmission, createChatSubmissionPresentation } from "./chat-pending-submission";
 import { createChatSessionDraft } from "./chat-session-draft";
 import { watchChatSession } from "./chat-session-watch";
 import { createChatSnapshot } from "./chat-snapshot";
@@ -75,6 +75,17 @@ const trackChatAction = <T>(
   void running.then(settled, settled);
   return running;
 };
+
+// A failed message arrived after all; take its returned text back out of an unchanged composer.
+const restoreDeliveredInput = (
+  before: ChatPendingSubmission[] | undefined,
+  after: ChatPendingSubmission[] | undefined,
+  edits: number,
+  changeDraft: (draft: Partial<ChatDraft>) => void,
+) =>
+  before
+    ?.find((item) => item.returned?.draftEdits === edits && !after?.some((next) => next.message.id === item.message.id))
+    ?.returned?.restore(changeDraft);
 
 const isTranscriptUpdate = (loaded: boolean, incoming: ChatRendererSnapshot) =>
   loaded && incoming.messages !== undefined && Object.keys(incoming).length === 1;
@@ -176,13 +187,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     const transcriptOnly = isTranscriptUpdate(hasLoaded, incoming);
     hasLoaded = true;
     publish({ ...merged.state, loading: false }, transcriptOnly);
-    // A failed message arrived after all; take its returned text back out of an unchanged composer.
-    const delivered = pending?.find(
-      (item) =>
-        item.returned?.draftEdits === drafts.edits() &&
-        !state.pending?.some((next) => next.message.id === item.message.id),
-    );
-    delivered?.returned?.restore(drafts.change);
+    restoreDeliveredInput(pending, state.pending, drafts.edits(), drafts.change);
     if (expectedValues && merged.valuesChanged) {
       drafts.changed(capturedSave);
       // Only draft-dependent reads can replay outdated controls over the action result.
@@ -266,6 +271,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     },
     changeDraft: drafts.change,
     fail,
+    background: (work) => void trackChatAction(actions, work, pin(), input.onIdle),
   });
   const run = (action: ChatRendererAction, handler = input.action, ...delivery: Delivery) => {
     const origin = submissionOrigin(delivery);

@@ -43,11 +43,15 @@ test("places activity on the trailing tool group, and leaves earlier groups alon
   expect(getTrailingToolActivity(turn([user, { ...timer, createdAt: 100 }]), 200)).toBeUndefined();
 });
 
-test("a failed follow-up does not become the active turn boundary", () => {
-  const unsent: SessionMessage = { ...user, id: "failed", delivery: "unsent" };
-  expect(getWorkingActivity([user, output, unsent])).toBe("Responding…");
-  const rows = buildChatTranscript([user, timer, unsent], true).rows;
-  expect(getTrailingToolActivity(rows)?.rowKey).toBe(rows.at(-2)?.key);
+test.each(["unsent", "pending"] as const)("a %s follow-up does not become the active turn boundary", (delivery) => {
+  const followUp: SessionMessage = { ...user, id: "follow-up", delivery };
+  expect(getWorkingActivity([user, output, followUp])).toBe("Responding…");
+  const rows = buildChatTranscript([user, timer, followUp], true).rows;
+  // The tool the agent is still running keeps its spinner above input it has not read yet.
+  expect(getTrailingToolActivity(rows)).toEqual({ rowKey: rows.at(-2)!.key, running: true });
+  // Once the agent reads the input, a new turn starts.
+  const read = buildChatTranscript([user, timer, { ...followUp, delivery: undefined }], true).rows;
+  expect(getTrailingToolActivity(read)).toBeUndefined();
 });
 
 test("workspace activity follows a command that is still running in the trailing group", () => {
