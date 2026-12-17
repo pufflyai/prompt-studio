@@ -1,7 +1,9 @@
 import { parseResourceLink, type ResourceActivityEntry } from "pstdio-api-contracts";
 import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import { resourceKey } from "pstdio-api-contracts/extension-kernel";
+import { apiLogger } from "../../lib/logger";
 import { serializeFiles } from "../../services/shared-files/file-state";
+import { createResourceLinksApi } from "../extensions/command-environment/resource-links";
 import { createScopedSession } from "../extensions/command-environment/session-create";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { sendSessionFollowUp } from "../sessions/send-session-followup";
@@ -94,24 +96,34 @@ const launch = async (
     await sendSessionFollowUp(deps, existing, { prompt, agent: target.harnessId, model: target.modelId });
     return existing.id;
   }
-  return (
-    await createScopedSession(
-      deps,
-      { projectId: access.resource.projectId },
-      {
-        title: entry.body
-          .replace(/\[(#[-\p{L}\p{N}_]+)\]\(pst:\/\/extension-resource\/[^\s)[\]]+\)/gu, "$1")
-          .slice(0, 100),
-        prompt,
-        workspaceId: options?.workspaceId,
-        harness: { harnessId: target.harnessId, model: target.modelId },
-        anchors: [
-          { ...access.resource, role: "primary", metadata: { ...access.resource.metadata, activityEntryId: entry.id } },
-          ...handoffReferences(entry, replies),
-        ],
-      },
-    )
-  ).id;
+  const session = await createScopedSession(
+    deps,
+    { projectId: access.resource.projectId },
+    {
+      title: entry.body
+        .replace(/\[(#[-\p{L}\p{N}_]+)\]\(pst:\/\/extension-resource\/[^\s)[\]]+\)/gu, "$1")
+        .slice(0, 100),
+      prompt,
+      workspaceId: options?.workspaceId,
+      harness: { harnessId: target.harnessId, model: target.modelId },
+      anchors: [
+        { ...access.resource, role: "primary", metadata: { ...access.resource.metadata, activityEntryId: entry.id } },
+      ],
+    },
+  );
+  // Mentions are optional. Apply ordinary link policy independently so a stale owner
+  // cannot block the primary handoff or the other references.
+  const projectId = access.resource.projectId;
+  const links = createResourceLinksApi(deps, { projectId });
+  const source = { projectId, extensionId: "pstdio", type: "session", id: session.id };
+  for (const target of handoffReferences(entry, replies)) {
+    try {
+      await links.addAnchors(source, [target], true);
+    } catch (err) {
+      apiLogger.warn({ err, event: "activity.handoff.reference_skipped" }, "Could not link Activity reference");
+    }
+  }
+  return session.id;
 };
 export const handoffResourceActivity = (
   deps: ExtensionsRouteDeps,

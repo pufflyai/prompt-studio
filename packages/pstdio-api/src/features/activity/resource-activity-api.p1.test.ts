@@ -326,6 +326,27 @@ test("Activity checks owner capabilities and permissions and excludes sessions",
   await expectRejection(api.publish(ref, { key: "change", kind: "change", body: "Changed" })).toThrow("owner");
 });
 
+const publishEarlyReplies = async (
+  api: ReturnType<typeof createResourceActivityApi>,
+  handoffId: string,
+  otherId: string,
+  sample: typeof ref,
+) => {
+  const early = { ...ref, id: "early" };
+  const unknown = { ...ref, type: "undeclared" };
+  const missing = { ...ref, extensionId: "example.missing" };
+  const earlyBody = [early, unknown, missing]
+    .map((target) => `[#T-4](${defaultPageResourceCodec.toUri(target)})`)
+    .join(" ");
+  await api.publish(ref, { key: "early", kind: "comment", replyToId: handoffId, body: earlyBody });
+  await api.publish(ref, {
+    key: "other",
+    kind: "comment",
+    replyToId: otherId,
+    body: `[#T-3](${defaultPageResourceCodec.toUri(sample)})`,
+  });
+  return { early, unknown, missing };
+};
 test("Activity preserves discussion evidence and links the handed-off thread", async () => {
   const api = createResourceActivityApi(app.deps, { projectId: project.id });
   const owner = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
@@ -424,15 +445,7 @@ test("Activity preserves discussion evidence and links the handed-off thread", a
     target: { harnessId: "example.activity-test.harness.agent", modelId: "model" },
   });
   expect((await app.deps.sessionService.query(project.id, { anchor: ref })).rows).toHaveLength(0);
-  const early = { ...ref, id: "early" };
-  const earlyBody = `[#T-4](${defaultPageResourceCodec.toUri(early)})`;
-  await api.publish(ref, { key: "early", kind: "comment", replyToId: handoff.id, body: earlyBody });
-  await api.publish(ref, {
-    key: "other",
-    kind: "comment",
-    replyToId: fileOnly.id,
-    body: `[#T-3](${defaultPageResourceCodec.toUri(sample)})`,
-  });
+  const { early, unknown, missing } = await publishEarlyReplies(api, handoff.id, fileOnly.id, sample);
   const launches = await Promise.all([
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
@@ -447,6 +460,9 @@ test("Activity preserves discussion evidence and links the handed-off thread", a
   expect((await app.deps.sessionService.query(project.id, { anchor: early })).rows.map((row) => row.id)).toEqual([
     launches[0]!.sessionId!,
   ]);
+  for (const anchor of [unknown, missing]) {
+    expect((await app.deps.sessionService.query(project.id, { anchor })).rows).toHaveLength(0);
+  }
   const reply = (replyToId: string) =>
     api.publish(ref, { key: `reply-${replyToId}`, kind: "comment", body: mention, replyToId });
   expect((await reply(handoff.id)).sessionId).toBe(launches[0]!.sessionId);
