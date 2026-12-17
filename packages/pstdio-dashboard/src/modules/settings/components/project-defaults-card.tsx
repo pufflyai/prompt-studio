@@ -117,7 +117,7 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
           <WorkspaceAgentMenu
             agentOptions={harnessOptions}
             selectedAgent={selectedHarnessId}
-            shouldDisableSingleAgentSwitch={Boolean(selectedHarnessId)}
+            shouldDisableSingleAgentSwitch={!project || Boolean(selectedHarnessId)}
             onSelectAgent={handleSelectHarness}
             modelOptions={modelOptions}
             selectedModel={selectedModelId}
