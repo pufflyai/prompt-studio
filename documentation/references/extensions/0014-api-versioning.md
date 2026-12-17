@@ -751,6 +751,14 @@ In a command dialog, set `metadata: { visibleWhen: { key: "target", equals: "new
 
 Extensions using these features require `engines.pstdio` of `^0.6.7` or later. Older hosts reject the declaration.
 
+## Compact board lanes (API 0.6.7)
+
+A companion can declare a `boardLanes` contribution targeting a qualified kanban view and optionally a column grouping. The lane is available for enum column groups, such as workflow status. The host supplies the project, visible column keys, view filter and sort context, and a bounded cursor request. When the request supplies a row ID, return a complete page containing just that eligible row or no rows. It aligns the returned rows with the existing columns. The lane provider returns stable row IDs, titles and a filter rule for each row. It can supply a base filter on the first page, applied before selection and a disclosure command for one row at a time. Return null from disclosure when the row no longer belongs in the lane.
+
+The board applies these rules before paginating and counting cards. Selection belongs to the current view and is never saved with its settings. The target view controls its own ordinary cards. Extensions without a lane continue to use their existing board queries.
+
+Lane providers require `^0.6.7` and a host that includes the contribution. Use a published SDK that exports the matching lane types. The lane target and its commands must resolve in the current project. Declare dedicated handlers with `readOnly: true`. They cannot stream, mutate, request confirmation, copy to the clipboard, or expose CLI, menu, palette or automation entry points.
+
 ## Desktop notifications (API 0.6.7)
 
 Use a desktop alert when someone may want to return to a specific resource now. For example, a review tool can let a person know a proposal is ready. Save durable feedback with `ctx.activity.publish`.

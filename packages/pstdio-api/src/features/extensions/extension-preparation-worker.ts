@@ -15,7 +15,7 @@ import {
   recoverPreparedInstalls,
   settlePreparedInstallOnWorker,
 } from "./extension-install-transaction";
-import { checkExtensionSource, checkExtensionsRoot } from "./extension-runtime";
+import { checkExtensionRoots, checkExtensionSource } from "./extension-runtime";
 import { createSharedNamedSourceCheckout } from "./extension-source-checkout";
 import { removeInstalledSourceFiles } from "./extension-source-removal";
 import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
@@ -87,9 +87,9 @@ const handle = createPreparationHandler({
     JSON.parse(
       JSON.stringify(await checkExtensionSource(input.sourcePath, input.extensionsRoot, input.options)),
     ) as Awaited<ReturnType<typeof checkExtensionSource>>,
-  "source.check-root": async (input: { extensionsRoot: string; options?: Parameters<typeof checkExtensionsRoot>[1] }) =>
-    JSON.parse(JSON.stringify(await checkExtensionsRoot(input.extensionsRoot, input.options))) as Awaited<
-      ReturnType<typeof checkExtensionsRoot>
+  "source.check-roots": async (input: { paths: string[]; options?: Parameters<typeof checkExtensionRoots>[1] }) =>
+    JSON.parse(JSON.stringify(await checkExtensionRoots(input.paths, input.options))) as Awaited<
+      ReturnType<typeof checkExtensionRoots>
     >,
   "source.inspect": inspectWebviewSourceInWorker,
   "source.matches-release": matchesPreparedReleaseSource,

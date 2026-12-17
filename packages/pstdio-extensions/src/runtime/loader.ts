@@ -32,6 +32,7 @@ export type LoadedExtensionSource = {
    * broken extension instead of dropping it.
    */
   definition: ExtensionDefinition;
+  retainBackend?: () => () => void;
   preparedRevision?: PreparedExtensionRevision;
 };
 
@@ -81,12 +82,16 @@ const loadDefinition = async (
   },
 ) => {
   loadCounter += 1;
-  const { definition: reported, acquire } = await loadBackendDefinition(packagePath, revision, options.definitionOnly);
+  const {
+    definition: reported,
+    acquire,
+    retain,
+  } = await loadBackendDefinition(packagePath, revision, options.definitionOnly);
   const prepareRuntime =
     !options.definitionOnly && isRecord(reported) && Array.isArray(reported.harnesses) && reported.harnesses.length > 0
       ? options.prepareRuntime?.(revision)
       : undefined;
-  return hydrateBackendDefinition(reported, acquire, prepareRuntime) as Record<string, unknown>;
+  return { definition: hydrateBackendDefinition(reported, acquire, prepareRuntime) as Record<string, unknown>, retain };
 };
 
 // Synchronous authoring API. The running host uses inspectExtensionLoadKey in its worker.
@@ -143,6 +148,7 @@ export const loadExtensionPackage = async (
     return { packagePath: pkg.path, sourcePath: entryPath, sourceKind, manifest, definition };
   }
 
+  let retainBackend: LoadedExtensionSource["retainBackend"];
   let preparedRevision = options.preparedRevision;
   try {
     // This preparation supplies live callbacks, even when a background registry
@@ -154,8 +160,11 @@ export const loadExtensionPackage = async (
     await retainPreparedRevision(preparedRevision);
     const loaded = await loadDefinition(pkg.path, preparedRevision, options);
     definition = (
-      options.immutableAssets ? loaded : remapPackageAssets(loaded, preparedRevision.packagePath, pkg.path)
+      options.immutableAssets
+        ? loaded.definition
+        : remapPackageAssets(loaded.definition, preparedRevision.packagePath, pkg.path)
     ) as ExtensionDefinition;
+    retainBackend = loaded.retain;
   } catch (error) {
     if (error instanceof PreparationUnavailableError) throw error;
     const invalidExport = isRecord(error) && error.code === "invalid_default_export";
@@ -179,6 +188,7 @@ export const loadExtensionPackage = async (
     sourceKind,
     manifest,
     definition,
+    retainBackend,
     preparedRevision,
   };
 };

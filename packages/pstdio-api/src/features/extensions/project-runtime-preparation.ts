@@ -46,7 +46,21 @@ export const prepareProjectRuntime = async (
     ],
     { projectFolder: workspace?.root_path ?? undefined },
   );
-  return { enabledSources: bindAdoptedSourceRevisions(enabledSources, runtime, cachedSources), project, runtime };
+  const retainBackends = () => {
+    const selected = new Set(runtime.extensions.map((extension) => extension.definition));
+    const releases = cachedSources.flatMap(({ source }) =>
+      source.retainBackend && selected.has(source.definition) ? [source.retainBackend()] : [],
+    );
+    return () => {
+      for (const release of releases) release();
+    };
+  };
+  return {
+    enabledSources: bindAdoptedSourceRevisions(enabledSources, runtime, cachedSources),
+    project,
+    runtime,
+    retainBackends,
+  };
 };
 
 export const runtimeIndexSignature = (runtime: ExtensionRuntime) =>

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { selectedAgentId } from "./commands";
 import { admitLearning, decideLearning, processLearning } from "./learning";
 import { showProposal } from "./learning-candidate";
-import { configureLearning, learningIndex, readLearning, readPolicy } from "./learning-storage";
+import { configureLearning, learningIndex, policyRecord, readLearning, readPolicy } from "./learning-storage";
 import { agentCommands } from "./public";
 import { readRecordPage } from "./storage";
 
@@ -37,7 +37,7 @@ export const learningListCommand = defineCommand({
   cli: true,
   params: { agentId, limit: params.number({ label: "Page size" }), cursor: params.text({ label: "Cursor" }) },
   async run(ctx, input) {
-    await readPolicy(ctx, input.agentId);
+    await policyRecord(ctx, input.agentId);
     return readRecordPage(ctx.storage, learningIndex.name, {
       limit: input.limit,
       cursor: input.cursor,

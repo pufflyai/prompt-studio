@@ -26,6 +26,8 @@ export const useKanbanFilterCounts = (
       id,
       state.resource,
       state.filter,
+      state.laneSelection,
+      state.laneBase,
       state.settings.columnGrouping,
       state.settings.rowGrouping,
       request.search,

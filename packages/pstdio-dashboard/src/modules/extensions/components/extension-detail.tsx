@@ -11,13 +11,13 @@ import { createExtensionStringResolver } from "@/shared/extensions/extension-loc
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { ExtensionActionFeedback, type ExtensionActionState } from "./extension-action-feedback";
+import { ExtensionConnectionsCard } from "./extension-connections-card";
 import { ExtensionContributions } from "./extension-contributions";
 import { ExtensionDeleteSection } from "./extension-delete-section";
 import { ExtensionDetailControls } from "./extension-detail-controls";
 import { ExtensionDetailHealth } from "./extension-detail-health";
 import { ExtensionExportSection } from "./extension-export-section";
 import { ExtensionHealthPopover } from "./extension-health-popover";
-import { ExtensionHostAccess, hasExtensionHostAccess } from "./extension-host-access";
 import { ExtensionIcon } from "./extension-icon";
 import { ExtensionAuthorBadge, ExtensionScopeBadge } from "./extension-labels";
 import { ExtensionManagementNotice } from "./extension-management-notice";
@@ -27,7 +27,6 @@ export interface ExtensionDetailProps {
   workbench?: WorkbenchCore;
   extension: ProjectExtensionInstance;
   metadata: DashboardExtensionMetadata | undefined;
-  hasStaleEnvironmentGrant?: boolean;
   diagnostics: ExtensionDiagnostic[];
   unavailableHarnesses?: AgentInfo[];
   onConfigure?: () => void;
@@ -107,18 +106,13 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
   // Changed source on disk is adopted by reloading it. Upgrade is only for sources a release replaces.
   const showReload = !extension.canUpgrade && extension.updateAvailable;
   const hasErrorDiagnostics = diagnostics.some((diagnostic) => diagnostic.severity === "error");
-  const hostAccess = {
-    projectId,
-    extensionId: extension.extensionId,
-    connections: metadata?.connections ?? [],
-    showEnvironment: Boolean(extension.processEnvironment?.length || props.hasStaleEnvironmentGrant),
-  };
-  const hasHostAccess = hasExtensionHostAccess(hostAccess);
+  const connections = metadata?.connections ?? [];
+  const hasConnections = projectId && connections.length > 0;
   const [tab, setTab] = useState("management");
 
   return (
     <Tabs.Root
-      value={hasHostAccess ? tab : "contributions"}
+      value={hasConnections ? tab : "contributions"}
       onValueChange={({ value }) => setTab(value)}
       size="sm"
       tray
@@ -225,7 +219,7 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
               )}
             </Stack>
             <Tabs.List>
-              {hasHostAccess && (
+              {hasConnections && (
                 <Tabs.Trigger value="management">
                   <SlidersHorizontal size={14} />
                   {t("projectSettings.extensionsPanel.detail.tabs.management")}
@@ -240,10 +234,10 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
         }
       >
         <Stack gap="lg">
-          {hasHostAccess && (
+          {hasConnections && (
             <Tabs.Content value="management">
               <Stack gap="lg" paddingX="lg">
-                <ExtensionHostAccess {...hostAccess} />
+                <ExtensionConnectionsCard projectId={projectId} definitions={connections} />
               </Stack>
             </Tabs.Content>
           )}

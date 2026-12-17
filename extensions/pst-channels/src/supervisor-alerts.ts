@@ -71,6 +71,8 @@ export const configureAlerts = defineCommand({
   async run(ctx, { routineId: approval = "", destination, audience }) {
     const authority = requireTaskAuthority(ctx);
     ownerPrincipal(authority);
+    const { value: connection } = await readConnection(ctx.storage);
+    if (!connection || connection.deviceId !== authority.deviceId) throw denied();
     const record = await routeRecord(ctx.storage);
     const alias = destination?.trim();
     if (!alias) {
@@ -80,17 +82,8 @@ export const configureAlerts = defineCommand({
         .trim()
         .split("@")
         .map((part) => part.trim());
-      const { value: connection } = await readConnection(ctx.storage);
       const { value: target } = await readDestination(ctx.storage, alias);
-      if (
-        !routineId ||
-        !routineRevision ||
-        extra !== undefined ||
-        !connection ||
-        connection.deviceId !== authority.deviceId ||
-        (await ctx.account.projectSyncStatus()).state !== "local"
-      )
-        throw denied();
+      if (!routineId || !routineRevision || extra !== undefined) throw denied();
       if (
         !target?.audienceRevision ||
         target.teamId !== connection.teamId ||
@@ -233,8 +226,7 @@ export const queueAlert = defineCommand({
       subject.kind !== "automation" ||
       !workers.has(subject.commandRef) ||
       subject.deviceId !== authority.deviceId ||
-      !/^[a-f0-9]{64}$/.test(occurrenceId) ||
-      (await ctx.account.projectSyncStatus()).state !== "local"
+      !/^[a-f0-9]{64}$/.test(occurrenceId)
     )
       throw denied();
     const current = await currentRoute(ctx.storage, ctx.projectId);

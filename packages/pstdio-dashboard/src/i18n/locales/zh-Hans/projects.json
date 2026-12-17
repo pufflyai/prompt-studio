@@ -144,6 +144,7 @@
         "oauthAuthorizationFailed": "登录未完成。请尝试重新连接。"
       },
       "environmentAccess": {
+        "empty": "此扩展未请求任何环境变量。",
         "credentials": "凭据",
         "store": "值将保存到运行所连接的 Prompt Studio 服务器的计算机上的凭据管理器中，{{extension}} 可在此项目中使用这些值。留空可保留现有值。",
         "title": "环境访问",

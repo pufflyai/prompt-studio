@@ -120,10 +120,12 @@ test.each([
       (await catalog.read("test.retry-overlap")).revision,
     );
     fixture.publication!.wake();
+    // The first activation starts a real extension worker before the retry scenario begins.
     expect(
       await until(
         async () =>
           fixture.publication!.toolSetup()?.state === "needs-attention" && !(await fixture.publication!.status()).busy,
+        10_000,
       ),
     ).toBe(true);
     expect(attempts).toBe(1);

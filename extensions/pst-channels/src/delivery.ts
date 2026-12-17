@@ -82,19 +82,24 @@ const update = async (journal: DeliveryJournal, previous: Delivery, patch: Parti
   return (await journal.save(previous, next)) ? next : undefined;
 };
 
+// Attempts this process is still making, by worker and delivery. A record this worker left
+// sending without one here was interrupted, for example when saving its outcome failed.
+const attempting = new Set<string>();
+const attemptKey = (workerId: string | undefined, id: string) => JSON.stringify([workerId ?? null, id]);
+
+/**
+ * Whether a sending delivery has no attempt in progress: another worker run claimed it, or this
+ * run's attempt has returned or thrown without saving its outcome.
+ */
+export const sendingInterrupted = (delivery: Delivery, workerId: string | undefined) =>
+  delivery.status === "sending" &&
+  (delivery.workerId !== workerId || !attempting.has(attemptKey(workerId, delivery.id)));
+
 const canDispatch = (delivery: Delivery, at: number) =>
   (delivery.status === "queued" || (delivery.status === "failed" && delivery.retryAt !== null)) &&
   (delivery.retryAt === null || at >= delivery.retryAt);
 
-export const dispatchDelivery = async ({
-  id,
-  journal,
-  transport,
-  authorize,
-  loadText,
-  workerId,
-  now = Date.now,
-}: {
+type DispatchInput = {
   id: string;
   journal: DeliveryJournal;
   transport: DeliveryTransport;
@@ -102,7 +107,17 @@ export const dispatchDelivery = async ({
   loadText(delivery: Delivery): Promise<string>;
   workerId?: string;
   now?: () => number;
-}) => {
+};
+
+const attemptDelivery = async ({
+  id,
+  journal,
+  transport,
+  authorize,
+  loadText,
+  workerId,
+  now = Date.now,
+}: DispatchInput) => {
   const pending = await journal.read(id);
   if (!pending || !canDispatch(pending, now())) return pending;
   if (pending.attempts >= maxAttempts || now() >= pending.createdAt + deliveryWindowMs) {
@@ -171,7 +186,26 @@ export const dispatchDelivery = async ({
   return update(journal, sending, { status: "uncertain", error: "delivery_uncertain" });
 };
 
-// The supervisor calls this only after confirming the old worker is gone.
+export const dispatchDelivery = async (input: DispatchInput) => {
+  const { id, journal, workerId } = input;
+  const key = attemptKey(workerId, id);
+  const current = await journal.read(id);
+  // Only the attempt in progress may post or settle the delivery.
+  if (attempting.has(key)) return current;
+  // This worker's own attempt ended without saving its outcome. Slack may show it, so it becomes
+  // uncertain and is never posted again.
+  if (workerId && current?.status === "sending" && current.workerId === workerId) {
+    return recoverDelivery(journal, id, current);
+  }
+  attempting.add(key);
+  try {
+    return await attemptDelivery(input);
+  } finally {
+    attempting.delete(key);
+  }
+};
+
+// Call this only after confirming no attempt is in progress, for example with sendingInterrupted.
 export const recoverDelivery = async (journal: DeliveryJournal, id: string, observed?: Delivery) => {
   const sending = observed ?? (await journal.read(id));
   if (sending?.status === "sending" && sending.id === id) {

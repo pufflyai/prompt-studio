@@ -1,6 +1,5 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ExtensionDetail } from "./extension-detail";
 
 const extension: ProjectExtensionInstance = {
@@ -217,38 +216,6 @@ export const IncompatibleLocalSource: Story = {
         message:
           'Extension "font-editor" targets extension API ^0.0.9 but this host provides 0.1.0. Fix the extension source: make it work with extension API 0.1.0, then add "^0.1.0" to engines.pstdio in its package.json.',
       },
-    },
-  },
-};
-
-const environmentQueries = new QueryClient({ defaultOptions: { queries: { staleTime: Number.POSITIVE_INFINITY } } });
-environmentQueries.setQueryData(["extension-process-environment", "project-1", "acme.agent"], {
-  extensionId: "acme.agent",
-  projectId: "project-1",
-  sourceIdentity: "source-1",
-  requested: ["ANTHROPIC_API_KEY"],
-  granted: [],
-  stale: false,
-});
-// Without pstdio.processEnvironment, as in Loaded, the details show no environment access section.
-export const EnvironmentAccessRequested: Story = {
-  id: "projectsettings-extensiondetail--environment-access-requested",
-  decorators: [
-    (Story) => (
-      <QueryClientProvider client={environmentQueries}>
-        <Story />
-      </QueryClientProvider>
-    ),
-  ],
-  args: {
-    projectId: "project-1",
-    onConfigure: undefined,
-    extension: {
-      ...extension,
-      extensionId: "acme.agent",
-      displayName: "Agent",
-      description: "Starts a coding agent with the provider key you allow.",
-      processEnvironment: ["ANTHROPIC_API_KEY"],
     },
   },
 };

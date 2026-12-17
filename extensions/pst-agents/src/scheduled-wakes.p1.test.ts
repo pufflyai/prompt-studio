@@ -177,6 +177,18 @@ test("choosing a Supervisor is explicit when the project has more than one profi
   expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([{ wakeId: wake.wakeId, agentId: other.id }]);
 });
 
+test("the assigned device can manage scheduled wakes during an account outage", async () => {
+  const f = await fixture();
+  f.ctx.account.projectSyncStatus = async () => {
+    throw new Error("account unavailable");
+  };
+  const wake = await scheduleFixtureWake(f.ctx, f.task);
+  expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([{ wakeId: wake.wakeId }]);
+  await cancelScheduledWake.run(f.ctx, { wakeId: wake.wakeId });
+  expect(await dispatch(f.ctx, wake.wakeId)).toMatchObject({ status: "cancelled" });
+  expect(f.inputs).toHaveLength(0);
+});
+
 test("only the assigned device can list or cancel a Supervisor wake", async () => {
   const f = await fixture();
   const other = await seedLegacyAgent(f.ctx, f.agent, {

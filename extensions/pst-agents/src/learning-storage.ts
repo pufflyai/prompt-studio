@@ -2,7 +2,7 @@ import type { ExtensionContextBase, SessionSubmissionReceipt, StorageRecordIndex
 import { z } from "zod";
 import { changed } from "./events";
 import { type LearningOwnerContext, requireLearningOwner } from "./learning-authority";
-import { loadAgent, requireDevice } from "./profiles";
+import { loadAgent, requireDevice, requireLocalProject } from "./profiles";
 import { readMarkdown, requireRecord, requireSaved, StaleRevision, saveRecords } from "./storage";
 
 export const learningKind = "agent-learning";
@@ -75,7 +75,18 @@ export const learningIndex = {
   ],
 } satisfies StorageRecordIndex;
 
+// Learning stages excerpts from private sessions. It stays local even when
+// the same Supervisor accepts Slack requests in a synced project.
+export async function learningAvailable(ctx: ExtensionContextBase) {
+  return (await ctx.account.projectSyncStatus().catch(() => undefined))?.state === "local";
+}
+
 export async function policyRecord(ctx: ExtensionContextBase, agentId: string) {
+  await requireLocalProject(ctx);
+  return devicePolicy(ctx, agentId);
+}
+
+async function devicePolicy(ctx: ExtensionContextBase, agentId: string) {
   const { agent, record: agentRecord } = await loadAgent(ctx.storage, agentId);
   await requireDevice(ctx, agent);
   const record = await ctx.storage.records.read(ctx.storage.records.id(policyKey(agentId)));
@@ -100,8 +111,9 @@ export async function policyRecord(ctx: ExtensionContextBase, agentId: string) {
   };
 }
 export async function readPolicy(ctx: ExtensionContextBase, agentId: string) {
-  const { agent, policy } = await policyRecord(ctx, agentId);
-  return { ...policy, configRevision: agent.configRevision };
+  const { agent, policy } = await devicePolicy(ctx, agentId);
+  const available = await learningAvailable(ctx);
+  return { ...policy, configRevision: agent.configRevision, available, enabled: available && policy.enabled };
 }
 export async function readLearning(ctx: ExtensionContextBase, id: string) {
   const record = requireRecord(
@@ -218,7 +230,7 @@ export async function configureLearning(
     }
   }
   await changed(ctx, input.agentId);
-  return { ...updated, configRevision: agent.configRevision };
+  return { ...updated, configRevision: agent.configRevision, available: true };
 }
 
 export async function saveLearningAdmission(
@@ -230,6 +242,7 @@ export async function saveLearningAdmission(
   // without a competing review, so retry that case against the new revision.
   for (let attempt = 0; attempt < 3; attempt++) {
     const { agent, record: owner } = await loadAgent(ctx.storage, review.agentId);
+    await requireLocalProject(ctx);
     await requireDevice(ctx, agent);
     if (agent.configRevision !== review.configRevision) throw new StaleRevision();
     try {

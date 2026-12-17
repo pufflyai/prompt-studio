@@ -95,6 +95,53 @@ describe("outbound delivery journal", () => {
     expect(await journal.read("delivery-1")).toMatchObject({ status: "uncertain", attempts: 1 });
   });
 
+  test("a worker's own sending delivery whose outcome failed to save becomes uncertain without another post", async () => {
+    const { journal } = fixture();
+    let failSave = true;
+    const failing: DeliveryJournal = {
+      read: journal.read,
+      async save(previous, next) {
+        if (next.status === "delivered" && failSave) {
+          failSave = false;
+          throw new Error("storage unavailable");
+        }
+        return journal.save(previous, next);
+      },
+    };
+    let posts = 0;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const post: DeliveryTransport["post"] = async () => {
+      posts++;
+      await held;
+      return { kind: "delivered", messageId: "1710000000.000001" };
+    };
+    const attempt = () =>
+      dispatchDelivery({
+        id: "delivery-1",
+        journal: failing,
+        transport: { post },
+        authorize: async () => true,
+        loadText: async () => "Hi",
+        workerId: "run-1",
+        now: () => 1,
+      });
+
+    const first = attempt();
+    while (posts === 0) await Bun.sleep(1);
+    // The attempt in progress keeps its claim.
+    expect(await attempt()).toMatchObject({ status: "sending" });
+    release();
+    await expect(first).rejects.toThrow("storage unavailable");
+    expect(await journal.read("delivery-1")).toMatchObject({ status: "sending", workerId: "run-1" });
+
+    expect(await attempt()).toMatchObject({ status: "uncertain", error: "delivery_uncertain", attempts: 1 });
+    expect(await attempt()).toMatchObject({ status: "uncertain" });
+    expect(posts).toBe(1);
+  });
+
   test("revoked authority after the durable claim prevents any external call", async () => {
     const { attempt, journal } = fixture();
     let checks = 0;

@@ -22,8 +22,6 @@ interface BoardEntryProps {
   onToggle: () => void;
   onFocus: () => void;
   onKeyboard: (event: KeyboardEvent<HTMLDivElement>, index: number) => void;
-  onDragOver: (event: DragEvent<HTMLDivElement>) => void;
-  onDrop: (event: DragEvent<HTMLDivElement>) => void;
   onDragStart: (itemId: string) => (event: DragEvent<HTMLDivElement>) => void;
   onDragEnd: () => void;
 }
@@ -46,8 +44,6 @@ export const BoardEntry = (props: BoardEntryProps) => {
     onToggle,
     onFocus,
     onKeyboard,
-    onDragOver,
-    onDrop,
     onDragStart,
     onDragEnd,
   } = props;
@@ -65,8 +61,6 @@ export const BoardEntry = (props: BoardEntryProps) => {
         gap="2xs"
         cursor="pointer"
         borderRadius="sm"
-        bg={dropTarget ? undefined : "transparent"}
-        layerStyle={dropTarget ? "dropTarget" : undefined}
         _hover={dropTarget ? undefined : { bg: "bg.hover" }}
         onFocus={onFocus}
         onClick={onToggle}
@@ -77,16 +71,14 @@ export const BoardEntry = (props: BoardEntryProps) => {
             event.currentTarget.click();
           }
         }}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
       >
         <Icon
           as={ChevronRight}
           boxSize="14px"
-          color="fg.muted"
+          color={dropTarget ? "fg" : "fg.muted"}
           transform={collapsed ? "rotate(0deg)" : "rotate(90deg)"}
         />
-        <Text textStyle="label/S/medium" color="fg.muted">
+        <Text textStyle="label/S/medium" color={dropTarget ? "fg" : "fg.muted"}>
           {group.label}
         </Text>
         <Badge variant="number" colorPalette="gray" size="sm">
@@ -111,8 +103,6 @@ export const BoardEntry = (props: BoardEntryProps) => {
             cardProps.onClick?.();
           }
         }}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
       >
         <KanbanRendererCard
           {...cardProps}

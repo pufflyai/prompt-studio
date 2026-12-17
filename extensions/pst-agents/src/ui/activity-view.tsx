@@ -30,6 +30,7 @@ export interface ActivityViewProps {
   t: Translate;
   enabled: boolean;
   busy?: boolean;
+  refreshing?: boolean;
   loading?: boolean;
   error?: string;
   replyError?: { threadId?: string; message: string };
@@ -145,7 +146,7 @@ export function ActivityView(props: ActivityViewProps) {
               alignSelf="start"
               size="sm"
               checked={enabled}
-              disabled={busy}
+              disabled={busy || props.refreshing}
               onCheckedChange={({ checked }) => onToggle(checked)}
             >
               <Switch.HiddenInput aria-label={t("agents.agentOn", "Supervisor on")} />

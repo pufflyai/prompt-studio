@@ -31,5 +31,6 @@ Remove the adapter and this temporary decision when the DMG dependency retains a
 ## References
 
 - PS-717 and PR #1089.
+- Native unmounted-volume regression: `clients/desktop/src/packaging/dmg-device-cleanup.p1.test.ts` (PS-937). It runs in the macOS DMG cleanup step of production CI.
 - [appdmg attachment and cleanup](https://github.com/LinusU/node-appdmg/blob/master/lib/hdiutil.js).
 - [Upstream missing-mount report](https://github.com/LinusU/node-appdmg/issues/229).

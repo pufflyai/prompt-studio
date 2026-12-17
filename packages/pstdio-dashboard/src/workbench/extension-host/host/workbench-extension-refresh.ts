@@ -50,6 +50,10 @@ const rendererRefreshTargets = (metadata: WorkbenchExtensionMetadata) => {
     if (view.body.kind === "webview" || view.body.kind === "chat" || view.body.kind === "terminal") continue;
     add(view.body.kind, { id: view.id, refreshEventIds: view.body.refreshEventIds });
   }
+  // Lane events can come from the companion rather than the owner of the view.
+  for (const lane of metadata.boardLanes ?? []) {
+    add("kanban", { id: lane.viewId, refreshEventIds: lane.refreshEventIds });
+  }
   return targets;
 };
 

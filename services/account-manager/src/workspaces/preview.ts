@@ -8,17 +8,18 @@ export interface WorkspacePreviewOrigins {
 
 const workspace = z.object({ external_id: z.string().nullish(), deadline_at: z.iso.datetime() });
 const invitation = z.object({ url: z.url(), expires_at: z.iso.datetime() });
-const previewLeaseMs = 60_000;
+type ControllerRequest = (path: string, init?: RequestInit) => Promise<Response>;
 
 export async function openWorkspacePreview(input: {
   previewReady?: (owner: string, runId: string) => Promise<boolean>;
   origins: WorkspacePreviewOrigins;
-  identity: { accountId: string; deviceId: string; expiresAt: string };
+  identity: { accountId: string; deviceId: string };
   workspaceId: string;
   name: string;
-  credentialExpires: number;
   signal: AbortSignal;
-  request(path: string, init?: RequestInit): Promise<Response>;
+  request: ControllerRequest;
+  // Opens previews with a key that lasts until `expires`, the workspace deadline.
+  previewRequest(expires: number): Promise<ControllerRequest>;
 }): Promise<Response> {
   const { identity, origins, workspaceId, name, request, signal } = input;
   const path = `/v1/workspaces/${workspaceId}`;
@@ -31,21 +32,18 @@ export async function openWorkspacePreview(input: {
       { error: "Preview is still starting. Try opening it again once the project is listening." },
       { status: 409 },
     );
-  const now = Date.now();
-  const expires = Math.min(
-    now + previewLeaseMs,
-    input.credentialExpires,
-    Date.parse(deadline_at),
-    Date.parse(identity.expiresAt),
-  );
-  if (expires <= now) return Response.json({ error: "Preview access has expired" }, { status: 409 });
+  // Signed-in preview access lasts as long as the workspace. The controller still ends it
+  // when the workspace stops, its incarnation changes or the grant is revoked.
+  const expires = Date.parse(deadline_at);
+  if (expires <= Date.now()) return Response.json({ error: "Preview access has expired" }, { status: 409 });
+  const previewRequest = await input.previewRequest(expires);
 
   const grantId = crypto.randomUUID();
   const subject = createHash("sha256")
     .update(JSON.stringify([identity.accountId, identity.deviceId]))
     .digest("base64url");
   const post = (suffix: string, body: unknown) =>
-    request(`${path}/${suffix}`, {
+    previewRequest(`${path}/${suffix}`, {
       method: "POST",
       signal,
       headers: {
@@ -61,6 +59,7 @@ export async function openWorkspacePreview(input: {
     accessRevision: grantId,
     previews: [name],
     ceilingAt: new Date(expires).toISOString(),
+    lifetime: "ceiling",
   });
   if (!grant.ok) return grant;
   await grant.body?.cancel();

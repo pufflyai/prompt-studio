@@ -6,6 +6,7 @@ import {
   recoverDelivery,
   type SlackStreamAction,
   type SlackTarget,
+  sendingInterrupted,
 } from "./delivery";
 import { type InboundContext, replyJournal } from "./inbound-status";
 import type { Inbound } from "./inbound-store";
@@ -137,17 +138,16 @@ export const streamSlackReply = async ({
     const delivery = await stageStreamOperation(ctx.storage, event, target, { id, action });
     if (!delivery) return;
     if (delivery === "uncertain") return { status: "uncertain" as const, receipt: null, retryAt: null };
-    const result =
-      delivery.status === "sending" && delivery.workerId !== running.runId
-        ? ((await recoverDelivery(journal, id, delivery)) ?? delivery)
-        : await dispatchDelivery({
-            id,
-            journal,
-            transport: { post: ({ authorize }) => stream({ target, action, authorize }) },
-            loadText: async () => ("text" in action ? action.text : ""),
-            authorize,
-            workerId: running.runId ?? undefined,
-          });
+    const result = sendingInterrupted(delivery, running.runId ?? undefined)
+      ? ((await recoverDelivery(journal, id, delivery)) ?? delivery)
+      : await dispatchDelivery({
+          id,
+          journal,
+          transport: { post: ({ authorize }) => stream({ target, action, authorize }) },
+          loadText: async () => ("text" in action ? action.text : ""),
+          authorize,
+          workerId: running.runId ?? undefined,
+        });
     if (result?.status === "uncertain" || result?.status === "sending") waitingForDeliveryId = id;
     return result;
   };

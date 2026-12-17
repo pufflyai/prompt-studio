@@ -1,4 +1,6 @@
 import { dirname } from "node:path";
+import { readAcceptedRevision } from "pstdio-extensions";
+import { matchingReleaseRevision } from "./accepted-webview-output";
 import { addDiagnostic } from "./extension-diagnostics";
 import { runExtensionPreparation } from "./extension-preparation";
 import { checkExtensionSource, loadExtensionSource } from "./extension-runtime";
@@ -14,8 +16,10 @@ export const checkCandidateSource = async (sourcePath: string) => {
 };
 
 export const validateCandidateInWorker = async (input: { sourcePath: string }, signal: AbortSignal) => {
-  const result = await checkExtensionSource(input.sourcePath, dirname(input.sourcePath));
-  if (result.loaded && result.check.errorCount === 0) {
+  const accepted = await readAcceptedRevision(input.sourcePath);
+  const preparedRevision = accepted ? await matchingReleaseRevision(input.sourcePath, accepted) : undefined;
+  const result = await checkExtensionSource(input.sourcePath, dirname(input.sourcePath), { preparedRevision });
+  if (!preparedRevision && result.loaded && result.check.errorCount === 0) {
     try {
       await validateExtensionWebviews(result.loaded, input.sourcePath, result.loaded.metadata.name, signal);
     } catch (error) {

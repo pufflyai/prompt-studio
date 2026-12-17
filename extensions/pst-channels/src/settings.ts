@@ -197,15 +197,15 @@ const form = defineView({
       const { record, value } = await readConnection(ctx.storage);
       if (record.revision !== values.revision) throw new Error(stale);
       const enabled = !value || values.enabled === true;
+      if (!enabled && !validateOnly) {
+        if (value?.desired || value?.runId) await stop(ctx, record.revision);
+        return;
+      }
       if (value) await onAssignedDevice(ctx, value);
       if (validateOnly) {
         if (value?.desired || value?.runId)
           throw new Error("Clear the token fields, turn Slack off and save. Then reconnect with the new tokens.");
         if (!value) await newSlackConnection(ctx, "");
-        return;
-      }
-      if (!enabled) {
-        if (value?.desired) await stop(ctx, record.revision);
         return;
       }
       if (value?.desired) return;

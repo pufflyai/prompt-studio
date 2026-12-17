@@ -557,3 +557,29 @@ describe("command result data", () => {
     expect(workbench.getPrimaryResource()).toEqual(activeTicket);
   });
 });
+
+test("background lane reads require a read-only command and never navigate", async () => {
+  const { w, openMain } = createResourceViewerFixture();
+  await openMain("original");
+  const sent: unknown[] = [];
+  await executeWorkbenchExtensionCommandResponse(
+    {
+      projectId: "project",
+      workbench: w,
+      executeCommand(_id, body) {
+        sent.push(body);
+        return {
+          outcome: {
+            ok: true,
+            status: "success",
+            navigationRequests: [{ kind: "page", page: viewerPage("reader"), resource: viewerResource("replacement") }],
+          },
+        };
+      },
+    },
+    "rows",
+    { requireReadOnly: true },
+  );
+  expect(sent).toMatchObject([{ requireReadOnly: true }]);
+  expect(w.pages.getContent()?.resource?.id).toBe("original");
+});

@@ -48,12 +48,7 @@ export const reply = defineCommand({
   params: { message: params.markdown({ required: true, label: l10n("send.message", "Message") }) },
   async run(ctx, { message }) {
     const { subject, deviceId } = requireTaskAuthority(ctx);
-    if (
-      subject.kind !== "session-request" ||
-      subject.deviceId !== deviceId ||
-      (await ctx.account.projectSyncStatus()).state !== "local"
-    )
-      throw refused();
+    if (subject.kind !== "session-request" || subject.deviceId !== deviceId) throw refused();
     const { value: connection } = await readConnection(ctx.storage);
     if (!connection?.desired || connection.deviceId !== deviceId || !connection.inboundAppId) throw refused();
     const { records } = await ctx.storage.records.query({

@@ -73,6 +73,15 @@ function ReviewSettings(props: ScreenProps) {
   const query = useRead(props.client, () => props.client.commands["learning.policy"]({ agentId: props.agentId }));
   if (query.error) return <ErrorMessage error={query.error} t={props.t} onRetry={query.refresh} />;
   if (!query.data) return <LoadingIndicator t={props.t} />;
+  if (!query.data.available)
+    return (
+      <Text color="fg.muted" p="md">
+        {props.t(
+          "learning.localOnly",
+          "Task reviews require a local project because they use private session excerpts.",
+        )}
+      </Text>
+    );
   return <ReviewForm {...props} policy={query.data} refresh={query.refresh} />;
 }
 export default entry(ReviewSettings);

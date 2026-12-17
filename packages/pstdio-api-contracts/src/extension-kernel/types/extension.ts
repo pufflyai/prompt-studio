@@ -203,6 +203,8 @@ export type ScheduleExpression = string;
 export interface ScheduleContribution<TParams extends Struct = Struct> extends ContributionDefinition<"schedule"> {
   title: Localizable<string>;
   schedule: ScheduleExpression;
+  /** Without a host assignment, follow the deviceId on this extension's project record. */
+  deviceRecordKey?: string;
   command: CommandRef<TParams, unknown>;
   params?: TParams;
   workspaceId?: string;
@@ -353,6 +355,14 @@ export interface PackageManifest {
 
 /** UI surface contributions: views, typed references, and placements. */
 export interface UiContributions {
+  boardLanes?: readonly {
+    target: ViewRef & { extensionId: string };
+    /** Limit the lane to one column grouping on that board. */
+    columnGrouping?: string;
+    query: CommandRef;
+    disclosure?: CommandRef;
+    refreshEvents?: readonly import("./renderer-base").RendererEventReference[];
+  }[];
   views?: readonly ViewContribution[];
   viewMenus?: readonly ViewMenuContribution[];
   placements?: readonly PlacementContribution[];

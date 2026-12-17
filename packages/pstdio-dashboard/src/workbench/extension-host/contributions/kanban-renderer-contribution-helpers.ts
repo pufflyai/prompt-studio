@@ -249,7 +249,10 @@ export const executeKanbanRendererCommand = (
   commandId: string,
   params: Record<string, unknown>,
   resource?: ResourceRef,
-  options?: Pick<ExecuteWorkbenchExtensionCommandInput, "signal" | "createFeedback" | "isViewerCurrent"> & {
+  options?: Pick<
+    ExecuteWorkbenchExtensionCommandInput,
+    "signal" | "requireReadOnly" | "createFeedback" | "isViewerCurrent"
+  > & {
     pageParams?: PageParams;
   },
 ) => {

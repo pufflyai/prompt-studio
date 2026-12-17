@@ -69,7 +69,7 @@ export function createWorkspaceController(options: ControllerOptions, request = 
 
   const credentials = new Map<string, Credential>();
   const pending = new Map<string, Promise<Credential>>();
-  const issue = async (accountId: string): Promise<Credential> => {
+  const issue = async (accountId: string, scopes: string[], expires: number): Promise<Credential> => {
     const digest = createHash("sha256")
       .update(JSON.stringify([issuer, accountId]))
       .digest("hex");
@@ -82,11 +82,10 @@ export function createWorkspaceController(options: ControllerOptions, request = 
       await updated.body?.cancel();
       if (!updated.ok) throw new Error("Controller principal grants could not be updated");
     }
-    const expires = Date.now() + keyLifetimeMs;
     const issued = await manage("POST", `/v1/principals/${current.id}/keys`, {
       request_id: crypto.randomUUID(),
       expires_at: new Date(expires).toISOString(),
-      scopes: runtimeScopes,
+      scopes,
       templates: permitted,
     });
     if (!issued.ok) throw new Error("Controller credential unavailable");
@@ -104,7 +103,7 @@ export function createWorkspaceController(options: ControllerOptions, request = 
     const inProgress = pending.get(accountId);
     if (inProgress) return inProgress;
     if (pending.size >= maxCachedAccounts) throw new Error("Controller authorization busy");
-    const next = issue(accountId)
+    const next = issue(accountId, runtimeScopes, Date.now() + keyLifetimeMs)
       .then((value) => {
         if (credentials.size >= maxCachedAccounts) credentials.delete(credentials.keys().next().value!);
         credentials.set(accountId, value);
@@ -117,15 +116,21 @@ export function createWorkspaceController(options: ControllerOptions, request = 
 
   const withCredential = async <T>(
     accountId: string,
-    use: (request: (path: string, init?: RequestInit) => Promise<Response>, expires: number) => Promise<T>,
+    use: (request: (path: string, init?: RequestInit) => Promise<Response>) => Promise<T>,
   ) => {
-    const { token, expires } = await credential(accountId);
+    const { token } = await credential(accountId);
     const request = async (path: string, init?: RequestInit) => {
       const response = await send(token, path, init);
       if (response.status === 401 && credentials.get(accountId)?.token === token) credentials.delete(accountId);
       return response;
     };
-    return use(request, expires);
+    return use(request);
+  };
+  // A preview grant and its view cookie stay bound to the issuing key, so the key must
+  // outlive the runtime credential. It can only open previews and is never cached.
+  const previewCredential = async (accountId: string, expires: number) => {
+    const { token } = await issue(accountId, ["previews:open"], expires);
+    return (path: string, init?: RequestInit) => send(token, path, init);
   };
   // The account credential has no template write scope. The controller accepts
   // repeat publication only when the immutable manifest is identical.
@@ -142,5 +147,5 @@ export function createWorkspaceController(options: ControllerOptions, request = 
       (item.status === "active" || item.status === "available")
     );
   }
-  return { withCredential, publishRuntime };
+  return { withCredential, previewCredential, publishRuntime };
 }

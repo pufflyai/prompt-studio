@@ -1,4 +1,4 @@
-import type { KanbanRendererRow as WireRow } from "@pstdio/sdk/extensions";
+import type { ViewFilterGroup, ViewFilterRule, KanbanRendererRow as WireRow } from "@pstdio/sdk/extensions";
 import type { WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
 import type { KanbanRendererQueryState, ResourceRef } from "../../model";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
@@ -10,6 +10,30 @@ import {
   type QueryResult,
   toWorkbenchRow,
 } from "./kanban-renderer-contribution-helpers";
+
+const intersectLaneRules = (filter: ViewFilterGroup, rules: ViewFilterRule[]): ViewFilterGroup => {
+  if (filter.conjunction === "and") return { ...filter, rules: [...rules, ...filter.rules] };
+  return {
+    conjunction: "and",
+    rules,
+    ...(filter.rules.length && { groups: [{ conjunction: "or", rules: filter.rules }] }),
+  };
+};
+
+const laneQueryFilter = (record: WorkbenchExtensionKanbanRendererRecord, state: KanbanRendererQueryState) => {
+  const selection = state.laneSelection;
+  const lane = record.lane;
+  if (!lane || lane.viewId !== record.id) return { filter: state.filter };
+  const base = state.laneBase?.extensionId === lane.extensionId ? state.laneBase.rule : undefined;
+  const picked = selection?.extensionId === lane.extensionId ? selection : undefined;
+  if (!base && !picked) return { filter: state.filter };
+  const rules = [...(base ? [base] : []), ...(picked ? [picked.rule] : [])];
+  return {
+    ...(base && { laneBase: state.laneBase }),
+    ...(picked && { laneSelection: picked }),
+    filter: intersectLaneRules(state.filter, rules),
+  };
+};
 
 export const createKanbanRendererQuery = (input: {
   context: WorkbenchExtensionCommandContext;
@@ -33,14 +57,15 @@ export const createKanbanRendererQuery = (input: {
         record,
         record.queryHandlerId,
         {
+          ...laneQueryFilter(record, state),
           settings: state.settings,
-          filter: state.filter,
           sorts: state.sorts,
           ...(state.page && { page: state.page }),
         },
         state.resource ?? resource,
         { signal, pageParams: state.pageParams },
       );
+      signal.throwIfAborted();
       const result = isQueryResult(value) ? value : undefined;
       if (metadataOnly) return { rows: [], page: result?.page };
       const wireRows = Array.isArray(value) ? value : (result?.rows ?? []);

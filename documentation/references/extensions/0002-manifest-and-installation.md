@@ -417,8 +417,8 @@ rejected. So are names reserved for Prompt Studio and package registries: anythi
 { "pstdio": { "processEnvironment": ["ANTHROPIC_API_KEY"] } }
 ```
 
-Declaring a name grants nothing. The user allows names per project in the extension's details
-(**Environment access**, then **Allow selected**), or with the CLI:
+Declaring a name grants nothing. In **Settings → Project → Environment access**, choose the extension,
+select the names and click **Allow selected**. You can also use the CLI.
 
 ```sh
 pst extensions permissions show acme.agent

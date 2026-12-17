@@ -1,6 +1,7 @@
+export { isKanbanRowResource, mergeKanbanViewRowActions } from "./use-kanban-row-actions";
+
 import { Box, Stack } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type { ResourceContextAction } from "@pstdio/ui";
 import {
   KanbanRenderer,
   type KanbanRendererProps,
@@ -9,26 +10,26 @@ import {
 } from "@pstdio/ui/kanban-renderer";
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
-import type { BoardCreationIntent } from "../../extension-host/host/workbench-create-operation";
 import type {
   KanbanRendererRow,
   RegisteredKanbanRendererContribution,
-  ResourceRef,
   WorkbenchCore,
   WorkbenchPanelInstance,
 } from "../../model";
 import { rendererReadKey } from "../../model";
-import type { OperationPreview } from "../../model/registries/mutations/operation-types";
 import { bindKanbanRendererContribution } from "../../model/registries/renderers/kanban-renderer-binding";
-import type { KanbanRendererCreateRequest } from "../../model/registries/renderers/kanban-renderer-registry";
 import { rendererResourceDependency } from "../../model/registries/renderers/renderer-refresh-key";
-import { reportUserActionError, runUserAction } from "../../model/shared/run-user-action";
-import { boundedResource, setWorkbenchSelection } from "../../model/workbench-context";
+import { reportUserActionError } from "../../model/shared/run-user-action";
+import { setWorkbenchSelection } from "../../model/workbench-context";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-params-dialog";
-import { useWorkbenchResourceActionResolver } from "../../shell/menus/resource-actions";
 import { useOperationAuthority } from "../../shell/shared/use-operation-authority";
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
-import { kanbanPageFields, kanbanSearchFields, rendererPagePresentation } from "../renderer-page-fields";
+import {
+  kanbanPageFields,
+  kanbanSearchFields,
+  plannerPageSettings,
+  rendererPagePresentation,
+} from "../renderer-page-fields";
 import { rendererQueryKey } from "../renderer-query-key";
 import { RendererReadNotice } from "../renderer-read-notice";
 import { shareEqualValue } from "../share-equal-value";
@@ -41,6 +42,7 @@ import { ViewToolbarActions } from "../view-toolbar-actions";
 import { bindKanbanColumnAction, bindKanbanRowWrites, isPlannerTicketsBoard } from "./kanban-move";
 import type { ReactRegisteredKanbanRendererContribution } from "./kanban-presentation";
 import { loadKanbanRows, resolveKanbanQueryPresentation } from "./kanban-query-result";
+import { boardCreations, createRowWithRefreshHold } from "./kanban-view-creations";
 import { resolveKanbanRendererStorageKey } from "./kanban-view-storage";
 import { projectAcknowledgedMove } from "./project-kanban-move-counts";
 import {
@@ -49,25 +51,13 @@ import {
   projectKanbanColumnArchive,
   projectKanbanResourceChange,
 } from "./project-kanban-resource-change";
+import { useBoardLane } from "./use-board-lane";
 import { useKanbanAttributes } from "./use-kanban-attributes";
 import { useKanbanFilterCounts } from "./use-kanban-filter-counts";
 import { useKanbanPageAttributes } from "./use-kanban-page-attributes";
+import { useKanbanRowActions } from "./use-kanban-row-actions";
 
-type KanbanReadResult = Awaited<ReturnType<typeof loadKanbanRows>>;
-
-const boardCreations = (
-  pending: readonly OperationPreview[],
-  rows: KanbanRendererRow[],
-  projectId: string | undefined,
-  readKey: string,
-) =>
-  pending.flatMap((entry) => {
-    if (entry.domain !== "resource.create" || !entry.intent || entry.projectId !== projectId) return [];
-    const intent = entry.intent as BoardCreationIntent;
-    if (intent.openCreatedRow && entry.status !== "unknown") return [];
-    if (intent.viewKey !== readKey || rows.some(({ id }) => id === intent.confirmedId)) return [];
-    return [{ key: entry.id, columnId: intent.columnId, title: intent.title, unconfirmed: entry.status === "unknown" }];
-  });
+type KanbanReadResult = Awaited<ReturnType<typeof loadKanbanRows>> & { laneKey?: string };
 
 interface WorkbenchKanbanViewProps {
   workbench: WorkbenchCore;
@@ -102,31 +92,6 @@ const WorkbenchKanbanViewFrame = (props: WorkbenchKanbanViewFrameProps) => {
 const emptyRows: KanbanRendererRow[] = [];
 const noopSubscribe = () => () => {};
 
-export const isKanbanRowResource = (resource: unknown): resource is ResourceRef =>
-  Boolean(
-    resource &&
-      typeof resource === "object" &&
-      "type" in resource &&
-      typeof resource.type === "string" &&
-      "id" in resource &&
-      typeof resource.id === "string",
-  );
-
-export const mergeKanbanViewRowActions = (
-  resourceActions: ResourceContextAction[],
-  contributionActions: ResourceContextAction[],
-) => {
-  const resourceActionKeys = new Set(resourceActions.map((action) => action.key));
-  const resourceCommandIds = new Set(resourceActions.flatMap((action) => (action.commandId ? [action.commandId] : [])));
-  return [
-    ...resourceActions,
-    ...contributionActions.filter(
-      (action) =>
-        !resourceActionKeys.has(action.key) && (!action.commandId || !resourceCommandIds.has(action.commandId)),
-    ),
-  ];
-};
-
 const resolveViewSettings = (
   props: WorkbenchKanbanViewProps,
   settings: import("../../model").KanbanRendererSettings,
@@ -135,46 +100,10 @@ const resolveViewSettings = (
 const hasKanbanRowTarget = (row: KanbanRendererRow): boolean =>
   Boolean(row.target || row.children?.some(hasKanbanRowTarget));
 
-const createRowWithRefreshHold = (
-  createRow: RegisteredKanbanRendererContribution["onCreateRow"],
-  holdRefresh: () => (() => void) | undefined,
-  context: Pick<KanbanRendererCreateRequest, "originatingRead"> & {
-    canOpenCreatedRow(): KanbanRendererCreateRequest["canOpenCreatedRow"];
-  },
-): KanbanRendererProps["onCreateRow"] => {
-  if (!createRow) return undefined;
-  return async (submission) => {
-    const release = submission.openCreatedRow === false ? undefined : holdRefresh();
-    const viewerCurrent = context.canOpenCreatedRow();
-    try {
-      await createRow({
-        ...submission,
-        originatingRead: context.originatingRead,
-        canOpenCreatedRow: () => submission.canOpenCreatedRow?.() !== false && viewerCurrent?.() !== false,
-      });
-    } finally {
-      release?.();
-    }
-  };
-};
-
 const kanbanReadNotice = (error: string | undefined, initial: boolean, retry: () => void) =>
   error ? <RendererReadNotice error={error} initial={initial} retry={retry} /> : null;
 
-export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
-  const { t: translate } = useWorkbenchTranslation();
-  const { workbench, placement, Renderer = KanbanRenderer } = props;
-  useEffect(() => () => setWorkbenchSelection(workbench, placement.instanceId), [workbench, placement.instanceId]);
-  const createDraftAuthority = useOperationAuthority(workbench);
-  const pageParams = usePageParams(workbench, placement);
-  // Queries, writes and metadata belong to this placement's resource, not to the page routed in Main.
-  const contribution = bindKanbanRendererContribution(props.contribution as ReactRegisteredKanbanRendererContribution, {
-    instanceId: placement.instanceId,
-    resource: placement.resource,
-  });
-  const resolveResourceActions = useWorkbenchResourceActionResolver(workbench);
-  const declaredAttributes = useKanbanAttributes(contribution.attributes);
-  const storageKey = resolveKanbanRendererStorageKey(contribution.id, placement, contribution.storageScope);
+const useBoardViewSettings = (contribution: ReactRegisteredKanbanRendererContribution, storageKey: string) => {
   const provider = contribution.viewsProvider;
   const viewsSource = useSyncExternalStore(
     provider?.subscribe ?? noopSubscribe,
@@ -188,12 +117,6 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
   };
 
   const storedSettings = useKanbanRendererStore(storageKey, (state) => state.settings, initialState);
-  const settings = resolveViewSettings(props, storedSettings);
-  const resource = resourceKey(placement.resource);
-  const plannerTickets = isPlannerTicketsBoard(contribution.id);
-  // Planner's list and board use the same ticket selection. Keep the list's ID field in both
-  // projections so changing how the rows are displayed preserves the loaded window and cursor.
-  const pageSettings = plannerTickets ? { ...settings, viewMode: "list" as const } : settings;
   const filter = useKanbanRendererStore(storageKey, (state) => state.filter, initialState);
   const sorts = useKanbanRendererStore(storageKey, (state) => state.sorts, initialState);
   const views = useRendererViews(
@@ -206,12 +129,59 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
     },
     provider,
   );
+  return { provider, viewsSource, storedSettings, filter, sorts, views };
+};
+
+export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
+  const { t: translate } = useWorkbenchTranslation();
+  const { workbench, placement, Renderer = KanbanRenderer } = props;
+  useEffect(() => () => setWorkbenchSelection(workbench, placement.instanceId), [workbench, placement.instanceId]);
+  const createDraftAuthority = useOperationAuthority(workbench);
+  const pageParams = usePageParams(workbench, placement);
+  // Queries, writes and metadata belong to this placement's resource, not to the page routed in Main.
+  const contribution = bindKanbanRendererContribution(props.contribution as ReactRegisteredKanbanRendererContribution, {
+    instanceId: placement.instanceId,
+    resource: placement.resource,
+  });
+  const declaredAttributes = useKanbanAttributes(contribution.attributes);
+  const storageKey = resolveKanbanRendererStorageKey(contribution.id, placement, contribution.storageScope);
+  const { provider, viewsSource, storedSettings, filter, sorts, views } = useBoardViewSettings(
+    contribution,
+    storageKey,
+  );
+  const settings = resolveViewSettings(props, storedSettings);
+  const resource = resourceKey(placement.resource);
+  const plannerTickets = isPlannerTicketsBoard(contribution.id);
+  // Planner's list and board use the same ticket selection. Keep the list's ID field in both
+  // projections so changing how the rows are displayed preserves the loaded window and cursor.
+  const pageSettings = plannerTickets ? plannerPageSettings(settings) : settings;
+  const ownerKey = rendererReadKey(placement);
+  const { extensionLaneAvailable, renderLane, laneKey, laneSelection, laneBase, laneColumnKeys } = useBoardLane(
+    workbench,
+    ownerKey,
+    storageKey,
+    resource,
+    settings,
+    props.visible !== false &&
+      declaredAttributes.some(({ id, type }) => id === settings.columnGrouping && type.kind === "enum"),
+    { filter, sorts },
+    contribution,
+  );
   const pageAttributes = useKanbanPageAttributes(
     rendererQueryKey([contribution.id, contribution.queryScope, resource]),
     declaredAttributes,
   );
   const pages = useRendererPages<KanbanRendererRow>({
-    identity: rendererQueryKey([contribution.id, resource, pageSettings, filter, sorts, pageParams]),
+    identity: rendererQueryKey([
+      contribution.id,
+      resource,
+      pageSettings,
+      filter,
+      sorts,
+      pageParams,
+      laneSelection,
+      laneBase,
+    ]),
     scope: storageKey,
     fields: kanbanPageFields(pageAttributes.attributes, pageSettings),
     searchFields: kanbanSearchFields(settings),
@@ -234,6 +204,8 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
       contribution.id,
       contribution.queryScope,
       resource,
+      laneSelection,
+      laneBase,
       pageSettings,
       filter,
       sorts,
@@ -241,10 +213,18 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
       pages.request.search,
       pages.request.collapsedGroups,
     ]),
-    refreshKey: rendererQueryKey([pageSettings, filter, sorts, pageParams, ...(paged ? [pages.refreshKey] : [])]),
+    refreshKey: rendererQueryKey([
+      laneKey,
+      laneBase,
+      pageSettings,
+      filter,
+      sorts,
+      pageParams,
+      ...(paged ? [pages.refreshKey] : []),
+    ]),
   };
-  const state = { settings, filter, sorts, pageParams, resource: placement.resource };
-  const ownerKey = rendererReadKey(placement);
+  const state = { laneBase, laneSelection, settings, filter, sorts, pageParams, resource: placement.resource };
+
   const read = useRendererRead<KanbanReadResult>({
     ...query,
     enabled: views.ready,
@@ -258,19 +238,21 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
       const loaded = await loadKanbanRows(contribution, state, pages, signal, accepted);
       // Rows equal to the last loaded board keep their objects, so a reload that changed nothing,
       // such as returning to the page, renders no cards again.
-      const shared = shareEqualValue(lastLoaded.current, loaded);
+      signal.throwIfAborted();
+      const shared = shareEqualValue(lastLoaded.current, laneKey ? { ...loaded, laneKey } : loaded);
       lastLoaded.current = shared;
       return shared;
     },
     subscribe: contribution.subscribe,
   });
-  const acceptedRows = read.acceptedValue?.rows ?? emptyRows;
+  const accepted = read.acceptedValue?.laneKey === laneKey ? read.acceptedValue : undefined;
+  const acceptedRows = accepted?.rows ?? emptyRows;
   const mutations = useCollectionOperations<KanbanReadResult>(workbench, query, acceptedRows, (snapshot, move) =>
     projectAcknowledgedMove(snapshot, move, settings),
   );
   const resourceChanges = useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
-  const board = projectKanbanBoard(read.acceptedValue, resourceChanges, mutations.pending, settings, filter, query);
-  const settling = kanbanBoardAwaitsSettling(read.acceptedValue, resourceChanges, mutations, settings, filter, query);
+  const board = projectKanbanBoard(accepted, resourceChanges, mutations.pending, settings, filter, query);
+  const settling = kanbanBoardAwaitsSettling(accepted, resourceChanges, mutations, settings, filter, query);
   const rows = board?.rows ?? emptyRows;
   const page = useKanbanFilterCounts(workbench, contribution, ownerKey, state, pages.request, board?.page);
   const pendingCreations = boardCreations(
@@ -285,30 +267,12 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
   // every load step. Row callbacks that change rebuild every card on the board.
   const { mutate, holdRefresh } = read;
 
-  const handleOpenRow = (row: KanbanRendererRow) => {
-    const projectId = workbench.pages.store.getState().projectId;
-    const selected = projectId && isKanbanRowResource(row.resource) && boundedResource(row.resource, projectId);
-    setWorkbenchSelection(
-      workbench,
-      placement.instanceId,
-      selected ? { kind: "resources", items: [selected] } : { kind: "none" },
-    );
-    if (row.target) {
-      void runUserAction(workbench, translate("openRow"), () => workbench.navigation.openTarget(row.target!));
-      return;
-    }
-    if (contribution.onRowActivate)
-      void runUserAction(workbench, translate("openRow"), () => contribution.onRowActivate!(row));
-  };
-
-  const getRowContextMenuActions = (row: KanbanRendererRow) => {
-    const resourceActions = isKanbanRowResource(row.resource) ? resolveResourceActions(row.resource) : [];
-    const contributionActions = (contribution.getRowContextMenuActions?.(row) ?? []).map((action) => ({
-      ...action,
-      onClick: () => runUserAction(workbench, action.label, () => action.onClick?.()),
-    }));
-    return mergeKanbanViewRowActions(resourceActions, contributionActions);
-  };
+  const { handleOpenRow, getRowContextMenuActions } = useKanbanRowActions(
+    workbench,
+    placement,
+    contribution,
+    translate("openRow"),
+  );
   // Tabs, filter pills, and columns read their labels from the views and the query's fields.
   // Until both arrive, show the view's shape instead of controls that would print raw ids.
   if ((provider && !viewsSource) || (!read.value && !read.error)) {
@@ -325,6 +289,10 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
     <WorkbenchKanbanViewFrame>
       {read.value ? readNotice : null}
       <Renderer
+        extensionLaneAvailable={extensionLaneAvailable}
+        renderLane={renderLane}
+        laneColumnKeys={laneColumnKeys}
+        laneRules={[...(laneBase ? [laneBase.rule] : []), ...(laneSelection ? [laneSelection.rule] : [])]}
         page={pages.controls(page, read.loading, paged, read.value?.position, mutations.isSaving() || settling)}
         itemLabel={
           contribution.resourceKind ? workbench.resources.getKind(contribution.resourceKind)?.label : undefined

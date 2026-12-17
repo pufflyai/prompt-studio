@@ -10,7 +10,7 @@ import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { uiCommandMap } from "../agent-ui";
-import { createLoader, mergePage, readPages, subscribeAgentData } from "./model";
+import { type ActivityScope, createLoader, mergePage, readPages, refreshRows, subscribeAgentData } from "./model";
 
 export type Client = ReturnType<typeof createWebviewClient<typeof uiCommandMap>>;
 export type Translate = ExtensionViewRenderContext["t"];
@@ -53,19 +53,40 @@ export function ErrorMessage({ error, onRetry, t }: { error?: string; onRetry?: 
     </HStack>
   );
 }
-export function useRead<T>(client: Client, read: () => Promise<T>, activity = false) {
+export function useRead<T>(
+  client: Client,
+  read: () => Promise<T>,
+  activity: boolean | ((data: T) => ActivityScope[]) = false,
+  patch?: (data: T, ids: string[]) => Promise<T>,
+) {
+  const latestPatch = useRef(patch);
+  latestPatch.current = patch;
   const current = useRef(read);
   current.current = read;
   const [loader] = useState(() =>
     createLoader(
       () => current.current(),
-      (refresh) => subscribeAgentData(client.events, refresh, activity),
+      (refresh, current) =>
+        subscribeAgentData(
+          client.events,
+          refresh,
+          !!activity,
+          typeof activity !== "function"
+            ? undefined
+            : () => {
+                const data = current();
+                return data ? activity(data) : undefined;
+              },
+        ),
+      (data, ids) => latestPatch.current?.(data, ids) ?? current.current(),
     ),
   );
   useEffect(() => loader.start(), [loader]);
   return {
     ...useSyncExternalStore(loader.subscribe, loader.get, loader.get),
     refresh: loader.refresh,
+    invalidate: loader.invalidate,
+    beginPage: loader.beginPage,
     snapshot: loader.get,
     replaceData: loader.replaceData,
   };
@@ -86,13 +107,18 @@ export function EndOfList({ active, load }: { active: boolean; load: () => void 
 }
 export function usePages<T extends { items: { id: string }[]; nextCursor: string | null }>(
   client: Client,
-  read: (cursor?: string) => Promise<T>,
-  activity = false,
+  read: (cursor?: string, ids?: string[]) => Promise<T>,
+  activity: boolean | ((data: T) => ActivityScope[]) = false,
   scope?: string,
 ) {
   const currentScope = useRef(scope);
   const pages = useRef(1);
-  const query = useRead(client, () => readPages(read, pages.current), activity);
+  const query = useRead(
+    client,
+    () => readPages(read, pages.current),
+    activity,
+    (data, ids) => refreshRows(data, ids, async (selected) => (await read(undefined, selected)).items),
+  );
   useEffect(() => {
     if (currentScope.current === scope) return;
     currentScope.current = scope;
@@ -108,6 +134,7 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
     const nextCursor = before.data?.nextCursor;
     if (inFlight.current || !nextCursor) return;
     inFlight.current = true;
+    const finish = query.beginPage();
     setLoadingMore(true);
     try {
       const next = await read(nextCursor);
@@ -122,6 +149,7 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
     } catch (cause) {
       if (query.snapshot() === before) setError(String(cause));
     } finally {
+      finish();
       inFlight.current = false;
       setLoadingMore(false);
     }

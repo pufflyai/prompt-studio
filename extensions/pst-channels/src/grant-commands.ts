@@ -55,9 +55,6 @@ const issueGrant = defineCommand({
     const authority = requireTaskAuthority(ctx);
     const principalId = ownerPrincipal(authority);
     const { deviceId } = authority;
-    if ((await ctx.account.projectSyncStatus()).state !== "local") {
-      throw channelError("access_denied", "Issue Slack grants on the assigned device in this local project.");
-    }
     let subject: GrantSubject;
     if (kind === "human") {
       subject = { kind, principalId };

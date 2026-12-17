@@ -72,8 +72,8 @@ export const ownerConnection = async (ctx: CommandContext) => {
     throw channelError("capability_unavailable", "This host does not provide durable session receipts.");
   }
   const { record, value } = await readConnection(ctx.storage);
-  if (!value || value.deviceId !== identity.deviceId || (await ctx.account.projectSyncStatus()).state !== "local")
-    throw channelError("access_denied", "Manage Slack bindings on this local project's assigned device.");
+  if (!value || value.deviceId !== identity.deviceId)
+    throw channelError("access_denied", "Manage Slack bindings on the assigned device.");
   return { record, value };
 };
 

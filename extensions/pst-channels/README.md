@@ -1,10 +1,10 @@
 # Channels for Prompt Studio
 
-Channels sets up one Slack connection per local Prompt Studio project on the selected device. It verifies the installed bot against the configured Slack workspace, gives destinations readable aliases, and provides a journal for final-message delivery. An owner can authorize a task to post to one saved destination.
+Channels sets up one Slack connection per Prompt Studio project. The selected device runs it from the project folder, whether or not the project syncs with Cloud. It verifies the installed bot against the configured Slack workspace, gives destinations readable aliases, and provides a journal for final-message delivery. An owner can authorize a task to post to one saved destination.
 
 ## Install
 
-In a linked local project, install this package with `pst extensions add /absolute/path/to/extensions/pst-channels`. Production sends require a host with verified task authority. The extension pins Chat SDK and its Slack adapter at 4.47.0. It can be installed without Persistent Agents.
+In the linked project on that device, install this package with `pst extensions add /absolute/path/to/extensions/pst-channels`. Production sends require a host with verified task authority. The extension pins Chat SDK and its Slack adapter at 4.47.0. It can be installed without Persistent Agents.
 
 ## Set up Slack
 
@@ -17,7 +17,7 @@ In a linked local project, install this package with `pst extensions add /absolu
 
 Mention the app from an allowed account and verify its reply in the thread. Repeat for each Slack channel. **Edit source** loads its current settings. **Remove source** stops incoming requests for that channel. Outbound permissions are separate. To disconnect or replace credentials, turn **Connect to Slack** off and save. Prompt Studio stores tokens in the host credential manager (Keychain on macOS). Blank credential fields keep saved values. Revoke the extension’s environment access to remove access.
 
-Slack connections can handle outbound delivery alone or also accept threads through Socket Mode. Stop the connection before changing its Slack workspace or revoking the credentials in Slack. Removing the project extension stops its host-owned gateway. Tokens saved in Settings stay available across verified updates from the same registry in the same folder when the requested names stay the same. Review any changes to those names in **Environment access**. Local edits and changes of origin require a new grant.
+Slack connections can handle outbound delivery alone or also accept threads through Socket Mode. Stop the connection before changing its Slack workspace or revoking the credentials in Slack. Removing the project extension stops its host-owned gateway. Tokens saved in Settings stay available across verified updates from the same registry in the same folder when the requested names stay the same. Review name changes in **Settings → Project → Environment access** and select **Channels**. Local edits and changes of origin require a new grant.
 
 ```sh
 pst pstdio.channels connections create --team-id T123
@@ -47,7 +47,7 @@ The selected routine can send one message per run. Use `pst pstdio.channels deli
 
 ## Delivery and recovery
 
-An unexpected supervisor exit can leave the last connection status visible until the next reconciliation. Prompt Studio cleans up the old gateway, and Channels starts a fresh generation on the assigned device. If a credential or workspace needs attention, correct the values in Settings, enable Slack and save.
+Channels checks Slack when the project opens and once a minute while Prompt Studio is running. It reconnects on the assigned device after an interruption or when the original folder becomes available again. Turning Slack off keeps it off. If the credentials are invalid or the bot belongs to another workspace, correct the tokens in Settings and reconnect.
 
 The workbench command palette includes **Authorize Slack deliveries**, **Revoke Slack authorization** and **Resolve uncertain delivery**. Use **Change Slack destination** with the alias `default` to replace an old workspace’s default. Confirm the new audience and issue fresh grants.
 
