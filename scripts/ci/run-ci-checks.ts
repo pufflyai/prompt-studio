@@ -27,6 +27,7 @@ interface CheckResult {
   id: string;
   outcome: "success" | "failure" | "cancelled";
   exitCode: number | null;
+  storageDiagnostic?: boolean;
   storageError?: "ENOSPC";
 }
 
@@ -134,13 +135,14 @@ const openCheckLog = (
       }
     }
     if (error) console.error(`Could not retain ${check.id} output: ${error}`);
-    return { error, diskFull: diskFull || (error as NodeJS.ErrnoException | undefined)?.code === "ENOSPC" };
+    return { error: error as NodeJS.ErrnoException | undefined, diskFull };
   };
   return { stream, close, stdout, stderr };
 };
 
-const checkResult = (result: CheckResult, diskFull: boolean) => {
-  if (diskFull && result.outcome !== "success") result.storageError = "ENOSPC";
+const checkResult = (result: CheckResult, diskFull: boolean, logError?: NodeJS.ErrnoException) => {
+  if (logError?.code === "ENOSPC") result.storageError = "ENOSPC";
+  if (diskFull && result.outcome !== "success") result.storageDiagnostic = true;
   return result;
 };
 
@@ -218,7 +220,7 @@ export const runCiChecks = async (checks: Check[], options: Options) => {
     let outcome: CheckResult["outcome"] = "failure";
     if (cancelled.has(child)) outcome = "cancelled";
     else if (exitCode === 0 && !logError) outcome = "success";
-    results[index] = checkResult({ id: check.id, outcome, exitCode }, diskFull);
+    results[index] = checkResult({ id: check.id, outcome, exitCode }, diskFull, logError);
     console.log(`::endgroup::\n${check.id}: ${outcome}`);
     if (outcome === "failure" && stopsAtFirstFailure(options.priority)) stop();
   };
@@ -265,6 +267,8 @@ export const runCiChecks = async (checks: Check[], options: Options) => {
       process.removeListener("SIGTERM", stop);
     }
   }
+  if (options.inheritProcessGroup && results.some((result) => result.storageError))
+    throw Object.assign(new Error("Cannot retain worker logs"), { code: "ENOSPC" });
   return {
     results,
     ...(cleanupFailures.length ? { cleanupFailures } : {}),

@@ -131,12 +131,18 @@ if (import.meta.main) {
   const tests = args.flatMap((arg, index) => (arg === "--test" ? [args[index + 1]!] : []));
   if (!base || !report) throw new Error("Local review worker requires --base and --report");
   const buildCache = args.includes("--build-cache") ? args[args.indexOf("--build-cache") + 1] : undefined;
-  process.exitCode = await executeLocalReview(
-    resolve(import.meta.dir, "../.."),
-    base,
-    tests,
-    report,
-    buildCache,
-    args.includes("--desktop-in-ci"),
-  );
+  try {
+    process.exitCode = await executeLocalReview(
+      resolve(import.meta.dir, "../.."),
+      base,
+      tests,
+      report,
+      buildCache,
+      args.includes("--desktop-in-ci"),
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOSPC") throw error;
+    console.error(error);
+    process.exitCode = 73; // EX_CANTCREAT: supervisor records the worker's storage failure.
+  }
 }

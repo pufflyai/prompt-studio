@@ -17,11 +17,11 @@ export const reviewCapacity = (directory: string, reportDirectory: string, fixtu
   };
   add(directory, 8 * gib, gib);
   add(tmpdir(), fixtures * 5 * gib, fixtures ? gib : 0);
-  // Budget the first checkpoint only at startup. Keep room for its replacement
+  // Budget a growing checkpoint at startup. Keep room for its replacement
   // and growth (phase commands and cleanup records) throughout the run.
   const { bsize } = statfsSync(reportDirectory);
   const checkpoint = Math.ceil(reportBytes / bsize) * bsize;
-  add(reportDirectory, checkpoint, 2 * checkpoint);
+  add(reportDirectory, 2 * checkpoint, 2 * checkpoint);
   return (starting: boolean) => {
     for (const { paths, workload, reserve } of volumes.values()) {
       const { bavail, bsize } = statfsSync(paths[0]!);

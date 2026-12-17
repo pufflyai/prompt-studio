@@ -113,10 +113,10 @@ After repairs, rerun failed or affected checks and record their inputs. A comple
 
 ### Recover from a full disk
 
-Before cloning, review checks the free space on each volume. Allow 8 GiB for the private cache and checkout (measured after 84 assignments), 5 GiB in the system temp folder for each distinct extension fixture preparation (observed up to 4.6 GiB for 11 extensions), and 1 GiB of headroom per workload volume. That is 14 GiB for one preparation on a shared disk. A separate report volume needs room for three block-rounded copies of the initial report, including room for growth. These estimates exclude Docker storage. Other processes can consume space faster than the one-second checks.
+Before cloning, review checks the free space on each volume. Allow 8 GiB for the private cache and checkout (measured after 84 assignments), 5 GiB in the system temp folder for each distinct extension fixture preparation (observed up to 4.6 GiB for 11 extensions), and 1 GiB of headroom per workload volume. That is 14 GiB for one preparation on a shared disk. A separate report volume needs room for four block-rounded copies of the initial report, including room for growth. Optional build-cache writes check their own volume before each upload. These estimates exclude Docker storage. Other processes can consume space faster than the one-second checks.
 
 1. An `insufficient_capacity` outcome blocks review. If the report cannot be replaced, check the terminal for a recovery report in the run directory or a printed summary. Keep the last readable checkpoints and native evidence. Use `--list` with the original options at the same commit to recover the plan.
-2. Free space only from your own completed runs after preserving evidence. If installation never finished, restart the original command. If validation started, compare the plan's setup, static and package checks against `checks.json` in the run directory. Missing results are unverified.
+2. Free space only from your own completed runs after preserving evidence. If installation never finished, restart the original command. If validation started, compare the plan's setup, static and package checks against `checks.json` in the run directory. Missing results are unverified. For an interrupted build or outstanding static or package checks, resolve any failures first, then restart the original review command. It creates a new run directory and repeats setup in order. Keep the prior run as evidence.
 3. For test assignments, find `test-results/ci/planned/*/execution.json` inside the disposable checkout. Match its plan digest. After setting `execution` to that file, list assignment status with the command below. Missing entries have no saved evidence. If there is no checkpoint, all assignments still need verification.
 
 ```sh
@@ -125,7 +125,7 @@ jq -r '(.results | INDEX(.runId)) as $results | .runIds[] as $id |
 ```
 
 4. Check the execution's `errors` and native reports. Preserve verified, complete successes and verified quarantine failures on unchanged inputs. Separate assertion failures from cancelled, incomplete and unrun work. Never retry unchanged assertion failures.
-5. For a completed build, use the saved plan to preserve runner, artifact, lane and shard. Enter the retained checkout with `cd -P` for canonical browser paths. The example runs only the IDs you supply after repairing the cause. It restores the private environment and records new evidence under a separate execution ID. Keep the new revision and scope alongside the original unfinished aggregate. If the checkout or plan has changed, recompute coverage from the new candidate.
+5. Once all prerequisite, static and package checks have passed, use the saved plan to preserve runner, artifact, lane and shard. Enter the retained checkout with `cd -P` for canonical browser paths. The example runs only the IDs you supply after repairing the cause. It restores the private environment and records new evidence under a separate execution ID. Keep the new revision and scope alongside the original unfinished aggregate. If the checkout or plan has changed, recompute coverage from the new candidate.
 
 ```sh
 bun -e '
@@ -136,8 +136,10 @@ bun -e '
   const { plan } = await Bun.file(directory + "/checks.json").json();
   const runIds = process.argv.slice(1);
   if (!runIds.length) throw Error("Supply outstanding run IDs");
+  const recovery = require("node:fs").mkdtempSync(directory + "/continuation-");
+  console.log("Recovery directory", recovery);
   try {
-    const env = { ...localReviewEnvironment(directory), CI_PROFILE: "production" };
+    const env = { ...localReviewEnvironment(recovery), CI_PROFILE: "production" };
     for (const [key, value] of Object.entries(env)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
@@ -145,7 +147,8 @@ bun -e '
     const result = await executePlan(plan.testPlan, { root: process.cwd(), runIds, prebuilt: true, env });
     if (result.outcome !== "success") process.exitCode = 1;
   } finally {
-    const cleanup = await cleanupReviewCompose(directory);
+    const cleanup = await cleanupReviewCompose(recovery);
+    await Bun.write(recovery + "/cleanup.json", JSON.stringify(cleanup));
     if (cleanup.some(entry => entry.outcome !== "success")) process.exitCode = 1;
   }
 ' <run-id> [additional-run-ids...]
