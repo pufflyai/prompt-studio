@@ -743,7 +743,10 @@ li.rich-text__nestedListItem {
 .rich-text__p2,
 .rich-text__p {
   font-family: var(--chakra-fonts-document);
-  font-size: calc(var(--chakra-pstdio-document-font-size, var(--chakra-font-sizes-md)) * var(--rich-text-font-scale, 1));
+  font-size: calc(
+    var(--chakra-pstdio-document-font-size, var(--chakra-font-sizes-md)) *
+    var(--rich-text-font-scale, 1)
+  );
   line-height: var(--chakra-pstdio-document-line-height, 171%);
   letter-spacing: 0.14px;
 }
