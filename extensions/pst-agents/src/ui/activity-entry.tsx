@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityView } from "./activity-view";
 import { createReplyLoader, createTaskSender } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
-import { restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
+import { restorableIds, restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
 
 export function AgentActivity(props: ScreenProps) {
   const { client, agentId, t, pageParams = {} } = props;
@@ -54,11 +54,12 @@ export function AgentActivity(props: ScreenProps) {
     queryThread,
   );
   const currentItems = query.data?.threadId === queryThread ? query.items : [];
-  const stopSeeking = useLoadThroughReply(
-    restored.reply,
-    query.data?.threadId === queryThread ? currentItems.map((item) => item.id) : undefined,
-    query,
-  );
+  const stopSeeking = useLoadThroughReply(restored.reply, {
+    ids: restorableIds(query.data, queryThread),
+    hasMore: query.hasMore,
+    failed: !!query.error,
+    loadMore: query.loadMore,
+  });
   const visible = currentItems.filter((item) => !item.isLearning);
   type Page = NonNullable<typeof query.data>;
   type Row = Page["items"][number];

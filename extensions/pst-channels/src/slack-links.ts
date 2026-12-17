@@ -2,32 +2,60 @@
 // hold code, the destination may be in angle brackets, and an optional title follows it.
 const pageLink =
   /\[((?:\\.|`[^`\n]*`|[^\]\\\n])*)\]\(\s*(?:<(\/projects\/[^>\s]+)>|(\/projects\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
-const fence = /^ {0,3}(`{3,}|~{3,})/;
+const fenceLine = /^( {0,3})(`{3,}|~{3,})(.*)$/;
 
-// Fenced code blocks and inline code spans, which keep their text exactly.
-const codeRanges = (markdown: string) => {
-  const ranges: [number, number][] = [];
+interface Fence {
+  /** Where the opening line starts and where the block ends, after its closing line. */
+  start: number;
+  end: number;
+  /** Where the block's content starts, after the opening line. */
+  body: number;
+  opening: string;
+  marker: string;
+}
+
+/** Fenced code blocks, opened by ``` or ~~~ and closed by the same marker, at least as long. */
+const fencedBlocks = (markdown: string) => {
+  const blocks: Fence[] = [];
   let offset = 0;
-  let open: { marker: string; start: number } | undefined;
+  let open: Omit<Fence, "end"> | undefined;
   for (const line of markdown.split("\n")) {
     const end = offset + line.length + 1;
-    const marker = fence.exec(line)?.[1];
+    const [, , marker, rest = ""] = fenceLine.exec(line) ?? [];
     if (open) {
-      if (marker?.[0] === open.marker[0] && marker.length >= open.marker.length && !line.slice(marker.length).trim()) {
-        ranges.push([open.start, end]);
+      if (marker?.[0] === open.marker[0] && marker.length >= open.marker.length && !rest.trim()) {
+        blocks.push({ ...open, end: Math.min(end, markdown.length) });
         open = undefined;
       }
-    } else if (marker && !(marker[0] === "`" && line.slice(line.indexOf(marker) + marker.length).includes("`"))) {
-      open = { marker, start: offset };
+    } else if (marker && !(marker[0] === "`" && rest.includes("`"))) {
+      open = { start: offset, body: Math.min(end, markdown.length), opening: line, marker };
     }
     offset = end;
   }
-  if (open) ranges.push([open.start, markdown.length]);
+  if (open) blocks.push({ ...open, end: markdown.length });
+  return blocks;
+};
+
+// Fenced code blocks and inline code spans, which keep their text exactly.
+const codeRanges = (markdown: string) => {
+  const ranges: [number, number][] = fencedBlocks(markdown).map(({ start, end }) => [start, end]);
   const inFence = (index: number) => ranges.some(([start, stop]) => index >= start && index < stop);
   for (const span of markdown.matchAll(/(`+)[^`]*?\1(?!`)/g)) {
     if (!inFence(span.index)) ranges.push([span.index, span.index + span[0].length]);
   }
   return ranges;
+};
+
+/** The fenced block whose content a split at `index` would cut, so a message can close and reopen it. */
+export const fenceAt = (markdown: string, index: number) =>
+  fencedBlocks(markdown).find(({ body, end }) => index >= body && index < end);
+
+/** Prompt Studio page links outside code, which a split must keep whole. */
+export const pageLinkSpans = (markdown: string) => {
+  const code = codeRanges(markdown);
+  return [...markdown.matchAll(pageLink)]
+    .filter(({ index }) => !code.some(([start, end]) => index >= start && index < end))
+    .map(({ index, 0: link }): [number, number] => [index, index + link.length]);
 };
 
 const decode = (value: string) => {
@@ -58,8 +86,13 @@ const resourceLink = (path: string) => {
     const extensionId = params.get("extensionId");
     const linked = params.get("projectId");
     if (!extensionId?.trim() || /\p{Cc}/u.test(extensionId) || (linked !== null && linked !== projectId)) return;
+    // URL parsing resolves "." and ".." path segments, so the desktop app would read another resource.
+    if ([type, id].some((value) => value === "." || value === "..")) return;
     const query = new URLSearchParams({ extensionId, projectId });
-    return `pst://extension-resource/${encodeURIComponent(type)}/${encodeURIComponent(id)}?${query}`;
+    const href = `pst://extension-resource/${encodeURIComponent(type)}/${encodeURIComponent(id)}?${query}`;
+    const [readType, readId, ...rest] = new URL(href).pathname.slice(1).split("/");
+    if (rest.length || decode(readType ?? "") !== type || decode(readId ?? "") !== id) return;
+    return href;
   } catch {
     return;
   }
@@ -73,10 +106,9 @@ const resourceLink = (path: string) => {
  */
 export const slackLinks = (markdown: string) => {
   if (!markdown.includes("](")) return markdown;
-  const code = codeRanges(markdown);
-  const inCode = (index: number) => code.some(([start, end]) => index >= start && index < end);
+  const links = new Set(pageLinkSpans(markdown).map(([start]) => start));
   return markdown.replace(pageLink, (link, label: string, angled?: string, bare?: string, offset = 0) => {
-    if (inCode(offset)) return link;
+    if (!links.has(offset)) return link;
     const href = resourceLink((angled ?? bare)!);
     return href ? `[${label}](${href})` : label;
   });

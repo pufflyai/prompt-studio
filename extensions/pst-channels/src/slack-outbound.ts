@@ -291,15 +291,14 @@ export const openSlackOutbound = async ({
             thread_ts: threadTs,
             recipient_team_id: teamId,
             recipient_user_id: action.recipientId,
-            markdown_text: slackLinks(action.text),
+            markdown_text: action.text,
           });
           return result.ts && slackMessageId.test(result.ts)
             ? { kind: "delivered", messageId: result.ts }
             : { kind: "uncertain" };
         }
         const { messageId: ts } = action;
-        if (action.kind === "append")
-          await client.chat.appendStream({ channel, ts, markdown_text: slackLinks(action.text) });
+        if (action.kind === "append") await client.chat.appendStream({ channel, ts, markdown_text: action.text });
         else await client.chat.stopStream({ channel, ts });
         return { kind: "delivered", messageId: ts };
       } catch (error) {
@@ -323,6 +322,7 @@ export const openSlackOutbound = async ({
       }
       try {
         const thread = adapter.encodeThreadId({ channel: target.channelId, threadTs: target.threadTs ?? "" });
+        // Each posted message is whole, so its links are rewritten here, once. Stream text arrives rewritten.
         const receipt = await adapter.postMessage(thread, { markdown: slackLinks(text) });
         return slackMessageId.test(receipt.id) ? { kind: "delivered", messageId: receipt.id } : { kind: "uncertain" };
       } catch (error) {

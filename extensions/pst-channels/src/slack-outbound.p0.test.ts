@@ -15,6 +15,9 @@ import { removeEyes } from "./slack-reactions";
 const ticketUri = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.planner&projectId=planner";
 const reply = `Hello from Prompt Studio, see [PS-7](/projects/planner/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticketUri)})`;
 
+// The end of a code block that a stream's earlier append opened.
+const codeTail = `${reply}\n\`\`\``;
+
 test("the pinned adapter verifies the installation, posts one final message and keeps Slack's receipt", async () => {
   const calls: string[] = [];
   const server = Bun.serve({
@@ -109,9 +112,7 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
         messageId,
       });
       isPrivate = false;
-      expect(
-        await transport.stream!({ target, action: { kind: "append", messageId, text: `second: ${reply}` } }),
-      ).toEqual({
+      expect(await transport.stream!({ target, action: { kind: "append", messageId, text: codeTail } })).toEqual({
         kind: "delivered",
         messageId,
       });
@@ -130,14 +131,8 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
             markdown_text: "first",
           },
         ],
-        [
-          "/api/chat.appendStream",
-          {
-            channel: target.channelId,
-            ts: messageId,
-            markdown_text: `second: Hello from Prompt Studio, see [PS-7](${ticketUri})`,
-          },
-        ],
+        // Stream text arrives rewritten; a code block continued from the first append keeps its text.
+        ["/api/chat.appendStream", { channel: target.channelId, ts: messageId, markdown_text: codeTail }],
         ["/api/chat.stopStream", { channel: target.channelId, ts: messageId }],
       ]);
       writeError = "restricted_action_thread_locked";

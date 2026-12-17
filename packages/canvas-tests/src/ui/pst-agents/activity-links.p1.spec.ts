@@ -53,3 +53,20 @@ test("a Supervisor reply opens a ticket in another project through the host and 
   expect(calls.filter((call) => call.kind === "popup")).toEqual([]);
   expect(calls.at(-1)).toEqual({ kind: "navigate", value: `http://127.0.0.1:19840${ticketPath}` });
 });
+
+test("Back to All Activity loads older pages until the saved reply is shown", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "extensions/pst-agents/src/ui/activity-links.canvas.tsx#FollowFromAllActivity",
+  );
+  const reply = preview.locator('[data-activity-item="linked"]').last();
+  await reply.getByRole("button", { name: "PS-7", exact: true }).click();
+  await expect(preview.getByText(`Opened ${ticketPath}`)).toBeVisible();
+  // No thread was selected, so only the reply is saved.
+  expect((await hostCalls(preview))[0]).toEqual({ kind: "params", value: { thread: null, reply: "linked" } });
+
+  await preview.getByRole("button", { name: "Back", exact: true }).click();
+  // The first page arrives after mount and holds only newer messages.
+  await expect(reply).toBeInViewport();
+  await expect(preview.getByRole("button", { name: "← All activity" })).toHaveCount(0);
+});

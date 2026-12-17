@@ -1,7 +1,7 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { type ActivityTurn, ActivityView } from "./activity-view";
-import { restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
+import { restorableIds, restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
 
 export default { title: "Extensions/Supervisor/Activity links", fullscreen: true };
 
@@ -49,11 +49,14 @@ interface HostCall {
  * Back mounts it again from the saved page parameters, as the browser does after a reload.
  * Activity reads the newest page first, so after Back it must load older pages to reach the reply.
  */
-export const FollowAndReturn = { render: FollowAndReturnPreview };
+export const FollowAndReturn = { render: () => <FollowAndReturnPreview initial={{ thread: "planning" }} /> };
 
-function FollowAndReturnPreview() {
+/** The same journey from All Activity, with no thread selected. */
+export const FollowFromAllActivity = { render: () => <FollowAndReturnPreview initial={{}} /> };
+
+function FollowAndReturnPreview({ initial }: { initial: Record<string, unknown> }) {
   const [calls, setCalls] = useState<HostCall[]>([]);
-  const [params, setParams] = useState<Record<string, unknown>>({ thread: "planning" });
+  const [params, setParams] = useState(initial);
   const [left, setLeft] = useState<string>();
   const [mount, setMount] = useState(0);
   useEffect(() => {
@@ -135,22 +138,28 @@ function LinkedActivity({
   const [pages, setPages] = useState(initialPages);
   const [loading, setLoading] = useState(false);
   const all = thread ? items.filter((item) => item.threadId === thread) : items;
-  const shown = all.slice(-pages * pageSize);
-  const stopSeeking = useLoadThroughReply(
-    restored.reply,
-    shown.map((item) => item.id),
-    {
-      hasMore: shown.length < all.length,
-      loadMore: () => {
-        if (loading) return;
-        setLoading(true);
-        setTimeout(() => {
-          setPages((value) => value + 1);
-          setLoading(false);
-        }, 100);
-      },
+  // Like the host query, the first page arrives after mount.
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setArrived(true), 150);
+    return () => clearTimeout(timer);
+  }, []);
+  const shown = arrived ? all.slice(-pages * pageSize) : [];
+  const data = arrived ? { threadId: thread, items: shown } : undefined;
+  const stopSeeking = useLoadThroughReply(restored.reply, {
+    ids: restorableIds(data, thread),
+    // Like the host query, there is no next-page cursor before the first page.
+    hasMore: !!data && shown.length < all.length,
+    failed: false,
+    loadMore: () => {
+      if (loading) return;
+      setLoading(true);
+      setTimeout(() => {
+        setPages((value) => value + 1);
+        setLoading(false);
+      }, 100);
     },
-  );
+  });
   return (
     <ActivityView
       t={t}
@@ -158,6 +167,7 @@ function LinkedActivity({
       name="Supervisor"
       error={error}
       queryThread={thread}
+      loading={!arrived}
       focusId={restored.reply}
       linkHandler={linkHandler}
       drafts={{}}

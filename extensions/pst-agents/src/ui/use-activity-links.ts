@@ -47,22 +47,38 @@ export function useActivityLinks(
   return handler;
 }
 
+/** The item IDs of the shown scope's current page, or undefined until that page arrives. */
+export const restorableIds = (data: { threadId?: string; items: { id: string }[] } | undefined, thread?: string) =>
+  data && data.threadId === thread ? data.items.map((item) => item.id) : undefined;
+
+interface RestorePages {
+  /** Undefined until the shown scope's first page arrives. */
+  ids: string[] | undefined;
+  hasMore: boolean;
+  /** An older page failed; wait for an explicit retry. */
+  failed: boolean;
+  loadMore(): void;
+}
+
+/** The next step toward showing the restored reply. */
+export const restoreStep = (reply: string | undefined, { ids, hasMore, failed }: Omit<RestorePages, "loadMore">) => {
+  if (!reply || ids?.includes(reply)) return "done";
+  if (!ids || failed) return "wait";
+  // A deleted reply stops at the oldest page, and Activity stays at the latest message.
+  return hasMore ? "load" : "done";
+};
+
 /**
  * Load older pages until the restored reply is shown, so Activity can scroll to it after Back.
- * `ids` is undefined until the current thread's first page arrives. Returns a function that stops.
+ * Returns a function that stops.
  */
-export function useLoadThroughReply(
-  reply: string | undefined,
-  ids: string[] | undefined,
-  pages: { hasMore: boolean; loadMore(): void },
-) {
+export function useLoadThroughReply(reply: string | undefined, pages: RestorePages) {
   const [seeking, setSeeking] = useState(!!reply);
-  const found = !!reply && !!ids?.includes(reply);
+  const step = seeking ? restoreStep(reply, pages) : "done";
   useEffect(() => {
-    if (!seeking || !ids) return;
-    // A deleted reply stops at the oldest page, and Activity stays at the latest message.
-    if (found || !pages.hasMore) setSeeking(false);
-    else pages.loadMore();
+    if (seeking && step === "done") setSeeking(false);
+    // Loading is a no-op while a page is in flight.
+    if (step === "load") pages.loadMore();
   });
   return () => setSeeking(false);
 }

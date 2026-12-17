@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createActivityLinks } from "./activity-links";
+import { restorableIds, restoreStep } from "./use-activity-links";
 
 const ticket = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.planner&projectId=planner-project";
 const page = `/projects/planner-project/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticket)}`;
@@ -51,4 +52,26 @@ test("web links keep the document renderer's behavior", async () => {
   }
   expect(opened).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("Back waits for the shown scope's first page before looking for the saved reply", () => {
+  const page = { threadId: undefined, items: [{ id: "latest" }] };
+  // All Activity has no thread; before the first page there is nothing to search yet.
+  expect(restorableIds(undefined, undefined)).toBeUndefined();
+  expect(restoreStep("linked", { ids: restorableIds(undefined, undefined), hasMore: false, failed: false })).toBe(
+    "wait",
+  );
+  expect(restorableIds(page, undefined)).toEqual(["latest"]);
+  // A page of another scope does not count.
+  expect(restorableIds(page, "planning")).toBeUndefined();
+  expect(restoreStep("linked", { ids: ["latest"], hasMore: true, failed: false })).toBe("load");
+  expect(restoreStep("linked", { ids: ["latest", "linked"], hasMore: true, failed: false })).toBe("done");
+  // A deleted reply stops at the oldest page.
+  expect(restoreStep("linked", { ids: ["latest"], hasMore: false, failed: false })).toBe("done");
+  expect(restoreStep(undefined, { ids: undefined, hasMore: true, failed: false })).toBe("done");
+});
+
+test("a failed older page pauses restoring until the person retries", () => {
+  expect(restoreStep("linked", { ids: ["latest"], hasMore: true, failed: true })).toBe("wait");
+  expect(restoreStep("linked", { ids: ["latest"], hasMore: true, failed: false })).toBe("load");
 });

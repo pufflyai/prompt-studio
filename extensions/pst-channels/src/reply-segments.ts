@@ -1,7 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import type { DeliveryStatus } from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
-import { slackLinks } from "./slack-links";
+import { fenceAt, pageLinkSpans } from "./slack-links";
 
 type ReplySegment = { id: string; text: string };
 
@@ -12,27 +12,54 @@ const highSurrogate = /[\uD800-\uDBFF]/;
 export const replySegmentId = (conversationId: string, requestId: string, ordinal: number) =>
   Bun.CryptoHasher.hash("sha256", JSON.stringify([conversationId, requestId, ordinal]), "hex");
 
-export const planReplySegments = (conversationId: string, requestId: string, answer: string): ReplySegment[] => {
-  // Rewrite links before splitting so a segment boundary cannot leave half a link relative.
-  const text = slackLinks(answer);
+// Where a segment from `start` ends: a paragraph or code line if one ends nearby, room to close a
+// cut code block, never inside a Prompt Studio link and never inside a code point.
+const segmentEnd = (text: string, start: number, budget: number, links: [number, number][], continuous: boolean) => {
+  let end = Math.min(start + budget, text.length);
+  if (end === text.length) return end;
+  const paragraph = text.lastIndexOf("\n\n", end - 2);
+  if (paragraph >= end - 100) end = paragraph + 2;
+  const cut = continuous ? undefined : fenceAt(text, end);
+  if (cut) {
+    end = Math.min(end, start + budget - cut.marker.length - 1);
+    const line = text.lastIndexOf("\n", end - 1);
+    if (line >= Math.max(start, end - 300)) end = line + 1;
+  }
+  // A link that would straddle the boundary moves whole to the next segment.
+  const link = links.find(([from, to]) => from > start && from < end && end < to);
+  if (link) end = link[0];
+  if (highSurrogate.test(text[end - 1] ?? "")) end--;
+  return end;
+};
+
+/**
+ * Split a reply into Slack-sized segments without cutting a code point or a Prompt Studio link.
+ * Multipart segments post as separate messages and are each rewritten when sent, so a split inside
+ * a code block closes it and reopens it in the next segment. A stream's segments build one message:
+ * pass `continuous` with text whose links are already rewritten.
+ */
+export const planReplySegments = (
+  conversationId: string,
+  requestId: string,
+  text: string,
+  { continuous = false } = {},
+): ReplySegment[] => {
   if (text.length > maxSlackReplyLength) throw new Error("The Slack reply exceeds the supported segment limit.");
+  const links = pageLinkSpans(text);
   const parts: ReplySegment[] = [];
   let start = 0;
   let ordinal = 0;
+  let reopen = "";
   while (start < text.length) {
-    let end = Math.min(start + maxSlackMessageLength, text.length);
-    if (end < text.length) {
-      // Prefer a complete paragraph without splitting a Unicode code point.
-      const paragraph = text.lastIndexOf("\n\n", end - 2);
-      if (paragraph >= end - 100) end = paragraph + 2;
-      if (highSurrogate.test(text[end - 1] ?? "") && text.length > end) end--;
-    }
-    const part = text.slice(start, end);
-    if (part.trim()) {
+    const end = segmentEnd(text, start, maxSlackMessageLength - reopen.length, links, continuous);
+    const cut = continuous || end >= text.length ? undefined : fenceAt(text, end);
+    const part = `${reopen}${text.slice(start, end)}${cut ? `${text[end - 1] === "\n" ? "" : "\n"}${cut.marker}` : ""}`;
+    if (text.slice(start, end).trim()) {
       // Keep later delivery IDs stable when a blank segment is omitted.
       const id = replySegmentId(conversationId, requestId, ordinal);
       parts.push({ id, text: part });
     }
+    reopen = cut ? `${cut.opening.trimStart()}\n` : "";
     ordinal++;
     start = end;
   }
