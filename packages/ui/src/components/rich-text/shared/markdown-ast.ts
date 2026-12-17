@@ -51,17 +51,24 @@ const serializerOptions = {
   strong: "*" as const,
 };
 
-const parseMatchedMath = (markdown: string, matches?: ReadonlyMap<number, number>) =>
-  fromMarkdown(
-    markdown,
-    matches
-      ? { ...parserOptions, extensions: [...parserOptions.extensions, legacyInlineMath(matches)] }
-      : parserOptions,
-  );
+// A standalone opening tag can swallow the following lines as one HTML block.
+// Chat treats angle brackets literally, keeping code, links and autolinks in the Markdown grammar.
+const markdownParser = (literalHtml: boolean) => (markdown: string, matches?: ReadonlyMap<number, number>) =>
+  fromMarkdown(markdown, {
+    ...parserOptions,
+    extensions: [
+      ...parserOptions.extensions,
+      ...(literalHtml ? [{ disable: { null: ["htmlFlow", "htmlText"] } }] : []),
+      ...(matches ? [legacyInlineMath(matches)] : []),
+    ],
+  });
+const parseDocument = markdownParser(false);
+const parseChat = markdownParser(true);
 
-export const parseMarkdownSource = (markdown: string) => parseLegacyInlineSource(markdown, parseMatchedMath);
+export const parseMarkdownSource = (markdown: string) => parseLegacyInlineSource(markdown, parseDocument);
 
-export const parseMarkdown = (markdown: string) => parseLegacyMath(markdown, parseMatchedMath);
+export const parseMarkdown = (markdown: string, literalHtml = false) =>
+  parseLegacyMath(markdown, literalHtml ? parseChat : parseDocument);
 
 export const serializeMarkdownAst = (tree: Root) => toMarkdown(tree, serializerOptions).trimEnd();
 

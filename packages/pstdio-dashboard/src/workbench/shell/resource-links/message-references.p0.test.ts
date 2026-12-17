@@ -50,3 +50,24 @@ test("indented Markdown samples keep their literal references", async () => {
   const result = await prepareReferences(`${sample}\n\nSee #PS-123`, search);
   expect(result.text).toBe(`${sample}\n\nSee [#PS-123](${defaultPageResourceCodec.toUri(ticket)})`);
 });
+
+test("indentation inside paragraphs and lists keeps mentions, link labels stay literal", async () => {
+  for (const body of ["See\n    #PS-123", "- Main tasks\n    - #PS-123"]) {
+    expect((await prepareReferences(body, search)).targets).toEqual([ticket]);
+  }
+  const link = "[See #PS-123](https://example.com?a[]=b)";
+  expect(await prepareReferences(link, search)).toEqual({ text: link, targets: [] });
+});
+
+test("a typed shorthand must be unique across provider pages", async () => {
+  const text = "#PS-123";
+  for (const ambiguous of [true, false]) {
+    const result = await prepareReferences(text, async (_query, _signal, page) => {
+      if (page?.cursors?.get("provider") === "next") return [{ resource: ticket }];
+      page?.next.set("provider", "next");
+      return ambiguous ? [{ resource: { ...ticket, id: "also-123" } }] : [];
+    });
+    expect(result.targets).toEqual(ambiguous ? [] : [ticket]);
+    if (ambiguous) expect(result.text).toBe(text);
+  }
+});

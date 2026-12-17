@@ -23,7 +23,6 @@ import { ChatResourceLinkNode } from "@/components/chat-ui/links/chat-resource-l
 import { ChatWebLinkNode } from "@/components/chat-ui/links/chat-web-link-node";
 import { ContentEditable } from "../shared/components/content-editable";
 import { editorNodes, editorTheme } from "../shared/editor-config";
-import { importMarkdownToLexical } from "../shared/markdown-import";
 import { createMarkdownSourceDocument } from "../shared/markdown-source-document";
 import { MarkdownTableSettingsContext } from "../shared/markdown-table-settings-context";
 import type { MarkdownUrlResolver } from "../shared/markdown-url";
@@ -34,6 +33,7 @@ import { EquationPlugin } from "../shared/plugins/EquationPlugin/EquationPlugin"
 import { ListMarkerWidthPlugin } from "../shared/plugins/list-marker-width-plugin";
 import ToggleEditablePlugin from "../shared/plugins/ToggleEditablePlugin";
 import { TreeViewPlugin } from "../shared/plugins/TreeViewPlugin/TreeViewPlugin";
+import { importStreamingMarkdownToLexical } from "../shared/streaming-markdown";
 import { joinFrontmatter, splitFrontmatter } from "../utils/markdown";
 import { RichMessageStatePlugin, SOURCE_IMPORT_TAG } from "./rich-message-state-plugin";
 
@@ -43,6 +43,7 @@ export interface RichMessageProps extends ChatLinkProps {
   fullWidth?: boolean;
   isEditable?: boolean;
   streaming?: boolean;
+  literalHtml?: boolean;
   resolveMarkdownUrl?: MarkdownUrlResolver;
   onChange?: (value: string) => void;
 }
@@ -67,13 +68,14 @@ function RichMessageContent(props: RichMessageProps) {
     fullWidth = false,
     isEditable = false,
     streaming = false,
+    literalHtml = false,
     resolveMarkdownUrl,
     onChange,
   } = props;
   const { frontmatter, body } = splitFrontmatter(defaultState);
   const shouldTrackChanges = isEditable && Boolean(onChange);
   const motion = useRecipe({ key: "streamingText" });
-  const loadedRef = useRef({ body, resolver: resolveMarkdownUrl });
+  const loadedRef = useRef({ body, resolver: resolveMarkdownUrl, literalHtml });
   const sourceDocumentRef = useRef<ReturnType<typeof createMarkdownSourceDocument> | null>(null);
 
   const initialConfig = {
@@ -85,7 +87,7 @@ function RichMessageContent(props: RichMessageProps) {
         const document = createMarkdownSourceDocument(body, resolveMarkdownUrl);
         sourceDocumentRef.current = document;
         document.importToLexical();
-      } else importMarkdownToLexical(body, resolveMarkdownUrl);
+      } else importStreamingMarkdownToLexical(body, resolveMarkdownUrl, false, literalHtml);
     },
     onError: (error: Error) => console.error(error),
     editable: isEditable,
@@ -113,6 +115,7 @@ function RichMessageContent(props: RichMessageProps) {
               resolver={resolveMarkdownUrl}
               isEditable={isEditable}
               streaming={streaming}
+              literalHtml={literalHtml}
               loadedRef={loadedRef}
               sourceDocumentRef={sourceDocumentRef}
             />

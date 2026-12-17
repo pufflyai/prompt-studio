@@ -41,7 +41,7 @@ export const ReferenceList = (props: ReferenceListProps) => {
       }
     }
     last.current = { options, highlighted };
-    highlighted?.ref?.current?.scrollIntoView({ block: "nearest" });
+    if (previous?.highlighted !== highlighted) highlighted?.ref?.current?.scrollIntoView({ block: "nearest" });
   }, [highlighted, options, pending, selectedIndex, onHighlight]);
 
   return (

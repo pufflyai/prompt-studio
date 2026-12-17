@@ -233,8 +233,8 @@ const appendBlock = (parent: ElementNode, node: RootContent, context: ImportCont
   }
 };
 
-export const createMarkdownLexicalNodes = (markdown: string, resolver?: MarkdownUrlResolver) => {
-  const tree = parseMarkdown(markdown);
+export const createMarkdownLexicalNodes = (markdown: string, resolver?: MarkdownUrlResolver, literalHtml = false) => {
+  const tree = parseMarkdown(markdown, literalHtml);
   const definitions = new Map(
     tree.children
       .filter((node): node is Definition => node.type === "definition")

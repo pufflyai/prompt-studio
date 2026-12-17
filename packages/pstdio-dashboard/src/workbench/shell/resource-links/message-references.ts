@@ -4,7 +4,7 @@ import type { ResourceLinksService } from "./resource-links-types";
 // Keep code samples and existing Markdown links intact. A URL fragment isn't a mention.
 // Inline code can contain shorter runs of backticks. Only an equal-length run closes the span.
 const tokens =
-  /(?<![^\r\n])(?: {4}| {0,3}\t)[^\r\n]*|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[[^[\]\n]*\]\([^[\n)]*\)|(?:^|(?<=[\s(]))#([\p{L}\p{N}_-]+)/gu;
+  /(?:^|(?:^|(?<=\n))[ \t]*\r?\n)(?:(?: {4}| {0,3}\t)[^\r\n]*(?:\r?\n|$))+|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[[^[\]\n]*\]\([^\n)]*\)|(?:^|(?<=[\s(]))#([\p{L}\p{N}_-]+)/gu;
 
 export const referenceOccurrences = (text: string) => {
   const count = new Map<string, number>();
@@ -16,6 +16,31 @@ export const referenceOccurrences = (text: string) => {
       count.set(name, ordinal + 1);
       return { name, key: `${name}:${ordinal}`, offset: match.index };
     });
+};
+
+// A typed shorthand is safe to bind only after every provider has finished. A picker
+// selection already has an identity and never incurs these continuation requests.
+const uniqueShorthand = async (name: string, search: ResourceLinksService["search"]) => {
+  let match: ResourceRef | undefined;
+  let cursors: Map<string, string> | undefined;
+  const seen = new Set<string>();
+  const signal = AbortSignal.timeout(5000);
+  do {
+    signal.throwIfAborted();
+    const next = new Map<string, string>();
+    const candidates = await search(name, signal, { cursors, next });
+    for (const { resource } of candidates) {
+      if (resource.shorthand?.toLowerCase() !== name) continue;
+      if (match && resourceKey(resource) !== resourceKey(match)) return;
+      match = resource;
+    }
+    const key = JSON.stringify([...next]);
+    if (seen.has(key)) return;
+    seen.add(key);
+    cursors = next;
+  } while (cursors.size);
+  signal.throwIfAborted();
+  return match;
 };
 
 export const prepareReferences = async (
@@ -36,9 +61,8 @@ export const prepareReferences = async (
   const remaining = names.values();
   const resolve = async () => {
     for (const name of remaining) {
-      const candidates = await search(name).catch(() => []);
-      const exact = candidates.filter(({ resource }) => resource.shorthand?.toLowerCase() === name);
-      if (exact.length === 1) resolved.set(name, exact[0]!.resource);
+      const match = await uniqueShorthand(name, search).catch(() => undefined);
+      if (match) resolved.set(name, match);
     }
   };
   await Promise.all(Array.from({ length: Math.min(names.size, 3) }, resolve));

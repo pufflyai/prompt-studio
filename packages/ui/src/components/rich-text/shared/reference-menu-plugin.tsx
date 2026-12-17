@@ -72,7 +72,7 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
           event.metaKey ||
           event.ctrlKey ||
           event.altKey ||
-          (event.key !== "Enter" && event.key !== "Tab")
+          (event.key !== "Enter" && (!pending || event.key !== "Tab"))
         )
           return false;
         event.preventDefault();
