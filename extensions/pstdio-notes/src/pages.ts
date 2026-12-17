@@ -1,4 +1,5 @@
 import {
+  artifactChanged,
   definePage,
   definePlacement,
   defineView,
@@ -29,8 +30,9 @@ export const editor = defineView({
   body: {
     kind: "file",
     // The public text session owns live content. Title changes refresh the tab
-    // and navigation below without reloading the open document.
-    refreshEvents: [viewDataEvents.workspacesChanged],
+    // and navigation below without reloading the open document. Direct file edits
+    // reload it so the editor shows what an agent wrote on disk.
+    refreshEvents: [artifactChanged(documents), viewDataEvents.workspacesChanged],
     load: async (ctx, { renderer }) => {
       const id = renderer.resource?.id;
       const { readable, writable } = await notesFileAccess(ctx);
@@ -68,7 +70,7 @@ export const editor = defineView({
 });
 
 const noteTab = {
-  refreshEvents: [notesChanged, viewDataEvents.workspacesChanged],
+  refreshEvents: [notesChanged, artifactChanged(documents), viewDataEvents.workspacesChanged],
   query: async (ctx: ExtensionContextBase, { renderer }: { renderer: { resource?: ResourceRef } }) => {
     const id = renderer.resource?.id;
     const { readable } = await notesFileAccess(ctx);

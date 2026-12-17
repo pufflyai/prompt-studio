@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
@@ -582,6 +582,52 @@ test("keeps focus on a navigation control chosen while a note opens", async ({ p
   } finally {
     releaseOpen.resolve();
     await page.unrouteAll({ behavior: "wait" });
+    await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
+
+test("shows note files that an agent writes on disk without a reload", async ({ page, request }) => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "pstdio-note-disk-edit-"));
+  const response = await request.post(`${uiOrigin}/v1/projects`, {
+    data: folderProjectInput({ name: "Notes disk edits" }, repoRoot),
+  });
+  expect(response.ok()).toBe(true);
+  const project = (await response.json()) as { id: string };
+  try {
+    const note = await executeNoteCommand(request, project.id, "create", { title: "Agent note" });
+    const documents = join(repoRoot, ".pstdio/extension-storage/pstdio.notes/documents");
+    const notePath = join(documents, note.id, "content.md");
+    const header = readFileSync(notePath, "utf8");
+    writeFileSync(notePath, `${header}\n\nOriginal text`);
+    await page.addInitScript((projectId: string) => {
+      if (window.top !== window) return;
+      localStorage.setItem("onboarding-complete", "true");
+      localStorage.setItem("dashboard-wb2:selected-project:global", projectId);
+    }, project.id);
+    const params = new URLSearchParams({
+      resource: `pstdio://extension-resource/note/${note.id}?extensionId=pstdio.notes&projectId=${project.id}`,
+    });
+    await page.goto(`/projects/${project.id}/extensions/pstdio.notes/notes/note?${params}`);
+    await verifyNativePublicTextEditor(page, "Original text");
+    const sidebar = page.locator('[data-workbench-region="sidenav"]');
+    await expect(sidebar.getByRole("option", { name: note.title, exact: true })).toBeVisible();
+
+    // An agent edits the open note with its own file tools. A macOS watch can miss changes made
+    // the moment it starts, so the write repeats until the editor shows it.
+    await expect(async () => {
+      writeFileSync(notePath, `${header}\n\nText from the agent`);
+      await expect(nativePublicTextEditor(page)).toHaveText("Text from the agent", { timeout: 1_500 });
+    }).toPass({ timeout: 15_000 });
+
+    // A note folder written on disk appears in the tree.
+    const added = join(documents, "agent-written");
+    mkdirSync(added, { recursive: true });
+    writeFileSync(join(added, "content.md"), '---\ntitle: "Written on disk"\n---\n\nNew body');
+    await expect(sidebar.getByRole("option", { name: "Written on disk", exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+  } finally {
     await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
     rmSync(repoRoot, { recursive: true, force: true });
   }

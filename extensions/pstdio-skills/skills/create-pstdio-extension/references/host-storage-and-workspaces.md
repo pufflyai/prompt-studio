@@ -65,6 +65,26 @@ Register it in `artifactMounts`, then use paths relative to it:
 await ctx.artifacts.mount("cache").writeText("index.json", JSON.stringify(index));
 ```
 
+### React to direct file edits
+
+Agents, scripts and people can edit mount files with their own tools. Set `watch: true` so the host emits `artifactChanged(mount)` for those edits, then list that event wherever a view reads the files:
+
+```ts
+import { artifactChanged, defineArtifactMount } from "@pstdio/sdk/extensions";
+
+export const boards = defineArtifactMount({ id: "boards", path: "boards", label: "Boards", watch: true });
+
+// Native view body, tree or tab query: reload after your own command event and after direct edits.
+// refreshEvents: [boardsChanged, artifactChanged(boards)],
+
+// Webview: refetch after a direct edit. The listener gets no payload.
+// client.events.subscribe(artifactChanged(boards), refetch);
+```
+
+Writes through `ctx.artifacts.mount(...)` do not emit this event, so keep emitting your own change event from commands. A hook on `artifactChanged(mount)` receives the changed `paths`, which can name folders and removed files. See [Watched mounts](https://prompt.studio/docs/references/extensions/artifact-mounts-and-storage/#watched-mounts).
+
+When agents should edit these files, tell them the full path in your extension's skill, for example `<project folder>/.pstdio/extension-storage/acme.boards/boards/<id>.json`. Agents cannot discover the mount location on their own.
+
 `ctx.extensionFiles` is the extension's allocated folder. Its location changed in API 0.2.0, so only use relative paths with it. A mount path cannot start with `.publishers`. The host rejects paths that escape the mount.
 
 ## Workspaces
