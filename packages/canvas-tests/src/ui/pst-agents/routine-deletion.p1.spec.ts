@@ -29,3 +29,18 @@ test("keyboard users can cancel a routine deletion and finish interrupted cleanu
   await expect(remove).toHaveCount(1);
   await expect(remove).toBeDisabled();
 });
+
+test("scheduler recovery clears the failed delete and restores keyboard focus", async ({ page }) => {
+  const preview = await openCanvasPreview(page, "extensions/pst-agents/src/ui/supervisor.canvas.tsx#DeletionRecovery");
+  const remove = preview.getByRole("button", { name: "Delete routine", exact: true }).first();
+  await remove.press("Enter");
+  await remove.press("Enter");
+  await expect(preview.getByRole("alert")).toBeVisible();
+  const finish = preview.getByRole("button", { name: "Finish deletion" });
+  await expect(finish).toBeFocused();
+  // Fire the background event without moving keyboard focus to the preview control.
+  await preview.getByRole("button", { name: "Run scheduler" }).dispatchEvent("click");
+  await expect(finish).toHaveCount(0);
+  await expect(preview.getByRole("button", { name: "Add routine" })).toBeFocused();
+  await expect(preview.getByRole("alert")).toHaveCount(0);
+});

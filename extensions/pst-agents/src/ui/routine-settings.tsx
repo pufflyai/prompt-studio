@@ -26,7 +26,9 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
     timezone: string;
   }>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [failure, setFailure] = useState<{ message: string; deletionId?: string }>();
+  const error =
+    !failure?.deletionId || query.items.some((item) => item.id === failure.deletionId) ? failure?.message : undefined;
   const [starting, setStarting] = useState<string>();
   const occurrences = useRef(new Map<string, string>());
   const addButton = useRef<HTMLButtonElement>(null);
@@ -46,13 +48,13 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
     setPendingFocus(undefined);
   }, [busy, pendingFocus, query.items]);
   useDraftGuard(!!edit);
-  const run = async (operation: () => Promise<void>) => {
+  const run = async (operation: () => Promise<void>, deletionId?: string) => {
     setBusy(true);
-    setError(undefined);
+    setFailure(undefined);
     try {
       await operation();
     } catch (cause) {
-      setError(String(cause));
+      setFailure({ message: String(cause), deletionId });
     } finally {
       setBusy(false);
       setStarting(undefined);
@@ -179,7 +181,7 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
                   } finally {
                     await query.refresh();
                   }
-                });
+                }, routine.id);
               }}
               onPause={() => {
                 void run(async () => {

@@ -1,7 +1,8 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Button, Stack, Text } from "@chakra-ui/react";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import { useState } from "react";
+import { agentsChanged } from "../events";
 import { supervisorInstructions } from "../supervisor-defaults";
 import { type ActivityTurn, ActivityView } from "./activity-view";
 import { PreviewHeader } from "./instructions-preview";
@@ -201,6 +202,7 @@ export function DeletionRecovery() {
   const [preview] = useState(() => {
     let canDelete = true;
     const listeners = new Set<() => void>();
+    const changes = new Set<() => void>();
     let items = ["Daily report", "Running check"].map((name, index) => ({
       id: name,
       name,
@@ -215,8 +217,12 @@ export function DeletionRecovery() {
     const client = {
       events: {
         subscribe: (event: { id: string }, listener: () => void) => {
+          if (event.id === agentsChanged.id) changes.add(listener);
           if (event.id === accountEvents.projectSyncChanged.id) listeners.add(listener);
-          return () => listeners.delete(listener);
+          return () => {
+            listeners.delete(listener);
+            changes.delete(listener);
+          };
         },
       },
       commands: {
@@ -234,6 +240,11 @@ export function DeletionRecovery() {
     } as unknown as Client;
     return {
       client,
+      recover() {
+        if (!canDelete) return;
+        items = items.filter((item) => !item.deleting);
+        for (const listener of changes) listener();
+      },
       changeSync(enabled: boolean) {
         canDelete = !enabled;
         for (const listener of listeners) listener();
@@ -245,6 +256,7 @@ export function DeletionRecovery() {
       <label>
         <input type="checkbox" onChange={(event) => preview.changeSync(event.target.checked)} /> Project sync
       </label>
+      <Button onClick={preview.recover}>Run scheduler</Button>
       <RoutineSettings client={preview.client} agentId="preview" t={t} enabled={false} />
     </Stack>
   );
