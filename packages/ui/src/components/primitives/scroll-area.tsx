@@ -1,4 +1,4 @@
-import { ScrollArea as ChakraScrollArea } from "@chakra-ui/react";
+import { Box, type ScrollArea as ChakraScrollArea } from "@chakra-ui/react";
 import * as React from "react";
 
 type VerticalScrollbarProps = Omit<ChakraScrollArea.ScrollbarProps, "orientation">;
@@ -36,18 +36,38 @@ export const ScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(func
     ? contentProps
     : { ...contentProps, style: { minWidth: 0, ...contentProps?.style } };
 
+  // Diagnostic only. Compare native browser scrolling to mounted scrollbar controllers.
   return (
-    <ChakraScrollArea.Root ref={ref} size={size} {...rest}>
-      <ChakraScrollArea.Viewport {...viewportProps} ref={viewportRef}>
-        <ChakraScrollArea.Content {...mergedContentProps} ref={contentRef}>
+    <Box
+      ref={ref}
+      data-scope="scroll-area"
+      data-part="root"
+      display="flex"
+      flexDirection="column"
+      width="full"
+      height="full"
+      position="relative"
+      overflow="hidden"
+      {...rest}
+    >
+      <Box
+        data-scope="scroll-area"
+        data-part="viewport"
+        display="flex"
+        flexDirection="column"
+        height="full"
+        width="full"
+        outline="none"
+        tabIndex={0}
+        overflowX={showHorizontalScrollbar ? "auto" : "hidden"}
+        overflowY={showVerticalScrollbar ? "auto" : "hidden"}
+        {...viewportProps}
+        ref={viewportRef}
+      >
+        <Box data-scope="scroll-area" data-part="content" minWidth="100%" {...mergedContentProps} ref={contentRef}>
           {children}
-        </ChakraScrollArea.Content>
-      </ChakraScrollArea.Viewport>
-      {showVerticalScrollbar ? <ChakraScrollArea.Scrollbar zIndex="2" {...verticalScrollbarProps} /> : null}
-      {showHorizontalScrollbar ? (
-        <ChakraScrollArea.Scrollbar orientation="horizontal" zIndex="2" {...horizontalScrollbarProps} />
-      ) : null}
-      {showCorner ? <ChakraScrollArea.Corner zIndex="2" /> : null}
-    </ChakraScrollArea.Root>
+        </Box>
+      </Box>
+    </Box>
   );
 });
