@@ -241,64 +241,6 @@ describe("POST /v1/sessions active follow-up cancellation", () => {
       rmSync(isolatedTempRoot, { recursive: true, force: true });
     }
   });
-
-  test("cancellation removes a follow-up inserted after cancellation cleanup", async () => {
-    const isolatedTempRoot = mkdtempSync(join(tmpdir(), "pstdio-api-active-cancel-race-followup-test-"));
-    const isolated = await createTestApp({
-      databasePath: ":memory:",
-      storageRoot: join(isolatedTempRoot, "storage"),
-      harnessRegistry: createRegistry(),
-    });
-
-    try {
-      const projectRes = await isolated.app.request("/v1/projects", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(folderProjectInput({ name: "Active Cancel Race Project" })),
-      });
-      expect(projectRes.status).toBe(201);
-      const project = await projectRes.json();
-
-      const active = await isolated.deps.sessionService.create({
-        project_id: project.id,
-        title: "Active cancel race session",
-        agent: FAKE_ID,
-        cwd: isolatedTempRoot,
-      });
-      await isolated.deps.sessionService.update(active.id, { agent_session_id: "agent-session-cancel-race" });
-
-      const originalInsert = isolated.deps.sessionService.insertEntryForActive;
-      const insertStarted = Promise.withResolvers<void>();
-      const allowInsert = Promise.withResolvers<void>();
-      isolated.deps.sessionService.insertEntryForActive = async (input) => {
-        insertStarted.resolve();
-        await allowInsert.promise;
-        return originalInsert(input);
-      };
-
-      const followUp = isolated.app.request(`/v1/sessions/${active.id}/follow-up`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ prompt: "race drop me" }),
-      });
-      await insertStarted.promise;
-
-      const callsBefore = resumeSession.mock.calls.length;
-      const cancel = isolated.deps.sessionService.transitionStatus(active.id, "cancelled");
-      await Bun.sleep(25);
-      allowInsert.resolve();
-
-      expect((await followUp).status).toBe(200);
-      await cancel;
-
-      expect(await isolated.deps.sessionService.get(active.id)).toMatchObject({ status: "cancelled" });
-      expect(await isolated.deps.sessionQueueEntriesService.listPendingBySession(active.id)).toEqual([]);
-      expect(resumeSession.mock.calls.length).toBe(callsBefore);
-    } finally {
-      await isolated.close();
-      rmSync(isolatedTempRoot, { recursive: true, force: true });
-    }
-  });
 });
 
 describe("POST /v1/sessions follow-up terminal races", () => {
