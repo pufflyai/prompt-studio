@@ -44,6 +44,15 @@ const openArtifactStorage = async (
   return storage ?? withoutStorageObservation(() => input.reconcile(target));
 };
 
+// Whether every path still matches its last import on disk and in storage. A report without paths
+// stands for an unknown change, so it never matches.
+const matchesImport = async (key: string, paths: string[], unchanged: (path: string) => Promise<unknown>) =>
+  paths.length > 0 &&
+  (await serializeFiles(key, () => Promise.all(paths.map(unchanged))).then(
+    (states) => states.every(Boolean),
+    () => false,
+  ));
+
 export const createSharedArtifactMount = (
   deps: FileDeps,
   input: {
@@ -255,6 +264,7 @@ export const createSharedArtifactMount = (
       });
     },
     refresh: () => run(async () => {}),
+    matchesImport: (paths: string[]) => matchesImport(key, paths.map(fullPath), unchanged),
     async refreshText(documentKey: string) {
       const copies = await deps.extensionStorageService.nativeFileProjections.copies({ owner, documentKey });
       for (const copy of copies) {
