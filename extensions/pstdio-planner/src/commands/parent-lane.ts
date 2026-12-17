@@ -7,7 +7,6 @@ import {
   type ViewSort,
 } from "@pstdio/sdk/extensions";
 import { filterRowsByView } from "@pstdio/ui/collection-view-model";
-import { indexedTags } from "../data/definition-query";
 import { previewTicketTags } from "../data/seed";
 import { ticketBoard } from "../data/ticket-board";
 import { plannerSchemaChanged, plannerTicketsChanged } from "../events";
@@ -61,9 +60,7 @@ const laneScope = async (ctx: CommandContext, columnKeys: string[], filter?: Vie
   const optionId = await ctx.settings.get(parentLaneSetting);
   const scope = { columnKeys, archived: archiveScope(filter), draft: "all" } as const;
   if (typeof optionId !== "string" || !optionId) return scope;
-  const tags = await indexedTags(ctx.storage);
-  const tag = tags.find((tag) => tag.options.some((option) => option.id === optionId));
-  return { ...scope, tagId: tag?.id, optionId };
+  return { ...scope, optionId };
 };
 
 export const queryParentLane = defineCommand({

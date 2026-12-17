@@ -7,7 +7,7 @@ import {
   type StoragePredicate,
 } from "@pstdio/sdk/extensions";
 import { tagsCollection } from "../data/collections";
-import { indexedStatuses } from "../data/definition-query";
+import { indexedStatuses, indexedTags } from "../data/definition-query";
 import { ticketTagAttributeId } from "../data/mappers";
 import { readStableTicketPage } from "../data/read-ticket-page";
 import { DEFAULT_STATUSES } from "../data/seed";
@@ -34,17 +34,20 @@ const ticketVisibility = (input: TicketLaneQueryScope) => {
   return visibility;
 };
 
+const laneTag = async (ctx: CommandContext, { tagId, optionId }: TicketLaneQueryScope) => {
+  if (tagId) return (await tagsCollection(ctx.storage).read(tagId))?.value;
+  if (!optionId) return;
+  const tags = await indexedTags(ctx.storage);
+  return tags.find((tag) => tag.options.some((option) => option.id === optionId));
+};
+
 const prepareScope = async (ctx: CommandContext, input: TicketLaneQueryScope, pinned?: string) => {
   // A tag or status change during preparation must invalidate this page too.
   const revision =
     pinned ?? (await ctx.storage.records.query({ index: "ticket-view", fields: [], orderBy: [], limit: 0 })).revision;
-  const [statuses, storedTag] = await Promise.all([
-    indexedStatuses(ctx.storage),
-    input.tagId ? tagsCollection(ctx.storage).read(input.tagId) : undefined,
-  ]);
+  const [statuses, stored] = await Promise.all([indexedStatuses(ctx.storage), laneTag(ctx, input)]);
   const statusIds = (statuses.length ? statuses : DEFAULT_STATUSES).map((status) => status.id);
   const visibility = ticketVisibility(input);
-  const stored = storedTag?.value;
   const option = stored?.options.find(({ id }) => id === input.optionId);
   const baseRule = stored &&
     option && {
@@ -167,7 +170,7 @@ export const readTicketLaneDetailsCommand = defineCommand({
             all: [
               ...visibility,
               { field: "parentId", op: "eq", value: input.id },
-              ...(input.tagId ? [{ not: matchesLane }] : []),
+              ...(input.optionId ? [{ not: matchesLane }] : []),
             ],
           },
         });

@@ -136,6 +136,23 @@ test("uses an existing multi-select tag and clears the lane after its option is 
   await putTag(storage, tag);
   deleting = true;
   expect(await readTicketLaneDetailsCommand.run(ctx, { ...scope, id: "parent" })).toBeNull();
+
+  // Sync restores the configured option just after its missing definition was read.
+  ctx.settings.get = async () => "initiative";
+  let restoring = true;
+  storage.records.query = async (input) => {
+    const page = await query(input);
+    if (restoring && input.index === "definitions:ticket-tags") {
+      restoring = false;
+      await putTag(storage, tag);
+    }
+    return page;
+  };
+  const lane = { projectId: ctx.projectId, viewId: "tickets", columnKeys: ["ready"], limit: 5 };
+  expect(await queryParentLane.run(ctx, lane)).toMatchObject({
+    rows: [{ id: "parent" }],
+    baseRule: { attributeId: tag.id, value: ["initiative"] },
+  });
 });
 
 test("the built-in lane finds parents without a tag and retains nested parents as direct children", async () => {
