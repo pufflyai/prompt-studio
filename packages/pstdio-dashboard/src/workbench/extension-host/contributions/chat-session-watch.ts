@@ -1,6 +1,8 @@
 import type { createChatEventReader } from "./chat-event-reader";
 import type { ChatSessionInput } from "./chat-session";
 
+type WatchFailure = (error: unknown) => (cause?: unknown) => void;
+
 const overflowed = (error: unknown) => (error as { code?: unknown } | null)?.code === "command_stream_overflow";
 const errorCode = (error: unknown) => String((error as { code?: unknown } | null)?.code);
 // The contribution cannot stream at all; asking again cannot succeed.
@@ -24,10 +26,11 @@ const waitForRecovery = (signal: AbortSignal, delay: number) =>
 const watchOnce = async (
   watch: NonNullable<ChatSessionInput["watch"]>,
   signal: AbortSignal,
-  active: () => boolean,
+  connected: (live: boolean) => void,
   reader: ReturnType<typeof createChatEventReader>,
-  fail: (error: unknown) => (cause?: unknown) => void,
+  fail: WatchFailure,
 ) => {
+  const active = () => !signal.aborted;
   let replaceIncomplete: ((cause: unknown) => void) | undefined;
   let incomplete = false;
   let result: Promise<unknown> | undefined;
@@ -45,6 +48,8 @@ const watchOnce = async (
       if (signal.aborted) break;
       if (active()) reader.accept(event);
     }
+    // The iterator can end before the command result settles. Never retain a dead connection.
+    connected(false);
     if (active()) {
       try {
         reader.finish();
@@ -55,6 +60,7 @@ const watchOnce = async (
     }
     await result;
   } catch (error) {
+    connected(false);
     if (!active()) return;
     reader.reset();
     if (overflowed(error)) return error;
@@ -93,19 +99,21 @@ const HEALTHY_MS = 30_000;
  * ends, fails or stalls while the conversation is open reconnects with backoff, so nobody has to
  * press Retry. A failure stays visible only until events arrive again.
  */
-export const watchChatSession = async (
+const watchChatSession = async (
   watch: NonNullable<ChatSessionInput["watch"]>,
   signal: AbortSignal,
-  active: () => boolean,
+  connected: (live: boolean) => void,
   reader: ReturnType<typeof createChatEventReader>,
-  fail: (error: unknown) => (cause?: unknown) => void,
+  fail: WatchFailure,
 ) => {
+  const active = () => !signal.aborted;
   let delay = 1000;
   let restore: ((cause?: unknown) => void) | undefined;
   let delivered = false;
   const observed = {
     ...reader,
     accept: (...args: Parameters<typeof reader.accept>) => {
+      if (!delivered) connected(true);
       delivered = true;
       const result = reader.accept(...args);
       // Events flow again, so the earlier failure no longer describes the conversation.
@@ -125,7 +133,7 @@ export const watchChatSession = async (
   while (active()) {
     const opened = performance.now();
     delivered = false;
-    const overflow = await watchOnce(watch, signal, active, observed, report);
+    const overflow = await watchOnce(watch, signal, connected, observed, report);
     if (!active() || rejected) return;
     if (overflow) console.warn("Conversation observation overflowed; reconnecting.", overflow);
     if (delivered && performance.now() - opened >= HEALTHY_MS) delay = 1000;
@@ -134,4 +142,79 @@ export const watchChatSession = async (
     reader.restart();
     delay = Math.min(delay * 2, MAX_DELAY);
   }
+};
+
+/** One watch across presentations, scoped to the cached chat owner. A reply already in
+ * flight can finish while hidden without loading a second transcript on return. */
+export const createChatObservation = (input: {
+  watch?: ChatSessionInput["watch"];
+  reader: ReturnType<typeof createChatEventReader>;
+  fail: WatchFailure;
+  replying(): boolean;
+  observe(): void;
+  release(): void;
+  onIdle?(): void;
+}) => {
+  let readers = 0;
+  let connected = false;
+  let controller: AbortController | undefined;
+  const stop = () => {
+    connected = false;
+    controller?.abort();
+    controller = undefined;
+    input.reader.reset();
+    input.release();
+  };
+  const start = (watchOnly = false) => {
+    controller?.abort();
+    controller = new AbortController();
+    connected = false;
+    input.reader.restart();
+    const { signal } = controller;
+    if (!watchOnly) input.observe();
+    if (!input.watch || signal.aborted) return;
+    void watchChatSession(
+      input.watch,
+      signal,
+      (live) => {
+        if (signal.aborted) return;
+        connected = live;
+        // Do not reconnect a dropped stream without a reader.
+        if (!live && !readers) stop();
+      },
+      input.reader,
+      input.fail,
+    );
+  };
+  return {
+    stop,
+    observed: () => readers > 0,
+    background: () => connected && !readers,
+    realign() {
+      if (readers && connected) start(true);
+    },
+    refresh() {
+      if (!controller) return;
+      if (readers) start();
+      else stop();
+    },
+    updated() {
+      if (!readers && controller && !input.replying()) stop();
+    },
+    retain() {
+      readers++;
+      if (!controller) start();
+      else if (readers === 1) input.observe();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        if (--readers) return;
+        // Finite reads always follow visibility. Only a connected reply can keep its stream.
+        if (connected && input.replying()) input.release();
+        else stop();
+        input.onIdle?.();
+      };
+    },
+  };
 };

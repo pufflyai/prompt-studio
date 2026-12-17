@@ -47,5 +47,5 @@ export {
 } from "./data/session-message-patch";
 export type { ChatLinkCandidate, ChatLinkHandler, ChatLinkProps } from "./links/chat-link";
 export { isGuessedChatLink, parseChatLink } from "./links/chat-link";
-export { resolveQuestionPrompt } from "./tool-rendering/question-prompt";
+export { resolveActiveQuestionPrompt, resolveQuestionPrompt } from "./tool-rendering/question-prompt";
 export { createSerializedPromptState } from "./utils/editor-state";

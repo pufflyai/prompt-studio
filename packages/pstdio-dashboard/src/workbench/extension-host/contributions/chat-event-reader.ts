@@ -10,30 +10,42 @@ export const createChatEventReader = (input: {
   recover: (draft: ChatDraft) => void;
 }) => {
   let revision = -1;
-  let hasMessages = false;
+  // Query or action results can arrive ahead of the watch. Its indexes always address
+  // its own last accepted transcript, even if a newer query is already displayed.
+  let transcript: ChatRendererSnapshot["messages"];
   const reader = createChatStreamReader({
     reserve: input.reserve,
     accept: (event, issued) => {
       if (event.revision <= revision) return;
-      if ("patch" in event && !hasMessages)
+      if ("patch" in event && !transcript)
         throw new Error("A chat stream must send its transcript snapshot before incremental message patches.");
       revision = event.revision;
       if ("recoverDraft" in event) input.recover(event.recoverDraft);
       else if ("snapshot" in event) {
         const { messages } = event.snapshot;
         if (messages) {
-          hasMessages = true;
           // Reconnects and queue refreshes can replay a complete transcript over the wire.
-          input.merge({ ...event.snapshot, messages: replaceEqualDeep(input.messages(), messages) }, issued);
+          transcript = replaceEqualDeep(input.messages(), messages);
+          input.merge({ ...event.snapshot, messages: transcript }, issued);
         } else input.merge(event.snapshot, issued);
-      } else input.merge({ messages: applySessionMessagePatch(input.messages(), event.patch) }, issued);
+      } else {
+        transcript = applySessionMessagePatch(transcript!, event.patch);
+        input.merge({ messages: transcript }, issued);
+      }
     },
   });
   return {
     ...reader,
+    conflictsWith(messages: NonNullable<ChatRendererSnapshot["messages"]>) {
+      return transcript !== undefined && replaceEqualDeep(transcript, messages) !== transcript;
+    },
+    reset: () => {
+      transcript = undefined;
+      reader.reset();
+    },
     restart: () => {
       revision = -1;
-      hasMessages = false;
+      transcript = undefined;
       reader.reset();
     },
   };
