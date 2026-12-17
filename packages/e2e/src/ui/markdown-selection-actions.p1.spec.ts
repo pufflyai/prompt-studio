@@ -133,7 +133,10 @@ test("selected text opens an editable comment popover and publishes the authored
     await expect(commentInput).toHaveText("");
     await commentInput.click();
     await commentInput.pressSequentially(`Typed #${target.shorthand}`);
-    await expect(page.locator("[data-reference-complete]")).toBeVisible();
+    await expect(page.getByRole("option", { name: /Discuss keyboard handling/ })).toBeVisible();
+    await commentInput.press("Enter");
+    await expect(page.locator("[data-reference-menu]")).toBeHidden();
+    await expect(commentInput).toContainText(`Typed #${target.shorthand}`);
     await commentInput.press("Enter");
     await expect(activity.getByRole("button", { name: `#${target.shorthand}`, exact: true })).toHaveCount(2);
     await selectPassage();

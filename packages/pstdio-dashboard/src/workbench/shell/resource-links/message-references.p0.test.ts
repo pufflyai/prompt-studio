@@ -43,3 +43,10 @@ test("code spans close only on matching backtick runs and cannot link a session"
   expect(result.text).toBe(`${sample} then [#PS-123](${defaultPageResourceCodec.toUri(ticket)})`);
   expect(result.targets).toEqual([ticket]);
 });
+
+test("indented Markdown samples keep their literal references", async () => {
+  const sample = "Example:\n\n    echo #PS-123\n\techo #PS-123";
+  expect(await prepareReferences(sample, search)).toEqual({ text: sample, targets: [] });
+  const result = await prepareReferences(`${sample}\n\nSee #PS-123`, search);
+  expect(result.text).toBe(`${sample}\n\nSee [#PS-123](${defaultPageResourceCodec.toUri(ticket)})`);
+});

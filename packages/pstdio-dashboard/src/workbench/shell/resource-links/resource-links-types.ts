@@ -6,6 +6,7 @@ export interface ResourceLinkCandidate {
   resource: ResourceRef;
   target?: NavigationTarget;
   description?: string;
+  group?: string;
   fallbackLabel?: string;
   open?: (placement?: "registered", source?: ResourceRef) => void | Promise<void>;
 }

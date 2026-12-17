@@ -19,6 +19,7 @@ import { FocusRequestPlugin } from "./plugins/focus-request-plugin";
 import { ImperativeAPIPlugin, type PromptEditorRef } from "./plugins/ImperativeAPIPlugin";
 import { KeyboardShortcutPlugin } from "./plugins/KeyboardShortcutPlugin";
 import { PreserveSelectionPlugin, type PromptSelectionSnapshot } from "./plugins/preserve-selection-plugin";
+import { SkillNode } from "./skill-node";
 import theme from "./theme/prompt-input-theme";
 import { $getTextContent, getTextFromSerializedEditorState } from "./utils";
 
@@ -45,7 +46,7 @@ export interface PromptEditorProps {
   commands?: PromptCommand[];
 }
 
-const nodes = [CommentNode, MarkNode];
+const nodes = [CommentNode, MarkNode, SkillNode];
 
 export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptEditorProps> = (props, ref) => {
   const { initialSelection, onSelectionChange, defaultState, debug = false, isEditable = true, placeholder } = props;

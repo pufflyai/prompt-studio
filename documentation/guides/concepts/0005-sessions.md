@@ -10,7 +10,9 @@ While a response is running, press Enter to queue the draft. Press Command+Enter
 
 ## Reference a project resource
 
-Type `#` in the chat input or an Activity comment and start typing a name. Choose a result with the mouse or arrow keys and Enter. You can also type a unique shorthand such as `#PS-123` directly. Unknown or ambiguous shorthands stay as text.
+Type `#` in the chat input or an Activity comment and start typing a name. Results are grouped by resource type. Choose one with the mouse or use the arrow keys and press Enter. While the picker is open, Enter selects a result. Press Enter again to send, or Escape to close the picker and keep typing. You can also type a unique shorthand such as `#PS-123` directly. Unknown or ambiguous shorthands stay as text.
+
+Type `/` and choose a project skill to add its icon and name to your draft. You can continue typing after it. The agent receives the instruction to use that skill.
 
 After you send, select the reference to open the resource. **Related resources** connects it to the session in both directions. Replies in Activity use the session that started the discussion or received its handoff. A standalone Activity comment keeps the clickable reference without linking to an open chat. If linking fails, choose **Retry** to retry only the link.
 

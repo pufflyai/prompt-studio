@@ -416,7 +416,7 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
   const handoff = await api.publish(ref, {
     key: "handoff",
     kind: "comment",
-    body: `Continue this work ${mention} ${mention} ${code}`,
+    body: `Continue this work ${mention} ${mention} ${code}\n\n    [#T-3](${defaultPageResourceCodec.toUri(sample)})`,
     target: { harnessId: "example.activity-test.harness.agent", modelId: "model" },
   });
   expect((await app.deps.sessionService.query(project.id, { anchor: ref })).rows).toHaveLength(0);
@@ -426,7 +426,7 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
   ]);
   expect(launches[0]!.sessionId).toBeString();
   expect((await app.deps.sessionService.get(launches[0]!.sessionId!))?.title).toBe(
-    "Continue this work #T-2 #T-2 ``#T-3``",
+    "Continue this work #T-2 #T-2 ``#T-3``\n\n    #T-3",
   );
   expect((await app.deps.sessionService.query(project.id, { anchor: mentioned })).rows.map((row) => row.id)).toEqual([
     launches[0]!.sessionId!,

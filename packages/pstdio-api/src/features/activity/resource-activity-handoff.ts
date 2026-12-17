@@ -55,7 +55,7 @@ const handoffPrompt = async (
 const handoffReferences = (entry: ResourceActivityEntry) => {
   const refs = new Map<string, ResourceRef>();
   const references =
-    /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[#[-\p{L}\p{N}_]+\]\((pst:\/\/extension-resource\/[^)\s]+)\)/gu;
+    /(?<![^\r\n])(?: {4}| {0,3}\t)[^\r\n]*|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[#[-\p{L}\p{N}_]+\]\((pst:\/\/extension-resource\/[^\s)[\]]+)\)/gu;
   for (const match of entry.body.matchAll(references)) {
     const ref = match[2] ? parseResourceLink(match[2]) : undefined;
     if (
@@ -97,7 +97,7 @@ const launch = async (
       { projectId: access.resource.projectId },
       {
         title: entry.body
-          .replace(/\[(#[-\p{L}\p{N}_]+)\]\(pst:\/\/extension-resource\/[^)\s]+\)/gu, "$1")
+          .replace(/\[(#[-\p{L}\p{N}_]+)\]\(pst:\/\/extension-resource\/[^\s)[\]]+\)/gu, "$1")
           .slice(0, 100),
         prompt,
         workspaceId: options?.workspaceId,

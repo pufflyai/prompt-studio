@@ -4,7 +4,7 @@ import type { ResourceLinksService } from "./resource-links-types";
 // Keep code samples and existing Markdown links intact. A URL fragment isn't a mention.
 // Inline code can contain shorter runs of backticks. Only an equal-length run closes the span.
 const tokens =
-  /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[[^[\]\n]*\]\([^\n)]*\)|(?:^|(?<=[\s(]))#([\p{L}\p{N}_-]+)/gu;
+  /(?<![^\r\n])(?: {4}| {0,3}\t)[^\r\n]*|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[[^[\]\n]*\]\([^[\n)]*\)|(?:^|(?<=[\s(]))#([\p{L}\p{N}_-]+)/gu;
 
 export const referenceOccurrences = (text: string) => {
   const count = new Map<string, number>();

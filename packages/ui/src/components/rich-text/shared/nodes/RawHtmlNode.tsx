@@ -7,7 +7,7 @@ import {
   type SerializedLexicalNode,
   type Spread,
 } from "lexical";
-import { type ReactNode, useEffect, useRef } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
 import { resolveMarkdownUrl } from "../markdown-url";
 import { useMarkdownUrlResolver } from "../markdown-url-context";
 
@@ -44,7 +44,23 @@ interface RawHtmlProps {
   display: RawHtmlDisplay;
 }
 
+// Chat often contains angle-bracket placeholders. Show the source as text instead of
+// handing those tokens to the browser as elements. Documents keep their HTML renderer.
+export const LiteralChatHtml = createContext(false);
+
 export const RawHtml = (props: RawHtmlProps) => {
+  const literal = useContext(LiteralChatHtml);
+  if (isHtmlComment(props.source)) return null;
+  if (
+    literal &&
+    /^<\/?[a-z][\w-]*\s*\/?>$/i.test(props.source.trim()) &&
+    !/^<(?:br|hr)\s*\/?>$/i.test(props.source.trim())
+  )
+    return props.source;
+  return <SanitizedHtml {...props} />;
+};
+
+const SanitizedHtml = (props: RawHtmlProps) => {
   const { source, display } = props;
   const resolver = useMarkdownUrlResolver();
   const elementRef = useRef<HTMLElement | null>(null);
@@ -60,7 +76,6 @@ export const RawHtml = (props: RawHtmlProps) => {
     element.replaceChildren(fragment ? fragment.cloneNode(true) : document.createTextNode(""));
   }, [resolver, source]);
 
-  if (isHtmlComment(source)) return null;
   if (display === "inline") return <span ref={attachElement} />;
   return <div ref={attachElement} />;
 };

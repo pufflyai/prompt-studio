@@ -27,6 +27,13 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   await editor.press("Escape");
   await editor.press("ControlOrMeta+a");
   await editor.press("Backspace");
+  await editor.pressSequentially("#no-such-reference-999999");
+  await expect(longMenu.getByRole("status")).toHaveText("No matching resources");
+  await editor.press("Enter");
+  await expect(editor).toContainText("#no-such-reference-999999");
+  await editor.press("Escape");
+  await editor.press("ControlOrMeta+a");
+  await editor.press("Backspace");
   await editor.pressSequentially("Compare #Se");
   const suggestion = page.getByRole("option", { name: "Session A", exact: true });
   await expect(suggestion).toBeVisible();
@@ -50,10 +57,18 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   await expect(editor).toBeFocused();
   await expect(editor).toContainText("#Session-A");
   expect(additions).toEqual([]);
-  await editor.pressSequentially(` and #${ticket.shorthand}`);
+  await editor.pressSequentially(` <something> [something] and #${ticket.shorthand}`);
   await expect(menu).toContainText("Restore keyboard focus");
+  await expect(menu.getByRole("option", { name: /Restore keyboard focus/ }).locator("svg")).toBeVisible();
   expect(await clearOfEditor()).toBe(true);
   await editor.press("Enter");
+  await expect(menu).toBeHidden();
+  await expect(editor).toContainText(`#${ticket.shorthand}`);
+  expect(additions).toEqual([]);
+  await editor.press("Enter");
+  await expect(
+    side.locator("[data-chat-response]").filter({ hasText: "<something> [something]" }).first(),
+  ).toBeVisible();
   await expect.poll(() => additions).toEqual([[sessions[1]!.id, sessions[0]!.id, ticket.id]]);
   await expect(side.getByRole("button", { name: `#${ticket.shorthand}`, exact: true }).first()).toBeVisible();
   await expect(side.getByRole("button", { name: "#Session-A", exact: true }).first()).toBeVisible();

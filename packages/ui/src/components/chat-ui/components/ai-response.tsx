@@ -1,6 +1,7 @@
 import type { BoxProps } from "@chakra-ui/react";
 import { Box } from "@chakra-ui/react";
 import { RichMessage } from "@/components/rich-text";
+import { LiteralChatHtml } from "../../rich-text/shared/nodes/RawHtmlNode";
 import type { ChatLinkProps } from "../links/chat-link";
 
 export interface ChatRichContentProps extends Omit<BoxProps, "children">, ChatLinkProps {
@@ -13,7 +14,9 @@ const ChatRichContent = (props: ChatRichContentProps) => {
 
   return (
     <Box data-chat-response {...rest}>
-      <RichMessage defaultState={children} linkHandler={linkHandler} streaming={streaming} fullWidth />
+      <LiteralChatHtml value={true}>
+        <RichMessage defaultState={children} linkHandler={linkHandler} streaming={streaming} fullWidth />
+      </LiteralChatHtml>
     </Box>
   );
 };

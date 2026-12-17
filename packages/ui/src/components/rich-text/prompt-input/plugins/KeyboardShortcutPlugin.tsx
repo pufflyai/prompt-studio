@@ -27,16 +27,6 @@ const insertModifiedEnter = (editor: LexicalEditor, event: KeyboardEvent) => {
   else editor.dispatchCommand(INSERT_PARAGRAPH_COMMAND, undefined);
 };
 
-const typeaheadOwnsKey = (editor: LexicalEditor, event: KeyboardEvent) => {
-  const root = editor.getRootElement();
-  const menuId = root?.getAttribute("aria-controls");
-  if (!menuId) return false;
-  // A complete shorthand can be sent while suggestions for longer matches remain open.
-  return (
-    event.key !== "Enter" || !root?.ownerDocument.getElementById(menuId)?.querySelector("[data-reference-complete]")
-  );
-};
-
 const handleTypeaheadKey = (editor: LexicalEditor, event: KeyboardEvent) => {
   if (event.key !== "Enter" || shouldSubmitOnEnter(event)) return false;
   insertModifiedEnter(editor, event);
@@ -59,7 +49,7 @@ export function KeyboardShortcutPlugin(props: KeyboardShortcutPluginProps) {
       KEY_DOWN_COMMAND,
       (event: KeyboardEvent) => {
         if (event.isComposing) return false;
-        if (typeaheadOwnsKey(editor, event)) return handleTypeaheadKey(editor, event);
+        if (editor.getRootElement()?.hasAttribute("aria-controls")) return handleTypeaheadKey(editor, event);
         if (handleDirectSend(event, onSubmitNow)) return true;
         if (shouldSubmitOnEnter(event)) {
           event.preventDefault();

@@ -3,19 +3,29 @@ import { LexicalTypeaheadMenuPlugin, MenuOption } from "@lexical/react/LexicalTy
 import { $createTextNode, COMMAND_PRIORITY_CRITICAL, COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND } from "lexical";
 import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { CommandMenu } from "../prompt-input/plugins/command-menu-plugin";
 import { type ReferenceSearch, ReferenceSearchContext, type ReferenceSuggestion } from "./reference-context";
+import { ReferenceList } from "./reference-list";
 import { $referencePrefix } from "./reference-prefix";
 
-class ReferenceOption extends MenuOption {
-  readonly command;
+export class ReferenceOption extends MenuOption {
   readonly suggestion: ReferenceSuggestion;
   constructor(suggestion: ReferenceSuggestion) {
     super(suggestion.id);
     this.suggestion = suggestion;
-    this.command = { name: suggestion.label, description: suggestion.description };
   }
 }
+
+const groupOptions = (options: Iterable<ReferenceOption>) => {
+  // Keep navigation and the visual order identical, including when a page adds to an earlier group.
+  const groups = new Map<string, ReferenceOption[]>();
+  for (const option of options) {
+    const name = option.suggestion.group ?? option.suggestion.description;
+    const group = groups.get(name) ?? [];
+    group.push(option);
+    groups.set(name, group);
+  }
+  return [...groups.values()].flat();
+};
 
 type DraftProps = { readDraft?: () => string };
 const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSearch }) => {
@@ -38,7 +48,7 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
       const key = JSON.stringify([...next]);
       const more = next.size && !seenPages.has(key) ? () => void fetchPage(next) : undefined;
       seenPages.add(key);
-      setResults({ query, options: [...options.values()], more });
+      setResults({ query, options: groupOptions(options.values()), more });
     };
     const timer = setTimeout(() => void fetchPage(), 120);
     return () => {
@@ -47,13 +57,12 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
     };
   }, [query, search]);
   // Keep the last rows mounted, but never let Enter or Tab select a stale result.
-  // An exact shorthand is already complete and Enter should send it.
   const pending = results?.query !== query;
   const rows = results?.options ?? [];
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
-    if (!pending || query === null) return;
-    // A partial query must not submit the draft while the previous results are still visible.
+    if (query === null || (!pending && rows.length)) return;
+    // Lexical passes Enter through when it has no selectable option. Keep the draft in that case.
     return editor.registerCommand(
       KEY_DOWN_COMMAND,
       (event) => {
@@ -71,7 +80,7 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
       },
       COMMAND_PRIORITY_CRITICAL,
     );
-  }, [editor, pending, query]);
+  }, [editor, pending, query, rows.length]);
   return (
     <LexicalTypeaheadMenuPlugin<ReferenceOption>
       options={pending ? [] : rows}
@@ -97,22 +106,14 @@ const ReferenceMenu = ({ search, readDraft }: DraftProps & { search: ReferenceSe
       menuRenderFn={(anchor, { selectedIndex, setHighlightedIndex, selectOptionAndCleanUp }) =>
         anchor.current
           ? createPortal(
-              <CommandMenu
+              <ReferenceList
                 anchor={anchor}
                 options={rows}
-                reference={{
-                  pending,
-                  more: pending ? undefined : results?.more,
-                  complete:
-                    !pending &&
-                    ((!rows.length && !results?.more) ||
-                      ((selectedIndex ?? 0) === 0 &&
-                        Boolean(rows[0]?.suggestion.exact) &&
-                        !rows.slice(1).some((row) => row.suggestion.exact))),
-                }}
+                pending={pending}
+                more={pending ? undefined : results?.more}
                 selectedIndex={selectedIndex}
                 onHighlight={setHighlightedIndex}
-                onSelect={(_, index) => selectOptionAndCleanUp(rows[index]!)}
+                onSelect={selectOptionAndCleanUp}
               />,
               anchor.current,
             )

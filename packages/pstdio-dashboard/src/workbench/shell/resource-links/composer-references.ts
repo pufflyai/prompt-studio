@@ -122,7 +122,8 @@ const createReferences = (
     );
     const exact = matches.filter(({ resource }) => resource.shorthand?.toLowerCase() === query.toLowerCase());
     const suggestions = [...exact, ...matches.filter((match) => !exact.includes(match))];
-    return suggestions.map(({ resource }) => {
+    return suggestions.map(({ resource, group }) => {
+      const kind = workbench.resources.getKind(resource.type, resource.extensionId);
       const title = resource.label ?? resource.shorthand ?? resource.id;
       const shorthand = resource.shorthand;
       const label = shorthand && !title.startsWith(shorthand) ? `${shorthand} · ${title}` : title;
@@ -130,7 +131,9 @@ const createReferences = (
         id: resourceKey(resource),
         label,
         description: resource.type,
-        exact: shorthand?.toLowerCase() === query.toLowerCase(),
+        group: group || kind?.label || resource.type,
+        icon: resource.icon ?? kind?.icon,
+        shorthand,
         select(prefix: string, query?: string) {
           const prior = referenceOccurrences(prefix);
           const base = shorthand ?? title.replace(/[^\p{L}\p{N}_-]+/gu, "-");

@@ -4,7 +4,9 @@ export interface ReferenceSuggestion {
   id: string;
   label: string;
   description: string;
-  exact?: boolean;
+  group?: string;
+  icon?: string;
+  shorthand?: string;
   select(prefix: string, query?: string): string;
 }
 export type ReferenceSearch = (
