@@ -100,7 +100,13 @@ export const show = defineCommand({
   cli: true,
   params: { routineId },
   async run(ctx, input) {
-    const { routine, record, agent } = await loadRoutine(ctx, input.routineId);
+    const { records } = ctx.storage;
+    const record = await records.read(records.id(routineKey(input.routineId)));
+    // A queued alert needs a permanent denial, not a transient lookup failure.
+    const deleted = { id: input.routineId, enabled: false, deleted: true } as const;
+    if (record.deleted) return deleted;
+    const { routine, agent } = await loadStoredRoutine(ctx, input.routineId, record);
+    if (routine.deleting) return deleted;
     return { ...routine, agentEnabled: agent.enabled, prompt: await readRoutinePrompt(ctx.storage, record.asset) };
   },
 });

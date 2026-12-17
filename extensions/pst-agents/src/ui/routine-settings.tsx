@@ -1,4 +1,4 @@
-import { Stack } from "@chakra-ui/react";
+import { Stack, Text } from "@chakra-ui/react";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { EmptyState } from "@pstdio/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -102,6 +102,11 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
           }
         />
       )}
+      {query.items.some((item) => item.canDelete === false) && (
+        <Text textStyle="paragraph/S/regular">
+          {t("routines.localOnly", "Deleting routines requires a local project.")}
+        </Text>
+      )}
       {(query.error || (!edit && error)) && (
         <ErrorMessage error={query.error ?? error} onRetry={query.error ? query.retry : undefined} t={t} />
       )}
@@ -153,9 +158,11 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
               }}
               onEdit={() => {
                 void run(async () => {
-                  const { id, revision, name, prompt, time, timezone } = await client.commands["routines.show"]({
+                  const saved = await client.commands["routines.show"]({
                     routineId: routine.id,
                   });
+                  if ("deleted" in saved) return query.refresh();
+                  const { id, revision, name, prompt, time, timezone } = saved;
                   setEdit({ id, revision, name, prompt, time, timezone });
                 });
               }}

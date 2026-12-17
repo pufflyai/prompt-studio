@@ -228,3 +228,12 @@ test("sync starting during occurrence reads prevents the first destructive write
   await expect(remove()).rejects.toThrow("local");
   expect((await readRoutine(ctx, routine.id)).enabled).toBe(true);
 });
+
+test("a queued alert can distinguish a deleted routine from an unavailable lookup", async () => {
+  const { ctx, routine, remove } = await setup();
+  const lookup = (routineId: string) => uiCommandMap["routines.show"].run(ctx, { routineId });
+  expect(await lookup(routine.id)).toMatchObject({ enabled: true, revision: routine.revision });
+  await remove();
+  expect(await lookup(routine.id)).toEqual({ id: routine.id, enabled: false, deleted: true });
+  await expect(lookup(crypto.randomUUID())).rejects.toThrow("Routine not found");
+});

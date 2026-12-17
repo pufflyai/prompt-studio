@@ -1,4 +1,5 @@
 import { Stack, Text } from "@chakra-ui/react";
+import { accountEvents } from "@pstdio/sdk/extensions";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import { useState } from "react";
 import { supervisorInstructions } from "../supervisor-defaults";
@@ -197,7 +198,9 @@ export function Routines() {
 
 // Simulate a connection loss after the first batch of a long deletion.
 export function DeletionRecovery() {
-  const [client] = useState(() => {
+  const [preview] = useState(() => {
+    let canDelete = true;
+    const listeners = new Set<() => void>();
     let items = ["Daily report", "Running check"].map((name, index) => ({
       id: name,
       name,
@@ -209,10 +212,15 @@ export function DeletionRecovery() {
       promptPreview: name,
       deleting: false,
     }));
-    return {
-      events: { subscribe: () => () => {} },
+    const client = {
+      events: {
+        subscribe: (event: { id: string }, listener: () => void) => {
+          if (event.id === accountEvents.projectSyncChanged.id) listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
       commands: {
-        "ui.routines.list": async () => ({ items, nextCursor: null }),
+        "ui.routines.list": async () => ({ items: items.map((item) => ({ ...item, canDelete })), nextCursor: null }),
         "routines.delete": async ({ routineId, expectedRevision }: { routineId: string; expectedRevision: string }) => {
           const item = items.find((row) => row.id === routineId && row.revision === expectedRevision);
           if (!item || item.active) throw new Error("Routine unavailable");
@@ -224,6 +232,20 @@ export function DeletionRecovery() {
         },
       },
     } as unknown as Client;
+    return {
+      client,
+      changeSync(enabled: boolean) {
+        canDelete = !enabled;
+        for (const listener of listeners) listener();
+      },
+    };
   });
-  return <RoutineSettings client={client} agentId="preview" t={t} enabled={false} />;
+  return (
+    <Stack>
+      <label>
+        <input type="checkbox" onChange={(event) => preview.changeSync(event.target.checked)} /> Project sync
+      </label>
+      <RoutineSettings client={preview.client} agentId="preview" t={t} enabled={false} />
+    </Stack>
+  );
 }

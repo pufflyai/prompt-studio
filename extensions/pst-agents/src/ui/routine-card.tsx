@@ -53,15 +53,12 @@ interface RoutineCardProps {
 }
 
 function InterruptedDeletion({ routine, busy, onDelete, deletionRef, t }: RoutineCardProps) {
-  const localOnly = t("routines.localOnly", "Deleting routines requires a local project.");
   return (
     <HStack justify="space-between" flexWrap="wrap">
       <Text textStyle="label/M/medium" overflowWrap="anywhere">
         {routine.name}
       </Text>
-      {routine.canDelete === false ? (
-        <Text>{localOnly}</Text>
-      ) : (
+      {routine.canDelete !== false && (
         <Button ref={deletionRef} size="xs" disabled={busy} onClick={onDelete}>
           {t("routines.finishDelete", "Finish deletion")}
         </Button>
@@ -73,7 +70,6 @@ function InterruptedDeletion({ routine, busy, onDelete, deletionRef, t }: Routin
 export function RoutineCard(props: RoutineCardProps) {
   const { routine, busy, running, canRun = true, onEdit, onDelete, deletionRef, onPause, onRun, t } = props;
   const [deleting, setDeleting] = useState(false);
-  const localOnly = t("routines.localOnly", "Deleting routines requires a local project.");
   const warningId = useId();
   const focusTarget = useRef<HTMLButtonElement>(null);
   const wasDeleting = useRef(false);
@@ -133,7 +129,7 @@ export function RoutineCard(props: RoutineCardProps) {
                   {Toggle && <Toggle />}
                 </IconButton>
               </Tooltip>
-              <Tooltip content={routine.canDelete === false ? localOnly : remove}>
+              <Tooltip content={remove}>
                 <IconButton
                   size="xs"
                   variant="ghost"

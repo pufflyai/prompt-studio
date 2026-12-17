@@ -5,6 +5,12 @@ test("keyboard users can cancel a routine deletion and finish interrupted cleanu
   const preview = await openCanvasPreview(page, "extensions/pst-agents/src/ui/supervisor.canvas.tsx#DeletionRecovery");
   const button = (name: string) => preview.getByRole("button", { name, exact: true });
   const remove = button("Delete routine");
+  const sync = preview.getByRole("checkbox", { name: "Project sync" });
+  await sync.check();
+  await expect(remove.first()).toBeDisabled();
+  await expect(preview.getByText("Deleting routines requires a local project.", { exact: true })).toBeVisible();
+  await sync.uncheck();
+  await expect(remove.first()).toBeEnabled();
   await expect(remove.nth(1)).toBeDisabled();
   await remove.first().press("Enter");
   await expect(button("Cancel")).toBeFocused();
