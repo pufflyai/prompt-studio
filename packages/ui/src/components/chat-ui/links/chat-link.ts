@@ -4,6 +4,8 @@ export interface ChatLinkCandidate {
 }
 
 export interface ChatLinkHandler {
+  /** Leave ordinary Markdown links and prose to the document renderer. */
+  resourceLinksOnly?: boolean;
   resolveHref(candidate: ChatLinkCandidate): string | null;
   // Paths guessed from prose or inline code become links only when this confirms a target.
   // Omit `label` to keep the message text.

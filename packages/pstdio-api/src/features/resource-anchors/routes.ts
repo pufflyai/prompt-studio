@@ -86,7 +86,11 @@ export const createResourceAnchorRoutes = (deps: ExtensionsRouteDeps) => {
   routes.openapi(add, async (c) => {
     const body = c.req.valid("json");
     try {
-      await createResourceLinksApi(deps, c.req.valid("param")).addAnchors(body.resource, body.anchors);
+      await createResourceLinksApi(deps, c.req.valid("param")).addAnchors(
+        body.resource,
+        body.anchors,
+        body.preserveExisting,
+      );
       return c.json({}, 200);
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);

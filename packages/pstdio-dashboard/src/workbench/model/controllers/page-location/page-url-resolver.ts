@@ -32,6 +32,15 @@ const locationWithUrlParams = (
   const parent = contextual.parent && locationWithUrlParams(contextual.parent, page, params);
   return parent ? { ...contextual, parent } : undefined;
 };
+/** Adds each page's route under its extension's previous ID, so links written before a rename still open. */
+export const withHistoricalPageRoutes = <T extends { ref: PageRef }>(pages: readonly T[]) =>
+  pages.flatMap((page) => {
+    const previous = page.ref.extensionId && historicalExtensionId(page.ref.extensionId);
+    return previous && previous !== page.ref.extensionId
+      ? [page, { ...page, ref: { ...page.ref, extensionId: previous } }]
+      : [page];
+  });
+
 export const isProjectRootUrl = (url: string, projectId: string) =>
   new URL(url, "http://workbench.local").pathname.replace(/\/$/, "") === `/projects/${encodeURIComponent(projectId)}`;
 
@@ -48,12 +57,7 @@ export const createPageUrlResolver =
   (projectId: string, entry: WorkbenchPageBrowserEntry) => {
     if (input.root && isProjectRootUrl(entry.url, projectId)) return input.root();
     const pages = input.pages();
-    const routes = pages.flatMap((page) => {
-      const previous = page.ref.extensionId && historicalExtensionId(page.ref.extensionId);
-      return previous && previous !== page.ref.extensionId
-        ? [page, { ...page, ref: { ...page.ref, extensionId: previous } }]
-        : [page];
-    });
+    const routes = withHistoricalPageRoutes(pages);
     const parsed = parseWorkbenchPageUrl({ url: entry.url, projectId, pages: routes, resources: input.resources });
     if (!parsed) return undefined;
     const direct = normalizeDirectWorkbenchPageLocation({ ...parsed, pages, resources: input.resources });

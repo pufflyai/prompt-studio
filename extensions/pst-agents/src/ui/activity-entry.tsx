@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityView } from "./activity-view";
-import { createReflectionSender, createReplyLoader, createTaskSender } from "./model";
+import { createReplyLoader, createTaskSender } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
 
 export function AgentActivity(props: ScreenProps) {
@@ -97,12 +97,6 @@ export function AgentActivity(props: ScreenProps) {
   const [sendTask] = useState(() =>
     createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input }), query.invalidate),
   );
-  const [sendReflection] = useState(() =>
-    createReflectionSender(async (input) => {
-      await client.commands.reflect({ agentId, ...input });
-      await client.commands["learning.open"]({ agentId });
-    }),
-  );
   const loadError = query.error ?? currentReplies?.error;
   const enabled = query.data?.agent.enabled ?? false;
   useDraftGuard(
@@ -188,10 +182,8 @@ export function AgentActivity(props: ScreenProps) {
           await query.refresh();
         });
       }}
-      onAction={(actionId, itemId) => {
-        void run(() =>
-          actionId === "reflect" ? sendReflection(itemId) : client.commands["ui.activity.open"]({ agentId, itemId }),
-        );
+      onAction={(_actionId, itemId) => {
+        void run(() => client.commands["ui.activity.open"]({ agentId, itemId }));
       }}
     />
   );

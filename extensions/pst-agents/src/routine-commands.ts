@@ -1,9 +1,10 @@
 import { defineCommand, defineSchedule, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { ownedAgent, selectedAgentId } from "./commands";
+import { deleteRoutine, deleteRoutineBatch } from "./delete-routine";
 import { supervisorId } from "./profiles";
 import { routineSettings } from "./routine-config";
-import { readRoutinePrompt } from "./routine-store";
+import { loadStoredRoutine, readRoutinePrompt, routineKey } from "./routine-store";
 import {
   configureRoutine,
   createRoutine,
@@ -99,7 +100,13 @@ export const show = defineCommand({
   cli: true,
   params: { routineId },
   async run(ctx, input) {
-    const { routine, record, agent } = await loadRoutine(ctx, input.routineId);
+    const { records } = ctx.storage;
+    const record = await records.read(records.id(routineKey(input.routineId)));
+    // A queued alert needs a permanent denial, not a transient lookup failure.
+    const deleted = { id: input.routineId, enabled: false, deleted: true } as const;
+    if (record.deleted) return deleted;
+    const { routine, agent } = await loadStoredRoutine(ctx, input.routineId, record);
+    if (routine.deleting) return { ...deleted, deleting: true } as const;
     return { ...routine, agentEnabled: agent.enabled, prompt: await readRoutinePrompt(ctx.storage, record.asset) };
   },
 });
@@ -147,11 +154,22 @@ const worker = defineCommand({
   automation: true,
   params: { routineId },
   async run(ctx, input) {
-    await reconcileRoutine(ctx, input.routineId, true);
-    const { routine } = await loadRoutine(ctx, input.routineId);
-    if (routine.enabled && routine.nextDueAt <= new Date().toISOString())
-      await dispatchOccurrence(ctx, routine.id, routine.nextDueAt);
-    return { routineId: routine.id };
+    const { routineId } = input;
+    try {
+      await reconcileRoutine(ctx, routineId, true);
+      const { routine } = await loadRoutine(ctx, routineId);
+      if (routine.enabled && routine.nextDueAt <= new Date().toISOString())
+        await dispatchOccurrence(ctx, routineId, routine.nextDueAt);
+    } catch (error) {
+      // Deletion can win at any point after the scheduler queued this ID.
+      const record = await ctx.storage.records.read(ctx.storage.records.id(routineKey(routineId)));
+      if (!record.deleted) {
+        const saved = await loadStoredRoutine(ctx, routineId, record);
+        if (!saved.routine.deleting) throw error;
+        if ((await ctx.account.projectSyncStatus()).state === "local") await deleteRoutineBatch(ctx, saved);
+      }
+    }
+    return { routineId };
   },
 });
 
@@ -181,6 +199,7 @@ export const tick = defineCommand({
     const now = new Date().toISOString();
     // A worker can change nextDueAt, the index sort key. Finish paging the
     // current minute before starting workers so they cannot move the cursor.
+    const local = (await ctx.account.projectSyncStatus().catch(() => undefined))?.state === "local";
     const routineIds = new Set<string>();
     let cursor: string | undefined;
     do {
@@ -194,6 +213,7 @@ export const tick = defineCommand({
             { field: "deviceId", op: "eq", value: deviceId },
             {
               any: [
+                ...(local ? [{ field: "deleting", op: "eq" as const, value: true }] : []),
                 { field: "active", op: "eq", value: true },
                 {
                   all: [
@@ -224,6 +244,7 @@ export const tick = defineCommand({
 export const routineCommands = [
   create,
   configure,
+  deleteRoutine,
   list,
   show,
   pause,

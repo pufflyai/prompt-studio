@@ -3,7 +3,6 @@ import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions
 import {
   acknowledgeDraft,
   createLoader,
-  createReflectionSender,
   createReplyLoader,
   createTaskSender,
   mergePage,
@@ -11,24 +10,6 @@ import {
   refreshRows,
   subscribeAgentData,
 } from "./model";
-
-test("rapid reflection clicks share one request and a retry reuses its key", async () => {
-  const first = Promise.withResolvers<void>();
-  const requests: { runId: string; key: string }[] = [];
-  const send = createReflectionSender(async (request) => {
-    requests.push(request);
-    if (requests.length === 1) await first.promise;
-  });
-  const pending = send("completed-task");
-  expect(send("completed-task")).toBe(pending);
-  await send("another-task");
-  expect(requests.map(({ runId }) => runId)).toEqual(["completed-task", "another-task"]);
-  first.reject(new Error("Lost reflection response"));
-  await expect(pending).rejects.toThrow("Lost reflection response");
-  await send("completed-task");
-  expect(requests[2]).toEqual(requests[0]!);
-  expect(requests).toHaveLength(3);
-});
 
 test("refresh rereads the loaded window and its cursor, including a changed routine on an exhausted second page", async () => {
   let enabled = true;

@@ -9,11 +9,13 @@ export const SOURCE_IMPORT_TAG = "markdown-source-import";
 
 export interface LoadedRichMessage {
   body: string;
+  literalHtml: boolean;
   resolver?: MarkdownUrlResolver;
 }
 
 interface RichMessageStatePluginProps {
   body: string;
+  literalHtml: boolean;
   resolver?: MarkdownUrlResolver;
   isEditable: boolean;
   streaming: boolean;
@@ -22,11 +24,12 @@ interface RichMessageStatePluginProps {
 }
 
 export function RichMessageStatePlugin(props: RichMessageStatePluginProps) {
-  const { body, resolver, isEditable, streaming, loadedRef, sourceDocumentRef } = props;
+  const { body, literalHtml, resolver, isEditable, streaming, loadedRef, sourceDocumentRef } = props;
   const [editor] = useLexicalComposerContext();
   useEffect(() => {
     const previous = loadedRef.current;
-    const sourceUnchanged = previous.body === body && previous.resolver === resolver;
+    const sourceUnchanged =
+      previous.body === body && previous.resolver === resolver && previous.literalHtml === literalHtml;
     if (sourceUnchanged && (!isEditable || sourceDocumentRef.current)) return;
     editor.update(
       () => {
@@ -37,12 +40,12 @@ export function RichMessageStatePlugin(props: RichMessageStatePluginProps) {
           document.importToLexical();
         } else {
           sourceDocumentRef.current = null;
-          importStreamingMarkdownToLexical(body, resolver, streaming && body.startsWith(previous.body));
+          importStreamingMarkdownToLexical(body, resolver, streaming && body.startsWith(previous.body), literalHtml);
         }
-        loadedRef.current = { body, resolver };
+        loadedRef.current = { body, resolver, literalHtml };
       },
       { tag: "history-merge" },
     );
-  }, [body, resolver, isEditable, streaming, editor, loadedRef, sourceDocumentRef]);
+  }, [body, literalHtml, resolver, isEditable, streaming, editor, loadedRef, sourceDocumentRef]);
   return null;
 }

@@ -13,7 +13,12 @@ import { createChatSessionDraft } from "./chat-session-draft";
 import { watchChatSession } from "./chat-session-watch";
 import { createChatSnapshot } from "./chat-snapshot";
 import { createChatProjection } from "./chat-stream-paint";
-import { createChatSubmissionRunner, type DirectChatSubmission, type TrackChatSubmission } from "./chat-submission";
+import {
+  createChatSubmissionRunner,
+  type DirectChatSubmission,
+  type SubmittedDraft,
+  type TrackChatSubmission,
+} from "./chat-submission";
 import { createChatSubmissionHandoff } from "./chat-submission-handoff";
 import { createChatViewReaders, initialChatState, projectChatState, sameChatView } from "./chat-view-state";
 
@@ -36,6 +41,7 @@ export interface ChatSessionInput {
   saveDraft?(draft: ChatDraft): Promise<unknown>;
   /** Keep each edit synchronously, before the asynchronous save settles. */
   stageDraft?(draft: ChatDraft): void;
+  draftSkills?: ReturnType<typeof import("./chat-local-drafts").createLocalChatDraft>["skills"];
 }
 
 /** A provider draft replaces the composer only when nobody typed while the action ran. */
@@ -117,6 +123,21 @@ const captureChatWatchError = (
   };
 };
 
+type Delivery = [directSend?: DirectChatSubmission, draft?: SubmittedDraft];
+
+const submissionOrigin = ([directSend, draft]: Delivery) => ({ directSend, ...draft });
+
+const ownsDraft = (
+  action: ChatRendererAction,
+  origin: ReturnType<typeof submissionOrigin>,
+  draft: ChatDraft,
+  edits: number,
+) =>
+  action.type === "submit" &&
+  !action.questionResponse &&
+  (origin.draftText ?? action.text) === draft.text &&
+  (origin.draftEdits ?? edits) === edits;
+
 /** One owner per project/view/resource, shared across page/panel changes. */
 export const createChatSession = (input: ChatSessionInput) => {
   let state = initialChatState(input.initial);
@@ -161,7 +182,7 @@ export const createChatSession = (input: ChatSessionInput) => {
         item.returned?.draftEdits === drafts.edits() &&
         !state.pending?.some((next) => next.message.id === item.message.id),
     );
-    if (delivered?.returned) drafts.change(delivered.returned.previous);
+    delivered?.returned?.restore(drafts.change);
     if (expectedValues && merged.valuesChanged) {
       drafts.changed(capturedSave);
       // Only draft-dependent reads can replay outdated controls over the action result.
@@ -246,20 +267,20 @@ export const createChatSession = (input: ChatSessionInput) => {
     changeDraft: drafts.change,
     fail,
   });
-  const run = (action: ChatRendererAction, handler = input.action, directSend?: DirectChatSubmission) => {
+  const run = (action: ChatRendererAction, handler = input.action, ...delivery: Delivery) => {
+    const origin = submissionOrigin(delivery);
     if (retired) return Promise.reject(new Error("Chat authority is closed"));
     const work = input.captureWork?.() ?? (<T>(run: () => Promise<T>) => run());
     const release = pin();
     const capturedSave = input.captureSaveDraft?.();
     const admittedChange = (update: Partial<ChatDraft>) => drafts.change(update, capturedSave);
     const admittedExecute = (action: ChatRendererAction, handler = input.action) => {
-      if (action.type === "submit" && !action.questionResponse && action.text === state.draft.text)
-        submittingDraft = state.draft;
+      if (ownsDraft(action, origin, state.draft, drafts.edits())) submittingDraft = state.draft;
       return execute(action, handler, capturedSave);
     };
     const running = work<Awaited<ReturnType<typeof execute>> | undefined>(() =>
       action.type === "submit"
-        ? submit(action, handler, { execute: admittedExecute, changeDraft: admittedChange, directSend })
+        ? submit(action, handler, { execute: admittedExecute, changeDraft: admittedChange, ...origin })
         : trackChatActionExecution(
             input.actionOperations,
             action,
@@ -277,8 +298,9 @@ export const createChatSession = (input: ChatSessionInput) => {
     reader.reset();
     finite.stop();
   };
+  const readView = () => (retired ? retiredState : state);
   return {
-    ...createChatViewReaders(() => (retired ? retiredState : state), projection.subscriptions.subscribe),
+    ...createChatViewReaders(readView, projection.subscriptions.subscribe, input.draftSkills),
     query: finite.query,
     actionOperations: input.actionOperations,
     suspend: stop,
@@ -294,6 +316,7 @@ export const createChatSession = (input: ChatSessionInput) => {
       if (!retired) drafts.change(update);
     },
     ...createChatSubmissionHandoff(() => state.pending, publish),
+    draftRevision: drafts.edits,
     storedDraft: drafts.storedDraft,
     ...createChatDraftRestoration({ ...input, active: () => !retired, read: readState, publish }, drafts.change),
     run,

@@ -17,6 +17,7 @@ export type Delivery = {
   target: SlackTarget;
   grantId: string;
   grantRevision?: string;
+  sourceRevision?: string;
   alertSource?: string;
   grantSubject?: GrantSubject;
   workerId?: string;
@@ -156,7 +157,7 @@ const attemptDelivery = async ({
   try {
     const authorizeWrite = () => authorize(sending);
     outcome = await transport.post(
-      sending.target.threadTs
+      sending.target.threadTs || sending.sourceRevision
         ? { target: sending.target, text, authorize: authorizeWrite }
         : { target: sending.target, text },
     );

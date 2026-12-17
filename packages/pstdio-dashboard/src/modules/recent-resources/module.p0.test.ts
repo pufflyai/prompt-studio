@@ -43,7 +43,11 @@ const harness = (values = new Map<string, PreferenceValue>()) => {
       slots: [],
     });
   }
-  const module = w.registerModule(createRecentResourcesModule());
+  const module = w.registerModule(
+    createRecentResourcesModule(async (_projectId, refs) =>
+      refs.map((resource) => ({ resource, target: open(resource.type, resource.id) })),
+    ),
+  );
   w.pageLocations.setProject("one");
   return {
     w,
@@ -333,4 +337,52 @@ test("syncing unrelated archived sessions leaves recent resources alone", async 
     await restored.w.dispose();
     await w.dispose();
   }
+});
+
+test("recent opens precede live activity results and searches keep provider relevance", async () => {
+  const { w } = harness();
+  const recent = { ...resource("session", "older"), shorthand: "quick-lime" };
+  await w.navigation.openTarget({ ...open("session", "older"), resource: recent });
+  await w.navigation.openTarget(open("session", "legacy"));
+  await w.navigation.openTarget({
+    ...open("session", "archived"),
+    resource: { ...resource("session", "archived"), shorthand: "warm-lime", metadata: { archived: true } },
+  });
+  w.commandPaletteResources.registerProvider({
+    id: "sessions",
+    resourceKind: "session",
+    title: "Sessions",
+    query: async () =>
+      Array.from({ length: 23 }, (_, i) => ({
+        id: String(i),
+        label: String(i),
+        resource: resource("session", String(i)),
+        activate() {},
+      })),
+  });
+  const list = async (query: string) =>
+    (await w.commandPaletteResources.queryProviders({ query, limit: 20 }))[0]!.results;
+  const items = await list("");
+  expect(items).toHaveLength(20);
+  expect(items[0]?.label).toBe("quick-lime · older");
+  expect((await list("0"))[0]?.label).toBe("0");
+  w.resources.removed(recent);
+  expect((await list(""))[0]?.label).toBe("0");
+  await w.dispose();
+});
+
+test("recent workspaces rank their own rows without promoting file search targets", async () => {
+  const { w } = harness();
+  await w.navigation.openTarget(open("workspace", "24"));
+  const rows = Array.from({ length: 25 }, (_, i) => ({ resource: resource("workspace", String(i)) }));
+  expect(w.commandPaletteResources.recentFirst(rows)[0]?.resource.id).toBe("24");
+  w.commandPaletteResources.registerProvider({
+    id: "files",
+    title: "Files",
+    query: async () =>
+      ["one", "two"].map((id) => ({ id, label: id, resource: resource("workspace", "24"), activate() {} })),
+  });
+  const [files] = await w.commandPaletteResources.queryProviders({ query: "", limit: 20 });
+  expect(files?.results.map((row) => row.id)).toEqual(["one", "two"]);
+  await w.dispose();
 });

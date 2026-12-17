@@ -1,6 +1,6 @@
 # Supervisor
 
-Supervisor keeps approved instructions and project memory as you start new Prompt Studio sessions. Use an installed, authenticated harness and a ready project folder on the assigned device. Supervisor can receive approved Slack messages there even when Cloud sync is unavailable. History cleanup and profile deletion still require a local project. The agent stays on the device where you create it.
+Supervisor keeps approved instructions and project memory as you start new Prompt Studio sessions. Use an installed, authenticated harness and a ready project folder on the assigned device. Supervisor can receive messages from saved Slack sources there even when Cloud sync is unavailable. History cleanup and profile deletion still require a local project. The agent stays on the device where you create it.
 
 Install the extension from the project directory with the path to this package.
 
@@ -8,7 +8,7 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Expand **Supervisor** in the project navigation panel. Choose **Set up Supervisor** and select an installed agent and model. Choose **Instructions** to edit the instructions and **Save** in the header to apply changes. **Reset** restores the last saved instructions. The gear in the header opens **Supervisor configuration**. **Channels** lists saved destinations and lets you grant or revoke access individually. Editing Instructions, memory or configuration keeps existing channel access; new Slack threads use the current Instructions and memory. **Memories** and **Routines** each have their own section.
+Expand **Supervisor** in the project navigation panel. Choose **Set up Supervisor** and select an installed agent and model. Choose **Instructions** to edit the instructions and **Save** in the header to apply changes. **Reset** restores the last saved instructions. The gear in the header opens **Supervisor configuration**. Manage [Slack sources](../pst-channels/README.md#use-supervisor) in Channels. **Memories** and **Routines** each have their own section.
 
 In **Activity**, type in **Leave a reply…** below the last message in a conversation. Each conversation keeps its own draft. Use the paperclip on the left to attach files. Send a message from the bottom composer to start a separate conversation. Choose the **Open in Sessions** icon in the top right of a conversation to open its full session. The feed lists the next three scheduled routines in local time above the composer. Choose **Cancel this run** beside a scheduled time and confirm to skip that occurrence and keep future runs scheduled.
 
@@ -39,7 +39,7 @@ Supervisor uses the default project folder. Saving Supervisor configuration move
 
 ## Project memory
 
-Keep project facts in MEMORY.md and manage its individual entry cards in **Supervisor → Memories**. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. An overflowing or stale batch leaves the approved document unchanged. Review the latest saved version before reapplying a stale draft. An entry deleted elsewhere cannot be overwritten by that draft; restoring its content requires explicitly adding a new entry. Typing during a pending save stays in the editor for the next save.
+Keep project facts in MEMORY.md and manage its individual entry cards in **Supervisor → Memories**. It holds up to 128 entries of NFC-normalized Markdown, with no limit on the total length. A stale batch leaves the approved document unchanged. Review the latest saved version before reapplying a stale draft. An entry deleted elsewhere cannot be overwritten by that draft; restoring its content requires explicitly adding a new entry. Typing during a pending save stays in the editor for the next save.
 
 ```sh
 pst pstdio.agents memory read --agent-id <agent-id>
@@ -90,34 +90,15 @@ bun run --cwd extensions/pst-agents typecheck
 pst extensions check ./extensions/pst-agents
 ```
 
-## Review learned memory
-
-Learning starts off and requires a local project because reviews use private session excerpts. Open **Supervisor → Memories**, choose **Learning settings** beside **Review proposals**, and enable **Review completed tasks**. Reviews open a new session using Supervisor’s configured model and ordinary workspace permissions. The session receives excerpts from one completed request and the current project memory. If you change Supervisor’s configuration, enable learning again to authorize the new settings.
-
-A successfully completed task can reserve one review. The daily limit is 1–10 reviews per Supervisor per UTC day (10 by default). Reviews may incur model costs. Supervisor checks for an answer for up to 10 minutes. A reply received after that deadline cannot become a proposal. It uses bounded saved history and accepts only a complete text answer from the exact review request.
-
-Open a pending proposal to read its source message excerpts, reason and complete before/after memory. Choose **Approve** or **Reject** in the expanded row. Choose **All reviews** to see earlier decisions without leaving Memories. Approval publishes only the exact proposed MEMORY.md revision. A stale memory or learning policy leaves published memory unchanged; reject the stale proposal and request a new reflection.
-
-Disabling learning prevents new submissions and discards results from unfinished reviews. An ordinary review session the host already accepted may continue, including one waiting in the queue. Use Sessions to manage that session. Pending proposals expire after 30 days; terminal review files and records are removed after 90 days. Cleanup only selects profiles assigned to the current device. Unapproved memory snapshots cannot be read, restored or listed as approved history and are removed after 30 days. Approved memory and its minimal source provenance follow the normal memory retention policy.
-
-Only the project owner may configure learning or approve or reject memory proposals. Use the verified native owner dashboard for these actions. Ordinary CLI requests cannot perform these writes on the current host. The host must provide verified project-scoped invocation authority (PS-1497); a command source label or a known revision does not grant owner consent.
-
-Read and reflection commands are also available to agents:
-
-```sh
-pst pstdio.agents learning policy --agent-id <agent>
-pst pstdio.agents learning list --agent-id <agent>
-pst pstdio.agents learning show --proposal-id <proposal>
-pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <reflection-key>
-```
-
 ## Project checks every four hours
 
 New Supervisors check the project every four hours, starting at midnight UTC. By default, Supervisor delegates implementation and repairs to other agents. If nobody is available, it records the blocker and checks again later. It tracks engineering work in your project's ticket manager and assigns available agents through linked sessions where supported. It investigates failed checks with the owner and checks for progress before intervening in supervised work. If no ticket is ready, it looks for one small improvement backed by evidence.
 
 Updates explain what changed for the milestone, what a wait blocks and what comes next. They link to the sessions, tickets, pull requests and checks they name. Supervisor replies in plain English and covers one topic at a time. A decision reply opens with one bold question and follows with brief reasoning. Supervisor can schedule a separate wake for the next topic. Ask for a comprehensive summary when you need one. Activity keeps automation instructions in the underlying session.
 
-Supervisor decides whether to include a separate message for an approved Channels destination. To enable delivery, [configure Supervisor alerts](../pst-channels/README.md#supervisor-alerts). Without approval the reply stays in Activity.
+Supervisor can include a separate message for a [saved Slack source](../pst-channels/README.md#supervisor-alerts). Without a matching source, the reply stays in Activity.
+
+In a local project, use the trash icon and choose **Delete routine** to remove a schedule and its occurrence history. Wait for any active run to finish first. Past tasks remain in Activity. If cleanup is interrupted, the scheduler resumes it while the project remains local. Supervisor checks that the project is local before submitting each batch of up to 99 occurrences. A batch already submitted can finish after sync starts. You can also choose **Finish deletion** in Routines or retry the delete command with the original routine ID and revision.
 
 Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates. You can ask an existing Supervisor to schedule a wake in Activity, or add that guidance to its instructions and routine prompt.
 
@@ -152,6 +133,7 @@ pst pstdio.agents routines create --agent-id <agent> \
   --time 09:00 --timezone Europe/Stockholm --prompt 'Review the changes.'
 pst pstdio.agents routines list --agent-id <agent>
 pst pstdio.agents routines history --routine-id <routine>
+pst pstdio.agents routines delete --routine-id <routine> --expected-revision <revision>
 ```
 
 Earlier saved prompts, configuration revisions and occurrence payloads remain readable. Legacy executable checks are no longer invoked. Already accepted work still recovers from its original receipt and frozen prompt.
@@ -189,6 +171,3 @@ Candidate source checks do not qualify an older installed host. Publish the
 supporting host/SDK and pin a supporting public SDK dependency before releasing
 this extension. USER.md and cross-device/shared private knowledge remain gated.
 
-Turning Supervisor Off prevents new learning admission. Already accepted learning reviews remain recoverable and may finish for explicit approval; Off does not cancel them. New reviews check the observed Supervisor and review-record revisions together at admission.
-Automatic learning covers tasks started under the current enabled learning policy and ignores sources older than 90 days. Choose **Reflect** on a completed task in Activity to request a review of that task, including one started before opt-in or under a previous review executor. CLI reflection uses an explicit request key.
-The minute dispatcher catches up foreground receipts even when completion arrives before receipt persistence. Source, cancellation and pending-review work each use durable keyset positions and at most 50 records per page, so failed newest work cannot starve older work. Budget reservation and queued admission compare the current Agent and policy together. Approval also enforces the 30-day proposal expiry before publication, including after offline periods.

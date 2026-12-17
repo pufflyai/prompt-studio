@@ -147,7 +147,7 @@ function MessagePartsContent(props: MessagePartsProps) {
               },
             }}
           >
-            <RichMessage defaultState={part.text} fullWidth />
+            <RichMessage defaultState={part.text} fullWidth scrollable={false} />
           </Box>,
         );
         break;

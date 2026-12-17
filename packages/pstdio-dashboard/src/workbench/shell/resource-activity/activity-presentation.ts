@@ -5,6 +5,9 @@ import {
   workbenchText,
 } from "@/workbench/model/shared/localization";
 
+type SessionEntry = Pick<ResourceActivityEntry, "sessionId">;
+export const discussionSession = (entry: SessionEntry, root?: SessionEntry) => entry.sessionId ?? root?.sessionId;
+
 const valueText = (value: unknown) => {
   if (value === null || value === undefined) return workbenchText("none");
   return typeof value === "string" ? value : JSON.stringify(value);

@@ -1,14 +1,36 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import type { Page } from "playwright-core";
+import type { Page, Request } from "playwright-core";
 import type { ExtensionHostDiagnostic } from "pstdio-extensions/bridge/diagnostics";
 import type { observeSmokePage } from "./smoke-observations";
 import type { SmokeResult } from "./smoke-result";
 
-export const waitForSmokeCondition = async (predicate: () => boolean | Promise<boolean>, signal: AbortSignal) => {
+// Report only request methods, origins and paths; queries and bodies may carry credentials.
+// Encode the separators so every valid path stays one unambiguous list item.
+const describePending = (pending: Set<Request>) =>
+  [...pending]
+    .map((request) => {
+      const url = new URL(request.url());
+      const path = url.pathname.replace(
+        /[(),;]/g,
+        (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+      );
+      return `${request.method()} ${url.origin}${path}`;
+    })
+    .join(", ") || "none";
+// Name the stalled condition and pending requests so a missed deadline can be attributed without raw browser output.
+export const waitForSmokeCondition = async (
+  predicate: () => boolean | Promise<boolean>,
+  signal: AbortSignal,
+  condition: string,
+  pending: Set<Request>,
+) => {
   const deadline = Date.now() + 10_000;
   while (!(await predicate())) {
     signal.throwIfAborted();
-    if (Date.now() > deadline) throw new Error("Dashboard readiness deadline exceeded (10000ms).");
+    if (Date.now() > deadline)
+      throw new Error(
+        `Dashboard readiness deadline exceeded (10000ms) waiting for ${condition}; pending: ${describePending(pending)}.`,
+      );
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 };
@@ -28,13 +50,18 @@ export interface SmokeVisit {
 }
 export const checkSmokeComposition = async (input: SmokeVisit, start: number) => {
   const { page, inventory, result, signal, observation } = input;
-  await waitForSmokeCondition(async () => {
-    if (observation.pending.size > 0) return false;
-    await page.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-    );
-    return observation.pending.size === 0;
-  }, signal);
+  await waitForSmokeCondition(
+    async () => {
+      if (observation.pending.size > 0) return false;
+      await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      );
+      return observation.pending.size === 0;
+    },
+    signal,
+    "network idle",
+    observation.pending,
+  );
   if (await page.locator('[data-workbench-renderer="missing"]').count())
     throw new Error("An active view has no registered renderer.");
 
@@ -53,6 +80,8 @@ export const checkSmokeComposition = async (input: SmokeVisit, start: number) =>
                 (event.event === "webview-ready" || event.event === "webview-error"),
             ),
         signal,
+        `webview ready (${view.id})`,
+        observation.pending,
       );
       const failed = hasHostFailure(
         observation.events.slice(start).filter((event) => event.contributionId === view.id),
@@ -84,6 +113,8 @@ export const visitSmokePage = async (
           .slice(start)
           .some((event) => event.event === "registration-ready" && event.projectId === projectId),
       signal,
+      "host registration",
+      observation.pending,
     );
     const mainRegion = page
       .locator(`[data-workbench-page=${JSON.stringify(item.page.id)}]`)

@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
-import french from "../l10n/fr.json" with { type: "json" };
 import { conversationProblem } from "./conversation-problems";
-import { issueGrantParams } from "./grant-commands";
 
 test.each([
   ["request_failed", /check the session/i, /vérifiez la session/i],
@@ -20,18 +18,4 @@ test.each([
 
 test("keeps unknown diagnostic text out of the conversation", () => {
   expect(conversationProblem("unexpected transport detail", "fr")).toBeNull();
-});
-
-test("keeps stable authorization choices and gives each a French label", () => {
-  const translations: Readonly<Record<string, string>> = french;
-  expect(
-    issueGrantParams.kind.options.map(({ value, localizedLabel }) => [
-      value,
-      typeof localizedLabel === "object" ? translations[localizedLabel.$l10n] : undefined,
-    ]),
-  ).toEqual([
-    ["human", "Mes actions dans le tableau de bord"],
-    ["session-request", "Demande de session précise"],
-    ["automation", "Exécution d’automatisation précise"],
-  ]);
 });

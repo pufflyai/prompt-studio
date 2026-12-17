@@ -21,7 +21,6 @@ export interface ActivityTurn {
   actions: { id: string; summary: string; createdAt: string }[];
   startsSession: boolean;
   canReply: boolean;
-  canReflect: boolean;
   canOpen: boolean;
   needsResolution: boolean;
 }
@@ -49,7 +48,7 @@ export interface ActivityViewProps {
   onCancelUpcoming(action: UpcomingAction): void;
   onThread(id?: string): void;
   onToggle(enabled: boolean): void;
-  onAction(actionId: "open" | "reflect", itemId: string): void;
+  onAction(actionId: "open", itemId: string): void;
   onRetry?(): void;
 }
 

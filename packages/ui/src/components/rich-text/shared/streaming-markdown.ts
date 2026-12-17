@@ -101,6 +101,11 @@ const reconcileChildren = (parent: ElementNode, nextNodes: LexicalNode[], animat
   }
 };
 
-export const importStreamingMarkdownToLexical = (markdown: string, resolver?: MarkdownUrlResolver, animate = true) => {
-  reconcileChildren($getRoot(), createMarkdownLexicalNodes(markdown, resolver), animate);
+export const importStreamingMarkdownToLexical = (
+  markdown: string,
+  resolver?: MarkdownUrlResolver,
+  animate = true,
+  literalHtml = false,
+) => {
+  reconcileChildren($getRoot(), createMarkdownLexicalNodes(markdown, resolver, literalHtml), animate);
 };

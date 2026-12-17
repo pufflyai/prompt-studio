@@ -11,6 +11,7 @@ import {
   workbenchPanelRegions,
 } from "../../model/registries/layout/layout-regions";
 import { getWorkbenchQueries } from "../../model/workbench-queries";
+import { recordCreatedSession } from "../../renderers/chat/chat-references";
 import type { NativeChatHostProps } from "../../renderers/chat/native-chat-host";
 import { NativeChatView } from "../../renderers/chat/native-chat-view";
 import type { RegisterWorkbenchExtensionContributionsInput } from "../host/workbench-extension-host-types";
@@ -119,6 +120,12 @@ const trimInactiveSlots = (slots: Map<string, { active: number }>) => {
   }
 };
 
+// The project's Compose page has no persisted session until the first send.
+const composeResource = (extensionId: string, projectId: string): ResourceRef | undefined =>
+  extensionId === "pstdio.session-browser"
+    ? { type: "session-draft", id: projectId, extensionId: "pstdio", projectId }
+    : undefined;
+
 export const createChatRendererOwner = (
   initialInput: RegisterWorkbenchExtensionContributionsInput,
   view: ChatRecord,
@@ -162,6 +169,11 @@ export const createChatRendererOwner = (
         view.id,
         draftKey,
         owner?.presentationKey ?? presentationKey,
+        (params, resource) => {
+          const action = params.action as ChatRendererAction | undefined;
+          if (action?.type === "submit" && !action.questionResponse)
+            recordCreatedSession(owner!.session, action.text, resource);
+        },
         (params) => (resource, value) => {
           const state = owner!.session.getSnapshot();
           const action = params.action as ChatRendererAction | undefined;
@@ -294,7 +306,7 @@ export const createChatRendererOwner = (
                 placementOpen: render.placementOpen,
                 placementSelected: render.placementSelected,
                 workbench: render.workbench,
-                resource: render.instance.resource,
+                resource: render.instance.resource ?? composeResource(view.extensionId, input.projectId),
                 extensionId: view.extensionId,
                 emptyTitle: body.emptyTitle === undefined ? undefined : text(body.emptyTitle),
                 emptyDescription: body.emptyDescription === undefined ? undefined : text(body.emptyDescription),

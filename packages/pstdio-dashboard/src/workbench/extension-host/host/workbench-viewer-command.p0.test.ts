@@ -52,6 +52,7 @@ test("a late command result cannot change a Side viewer that already switched, o
   await openSide("draft", "draft");
   const viewer = side();
   const replacements: string[] = [];
+  const receipts: string[] = [];
   let complete!: (value: unknown) => void;
   const pending = executeWorkbenchExtensionCommandResponse(
     {
@@ -63,7 +64,12 @@ test("a late command result cannot change a Side viewer that already switched, o
         }),
     },
     "create",
-    { placement: viewer.placementIdentity, onViewerReplace: (resource) => replacements.push(resource.id) },
+    {
+      resource: viewer.resource,
+      placement: viewer.placementIdentity,
+      onViewerReplace: (resource) => replacements.push(resource.id),
+      onReplacementResult: (resource) => receipts.push(resource.id),
+    },
   );
   w.viewers.change(viewer.placementIdentity!, {
     operation: "switch",
@@ -86,6 +92,7 @@ test("a late command result cannot change a Side viewer that already switched, o
     },
   });
   await pending;
+  expect(receipts).toEqual(["created"]);
   expect(replacements).toEqual([]);
   expect(side().resource?.id).toBe("picked");
   expect(w.pages.store.getState().location?.page).toEqual(viewerPage("other"));

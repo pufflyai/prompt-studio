@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { destinationChoices } from "./alert-setup";
 import { inboundCommands } from "./bindings";
+import { channelCommands } from "./commands";
 import { connectionCommands } from "./connection";
 import { allowsInbound, inboxIndexes, readBinding } from "./inbound-store";
 import { channelSettings } from "./settings";
-import { channelIndexes, readConnection, readDestination, writeConnection, writeDestination } from "./store";
+import { channelIndexes, readConnection, readDestination, save, writeConnection, writeDestination } from "./store";
 import { removeSource, saveSource, targetOptions } from "./target-options";
 
 const setup = async (connectionDevice: string | null = "device") => {
@@ -210,17 +210,12 @@ test("one Slack connection has independent sources with one target each, includi
   await saveSource.run(ctx, first);
   const second = { ...(await action(ctx)), channel: "C456", target: "new", harness, respond: "mentions" };
   await saveSource.run(ctx, second);
-  expect((await destinationChoices.run(ctx, {})).map((item) => item.value).sort()).toEqual([
-    "default@T123/C123",
-    "slack-c456@T123/C456",
-  ]);
   expect(await connectionCommands.status.run(ctx, {})).toMatchObject({
     defaultReplies: "bound",
     supervisorAlerts: "off",
   });
   const destinations = await storage.records.query({ index: "destinations", limit: 10 });
   expect(destinations.records.map((r) => r.fields.channelId).sort()).toEqual(["C123", "C456"]);
-  expect((await storage.records.query({ index: "grants", limit: 10 })).records).toHaveLength(0);
   const a = (await readBinding(storage, "C123")).value;
   const b = (await readBinding(storage, "C456")).value;
   expect(a?.harness).toEqual(harness);
@@ -291,12 +286,66 @@ test("only eligible targets are listed and changing the target replaces its conf
   available.extensions[1]!.status = "loaded";
   ctx.extensions!.list = async () => available;
   let enabled = false;
-  ctx.commands.execute = (async () => ({
+  ctx.commands.execute = (async (ref) => ({
     ok: true,
     status: "success",
-    value: { items: [{ enabled, id: "project-agent" }] },
+    value:
+      ref.id === "external-policy"
+        ? { contractVersion: 1, revision: "source:current", agentId: "project-agent" }
+        : { items: [{ enabled, id: "project-agent" }] },
   })) as typeof ctx.commands.execute;
   expect((await targetOptions.run(ctx, {})).some((c) => c.label === "Supervisor")).toBe(false);
   enabled = true;
   expect((await targetOptions.run(ctx, {})).some((c) => c.label === "Supervisor")).toBe(true);
+  await saveSource.run(ctx, { ...(await action(ctx, "edit-source", "C123")), target: "supervisor/project-agent" });
+  expect((await readBinding(storage, "C123")).value?.agentTarget).toEqual({
+    agentId: "project-agent",
+    revision: "source:current",
+  });
+  expect(await connectionCommands.status.run(ctx, {})).toMatchObject({ supervisorAlerts: "active" });
+});
+
+test("a failed source save leaves no writable destination and removing a source stops automatic sends", async () => {
+  const { ctx, storage } = await setup();
+  const current = await readConnection(storage);
+  ctx.process.run = async () => {
+    await writeConnection(storage, current.record, { ...current.value!, generation: 2 });
+    return {
+      exitCode: 0,
+      stdout: JSON.stringify({ teamId: "T123", appId: "A123", channelName: "second" }),
+      stderr: "",
+    };
+  };
+  const input = async () => ({ ...(await action(ctx)), channel: "C456", target: "new", harness, respond: "mentions" });
+  await expect(saveSource.run(ctx, await input())).rejects.toThrow("Slack changed");
+  expect((await readDestination(storage, "slack-c456")).value).toBeUndefined();
+  expect((await readBinding(storage, "C456")).value).toBeUndefined();
+  ctx.process.run = async () => ({
+    exitCode: 0,
+    stdout: JSON.stringify({ teamId: "T123", appId: "A123", channelName: "second" }),
+    stderr: "",
+  });
+  await saveSource.run(ctx, await input());
+  const send = () => channelCommands.send.run(ctx, { channel: "#second", message: "test" });
+  expect((await send()).target.channelId).toBe("C456");
+  await removeSource.run(ctx, await action(ctx, "remove-source", "C456"));
+  await expect(send()).rejects.toMatchObject({ code: "access_denied" });
+});
+
+test("an older automatic destination from a rejected save requires an active source", async () => {
+  const { ctx, storage } = await setup();
+  const saved = await readDestination(storage, "default");
+  await save(storage, saved.record, {
+    schema: 1,
+    alias: "default",
+    teamId: "T123",
+    channelId: "C123",
+    audienceRevision: "legacy",
+  });
+  const send = () => channelCommands.send.run(ctx, { message: "test" });
+  await expect(send()).rejects.toMatchObject({ code: "access_denied" });
+  await saveSource.run(ctx, { ...(await action(ctx)), channel: "C123", target: "new", harness, respond: "mentions" });
+  expect((await send()).target.channelId).toBe("C123");
+  await removeSource.run(ctx, await action(ctx, "remove-source", "C123"));
+  await expect(send()).rejects.toMatchObject({ code: "access_denied" });
 });

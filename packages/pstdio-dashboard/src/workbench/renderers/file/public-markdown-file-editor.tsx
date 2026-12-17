@@ -17,6 +17,7 @@ interface PublicMarkdownFileEditorProps {
   placeholder?: string;
   sectionNavigation?: MarkdownEditorProps["sectionNavigation"];
   selectionToolbar?: MarkdownEditorProps["selectionToolbar"];
+  onOpenLink?: MarkdownEditorProps["onOpenLink"];
   onSourceSelection?: MarkdownEditorProps["onSourceSelection"];
   onActiveSectionChange?: MarkdownEditorProps["onActiveSectionChange"];
   errorNotice?: ReactNode;
@@ -61,6 +62,7 @@ export const PublicMarkdownFileEditor = (props: PublicMarkdownFileEditorProps) =
             placeholder={placeholder}
             sectionNavigation={sectionNavigation}
             selectionToolbar={props.selectionToolbar}
+            onOpenLink={props.onOpenLink}
             onSourceSelection={props.onSourceSelection}
             onActiveSectionChange={onActiveSectionChange}
             isEditable={open && presentation.owns(session) && state.editable && !state.closing}

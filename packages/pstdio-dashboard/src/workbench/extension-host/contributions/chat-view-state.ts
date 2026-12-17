@@ -34,10 +34,11 @@ export const projectChatState = (
   const unchanged =
     next.conversation.messages === state.conversation.messages &&
     next.conversation.queuedFollowUps === state.conversation.queuedFollowUps &&
+    next.conversation.streaming === state.conversation.streaming &&
     next.pending === state.pending;
-  return unchanged
-    ? next
-    : { ...next, ...present(next.conversation.messages ?? [], next.pending, next.conversation.queuedFollowUps) };
+  if (unchanged) return next;
+  const { messages = [], queuedFollowUps, streaming } = next.conversation;
+  return { ...next, ...present(messages, next.pending, queuedFollowUps, Boolean(streaming)) };
 };
 
 type ChatState = ReturnType<typeof initialChatState>;
@@ -64,8 +65,9 @@ const createChatViewReader = (read: () => ChatState) => {
 export const createChatViewReaders = (
   read: () => ReturnType<typeof initialChatState>,
   subscribe: (listener: () => void) => () => void,
+  skills?: ReturnType<typeof import("./chat-local-drafts").createLocalChatDraft>["skills"],
 ) => ({
   getSnapshot: read,
   getViewSnapshot: createChatViewReader(read),
-  draftText: { subscribe, getSnapshot: () => read().draft.text },
+  draftText: { ...skills, subscribe, getSnapshot: () => read().draft.text },
 });

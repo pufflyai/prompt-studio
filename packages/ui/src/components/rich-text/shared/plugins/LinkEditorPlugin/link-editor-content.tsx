@@ -2,6 +2,7 @@ import { Link as ChakraLink, IconButton, Input, Stack } from "@chakra-ui/react";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import type React from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
+import { useMarkdownLinkOpener } from "../../markdown-link-opener-context";
 
 interface LinkEditorContentProps {
   isActive: boolean;
@@ -35,6 +36,7 @@ export function LinkEditorContent(props: LinkEditorContentProps) {
     onEdit,
     onRemove,
   } = props;
+  const openLink = useMarkdownLinkOpener();
 
   if (!isActive) {
     return null;
@@ -90,6 +92,13 @@ export function LinkEditorContent(props: LinkEditorContentProps) {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={(event) => {
+          if (openLink?.(href)) event.preventDefault();
+        }}
+        // Middle-click would open host pages in a new browser tab.
+        onAuxClick={(event) => {
+          if (event.button === 1 && openLink?.(href)) event.preventDefault();
+        }}
         className="link-editor-url-field"
         fontSize="sm"
         textDecoration="underline"

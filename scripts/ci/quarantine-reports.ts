@@ -28,29 +28,38 @@ const detailedFailureMessages = (messages: string[] = []) => {
   );
 };
 
+// A case may carry several entries, one per owned failure signature on the same platform.
+const distinctCases = (expected: ExpectedCase[]) => [
+  ...new Map(expected.map((entry) => [`${entry.file}:${entry.name}`, entry])).values(),
+];
+
+const matchesSignature = (messages: string[], signature?: string[]) =>
+  !signature ||
+  (signature.length > 0 &&
+    messages.length > 0 &&
+    messages.every((message) => signature.every((text) => message.includes(text))));
+
 export const verifyBunQuarantineCases = (reported: ReportedCase[], expected: ExpectedCase[]) => {
   let failures = 0;
-  for (const entry of expected) {
+  const cases = distinctCases(expected);
+  for (const entry of cases) {
     const found = reported.filter((actual) => matchesCase(actual, entry));
     if (found.length !== 1 || !["success", "failure"].includes(found[0]!.outcome))
       throw new Error(`Quarantine case must execute exactly once: ${entry.file}: ${entry.name}`);
     const actual = found[0]!;
     if (actual.outcome === "failure") {
-      const signature = entry.failureMessageIncludes;
       const messages = detailedFailureMessages(actual.errorMessages);
-      if (
-        signature &&
-        (!signature.length ||
-          !messages.length ||
-          messages.some((message) => !signature.every((text) => message.includes(text))))
-      )
+      const signatures = expected
+        .filter((candidate) => candidate.file === entry.file && candidate.name === entry.name)
+        .map((candidate) => candidate.failureMessageIncludes);
+      if (!signatures.some((signature) => matchesSignature(messages, signature)))
         throw new Error(`Unexpected quarantine failure: ${entry.file}: ${entry.name}`);
       failures++;
     }
   }
   if (reported.some((actual) => actual.outcome !== "skipped" && !expected.some((entry) => matchesCase(actual, entry))))
     throw new Error("Unexpected quarantine execution");
-  return { executed: expected.length, failures };
+  return { executed: cases.length, failures };
 };
 
 export const verifyQuarantineReport = (xml: string, expected: ExpectedCase[], root: string, cwd: string) => {
@@ -97,7 +106,7 @@ export const verifyPlaywrightQuarantineReport = (
     suites.flatMap((suite) => [...(suite.specs ?? []), ...specs(suite.suites ?? [])]);
   if (report.errors?.length) throw new Error("Incomplete browser quarantine report");
   const found = specs(report.suites);
-  if (found.length !== expected.length) throw new Error("Incomplete browser quarantine report");
+  if (found.length !== distinctCases(expected).length) throw new Error("Incomplete browser quarantine report");
   const records = found.map((entry) => {
     const results = entry.tests.flatMap((test) => test.results);
     if (results.length !== 1 || !["passed", "failed", "timedOut"].includes(results[0]!.status))

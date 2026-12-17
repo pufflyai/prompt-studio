@@ -91,6 +91,8 @@ export interface ResourceKindContribution {
   icon?: string;
   /** Read current owner data without storing a second copy in the workbench. */
   resolve?(resource: ResourceRef): ResourceRef | undefined;
+  /** Ask the owner for the current resource. Resolves to null when it no longer exists. */
+  lookup?(resource: ResourceRef, signal: AbortSignal): Promise<ResourceRef | null>;
   subscribe?(listener: () => void): Disposable | (() => void);
 }
 export interface RegisteredResourceKind extends ResourceKindContribution, RegisteredContributionMetadata {}

@@ -18,7 +18,7 @@ type TargetLookup = Installation & {
   prompt?: string;
   attachments?: { file_id: string }[];
 };
-type PolicyResult = TargetSelection & { contractVersion: 1 };
+type PolicyResult = TargetSelection & { contractVersion: 1; enabled?: boolean };
 type TargetResult = {
   contractVersion: 1;
   runId: string;
@@ -37,9 +37,10 @@ const commands = {
   read: commandRef<TargetLookup, TargetResult>({ extensionId: "pstdio.agents", id: "external-receipt" }),
 };
 
-const notAvailable = () => channelError("target_unavailable", "The approved Agents target is unavailable or changed.");
+const notAvailable = () =>
+  channelError("target_unavailable", "Check that Supervisor is installed and available on this device.");
 
-export const resolveAgentApproval = async (ctx: CommandContext, input: Installation) => {
+export const lookupSupervisor = async (ctx: Pick<CommandContext, "commands">, input: Installation) => {
   const resolved = await ctx.commands.execute(policy, { params: input });
   if (
     !resolved.ok ||
@@ -49,7 +50,12 @@ export const resolveAgentApproval = async (ctx: CommandContext, input: Installat
   ) {
     throw notAvailable();
   }
-  return { agentId: resolved.value.agentId, revision: resolved.value.revision };
+  return resolved.value;
+};
+
+export const resolveAgentTarget = async (ctx: CommandContext, input: Installation) => {
+  const { agentId, revision } = await lookupSupervisor(ctx, input);
+  return { agentId, revision };
 };
 
 export const fenceAgentBinding = async (

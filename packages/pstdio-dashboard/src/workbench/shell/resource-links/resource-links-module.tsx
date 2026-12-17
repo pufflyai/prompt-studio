@@ -1,6 +1,7 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import { type WorkbenchModuleContribution, workbenchCommandPaletteMenuPath } from "../../model";
+import { registerComposerReferences } from "./composer-references";
 import { registerRelatedResourcePreviews } from "./related-resource-previews";
 import { RelatedResources } from "./related-resources";
 import { closeResourceLinksOnProjectChange } from "./resource-links-project-scope";
@@ -69,6 +70,6 @@ export const createWorkbenchResourceLinksModule = (options: WorkbenchResourceLin
         args: { source: "active-resource" },
         group: "Resources",
       });
-      return [previews, closeResourceLinksOnProjectChange(ctx, viewId)];
+      return [registerComposerReferences(ctx, options), previews, closeResourceLinksOnProjectChange(ctx, viewId)];
     },
   }) satisfies WorkbenchModuleContribution;

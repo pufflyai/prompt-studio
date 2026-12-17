@@ -12,13 +12,14 @@ interface RoutineEditorProps {
   t: Translate;
   edit: RoutineFields;
   busy?: boolean;
+  unavailable?: boolean;
   error?: string;
   onChange(patch: Partial<RoutineFields>): void;
   onSave(): void;
   onCancel(): void;
 }
 
-export function RoutineEditor({ t, edit, busy, error, onChange, onSave, onCancel }: RoutineEditorProps) {
+export function RoutineEditor({ t, edit, busy, unavailable, error, onChange, onSave, onCancel }: RoutineEditorProps) {
   return (
     <Card.Root variant="outline" size="sm" borderRadius="xs">
       <Card.Body padding="sm" gap="sm">
@@ -55,7 +56,7 @@ export function RoutineEditor({ t, edit, busy, error, onChange, onSave, onCancel
           </Box>
         </Field.Root>
         <HStack>
-          <Button size="sm" disabled={busy || !edit.name.trim() || !edit.prompt.trim()} onClick={onSave}>
+          <Button size="sm" disabled={busy || unavailable || !edit.name.trim() || !edit.prompt.trim()} onClick={onSave}>
             {t("routines.save", "Save routine")}
           </Button>
           <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>

@@ -19,6 +19,7 @@ interface NativeMarkdownFileEditorProps {
   placeholder?: string;
   sectionNavigation?: MarkdownEditorProps["sectionNavigation"];
   selectionToolbar?: MarkdownEditorProps["selectionToolbar"];
+  onOpenLink?: MarkdownEditorProps["onOpenLink"];
   onSourceSelection?: MarkdownEditorProps["onSourceSelection"];
   onActiveSectionChange?: MarkdownEditorProps["onActiveSectionChange"];
   errorNotice?: ReactNode;
@@ -89,6 +90,7 @@ export const NativeMarkdownFileEditor = (props: NativeMarkdownFileEditorProps) =
             placeholder={placeholder}
             sectionNavigation={sectionNavigation}
             selectionToolbar={props.selectionToolbar}
+            onOpenLink={props.onOpenLink}
             onSourceSelection={props.onSourceSelection}
             onActiveSectionChange={onActiveSectionChange}
             isEditable

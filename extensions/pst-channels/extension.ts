@@ -1,15 +1,12 @@
 import { defineExtension, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
-import { approveAlerts, destinationChoices, disableAlerts, routineChoices } from "./src/alert-setup";
 import { inboundCommands } from "./src/bindings";
 import { channelCommands } from "./src/commands";
 import { connectionCommands, connectionOpened, connectionSchedule } from "./src/connection";
-import { grantCommands } from "./src/grant-commands";
 import { inboxIndexes } from "./src/inbound-store";
-import { conversations, grants } from "./src/inspect";
+import { conversations } from "./src/inspect";
 import { channelSettings, channelsSection, settingsPanel } from "./src/settings";
 import { channelIndexes } from "./src/store";
-import { configureAlerts, queueAlert } from "./src/supervisor-alerts";
-import { supervisorDestinations } from "./src/supervisor-destinations";
+import { queueAlert } from "./src/supervisor-alerts";
 
 import { removeSource, saveSource, targetOptions } from "./src/target-options";
 export default defineExtension({
@@ -18,18 +15,10 @@ export default defineExtension({
     removeSource,
     targetOptions,
     conversations,
-    grants,
-    configureAlerts,
-    routineChoices,
-    destinationChoices,
-    approveAlerts,
-    disableAlerts,
     queueAlert,
-    supervisorDestinations,
     ...Object.values(connectionCommands),
     ...Object.values(inboundCommands),
     ...Object.values(channelCommands),
-    ...Object.values(grantCommands),
   ],
   hooks: [connectionOpened],
   schedules: [connectionSchedule],
