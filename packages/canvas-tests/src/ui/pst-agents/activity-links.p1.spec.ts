@@ -1,0 +1,46 @@
+import { expect, type FrameLocator, test } from "@playwright/test";
+import { openCanvasPreview } from "../preview";
+
+const ticket = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.planner&projectId=planner-project";
+const ticketPath = `/projects/planner-project/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticket)}`;
+
+const hostCalls = async (preview: FrameLocator) =>
+  JSON.parse((await preview.getByLabel("Host calls").textContent()) ?? "[]") as { kind: string; value: unknown }[];
+
+// Critical risk: a ticket link in a Supervisor reply leaves the app or loses the reply on Back (PS-1542).
+test("a Supervisor reply opens a ticket in another project through the host and Back restores the reply", async ({
+  page,
+}) => {
+  const preview = await openCanvasPreview(
+    page,
+    "extensions/pst-agents/src/ui/activity-links.canvas.tsx#FollowAndReturn",
+  );
+  // Each turn marks its message and its answer; the link is in the answer.
+  const reply = preview.locator('[data-activity-item="linked"]').last();
+  const latest = preview.locator('[data-activity-item="later-11"]').last();
+  // A long thread follows its latest message, so the linked reply starts out of view.
+  await expect(latest).toBeInViewport();
+  await expect(reply).not.toBeInViewport();
+  // Prompt Studio links render as resource controls that the host opens, not as browser links.
+  await reply.getByRole("button", { name: "PS-7", exact: true }).click();
+
+  await expect(preview.getByText(`Opened ${ticketPath}`)).toBeVisible();
+  expect(await hostCalls(preview)).toEqual([
+    { kind: "params", value: { thread: "planning", reply: "linked" } },
+    { kind: "navigate", value: ticketPath },
+  ]);
+
+  await preview.getByRole("button", { name: "Back", exact: true }).click();
+  // The thread view and the reply return, not the latest message.
+  await expect(preview.getByRole("button", { name: "← All activity" })).toBeVisible();
+  await expect(reply).toBeInViewport();
+  await expect(latest).not.toBeInViewport();
+
+  // A modified click on a full dashboard URL stays in the app as well.
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  await reply.getByRole("link", { name: /127\.0\.0\.1:19840/ }).click({ modifiers: [modifier] });
+  await expect(preview.getByText(`Opened http://127.0.0.1:19840${ticketPath}`)).toBeVisible();
+  const calls = await hostCalls(preview);
+  expect(calls.filter((call) => call.kind === "popup")).toEqual([]);
+  expect(calls.at(-1)).toEqual({ kind: "navigate", value: `http://127.0.0.1:19840${ticketPath}` });
+});

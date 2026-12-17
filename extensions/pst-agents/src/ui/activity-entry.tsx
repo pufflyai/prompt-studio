@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { createActivityLinks } from "./activity-links";
 import { ActivityView } from "./activity-view";
 import { createReplyLoader, createTaskSender } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
+import { restoredActivity, useActivityLinks } from "./use-activity-links";
 
 export function AgentActivity(props: ScreenProps) {
-  const { client, agentId, t } = props;
+  const { client, agentId, t, pageParams = {} } = props;
   const readImage = useCallback(
     (runId: string, fileId: string) => client.commands["ui.activity.image"]({ agentId, runId, fileId }),
     [client, agentId],
@@ -38,13 +38,12 @@ export function AgentActivity(props: ScreenProps) {
   const [error, setError] = useState<{ message: string; threadId?: string }>();
   const [sentId, setSentId] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [queryThread, setQueryThread] = useState<string>();
+  // Back from a followed link restores the thread and message it was followed from.
+  const [restored] = useState(() => restoredActivity(pageParams));
+  const [queryThread, setQueryThread] = useState<string | undefined>(restored.thread);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [linkHandler] = useState(() =>
-    createActivityLinks(
-      (href) => client.navigation.open({ kind: "href", href }),
-      (message) => setError({ message: t("agents.linkFailed", "Could not open link: {{message}}", { message }) }),
-    ),
+  const linkHandler = useActivityLinks(client, queryThread, (message) =>
+    setError({ message: t("agents.linkFailed", "Could not open link: {{message}}", { message }) }),
   );
 
   const query = usePages(
@@ -138,6 +137,7 @@ export function AgentActivity(props: ScreenProps) {
       queryThread={queryThread}
       loading={query.loading && !query.data}
       items={items}
+      focusId={restored.reply}
       upcoming={query.data?.upcoming ?? []}
       end={query.data?.threadId === queryThread ? query.end : undefined}
       onRetry={
@@ -182,7 +182,12 @@ export function AgentActivity(props: ScreenProps) {
           await query.refresh();
         });
       }}
-      onThread={setQueryThread}
+      onThread={(thread) => {
+        setQueryThread(thread);
+        // A remembered message no longer matches what is shown.
+        if (client.page.params().reply)
+          void client.page.updateParams({ thread: null, reply: null }).catch(() => undefined);
+      }}
       onToggle={(enabled) => {
         void run(async () => {
           if (!query.data) return;

@@ -81,6 +81,7 @@ function Response({
     <>
       {item.answer && (
         <Activity.Reply
+          data-activity-item={item.id}
           actor={{ name }}
           borderTopWidth={divider ? "1px" : "0"}
           borderColor="border.subtle"
@@ -121,6 +122,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
   return (
     <>
       <Activity.Comment
+        data-activity-item={first.id}
         bg="bg.subtle"
         shadow="xs"
         actor={first.isAutomated ? { name: view.name } : first.actor}
@@ -149,6 +151,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
               <Fragment key={item.id}>
                 {!item.isAutomated && (
                   <Activity.Reply
+                    data-activity-item={item.id}
                     actor={item.actor}
                     timestamp={<Stamp at={item.createdAt} />}
                     borderTopWidth="1px"

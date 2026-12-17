@@ -31,7 +31,7 @@ export const createActivityLinks = (
   open: (href: string) => Promise<void>,
   onError: (message: string) => void,
 ): ChatLinkHandler => ({
-  // A web address keeps its native anchor, so modified clicks and copying still work.
+  // A dashboard URL keeps its native anchor for copying; watchActivityLinks routes its modified clicks.
   resolveHref: (candidate) => {
     const target = destination(candidate);
     return target && "web" in target ? (target.href ?? null) : null;
@@ -52,3 +52,44 @@ export const createActivityLinks = (
     }
   },
 });
+
+const modified = (event: MouseEvent) =>
+  event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0;
+
+/**
+ * Report which Activity message a link was activated from, and send modified clicks on
+ * dashboard URLs to the host. The renderer leaves those to the browser, which would open
+ * a Prompt Studio page outside the app.
+ */
+export const watchActivityLinks = (
+  target: Pick<Window, "addEventListener" | "removeEventListener">,
+  handler: Pick<ChatLinkHandler, "open">,
+  onSource: (itemId: string) => void,
+) => {
+  const item = (event: Event) =>
+    (event.target instanceof Element ? event.target : null)?.closest<HTMLElement>("[data-activity-item]");
+  const record = (event: Event) => {
+    const id = item(event)?.dataset.activityItem;
+    if (id) onSource(id);
+  };
+  const click = (event: Event) => {
+    if (!(event instanceof MouseEvent) || !modified(event) || !item(event)) return;
+    const href = (event.target as Element).closest("a[href]")?.getAttribute("href");
+    if (!href || !dashboardUrl(href)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    record(event);
+    void handler.open({ source: href, origin: "markdown" });
+  };
+  const listeners = [
+    ["pointerdown", record],
+    ["keydown", record],
+    ["click", click],
+    ["auxclick", click],
+  ] as const;
+  // Capture on the window runs before the renderer's own link handling.
+  for (const [type, listener] of listeners) target.addEventListener(type, listener, true);
+  return () => {
+    for (const [type, listener] of listeners) target.removeEventListener(type, listener, true);
+  };
+};

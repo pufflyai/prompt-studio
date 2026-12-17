@@ -53,6 +53,8 @@ export interface ActivityViewProps {
   onRetry?(): void;
   /** Opens Prompt Studio links in messages through the host. */
   linkHandler?: ChatLinkHandler;
+  /** Scroll to this message once it renders, for example after Back from a followed link. */
+  focusId?: string;
 }
 
 const Down = resolveIconComponent("arrow-down");
@@ -70,6 +72,7 @@ export function ActivityView(props: ActivityViewProps) {
   const [showJump, setShowJump] = useState(false);
   const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
+  const focus = useRef(props.focusId);
   const accepted = props.sentId && items.some((item) => item.id === props.sentId) ? props.sentId : undefined;
   useLayoutEffect(() => {
     if (lastThread.current !== queryThread) {
@@ -86,6 +89,15 @@ export function ActivityView(props: ActivityViewProps) {
     const follow = () => {
       if (!node.clientHeight) return;
       setFooterHeight(footer.current?.offsetHeight ?? 0);
+      // A thread's first message wraps the whole thread; the innermost match is the message itself.
+      const focused =
+        focus.current && [...body.querySelectorAll(`[data-activity-item="${CSS.escape(focus.current)}"]`)].at(-1);
+      if (focused) {
+        focus.current = undefined;
+        followsTail.current = false;
+        // Scroll only the Activity list; scrollIntoView would also move the host page.
+        node.scrollTop += focused.getBoundingClientRect().top - node.getBoundingClientRect().top - 16;
+      }
       if (followsTail.current) node.scrollTop = node.scrollHeight;
       setShowJump(remaining(node) > 80);
     };
