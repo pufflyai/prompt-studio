@@ -11,10 +11,18 @@ export interface CollectionRowGroup<TRow extends KanbanRendererRow = KanbanRende
   count?: number;
 }
 
-export const emptyGroupKey = (field: AttributeDescriptor) => `No ${field.label.toLowerCase()}`;
+export const emptyGroupLabel = (field: AttributeDescriptor) => `No ${field.label.toLowerCase()}`;
+
+// Keep the existing provider key unless a declared enum ID already owns it.
+export const emptyGroupKey = (field: AttributeDescriptor) => {
+  const options = getEnumOptions(field.type);
+  let key = emptyGroupLabel(field);
+  while (options.some((option) => option.value === key)) key += " (unassigned)";
+  return key;
+};
 
 export const groupLabel = (key: string, field: AttributeDescriptor) => {
-  if (key === emptyGroupKey(field)) return key;
+  if (key === emptyGroupKey(field)) return emptyGroupLabel(field);
   if (field.type.kind === "enum" || field.type.kind === "enum-multi") return enumOptionLabel(field.type, key);
   return key;
 };

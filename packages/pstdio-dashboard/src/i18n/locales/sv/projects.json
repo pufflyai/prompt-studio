@@ -203,6 +203,7 @@
         "global": "Alla projekt"
       },
       "environmentAccess": {
+        "empty": "Det här tillägget begär inga miljövariabler.",
         "credentials": "Inloggningsuppgifter",
         "store": "Värdena sparas i hanteraren för inloggningsuppgifter på datorn som kör den anslutna Prompt Studio-servern. {{extension}} får använda dem i projektet. Lämna fälten tomma för att behålla befintliga värden.",
         "title": "Åtkomst till miljövariabler",

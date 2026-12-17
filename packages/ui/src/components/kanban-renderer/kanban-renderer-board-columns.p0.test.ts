@@ -86,3 +86,18 @@ test("provider-filtered rows do not search missing projected fields again", () =
   });
   expect(result.visibleRows).toEqual(rows);
 });
+
+test("a lane can narrow a field that the view filter does not expose", () => {
+  const fields = withTitleField([{ id: "parent", label: "Parent", type: { kind: "string" }, filterable: false }]);
+  const result = narrowKanbanRows({
+    rows: rows.map((row) => ({ ...row, attributes: { parent: row.id } })),
+    fields,
+    attributes: fields,
+    search: "",
+    settings: { ...DEFAULT_KANBAN_RENDERER_SETTINGS, columnGrouping: "none" },
+    filter: { conjunction: "and", rules: [{ attributeId: "parent", condition: "is", value: "1" }] },
+    laneRules: [{ attributeId: "parent", condition: "is", value: "2" }],
+  });
+  expect(result.visibleRows.map((row) => row.id)).toEqual(["2"]);
+  expect([...result.columnTotals.values()]).toEqual([1]);
+});

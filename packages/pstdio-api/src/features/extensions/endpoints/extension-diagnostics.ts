@@ -3,7 +3,8 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { extensionDiagnosticsResponseSchema } from "pstdio-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
-import { checkExtensionsRoot, resolvePstdioHome } from "../install-extension-source";
+import { checkExtensionRoots } from "../extension-runtime";
+import { resolvePstdioHome } from "../install-extension-source";
 
 export const extensionDiagnosticsRoute = createRoute({
   method: "get",
@@ -37,14 +38,18 @@ export const extensionDiagnosticsHandler =
     if (!workspace) return c.json({ error: "Project not found." }, 404);
     const projectFolder = workspace.execution_kind === "local" ? workspace.root_path : null;
     if (scope === "repo" && !projectFolder) return c.json({ error: "This project has no local folder." }, 409);
-    const roots = [];
-    if (scope !== "repo") {
-      const path = join(resolvePstdioHome({ env: process.env }), "extensions");
-      roots.push({ scope: "user" as const, path, check: await checkExtensionsRoot(path) });
-    }
-    if (scope !== "user" && projectFolder) {
-      const path = join(projectFolder, ".pstdio", "extensions");
-      roots.push({ scope: "repo" as const, path, check: await checkExtensionsRoot(path) });
-    }
+    const paths = [];
+    if (scope !== "repo") paths.push(join(resolvePstdioHome({ env: process.env }), "extensions"));
+    if (scope !== "user" && projectFolder) paths.push(join(projectFolder, ".pstdio", "extensions"));
+    // A scoped check cannot evaluate packages in the other root. Defer those references to a full check.
+    const checks = await checkExtensionRoots(paths, {
+      projectFolder: projectFolder ?? undefined,
+      isolatedSource: Boolean(scope && projectFolder),
+    });
+    const roots = checks.map((check, index) => ({
+      scope: scope ?? (index === 0 ? ("user" as const) : ("repo" as const)),
+      path: check.extensionsRoot,
+      check,
+    }));
     return c.json({ roots }, 200);
   };

@@ -26,6 +26,10 @@ export const runsStop = defineCommand({
     if (run.triggerKind === "scheduled") {
       throw new Error("Open the wake's session to stop the active request.");
     }
+    // Sessions can queue work outside Supervisor. The SDK only stops the entire session.
+    if (run.requestStatus === "queued") {
+      throw new Error("Cannot stop a queued request individually. Open Sessions to stop the entire session.");
+    }
     await ctx.sessions.stop(run.sessionId);
     return refreshRun(ctx, input.runId);
   },

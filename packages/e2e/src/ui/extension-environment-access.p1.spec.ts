@@ -18,7 +18,7 @@ const bypassOnboarding = async (page: import("@playwright/test").Page, projectId
 };
 
 // Critical risk: a person must be able to allow and revoke an extension's environment access
-// from its details. Without that, a declared provider key can never reach the agent child.
+// from project settings. Without that, a declared provider key can never reach the agent child.
 test("revoke an allowed environment grant after the extension removes its requested names", async ({
   page,
   request,
@@ -72,6 +72,21 @@ test("revoke an allowed environment grant after the extension removes its reques
   await page.getByRole("option", { name: "Extensions", exact: true }).click();
   await page.getByTestId("extension-entry").filter({ hasText: displayName }).click();
   const access = page.getByTestId("extension-environment-access");
+  await expect(page.getByTestId("extension-detail")).toBeVisible();
+  await expect(access).toHaveCount(0);
+  await page.getByRole("option", { name: "Settings", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Settings navigation" })
+    .getByRole("option", { name: "Environment access", exact: true })
+    .click();
+  const panel = page.getByRole("dialog", { name: "Environment access", exact: true });
+  const picker = panel.getByRole("button", { name: /^Extension / });
+  await expect(picker).toBeVisible();
+  if (!(await picker.innerText()).includes(displayName)) {
+    await picker.click();
+    await page.getByText(displayName, { exact: true }).last().click();
+  }
+  await expect(picker).toContainText(displayName);
   await expect(access).toBeVisible();
 
   await access.getByText("E2E_AGENT_KEY", { exact: true }).click();

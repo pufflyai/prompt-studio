@@ -44,7 +44,9 @@ for (const shell of ["/bin/bash", "/bin/zsh"]) {
           .filter((pid) => pid > 0);
       let pids: number[] = [];
       try {
-        for (let attempt = 0; attempt < 100; attempt++) {
+        // A busy runner can take over a second to start the shell before cancellation is tested.
+        const startupDeadline = performance.now() + 5_000;
+        while (performance.now() < startupDeadline) {
           pids = readPids();
           if (pids.length === 2) break;
           await Bun.sleep(10);
@@ -69,5 +71,6 @@ for (const shell of ["/bin/bash", "/bin/zsh"]) {
         rmSync(home, { recursive: true, force: true });
       }
     },
+    10_000,
   );
 }

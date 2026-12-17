@@ -1,4 +1,4 @@
-import { Text } from "@chakra-ui/react";
+import { EmptyState, ReadErrorRecovery, SettingsContentSkeleton } from "@pstdio/ui";
 import { useTranslation } from "react-i18next";
 import { useActionError } from "@/shared/components/use-action-error";
 import {
@@ -23,12 +23,17 @@ export const ExtensionEnvironmentAccessSection = (props: { projectId: string; ex
 
   if (permission.isError)
     return (
-      <Text textStyle="label/XS" color="fg.error">
-        {t("projectSettings.extensionsPanel.environmentAccess.loadError")}
-      </Text>
+      <ReadErrorRecovery
+        title={t("projectSettings.extensionsPanel.environmentAccess.loadError")}
+        error={permission.error.message}
+        retryLabel={t("opening.retry")}
+        retry={() => void permission.refetch()}
+      />
     );
-  if (!permission.data) return null;
+  if (!permission.data) return <SettingsContentSkeleton />;
   const current = permission.data;
+  if (!current.requested.length && !current.stale)
+    return <EmptyState title={t("projectSettings.extensionsPanel.environmentAccess.empty")} />;
 
   let pending: "grant" | "revoke" | undefined;
   if (grant.isPending) pending = "grant";

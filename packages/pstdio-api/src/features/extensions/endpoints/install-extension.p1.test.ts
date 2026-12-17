@@ -8,6 +8,54 @@ import { installFixture } from "./install-extension.fixture";
 
 const fixture = installFixture();
 const { createProject, packageJson, extensionFiles, addFolder } = fixture;
+test("installed checks resolve cross-root lanes once and respect repository overrides", async () => {
+  const project = await createProject("Cross-root lanes");
+  const user = join(fixture.tempRoot, "pstdio-home/extensions/board");
+  const repo = join(project.repoPath, ".pstdio/extensions/tracks");
+  const shadowed = join(fixture.tempRoot, "pstdio-home/extensions/tracks");
+  const manifest = JSON.parse(packageJson("board"));
+  delete manifest.pstdio;
+  try {
+    await Bun.write(join(user, "package.json"), JSON.stringify(manifest));
+    await Bun.write(
+      join(user, "extension.ts"),
+      `export default {
+        views:[{id:"tickets",ref:{kind:"view",id:"tickets"},title:"Tickets",body:{kind:"kanban",query:async()=>({rows:[]})}}]
+      }`,
+    );
+    await Bun.write(join(repo, "package.json"), packageJson("tracks"));
+    await Bun.write(
+      join(repo, "extension.ts"),
+      `export default {
+        commands:[{id:"lookup",title:"Lookup",ref:{kind:"command",id:"lookup"},readOnly:true,run:async()=>({rows:[],nextCursor:null})}],
+        boardLanes:[{target:{extensionId:"test.board",kind:"view",id:"tickets"},query:{kind:"command",id:"lookup"}}]
+      }`,
+    );
+    const path = `/v1/projects/${project.id}/extensions/diagnostics`;
+    await Bun.write(join(shadowed, "package.json"), JSON.stringify({ ...manifest, name: "tracks" }));
+    await Bun.write(join(shadowed, "extension.ts"), Bun.file(join(repo, "extension.ts")));
+    const both = await (await fixture.handle.app.request(path)).json();
+    expect(both.roots[0].check.boardLanes ?? []).toHaveLength(0);
+    expect(both.roots[1].check.boardLanes).toMatchObject([{ viewId: "test.board.view.tickets" }]);
+    expect(both.roots[1].check.errorCount).toBe(0);
+    const scoped = await (await fixture.handle.app.request(`${path}?scope=repo`)).json();
+    expect(scoped.roots).toHaveLength(1);
+    expect(scoped.roots[0].check.errorCount).toBe(0);
+  } finally {
+    rmSync(user, { recursive: true, force: true });
+    rmSync(shadowed, { recursive: true, force: true });
+  }
+});
+
+test("user diagnostics never enumerate the unrequested project root", async () => {
+  const project = await createProject("Scoped checks");
+  rmSync(join(project.repoPath, ".pstdio/extensions"), { recursive: true, force: true });
+  await Bun.write(join(project.repoPath, ".pstdio/extensions"), "not a directory");
+  const response = await fixture.handle.app.request(`/v1/projects/${project.id}/extensions/diagnostics?scope=user`);
+  expect(response.status).toBe(200);
+  expect((await response.json()).roots.map((root: { scope: string }) => root.scope)).toEqual(["user"]);
+});
+
 describe("POST /v1/projects/:projectId/extensions/install", () => {
   test("copies the folder into the project's extensions folder and enables it", async () => {
     const project = await createProject("Drop Project");

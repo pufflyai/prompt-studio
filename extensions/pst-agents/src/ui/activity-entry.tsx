@@ -127,6 +127,7 @@ export function AgentActivity(props: ScreenProps) {
       readImage={readImage}
       onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
       busy={busy || !query.data}
+      refreshing={query.loading}
       error={error?.threadId ? loadError : (error?.message ?? loadError)}
       replyError={error?.threadId ? error : undefined}
       sentId={sentId}

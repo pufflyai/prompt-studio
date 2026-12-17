@@ -182,6 +182,7 @@ export interface RuntimeScheduleRecord {
   sourcePath: string;
   title: Localizable<string>;
   cron: string;
+  deviceRecordKey?: string;
   commandId: string;
   // biome-ignore lint/suspicious/noExplicitAny: heterogeneous schedule params
   params?: any;
@@ -247,6 +248,8 @@ export interface ExtensionRuntime {
   pages: RuntimePageRecord[];
   statusBarItems: RuntimeStatusBarItemRecord[];
   resourceKinds: RuntimeResourceKindRecord[];
+  boardLanes?: NonNullable<import("@pstdio/sdk/api").WorkbenchExtensionMetadata["boardLanes"]>;
+  boardLaneCommands?: Set<string>;
   resourcePresentations?: Array<{
     extensionId: string;
     resourceKind: { extensionId: string; kind: "resource-kind"; id: string };

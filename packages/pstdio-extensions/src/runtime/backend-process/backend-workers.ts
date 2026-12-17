@@ -21,7 +21,12 @@ type Generation = {
   order: number;
   worker: { key: string; retirement?: Promise<void> };
 };
-type Source = { active?: Generation; candidate?: Generation; updating?: Promise<void> };
+type Source = {
+  active?: Generation;
+  candidate?: Generation;
+  updating?: Promise<void>;
+  retained: Map<Generation, number>;
+};
 
 const keyOf = (revision: DefinitionRevision) => `${revision.entryPath}#${revision.id}`;
 const entryOf = (key: string) => key.slice(0, key.lastIndexOf("#"));
@@ -64,7 +69,66 @@ const sameDefinition = (a: Generation | undefined, b: Pick<Generation, "key" | "
   a?.key === b.key && a.digest === b.digest;
 
 const workerIsShared = (source: Source, workerKey: string) =>
-  [...sources.values()].some((other) => other !== source && other.active?.worker.key === workerKey);
+  [...sources.values()].some(
+    (other) => other !== source && (other.active?.worker.key === workerKey || retainsWorker(other, workerKey)),
+  );
+
+const retainsWorker = (source: Source, key: string) => {
+  for (const generation of source.retained.keys()) if (generation.worker.key === key) return true;
+  return false;
+};
+
+// A published project can still be serving this definition while another project
+// using the same installed folder has switched to a newer worker.
+const retainGeneration = (source: Source, generation: Generation, loadedIn: number) => {
+  source.retained.set(generation, (source.retained.get(generation) ?? 0) + 1);
+  return () => {
+    const remaining = source.retained.get(generation)! - 1;
+    if (remaining) {
+      source.retained.set(generation, remaining);
+      return;
+    }
+    source.retained.delete(generation);
+    if (loadedIn !== epoch || source.active === generation) return;
+    // Serialize the last release with adoptions and reloads. The pool preserves
+    // failed stop results for cleanup and shutdown.
+    void updateSource(source, async () => {
+      const { worker } = generation;
+      if (
+        loadedIn !== epoch ||
+        worker.retirement ||
+        source.active?.worker.key === worker.key ||
+        retainsWorker(source, worker.key) ||
+        workerIsShared(source, worker.key)
+      )
+        return;
+      worker.retirement = pool.retire(worker.key);
+      await worker.retirement;
+    });
+  };
+};
+
+const workerFor = (key: string) => {
+  // Folders sharing a worker also share its stop result, including after one folder upgrades first.
+  const shared = [...sources.values()]
+    .flatMap((known) => [known.active, known.candidate, ...known.retained.keys()])
+    .find((known) => known?.worker.key === key && !known.worker.retirement);
+  return shared?.worker ?? { key };
+};
+
+const retainedOlderGeneration = (source: Source, generation: Generation) =>
+  source.active &&
+  source.active.order > generation.order &&
+  source.active.key !== generation.key &&
+  source.retained.has(generation);
+
+// A cached definition can be published again without invoking it. Join the
+// previous stop before binding that definition to a live worker.
+const restoreWorker = async (generation: Generation, loadedIn: number) => {
+  await generation.worker.retirement;
+  assertOpen(loadedIn);
+  generation.worker = workerFor(generation.worker.key);
+};
 
 const adoptGeneration = async (
   source: Source,
@@ -77,18 +141,25 @@ const adoptGeneration = async (
     assertOpen(loadedIn);
     const previous = source.active;
     if (sameDefinition(previous, generation)) return;
-    // A candidate cannot replace the active worker until the host uses its handler.
-    if (previous && previous.order > generation.order) {
-      if (previous.key === generation.key || !(await isRestored())) throw retired(generation);
-      assertOpen(loadedIn);
-      generation.order = ++generationOrder;
-    }
-    if (previous && previous.worker.key !== generation.worker.key && !workerIsShared(source, previous.worker.key)) {
+    const older = previous && previous.order > generation.order;
+    if (older && previous.key === generation.key) throw retired(generation);
+    const fallback = older && !(await isRestored());
+    assertOpen(loadedIn);
+    if (fallback && !retainedOlderGeneration(source, generation)) throw retired(generation);
+    if (generation.worker.retirement) await restoreWorker(generation, loadedIn);
+    // A fallback keeps its own worker. Only a rollback moves the source back.
+    if (fallback) return;
+    if (older) generation.order = ++generationOrder;
+    if (
+      previous &&
+      previous.worker.key !== generation.worker.key &&
+      !retainsWorker(source, previous.worker.key) &&
+      !workerIsShared(source, previous.worker.key)
+    ) {
       previous.worker.retirement = pool.retire(previous.worker.key);
       await previous.worker.retirement;
       assertOpen(loadedIn);
     }
-    if (generation.worker.retirement) generation.worker = { key: generation.worker.key };
     source.active = generation;
   });
 };
@@ -137,6 +208,12 @@ const acquireMatching = async (source: Source, generation: Generation, revision:
   const assertActive = () => {
     assertOpen(loadedIn);
     if (
+      !generation.worker.retirement &&
+      retainedOlderGeneration(source, generation) &&
+      generation.worker.key === workerKey
+    )
+      return;
+    if (
       generation.worker.retirement ||
       !sameDefinition(source.active, generation) ||
       source.active?.worker.key !== workerKey
@@ -175,17 +252,15 @@ export const loadBackendDefinition = async (packagePath: string, revision: Revis
   assertOpen(loadedIn);
   const key = keyOf(revision);
   const order = ++generationOrder;
-  const source = sources.get(packagePath) ?? {};
+  const source: Source = sources.get(packagePath) ?? { retained: new Map() };
   sources.set(packagePath, source);
   const definition = await cachedOrRead(revision);
   assertOpen(loadedIn);
   const digest = definitionDigest(definition);
-  const existing = [source.active, source.candidate].find((known) => sameDefinition(known, { key, digest }));
-  // Folders sharing a worker also share its stop result, including after one folder upgrades first.
-  const shared = [...sources.values()]
-    .flatMap((known) => [known.active, known.candidate])
-    .find((known) => known?.worker.key === key && !known.worker.retirement);
-  const generation = existing ?? { key, digest, order, worker: shared?.worker ?? { key } };
+  const existing = [source.active, source.candidate, ...source.retained.keys()].find((known) =>
+    sameDefinition(known, { key, digest }),
+  );
+  const generation = existing ?? { key, digest, order, worker: workerFor(key) };
   if (!source.candidate || source.candidate.order < generation.order) source.candidate = generation;
   const acquire = async () => {
     await adoptGeneration(source, generation, loadedIn, async () => {
@@ -193,7 +268,7 @@ export const loadBackendDefinition = async (packagePath: string, revision: Revis
     });
     return acquireMatching(source, generation, revision, loadedIn);
   };
-  return { definition, acquire };
+  return { definition, acquire, retain: () => retainGeneration(source, generation, loadedIn) };
 };
 
 /** Start the committed backend without switching the previous worker away from its calls. */

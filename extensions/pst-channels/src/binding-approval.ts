@@ -31,8 +31,7 @@ export const prepareBindingApproval = defineCommand({
       identity.subject.kind !== "automation" ||
       identity.subject.commandRef !== commandRef ||
       expiresAt < Date.now() ||
-      (await ctx.automation.get(identity.subject.runId))?.status !== "running" ||
-      (await ctx.account.projectSyncStatus()).state !== "local"
+      (await ctx.automation.get(identity.subject.runId))?.status !== "running"
     )
       throw unavailable();
     const { record, value: connection } = await readConnection(ctx.storage);

@@ -241,6 +241,91 @@ test("publishes and serves release webview assets from the immutable revision", 
   }
 });
 
+const installedReleaseWithDependency = async () => {
+  const { root, source } = fixture();
+  const manifest = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
+  manifest.dependencies = { "view-package": "1.0.0" };
+  writeFileSync(join(source, "package.json"), JSON.stringify(manifest));
+  writeFileSync(join(source, "main.ts"), 'import { value } from "view-package"; console.log(value);');
+  const modules = join(source, "node_modules");
+  const dependency = join(modules, "view-package");
+  mkdirSync(dependency, { recursive: true });
+  writeFileSync(join(dependency, "package.json"), JSON.stringify({ name: "view-package", main: "index.js" }));
+  writeFileSync(join(dependency, "index.js"), 'export const value = "release dependency";');
+  const installed = await installExtensionSource({ source, skipInstall: true });
+  const sourceSha256 = installed.sourceHash;
+  const archive = await exportPreparedReleaseBundle(installed.preparedRevision!, sourceSha256);
+  const path = join(root, "runtime.tgz");
+  await Bun.write(path, archive.bytes);
+  rmSync(modules, { recursive: true });
+  const release = await importPreparedReleaseBundle(
+    { path, descriptor: archive.descriptor, sourceSha256 },
+    source,
+    sourceSha256,
+    true,
+  );
+  await acceptPreparedRevision(source, release);
+  return { root, source, release, dependency, installName: installed.installName };
+};
+
+test("a project dependency tree cannot force an unchanged release webview to rebuild", async () => {
+  const { root, source, release, dependency, installName } = await installedReleaseWithDependency();
+  const row = { id: "installed", source_path: source, install_name: installName, updated_at: "initial" };
+  const failures: unknown[] = [];
+  const manager = createExtensionWebviewBuildManager({
+    listInstalledSources: async () => [row],
+    reportBuildSuccess: async () => "reported",
+    reportBuildFailure: async (_id, _view, error) => {
+      failures.push(error);
+      return "reported";
+    },
+    onError: (error) => failures.push(error),
+    webviewCacheRoot: join(root, "webviews"),
+  });
+  try {
+    await manager.adopt(source);
+    const projectModules = join(root, "node_modules");
+    mkdirSync(projectModules);
+    await manager.refresh(source);
+    expect(failures).toEqual([]);
+    const projectPackage = join(projectModules, "view-package");
+    mkdirSync(projectPackage);
+    writeFileSync(join(projectPackage, "package.json"), JSON.stringify({ name: "view-package", main: "index.js" }));
+    writeFileSync(join(projectPackage, "index.js"), 'export const value = "project dependency";');
+    await manager.refresh(source);
+    expect(failures).toEqual([]);
+    expect((await readAcceptedRevision(source))?.webviews).toEqual(release.webviews);
+
+    cpSync(projectPackage, dependency, { recursive: true });
+    writeFileSync(join(dependency, "index.js"), 'export const value = "edited dependency";');
+    await manager.refresh(source);
+    expect(failures).toEqual([]);
+    const view = (await readAcceptedRevision(source))!.webviews!["test.prepared-install.view.page"]!;
+    expect(readFileSync(join(view.distDir, "module.js"), "utf8")).toContain("edited dependency");
+
+    rmSync(join(source, "node_modules"), { recursive: true });
+    const restored = await checkCandidateSource(source);
+    expect(restored.check.errorCount).toBe(0);
+    expect(restored.loaded?.preparedRevision?.webviews).toEqual(release.webviews);
+    await manager.refresh(source);
+    expect(failures).toEqual([]);
+    expect((await readAcceptedRevision(source))?.webviews).toEqual(release.webviews);
+  } finally {
+    manager.dispose();
+  }
+});
+
+test("explicit reload validates an unchanged release without local packages but rejects a broken edit", async () => {
+  const { source, release } = await installedReleaseWithDependency();
+  const candidate = await checkCandidateSource(source);
+  expect(candidate.check.diagnostics.filter((entry) => entry.severity === "error")).toEqual([]);
+  expect(candidate.loaded?.preparedRevision?.webviews).toEqual(release.webviews);
+  writeFileSync(join(source, "main.ts"), "export const broken = ;");
+  const edited = await checkCandidateSource(source);
+  expect(edited.check.diagnostics.map((entry) => entry.code)).toContain("extension_webview_build_failed");
+  expect(edited.loaded).toBeNull();
+});
+
 test("disposing a manager retires overlapping frontend loading before it can report", async () => {
   const { root, source } = fixture();
   const installed = await installExtensionSource({ source, skipInstall: true });

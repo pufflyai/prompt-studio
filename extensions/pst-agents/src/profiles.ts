@@ -103,6 +103,12 @@ export async function requireLocalProject(ctx: Pick<ExtensionContextBase, "accou
   }
 }
 
+// Only instruction writes need to detect a change of audience during staging.
+// A project already using sync can keep editing its shared instructions.
+async function startedLocal(ctx: ExtensionContextBase) {
+  return (await ctx.account.projectSyncStatus().catch(() => undefined))?.state === "local";
+}
+
 async function resolveWorkspace(ctx: ExtensionContextBase, workspaceId?: string) {
   const workspace = await ctx.workspaces.getDefault();
   if (workspaceId && workspaceId !== workspace?.id && workspaceId !== workspace?.shorthand) {
@@ -121,7 +127,6 @@ async function resolveWorkspace(ctx: ExtensionContextBase, workspaceId?: string)
 }
 
 export async function requireDevice(ctx: ExtensionContextBase, agent: Pick<Agent, "deviceId">) {
-  await requireLocalProject(ctx);
   if ((await ctx.workspaces.getDevice()).deviceId !== agent.deviceId) {
     throw new Error("Use the device that runs Supervisor.");
   }
@@ -135,9 +140,13 @@ export async function requireExecutionWorkspace(ctx: ExtensionContextBase, agent
   return workspace;
 }
 
-export async function loadAgent(storage: ExtensionStorageApi, id: string) {
+export async function readAgentProfile(storage: ExtensionStorageApi, id: string) {
   const record = requireRecord(await storage.records.read(storage.records.id(agentKey(id))), "Supervisor not found.");
-  const agent = agentSchema.parse(record.value);
+  return { record, agent: agentSchema.parse(record.value) };
+}
+
+export async function loadAgent(storage: ExtensionStorageApi, id: string) {
+  const { record, agent } = await readAgentProfile(storage, id);
   if (agent.deleting) throw new Error("Supervisor deletion is in progress. Repeat delete to finish cleanup.");
   return { record, agent };
 }
@@ -151,7 +160,6 @@ function identityText(input: string) {
 }
 
 export async function createAgent(ctx: ExtensionContextBase, input: AgentSettings & { identity: string }) {
-  await requireLocalProject(ctx);
   const existing = await projectAgents(ctx.storage);
   if (existing.length) {
     const { deviceId } = await ctx.workspaces.getDevice();
@@ -174,12 +182,14 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   const identityRevision = crypto.randomUUID();
   const memoryRevision = crypto.randomUUID();
   const createdAt = new Date().toISOString();
+  const wasLocal = await startedLocal(ctx);
   const [identity, memory, projectCheck] = await Promise.all([
     stageMarkdown(ctx.storage, markdown),
     stageMarkdown(ctx.storage, ""),
     stageRoutine(ctx.storage, deviceId, { ...projectStatusCheck, agentId: id }),
   ]);
-  await requireLocalProject(ctx);
+  if (wasLocal) await requireLocalProject(ctx);
+  await requireDevice(ctx, { deviceId });
   const agent: Agent = {
     ...settings,
     name: supervisorName,
@@ -261,8 +271,10 @@ export async function updateIdentity(
   await requireDevice(ctx, agent);
   if (agent.identityRevision !== expectedRevision) throw new StaleRevision();
   const markdown = identityText(input);
+  const wasLocal = await startedLocal(ctx);
   const asset = await stageMarkdown(ctx.storage, markdown);
-  await requireLocalProject(ctx);
+  if (wasLocal) await requireLocalProject(ctx);
+  await requireDevice(ctx, agent);
   const revision = crypto.randomUUID();
   await saveRecords(ctx.storage, [
     { recordId: record.recordId, expectedRevision: record.revision, set: { "/identityRevision": revision } },

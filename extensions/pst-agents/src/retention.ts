@@ -11,6 +11,12 @@ import { readRun, runRef } from "./runs";
 import { cancelSavedWakeJobs, wakeOwnerRecord } from "./scheduled-wake-store";
 import { agentKey, identityKey, memoryKey, requireSaved, StaleRevision } from "./storage";
 
+// Deleting shared history needs a separate retention policy. Keep cleanup local-only.
+async function requireRetentionOwner(ctx: ExtensionContextBase, agent: Agent) {
+  await requireLocalProject(ctx);
+  await requireDevice(ctx, agent);
+}
+
 const historyDays = 90;
 const historyCount = 50;
 const batchSize = 99;
@@ -96,9 +102,9 @@ export async function cleanupHistory(ctx: ExtensionContextBase, agentId: string,
   for (const history of histories) {
     while (true) {
       const { agent, record: profile } = await loadAgent(ctx.storage, agentId);
-      await requireDevice(ctx, agent);
+      await requireRetentionOwner(ctx, agent);
       const candidates = await findCandidates(ctx, history, agent, now);
-      await requireDevice(ctx, agent);
+      await requireRetentionOwner(ctx, agent);
       if (!candidates.records.length) {
         pinned += candidates.pinned;
         break;
@@ -158,7 +164,7 @@ async function sweepErasedRecords(
       cursor = page.cursor ?? undefined;
     } while (cursor && records.length < batchSize);
     if (!records.length) return { removed, retained };
-    await requireDevice(ctx, agent);
+    await requireRetentionOwner(ctx, agent);
     await guardedDelete(ctx, profile, records);
     removed += records.length;
     profile = await ctx.storage.records.read(profile.recordId);
@@ -227,7 +233,7 @@ async function eraseSettings(ctx: ExtensionContextBase, profile: StorageRecord, 
       if (index === routineIndex.name) {
         for (const row of page.records) await erase(occurrenceIndex.name, z.string().parse(row.fields.id));
       }
-      await requireDevice(ctx, agent);
+      await requireRetentionOwner(ctx, agent);
       await guardedDelete(ctx, profile, batch);
       removed += batch.length;
       profile = await records.read(profile.recordId);
@@ -236,7 +242,7 @@ async function eraseSettings(ctx: ExtensionContextBase, profile: StorageRecord, 
   for (const index of [routineIndex, channelApprovalIndex, learningIndex]) await erase(index.name, agent.id);
   const policy = await records.read(records.id(policyKey(agent.id)));
   if (policy.exists && !policy.deleted) {
-    await requireDevice(ctx, agent);
+    await requireRetentionOwner(ctx, agent);
     await guardedDelete(ctx, profile, [policy]);
     removed++;
   }
@@ -250,13 +256,13 @@ export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, ex
   if (!profile.exists) throw new Error("Supervisor not found.");
   if (profile.deleted) return { deleted: true, removed: 0, retainedRuns: 0, assetsCollected: false };
   const agent = agentSchema.parse(profile.value);
-  await requireDevice(ctx, agent);
+  await requireRetentionOwner(ctx, agent);
   if (agent.configRevision !== expectedRevision) throw new StaleRevision();
   await ensureResolvedRuns(ctx, agent);
   if (!agent.deleting) {
-    await requireDevice(ctx, agent);
+    await requireRetentionOwner(ctx, agent);
     const wakeOwner = await wakeOwnerRecord(ctx.storage, agent);
-    await requireDevice(ctx, agent);
+    await requireRetentionOwner(ctx, agent);
     requireSaved(
       await ctx.storage.records.commitIfCurrent({
         operationId: crypto.randomUUID(),

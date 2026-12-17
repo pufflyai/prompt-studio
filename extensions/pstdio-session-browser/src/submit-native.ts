@@ -5,6 +5,7 @@ import { readNativeState } from "./native-actions";
 import { saveNativeSubmission } from "./native-submission";
 import { sessionResource, upgradeReviewAnchor } from "./resource";
 import { selectedHarness, selectedWorkspace } from "./selection";
+import { sessionPromptTitle } from "./submit-message";
 
 export const submittedInputTag = (recordId: string, draft: ChatDraft) => {
   const intent = commandIntent(draft.values);
@@ -36,7 +37,7 @@ export const submitNativeDraft = async (
   const created = id
     ? undefined
     : await ctx.sessions.create({
-        title: action.text.slice(0, 100) || "Session",
+        title: sessionPromptTitle(action.text),
         operation,
         harness: selectedHarness(action.values),
         workspaceId: selectedWorkspace(action.values),

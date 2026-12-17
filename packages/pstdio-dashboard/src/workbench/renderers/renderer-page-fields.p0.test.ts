@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   kanbanPageFields,
   kanbanSearchFields,
+  plannerPageSettings,
   rendererPagePresentation,
   tablePageFields,
   tableSearchFields,
@@ -52,4 +53,29 @@ test("resource list pages include every sub-grouping field so rows land in their
       displayProperties: [],
     }).sort(),
   ).toEqual(["channel", "id", "region", "severity", "title"]);
+});
+
+test("board pages request the swimlane field even when hidden on cards", () => {
+  expect(
+    kanbanPageFields([], {
+      viewMode: "board",
+      columnGrouping: "status",
+      rowGrouping: "priority",
+      swimlanes: { field: "track" },
+      displayProperties: [],
+    }),
+  ).toContain("track");
+});
+
+test("reordering swimlanes preserves the loaded Planner window", () => {
+  const projection = (values: string[]) =>
+    plannerPageSettings({
+      viewMode: "board",
+      columnGrouping: "status",
+      rowGrouping: "priority",
+      displayProperties: [],
+      swimlanes: { field: "track", values },
+    });
+  expect(projection(["web", "mobile"])).toEqual(projection(["mobile", "web"]));
+  expect(projection(["web"]).swimlanes).toEqual({ field: "track" });
 });

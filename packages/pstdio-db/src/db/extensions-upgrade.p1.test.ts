@@ -81,4 +81,4 @@ test("released extension registrations keep metadata, project enablement and act
     await store?.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 15_000);

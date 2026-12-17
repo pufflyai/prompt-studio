@@ -1,7 +1,7 @@
 import { runExtensionPreparation } from "./extension-preparation";
 import "./extension-preparation";
 import { existsSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type { ExtensionDiagnostic, ExtensionHostCapabilities, ExtensionsCheckResponse } from "pstdio-api-contracts";
 import { canonicalExtensionId, canonicalInstallName } from "pstdio-api-contracts/extension-host";
 import {
@@ -243,6 +243,16 @@ export const checkExtensionSource = async (
       extensionsRoot,
       options,
     });
+  return checkLocalSource(sourcePath, extensionsRoot, options);
+};
+
+type CheckSource = Parameters<typeof normalizeExtensionSources>[0][number];
+const checkLocalSource = async (
+  sourcePath: string,
+  extensionsRoot: string,
+  options: CheckExtensionHostOptions,
+  sources?: CheckSource[],
+) => {
   const check = emptyCheck(extensionsRoot, existsSync(extensionsRoot), options.hostCapabilities);
   const diagnostics: RuntimeExtensionDiagnostic[] = [];
   const source = await loadExtensionPackage({ path: sourcePath, sourceKind: "local_path" }, diagnostics, {
@@ -257,7 +267,7 @@ export const checkExtensionSource = async (
 
   try {
     const loaded = toLoadedExtension(source, diagnostics);
-    const runtime = normalizeExtensionSources([source]);
+    const runtime = normalizeExtensionSources([source], [], { isolatedSource: true });
     populateCheckFromRuntime(check, runtime, options);
     for (const extension of check.extensions)
       extension.sourcePath = join(sourcePath, relative(source.packagePath, source.sourcePath));
@@ -266,6 +276,7 @@ export const checkExtensionSource = async (
     // Convention checks (icon names, contribution id casing, dangling command
     // references) report authoring problems the schemas cannot catch.
     addRuntimeDiagnostics(check, collectConventionDiagnostics(runtime));
+    sources?.push(source);
     return { check, loaded };
   } catch (error) {
     const fallback = collectFallbackMetadata(sourcePath);
@@ -302,22 +313,45 @@ const collectFallbackMetadata = (sourcePath: string) => {
   };
 };
 
-export const checkExtensionsRoot = async (extensionsRoot: string, options: CheckExtensionHostOptions = {}) => {
+export const checkExtensionsRoot = async (path: string, options?: CheckExtensionHostOptions) =>
+  (await checkExtensionRoots([path], options))[0]!;
+
+export const checkExtensionRoots = async (
+  paths: string[],
+  options: CheckExtensionHostOptions & { projectFolder?: string; isolatedSource?: boolean } = {},
+) => {
   if (isPreparationHost)
-    return runExtensionPreparation<ExtensionsCheckResponse>("source.check-root", { extensionsRoot, options });
-  const check = emptyCheck(extensionsRoot, existsSync(extensionsRoot), options.hostCapabilities);
-  if (!existsSync(extensionsRoot)) return check;
-
-  const extensionDirectories = readdirSync(extensionsRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .sort((left, right) => left.name.localeCompare(right.name));
-
-  for (const entry of extensionDirectories) {
-    const sourceCheck = await checkExtensionSource(join(extensionsRoot, entry.name), extensionsRoot, options);
-    mergeCheck(check, sourceCheck.check);
+    return runExtensionPreparation<ExtensionsCheckResponse[]>("source.check-roots", { paths, options });
+  const checks = paths.map((path) => emptyCheck(path, existsSync(path), options.hostCapabilities));
+  const sources: CheckSource[] = [];
+  for (const check of checks) {
+    if (!check.extensionsRootExists) continue;
+    const root = check.extensionsRoot;
+    const directories = readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .sort((left, right) => left.name.localeCompare(right.name));
+    for (const entry of directories) {
+      const result = await checkLocalSource(join(root, entry.name), root, options, sources);
+      mergeCheck(check, result.check);
+    }
   }
 
-  return check;
+  if (!sources.some((source) => source.definition?.boardLanes !== undefined)) return checks;
+  const combined = normalizeExtensionSources(sources, [], options);
+  // Only the effective provider owns the lane when the repo overrides a user install.
+  const owners = new Map(
+    combined.extensions.map((ext) => [ext.id, dirname(ext.originalPackagePath ?? ext.packagePath)]),
+  );
+  for (const check of checks) {
+    const owns = (id: string) => owners.get(id) === check.extensionsRoot;
+    check.boardLanes = combined.boardLanes?.filter((lane) => owns(lane.extensionId));
+    for (const diagnostic of combined.diagnostics) {
+      if (diagnostic.code !== "invalid_board_lane" || diagnostic.severity !== "warning") continue;
+      if (diagnostic.extensionId && owns(diagnostic.extensionId))
+        addRuntimeDiagnostics(check, [{ ...diagnostic, severity: "error" }]);
+    }
+  }
+  return checks;
 };
 
 export { formatExtensionsCheck } from "pstdio-extensions/authoring";

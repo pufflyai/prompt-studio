@@ -10,7 +10,10 @@ import {
   deliveryJournal,
   listDeliveries,
   readConnection,
+  readDelivery,
   readDestination,
+  reconcileInterruptedDeliveries,
+  save,
   writeConnection,
   writeDestination,
 } from "./store";
@@ -75,9 +78,10 @@ test("wrong task, project and destination cannot make a delivery and revocation 
   await expect(admit({ destination: "ungranted" })).rejects.toMatchObject({ code: "access_denied" });
   expect((await listDeliveries(storage)).records).toHaveLength(0);
   const pending = await admit();
-  expect(await deliveryGrantAllows(storage, pending, "project-a", now)).toBe(true);
+  expect(await deliveryGrantAllows(storage, pending, "project-a", owner.deviceId, now)).toBe(true);
+  expect(await deliveryGrantAllows(storage, pending, "project-a", "other-device", now)).toBe(false);
   await revokeOutboundGrant(storage, owner, grant.id, now);
-  expect(await deliveryGrantAllows(storage, pending, "project-a", now)).toBe(false);
+  expect(await deliveryGrantAllows(storage, pending, "project-a", owner.deviceId, now)).toBe(false);
   expect(await admit()).toEqual(pending);
 });
 
@@ -88,7 +92,7 @@ test("an alias edit cannot redirect an existing grant, including when the alias 
   await writeDestination(storage, previous.record, { ...previous.value!, channelId: "C999" });
   const edited = await readDestination(storage, "daily");
   await writeDestination(storage, edited.record, previous.value!);
-  expect(await deliveryGrantAllows(storage, pending, "project-a", now)).toBe(false);
+  expect(await deliveryGrantAllows(storage, pending, "project-a", owner.deviceId, now)).toBe(false);
 });
 
 test("the owning local worker consumes authorized deliveries and no other task can read a file for a send", async () => {
@@ -108,7 +112,7 @@ test("the owning local worker consumes authorized deliveries and no other task c
     params: {},
     overrides: {
       projectId: "project-a",
-      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) },
       events: {
         emit: async () => {
           controller.abort();
@@ -139,6 +143,87 @@ test("the owning local worker consumes authorized deliveries and no other task c
   });
 });
 
+test("the owning worker keeps running when a delivered status fails to save, and recovers it as uncertain", async () => {
+  const { storage, admit } = await setup(Date.now());
+  const controller = new AbortController();
+  const pending = await admit();
+  const { value: connection } = await readConnection(storage);
+  if (!connection) throw new Error("Missing test connection");
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  let failSave = true;
+  storage.records.commitIfCurrent = async (input) => {
+    const delivered = input.edits.some(
+      (edit) => "replace" in edit && (edit.replace as { status?: string } | undefined)?.status === "delivered",
+    );
+    if (failSave && delivered) {
+      failSave = false;
+      throw new Error("storage unavailable");
+    }
+    return commit(input);
+  };
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      projectId: "project-a",
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      events: {
+        emit: async () => {
+          if ((await deliveryJournal(storage).read(pending.id))?.status === "uncertain") controller.abort();
+          return { errors: [], delivered: 0 };
+        },
+      },
+    },
+  });
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  let calls = 0;
+  await outboundWorker(
+    ctx,
+    connection,
+    {
+      async post() {
+        calls++;
+        return { kind: "delivered", messageId: "1710000000.123456" };
+      },
+    },
+    controller.signal,
+  );
+  clearTimeout(timeout);
+  expect(calls).toBe(1);
+  expect(await deliveryJournal(storage).read(pending.id)).toMatchObject({
+    status: "uncertain",
+    error: "delivery_uncertain",
+    workerId: "run-a",
+  });
+});
+
+test("one pass recovers every interrupted delivery of the worker, past the first page", async () => {
+  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const journal = deliveryJournal(storage);
+  const ids = Array.from({ length: 51 }, (_, index) => `delivery-${index}`);
+  for (const [index, id] of ids.entries()) {
+    const { record } = await readDelivery(storage, id);
+    await save(storage, record, {
+      schema: 1,
+      id,
+      revision: 1,
+      destination: "daily",
+      target: { teamId: "T123", channelId: "C123", generation: 1 },
+      grantId: "grant-a",
+      workerId: index === 50 ? "run-b" : "run-a",
+      status: "sending",
+      attempts: 1,
+      receipt: null,
+      error: null,
+      retryAt: null,
+      createdAt: index,
+    });
+  }
+  expect(await reconcileInterruptedDeliveries(storage, async (workerId) => workerId !== "run-a")).toBe(true);
+  const statuses = await Promise.all(ids.map(async (id) => (await journal.read(id))?.status));
+  expect(statuses).toEqual([...ids.slice(0, 50).map(() => "uncertain" as const), "sending"]);
+});
+
 async function alertFixture() {
   const { storage } = await setup();
   const ctx = makeCommandContext({
@@ -146,7 +231,7 @@ async function alertFixture() {
     projectId: owner.projectId,
     params: {},
     overrides: {
-      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) },
     },
   });
   let revision = "approved";
@@ -235,6 +320,9 @@ test("only an approved Supervisor routine can queue an urgent alert and disablin
   expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
   changeRevision("approved");
   expect(commands.alertParams.routineId.required).not.toBe(true);
+  const other = { ...human, invocation: { ...human.invocation, authority: { ...owner, deviceId: "other" } } };
+  await expect(commands.configureAlerts.run(other, { destination: "" })).rejects.toThrow();
+  expect(await commands.alertAllowed(ctx, queued!)).toBe(true);
   await commands.configureAlerts.run(human, { destination: "" });
   expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
 });
@@ -386,7 +474,7 @@ test("Slack owners can select an enabled routine and exact audience and see when
     storage,
     projectId: owner.projectId,
     params: {},
-    overrides: { account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) } },
+    overrides: { account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) } },
   });
   const human = { ...ctx, invocation: { ...ctx.invocation, authority: owner } };
   const routine = {
@@ -455,7 +543,7 @@ test("the short send form finds only the caller's grant and retries the same mes
       params: {},
       overrides: {
         projectId: encoded.projectId,
-        account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+        account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) },
         invocation: {
           ...makeCommandContext({ storage, params: {} }).invocation,
           authority: { ...encoded, subject: { ...subject, requestId } },
@@ -476,7 +564,7 @@ test("explicit Slack names resolve separately from aliases, including names with
     params: {},
     overrides: {
       projectId: encoded.projectId,
-      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) },
       invocation: { ...makeCommandContext({ storage, params: {} }).invocation, authority: encoded },
     },
   });

@@ -2,6 +2,7 @@ import { expect, setSystemTime, test } from "bun:test";
 import { activityAnswers } from "./activity-answers";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit, routinesList } from "./agent-ui";
+import { runsStop } from "./history-commands";
 import { runIndex } from "./indexes";
 import { applyMemory } from "./memory";
 import { routineFixture } from "./routine.test-fixture";
@@ -648,6 +649,212 @@ test.each(["pending link", "multibyte", "quiet", "legacy", "paused", "already pa
   checkDelivery,
 );
 
+test("rapid Activity replies queue in order and keep the agent busy until the thread drains", async () => {
+  const { ctx, agent, inputs, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const start = (key: string) => activitySubmit.run(ctx, { agentId: agent.id, key, prompt: key });
+  const other = await start("older");
+  receipts.get(other.admissionKey!)!.status = "completed";
+  const first = await start("start");
+  const submit = ctx.sessions.submissions.submit;
+  // Model the host's per-session FIFO behind the running root.
+  const queue = [receipts.get(first.admissionKey!)!];
+  ctx.sessions.submissions.submit = async (input) => {
+    const receipt = await submit(input);
+    if (input.target.kind === "existing" && !queue.includes(receipt)) {
+      if (queue.length) receipt.status = "queued";
+      queue.push(receipt);
+    }
+    return receipt;
+  };
+  const reply = (key: string, threadId = first.id) =>
+    activitySubmit.run(ctx, { agentId: agent.id, key, prompt: key, threadId });
+  const [second, third] = await Promise.all([reply("second"), reply("third")]);
+  expect(inputs.slice(2).map(({ prompt, target }) => [prompt, target])).toEqual(
+    ["second", "third"].map((prompt) => [prompt, { kind: "existing", sessionId: first.sessionId! }]),
+  );
+  expect(second.requestId).not.toBe(third.requestId);
+  expect((await reply("second")).requestId).toBe(second.requestId);
+  const read = async () =>
+    (await activityList.run(ctx, { agentId: agent.id, threadId: first.id })).items
+      .reverse()
+      .map(({ markdown, status }) => [markdown, status]);
+  expect(await read()).toEqual([
+    ["start", "running"],
+    ["second", "queued"],
+    ["third", "queued"],
+  ]);
+  await expect(reply("switch", other.id)).rejects.toThrow("active request");
+  for (const turn of [first, second, third]) {
+    await expect(start("new")).rejects.toThrow("active request");
+    const running = queue.shift()!;
+    expect(running).toMatchObject({ key: turn.admissionKey, status: "running" });
+    running.status = "completed";
+    if (queue[0]) queue[0].status = "running";
+    expect((await read()).map(([, status]) => status)).toEqual([
+      ...Array(3 - queue.length).fill("completed"),
+      ...queue.map((item) => item.status),
+    ]);
+  }
+  expect(await read()).toEqual([
+    ["start", "completed"],
+    ["second", "completed"],
+    ["third", "completed"],
+  ]);
+  expect((await start("new")).requestId).toBeDefined();
+});
+
+test("cancelling the last reply keeps earlier work protected and retrying an upload reuses its receipt", async () => {
+  const { ctx, agent, inputs, receipts, loseResponse } = await routineFixture();
+  const agentId = agent.id;
+  const first = await activitySubmit.run(ctx, { agentId, key: "first", prompt: "Start" });
+  const reply = {
+    agentId,
+    threadId: first.id,
+    prompt: "Review this",
+    key: "file",
+    attachments: [{ fileId: "file-id", name: "notes.txt" }],
+  };
+  loseResponse();
+  expect((await activitySubmit.run(ctx, reply)).status).toBe("uncertain");
+  const saved = await activitySubmit.run(ctx, reply);
+  expect(saved.requestId).toBe("r2");
+  expect(inputs).toHaveLength(2);
+  expect(inputs[1].attachments).toEqual([{ file_id: "file-id" }]);
+  receipts.get(saved.admissionKey!)!.status = "cancelled";
+  const next = { agentId, key: "other", prompt: "New thread" };
+  await expect(activitySubmit.run(ctx, next)).rejects.toThrow("active request");
+  receipts.get(first.admissionKey!)!.status = "completed";
+  expect((await activitySubmit.run(ctx, next)).requestId).toBe("r3");
+});
+
+test("Activity can recover an unconfirmed reply after reopening the thread", async () => {
+  const { ctx, agent } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const agentId = agent.id;
+  const root = await activitySubmit.run(ctx, { agentId, key: "start", prompt: "Start" });
+  const submit = ctx.sessions.submissions.submit;
+  ctx.sessions.submissions.submit = async () => {
+    throw new Error("offline");
+  };
+  const reply = await activitySubmit.run(ctx, { agentId, threadId: root.id, key: "next", prompt: "Continue" });
+  const list = await activityList.run(ctx, { agentId, threadId: root.id });
+  expect(list.items.find((item) => item.id === reply.id)).toMatchObject({ needsResolution: true, canOpen: true });
+  ctx.sessions.submissions.submit = submit;
+  await expect(activitySubmit.run(ctx, { agentId, threadId: root.id, key: "later", prompt: "Later" })).rejects.toThrow(
+    "unconfirmed",
+  );
+  expect(await retrySavedRun(ctx, reply.id, "manual")).toMatchObject({ sessionId: root.sessionId, requestId: "r2" });
+});
+
+test("replies wait for a visible root's admission and stopping a queued reply leaves the root running", async () => {
+  const { ctx, agent } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const agentId = agent.id;
+  const submit = ctx.sessions.submissions.submit;
+  const visible = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  ctx.sessions.submissions.submit = async (input) => {
+    const receipt = await submit(input);
+    if (input.target.kind === "new") {
+      visible.resolve();
+      await release.promise;
+    } else receipt.status = "queued";
+    return receipt;
+  };
+  const root = activitySubmit.run(ctx, { agentId, key: "start", prompt: "Start" });
+  await visible.promise;
+  const [turn] = (await activityList.run(ctx, { agentId })).items;
+  const reply = activitySubmit.run(ctx, { agentId, threadId: turn.id, key: "next", prompt: "Continue" });
+  const outcome = Promise.all([root, reply]);
+  await expect(activitySubmit.run(ctx, { agentId, key: "unrelated", prompt: "other" })).rejects.toThrow("starting");
+  release.resolve();
+  const [first, next] = await outcome;
+  expect(next.sessionId).toBe(first.sessionId);
+  let stopped = false;
+  ctx.sessions.stop = async () => {
+    stopped = true;
+    return undefined as never;
+  };
+  await expect(runsStop.run(ctx, { runId: next.id })).rejects.toThrow("queued");
+  expect(stopped).toBe(false);
+});
+
+test("competing reply intents revalidate the winning session and both reach the queue", async () => {
+  const { ctx, agent, inputs } = await routineFixture();
+  const first = await wakeAgent(ctx, { agentId: agent.id, key: "root", prompt: "start" });
+  const reply = (key: string) => wakeAgent(ctx, { agentId: agent.id, key, prompt: key, threadId: first.id });
+  const results = await Promise.all([reply("a"), reply("b")]);
+  expect(results.map((r) => r.sessionId)).toEqual([first.sessionId, first.sessionId]);
+  expect(new Set(inputs.map((i) => i.key)).size).toBe(3);
+});
+
+test("a competing worker can wait for an intent published before its admission starts", async () => {
+  const { ctx, agent, inputs } = await routineFixture();
+  const first = await wakeAgent(ctx, { agentId: agent.id, key: "root", prompt: "start" });
+  const visible = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const other = {
+    ...ctx,
+    events: {
+      ...ctx.events,
+      emit: async () => {
+        visible.resolve();
+        await release.promise;
+        return undefined as never;
+      },
+    },
+  };
+  const input = { agentId: agent.id, prompt: "follow", threadId: first.id };
+  const pending = wakeAgent(other, { ...input, key: "second" });
+  await visible.promise;
+  const next = wakeAgent(ctx, { ...input, key: "third" });
+  const timer = setTimeout(() => release.resolve(), 1600);
+  try {
+    await Promise.all([pending, next]);
+    expect(inputs.map((i) => i.key)).toEqual([
+      first.admissionKey!,
+      (await pending).admissionKey!,
+      (await next).admissionKey!,
+    ]);
+  } finally {
+    clearTimeout(timer);
+    release.resolve();
+  }
+});
+
+test("interrupting a saved reply leaves recovery available without replaying it on the next send", async () => {
+  const { ctx, agent, inputs } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const agentId = agent.id;
+  const root = await activitySubmit.run(ctx, { agentId, key: "start", prompt: "Start" });
+  const threadId = root.id;
+  const controller = new AbortController();
+  const interrupted = {
+    ...ctx,
+    signal: controller.signal,
+    events: {
+      ...ctx.events,
+      emit: async () => {
+        controller.abort(new Error("Interrupted"));
+        return undefined as never;
+      },
+    },
+  };
+  await expect(
+    activitySubmit.run(interrupted, { agentId, threadId, key: "interrupted", prompt: "First reply" }),
+  ).rejects.toThrow("Interrupted");
+  const later = { ...ctx, signal: AbortSignal.timeout(1000) };
+  await expect(activitySubmit.run(later, { agentId, threadId, key: "later", prompt: "Next reply" })).rejects.toThrow(
+    "unconfirmed",
+  );
+  expect(inputs.map((i) => i.prompt)).toEqual(["Start"]);
+  const { items } = await activityList.run(ctx, { agentId, threadId });
+  const reply = items.find((item) => item.needsResolution)!;
+  expect(await retrySavedRun(ctx, reply.id, "manual")).toMatchObject({ sessionId: root.sessionId, requestId: "r2" });
+  expect(inputs.map((i) => i.prompt)).toEqual(["Start", "First reply"]);
+});
+
 test("Activity shares a long checkpoint across turns and refreshes until the session changes", async () => {
   const { ctx, agent, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex]);
@@ -926,4 +1133,105 @@ test("Activity shares a long conversation across batches and validates its check
   session.updatedAt = "2026-12-16T11:02:00Z";
   expect((await batch([ids[0]]))[0].answer?.text).toBe("changed");
   expect(reads).toBe(2);
+});
+
+test("stopping a queued root cannot discard accepted replies", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  const agentId = agent.id;
+  const first = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+  receipts.get(first.admissionKey!)!.status = "queued";
+  ctx.sessions.get = async () => ({ status: "queued" }) as never;
+  const second = await activitySubmit.run(ctx, { agentId, threadId: first.id, key: "second", prompt: "Second" });
+  receipts.get(second.admissionKey!)!.status = "queued";
+  ctx.sessions.stop = async () => {
+    for (const receipt of receipts.values()) receipt.status = "cancelled";
+    return undefined as never;
+  };
+  await expect(runsStop.run(ctx, { runId: first.id })).rejects.toThrow("queued");
+  expect([...receipts.values()].map(({ status }) => status)).toEqual(["queued", "queued"]);
+});
+
+test("cancelled replies stay in submission order when the clock is tied", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const agentId = agent.id;
+  setSystemTime(new Date("2026-12-16T12:00:00Z"));
+  try {
+    const first = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+    const threadId = first.id;
+    for (const key of ["A", "B", "C", "D", "E"]) {
+      const turn = await activitySubmit.run(ctx, { agentId, threadId, key, prompt: key });
+      receipts.get(turn.admissionKey!)!.status = "cancelled";
+    }
+    const page = await activityList.run(ctx, { agentId, threadId, deferAnswers: true });
+    expect(page.items.reverse().map((item) => item.markdown)).toEqual(["Root", "A", "B", "C", "D", "E"]);
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("a cancelled middle reply cannot hide a queued root from the stop guard", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  const agentId = agent.id;
+  const first = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+  const threadId = first.id;
+  const submit = async (key: string) => activitySubmit.run(ctx, { agentId, threadId, key, prompt: key });
+  receipts.get(first.admissionKey!)!.status = "queued";
+  const second = await submit("second");
+  receipts.get(second.admissionKey!)!.status = "queued";
+  const third = await submit("third");
+  receipts.get(second.admissionKey!)!.status = "cancelled";
+  receipts.get(third.admissionKey!)!.status = "queued";
+  ctx.sessions.get = async () => ({ status: "queued" }) as never;
+  ctx.sessions.stop = async () => {
+    for (const r of receipts.values()) r.status = "cancelled";
+    return undefined as never;
+  };
+  await expect(runsStop.run(ctx, { runId: third.id })).rejects.toThrow("queued");
+  expect(receipts.get(first.admissionKey!)!.status).toBe("queued");
+});
+
+test("stopping a queued request cannot cancel work submitted outside Supervisor", async () => {
+  const { ctx, agent, receipts, inputs } = await routineFixture();
+  const first = await activitySubmit.run(ctx, { agentId: agent.id, key: "root", prompt: "Root" });
+  receipts.get(first.admissionKey!)!.status = "queued";
+  const external = await ctx.sessions.submissions.submit({
+    ...inputs[0],
+    key: "external",
+    target: { kind: "existing", sessionId: first.sessionId! },
+  });
+  external.status = "queued";
+  ctx.sessions.get = async () => ({ status: "queued" }) as never;
+  ctx.sessions.stop = async () => {
+    for (const receipt of receipts.values()) receipt.status = "cancelled";
+    return undefined as never;
+  };
+  await expect(runsStop.run(ctx, { runId: first.id })).rejects.toThrow("queued");
+  expect(external.status).toBe("queued");
+});
+
+test("a refused reply leaves the queued root intact and directs stops to Sessions", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  const agentId = agent.id;
+  const first = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+  receipts.get(first.admissionKey!)!.status = "queued";
+  ctx.sessions.submissions.submit = async () => {
+    throw Object.assign(new Error("Unavailable"), { name: "SessionCreateRefused" });
+  };
+  const reply = await activitySubmit.run(ctx, { agentId, threadId: first.id, key: "second", prompt: "Second" });
+  expect(reply.status).toBe("refused");
+  await expect(runsStop.run(ctx, { runId: first.id })).rejects.toThrow("Sessions");
+  expect(receipts.get(first.admissionKey!)!.status).toBe("queued");
+});
+
+test("a failed Activity notification preserves an accepted reply", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  const agentId = agent.id;
+  const first = await activitySubmit.run(ctx, { agentId, key: "root", prompt: "Root" });
+  ctx.events.emit = async () => {
+    throw new Error("offline");
+  };
+  const reply = await activitySubmit.run(ctx, { agentId, threadId: first.id, key: "second", prompt: "Second" });
+  expect(reply.requestId).toBe(receipts.get(reply.admissionKey!)!.requestId);
+  expect(receipts.size).toBe(2);
 });

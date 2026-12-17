@@ -11,7 +11,7 @@ import {
   updateReview,
 } from "./learning-storage";
 import { type MemoryOperation, planMemory, readMemory } from "./memory";
-import { loadAgent, requireDevice } from "./profiles";
+import { loadAgent, requireDevice, requireLocalProject } from "./profiles";
 import { memoryKey, readMarkdown, requireSaved, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 export const sourceFileSchema = z.strictObject({
@@ -171,6 +171,7 @@ export async function decideLearning(
   requireLearningOwner(ctx);
   const saved = await readLearning(ctx, input.proposalId);
   const { agent, record: profile } = await loadAgent(ctx.storage, saved.review.agentId);
+  await requireLocalProject(ctx);
   await requireDevice(ctx, agent);
   if (
     saved.review.state !== "pending" ||
@@ -215,6 +216,7 @@ export async function decideLearning(
     appliedRevision: z.string().parse(saved.review.candidateRevision),
     revision: crypto.randomUUID(),
   };
+  await requireLocalProject(ctx);
   await requireDevice(ctx, agent);
   await requireFreshProposal(ctx, saved);
   requireSaved(

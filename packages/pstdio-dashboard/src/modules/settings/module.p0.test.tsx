@@ -126,6 +126,11 @@ describe("createSettingsModule", () => {
       scope: "global",
       section: "workbench",
     });
+    expect(panels.find((panel) => panel.id === "environment-access")).toMatchObject({
+      kind: "view",
+      scope: "project",
+      section: "project",
+    });
     expect(runtime).toMatchObject({ kind: "view", scope: "global" });
     expect(templates).toMatchObject({
       kind: "collection",

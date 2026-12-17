@@ -273,13 +273,15 @@ export const resolveKnownColumnKeys = (
   attributes: AttributeDescriptor[],
   filter?: ViewFilterGroup,
   structureRows: KanbanRendererRow[] = [],
+  laneColumnKeys?: readonly string[],
 ) => {
   if (columnGrouping === NO_GROUPING) return undefined;
   const descriptor = findAttribute(attributes, columnGrouping);
   if (!descriptor || descriptor.type.kind !== "enum") return undefined;
   const keys = getEnumOptions(descriptor.type).map((option) => option.value);
   const empty = emptyGroupKey(descriptor);
-  if (structureRows.some((row) => groupKey(row, descriptor) === empty)) keys.push(empty);
+  if (laneColumnKeys?.includes(empty) || structureRows.some((row) => groupKey(row, descriptor) === empty))
+    keys.push(empty);
   if (filter?.conjunction !== "and") return keys;
   const candidates = keys.map((key) => ({
     id: key,

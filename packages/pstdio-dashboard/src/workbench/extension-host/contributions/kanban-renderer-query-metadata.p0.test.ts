@@ -257,3 +257,37 @@ test("nested child rows keep their resources and navigation targets at every dep
   expect(example?.id).toBe("example");
   expect(example?.target).toMatchObject({ kind: "page", page: { extensionId: "example.rules", id: "example" } });
 });
+test("an aborted lane selection cannot publish metadata after the provider finishes", async () => {
+  const workbench = createWorkbench();
+  const deferred = createDeferred<unknown>();
+  const record = {
+    id: "tickets",
+    extensionId: "sample.tickets",
+    title: "Tickets",
+    queryHandlerId: "tickets.query",
+    attributes: [],
+    lane: { extensionId: "sample.epics", viewId: "tickets", queryHandlerId: "lane.query" },
+  } satisfies WorkbenchExtensionKanbanRendererRecord;
+  registerWorkbenchExtensionKanbanRenderers(
+    { projectId: "project-1", workbench, executeCommand: async () => deferred.promise },
+    [record],
+  );
+  const renderer = getWorkbenchRenderers(workbench).getKanbanRenderer("tickets")!;
+  const controller = new AbortController();
+  const read = renderer.executeQuery(
+    {
+      ...queryState,
+      laneSelection: {
+        rowId: "Alpha",
+        extensionId: "sample.epics",
+        rule: { attributeId: "parent", condition: "is", value: "Alpha" },
+      },
+    },
+    controller.signal,
+  );
+  controller.abort();
+  deferred.resolve({ rows: [], boardColumnConfigs: { obsolete: { canCreate: true } } });
+  await expect(read).rejects.toThrow();
+  expect(renderer.getBoardColumnConfig?.("obsolete").canCreate).toBeUndefined();
+  await workbench.dispose();
+});

@@ -87,3 +87,11 @@ describe("mergeCheck", () => {
     expect(target.hostCompatibility).toEqual(source.hostCompatibility);
   });
 });
+
+test("root checks retain lanes from sources that declare them", () => {
+  const target = check();
+  const lane = { viewId: "example.view.board", extensionId: "example", queryHandlerId: "example.command.rows" };
+  mergeCheck(target, check({ boardLanes: [lane] }));
+  mergeCheck(target, check());
+  expect(target.boardLanes).toEqual([lane]);
+});

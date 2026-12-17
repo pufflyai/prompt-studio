@@ -4,11 +4,20 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { type DeliveryTransport, type PostResult, resolveDelivery, type SlackStreamAction } from "./delivery";
 import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
+import { outboundWorker } from "./outbound";
 import { earlyPlanText } from "./plan-opening";
 import { planOpening, planStepIds, planStoppedNote } from "./reply-plan";
-import { maxSlackReplyLength } from "./reply-segments";
+import { maxSlackReplyLength, planReplySegments } from "./reply-segments";
 import type { SlackMessage } from "./slack-ingress";
-import { type Connection, channelIndexes, deliveryJournal, save, stageDeliveryPayload } from "./store";
+import {
+  type Connection,
+  channelIndexes,
+  deliveryJournal,
+  readConnection,
+  save,
+  stageDeliveryPayload,
+  writeConnection,
+} from "./store";
 import { replyId } from "./task-reply";
 import { maxRequestPromptLength, slackRequest } from "./thread-reply";
 
@@ -711,6 +720,103 @@ test("a plan that has not reached Slack when the run completes is withdrawn", as
   // The outbound retry loop skips a withdrawn plan, so it can never arrive after the answer.
   const plan = await deliveryJournal(storage).read(planStepIds((await inbound())!, requestId).plan);
   expect(plan).toMatchObject({ status: "abandoned", error: "superseded" });
+});
+
+// Fails the next save that marks a delivery delivered, after Slack accepted its post.
+const failNextDeliveredSave = (storage: ReturnType<typeof createMemoryStorage>) => {
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  let armed = true;
+  storage.records.commitIfCurrent = async (input) => {
+    const delivered = input.edits.some(
+      (edit) => "replace" in edit && (edit.replace as { status?: string } | undefined)?.status === "delivered",
+    );
+    if (armed && delivered) {
+      armed = false;
+      throw new Error("storage unavailable");
+    }
+    return commit(input);
+  };
+};
+
+test("a plan whose delivered status failed to save becomes uncertain and is never posted again", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  failNextDeliveredSave(storage);
+  await drain(3);
+  expect(posts).toEqual([opening]);
+  const plan = await deliveryJournal(storage).read(planStepIds((await inbound())!, requestId).plan);
+  expect(plan).toMatchObject({ status: "uncertain", error: "delivery_uncertain", workerId: running.runId });
+  finish("completed");
+  await drain(4);
+  expect(posts).toEqual([opening, "The build is green again."]);
+  expect((await inbound())?.status).toBe("completed");
+});
+
+test("a plan whose delivered status failed to save becomes uncertain even after approval is revoked", async () => {
+  const { ctx, storage, state, posts, transport, drain, inbound } = await setup();
+  await drain(2);
+  state.messages = planned;
+  failNextDeliveredSave(storage);
+  const post = transport.post;
+  transport.post = async (input) => {
+    const result = await post(input);
+    state.refusal = "target_unavailable";
+    return result;
+  };
+  await drain(3);
+  const event = (await inbound())!;
+  expect(event).toMatchObject({ status: "failed", diagnostic: "target_unavailable" });
+  const id = planStepIds(event, requestId).plan;
+  expect(await deliveryJournal(storage).read(id)).toMatchObject({ status: "sending" });
+
+  // The gateway's next pass recovers it, although the request no longer reaches the plan.
+  const { record } = await readConnection(storage);
+  await writeConnection(storage, record, running);
+  const controller = new AbortController();
+  Object.assign(ctx, {
+    account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+    events: {
+      emit: async () => {
+        if ((await deliveryJournal(storage).read(id))?.status === "uncertain") controller.abort();
+        return { errors: [], delivered: 0 };
+      },
+    },
+  });
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  await outboundWorker(ctx, running, transport, controller.signal);
+  clearTimeout(timeout);
+  expect(await deliveryJournal(storage).read(id)).toMatchObject({ status: "uncertain", error: "delivery_uncertain" });
+  expect(posts).toEqual([opening]);
+});
+
+test("a reply whose delivered status failed to save becomes uncertain and is never posted again", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup();
+  await drain(2);
+  state.messages = toolFirst("").slice(0, 2);
+  await drain(2);
+  failNextDeliveredSave(storage);
+  finish("completed", toolFirst("The build is green again."));
+  await drain(4);
+  expect(posts).toEqual(["The build is green again."]);
+  const event = (await inbound())!;
+  expect(event).toMatchObject({ status: "uncertain", diagnostic: "delivery_uncertain" });
+  expect(await deliveryJournal(storage).read(replyId(event))).toMatchObject({ status: "uncertain" });
+});
+
+test("a multipart segment whose delivered status failed to save becomes uncertain and is never posted again", async () => {
+  const { storage, state, posts, drain, finish, inbound } = await setup({ replyMode: "multipart" });
+  await drain(2);
+  state.messages = toolFirst("").slice(0, 2);
+  await drain(2);
+  failNextDeliveredSave(storage);
+  finish("completed", toolFirst("The build is green again."));
+  await drain(4);
+  expect(posts).toEqual(["The build is green again."]);
+  const event = (await inbound())!;
+  expect(event).toMatchObject({ status: "uncertain", diagnostic: "delivery_uncertain" });
+  const segment = planReplySegments(event.conversationId, requestId, "The build is green again.")[0]!;
+  expect(await deliveryJournal(storage).read(segment.id)).toMatchObject({ status: "uncertain" });
 });
 
 test("an uncertain plan never holds back the answer", async () => {

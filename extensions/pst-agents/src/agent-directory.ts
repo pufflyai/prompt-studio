@@ -3,7 +3,7 @@ import { setAgentEnabled, showAgentState } from "./agent-state";
 import { create } from "./commands";
 import { agentsChanged } from "./events";
 import { agentPageReference, agentSetupPageReference, agentsPageReference, openAgent } from "./navigation";
-import { agentRef, projectAgents, projectSupervisor, requireLocalProject, settingsSchema } from "./profiles";
+import { agentRef, projectAgents, projectSupervisor, settingsSchema } from "./profiles";
 import { supervisorInstructions } from "./supervisor-defaults";
 
 export const openProjectAgent = defineCommand({
@@ -12,7 +12,6 @@ export const openProjectAgent = defineCommand({
   cli: true,
   palette: [{ group: "Supervisor", icon: "bot" }],
   async run(ctx) {
-    await requireLocalProject(ctx);
     const saved = await projectAgents(ctx.storage);
     if (!saved.length) return ctx.navigation.open({ kind: "page", page: agentSetupPageReference });
     const supervisor = await projectSupervisor(ctx.storage);
@@ -31,7 +30,6 @@ export const agentHeader = defineView({
     kind: "actionBar",
     refreshEvents: [agentsChanged],
     async query(ctx) {
-      await requireLocalProject(ctx);
       const saved = await projectAgents(ctx.storage);
       if (!saved.length)
         return {
@@ -72,7 +70,6 @@ export const agentSetupView = defineView({
     kind: "controls",
     refreshEvents: [agentsChanged],
     async query(ctx) {
-      await requireLocalProject(ctx);
       if ((await projectAgents(ctx.storage)).length)
         throw new Error("This project already has Supervisor. Open Supervisor on its assigned device.");
       return {

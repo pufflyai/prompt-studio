@@ -1,6 +1,6 @@
 # Supervisor
 
-Supervisor keeps approved instructions and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready local workspace. The agent stays on the device where you create it.
+Supervisor keeps approved instructions and project memory as you start new Prompt Studio sessions. Use an installed, authenticated harness and a ready project folder on the assigned device. Supervisor can receive approved Slack messages there even when Cloud sync is unavailable. History cleanup and profile deletion still require a local project. The agent stays on the device where you create it.
 
 Install the extension from the project directory with the path to this package.
 
@@ -92,7 +92,7 @@ pst extensions check ./extensions/pst-agents
 
 ## Review learned memory
 
-Learning starts off. Open **Supervisor → Memories**, choose **Learning settings** beside **Review proposals**, and enable **Review completed tasks**. Reviews open a new session using Supervisor’s configured model and ordinary workspace permissions. The session receives excerpts from one completed request and the current project memory. If you change Supervisor’s configuration, enable learning again to authorize the new settings.
+Learning starts off and requires a local project because reviews use private session excerpts. Open **Supervisor → Memories**, choose **Learning settings** beside **Review proposals**, and enable **Review completed tasks**. Reviews open a new session using Supervisor’s configured model and ordinary workspace permissions. The session receives excerpts from one completed request and the current project memory. If you change Supervisor’s configuration, enable learning again to authorize the new settings.
 
 A successfully completed task can reserve one review. The daily limit is 1–10 reviews per Supervisor per UTC day (10 by default). Reviews may incur model costs. Supervisor checks for an answer for up to 10 minutes. A reply received after that deadline cannot become a proposal. It uses bounded saved history and accepts only a complete text answer from the exact review request.
 

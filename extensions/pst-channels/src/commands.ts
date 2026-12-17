@@ -195,9 +195,6 @@ const send = defineCommand({
   },
   async run(ctx, { destination: alias, channel, key: providedKey, message, messageFile, authorizationGrant }) {
     const authority = requireTaskAuthority(ctx);
-    if ((await ctx.account.projectSyncStatus()).state !== "local") {
-      throw channelError("access_denied", "This Slack grant belongs to a local project.");
-    }
     if (Boolean(message) === Boolean(messageFile)) {
       throw channelError("invalid_delivery", "Provide a message or one project Markdown file.");
     }
@@ -308,9 +305,6 @@ const retryDelivery = defineCommand({
   params: { id: deliveryId },
   async run(ctx, { id }) {
     const authority = requireTaskAuthority(ctx);
-    if ((await ctx.account.projectSyncStatus()).state !== "local") {
-      throw channelError("access_denied", "This Slack grant belongs to a local project.");
-    }
     const journal = deliveryJournal(ctx.storage);
     const delivery = await journal.read(id);
     await requireDeliverySubject(ctx.storage, delivery, authority);
