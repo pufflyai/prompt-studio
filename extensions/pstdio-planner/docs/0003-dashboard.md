@@ -10,7 +10,7 @@ To reach off-screen columns, hold the primary mouse button and drag empty board 
 
 Enable a companion that provides a parent-ticket lane and choose an existing project tag option in the companion, such as **Type → Epic**. On a Tickets board grouped by **Status**, choose **Display settings → Swimlanes → Extension lane** to show the matching titles above the board. Selecting one limits the cards to its direct children. Each child keeps its workflow column and sort order. Column counts cover every matching page. Clearing the selection keeps the current search and filters, including changes made while a parent was selected.
 
-Companions pass the existing tag and option IDs to `query-ticket-lane-rows` and `read-ticket-lane-details`. Use the returned base rule to keep lane tickets out of the card list, and filter cards by `parentId` when a parent is selected. If the selected option is removed, the lane is empty and the board uses its usual filters.
+Companions pass the existing tag and option IDs to `query-ticket-lane-rows` and `read-ticket-lane-details`. The two queries default to active tickets with no drafts. The returned base rule excludes every ticket with the chosen option from the card list. Before using it, set `archived` and `draft` so the lane includes all matching tickets visible in the card list. Use `"all"` for both when the lane should include every matching ticket across saved views. Filter cards by `parentId` when a parent is selected. If the chosen option is removed, the lane is empty and the board uses its usual filters.
 
 ### Cards
 

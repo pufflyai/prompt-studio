@@ -3,16 +3,14 @@ import {
   commandRef,
   defineCommand,
   defineExtension,
+  eventRef,
   params,
   type ViewFilterRule,
   type ViewSort,
 } from "@pstdio/sdk/extensions";
 
 const planner = commandRef.forExtension({ publisher: "pstdio", name: "planner" });
-const readTags = planner<Record<string, never>, { tags: { id: string; options: { id: string; name: string }[] }[] }>(
-  "ticket-tag.read",
-);
-type LaneScope = { tagId: string; optionId: string; columnKeys: string[] };
+type LaneScope = { tagId: string; optionId: string; columnKeys: string[]; archived: "all"; draft: "all" };
 const readRows = planner<
   LaneScope & { limit: number; cursor?: string; revision?: string; rowId?: string; sorts?: ViewSort[] },
   {
@@ -34,13 +32,9 @@ const scopeParams = {
   sorts: params.json<ViewSort[]>(),
 };
 
-const readLaneTag = async (ctx: Pick<CommandContext, "commands">) => {
-  const result = await ctx.commands.execute(readTags, { params: {} });
-  if (!result.ok) throw new Error(result.reason);
-  const tag = result.value.tags.find(({ name }) => name === "Planning level");
-  const option = tag?.options.find(({ name }) => name === "Initiative");
-  if (!tag || !option) throw new Error("The fixture project needs a Planning level tag with an Initiative option.");
-  return { tagId: tag.id, optionId: option.id };
+const readLaneTag = async ({ settings }: Pick<CommandContext, "settings">) => {
+  const { tagId, optionId } = await settings.all();
+  return typeof tagId === "string" && typeof optionId === "string" ? { tagId, optionId } : null;
 };
 
 const query = defineCommand({
@@ -50,9 +44,11 @@ const query = defineCommand({
   params: { ...scopeParams, limit: params.number({ required: true }), rowId: params.text(), cursor: params.text() },
   async run(ctx, { columnKeys, limit, cursor, rowId, sorts }) {
     const tag = await readLaneTag(ctx);
+    if (!tag) return { rows: [], nextCursor: null };
+
     const continuation = (cursor ? JSON.parse(cursor) : {}) as { cursor?: string; revision?: string };
     const response = await ctx.commands.execute(readRows, {
-      params: { ...tag, columnKeys, limit, rowId, sorts, ...continuation },
+      params: { ...tag, columnKeys, archived: "all", draft: "all", limit, rowId, sorts, ...continuation },
     });
     if (!response.ok) throw new Error(response.reason);
     const page = response.value;
@@ -71,7 +67,11 @@ const disclosure = defineCommand({
   params: { ...scopeParams, rowId: params.text({ required: true }) },
   async run(ctx, { columnKeys, rowId }) {
     const tag = await readLaneTag(ctx);
-    const result = await ctx.commands.execute(readDetails, { params: { ...tag, columnKeys, id: rowId } });
+    if (!tag) return null;
+
+    const result = await ctx.commands.execute(readDetails, {
+      params: { ...tag, columnKeys, archived: "all", draft: "all", id: rowId },
+    });
     if (!result.ok) throw new Error(result.reason);
     return result.value
       ? { fields: [{ label: "Linked tickets", value: String(result.value.linkedTicketCount) }] }
@@ -80,6 +80,12 @@ const disclosure = defineCommand({
 });
 
 const fixture = {
+  settings: {
+    properties: {
+      tagId: { type: "string", scope: "project" },
+      optionId: { type: "string", scope: "project" },
+    },
+  },
   commands: [query, disclosure],
   boardLanes: [
     {
@@ -87,7 +93,7 @@ const fixture = {
       columnGrouping: "status",
       query: query.ref,
       disclosure: disclosure.ref,
-      refreshEvents: [{ extensionId: "pstdio.planner", id: "tickets.changed" }],
+      refreshEvents: [eventRef({ extensionId: "pstdio.planner", id: "tickets.changed" })],
     },
   ],
 } as const;

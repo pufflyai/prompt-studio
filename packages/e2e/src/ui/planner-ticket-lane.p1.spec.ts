@@ -41,6 +41,13 @@ test("selecting a parent by a custom tag narrows the Tickets board to its direct
     await ticket("Dependency only", "ready", { dependsOn: [alpha.id], tagIds: [high] });
     await ticket("Lower priority child", "ready", { parentId: alpha.id });
     await installProjectFixture(request, "boardLane", id, uiOrigin);
+    const inventory = await (await request.get(`/v1/projects/${id}/extensions`)).json();
+    const instance = inventory.extensions.find((entry: { installName: string }) => entry.installName === "board-lane");
+    const extensionPath = `/v1/projects/${id}/extensions/${instance.id}`;
+    for (const [key, value] of Object.entries({ tagId: level.id, optionId })) {
+      const setting = await request.put(`${extensionPath}/settings/${key}`, { data: { value } });
+      expect(setting.ok(), await setting.text()).toBe(true);
+    }
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${id}/extensions/pstdio.planner/tickets`);
     const lane = page.getByRole("region", { name: "Board lane" });
@@ -95,12 +102,8 @@ test("selecting a parent by a custom tag narrows the Tickets board to its direct
     await expect(pick("Empty initiative")).toHaveCount(0);
     await expect(cards.first()).toBeVisible();
     await pick("Alpha").click();
-    const inventory = await (await request.get(`/v1/projects/${id}/extensions`)).json();
-    const instance = inventory.extensions.find((entry: { installName: string }) => entry.installName === "board-lane");
     const toggle = async (enabled: boolean) =>
-      expect((await request.patch(`/v1/projects/${id}/extensions/${instance.id}`, { data: { enabled } })).ok()).toBe(
-        true,
-      );
+      expect((await request.patch(extensionPath, { data: { enabled } })).ok()).toBe(true);
     await toggle(false);
     await expect(lane).toHaveCount(0);
     await expect(cards.filter({ hasText: late.title })).toBeVisible();
@@ -115,6 +118,15 @@ test("selecting a parent by a custom tag narrows the Tickets board to its direct
         ?.options.filter((option) => option.name === "Initiative")
         .map((option) => option.id),
     ).toEqual([optionId]);
+    await pick("Alpha").click();
+    await command("ticket-tag.update", { tagId: level.id, name: "Scope" });
+    await command("ticket-tag.update-option", { tagId: level.id, optionId, name: "Program" });
+    await expect(pick("Alpha")).toHaveAttribute("aria-pressed", "true");
+    await expect(cards).toContainText(early.shorthand);
+    await command("ticket-tag.delete-option", { tagId: level.id, optionId });
+    await expect(pick("Alpha")).toHaveCount(0);
+    await expect(cards.filter({ hasText: late.title })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Priority filter" })).toBeVisible();
   } finally {
     await request.delete(`/v1/projects/${id}`);
   }
