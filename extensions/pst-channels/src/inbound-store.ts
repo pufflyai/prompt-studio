@@ -256,6 +256,20 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
     : "ignored";
 };
 
+const acceptsResponseMode = (binding: Binding, message: SlackMessage) =>
+  !binding.mentionsOnly ||
+  message.kind === "app_mention" ||
+  message.channelId.startsWith("D") ||
+  message.text.includes(`<@${message.botUserId}>`);
+
+function sourceDisposition(binding: Binding, message: SlackMessage) {
+  if (!acceptsResponseMode(binding, message)) return "ignored";
+  // While the previous generation retires, ask Slack to retry eligible mentions.
+  if (binding.pendingRetirement?.enableAfterRetirement && allowsInbound({ ...binding, enabled: true }, message))
+    return "retry";
+  return allowsInbound(binding, message) ? "accept" : "ignored";
+}
+
 export const acceptInbound = async (
   storage: ExtensionStorageApi,
   message: SlackMessage,
@@ -264,14 +278,9 @@ export const acceptInbound = async (
   const existing = await readInbound(storage, id);
   if (existing.value) return "persisted";
   const { value: binding } = await readBinding(storage, message.channelId);
-  if (!binding || !allowsInbound(binding, message)) return "ignored";
-  if (
-    binding.mentionsOnly &&
-    message.kind !== "app_mention" &&
-    !message.channelId.startsWith("D") &&
-    !message.text.includes(`<@${message.botUserId}>`)
-  )
-    return "ignored";
+  if (!binding) return "ignored";
+  const decision = sourceDisposition(binding, message);
+  if (decision !== "accept") return decision;
   const alertOccurrenceId = await alertOccurrence(storage, binding, message);
   const disposition = alertOccurrenceId ? "accept" : await threadDisposition(storage, message);
   if (disposition === "retry" || disposition === "ignored") return disposition;

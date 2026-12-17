@@ -1,6 +1,6 @@
 # Supervisor
 
-Supervisor keeps approved instructions and project memory as you start new Prompt Studio sessions. Use an installed, authenticated harness and a ready project folder on the assigned device. Supervisor can receive approved Slack messages there even when Cloud sync is unavailable. History cleanup and profile deletion still require a local project. The agent stays on the device where you create it.
+Supervisor keeps approved instructions and project memory as you start new Prompt Studio sessions. Use an installed, authenticated harness and a ready project folder on the assigned device. Supervisor can receive messages from saved Slack sources there even when Cloud sync is unavailable. History cleanup and profile deletion still require a local project. The agent stays on the device where you create it.
 
 Install the extension from the project directory with the path to this package.
 
@@ -8,7 +8,7 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Expand **Supervisor** in the project navigation panel. Choose **Set up Supervisor** and select an installed agent and model. Choose **Instructions** to edit the instructions and **Save** in the header to apply changes. **Reset** restores the last saved instructions. The gear in the header opens **Supervisor configuration**. **Channels** lists saved destinations and lets you grant or revoke access individually. Editing Instructions, memory or configuration keeps existing channel access; new Slack threads use the current Instructions and memory. **Memories** and **Routines** each have their own section.
+Expand **Supervisor** in the project navigation panel. Choose **Set up Supervisor** and select an installed agent and model. Choose **Instructions** to edit the instructions and **Save** in the header to apply changes. **Reset** restores the last saved instructions. The gear in the header opens **Supervisor configuration**. Manage [Slack sources](../pst-channels/README.md#use-supervisor) in Channels. **Memories** and **Routines** each have their own section.
 
 In **Activity**, type in **Leave a reply…** below the last message in a conversation. Each conversation keeps its own draft. Use the paperclip on the left to attach files. Send a message from the bottom composer to start a separate conversation. Choose the **Open in Sessions** icon in the top right of a conversation to open its full session. The feed lists the next three scheduled routines in local time above the composer. Choose **Cancel this run** beside a scheduled time and confirm to skip that occurrence and keep future runs scheduled.
 
@@ -117,7 +117,7 @@ New Supervisors check the project every four hours, starting at midnight UTC. By
 
 Updates explain what changed for the milestone, what a wait blocks and what comes next. They link to the sessions, tickets, pull requests and checks they name. Supervisor replies in plain English and covers one topic at a time. A decision reply opens with one bold question and follows with brief reasoning. Supervisor can schedule a separate wake for the next topic. Ask for a comprehensive summary when you need one. Activity keeps automation instructions in the underlying session.
 
-Supervisor decides whether to include a separate message for an approved Channels destination. To enable delivery, [configure Supervisor alerts](../pst-channels/README.md#supervisor-alerts). Without approval the reply stays in Activity.
+Supervisor can include a separate message for a [saved Slack source](../pst-channels/README.md#supervisor-alerts). Without a matching source, the reply stays in Activity.
 
 Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates. You can ask an existing Supervisor to schedule a wake in Activity, or add that guidance to its instructions and routine prompt.
 

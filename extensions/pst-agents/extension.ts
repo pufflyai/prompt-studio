@@ -5,7 +5,6 @@ import { agentContextResource } from "./src/agent-ui-views";
 import { agentWorkspace } from "./src/agent-workspace";
 import { commands } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
-import { externalApprovalPage, externalApprovalView } from "./src/external-approval-ui";
 import { externalTargetCommands } from "./src/external-targets";
 import { historyCommands } from "./src/history-commands";
 import {
@@ -62,8 +61,8 @@ export default defineExtension({
     learningIndex,
   ],
   resourceKinds: [agentResource, agentContextResource, runResource, ...routineResources, learningResource],
-  views: [...views, ...editorViews, ...routineViews, ...learningViews, externalApprovalView],
-  pages: [...pages, ...editorPages, ...routinePages, ...learningPages, externalApprovalPage],
+  views: [...views, ...editorViews, ...routineViews, ...learningViews],
+  pages: [...pages, ...editorPages, ...routinePages, ...learningPages],
   navigationTrees: [agentsNavigation],
   keybindings: [
     defineKeybinding({

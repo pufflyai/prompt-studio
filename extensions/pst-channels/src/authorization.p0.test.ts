@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { admitAuthorizedDelivery, deliveryGrantAllows, issueOutboundGrant, revokeOutboundGrant } from "./authorization";
+import { admitAuthorizedDelivery, deliveryAllowed, requireDeliverySubject } from "./authorization";
 import { channelCommands } from "./commands";
+import { dispatchDelivery } from "./delivery";
 import { acceptInbound, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
 import { outboundWorker } from "./outbound";
+import { status } from "./setup-status";
 import {
   channelIndexes,
   deliveryJournal,
@@ -27,8 +29,7 @@ const subject = {
 };
 const encoded = { version: 1 as const, projectId: "project-a", deviceId: "device-a", subject };
 const owner = { ...encoded, subject: { kind: "human" as const, principalId: "owner-a" } };
-const now = 1_000_000;
-const setup = async (clock = now) => {
+const setup = async () => {
   const storage = createMemoryStorage({ indexes: channelIndexes });
   const { record } = await readConnection(storage);
   await writeConnection(storage, record, {
@@ -43,66 +44,84 @@ const setup = async (clock = now) => {
   });
   const destination = await readDestination(storage, "daily");
   await writeDestination(storage, destination.record, { schema: 1, alias: "daily", teamId: "T123", channelId: "C123" });
-  const grant = await issueOutboundGrant(
-    storage,
-    owner,
-    { subject, destination: "daily", expiresAt: clock + 60_000, maxDeliveries: 1 },
-    clock,
-  );
   const admit = (override: Partial<Parameters<typeof admitAuthorizedDelivery>[2]> = {}, authority = encoded) =>
-    admitAuthorizedDelivery(
-      storage,
-      authority,
-      { grantId: grant.id, destination: "daily", key: "key-a", text: "original text", ...override },
-      clock,
-    );
-  return { storage, grant, admit };
+    admitAuthorizedDelivery(storage, authority, {
+      destination: "daily",
+      key: "key-a",
+      text: "original text",
+      ...override,
+    });
+  return { storage, admit };
 };
 
-test("concurrent same-key admission shares a single reservation and preserves the payload", async () => {
+test("a saved destination accepts verified tasks without a grant and scopes delivery keys to the caller", async () => {
   const { storage, admit } = await setup();
   const receipts = await Promise.all([admit(), admit()]);
   expect(receipts[0]).toEqual(receipts[1]);
   expect((await listDeliveries(storage)).records).toHaveLength(1);
-  expect(await deliveryJournal(storage).read(receipts[0].id)).toMatchObject({ status: "queued" });
-  await expect(admit({ key: "key-b" })).rejects.toMatchObject({ code: "quota_exhausted" });
-  await expect(admit({ text: "different payload" })).rejects.toMatchObject({ code: "idempotency_conflict" });
+  await expect(admit({ text: "different payload" })).rejects.toThrow("delivery key");
+  const other = { ...encoded, subject: { ...subject, requestId: "other" } };
+  expect((await admit({}, other)).id).not.toBe(receipts[0].id);
+  await expect(requireDeliverySubject(storage, receipts[0], other)).rejects.toMatchObject({ code: "access_denied" });
+  await expect(admit({ destination: "missing" })).rejects.toMatchObject({ code: "access_denied" });
+  await expect(admit({}, { ...encoded, deviceId: "different" })).rejects.toMatchObject({ code: "access_denied" });
+  expect(await deliveryAllowed(storage, receipts[0], "other-project", owner.deviceId)).toBe(false);
+  expect(await deliveryAllowed(storage, receipts[0], owner.projectId, "other-device")).toBe(false);
 });
 
-test("wrong task, project and destination cannot make a delivery and revocation also fences the queued worker", async () => {
-  const { storage, grant, admit } = await setup();
-  await expect(admit({}, { ...encoded, subject: { ...subject, requestId: "wrong" } })).rejects.toMatchObject({
+test("verified tasks can send and test without setup but cannot add their own destinations", async () => {
+  const { storage } = await setup();
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      projectId: owner.projectId,
+      invocation: { authority: encoded },
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+    },
+  });
+  await expect(channelCommands.createDestination.run(ctx, { alias: "new", channelId: "C456" })).rejects.toMatchObject({
     code: "access_denied",
   });
-  await expect(admit({}, { ...encoded, projectId: "other-project" })).rejects.toMatchObject({ code: "access_denied" });
-  await expect(admit({ destination: "ungranted" })).rejects.toMatchObject({ code: "access_denied" });
-  expect((await listDeliveries(storage)).records).toHaveLength(0);
-  const pending = await admit();
-  expect(await deliveryGrantAllows(storage, pending, "project-a", owner.deviceId, now)).toBe(true);
-  expect(await deliveryGrantAllows(storage, pending, "project-a", "other-device", now)).toBe(false);
-  await revokeOutboundGrant(storage, owner, grant.id, now);
-  expect(await deliveryGrantAllows(storage, pending, "project-a", owner.deviceId, now)).toBe(false);
-  expect(await admit()).toEqual(pending);
+  const input = { destination: "daily", message: "hello" };
+  expect(await channelCommands.send.run(ctx, input)).toEqual(await channelCommands.send.run(ctx, input));
+  expect(await channelCommands.testDestination.run(ctx, { destination: "daily" })).toMatchObject({ status: "queued" });
 });
 
-test("an alias edit cannot redirect an existing grant, including when the alias changes back", async () => {
+test("owner tests start fresh unless the owner supplies a delivery key", async () => {
+  const { storage } = await setup();
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      projectId: owner.projectId,
+      invocation: { authority: owner },
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+    },
+  });
+  const send = (key?: string) => channelCommands.ownerTestDestination.run(ctx, { destination: "daily", key });
+  expect((await send()).id).not.toBe((await send()).id);
+  expect((await send("retry")).id).toBe((await send("retry")).id);
+});
+
+test("an alias edit cannot redirect a queued delivery, including when the alias changes back", async () => {
   const { storage, admit } = await setup();
   const pending = await admit();
   const previous = await readDestination(storage, "daily");
   await writeDestination(storage, previous.record, { ...previous.value!, channelId: "C999" });
   const edited = await readDestination(storage, "daily");
   await writeDestination(storage, edited.record, previous.value!);
-  expect(await deliveryGrantAllows(storage, pending, "project-a", owner.deviceId, now)).toBe(false);
+  expect(await deliveryAllowed(storage, pending, "project-a", owner.deviceId)).toBe(false);
 });
 
-test("the owning local worker consumes authorized deliveries and no other task can read a file for a send", async () => {
-  const { storage, admit } = await setup(Date.now());
+test("the owning local worker consumes authorized deliveries and a foreign device cannot read a file for a send", async () => {
+  const { storage, admit } = await setup();
   const controller = new AbortController();
   const readFile = () => {
     throw new Error("Untrusted file must remain unread");
   };
   await expect(
-    admit({ text: readFile }, { ...encoded, subject: { ...subject, requestId: "wrong" } }),
+    admit({ text: readFile }, { ...encoded, subject: { ...subject, deviceId: "wrong" } }),
   ).rejects.toMatchObject({ code: "access_denied" });
   const pending = await admit();
   const { value: connection } = await readConnection(storage);
@@ -144,7 +163,7 @@ test("the owning local worker consumes authorized deliveries and no other task c
 });
 
 test("the owning worker keeps running when a delivered status fails to save, and recovers it as uncertain", async () => {
-  const { storage, admit } = await setup(Date.now());
+  const { storage, admit } = await setup();
   const controller = new AbortController();
   const pending = await admit();
   const { value: connection } = await readConnection(storage);
@@ -235,17 +254,22 @@ async function alertFixture() {
     },
   });
   let revision = "approved";
-  ctx.commands.execute = (async () => ({
+  let profile = "source:current";
+  let enabled = true;
+  ctx.commands.execute = (async (ref) => ({
     ok: true,
     status: "success",
-    value: {
-      id: "routine",
-      agentId: "project-agent",
-      revision,
-      deviceId: owner.deviceId,
-      enabled: true,
-      agentEnabled: true,
-    },
+    value:
+      ref.id === "external-policy"
+        ? { agentId: "project-agent", revision: profile, contractVersion: 1, enabled }
+        : {
+            id: "routine",
+            agentId: "project-agent",
+            revision,
+            deviceId: owner.deviceId,
+            enabled: true,
+            agentEnabled: true,
+          },
   })) as typeof ctx.commands.execute;
   const commands = await import("./supervisor-alerts");
   const input = {
@@ -272,90 +296,109 @@ async function alertFixture() {
     human,
     input,
     storage,
+    setEnabled: (value: boolean) => {
+      enabled = value;
+    },
+    changeProfile: (value: string) => {
+      profile = value;
+    },
     changeRevision: (value: string) => {
       revision = value;
     },
   };
 }
 
-test("only an approved Supervisor routine can queue an urgent alert and disabling it fences pending posts", async () => {
-  const { ctx, commands, automated, human, input, storage, changeRevision } = await alertFixture();
-  expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: false });
-  await expect(
-    commands.configureAlerts.run(automated, {
-      destination: "daily",
-      routineId: " routine@approved ",
-      audience: "T123/C123",
-    }),
-  ).rejects.toThrow();
-  await expect(
-    commands.configureAlerts.run(human, {
-      destination: "daily",
-      routineId: " routine@approved ",
-      audience: "T123/C999",
-    }),
-  ).rejects.toThrow();
-  await commands.configureAlerts.run(human, {
-    destination: "daily",
-    routineId: " routine@approved ",
-    audience: "T123/C123",
-  });
-  await expect(
-    commands.configureAlerts.run(human, { destination: "daily", routineId: "routine@old", audience: "T123/C123" }),
-  ).rejects.toThrow();
-  await expect(commands.queueAlert.run(human, input)).rejects.toThrow();
-  expect(await commands.queueAlert.run(automated, { ...input, routineRevision: "changed" })).toMatchObject({
-    queued: false,
-  });
-  expect(await commands.queueAlert.run(automated, { ...input, routineId: "different" })).toMatchObject({
-    queued: false,
-  });
+const source = {
+  schema: 1 as const,
+  generation: 1,
+  teamId: "T123",
+  channelId: "C123",
+  appId: "A123",
+  enabled: true,
+  workspaceId: "workspace-a",
+  senderIds: ["U123"],
+  agentTarget: { agentId: "project-agent", revision: "source:current" },
+};
 
-  expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: true });
-  await commands.queueAlert.run(automated, input);
-  expect((await listDeliveries(storage)).records).toHaveLength(1);
-  const queued = await deliveryJournal(storage).read(`alert-${input.occurrenceId}`);
-  expect(await commands.alertAllowed(ctx, queued!)).toBe(true);
-  changeRevision("paused");
-  expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
-  changeRevision("approved");
-  expect(commands.alertParams.routineId.required).not.toBe(true);
-  const other = { ...human, invocation: { ...human.invocation, authority: { ...owner, deviceId: "other" } } };
-  await expect(commands.configureAlerts.run(other, { destination: "" })).rejects.toThrow();
-  expect(await commands.alertAllowed(ctx, queued!)).toBe(true);
-  await commands.configureAlerts.run(human, { destination: "" });
-  expect(await commands.alertAllowed(ctx, queued!)).toBe(false);
-});
-
-test("only a confirmed alert from the same Supervisor source links replies to its occurrence", async () => {
-  const { ctx, commands, automated, human, input, storage } = await alertFixture();
+test("Supervisor alerts follow the only matching source or default, and fence queued posts after changes", async () => {
+  const { storage, commands, ctx, automated, human, input, changeRevision, changeProfile, setEnabled } =
+    await alertFixture();
   await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const connection = await readConnection(storage);
   await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
-  const source = {
-    schema: 1 as const,
-    generation: 1,
-    teamId: "T123",
-    channelId: "C123",
-    appId: "A123",
-    enabled: true,
-    workspaceId: "workspace-a",
-    senderIds: ["U123"],
-    agentTarget: { agentId: "project-agent", revision: "v1" },
-  };
+  const send = () => commands.queueAlert.run(automated, input);
+  await expect(commands.queueAlert.run(human, input)).rejects.toThrow();
+  expect(await send()).toMatchObject({ queued: false });
+  await writeBinding(storage, { ...source, agentTarget: { ...source.agentTarget, agentId: "other" } });
+  expect(await send()).toMatchObject({ queued: false });
+  await writeBinding(storage, { ...source, agentTarget: { ...source.agentTarget, revision: "legacy" } });
+  expect(await send()).toMatchObject({ queued: false });
   await writeBinding(storage, source);
-  await commands.configureAlerts.run(human, {
-    destination: "daily",
-    routineId: "routine@approved",
-    audience: "T123/C123",
+  await writeBinding(storage, { ...source, channelId: "C456" });
+  expect(await send()).toMatchObject({ queued: false });
+  await writeDestination(storage, (await readDestination(storage, "default")).record, {
+    schema: 1,
+    alias: "default",
+    channelId: "C123",
+    teamId: "T123",
   });
-  // Existing projects approved the same routine before routes stored its agent ID.
-  const route = await storage.records.read(storage.records.id("supervisor-alerts"));
-  const { agentId: _agent, ...older } = route.value as Record<string, string>;
-  await storage.records.commit({
-    operationId: storage.ids.create(),
-    edits: [{ recordId: route.recordId, expectedRevision: route.revision, replace: older }],
+  expect(await commands.queueAlert.run(automated, { ...input, routineRevision: "old" })).toMatchObject({
+    queued: false,
   });
+  expect(await send()).toMatchObject({ queued: true });
+  await send();
+  expect((await listDeliveries(storage)).records).toHaveLength(1);
+  const queued = (await deliveryJournal(storage).read(`alert-${input.occurrenceId}`))!;
+  expect(queued.target.channelId).toBe("C123");
+  expect(await commands.alertAllowed(ctx, queued)).toBe(true);
+  const dispatched = await dispatchDelivery({
+    id: queued.id,
+    journal: deliveryJournal(storage),
+    loadText: async () => "project alert",
+    authorize: (delivery) => commands.alertAllowed(ctx, delivery),
+    transport: {
+      post: async ({ authorize }) =>
+        (await authorize?.()) ? { kind: "delivered", messageId: "1234567890.123456" } : { kind: "accessDenied" },
+    },
+  });
+  expect(dispatched?.status).toBe("delivered");
+  setEnabled(false);
+  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "paused" });
+  expect(await commands.alertAllowed(ctx, queued)).toBe(false);
+  setEnabled(true);
+  changeProfile("source:recreated");
+  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "stale" });
+  expect(await commands.alertAllowed(ctx, queued)).toBe(false);
+  expect(await send()).toMatchObject({ queued: false });
+  changeProfile("source:current");
+  changeRevision("new");
+  expect(await commands.alertAllowed(ctx, queued)).toBe(false);
+  expect(
+    await commands.queueAlert.run(automated, { ...input, occurrenceId: "b".repeat(64), routineRevision: "new" }),
+  ).toMatchObject({ queued: true });
+  changeRevision("approved");
+  await writeBinding(storage, {
+    ...source,
+    enabled: false,
+    generation: 2,
+    pendingRetirement: { previous: source, enableAfterRetirement: true },
+  });
+  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "pending" });
+  expect(await commands.queueAlert.run(automated, { ...input, occurrenceId: "c".repeat(64) })).toMatchObject({
+    queued: false,
+    retry: true,
+  });
+  await writeBinding(storage, { ...source, generation: 2 });
+  expect(await commands.alertAllowed(ctx, queued)).toBe(false);
+  await writeBinding(storage, { ...source, generation: 3, enabled: false });
+  expect(await commands.alertAllowed(ctx, queued)).toBe(false);
+});
+test("only a confirmed alert from the same Supervisor source links replies to its occurrence", async () => {
+  const { ctx, commands, automated, input, storage } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
+  await writeBinding(storage, source);
   const lookup = automated.commands.execute;
   automated.commands.execute = async () => {
     throw new Error("temporarily unavailable");
@@ -443,100 +486,8 @@ test("only a confirmed alert from the same Supervisor source links replies to it
   expect(await acceptInbound(storage, { ...followup, messageTs: "1710000002.000001" })).toBe("ignored");
 });
 
-test("alerts from another Supervisor keep the configured target for mentions", async () => {
-  const { commands, automated, human, input, storage } = await alertFixture();
-  const connection = await readConnection(storage);
-  await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
-  await writeBinding(storage, {
-    schema: 1,
-    generation: 1,
-    teamId: "T123",
-    channelId: "C123",
-    appId: "A123",
-    enabled: true,
-    workspaceId: "workspace-a",
-    senderIds: ["U123"],
-    agentTarget: { agentId: "other", revision: "v1" },
-  });
-  await commands.configureAlerts.run(human, {
-    destination: "daily",
-    routineId: "routine@approved",
-    audience: "T123/C123",
-  });
-  expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: true });
-  const alert = await deliveryJournal(storage).read(`alert-${input.occurrenceId}`);
-  expect(alert?.alertSource).toBeUndefined();
-});
-
-test("Slack owners can select an enabled routine and exact audience and see when approval needs renewal", async () => {
+test("the short send form retries the same message once per caller", async () => {
   const { storage } = await setup();
-  const ctx = makeCommandContext({
-    storage,
-    projectId: owner.projectId,
-    params: {},
-    overrides: { account: { projectSyncStatus: async () => ({ state: "synced", offlineReady: true }) } },
-  });
-  const human = { ...ctx, invocation: { ...ctx.invocation, authority: owner } };
-  const routine = {
-    id: "routine",
-    name: "Check project status",
-    revision: "ed172b41-ce93-4ff5-b04e-57ee2adfa294",
-    deviceId: owner.deviceId,
-    enabled: true,
-    agentEnabled: true,
-  };
-  ctx.commands.execute = (async (ref: { id: string }, input: { params: { agentId?: string } }) => {
-    const profile = { id: "original-supervisor", enabled: true, deviceId: owner.deviceId };
-    if (ref.id === "list") return { ok: true, status: "success", value: { items: [profile], nextCursor: null } };
-    if (ref.id === "routines.list") {
-      if (input.params.agentId !== profile.id) throw new Error("Unknown Supervisor.");
-      return {
-        ok: true,
-        status: "success",
-        value: { items: [routine, { ...routine, enabled: false, id: "paused" }], nextCursor: null },
-      };
-    }
-    return { ok: true, status: "success", value: routine };
-  }) as typeof ctx.commands.execute;
-  const { status } = (await import("./connection")).connectionCommands;
-  const { routineChoices, destinationChoices, approveAlerts, disableAlerts } = await import("./alert-setup");
-  const { channelSettings } = await import("./settings");
-  const alertField = async () =>
-    (await channelSettings.body.query(ctx)).groups?.[0]?.params.find((item) => item.id === "supervisorAlerts");
-  const routines = await routineChoices.run(ctx, {});
-  const destinations = await destinationChoices.run(ctx, {});
-  expect(routines).toHaveLength(1);
-  expect(routines[0].label).toContain(routine.name);
-  expect(routines[0].label).toContain(routine.revision.slice(0, 8));
-  expect(destinations[0].label).toContain("T123/C123");
-  const selection = { routine: routines[0].value, destination: destinations[0].value };
-  await expect(approveAlerts.run(ctx, selection)).rejects.toThrow();
-  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "off" });
-  await approveAlerts.run(human, selection);
-  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "approved" });
-  expect((await listDeliveries(storage)).records).toHaveLength(0);
-  const approved = await alertField();
-  expect(approved).toBeDefined();
-  routine.enabled = false;
-  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "paused" });
-  expect(await alertField()).not.toEqual(approved);
-  routine.enabled = true;
-  routine.revision = "v2";
-  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "needs_review" });
-  await expect(approveAlerts.run(human, selection)).rejects.toThrow();
-  selection.routine = (await routineChoices.run(ctx, {}))[0].value;
-  await approveAlerts.run(human, selection);
-  const target = await readDestination(storage, "daily");
-  await writeDestination(storage, target.record, { ...target.value!, channelId: "C456" });
-  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "needs_review" });
-  await expect(approveAlerts.run(human, selection)).rejects.toThrow();
-  await expect(disableAlerts.run(ctx, {})).rejects.toThrow();
-  await disableAlerts.run(human, {});
-  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "off" });
-});
-
-test("the short send form finds only the caller's grant and retries the same message once", async () => {
-  const { storage } = await setup(Date.now());
   const caller = (requestId: string) =>
     makeCommandContext({
       storage,
@@ -552,13 +503,13 @@ test("the short send form finds only the caller's grant and retries the same mes
     });
   const send = (requestId = subject.requestId) =>
     channelCommands.send.run(caller(requestId), { channel: "daily", message: "test" });
-  await expect(send("other")).rejects.toThrow();
+
   expect(await send()).toEqual(await send());
   expect((await listDeliveries(storage)).records).toHaveLength(1);
 });
 
 test("explicit Slack names resolve separately from aliases, including names with underscores", async () => {
-  const { storage } = await setup(Date.now());
+  const { storage } = await setup();
   const ctx = makeCommandContext({
     storage,
     params: {},
@@ -579,14 +530,9 @@ test("explicit Slack names resolve separately from aliases, including names with
   const send = (channel: string) => channelCommands.send.run(ctx, { channel, message: "test" });
   await name("daily");
   await expect(send("daily")).rejects.toThrow("alias");
-  await expect(send("#daily")).rejects.toThrow();
+  expect((await send("#daily")).destination).toBe("default");
   await name("team_updates");
-  await issueOutboundGrant(
-    storage,
-    owner,
-    { subject, destination: "default", expiresAt: Date.now() + 60_000, maxDeliveries: 1 },
-    Date.now(),
-  );
+
   expect((await send("#team_updates")).destination).toBe("default");
   await writeDestination(storage, (await readDestination(storage, "another")).record, {
     schema: 1,
@@ -595,17 +541,18 @@ test("explicit Slack names resolve separately from aliases, including names with
     alias: "another",
     channelName: "dev_team",
   });
-  await expect(send("#dev_team")).rejects.toThrow();
-  await issueOutboundGrant(
-    storage,
-    owner,
-    { subject, destination: "another", expiresAt: Date.now() + 60_000, maxDeliveries: 1 },
-    Date.now(),
-  );
+
   expect((await send("#dev_team")).destination).toBe("another");
+  const query = storage.records.query.bind(storage.records);
+  storage.records.query = async (input) => {
+    const snapshot = await query(input);
+    if (input.index === "destinations") await name("reassigned");
+    return snapshot;
+  };
+  await expect(send("#team_updates")).rejects.toMatchObject({ code: "access_denied" });
 });
 
-test("an owner can replace a previous workspace's default without reusing its grants", async () => {
+test("an owner can replace a previous workspace's default without reusing its audience", async () => {
   const { storage } = await setup();
   const destination = await readDestination(storage, "default");
   await writeDestination(storage, destination.record, {
@@ -626,4 +573,30 @@ test("an owner can replace a previous workspace's default without reusing its gr
   expect(updated.value).toMatchObject({ teamId: "T123", channelId: "C123" });
   expect(updated.value?.audienceRevision).not.toBe(old.value?.audienceRevision);
   await expect(channelCommands.editDestination.run(human, input)).rejects.toThrow("changed");
+});
+
+test("an older task-created alias cannot receive project messages until the owner saves it", async () => {
+  const { storage } = await setup();
+  const record = await readDestination(storage, "legacy");
+  await save(storage, record.record, {
+    schema: 1,
+    alias: "legacy",
+    teamId: "T123",
+    channelId: "C456",
+    audienceRevision: "legacy",
+  });
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      projectId: owner.projectId,
+      invocation: { authority: owner },
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+    },
+  });
+  const send = () => channelCommands.send.run(ctx, { destination: "legacy", message: "test" });
+  await expect(send()).rejects.toMatchObject({ code: "access_denied" });
+  const [option] = await channelCommands.destinationAudience.run(ctx, { alias: "legacy" });
+  await channelCommands.editDestination.run(ctx, { alias: "legacy", audience: option!.id, channelId: "C456" });
+  expect((await send()).target.channelId).toBe("C456");
 });

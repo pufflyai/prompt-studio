@@ -163,6 +163,11 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
       };
       writeError = undefined;
       const beforeRevocation = calls.length;
+      const sourceTarget = { ...address, channelId: target.channelId };
+      expect(await client.post({ target: sourceTarget, text: "source alert", authorize })).toEqual({
+        kind: "accessDenied",
+      });
+      permitted = true;
       expect(await client.post({ target, text: "final or multipart reply", authorize })).toEqual({
         kind: "accessDenied",
       });
@@ -181,6 +186,9 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
         kind: "accessDenied",
       });
       external = true;
+      expect(await transport.post({ target: sourceTarget, text: "source alert", authorize })).toEqual({
+        kind: "rejected",
+      });
       expect(await transport.post({ target, text: "later reply" })).toEqual({ kind: "rejected" });
       expect(await transport.stream!({ target, action: start })).toEqual({ kind: "rejected" });
       expect(await transport.stream!({ target, action: { kind: "append", messageId, text: "later" } })).toEqual({
