@@ -255,21 +255,34 @@ export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: P
 
 export const reconcileInterruptedDeliveries = async (
   storage: ExtensionStorageApi,
-  workerIsActive: (id: string) => Promise<boolean>,
+  workerIsActive: (id: string, delivery: Delivery) => Promise<boolean>,
 ) => {
-  const { records } = await storage.records.query({
-    index: "deliveries",
-    where: { field: "status", op: "eq", value: "sending" },
-    fields: ["id"],
-    limit: 50,
-  });
+  // Collect every page before writing, since a write makes the query cursor stale.
+  const ids: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await storage.records
+      .query({
+        index: "deliveries",
+        where: { field: "status", op: "eq", value: "sending" },
+        fields: ["id"],
+        limit: 50,
+        cursor,
+      })
+      // Another writer made the cursor stale. The rest waits for the next pass.
+      .catch((error: unknown) => {
+        if (!cursor) throw error;
+        return { records: [], cursor: null };
+      });
+    for (const { fields } of page.records) if (typeof fields.id === "string") ids.push(fields.id);
+    cursor = page.cursor ?? undefined;
+  } while (cursor);
   let changed = false;
   const journal = deliveryJournal(storage);
-  for (const { fields } of records) {
-    if (typeof fields.id !== "string") continue;
-    const delivery = await journal.read(fields.id);
+  for (const id of ids) {
+    const delivery = await journal.read(id);
     if (!delivery || delivery.status !== "sending") continue;
-    if (delivery.workerId && (await workerIsActive(delivery.workerId))) continue;
+    if (delivery.workerId && (await workerIsActive(delivery.workerId, delivery))) continue;
     if (await recoverDelivery(journal, delivery.id, delivery)) changed = true;
   }
   return changed;

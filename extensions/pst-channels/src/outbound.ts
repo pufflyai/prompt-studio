@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { deliveryGrantAllows } from "./authorization";
-import { type Delivery, type DeliveryTransport, dispatchDelivery } from "./delivery";
+import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterrupted } from "./delivery";
 import type { InboundContext } from "./inbound-status";
 import { drainInbound } from "./inbound-worker";
 import {
@@ -11,6 +11,7 @@ import {
   deliveryJournal,
   readConnection,
   readDeliveryText,
+  reconcileInterruptedDeliveries,
 } from "./store";
 import { alertAllowed } from "./supervisor-alerts";
 
@@ -68,11 +69,19 @@ export const outboundWorker = async (
   };
 
   while (await localGateway()) {
+    // A delivery this worker left sending, such as one whose result failed to save after Slack
+    // accepted it, becomes uncertain without posting again. Other runs' records stay with the supervisor.
+    const attemptInProgress = async (workerId: string, delivery: Delivery) =>
+      workerId !== running.runId || !sendingInterrupted(delivery, running.runId);
+    if (await reconcileInterruptedDeliveries(ctx.storage, attemptInProgress)) {
+      await ctx.events.emit(channelsChanged, { section: "deliveries" });
+    }
     await drainInbound(ctx, running, transport, localGateway);
     const [queued, retryable] = await Promise.all([lookupPending(ctx, "queued"), lookupPending(ctx, "failed")]);
     for (const { fields } of [...queued.records, ...retryable.records]) {
       if (signal.aborted) return;
       if (typeof fields.id !== "string") continue;
+      // A failed save leaves the delivery for the next pass of this worker instead of stopping it.
       const result = await dispatchDelivery({
         id: fields.id,
         journal,
@@ -82,7 +91,7 @@ export const outboundWorker = async (
         workerId: running.runId,
         authorize,
         loadText: (pending) => readDeliveryText(ctx.storage, pending),
-      });
+      }).catch(() => undefined);
       if (result) await ctx.events.emit(channelsChanged, { section: "deliveries" });
     }
     await sleep(500, undefined, { signal }).catch((error: unknown) => {
