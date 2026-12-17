@@ -248,6 +248,44 @@ test.each([
   expect(attempts).toEqual(mode === "stream" ? ["start", "stop"] : ["post"]);
 });
 
+test.each([
+  "multipart",
+  "stream",
+] as const)("a confirmed %s reply finishes after the transcript loses the answer", async (mode) => {
+  const { storage, ctx, drain, finish, posts, transport } = await setup();
+  await writeBinding(storage, { ...binding, replyMode: mode });
+  const { messages } = await ctx.sessions.getConversation("session-1");
+  const answer = `${"a".repeat(3000)}\n\n${"b".repeat(100)}`;
+  messages[0]!.parts = [{ type: "text", text: answer }];
+  const messageId = "1710000010.123456";
+  const steps: string[] = [];
+  transport.post = async ({ target, text }) => {
+    posts.push({ target, text });
+    return posts.length === 1 ? { kind: "uncertain" } : { kind: "delivered", messageId };
+  };
+  transport.stream = async ({ action }) => {
+    steps.push("text" in action ? `${action.kind} ${action.text.length}` : action.kind);
+    return action.kind === "start" ? { kind: "uncertain" } : { kind: "delivered", messageId };
+  };
+  await acceptInbound(storage, root);
+  await drain();
+  await drain();
+  finish(0);
+  await drain();
+  await drain();
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("uncertain");
+  messages.length = 0;
+  const { records } = await listDeliveries(storage);
+  expect(records).toHaveLength(1);
+  const { id, revision } = records[0]!.fields;
+  await resolveDelivery(deliveryJournal(storage), String(id), Number(revision), { kind: "confirm", messageId });
+  await drain();
+  await drain();
+  expect((await readInbound(storage, inboundId(root))).value).toMatchObject({ status: "completed" });
+  if (mode === "multipart") expect(posts.map(({ text }) => text)).toEqual(["a".repeat(3000), `\n\n${"b".repeat(100)}`]);
+  else expect(steps).toEqual(["start 3000", "append 102", "stop"]);
+});
+
 test("a retired binding releases queued replies while preserving an uncertain post", async () => {
   const { storage, drain, finish, transport } = await setup();
   transport.post = async () => ({ kind: "uncertain" });
