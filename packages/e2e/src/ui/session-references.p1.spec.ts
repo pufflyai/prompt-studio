@@ -8,7 +8,7 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   const { header, sessions, project } = await openSessionsInOneSidePanelTab(page, request, "Chat references");
   const ticket = await createPlannerTicket(request, uiOrigin, project.id, { content: "# Restore keyboard focus" });
   const side = page.locator('[data-workbench-region="side"]');
-  const editor = side.getByTestId("content-editable").last();
+  const editor = side.locator(".ps-chat-composer__input:visible").getByTestId("content-editable");
   const additions: string[][] = [];
   page.on("request", (req) => {
     if (req.url().endsWith("/resource-anchors/add")) {
