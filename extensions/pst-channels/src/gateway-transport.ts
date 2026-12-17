@@ -120,6 +120,7 @@ export const gatewayRequests = (
       correlationId,
       channelId: target.channelId,
       threadTs: target.threadTs,
+      checkAudience: !target.threadTs && authorize ? true : undefined,
       botUserId: target.botUserId,
     });
     return new Promise<GatewayResult & { data?: Uint8Array }>((resolve) => {
@@ -134,7 +135,7 @@ export const gatewayRequests = (
       pending = {
         id: correlationId,
         authorize,
-        mayHaveWritten: operation.kind === "post" && !target.threadTs,
+        mayHaveWritten: operation.kind === "post" && !target.threadTs && !authorize,
         file,
         finish: (result) => {
           pending = undefined;
@@ -300,6 +301,9 @@ const serveFile = async (
   return metadata;
 };
 
+const validOptionalId = (value: unknown, pattern: RegExp): value is string | undefined =>
+  value === undefined || (typeof value === "string" && pattern.test(value));
+
 export const serveGatewayPost = async (
   address: GatewayAddress,
   transport: DeliveryTransport,
@@ -313,8 +317,8 @@ export const serveGatewayPost = async (
     !correlationPattern.test(value.correlationId) ||
     typeof value.channelId !== "string" ||
     !slackChannelId.test(value.channelId) ||
-    (value.botUserId !== undefined && (typeof value.botUserId !== "string" || !slackUserId.test(value.botUserId))) ||
-    (value.threadTs !== undefined && (typeof value.threadTs !== "string" || !slackMessageId.test(value.threadTs)))
+    !validOptionalId(value.botUserId, slackUserId) ||
+    !validOptionalId(value.threadTs, slackMessageId)
   ) {
     throw new Error("Invalid gateway request.");
   }
@@ -325,7 +329,11 @@ export const serveGatewayPost = async (
     ...(value.botUserId ? { botUserId: value.botUserId } : {}),
   };
   const correlationId = value.correlationId;
-  const authorization = target.threadTs && checkWrite ? { authorize: () => checkWrite(correlationId) } : {};
+  if (value.checkAudience === true && !checkWrite) throw new Error("Missing gateway write check.");
+  const authorization =
+    (target.threadTs || value.checkAudience === true) && checkWrite
+      ? { authorize: () => checkWrite(correlationId) }
+      : {};
   let request: Promise<GatewayResult>;
   if (value.kind === "post" && validText(value.text))
     request = transport.post({ target, text: value.text, ...authorization });

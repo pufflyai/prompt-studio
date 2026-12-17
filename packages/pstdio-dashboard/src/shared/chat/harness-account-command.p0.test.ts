@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { createHarnessAccountCommandHandler, harnessAccountCommand } from "./harness-account-command";
+import {
+  accountMenuActions,
+  createHarnessAccountCommandHandler,
+  harnessAccountCommand,
+} from "./harness-account-command";
 
 test("recognizes account commands without treating ordinary chat text as account actions", () => {
   expect(harnessAccountCommand(" /login ")).toEqual({ action: "login", argument: "" });
@@ -46,4 +50,21 @@ test("local account commands route actions and reject arguments", async () => {
   expect(submitted).toBe(true);
   await expect(handler.submit("/logout extra")!).rejects.toBe(invalid);
   expect(actions).toEqual(["login"]);
+});
+
+test("the slash menu offers only supported actions for the current sign-in state", () => {
+  const provider = {
+    id: "codex",
+    label: "Codex",
+    status: "signed_in" as const,
+    canLogout: true,
+    methods: [{ id: "browser", label: "Browser", kind: "oauth" as const }],
+  };
+  expect(accountMenuActions({ status: "signed_in", providers: [provider] })).toEqual(["logout"]);
+  expect(accountMenuActions({ status: "signed_in", providers: [{ ...provider, canLogout: false }] })).toEqual([]);
+  expect(
+    accountMenuActions({ status: "signed_out", providers: [{ ...provider, status: "signed_out", canLogout: false }] }),
+  ).toEqual(["login"]);
+  expect(accountMenuActions({ status: "not_required", providers: [] })).toEqual([]);
+  expect(accountMenuActions(undefined)).toEqual([]);
 });

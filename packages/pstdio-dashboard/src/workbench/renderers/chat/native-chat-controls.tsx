@@ -159,10 +159,13 @@ export const nativeChatCommands = (
   account: NativeChatHostServices["account"],
   run: ChatSession["run"],
   values?: ControlValueMap,
+  skills: NativeChatHostServices["skillCommands"] = [],
 ) => [
   ...(account?.commands ?? []),
   ...((account?.blocked ? [] : conversation.harness?.commands)
-    ?.filter((command) => !account?.commands.some((local) => local.name === command.name))
+    ?.filter(
+      (command) => !account?.isCommand(command.name) && !account?.commands.some((local) => local.name === command.name),
+    )
     .map((command) => ({
       ...command,
       onSelect: command.composer
@@ -171,6 +174,9 @@ export const nativeChatCommands = (
           }
         : undefined,
     })) ?? []),
+  ...(account?.blocked
+    ? []
+    : skills.filter((skill) => !conversation.harness?.commands?.some((item) => item.name === skill.name))),
 ];
 
 export const nativeChatDecision = (

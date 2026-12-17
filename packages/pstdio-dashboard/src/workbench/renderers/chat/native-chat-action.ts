@@ -8,6 +8,7 @@ export const runNativeChatAction = (
   action: ChatRendererAction,
   handler: Parameters<ChatSession["run"]>[1],
   editingQueue: boolean,
+  draft?: Parameters<ChatSession["run"]>[3],
 ) =>
   session.run(
     action,
@@ -19,6 +20,8 @@ export const runNativeChatAction = (
           return { ...result, snapshot };
         }
       : handler,
+    undefined,
+    draft,
   );
 
 /** The owner already returned a failed queued input to the composer; the editor must not restore it again. */

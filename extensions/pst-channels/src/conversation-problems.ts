@@ -19,7 +19,7 @@ const messages = {
   ),
   target_unavailable: l10n(
     "conversations.targetUnavailable",
-    "Choose an active session in Slack settings. For a Supervisor target, check for a compatible Supervisor extension and channel approval.",
+    "Choose an active session in Slack settings. For a Supervisor target, check that Supervisor is available on this device.",
   ),
   agent_off: l10n("conversations.agentOff", "Supervisor is off. Turn it on to accept new Slack messages."),
   request_failed: l10n("conversations.requestFailed", "The request did not complete. Check the session for details."),

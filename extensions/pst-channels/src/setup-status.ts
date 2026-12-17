@@ -2,7 +2,7 @@ import { defineCommand, type ExtensionContextBase, l10n } from "@pstdio/sdk/exte
 import { supportsTaskAuthority } from "./authorization";
 import { readBinding } from "./inbound-store";
 import { type Connection, readConnection, readDestination } from "./store";
-import { supervisorAlertStatus } from "./supervisor-alerts";
+import { alertRoute } from "./supervisor-alerts";
 
 // A worker can exit before it has a chance to replace its last verified status.
 export const isSlackConnected = async (ctx: ExtensionContextBase, connection: Connection) => {
@@ -35,9 +35,13 @@ async function defaultReplyStatus(ctx: ExtensionContextBase, connection: Connect
   return "bound";
 }
 
-// Only status reads may degrade. Approval and delivery still require a verified route.
 export const alertStatus = (ctx: ExtensionContextBase, connection: Connection) =>
-  supervisorAlertStatus(ctx, connection).catch(() => "unavailable" as const);
+  alertRoute(ctx, connection)
+    .then((route) => {
+      if (!route) return "off" as const;
+      return typeof route === "string" ? route : ("active" as const);
+    })
+    .catch(() => "unavailable" as const);
 
 async function setupStatus(ctx: ExtensionContextBase, connection: Connection) {
   const [defaultReplies, supervisorAlerts] = await Promise.all([

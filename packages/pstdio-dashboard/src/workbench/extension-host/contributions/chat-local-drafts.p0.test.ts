@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ChatDraft } from "@pstdio/sdk/extensions";
 import type { WorkbenchStorageLike } from "../../persistence/local-storage-persistence-helpers";
+import { restoreReferenceSelections, savedReferenceSelections } from "../../shell/resource-links/composer-references";
 import { createLocalChatDraft, seedLocalChatDraft } from "./chat-local-drafts";
 import { createChatSession } from "./chat-session";
 
@@ -136,4 +137,39 @@ test("a provider draft saved by an older release still loads and keeps saving", 
     release();
     session.dispose();
   }
+});
+
+test("explicit skill choices persist with their exact local draft only", () => {
+  const { storage } = createStorage();
+  const saved = { ...draft, text: "Use the demo skill today" };
+  const local = createLocalChatDraft("conversation", storage);
+  local.skills.setSkillOffsets(saved.text, [0]);
+  local.save(saved);
+  const reopened = createLocalChatDraft("conversation", storage);
+  expect(reopened.read()).toEqual(saved);
+  expect(reopened.skills.getSkillOffsets(saved.text)).toEqual([0]);
+  expect(reopened.skills.getSkillOffsets("different")).toBeUndefined();
+  reopened.skills.setSkillOffsets(saved.text, []);
+  reopened.save(saved);
+  const literal = createLocalChatDraft("conversation", storage);
+  literal.read();
+  expect(literal.skills.getSkillOffsets(saved.text)).toBeUndefined();
+});
+
+test("a local chat draft restores only explicit resource choices for this project and text", () => {
+  const { storage } = createStorage();
+  const local = createLocalChatDraft("session", storage);
+  const session = {};
+  local.read({ session, projectId: "one" });
+  const text = "Compare #PS-123 and #PS-123";
+  const uri = "pst://extension-resource/note/n?extensionId=notes&projectId=one";
+  restoreReferenceSelections(session, text, "one", { "ps-123:1": uri, "ps-123:0": uri.replace("one", "two") });
+  local.save({ ...draft, text });
+  const reopened = createLocalChatDraft("session", storage);
+  const restored = {};
+  reopened.read({ session: restored, projectId: "one" });
+  expect(savedReferenceSelections(restored, text)).toEqual({ "ps-123:1": uri });
+  expect(savedReferenceSelections(restored, "#PS-123")).toBeUndefined();
+  reopened.save({ ...draft, text: "#PS-123" });
+  expect(storage.getItem("pstdio-workbench:chat-draft:session")).not.toContain(uri);
 });

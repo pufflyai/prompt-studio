@@ -12,6 +12,7 @@ test("directed resource links separate owners, preserve metadata, paginate and c
     const target = { ...source, extensionId: "example.art", metadata: { revision: 2 }, role: "result" as const };
     expect(await links.add(source, [target])).toHaveLength(1);
     expect(await links.add(source, [target])).toEqual([]);
+    expect(await links.add(source, [{ ...source, extensionId: target.extensionId }], undefined, true)).toEqual([]);
     expect((await links.list({ resource: target, direction: "incoming" })).items).toEqual([{ source, target }]);
     await Promise.all([links.add(source, [{ ...target, id: "two" }]), links.add(source, [{ ...target, id: "three" }])]);
     const first = await links.list({ resource: source, limit: 2 });

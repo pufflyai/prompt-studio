@@ -1,3 +1,14 @@
+import type { HarnessAuthentication } from "pstdio-api-contracts";
+
+export const accountMenuActions = (authentication?: HarnessAuthentication | null): ("login" | "logout")[] => {
+  if (!authentication) return [];
+  const { status, provider, providers = [] } = authentication;
+  const choices = providers.filter((item) => !provider || item.id === provider);
+  if (status === "signed_in") return choices.some((item) => item.canLogout) ? ["logout"] : [];
+  if (status === "signed_out" && choices.some((item) => item.methods.length)) return ["login"];
+  return [];
+};
+
 /** Account commands are handled locally and never submitted as an agent prompt. */
 export const harnessAccountCommand = (text: string) => {
   const match = /^\/(login|logout)(?:\s+([\s\S]*))?$/.exec(text.trim());

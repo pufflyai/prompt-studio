@@ -6,15 +6,17 @@ import { useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
-import { activityActor, activityChangeSummary, activityTime } from "./activity-presentation";
+import { activityActor, activityChangeSummary, activityTime, discussionSession } from "./activity-presentation";
 import { revealActivityPassage } from "./markdown-activity";
 import { ResourceActivityComposer, ResourceActivityReplyButton } from "./resource-activity-composer";
+import { isPendingActivity } from "./resource-activity-outbox";
 import { FindingResolutionButton, ReviewFindingRows } from "./review-finding-rows";
 import { useActivityHistory } from "./use-activity-history";
 import { useResourceActivity } from "./use-resource-activity";
 
 const EntryBody = (props: {
   entry: ResourceActivityEntry;
+  root?: ResourceActivityEntry;
   controller: ReturnType<typeof useResourceActivity>;
   workbench: WorkbenchCore;
   ownerInstanceId?: string;
@@ -23,6 +25,8 @@ const EntryBody = (props: {
   const { entry, controller, workbench, ownerInstanceId } = props;
   const [passageMissing, setPassageMissing] = useState(false);
   const passage = entry.passage;
+  const sessionId = discussionSession(entry, props.root);
+  const post = controller.posts.get(entry.id);
   return (
     <Stack gap="xs">
       {entry.quote &&
@@ -59,7 +63,9 @@ const EntryBody = (props: {
           }
         </Text>
       )}
-      {entry.body && <LazyRichMessage defaultState={entry.body} fullWidth />}
+      {entry.body && (
+        <LazyRichMessage linkHandler={controller.references?.linkHandler} defaultState={entry.body} fullWidth />
+      )}
       {entry.revision && (
         <Text color="fg.muted">
           {translate("revision")} {entry.revision.revision} · {entry.revision.headSha.slice(0, 8)}
@@ -96,7 +102,7 @@ const EntryBody = (props: {
           <Text truncate>{file.name}</Text>
         </Button>
       ))}
-      {entry.sessionId && (
+      {sessionId && (
         <Button
           variant="ghost"
           alignSelf="start"
@@ -106,7 +112,7 @@ const EntryBody = (props: {
               page: { kind: "page", extensionId: "pstdio", id: "session" },
               resource: {
                 type: "session",
-                id: entry.sessionId!,
+                id: sessionId,
                 projectId: entry.resource.projectId,
                 extensionId: "pstdio",
               },
@@ -116,10 +122,26 @@ const EntryBody = (props: {
           {translate("openSession")}
         </Button>
       )}
+      {post?.error && (
+        <AlertMessage
+          role="alert"
+          status="error"
+          title={translate("messageNotSent")}
+          dismissible={false}
+          endElement={
+            <>
+              <Button onClick={() => controller.discardPost(post)}>{translate("discard")}</Button>
+              <Button onClick={() => controller.retryPost(post)}>{translate("retry")}</Button>
+            </>
+          }
+        >
+          {post.error}
+        </AlertMessage>
+      )}
       {entry.handoffError && (
         <AlertMessage
           status="error"
-          title={translate("sessionStartFailed")}
+          title={translate(entry.sessionId ? "linkResource" : "sessionStartFailed")}
           endElement={
             <Button
               disabled={controller.busy}
@@ -130,7 +152,7 @@ const EntryBody = (props: {
                 })
               }
             >
-              {translate("retryHandoff")}
+              {translate(entry.sessionId ? "retry" : "retryHandoff")}
             </Button>
           }
         >
@@ -188,12 +210,13 @@ const ActivityEntries = (props: {
                   actor={activityActor(reply)}
                   timestamp={activityTime(reply.createdAt)}
                 >
-                  <EntryBody entry={reply} controller={controller} workbench={workbench} />
+                  <EntryBody root={entry} entry={reply} controller={controller} workbench={workbench} />
                 </Activity.Reply>
               ))}
               actions={
                 entry.kind === "comment" &&
                 !entry.replyToId &&
+                !isPendingActivity(entry) &&
                 (controller.capabilities.comments || (entry.reviewFinding && controller.capabilities.resolve)) ? (
                   <HStack gap="xs">
                     {entry.reviewFinding && controller.capabilities.resolve && (

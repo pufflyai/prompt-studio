@@ -1,10 +1,10 @@
-import type { Paragraph, PhrasingContent, Root, RootContent } from "mdast";
+import type { Nodes, Paragraph, PhrasingContent, Root, RootContent } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown, gfmToMarkdown } from "mdast-util-gfm";
 import { type InlineMath, mathToMarkdown } from "mdast-util-math";
 import { type Handle, toMarkdown } from "mdast-util-to-markdown";
 import { gfm } from "micromark-extension-gfm";
-import { parseLegacyInlineSource, parseLegacyMath } from "./markdown-legacy-math";
+import { parseLegacyMath, parseLegacySource } from "./markdown-legacy-math";
 import { dollarMath, legacyInlineMath, mathAst } from "./markdown-math-syntax";
 
 const parserOptions = {
@@ -51,17 +51,49 @@ const serializerOptions = {
   strong: "*" as const,
 };
 
-const parseMatchedMath = (markdown: string, matches?: ReadonlyMap<number, number>) =>
-  fromMarkdown(
-    markdown,
-    matches
-      ? { ...parserOptions, extensions: [...parserOptions.extensions, legacyInlineMath(matches)] }
-      : parserOptions,
-  );
+// A standalone opening tag can swallow the following lines as one HTML block.
+// Chat treats angle brackets literally, keeping code, links and autolinks in the Markdown grammar.
+const markdownParser = (literalHtml: boolean) => (markdown: string, matches?: ReadonlyMap<number, number>) =>
+  fromMarkdown(markdown, {
+    ...parserOptions,
+    extensions: [
+      ...parserOptions.extensions,
+      ...(literalHtml ? [{ disable: { null: ["htmlFlow", "htmlText"] } }] : []),
+      ...(matches ? [legacyInlineMath(matches)] : []),
+    ],
+  });
+const parseDocument = markdownParser(false);
+const parseChat = markdownParser(true);
 
-export const parseMarkdownSource = (markdown: string) => parseLegacyInlineSource(markdown, parseMatchedMath);
+export const parseMarkdownSource = (markdown: string) => parseLegacySource(markdown, parseDocument).tree;
 
-export const parseMarkdown = (markdown: string) => parseLegacyMath(markdown, parseMatchedMath);
+// Source edits must preserve entire links, including their labels, and literal
+// content. Use original offsets even when the renderer normalizes legacy math.
+export const markdownLiteralRanges = (markdown: string, literalHtml = false) => {
+  const { tree, displays } = parseLegacySource(markdown, literalHtml ? parseChat : parseDocument);
+  const ranges: { start: number; end: number; type: string }[] = [];
+  let display = 0;
+  const appendDisplay = () => ranges.push({ ...displays[display++]!, type: "math" });
+  const visit = (node: Nodes) => {
+    if ("children" in node && node.type !== "link" && node.type !== "linkReference") {
+      node.children.forEach(visit);
+      return;
+    }
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (node.type === "text" || start === undefined || end === undefined) return;
+    // A display formula can contain what looks like a link in the unnormalized source.
+    while (display < displays.length && displays[display]!.end <= start) appendDisplay();
+    if (displays[display] && displays[display]!.start < end) return;
+    ranges.push({ start, end, type: node.type });
+  };
+  visit(tree);
+  while (display < displays.length) appendDisplay();
+  return ranges;
+};
+
+export const parseMarkdown = (markdown: string, literalHtml = false) =>
+  parseLegacyMath(markdown, literalHtml ? parseChat : parseDocument);
 
 export const serializeMarkdownAst = (tree: Root) => toMarkdown(tree, serializerOptions).trimEnd();
 

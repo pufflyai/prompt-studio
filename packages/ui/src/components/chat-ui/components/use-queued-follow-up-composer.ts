@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { PromptSelectionSnapshot } from "../../rich-text/prompt-input/plugins/preserve-selection-plugin";
-import { createSerializedPromptState } from "../utils/editor-state";
+import { createSerializedPromptState, skillOffsets } from "../utils/editor-state";
 import type { ChatInputQuestionResponse } from "./chat-input-question-prompt";
 import type { ChatInputDraftSource } from "./chat-panel-composer";
 import type { QueuedFollowUp } from "./message-types";
@@ -29,6 +29,16 @@ export interface QueuedFollowUpComposerInput {
 
 const subscribeToStaticDraft = () => () => {};
 
+const saveDraft = (
+  draft: RefObject<{ text: string; state?: string }>,
+  source: ChatInputDraftSource | undefined,
+  text: string,
+  state: string,
+) => {
+  draft.current = { text, state };
+  source?.setSkillOffsets?.(text, skillOffsets(state));
+};
+
 const useComposerDraft = (input: QueuedFollowUpComposerInput, editing: boolean) => {
   const { draftSource, defaultValue, canSubmitDraft } = input;
   const subscribe = draftSource?.subscribe ?? subscribeToStaticDraft;
@@ -48,7 +58,9 @@ const useComposerDraft = (input: QueuedFollowUpComposerInput, editing: boolean) 
     readEligibility,
   );
   const text = replacement ?? draft.current.text;
-  const state = draft.current.text === text ? draft.current.state : undefined;
+  const saved = draft.current.text === text ? draft.current.state : undefined;
+  const offsets = !saved && draftSource?.getSkillOffsets?.(text);
+  const state = offsets ? createSerializedPromptState(text, offsets) : saved;
   useLayoutEffect(() => {
     if (draft.current.text !== text) draft.current = { text };
   }, [text]);
@@ -58,6 +70,7 @@ const useComposerDraft = (input: QueuedFollowUpComposerInput, editing: boolean) 
 export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) => {
   const {
     queuedFollowUps,
+    draftSource,
     unsavedEditKeys,
     onChange,
     onSubmit,
@@ -122,7 +135,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     if (!canRestoreDraft || !onChange || defaultValue.trim() || queuedFollowUps.length) return;
     // The host moves settings and files before the editor gives the draft its text.
     onRestoreDraft?.(editingItem.id);
-    draft.current = { text: inputValue, state: editorState ?? createSerializedPromptState(inputValue) };
+    saveDraft(draft, draftSource, inputValue, editorState ?? createSerializedPromptState(inputValue));
     selections.current.draft = selections.current[editKey];
     delete selections.current[editKey];
     onChange(inputValue);
@@ -138,6 +151,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     setNotice("This request was sent. Your edit moved to the draft.");
   }, [
     draft,
+    draftSource,
     editingItem,
     editKey,
     savedItem,
@@ -171,10 +185,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     if (edits.current[editKey]?.text !== text) saveEdit(editKey, text, createSerializedPromptState(text));
   };
   const changeState = (text: string, state: string) => {
-    if (!editKey) {
-      draft.current = { text, state };
-      return;
-    }
+    if (!editKey) return saveDraft(draft, draftSource, text, state);
     saveEdit(editKey, text, state);
   };
   const clearEdit = (key: string) => {

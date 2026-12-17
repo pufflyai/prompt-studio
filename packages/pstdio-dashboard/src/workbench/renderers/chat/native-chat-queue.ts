@@ -1,7 +1,30 @@
 import type { ChatDraft, ChatQueuedRequest, ChatRendererAction } from "@pstdio/sdk/extensions";
 import type { ChatPanel, QueuedFollowUp } from "@pstdio/ui/chat-ui";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 import type { ChatActionPreview } from "../../extension-host/contributions/chat-action-operations";
+import { restoreReferenceSelections } from "../../shell/resource-links/composer-references";
+import { editableReferenceText } from "../../shell/resource-links/message-references";
+
+// Keep the submitted request available for mutations. Only its editor projection
+// uses the authored text and occurrence-specific bindings.
+const queuedReferences = new WeakMap<
+  QueuedFollowUp,
+  { original: QueuedFollowUp; projectId: string; selections: Record<string, string> }
+>();
+// The composer uses object identity to track queued edits. A transcript
+// refresh must not make an unchanged request look like a replacement.
+const displayed = new WeakMap<QueuedFollowUp, { projectId: string; item: QueuedFollowUp }>();
+const showReferences = (item: QueuedFollowUp, projectId: string) => {
+  if (!item.prompt.includes("](pst://extension-resource/")) return item;
+  const cached = displayed.get(item);
+  if (cached?.projectId === projectId) return cached.item;
+  const { text, selections } = editableReferenceText(item.prompt, projectId);
+  if (text === item.prompt) return item;
+  const display = { ...item, prompt: text };
+  displayed.set(item, { projectId, item: display });
+  queuedReferences.set(display, { original: item, projectId, selections });
+  return display;
+};
 
 /** Providers carry saved request settings under their own public control IDs. */
 export const queuedChatDraft = (
@@ -11,6 +34,42 @@ export const queuedChatDraft = (
   values: { ...draft.values, ...item.values },
   attachments: item.attachments ?? [],
 });
+
+type QueueDraftEdit = {
+  values: ChatDraft["values"];
+  attachments: ChatDraft["attachments"];
+  dirty?: boolean;
+  referenceDraft?: object;
+};
+
+export const useNativeQueueEdits = (draft: Pick<ChatDraft, "values">) => {
+  const [selection, setSelection] = useState<{ item: ChatQueuedRequest; editKey: string } | null>(null);
+  const [edits, setEdits] = useState<Record<string, QueueDraftEdit>>({});
+  const selected = selection?.item;
+  const selectedKey = selection?.editKey;
+  const clearSelectedEdit = () => {
+    if (!selectedKey) return;
+    setEdits((current) => {
+      const { [selectedKey]: _discarded, ...rest } = current;
+      return rest;
+    });
+  };
+  const selectEdit = (item: ChatQueuedRequest | null, editKey?: string) => {
+    if (!item) {
+      setSelection(null);
+      return;
+    }
+    const key = editKey ?? item.id;
+    const linked = queuedReferences.get(item);
+    const referenceDraft = {};
+    if (linked) restoreReferenceSelections(referenceDraft, item.prompt, linked.projectId, linked.selections);
+    setSelection({ item: linked?.original ?? item, editKey: key });
+    setEdits((current) =>
+      current[key] ? current : { ...current, [key]: { ...queuedChatDraft(draft, item), referenceDraft } },
+    );
+  };
+  return { selected, selectedKey, edits, setEdits, selectEdit, clearSelectedEdit };
+};
 
 export const findQueuedChatRequest = (items: ChatQueuedRequest[] | undefined, id: string) => {
   const item = items?.find((candidate) => candidate.id === id);
@@ -33,6 +92,10 @@ export type NativeQueueMutation = (
   extra?: Pick<QueueAction, "prompt" | "direction" | "steps" | "target" | "placement">,
 ) => Promise<void>;
 
+// Queue writes compare the captured payload against the server's receipt.
+// Never rebase a display alias in place of its original Markdown.
+const submittedItem = (item: QueuedFollowUp) => queuedReferences.get(item)?.original ?? item;
+
 export const queuedChatGestures = (
   items: ChatQueuedRequest[] | undefined,
   mutate: NativeQueueMutation,
@@ -44,18 +107,19 @@ export const queuedChatGestures = (
   const run = (work: () => Promise<unknown>) => void Promise.resolve().then(work).catch(report);
   const find = (id: string) => findQueuedChatRequest(items, id);
   return {
-    onQueuedFollowUpRemove: (id, item) => run(() => mutate("remove", item ?? find(id))),
+    onQueuedFollowUpRemove: (id, item) => run(() => mutate("remove", item ? submittedItem(item) : find(id))),
     onQueuedFollowUpMove: (id, direction, steps, selection) =>
       run(() =>
-        mutate("move", selection?.source ?? find(id), {
+        mutate("move", selection ? submittedItem(selection.source) : find(id), {
           direction,
           steps,
-          target: selection?.target,
+          target: selection?.target && submittedItem(selection.target),
           placement: selection?.placement,
         }),
       ),
-    onQueuedFollowUpCombine: (source, target) => mutate("combine", source, { target }),
-    onQueuedFollowUpSteer: (item) => mutate("steer", item),
+    onQueuedFollowUpCombine: (source, target) =>
+      mutate("combine", submittedItem(source), { target: submittedItem(target) }),
+    onQueuedFollowUpSteer: (item) => mutate("steer", submittedItem(item)),
   };
 };
 
@@ -139,5 +203,19 @@ const projectQueueChange = (items: QueuedFollowUp[], pending: ChatActionPreview)
 };
 
 /** Show every queue change still running, in order, as if it had already succeeded. */
-export const projectQueuedFollowUps = (items: QueuedFollowUp[], pending: readonly ChatActionPreview[] = []) =>
-  pending.reduce(projectQueueChange, items);
+export const projectQueuedFollowUps = (
+  items: QueuedFollowUp[],
+  pending: readonly ChatActionPreview[] = [],
+  projectId?: string,
+) => {
+  const projected = pending.reduce(projectQueueChange, items);
+  if (!projectId) return projected;
+  let result = projected;
+  for (const [index, item] of projected.entries()) {
+    const display = showReferences(item, projectId);
+    if (display === item) continue;
+    if (result === projected) result = projected.slice();
+    result[index] = display;
+  }
+  return result;
+};

@@ -64,8 +64,9 @@ const createChatViewReader = (read: () => ChatState) => {
 export const createChatViewReaders = (
   read: () => ReturnType<typeof initialChatState>,
   subscribe: (listener: () => void) => () => void,
+  skills?: ReturnType<typeof import("./chat-local-drafts").createLocalChatDraft>["skills"],
 ) => ({
   getSnapshot: read,
   getViewSnapshot: createChatViewReader(read),
-  draftText: { subscribe, getSnapshot: () => read().draft.text },
+  draftText: { ...skills, subscribe, getSnapshot: () => read().draft.text },
 });

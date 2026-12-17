@@ -113,6 +113,15 @@ test("a destination response keeps its original revision when another edit follo
     storage,
     params: {},
     overrides: {
+      projectId: "test-project",
+      invocation: {
+        authority: {
+          version: 1,
+          projectId: "test-project",
+          deviceId: connection.deviceId,
+          subject: { kind: "human", principalId: "owner" },
+        },
+      },
       events: {
         async emit() {
           const { record, value } = await readDestination(storage, "updates");

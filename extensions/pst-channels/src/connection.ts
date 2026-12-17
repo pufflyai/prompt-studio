@@ -8,7 +8,7 @@ import {
   params,
   projectEvents,
 } from "@pstdio/sdk/extensions";
-import { reconcileBindingRetirements } from "./binding-approval";
+import { reconcileBindingRetirements } from "./binding-retirement";
 import { runGateway } from "./gateway-process";
 import { slackTeamId } from "./gateway-protocol";
 import { status } from "./setup-status";
@@ -287,7 +287,7 @@ const supervise = defineCommand({
 const reconcileConnection = async (ctx: ExtensionContextBase) => {
   const { record, value } = await readConnection(ctx.storage);
   if (!value || (await ctx.workspaces.getDevice()).deviceId !== value.deviceId) return;
-  await reconcileBindingRetirements(ctx, record.revision);
+  await reconcileBindingRetirements(ctx);
   const workerIsActive = async (id: string) => {
     const run = await ctx.automation.get(id);
     return run?.status === "queued" || run?.status === "running";

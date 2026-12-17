@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { fenceAgentBinding, resolveAgentApproval, resolveAgentRequest } from "./agent-target";
+import { fenceAgentBinding, resolveAgentRequest, resolveAgentTarget } from "./agent-target";
 import type { Binding, Inbound } from "./inbound-store";
 
 const installation = { agentId: "agent-a", appId: "A123", teamId: "T123", channelId: "C123" };
@@ -49,8 +49,8 @@ test("fails closed for missing or incompatible providers and different audience 
       }) as never,
   );
   const unavailable = { code: "target_unavailable" };
-  await expect(resolveAgentApproval(absent, installation)).rejects.toMatchObject(unavailable);
-  await expect(resolveAgentApproval(legacy, installation)).rejects.toMatchObject(unavailable);
+  await expect(resolveAgentTarget(absent, installation)).rejects.toMatchObject(unavailable);
+  await expect(resolveAgentTarget(legacy, installation)).rejects.toMatchObject(unavailable);
   await expect(resolveAgentRequest(mismatched, event, binding, "read")).rejects.toMatchObject(unavailable);
 });
 

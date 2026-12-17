@@ -106,7 +106,18 @@ export const menuSlotRecipe = defineSlotRecipe({
       md: { item: { px: "sm" } },
     },
     variant: {
+      references: {
+        content: {
+          bg: "bg",
+          overflow: "hidden",
+          minWidth: "0",
+          maxWidth: "none",
+          zIndex: "popover",
+          "& [role=status]": { px: "sm", py: "xs", color: "fg.muted" },
+        },
+      },
       commands: {
+        content: { minWidth: "0", maxWidth: "none", zIndex: "popover" },
         item: {
           _highlighted: {
             ...highlightedItem,

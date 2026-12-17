@@ -141,7 +141,10 @@ export const collectRunEvidence = (
           matchesPlatform(entry, run.target.platform, run.target.arch) &&
           run.quarantineIds.includes(`${entry.file}:${entry.name}`),
       );
-      if (!expected.length || expected.length !== run.quarantineIds.length)
+      if (
+        !expected.length ||
+        new Set(expected.map((entry) => `${entry.file}:${entry.name}`)).size !== run.quarantineIds.length
+      )
         throw new Error("Unregistered quarantine selection");
       quarantine = verifyBunQuarantineCases(cases, expected);
     } else if (

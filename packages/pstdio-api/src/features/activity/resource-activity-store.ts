@@ -140,10 +140,16 @@ export const createResourceActivityStore = (
     const result = await store.transaction(async (locked) => {
       const previous = await replayActivity(locked, { receiptId, request, recordId, scope, retryKey });
       if (previous) return previous;
-      const { attachments, reviewQuote } = await activityEntryLinks(locked, resource, input, author);
+      const { attachments, reviewQuote, discussionSessionId } = await activityEntryLinks(
+        locked,
+        resource,
+        input,
+        author,
+      );
       const { key: _key, attachmentIds: _ids, ...content } = input;
       const entry = resourceActivityEntrySchema.parse({
         ...content,
+        sessionId: preserved?.source ? undefined : discussionSessionId,
         ...(reviewQuote ? { quote: reviewQuote } : {}),
         id,
         resource,

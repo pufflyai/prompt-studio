@@ -80,7 +80,7 @@ const setupFields = async (
     return t(
       l10n(
         "settings.addSource",
-        "Check Slack event subscriptions and channel read permissions, then choose Add source. For Supervisor, first approve the channel in Supervisor → Instructions → Channels.",
+        "Check Slack event subscriptions and channel read permissions, then choose Add source. Saving a Supervisor source lets allowed senders use its instructions and project memory. Everyone in the thread can read replies.",
       ),
     );
   };
@@ -88,22 +88,21 @@ const setupFields = async (
     off: t(
       l10n(
         "settings.alertsOff",
-        "Supervisor alerts are off. Run “Approve Supervisor alerts in Slack” from the command palette.",
+        "Save a source with Supervisor as its target to receive routine alerts. If Supervisor is already selected, save the source again.",
       ),
     ),
-    approved: t(l10n("settings.alertsApproved", "Supervisor alerts are approved for one routine.")),
-    needs_review: t(
-      l10n(
-        "settings.alertsReview",
-        "Alerts need review. Check the routine and destination, then run “Approve Supervisor alerts in Slack” again.",
-      ),
+    active: t(
+      l10n("settings.alertsActive", "Supervisor routine alerts use the default or only matching Slack source."),
     ),
-    paused: t(
-      l10n("settings.alertsPaused", "Supervisor or its routine is paused. Resume it and review alert approval."),
+    paused: t(l10n("settings.alertsPaused", "Supervisor is off. Turn it on to resume routine alerts.")),
+    pending: t(l10n("settings.alertsPending", "Supervisor alerts will resume when the source finishes updating.")),
+    stale: t(
+      l10n("settings.alertsStale", "Supervisor has changed. Edit the source and save the current Supervisor target."),
     ),
-    unavailable: t(
-      l10n("settings.alertsUnavailable", "Cannot verify alert approval. Check Supervisor on this device."),
+    ambiguous: t(
+      l10n("settings.alertsAmbiguous", "Choose a default Supervisor destination to receive routine alerts."),
     ),
+    unavailable: t(l10n("settings.alertsUnavailable", "Cannot load Supervisor sources. Reopen Slack settings.")),
   };
   // Keep each instruction in one wrapping cell. Compact settings truncate separate labels.
   return [

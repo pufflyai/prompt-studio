@@ -234,8 +234,8 @@ const recordAdmissionError = async (
   if (code === "agent_off") return setInboundStatus(ctx, event, "skipped", code);
   if (!code) return;
   // A deleted session can no longer confirm its request, but a plan it posted still gets a stopped note.
-  // Agents checks approval before it looks up the session, so only a missing session proves the
-  // approval is current. Any other refusal fails closed.
+  // Agents checks the source before it looks up the session, so only a missing session proves the
+  // source is current. Any other refusal fails closed.
   if (event.requestId && binding?.agentTarget && sessionGone.has(code)) {
     const allowed = gatewayPermit(ctx, event, localGateway);
     const permit = async (): Promise<DeliveryAuthorization> => {

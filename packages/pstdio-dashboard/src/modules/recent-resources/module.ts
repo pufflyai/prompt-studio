@@ -8,9 +8,16 @@ import {
   workbenchCommands,
 } from "@pstdio/sdk/extensions";
 import { resolveEventReferenceId, viewDataEvents } from "pstdio-api-contracts/extension-kernel";
+import { getApiClient } from "@/lib/api";
+import { executeExtensionCommandValue } from "@/shared/extensions/api";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
 import { canonicalDashboardPageTarget, canonicalDashboardResource } from "@/shared/extensions/resource-identity";
-import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "@/workbench/public/index";
+import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import {
+  limitResourceTypes,
+  type WorkbenchModuleContext,
+  type WorkbenchModuleContribution,
+} from "@/workbench/public/index";
 
 interface RecentResource {
   resource: ResourceRef;
@@ -96,7 +103,24 @@ const available = (ctx: WorkbenchModuleContext, target: NavigationTarget): boole
   return false;
 };
 
-export const createRecentResourcesModule = () =>
+const resolveRecentResources = (projectId: string, refs: ResourceRef[], signal?: AbortSignal) => {
+  // URLs and older saved visits can carry just an ID. Ask the same presentation
+  // provider as the session tabs for current nicknames and status in one batch.
+  const presentation = getCachedDashboardExtensionMetadata(projectId)?.resourcePresentations?.find(
+    ({ resourceKind }) => resourceKind.id === "session" && resourceKind.extensionId === "pstdio",
+  );
+  if (presentation && refs.every((ref) => ref.type === "session" && ref.extensionId === "pstdio")) {
+    return executeExtensionCommandValue<import("@pstdio/sdk/extensions").ResourceResolution[]>(
+      projectId,
+      presentation.resolveCommand,
+      { resources: refs },
+      signal,
+    );
+  }
+  return getApiClient().projects.resolveResourceOpenings(projectId, refs, { signal });
+};
+
+export const createRecentResourcesModule = (resolveRecent = resolveRecentResources) =>
   ({
     id: "dashboard.recent-resources",
     activate(ctx) {
@@ -125,13 +149,16 @@ export const createRecentResourcesModule = () =>
         const items = readSaved(ctx, projectId).filter((item) => resourceKey(item.resource) !== resourceKey(resource));
         void save(
           projectId,
-          [
-            {
-              resource: { ...resource, projectId },
-              target: canonicalTarget(target, projectId),
-            },
-            ...items,
-          ].slice(0, 50),
+          limitResourceTypes(
+            [
+              {
+                resource: { ...resource, projectId },
+                target: canonicalTarget(target, projectId),
+              },
+              ...items,
+            ],
+            (item) => item.resource.type,
+          ).slice(0, 50),
         );
       };
       const rememberActive = (resource = ctx.getActiveResource()) => {
@@ -153,23 +180,50 @@ export const createRecentResourcesModule = () =>
         if (panel)
           remember(resource, { kind: "compound", targets: [pageTarget(location), { kind: "panel", panel, resource }] });
       };
+      const listAvailable = (projectId: string) => {
+        return readSaved(ctx, projectId).flatMap((item) => {
+          const kind = ctx.resources.getKind(item.resource.type, item.resource.extensionId);
+          if (!kind || !available(ctx, item.target)) return [];
+          const resolved = kind.resolve ? kind.resolve(item.resource) : item.resource;
+          const resource = resolved && ctx.resources.preview.resolve(resolved);
+          return resource ? [{ resource: { ...resource, icon: resource.icon ?? kind.icon }, target: item.target }] : [];
+        });
+      };
+      const recent = ctx.commandPaletteResources.registerRecentResources({
+        list() {
+          const projectId = ctx.pages.store.getState().projectId;
+          return projectId ? readSaved(ctx, projectId).map((item) => item.resource) : [];
+        },
+        async resolve(refs, signal) {
+          const projectId = ctx.pages.store.getState().projectId;
+          if (!projectId || refs.some((ref) => ref.projectId !== projectId)) return [];
+          const items = await resolveRecent(projectId, refs, signal);
+          if (projectId !== ctx.pages.store.getState().projectId) return [];
+          return items.flatMap(({ resource, target }) => {
+            if (!target || !resource.label || (resource.type === "session" && !resource.shorthand)) return [];
+            const title = resource.label;
+            const label =
+              resource.shorthand && !title.startsWith(resource.shorthand) ? `${resource.shorthand} · ${title}` : title;
+            return [
+              {
+                id: `recent:${resourceKey(resource)}`,
+                resource,
+                label,
+                activate: async () => {
+                  await ctx.navigation.openTarget(target);
+                },
+              },
+            ];
+          });
+        },
+      });
       ctx.commands.registerCommand(
         { id: workbenchCommands.recentResources.id, label: "Read recent resources", category: "Project" },
         {
           execute: () => {
             const projectId = ctx.pages.store.getState().projectId;
             if (!projectId) throw new Error("Recent resources require a selected project");
-            return readSaved(ctx, projectId)
-              .flatMap((item) => {
-                const kind = ctx.resources.getKind(item.resource.type, item.resource.extensionId);
-                if (!kind || !available(ctx, item.target)) return [];
-                const resolved = kind.resolve ? kind.resolve(item.resource) : item.resource;
-                const resource = resolved && ctx.resources.preview.resolve(resolved);
-                return resource
-                  ? [{ resource: { ...resource, icon: resource.icon ?? kind.icon }, target: item.target }]
-                  : [];
-              })
-              .slice(0, 5);
+            return listAvailable(projectId).slice(0, 5);
           },
         },
       );
@@ -273,6 +327,7 @@ export const createRecentResourcesModule = () =>
         );
       });
       return [
+        recent,
         navigation,
         opened,
         active,

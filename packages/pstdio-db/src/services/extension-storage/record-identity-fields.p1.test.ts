@@ -55,6 +55,7 @@ test("identity query fields preserve encoded Unicode text and canonical aliases 
         ?.fields.aliases,
     ).toEqual(["OLD-1", "ΟΣ-1", "ΟΣ-2"]);
     for (const where of [
+      { field: "shorthand", op: "textContains", value: "ΟΣ-2".toLowerCase().slice(1) },
       { field: "shorthand", op: "in", value: ["missing", "ΟΣ-2", "\0", "\ud800"] },
       { field: "aliases", op: "contains", value: "OLD-1" },
       { field: "aliases", op: "overlaps", value: ["missing", "ΟΣ-1", "ΟΣ-2", "\0", "\ud800"] },

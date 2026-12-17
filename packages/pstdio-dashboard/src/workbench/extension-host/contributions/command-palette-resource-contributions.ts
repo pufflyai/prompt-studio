@@ -17,6 +17,7 @@ interface ResourceItem {
 }
 interface ProviderQueryResult {
   items?: ResourceItem[];
+  nextCursor?: string;
 }
 const isProviderQueryResult = (value: unknown): value is ProviderQueryResult =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -95,7 +96,8 @@ export const registerWorkbenchExtensionCommandPaletteResources = (
         title: groupLabel,
         resourceKind: record.resourceKind,
         refreshEventIds: record.refreshEventIds,
-        query: async ({ query, limit, signal }) => {
+        query: async ({ query, limit, signal, page }) => {
+          const cursor = page?.cursors?.get(record.id);
           const activeResource = context.workbench.getActiveResource();
           const value = await executeWorkbenchExtensionCommand(context, record.queryHandlerId, {
             signal,
@@ -106,9 +108,12 @@ export const registerWorkbenchExtensionCommandPaletteResources = (
               providerId: record.id,
               query,
               limit,
+              ...(cursor ? { cursor } : {}),
             },
           });
           if (!isProviderQueryResult(value)) return [];
+          if (typeof value.nextCursor === "string" && value.nextCursor && value.nextCursor !== cursor)
+            page?.next.set(record.id, value.nextCursor);
           return (value.items ?? []).map((item) => toResult(context, record, groupLabel, item));
         },
       }),

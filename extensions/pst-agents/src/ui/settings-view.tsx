@@ -18,7 +18,6 @@ export function InstructionsHeader({
   t,
   busy,
   dirty,
-  channels,
   onConfiguration,
   onReset,
   onSave,
@@ -26,7 +25,6 @@ export function InstructionsHeader({
   t: Translate;
   busy?: boolean;
   dirty: boolean;
-  channels?: ReactNode;
   onConfiguration?(): void;
   onReset(): void;
   onSave(): void;
@@ -38,7 +36,6 @@ export function InstructionsHeader({
         {t("agents.identity", "Instructions")}
       </Text>
       <HStack gap="xs" flexWrap="wrap">
-        {channels}
         {onConfiguration && (
           <Tooltip content={config}>
             <IconButton

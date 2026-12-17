@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { createSerializedPromptState } from "../utils/editor-state";
 import type { QueuedFollowUp } from "./message-types";
 import { resolveKeyboardQueueDropId } from "./queued-follow-up-drag";
 import { useQueuedFollowUpComposer } from "./use-queued-follow-up-composer";
@@ -11,11 +12,11 @@ const reordered = [
   { ...first, id: second.id, position: second.position },
 ];
 
-const mountEditor = async () => {
+const mountEditor = async (options: Partial<Parameters<typeof useQueuedFollowUpComposer>[0]> = {}) => {
   let composer!: ReturnType<typeof useQueuedFollowUpComposer>;
   let renderer!: ReactTestRenderer;
   function Editor({ items, unsavedEditKeys }: { items: QueuedFollowUp[]; unsavedEditKeys?: string[] }) {
-    composer = useQueuedFollowUpComposer({ queuedFollowUps: items, defaultValue: "", unsavedEditKeys });
+    composer = useQueuedFollowUpComposer({ queuedFollowUps: items, defaultValue: "", unsavedEditKeys, ...options });
     return null;
   }
   await act(() => {
@@ -193,4 +194,35 @@ test("a keyboard drop preserves the chosen edge when the target moves to a diffe
   expect(resolveKeyboardQueueDropId([first, second], drop)).toBe("slot-1:before");
   expect(resolveKeyboardQueueDropId(reordered, drop)).toBe("slot-2:before");
   expect(resolveKeyboardQueueDropId([reordered[0]], drop)).toBeUndefined();
+});
+
+test("recovering an edit saves the selected skills before persisting the draft", async () => {
+  const text = "Use the demo skill today";
+  let draft = "";
+  let offsets: number[] = [];
+  let saved: number[] = [];
+  const editor = await mountEditor({
+    canRestoreDraft: true,
+    draftSource: {
+      getSnapshot: () => draft,
+      subscribe: () => () => {},
+      setSkillOffsets: (_, positions) => {
+        offsets = positions;
+      },
+    },
+    onChange: (value) => {
+      draft = value;
+      saved = offsets;
+    },
+  });
+  try {
+    await act(() => editor.read().edit(first));
+    await act(() => editor.read().changeState(text, createSerializedPromptState(text, [0])));
+    expect(offsets).toEqual([]);
+    await editor.update([]);
+    expect(draft).toBe(text);
+    expect(saved).toEqual([0]);
+  } finally {
+    await editor.close();
+  }
 });

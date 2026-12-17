@@ -170,6 +170,7 @@ const ordinaryTestPlan = (input: PlanInput) => {
           matchesPlatform(entry, input.target.platform, input.target.arch),
       )
       .map((entry) => `${entry.file}:${entry.name}`)
+      .filter((id, index, ids) => ids.indexOf(id) === index)
       .sort();
     const identity = {
       priority: run.priority,

@@ -5,7 +5,6 @@ import { useState } from "react";
 import type { MemoryOperation } from "../memory";
 import { type MemoryCategory, memoryCategories } from "../memory-categories";
 import { AddMemory, DeleteMemoryPrompt, MemoryCard, MemoryList, memoryCategoryLabel } from "./memory-card";
-import { MemoryProposals } from "./memory-proposals";
 import { acknowledgeDraft } from "./model";
 import { type Client, ErrorMessage, type ScreenProps, useDraftGuard } from "./shared";
 
@@ -237,17 +236,6 @@ export function MemorySettings({ client, agentId, t, data, refresh }: MemorySett
           )}
         </MemoryList>
       )}
-      <Text textStyle="label/XS/regular" color="fg.muted">
-        {data.memory.used} / {data.memory.limit} {t("agents.characters", "characters")}
-      </Text>
-      <MemoryProposals
-        client={client}
-        agentId={agentId}
-        t={t}
-        memoryRevision={data.memory.revision}
-        editing={!!edit}
-        refresh={refresh}
-      />
     </Stack>
   );
 }

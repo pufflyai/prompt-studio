@@ -15,10 +15,12 @@ import { EquationNode } from "./plugins/EquationPlugin/EquationNode";
 import { EQUATION_INLINE, EQUATION_MULTILINE } from "./plugins/EquationPlugin/EquationPlugin";
 import { HRNode } from "./plugins/HorizontalRulePlugin/HorizontalRuleNode";
 import { MermaidNode } from "./plugins/MermaidPlugin/MermaidNode";
+import { ResourceReferenceNode } from "./resource-reference-node";
 import { TRANSFORMERS_EXTENDED } from "./transformers/markdown-transformers";
 
 export const editorNodes: Array<Klass<LexicalNode>> = [
   StreamingTextNode,
+  ResourceReferenceNode,
   QuoteNode,
   LinkNode,
   AutoLinkNode,

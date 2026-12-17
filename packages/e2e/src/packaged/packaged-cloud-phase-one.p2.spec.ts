@@ -125,6 +125,10 @@ const setup = async (resources: Resources, extensions?: string[]) => {
           .toContain(project.id);
         step = "choose folder";
         await device.client.projects.chooseFolder(project.id, { path: device.folder, clone: false });
+        // A new folder still needs the project download. Start the activation wait
+        // after that sync and keep the final convergence check after activation.
+        step = "download project";
+        await synced(device, project.id);
         step = "activate acceptance tool";
         await waitForAcceptanceTool(device, project.id);
         step = "sync project";

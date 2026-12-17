@@ -62,6 +62,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
   const entries: PaletteEntry[] = createWorkbenchResourcePaletteEntries({
     workbench,
     query: search.query,
+    limit: search.limit,
     onClose,
     resources: resources.map((entry) => ({
       ...entry,

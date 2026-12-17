@@ -7,6 +7,7 @@ import {
   type Command,
   getNavigationTargetKey,
   type KeybindingSequence,
+  limitResourceTypes,
   type MenuPath,
   type RegisteredCommand,
   type RegisteredMenuItem,
@@ -255,7 +256,7 @@ const WorkbenchMainCommandPalette = (props: WorkbenchCommandPaletteProps) => {
     shortcutByAction: hints,
     onRequestParams: (request) => workbench.commandPalette.requestParams(request),
   });
-  const resourceEntries = createWorkbenchResourcePaletteEntries({ workbench, query: initialQuery, onClose });
+  const resourceEntries = createWorkbenchResourcePaletteEntries({ workbench, query: liveQuery, onClose });
   const themeEntries = createWorkbenchThemePreferencePaletteEntries({
     chosenThemePreference,
     themePreferences,
@@ -268,8 +269,7 @@ const WorkbenchMainCommandPalette = (props: WorkbenchCommandPaletteProps) => {
     panelsByRegion: compositionPanels,
   });
   const entries = [
-    ...resourceEntries,
-    ...commandPaletteResourceEntries,
+    ...limitResourceTypes([...resourceEntries, ...commandPaletteResourceEntries], (entry) => entry.assetType),
     ...commandEntries,
     ...panelWidgetEntries,
     ...themeEntries,

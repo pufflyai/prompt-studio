@@ -13,6 +13,10 @@ export const createChatCommandBinding = (
   viewId: string,
   draftKey: string,
   draftClientId: string,
+  created: (
+    params: Record<string, unknown>,
+    resource: NonNullable<WorkbenchPanelRenderInput["instance"]["resource"]>,
+  ) => void,
   replace: (params: Record<string, unknown>) => ExecuteWorkbenchExtensionCommandInput["onViewerReplace"],
 ) => {
   const resource = render.instance.resource;
@@ -38,6 +42,7 @@ export const createChatCommandBinding = (
       signal,
       placement: render.instance.placementIdentity,
       metadata: origin ? { workbenchOrigin: origin } : undefined,
+      onReplacementResult: (resource) => created(params, resource),
       onViewerReplace: replace(params),
     });
   };
