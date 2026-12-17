@@ -16,7 +16,7 @@ const opencode = { harnessId: "pstdio.harness-open-code.harness.opencode" };
 const workspace = { id: "workspace-1", projectId: "test-project", rootPath: "/workspace" };
 const provenance = [{ kind: "user-authored" as const }];
 
-async function fixture() {
+async function fixture(harness = codex) {
   const submitted: (Extract<SessionSubmissionInput["target"], { kind: "new" }> & { prompt: string })[] = [];
   const workspaces: Array<{ id: string; params: unknown }> = [];
   let fail = false;
@@ -75,7 +75,7 @@ async function fixture() {
   const agent = await createAgent(ctx, {
     name: "Architect",
     identity: "Keep changes small.",
-    harness: codex,
+    harness,
     workspaceId: workspace.id,
   });
   return {
@@ -96,6 +96,14 @@ async function fixture() {
   };
 }
 
+test("Supervisor starts a session with the selected harness in its own folder", async () => {
+  const harness = { harnessId: "pstdio.harness-pi.harness.pi", model: "provider/model" };
+  const { ctx, agent, submitted, workspaces } = await fixture(harness);
+  await wakeAgent(ctx, { agentId: agent.id, key: "first", prompt: "Review this change" });
+  expect(submitted).toHaveLength(1);
+  expect(submitted[0]).toMatchObject({ harness, workspaceId: workspaces[0]!.id });
+});
+
 describe("approved project knowledge", () => {
   test("finds the new agent and its initial memory through the project’s indexed pages", async () => {
     const { ctx, agent } = await fixture();
@@ -114,19 +122,14 @@ describe("approved project knowledge", () => {
     expect(revisions.records).toHaveLength(1);
   });
 
-  test("accepts an exact Unicode limit and rejects an over-capacity batch without changing the saved revision", async () => {
+  test("saves long memory without a document character cap", async () => {
     const { ctx, agent } = await fixture();
     const saved = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
-      { kind: "add", entryId: "fact", content: "e\u0301".repeat(2200), provenance },
+      { kind: "add", entryId: "first", content: "e\u0301".repeat(10_000), provenance },
+      { kind: "add", entryId: "second", content: "x".repeat(10_000), provenance },
     ]);
-    expect(saved).toMatchObject({ used: 2200, limit: 2200, markdown: "é".repeat(2200) });
-
-    await expect(
-      applyMemory(ctx.storage, agent.id, saved.revision, [
-        { kind: "replace", entryId: "fact", content: "é".repeat(2199), provenance },
-        { kind: "add", entryId: "second", content: "x", provenance },
-      ]),
-    ).rejects.toThrow("free 2");
+    expect(saved).toMatchObject({ used: 20_002, markdown: `${"é".repeat(10_000)}\n\n${"x".repeat(10_000)}` });
+    expect(saved).not.toHaveProperty("limit");
     expect(await readMemory(ctx.storage, agent.id)).toEqual(saved);
   });
 

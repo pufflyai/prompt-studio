@@ -8,7 +8,7 @@ import {
   params,
   projectEvents,
 } from "@pstdio/sdk/extensions";
-import { reconcileBindingRetirements } from "./binding-approval";
+import { reconcileBindingRetirements } from "./binding-retirement";
 import { runGateway } from "./gateway-process";
 import { slackTeamId } from "./gateway-protocol";
 import { status } from "./setup-status";
@@ -186,7 +186,7 @@ export const connectionCreateParams = {
     label: l10n("connections.team", "Slack workspace ID"),
     description: l10n(
       "connections.teamHelp",
-      "Use the workspace ID beginning with T. Check your Slack credentials in Settings → Channels or the extension’s environment access.",
+      "Use the workspace ID beginning with T. Check your tokens in Settings → Channels → Slack.",
     ),
     required: true,
   }),
@@ -287,7 +287,7 @@ const supervise = defineCommand({
 const reconcileConnection = async (ctx: ExtensionContextBase) => {
   const { record, value } = await readConnection(ctx.storage);
   if (!value || (await ctx.workspaces.getDevice()).deviceId !== value.deviceId) return;
-  await reconcileBindingRetirements(ctx, record.revision);
+  await reconcileBindingRetirements(ctx);
   const workerIsActive = async (id: string) => {
     const run = await ctx.automation.get(id);
     return run?.status === "queued" || run?.status === "running";

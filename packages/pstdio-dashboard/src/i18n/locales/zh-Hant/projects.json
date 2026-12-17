@@ -143,21 +143,16 @@
         "actionFailed": "連線操作失敗",
         "oauthAuthorizationFailed": "登入未完成。請嘗試重新連線。"
       },
-      "environmentAccess": {
-        "empty": "此擴充功能未要求任何環境變數。",
-        "credentials": "認證資料",
-        "store": "值會儲存在執行所連接的 Prompt Studio 伺服器的電腦上的認證管理員中，{{extension}} 可在此專案中使用這些值。留空即可保留現有值。",
-        "title": "環境存取",
-        "description": "此擴充功能啟動的程式可以使用認證管理員或 Prompt Studio 啟動環境中的所選值。撤銷存取權限會刪除已儲存的認證資料。",
-        "notAllowed": "未允許",
-        "partlyAllowed": "已允許 {{count}}/{{total}}",
-        "allowed": "已允許",
-        "stale": "允許存取後擴充功能已變更。請重新允許這些名稱。",
-        "allow": "允許所選項目",
-        "revoke": "撤銷",
-        "fileAccess": "這不會限制檔案存取。擴充功能仍可讀取和變更你的帳戶可存取的任何檔案。",
-        "actionFailed": "未變更環境存取",
-        "loadError": "無法載入環境存取。"
+      "credentials": {
+        "title": "認證資料",
+        "remove": "移除",
+        "undo": "復原",
+        "removeLabel": "移除{{label}}",
+        "undoLabel": "復原移除{{label}}",
+        "serverValue": "使用伺服器值",
+        "pendingRemoval": "儲存時移除",
+        "actionFailed": "無法儲存認證",
+        "loadError": "無法載入認證"
       },
       "detail": {
         "back": "擴充功能",

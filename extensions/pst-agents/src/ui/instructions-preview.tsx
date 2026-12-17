@@ -1,7 +1,6 @@
 import { Button, Dialog, Field, NativeSelect } from "@chakra-ui/react";
 import { Portal } from "@pstdio/ui";
 import { useState } from "react";
-import { ChannelDialog, ChannelList, type ChannelRow } from "./channel-dialog";
 import { InstructionsHeader } from "./settings-view";
 import type { Translate } from "./shared";
 
@@ -15,38 +14,6 @@ interface PreviewHeaderProps {
 export function PreviewHeader({ t, dirty, onReset, onSave }: PreviewHeaderProps) {
   const [config, setConfig] = useState("Codex · Default");
   const [draft, setDraft] = useState<string>();
-  const [items, setItems] = useState<ChannelRow[]>(() =>
-    ["design-review", "releases"].map((label, index) => ({
-      id: JSON.stringify(["demo", "Project", label]),
-      appId: "demo",
-      teamId: "Project",
-      channelId: label,
-      label,
-      provider: "Playground",
-      enabled: index === 0,
-      revision: "preview",
-      stale: false,
-    })),
-  );
-  const channels = (
-    <ChannelDialog t={t}>
-      <ChannelList
-        t={t}
-        dirty={dirty}
-        agentId="project-agent"
-        data={{ items, unavailable: false }}
-        onSave={async (channel, enabled) => {
-          const updated = { ...channel, enabled, stale: false };
-          setItems((rows) =>
-            rows.some(({ id }) => id === channel.id)
-              ? rows.map((row) => (row.id === channel.id ? updated : row))
-              : [...rows, updated],
-          );
-        }}
-      />
-    </ChannelDialog>
-  );
-
   return (
     <>
       <InstructionsHeader
@@ -54,7 +21,6 @@ export function PreviewHeader({ t, dirty, onReset, onSave }: PreviewHeaderProps)
         dirty={dirty}
         onReset={onReset}
         onSave={onSave}
-        channels={channels}
         onConfiguration={() => setDraft(config)}
       />
       <Dialog.Root open={!!draft} placement="center" onOpenChange={({ open }) => !open && setDraft(undefined)}>

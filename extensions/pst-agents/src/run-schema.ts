@@ -28,7 +28,6 @@ export const runSchema = z.strictObject({
   profileGeneration: z.string().optional(),
   identityRevision: z.string(),
   memoryRevision: z.string(),
-  learningPolicyRevision: z.string().optional(),
   status: z.enum(["submitting", "submitted", "uncertain", "refused", "abandoned"]),
   sessionId: z.string().nullable(),
   submissionStarted: z.boolean().optional(),
@@ -41,6 +40,7 @@ export const runSchema = z.strictObject({
     .enum(["accepted", "queued", "running", "awaiting-input", "completed", "failed", "cancelled"])
     .optional(),
   exitCause: z.string().optional(),
+  // "learning" marks reviews saved by the removed memory proposals feature; Activity hides them.
   triggerKind: z.enum(["manual", "routine", "scheduled", "learning"]).optional(),
   routineId: z.string().optional(),
   routineRevision: z.string().optional(),
@@ -89,7 +89,7 @@ export function checkRepeatedWake(run: AgentRun, promptHash: string, { threadId,
 }
 
 export type RunTrigger =
-  | { kind: "manual" | "learning" }
+  | { kind: "manual" }
   | { kind: "routine"; routineId: string; routineRevision: string }
   | { kind: "scheduled"; profileGeneration: string };
 
@@ -121,7 +121,6 @@ export function createRunIntent(
     configRevision: thread?.configRevision ?? agent.configRevision,
     identityRevision: thread?.identityRevision ?? agent.identityRevision,
     memoryRevision: thread?.memoryRevision ?? agent.memoryRevision,
-    ...(agent.learningPolicyRevision ? { learningPolicyRevision: agent.learningPolicyRevision } : {}),
     status: "uncertain",
     sessionId: null,
     ...(reply?.sessionId ? { targetSessionId: reply.sessionId } : {}),

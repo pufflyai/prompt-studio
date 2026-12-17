@@ -7,6 +7,7 @@ import { expect } from "@playwright/test";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { createRegistryClient } from "pstdio-extensions/distribution";
 import {
+  bakedExtensionReleaseRef,
   createStackApi,
   importedSessionId,
   inParallel,
@@ -89,8 +90,6 @@ export const candidateToolVersions = async (root: string) => {
 
 interface CatalogEntry {
   installName: string;
-  extensionId?: string;
-  registry?: { url: string; extensionId: string };
 }
 
 const readUpgradeCatalog = async (api: StackApi, prefix: string) => {
@@ -111,22 +110,15 @@ const installNameFor = (catalog: CatalogEntry[], name: string) =>
   )?.installName;
 
 export const availableProjectToolVersions = async (
-  api: StackApi,
-  project: string,
   candidate: Awaited<ReturnType<typeof candidateToolVersions>> | undefined,
 ) => {
   if (!candidate) return undefined;
-  const { marketplace } = await readUpgradeCatalog(api, `/projects/${project}`);
-  const versions = new Map(candidate.versions);
-  // Stable hosts select independently published PSX releases, which can differ from
-  // this checkout's unpublished versions. Check availability independently of canUpgrade.
-  for (const entry of marketplace) {
-    const id = entry.extensionId && canonicalExtensionId(entry.extensionId);
-    if (!id || !versions.has(id) || !entry.registry) continue;
-    const release = await createRegistryClient(entry.registry.url).latest(
-      entry.registry.extensionId,
-      candidate.apiVersion,
-    );
+  // Resolve the five first-party IDs directly against the release registry.
+  // This keeps the expected versions independent of the upgraded host's inventory.
+  const registry = createRegistryClient(bakedExtensionReleaseRef().slice("psx:".length));
+  const versions = new Map<string, string>();
+  for (const id of candidate.versions.keys()) {
+    const release = await registry.latest(id, candidate.apiVersion);
     versions.set(id, release.version);
   }
   return versions;

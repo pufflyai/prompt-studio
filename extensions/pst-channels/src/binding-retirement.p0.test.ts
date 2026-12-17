@@ -1,13 +1,14 @@
 import { expect, test } from "bun:test";
 import type { AutomationRun, InvocationSubject } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { prepareBindingApproval } from "./binding-approval";
+import { retireBinding } from "./binding-retirement";
+import { inboundCommands } from "./bindings";
 import { type Binding, readBinding, writeBinding } from "./inbound-store";
-import { readConnection, writeConnection } from "./store";
+import { channelIndexes, readConnection, readDestination, writeConnection } from "./store";
 
-test("only the verified Channels-owned binding run can read an approved target", async () => {
+test("an owner can save a Supervisor source directly and only the Channels job can finish its retirement", async () => {
   const commandId = "pstdio.channels.command.prepare-binding-approval";
-  const storage = createMemoryStorage();
+  const storage = createMemoryStorage({ indexes: channelIndexes });
   const deviceId = "local-device";
   const projectId = "project";
   await writeConnection(storage, (await readConnection(storage)).record, {
@@ -16,10 +17,10 @@ test("only the verified Channels-owned binding run can read an approved target",
     inboundAppId: "A123",
     deviceId,
     workspaceId: "workspace",
-    desired: false,
+    desired: true,
     generation: 1,
-    health: "stopped",
-    runId: null,
+    health: "verified",
+    runId: "channels-run",
   });
   const ownedRun: AutomationRun = {
     id: "channels-run",
@@ -72,29 +73,26 @@ test("only the verified Channels-owned binding run can read an approved target",
         },
       },
     });
-  const request = {
-    channelId: "C123",
-    agentId: "agent-a",
-    connectionRevision: (await readConnection(storage)).record.revision,
-    expiresAt: Date.now() + 10_000,
-  };
-  const job = { kind: "automation", commandRef: commandId, runId: ownedRun.id, deviceId } as const;
-  await expect(prepareBindingApproval.run(context({ ...job, runId: "foreign-run" }), request)).rejects.toMatchObject({
-    code: "target_unavailable",
-  });
-  await expect(prepareBindingApproval.run(context(job), { ...request, expiresAt: 0 })).rejects.toMatchObject({
-    code: "target_unavailable",
-  });
-  expect(await prepareBindingApproval.run(context(job), request)).toEqual({ agentId: "agent-a", revision: "approved" });
-
-  const previous = {
-    agentTarget: { agentId: "agent-a", revision: "approved" },
+  const input = { channelId: "C123", senderIds: "U123", agentId: "agent-a" };
+  const owner = context({ kind: "human", principalId: "local-owner" });
+  const savedSource = await inboundCommands.configureBinding.run(owner, input);
+  expect(savedSource).toMatchObject({
     enabled: true,
     generation: 1,
+    agentTarget: { agentId: "agent-a", revision: "approved" },
+  });
+  expect((await readDestination(storage, "default")).value).toMatchObject({
     teamId: "T123",
-    appId: "A123",
     channelId: "C123",
-  };
+    fromSource: true,
+  });
+  const retirement = { channelId: "C123", generation: 2 };
+  const job = { kind: "automation", commandRef: commandId, runId: ownedRun.id, deviceId } as const;
+  await expect(inboundCommands.configureBinding.run(context(job), input)).rejects.toMatchObject({
+    code: "access_denied",
+  });
+  if (!savedSource) throw new Error("Missing source");
+  const previous = savedSource;
   const pending: Binding = {
     ...previous,
     schema: 1,
@@ -104,9 +102,11 @@ test("only the verified Channels-owned binding run can read an approved target",
     enabled: false,
     pendingRetirement: { previous, enableAfterRetirement: true },
   };
-  await writeBinding(storage, pending);
-  const retirement = { ...request, agentId: undefined, generation: 2, retirePending: true };
-  await expect(prepareBindingApproval.run(context(job), retirement)).rejects.toMatchObject({
+  await writeBinding(storage, pending, (await readBinding(storage, "C123")).record);
+  await expect(retireBinding.run(context({ ...job, runId: "foreign-run" }), retirement)).rejects.toMatchObject({
+    code: "target_unavailable",
+  });
+  await expect(retireBinding.run(context(job), retirement)).rejects.toMatchObject({
     code: "target_unavailable",
   });
   expect((await readBinding(storage, "C123")).value).toEqual(pending);
@@ -114,15 +114,8 @@ test("only the verified Channels-owned binding run can read an approved target",
   if (!saved.value) throw new Error("Missing connection");
   const { inboundAppId: _removed, ...disconnected } = saved.value;
   await writeConnection(storage, saved.record, disconnected);
-  await expect(
-    prepareBindingApproval.run(context(job), {
-      ...request,
-      generation: 2,
-      connectionRevision: (await readConnection(storage)).record.revision,
-    }),
-  ).rejects.toMatchObject({ code: "target_unavailable" });
   canFence = true;
-  expect(await prepareBindingApproval.run(context(job), retirement)).toBeNull();
+  expect(await retireBinding.run(context(job), retirement)).toBeNull();
   const finished = (await readBinding(storage, "C123")).value;
   expect(finished).toMatchObject({ enabled: true, generation: 2 });
   expect(finished?.pendingRetirement).toBeUndefined();

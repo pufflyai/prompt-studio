@@ -145,21 +145,16 @@
         "saved": "Connection saved",
         "actionFailed": "Connection action failed"
       },
-      "environmentAccess": {
-        "empty": "This extension requests no environment variables.",
-        "credentials": "Credentials",
-        "store": "Saving stores these values in the credential manager on the computer running the connected Prompt Studio server and lets {{extension}} use them in this project. Leave fields blank to keep existing values.",
-        "title": "Environment access",
-        "description": "Programs this extension starts can use the selected values from the credential manager or the environment that started Prompt Studio. Revoking access removes saved credentials.",
-        "notAllowed": "Not allowed",
-        "partlyAllowed": "{{count}} of {{total}} allowed",
-        "allowed": "Allowed",
-        "stale": "The extension changed since access was allowed. Allow the names again.",
-        "allow": "Allow selected",
-        "revoke": "Revoke",
-        "fileAccess": "This does not limit file access. The extension can still read and change any file your account can.",
-        "actionFailed": "Environment access was not changed",
-        "loadError": "Environment access could not be loaded."
+      "credentials": {
+        "title": "Credentials",
+        "remove": "Remove",
+        "undo": "Undo",
+        "removeLabel": "Remove {{label}}",
+        "undoLabel": "Undo removal of {{label}}",
+        "serverValue": "Use server value",
+        "pendingRemoval": "Removed on save",
+        "actionFailed": "Could not save credentials",
+        "loadError": "Could not load credentials"
       },
       "detail": {
         "back": "Extensions",

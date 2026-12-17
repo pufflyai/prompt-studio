@@ -21,7 +21,15 @@ test("Channels has one project settings form with Slack setup actions and no sta
       expect.objectContaining({ extensionId: "pstdio.agents", id: "changed" }),
       expect.objectContaining({ extensionId: "pstdio.channels", id: "changed" }),
     ]),
-    toolbarActions: [{ id: "add-source" }, { id: "edit-source" }, { id: "remove-source" }],
+    toolbarActions: [
+      { id: "add-source", input: { target: { metadata: { confirmOnSubmit: true } } }, submitLabel: expect.any(String) },
+      {
+        id: "edit-source",
+        input: { target: { metadata: { confirmOnSubmit: true } } },
+        submitLabel: expect.any(String),
+      },
+      { id: "remove-source" },
+    ],
   });
   expect(JSON.stringify(view?.body)).not.toContain("secondary");
 });
@@ -48,15 +56,7 @@ test("delivery resolution keeps its stable values and has translated French choi
 });
 
 test("owner administration is searchable outside Slack settings", () => {
-  for (const id of [
-    "grants-issue",
-    "grants-revoke",
-    "deliveries-resolve",
-    "configure-supervisor-alerts",
-    "approve-supervisor-alerts",
-    "disable-supervisor-alerts",
-    "edit-destination",
-  ]) {
+  for (const id of ["deliveries-resolve", "edit-destination"]) {
     const command = extension.commands?.find((command) => command.id === id);
     expect(command).toMatchObject({ requiresOwnerConfirmation: true, palette: [{ group: "Slack" }] });
   }

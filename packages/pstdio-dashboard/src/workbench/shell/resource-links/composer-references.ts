@@ -47,7 +47,6 @@ const retries = new WeakMap<object, Map<string, () => Promise<void>>>();
 
 type DraftSelections = BadgeDraft & {
   markdown?: boolean;
-  activity?: { key: string; text: string; prepared: ReturnType<typeof prepareReferences> };
 };
 const draftSelections = new WeakMap<object, DraftSelections>();
 
@@ -241,15 +240,19 @@ const createReferences = (
     prune(text);
     return prepareReferences(text, service.search, new Map(selected), markdown);
   };
-  // Activity keys are idempotent only for byte-identical payloads. A lost
-  // response must not trigger a new lookup under the original key.
-  const prepareActivity = (text: string, key: string) => {
-    if (state.activity?.key !== key || state.activity.text !== text)
-      state.activity = { key, text, prepared: prepare(text) };
-    return state.activity.prepared;
+  // Snapshot before the next comment starts. Each outbox item owns its
+  // resolved payload so retries under the same key always send identical bytes.
+  const captureActivity = (text: string) => {
+    prune(text);
+    const picks = new Map(selected);
+    prune("");
+    let prepared: ReturnType<typeof prepareReferences> | undefined;
+    return () => (prepared ??= prepareReferences(text, service.search, picks, markdown));
   };
   const posted = (targets: ResourceRef[], sessionId?: string) => {
-    for (const [name, ref] of selected) if (targets.includes(ref)) selected.delete(name);
+    if (!markdown) {
+      for (const [name, ref] of selected) if (targets.includes(ref)) selected.delete(name);
+    }
     if (!sessionId || !targets.length) return;
     const session = { type: "session", extensionId: "pstdio", projectId, id: sessionId };
     const link = async () => {
@@ -294,7 +297,7 @@ const createReferences = (
     openReference,
     ...badges,
     prepare,
-    prepareActivity,
+    captureActivity,
     posted,
     linkHandler,
     prune,

@@ -215,8 +215,9 @@ A value saved in a project Settings credential field takes precedence over the l
 environment. The host stores it in the operating system credential manager, scoped to this
 project and extension. Verified updates from the same registry in the same folder keep saved
 values when the requested names are unchanged. If that entry is missing or locked, the child cannot start. Unlock the
-credential manager or enter the value again in Settings. Revoking access in
-**Settings → Project → Environment access** removes the saved entry.
+credential manager or enter the value again in Settings. To forget the value, choose **Remove** next to the credential in the
+extension’s settings and click **Save**. The host also revokes the name, so the child cannot
+fall back to the launch environment.
 
 Processes the host starts for a harness or a workspace provider in a project, such as an
 availability check or a model list, get the names the user allowed for that extension and source in

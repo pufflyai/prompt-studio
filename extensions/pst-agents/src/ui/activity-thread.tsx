@@ -61,11 +61,6 @@ function Response({
   root?: boolean;
 }) {
   const { t, name, onAction } = view;
-  const reflect = view.enabled && item.canReflect && (
-    <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("reflect", item.id)}>
-      {t("agents.reflectActivity", "Reflect")}
-    </Button>
-  );
   const message = item.answer && (
     <>
       <LazyRichMessage key={item.answer.text} defaultState={item.answer.text} fullWidth />
@@ -76,13 +71,7 @@ function Response({
       )}
     </>
   );
-  if (root && message)
-    return (
-      <>
-        {message}
-        {reflect}
-      </>
-    );
+  if (root && message) return message;
   return (
     <>
       {item.answer && (
@@ -91,7 +80,6 @@ function Response({
           borderTopWidth={divider ? "1px" : "0"}
           borderColor="border.subtle"
           timestamp={item.answer.createdAt && <Stamp at={item.answer.createdAt} />}
-          actions={reflect}
         >
           {message}
         </Activity.Reply>
@@ -102,7 +90,6 @@ function Response({
             {isTyping(item.status) && <Spinner size="sm" flexShrink="0" />}
             <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
           </HStack>
-          {!item.answer && reflect}
           {!item.answer && item.isScheduled && item.status === "completed" && item.canOpen && (
             <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
               {t("agents.fullAnswer", "Read full answer ↗")}

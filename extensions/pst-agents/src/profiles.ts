@@ -18,11 +18,6 @@ import { projectStatusCheck, supervisorInstructions } from "./supervisor-default
 export const agentKind = "persistent-agent";
 export const supervisorName = "supervisor";
 export const supervisorId = "project-agent";
-export const supportsSupervisorHarness = (harnessId: string) =>
-  harnessId === "pstdio.harness-codex.harness.codex" || harnessId === "pstdio.harness-open-code.harness.opencode";
-const requireSupervisorHarness = (harnessId: string) => {
-  if (!supportsSupervisorHarness(harnessId)) throw new Error("Choose Codex or OpenCode for Supervisor.");
-};
 const identityLimit = 12_000;
 const workspaceParam = z.string().trim().min(1).max(200);
 const harnessSchema = z
@@ -47,7 +42,6 @@ export const agentSchema = settingsSchema.extend({
   generation: z.string().optional(),
   identityRevision: z.string(),
   memoryRevision: z.string(),
-  learningPolicyRevision: z.string().optional(),
   deviceId: z.string(),
   createdAt: z.string(),
   activeRunId: z.string().nullable(),
@@ -172,7 +166,6 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   const baseline = await ctx.storage.records.read(ctx.storage.records.id(agentKey(id)));
   if (baseline.exists && !baseline.deleted) throw new Error(existingAgentMessage);
   const settings = settingsSchema.parse(input);
-  requireSupervisorHarness(settings.harness.harnessId);
   const markdown = identityText(input.identity.trim() ? input.identity : supervisorInstructions);
   const [workspace, { deviceId }] = await Promise.all([
     resolveWorkspace(ctx, settings.workspaceId),
@@ -235,7 +228,6 @@ export async function configureAgent(
   await requireDevice(ctx, agent);
   if (agent.configRevision !== input.expectedRevision) throw new StaleRevision();
   const settings = settingsSchema.parse(input);
-  requireSupervisorHarness(settings.harness.harnessId);
   const workspace = await resolveWorkspace(ctx, settings.workspaceId);
   if (workspace.device && workspace.device.id !== agent.deviceId)
     throw new Error("Open the project folder on this device.");

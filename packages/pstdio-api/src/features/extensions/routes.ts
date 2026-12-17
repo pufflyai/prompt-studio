@@ -53,6 +53,8 @@ import {
   startExtensionOAuthRoute,
 } from "./endpoints/extension-oauth";
 import {
+  editExtensionCredentialsHandler,
+  editExtensionCredentialsRoute,
   getExtensionProcessEnvironmentHandler,
   getExtensionProcessEnvironmentRoute,
   grantExtensionProcessEnvironmentHandler,
@@ -198,6 +200,7 @@ const registerExtensionSettingsRoutes = (routes: ExtensionRoutes, deps: Extensio
   routes.openapi(deleteExtensionConnectionRoute, deleteExtensionConnectionHandler(deps));
   routes.openapi(getExtensionProcessEnvironmentRoute, getExtensionProcessEnvironmentHandler(deps));
   routes.openapi(grantExtensionProcessEnvironmentRoute, grantExtensionProcessEnvironmentHandler(deps));
+  routes.openapi(editExtensionCredentialsRoute, editExtensionCredentialsHandler(deps));
   routes.openapi(revokeExtensionProcessEnvironmentRoute, revokeExtensionProcessEnvironmentHandler(deps));
   routes.openapi(listProjectExtensionSettingsRoute, listProjectExtensionSettingsHandler(deps));
   routes.openapi(getProjectExtensionSettingRoute, getProjectExtensionSettingHandler(deps));

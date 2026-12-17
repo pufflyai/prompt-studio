@@ -7,6 +7,7 @@ import { createWorkbench } from "../../model";
 import { recordCreatedSession } from "../../renderers/chat/chat-references";
 import { nativeChatSendHandlers } from "../../renderers/chat/native-chat-direct-send";
 import { projectQueuedFollowUps, useNativeQueueEdits } from "../../renderers/chat/native-chat-queue";
+import { resourceActivityOutbox } from "../resource-activity/resource-activity-outbox";
 import { useResourceActivityComposer } from "../resource-activity/use-resource-activity-composer";
 import { useComposerReferences } from "./composer-references";
 import { createWorkbenchResourceLinksModule } from "./resource-links-module";
@@ -45,8 +46,13 @@ const checkRepeatedReferences = async (references: NonNullable<ReturnType<typeof
   const before = formatted + pick.select(formatted);
   references.prune(before);
   references.beforePaste(before.length);
-  const copied = await references.prepareActivity(`${before} #RP-6`, "formatted");
+  const firstPost = references.captureActivity(`${before} #RP-6`);
+  // The next post can use the same label while the first is still queued.
+  const next = reportPick.select("");
+  references.prune(next);
+  const copied = await firstPost();
   expect(copied.targets.map((ref) => ref.id)).toEqual([sessionRef.id, report.id]);
+  expect(references.picks(next).map((badge) => badge.target)).toEqual([reportPick.target]);
   references.prune("");
   const original = pick.select("original ");
   references.prune(`original ${original}`);
@@ -277,14 +283,14 @@ test("only successful submissions link their own session and a failed link can r
     const aliasText = suggestion.select("");
     const markdown = `\\${aliasText}&#x20;`;
     references.prune(markdown);
-    const prepared = await references.prepareActivity(markdown, "start");
+    const prepared = await references.captureActivity(markdown)();
     expect(prepared.targets.map((item) => item.id)).toEqual([sessionRef.id]);
     expect(prepared.text.startsWith("[#RP-6](")).toBe(true);
     references.prune("");
     for (const delimiter of ["*", "**", "***"]) {
       const formatted = `${delimiter}${suggestion.select("")}${delimiter}`;
       references.prune(formatted);
-      const linked = await references.prepareActivity(formatted, delimiter);
+      const linked = await references.captureActivity(formatted)();
       expect(linked.targets.map((item) => item.id)).toEqual([sessionRef.id]);
       expect(linked.text.startsWith(`${delimiter}[#RP-6](`)).toBe(true);
       expect(linked.text.endsWith(`)${delimiter}`)).toBe(true);
@@ -359,9 +365,14 @@ test("only successful submissions link their own session and a failed link can r
     const committed = posts.at(-1);
     loseResult = false;
     service.search = available;
+    const outbox = resourceActivityOutbox(workbench, ticket);
+    const failed = outbox.get().find((item) => item.error)!;
+    const attempts = posts.length;
+    expect(composer.draft.body).toBe("");
     await act(async () => {
-      await composer.publish();
+      await outbox.retry(failed.input.key);
     });
+    expect(posts).toHaveLength(attempts + 1);
     expect(posts.at(-1)).toBe(committed);
     const waiting = Promise.withResolvers<void>();
     const originalSearch = service.search;

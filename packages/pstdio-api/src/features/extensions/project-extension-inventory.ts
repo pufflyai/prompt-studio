@@ -1,11 +1,10 @@
-import { existsSync } from "node:fs";
 import { extensionUpgradeConcurrency } from "pstdio-extensions/preparation-client";
 import { resolveCatalogIcon } from "./catalog-icon";
 import type { ExtensionsRouteDeps } from "./deps";
 import type { ExtensionCatalog } from "./extension-catalog";
 import { runExtensionPreparation } from "./extension-preparation";
 import { linkedFolderChanged, parseLinkedFolderRef } from "./linked-folder-source";
-import { toProjectExtensionInstance } from "./project-extension-instance";
+import { hasInstalledSource, toProjectExtensionInstance } from "./project-extension-instance";
 import { readProjectExtensionRestrictions } from "./project-extension-restrictions";
 import { listPendingUpgradeActivations } from "./upgrade-activation";
 
@@ -30,7 +29,7 @@ export const listProjectExtensionInventory = async (
   const key = (source: { id: string; source_path: string }) => `${source.id}\0${source.source_path}`;
   const hashes = new Map<string, string | null>();
   let records = await deps.extensionService.listProjectExtensionInstances(projectId);
-  let installedRecords = records.filter(({ installedSource }) => existsSync(installedSource.source_path));
+  let installedRecords = records.filter(hasInstalledSource);
   while (true) {
     const missing = installedRecords.filter(({ installedSource }) => !hashes.has(key(installedSource)));
     if (!missing.length) break;
@@ -51,8 +50,7 @@ export const listProjectExtensionInventory = async (
     // A build or source replacement can finish while inspection waits. Read its
     // current feedback, and inspect any new source before describing its edits.
     records = await deps.extensionService.listProjectExtensionInstances(projectId);
-    // Uninstall retains data-bearing rows for same-path restore.
-    installedRecords = records.filter(({ installedSource }) => existsSync(installedSource.source_path));
+    installedRecords = records.filter(hasInstalledSource);
   }
   const restrictions = await readProjectExtensionRestrictions(
     deps,

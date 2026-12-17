@@ -15,7 +15,7 @@ import { changeSlackWorkspace, newSlackConnection, onAssignedDevice, startConnec
 import { slackTokenVariable } from "./gateway-protocol";
 
 import { settingsActions, sourceSettings } from "./settings-actions";
-import { alertStatus } from "./setup-status";
+import { alertStatus, readConnectionStatus } from "./setup-status";
 import { slackAppTokenVariable } from "./slack-ingress";
 import { discoverSlack, type SlackDetails } from "./slack-setup";
 import { type Connection, channelsChanged, type Health, readConnection, writeConnection } from "./store";
@@ -41,14 +41,10 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
     ),
     offline: t(l10n("settings.offline", "Offline")),
   };
-  if (!supportsCredentials && value?.health === "credential_unavailable")
-    return t(
-      l10n(
-        "settings.oldHost",
-        "Turn Slack off and save. Update Prompt Studio to enter tokens here, or set the Slack environment variables before launch and grant access in Extensions. Then turn Slack on and save.",
-      ),
-    );
+  if (!supportsCredentials && (!value || value.health === "credential_unavailable"))
+    return t(l10n("settings.oldHost", "Update Prompt Studio to enter Slack tokens here."));
   if (!value) return t(l10n("settings.connect", "Connect a workspace"));
+  if (!value.desired) return status.stopped;
   if (value.health === "verified" && !value.inboundAppId) return t(l10n("settings.sendOnly", "Sending only"));
   return status[value.health];
 };
@@ -71,12 +67,7 @@ const setupFields = async (
               "To receive messages, disconnect Slack and save. Enter the Socket Mode app token, reconnect and save.",
             ),
           )
-        : t(
-            l10n(
-              "settings.sendOnlyLegacy",
-              "To receive messages, set CHANNELS_SLACK_APP_TOKEN before launch and grant access in Extensions. Reconnect Slack.",
-            ),
-          );
+        : t(l10n("settings.sendOnlyLegacy", "Update Prompt Studio to enter the Socket Mode app token here."));
     if (sourceCount === undefined)
       return t(l10n("settings.sourcesUnavailable", "Cannot load Slack sources. Reopen Slack settings to try again."));
     if (sourceCount > 0)
@@ -89,7 +80,7 @@ const setupFields = async (
     return t(
       l10n(
         "settings.addSource",
-        "Check Slack event subscriptions and channel read permissions, then choose Add source. For Supervisor, first approve the channel in Supervisor → Instructions → Channels.",
+        "Check Slack event subscriptions and channel read permissions, then choose Add source. Saving a Supervisor source lets allowed senders use its instructions and project memory. Everyone in the thread can read replies.",
       ),
     );
   };
@@ -97,22 +88,21 @@ const setupFields = async (
     off: t(
       l10n(
         "settings.alertsOff",
-        "Supervisor alerts are off. Run “Approve Supervisor alerts in Slack” from the command palette.",
+        "Save a source with Supervisor as its target to receive routine alerts. If Supervisor is already selected, save the source again.",
       ),
     ),
-    approved: t(l10n("settings.alertsApproved", "Supervisor alerts are approved for one routine.")),
-    needs_review: t(
-      l10n(
-        "settings.alertsReview",
-        "Alerts need review. Check the routine and destination, then run “Approve Supervisor alerts in Slack” again.",
-      ),
+    active: t(
+      l10n("settings.alertsActive", "Supervisor routine alerts use the default or only matching Slack source."),
     ),
-    paused: t(
-      l10n("settings.alertsPaused", "Supervisor or its routine is paused. Resume it and review alert approval."),
+    paused: t(l10n("settings.alertsPaused", "Supervisor is off. Turn it on to resume routine alerts.")),
+    pending: t(l10n("settings.alertsPending", "Supervisor alerts will resume when the source finishes updating.")),
+    stale: t(
+      l10n("settings.alertsStale", "Supervisor has changed. Edit the source and save the current Supervisor target."),
     ),
-    unavailable: t(
-      l10n("settings.alertsUnavailable", "Cannot verify alert approval. Check Supervisor on this device."),
+    ambiguous: t(
+      l10n("settings.alertsAmbiguous", "Choose a default Supervisor destination to receive routine alerts."),
     ),
+    unavailable: t(l10n("settings.alertsUnavailable", "Cannot load Supervisor sources. Reopen Slack settings.")),
   };
   // Keep each instruction in one wrapping cell. Compact settings truncate separate labels.
   return [
@@ -156,7 +146,7 @@ const form = defineView({
       ctx,
       input?: ControlsQueryParams & { supportsCredentialFields?: boolean; locale?: string },
     ): Promise<SettingsResult> {
-      const { record, value } = await readConnection(ctx.storage);
+      const { record, value } = await readConnectionStatus(ctx);
       const t = labels(input?.locale);
       const enabled = value?.desired ?? true;
       const locked = Boolean(value?.desired || value?.runId);

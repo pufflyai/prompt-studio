@@ -91,7 +91,7 @@ export const agentWorkspace = defineWorkspaceType({
     await requireDevice(ctx, agent);
     const dir = folder(snapshot, input.workspaceId);
     const root = await workspaceRoot(ctx, dir);
-    const names = ["INSTRUCTIONS.md", "MEMORY.md", "AGENTS.md"];
+    const names = ["INSTRUCTIONS.md", "MEMORY.md", "AGENTS.md", "CLAUDE.md"];
     await Promise.all(names.map((name) => assertWorkspacePath(join(root, name))));
     const files = extensionFiles(ctx);
     const [identity, memory] = await Promise.all([
@@ -112,6 +112,8 @@ When a request depends on a past decision or unfinished work, check this Supervi
           `## Project memory\n\n${memory.markdown || "(Empty)"}`,
         ].join("\n\n"),
       );
+      // A parent CLAUDE.md can suppress automatic AGENTS.md discovery in Claude Code.
+      await files.writeText(`${dir}/CLAUDE.md`, "@AGENTS.md\n");
     } catch (error) {
       await files.delete(dir).catch(() => undefined);
       throw error;

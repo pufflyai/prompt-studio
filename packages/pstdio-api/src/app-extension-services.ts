@@ -27,6 +27,7 @@ import { installExtensionPack } from "./features/extensions/install-extension-pa
 import { installExtensionSource } from "./features/extensions/install-extension-source";
 import { createInstalledExtensionRuntime } from "./features/extensions/installed-extension-runtime";
 import { createProcessEnvironmentPermissions } from "./features/extensions/process-environment/permissions";
+import { hasInstalledSource } from "./features/extensions/project-extension-instance";
 import { completeProjectExtensionInstallation } from "./features/extensions/project-extension-lifecycle";
 import { createProjectExtensionRuntimeCatalog } from "./features/extensions/project-extension-runtime-catalog";
 import { subscribeProjectWorkspaceExtensionRefresh } from "./features/extensions/project-workspace-extension-refresh";
@@ -239,7 +240,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     findSource: async (projectId, extensionId, enabledOnly) => {
       try {
         const matching = (await extensionService.listProjectExtensionInstances(projectId)).filter(
-          ({ installedSource }) => installedSource.extension_id === extensionId,
+          (record) => record.installedSource.extension_id === extensionId && hasInstalledSource(record),
         );
         return (
           matching.find(({ instance }) => instance.enabled)?.installedSource ??
@@ -278,7 +279,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
   if (process.env.PSTDIO_EXTENSION_PROCESS_ENV)
     apiLogger.warn(
       { event: "extensions.process_environment.legacy_variable" },
-      "PSTDIO_EXTENSION_PROCESS_ENV is no longer read. Extensions request host variables in pstdio.processEnvironment, and you allow them per project in the extension's details.",
+      "PSTDIO_EXTENSION_PROCESS_ENV is no longer read. Enter credentials in the extension's settings.",
     );
   const harnessRegistry = input.dependencies.createHarnessRegistry({
     installedExtensionSourcesService: input.installedExtensionSourcesDBService,

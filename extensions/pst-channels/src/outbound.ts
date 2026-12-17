@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import { deliveryGrantAllows } from "./authorization";
+import { deliveryAllowed } from "./authorization";
 import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterrupted } from "./delivery";
 import type { InboundContext } from "./inbound-status";
 import { drainInbound } from "./inbound-worker";
@@ -64,7 +64,7 @@ export const outboundWorker = async (
       return false;
     const allowed = delivery.id.startsWith("alert-")
       ? await alertAllowed(ctx, delivery)
-      : await deliveryGrantAllows(ctx.storage, delivery, ctx.projectId, running.deviceId);
+      : await deliveryAllowed(ctx.storage, delivery, ctx.projectId, running.deviceId);
     return !signal.aborted && allowed;
   };
 
@@ -86,7 +86,8 @@ export const outboundWorker = async (
         id: fields.id,
         journal,
         transport: {
-          post: ({ target, text }) => transport.post({ target: { ...target, generation: running.generation }, text }),
+          post: ({ target, ...request }) =>
+            transport.post({ target: { ...target, generation: running.generation }, ...request }),
         },
         workerId: running.runId,
         authorize,

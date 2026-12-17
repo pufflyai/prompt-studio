@@ -45,6 +45,8 @@ export interface TreeAction {
   copyResultToClipboard?: boolean;
   // Confirm-button label for the action's params dialog (defaults to "Run").
   submitLabel?: string;
+  /** Declaring extension, set by the host for settings forms that confirm on submit. */
+  confirmOnSubmitFor?: string;
   when?: string;
   disabled?: boolean;
   run?(args?: unknown, context?: WorkbenchCommandExecutionContext): Promise<void> | void;

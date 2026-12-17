@@ -219,7 +219,9 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     setState((previous) => ({ ...previous, error: undefined }));
     let savedCredentials = false;
     try {
-      savedCredentials = await credentials.save(reset, { values: state.values, resource });
+      const forgetOnly = !reset && credentials.removeOnly && !Object.keys(state.changed).length;
+      savedCredentials = await credentials.save(reset, { values: state.values, resource }, forgetOnly);
+      if (forgetOnly) return;
       await mutations.submit(
         { rowId, attributes: reset ? (contribution.defaultValues ?? {}) : state.values },
         async () => {

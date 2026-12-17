@@ -45,6 +45,7 @@ export interface ExecuteWorkbenchExtensionCommandInput {
   placement?: PlacementIdentity;
   region?: WorkbenchPanelRegion;
   source?: WorkbenchCommandExecutionContext["source"];
+  settingsSubmission?: WorkbenchCommandExecutionContext["settingsSubmission"];
   mainAdd?: MainAddNavigation;
   workspaceId?: string;
   signal?: AbortSignal;
@@ -80,12 +81,19 @@ const commandViewerTarget = (
 };
 
 const confirmOwnerAction = async (
-  palette: WorkbenchModuleContext["commandPalette"] | undefined,
+  workbench: Partial<Pick<WorkbenchModuleContext, "commands" | "commandPalette">>,
   command: WorkbenchExtensionMetadata["commands"][number],
   body: CommandExecuteRequest,
-  signal?: AbortSignal,
+  { signal, settingsSubmission }: ExecuteWorkbenchExtensionCommandInput,
 ) => {
-  const confirmed = await palette?.requestConfirmation(text(command.title, command.id), {
+  if (
+    settingsSubmission &&
+    settingsSubmission.extensionId === command.extensionId &&
+    settingsSubmission.registration === workbench.commands?.getCommand(command.id) &&
+    !signal?.aborted
+  )
+    return;
+  const confirmed = await workbench.commandPalette?.requestConfirmation(text(command.title, command.id), {
     signal,
     buttonLabel: text(command.title, command.id),
     description: JSON.stringify(
@@ -176,7 +184,7 @@ export const executeWorkbenchExtensionCommandResponse = async (
   if (input.requireReadOnly) return context.executeCommand(commandId, body, input.signal);
   if (declaredCommand?.requiresOwnerConfirmation) {
     body = structuredClone(body);
-    const rejected = await confirmOwnerAction(context.workbench.commandPalette, declaredCommand, body, input.signal);
+    const rejected = await confirmOwnerAction(context.workbench, declaredCommand, body, input);
     if (rejected) return rejected;
     body.ownerConfirmed = true;
   }

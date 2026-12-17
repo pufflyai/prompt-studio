@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { openOwnedViewMenu } from "../../model/controllers/panel-menus/open-view-menu";
 import { useComposerReferences } from "../resource-links/composer-references";
+import { resourceActivityOutbox } from "./resource-activity-outbox";
 
 type Reveal = (anchor: MarkdownSelectionAnchor) => boolean;
 const editors = new WeakMap<WorkbenchCore, Map<string, Reveal>>();
@@ -49,18 +50,21 @@ export const useMarkdownActivity = (
   const key = JSON.stringify([owner, document]);
   return {
     references,
-    async publish(input: { body: string; key: string; quote: string; anchor: MarkdownSelectionAnchor }) {
-      const prepared =
-        references && input.body.includes("#") ? await references.prepareActivity(input.body, input.key) : undefined;
-      const entry = await activity.api.publish(resource, {
-        kind: "comment",
-        key: input.key,
-        body: prepared?.text ?? input.body,
-        quote: input.quote,
-        passage: { document, ...input.anchor },
-        attachmentIds: [],
-      });
-      if (prepared) references?.posted(prepared.targets, entry.sessionId);
+    /** Opens Activity with the comment already shown; a failed save stays there with Retry. */
+    publish(input: { body: string; key: string; quote: string; anchor: MarkdownSelectionAnchor }) {
+      void resourceActivityOutbox(workbench, resource).send(
+        activity.api,
+        {
+          kind: "comment",
+          key: input.key,
+          body: input.body,
+          quote: input.quote,
+          passage: { document, ...input.anchor },
+          attachmentIds: [],
+        },
+        [],
+        references,
+      );
       openOwnedViewMenu(workbench, owner, menu.id);
     },
     registerReveal(reveal: Reveal) {

@@ -295,11 +295,7 @@ const run = async (
     const restoreTicket = await verifyFirstProjectEdit(runtime, state.fixture, start, input.evidence, limitMs);
     await restoreTicket();
     await assertCurrentDatabase(input.home);
-    const expectedVersions = await availableProjectToolVersions(
-      upgradeApi(runtime.descriptor),
-      state.fixture.id,
-      pair.expectedVersions,
-    );
+    const expectedVersions = await availableProjectToolVersions(pair.expectedVersions);
     await record(input.evidence, "available-tool-versions", Object.fromEntries(expectedVersions ?? []));
     const edited = await verify(
       runtime.descriptor,

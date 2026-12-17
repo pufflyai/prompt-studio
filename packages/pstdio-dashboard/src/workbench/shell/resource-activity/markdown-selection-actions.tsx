@@ -32,7 +32,6 @@ export const ResourceMarkdownSelectionActions = (props: {
   useWorkbenchStore(workbench.commands.store, (state) => state.commands);
   useWorkbenchStore(workbench.context.store, (state) => state.values);
   useWorkbenchStore(workbench.layout.menuStore, (state) => state.itemsByPath);
-  const [publishing, setPublishing] = useState(false);
   const [draft, setDraft] = useState<PassageCommentDraft>();
   const [actionError, setActionError] = useState<{ message: string; rect: DOMRect }>();
   const returnFocus = useRef(false);
@@ -97,15 +96,10 @@ export const ResourceMarkdownSelectionActions = (props: {
       {activity && (
         <Popover.Root
           open={Boolean(draft)}
-          onEscapeKeyDown={(event) => {
-            if (publishing) event.preventDefault();
-            else returnFocus.current = true;
-          }}
-          onInteractOutside={(event) => {
-            if (publishing) event.preventDefault();
+          onEscapeKeyDown={() => {
+            returnFocus.current = true;
           }}
           onOpenChange={({ open }) => {
-            if (publishing) return;
             if (!open) return close();
             const selection = editor.captureSelection();
             if (!selection?.anchor) return;
@@ -126,7 +120,6 @@ export const ResourceMarkdownSelectionActions = (props: {
                 size="xs"
                 variant="ghost"
                 aria-label={translate("comment")}
-                disabled={publishing}
                 onMouseDown={(event) => event.preventDefault()}
               >
                 <MessageSquare />
@@ -147,8 +140,6 @@ export const ResourceMarkdownSelectionActions = (props: {
                   <ReferenceSearchContext.Provider value={activity.references}>
                     <MarkdownCommentComposer
                       draft={draft}
-                      busy={publishing}
-                      onBusyChange={setPublishing}
                       onChange={(next) => {
                         activity.references?.prune(next.body);
                         setDraft(next);

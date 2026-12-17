@@ -14,7 +14,7 @@ import {
   settingsTarget,
 } from "./agent-ui-views";
 import { configure, identityUpdate, memoryApply, ownedAgent, selectedAgentId } from "./commands";
-import { type MemoryOperation, memoryLimit, readMemory } from "./memory";
+import { type MemoryOperation, readMemory } from "./memory";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, readIdentity, settingsSchema } from "./profiles";
 import { runView } from "./run-review";
@@ -159,17 +159,7 @@ const memoryView = defineView({
         ];
       });
       return {
-        params: [
-          {
-            type: "readOnly",
-            id: "capacity",
-            name: "Saved characters",
-            value: `${(latest ?? memory).used} / ${memoryLimit}`,
-          },
-          ...review,
-          ...fields,
-          { type: "markdown", id: newEntry, name: "Add an entry", defaultValue: "" },
-        ],
+        params: [...review, ...fields, { type: "markdown", id: newEntry, name: "Add an entry", defaultValue: "" }],
       };
     },
     async onApply(ctx, { renderer, values }) {

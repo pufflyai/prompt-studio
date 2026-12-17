@@ -32,6 +32,14 @@ const installedSource = {
 };
 
 describe("toProjectExtensionInstance", () => {
+  test("invalid stored declarations do not advertise environment access", () => {
+    const result = toProjectExtensionInstance(instance, {
+      ...installedSource,
+      manifest_json: { pstdio: { processEnvironment: ["API_KEY", "API_KEY"] } },
+    });
+    expect(result.processEnvironment ?? []).toEqual([]);
+  });
+
   test("displays the effective membership and description of an older installed host pack", () => {
     const manifest = {
       description: "Includes a retired tool",

@@ -48,6 +48,41 @@ const setup = () => {
 };
 
 describe("saved environment credentials", () => {
+  test("removing one credential never exposes a launch value or drops another credential", async () => {
+    const { permissions, stored, create, source } = setup();
+    const project = "project-1";
+    const id = "acme.agent";
+    const { sourceIdentity } = await permissions.read(project, id);
+    const edit = (credentials: Record<string, string | null>) =>
+      permissions.grant(project, id, { names: Object.keys(credentials), sourceIdentity, credentials });
+    await edit({ GH_TOKEN: "first", ANTHROPIC_API_KEY: "second" });
+    await edit({ GH_TOKEN: null, ANTHROPIC_API_KEY: "third" });
+    expect([...stored.values()]).toEqual(["third"]);
+    await expect(create().authorize(project, source("hash-1"), ["GH_TOKEN"])).rejects.toThrow("not granted");
+    expect(await create().read(project, id)).toMatchObject({
+      storedNames: ["ANTHROPIC_API_KEY"],
+      granted: ["ANTHROPIC_API_KEY"],
+    });
+    await edit({ ANTHROPIC_API_KEY: null });
+    expect(stored.size).toBe(0);
+    expect(await create().read(project, id)).toMatchObject({ storedNames: [], granted: [], stale: false });
+  });
+
+  test("concurrent saves and removals affect only the submitted credentials", async () => {
+    const { permissions, stored } = setup();
+    const project = "project-1";
+    const id = "acme.agent";
+    const { sourceIdentity } = await permissions.read(project, id);
+    const change = (name: string, value: string | null) =>
+      permissions.grant(project, id, { names: [name], sourceIdentity, credentials: { [name]: value } });
+    await change("GH_TOKEN", "old");
+    await Promise.all([change("ANTHROPIC_API_KEY", "new"), change("GH_TOKEN", null)]);
+    expect([...stored.values()]).toEqual(["new"]);
+    expect((await permissions.read(project, id)).granted).toEqual(["ANTHROPIC_API_KEY"]);
+    await Promise.all([change("ANTHROPIC_API_KEY", null), change("GH_TOKEN", null)]);
+    expect((await permissions.read(project, id)).granted).toEqual([]);
+  });
+
   test("credential edits preserve other current names and never restore revoked or stale access", async () => {
     const { permissions, stored, sources, source, create } = setup();
     const project = "project-1";

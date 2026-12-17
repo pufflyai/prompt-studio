@@ -382,7 +382,10 @@ test("normal browser command actions carry local owner proof into isolated handl
     expect(await call(owner)).toMatchObject({ value: { version: 1, subject: null } });
     expect(await call(owner, "inspect", true)).toMatchObject({ value: { version: 1, subject: null } });
     expect(await call(owner, "change")).toMatchObject({ code: "owner_confirmation_required" });
-    expect(await call("runtime-secret", "change", true)).toMatchObject({ code: "owner_confirmation_required" });
+    expect(await call("runtime-secret", "change", true)).toMatchObject({
+      code: "owner_confirmation_required",
+      reason: "Run this action directly in the Prompt Studio desktop app.",
+    });
     expect(await call(owner, "nested", true)).toMatchObject({ value: { code: "owner_confirmation_required" } });
     expect(await call(owner, "private-action", true)).toMatchObject({
       value: { owner: { storage: true, status: true }, nested: { storage: false, status: false } },
