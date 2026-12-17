@@ -104,6 +104,8 @@ test("unavailable and malformed Prompt Studio links fail with a clear message an
     await expect(open(`/projects/${targetProjectId}/extensions/pstdio.planner/missing-page`)).rejects.toThrow(
       "This page or document link is unavailable in its project.",
     );
+    const foreign = `/projects/${targetProjectId}/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticketUri("PS-7", "third-project"))}`;
+    await expect(open(foreign)).rejects.toThrow("This link names a resource from a different project.");
     await expect(open("/projects/%ZZ/extensions/pstdio.planner/ticket")).rejects.toThrow(
       "This page link is malformed.",
     );

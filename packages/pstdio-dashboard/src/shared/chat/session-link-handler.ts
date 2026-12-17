@@ -248,6 +248,7 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
             href: destination.href,
             projectId: destination.projectId,
             sourceProjectId: input.projectId!,
+            isCurrent,
           });
           return;
         case "project-resource":
@@ -255,6 +256,7 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
             workbench: input.workbench,
             resource: destination.resource,
             sourceProjectId: input.projectId!,
+            isCurrent,
           });
           return;
       }

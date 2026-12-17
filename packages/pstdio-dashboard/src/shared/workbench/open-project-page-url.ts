@@ -31,31 +31,43 @@ const projectPages = async (workbench: WorkbenchCore, projectId: string) => {
 
 // Project changes release retained views. A browser navigation lets URL bootstrap
 // select the destination and lets Back restore the source project as one entry.
-const assignProjectUrl = (workbench: WorkbenchCore, sourceProjectId: string, href: string) => {
-  if (getDashboardSelectedProjectId(workbench) !== sourceProjectId) return;
+// A newer navigation in the source project wins over a pending link lookup.
+const assignProjectUrl = (input: ProjectNavigationInput, href: string) => {
+  if (getDashboardSelectedProjectId(input.workbench) !== input.sourceProjectId) return;
+  if (input.isCurrent?.() === false) return;
   window.location.assign(href);
 };
 
-export const openProjectPageUrl = async (input: {
+interface ProjectNavigationInput {
   workbench: WorkbenchCore;
-  href: string;
-  projectId: string;
   sourceProjectId: string;
-}) => {
+  /** False once a newer navigation or a closed source view supersedes this link. */
+  isCurrent?(): boolean;
+}
+
+// A resource in a page link must belong to the project the path names.
+const projectDestination = (
+  url: string,
+  projectId: string,
+  pages: Parameters<typeof parseWorkbenchPageUrl>[0]["pages"],
+) => {
+  const destination = parseWorkbenchPageUrl({ url, projectId, pages, resources: defaultPageResourceCodec });
+  if (destination?.resource?.projectId && destination.resource.projectId !== projectId)
+    throw new Error("This link names a resource from a different project.");
+  return destination;
+};
+
+export const openProjectPageUrl = async (input: ProjectNavigationInput & { href: string; projectId: string }) => {
   const pages = await projectPages(input.workbench, input.projectId);
-  if (
-    !parseWorkbenchPageUrl({ url: input.href, projectId: input.projectId, pages, resources: defaultPageResourceCodec })
-  )
+  if (!projectDestination(input.href, input.projectId, pages))
     throw new Error("This page or document link is unavailable in its project.");
-  assignProjectUrl(input.workbench, input.sourceProjectId, input.href);
+  assignProjectUrl(input, input.href);
 };
 
 /** Open a resource of another project with that project's configured opener. */
-export const openProjectResource = async (input: {
-  workbench: WorkbenchCore;
-  resource: ResourceRef & { projectId: string };
-  sourceProjectId: string;
-}) => {
+export const openProjectResource = async (
+  input: ProjectNavigationInput & { resource: ResourceRef & { projectId: string } },
+) => {
   const { projectId } = input.resource;
   const pages = await projectPages(input.workbench, projectId);
   const [opening] = await getApiClient().projects.resolveResourceOpenings(projectId, [
@@ -73,7 +85,7 @@ export const openProjectResource = async (input: {
     pages,
     resources: defaultPageResourceCodec,
   });
-  assignProjectUrl(input.workbench, input.sourceProjectId, href);
+  assignProjectUrl(input, href);
 };
 
 /** The dashboard path of a Prompt Studio page link, or `undefined` for other links. */
@@ -120,12 +132,7 @@ export const openDashboardHref = async (workbench: WorkbenchCore, href: string) 
   if (projectId !== sourceProjectId)
     return openProjectPageUrl({ workbench, href: url.pathname + url.search, projectId, sourceProjectId });
   const pages = workbench.pages.listPages();
-  const destination = parseWorkbenchPageUrl({
-    url: url.pathname + url.search,
-    projectId,
-    pages,
-    resources: defaultPageResourceCodec,
-  });
+  const destination = projectDestination(url.pathname + url.search, projectId, pages);
   const page = destination && pages.find((item) => item.id === destination.pageId);
   if (!destination || !page) throw new Error("This page or document link is unavailable in this project.");
   await workbench.navigation.openTarget({
@@ -134,6 +141,7 @@ export const openDashboardHref = async (workbench: WorkbenchCore, href: string) 
     resource: destination.resource,
     section: destination.section,
     position: destination.position,
+    params: destination.params,
   });
 };
 

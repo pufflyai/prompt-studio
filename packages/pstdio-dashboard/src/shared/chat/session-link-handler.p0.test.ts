@@ -114,6 +114,7 @@ test("a Prompt Studio link to another project opens the resource there with Back
   };
   const previous = { config: runtime.__PSTDIO_CONFIG__, window: runtime.window };
   const otherProjectId = "planner-project";
+  let gate: ReturnType<typeof Promise.withResolvers<void>> | undefined;
   const ticketPage = { kind: "page" as const, extensionId: "pstdio.planner", id: "ticket" };
   const opened: ResourceRef[] = [];
   const server = Bun.serve({
@@ -126,6 +127,7 @@ test("a Prompt Studio link to another project opens the resource there with Back
           pages: [{ id: "pstdio.planner:ticket", localId: "ticket", extensionId: "pstdio.planner", path: "ticket" }],
         });
       if (pathname === `/v1/projects/${otherProjectId}/resource-openings`) {
+        await gate?.promise;
         const { resources } = (await request.json()) as { resources: ResourceRef[] };
         opened.push(...resources);
         return Response.json(
@@ -171,6 +173,15 @@ test("a Prompt Studio link to another project opens the resource there with Back
     await handler.open(link("missing"));
     expect(assigned).toHaveLength(1);
     expect(errors).toEqual([expect.stringContaining("opener is unavailable")]);
+
+    // A newer navigation in the chat project wins over a pending cross-project lookup.
+    gate = Promise.withResolvers<void>();
+    const pending = handler.open(link("PS-9"));
+    await Bun.sleep(20);
+    workbench.pageLocations.navigate({ kind: "page", page: workspacePages.list });
+    gate.resolve();
+    await pending;
+    expect(assigned).toHaveLength(1);
   } finally {
     await workbench.dispose();
     runtime.__PSTDIO_CONFIG__ = previous.config;

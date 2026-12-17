@@ -134,6 +134,15 @@ describe("external navigation targets", () => {
   });
 
   test.each([
+    "/projects/planner/extensions/pstdio.planner/ticket?resource=pst%3A%2F%2Fextension-resource%2Fticket%2F7",
+    "pst://extension-resource/ticket/7?extensionId=pstdio.planner&projectId=planner",
+  ])("accepts Prompt Studio link %s", (href) => {
+    const target = { kind: "href" as const, href };
+    expect(isNavigationTarget(target)).toBe(true);
+    expect(navigationTargetSchema.safeParse(target).success).toBe(true);
+  });
+
+  test.each([
     "javascript:alert(1)",
     " \tJaVaScRiPt:alert(1)",
     "java\nscript:alert(1)",
@@ -142,7 +151,10 @@ describe("external navigation targets", () => {
     "blob:https://example.com/id",
     "https://",
     "/relative",
+    "/projects/",
+    "/projects/a b",
     "//example.com/",
+    "pst://other/ticket/7",
     "",
   ])("rejects unsafe or incomplete URL %s", (href) => {
     const target = { kind: "href" as const, href };
