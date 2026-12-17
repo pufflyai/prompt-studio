@@ -308,9 +308,8 @@ test("posting a discussion that quotes a review finding also requires read acces
   expect((await author.publish(resource, { key: "comment", kind: "comment", body: "Note" })).body).toBe("Note");
 });
 
-test("Activity checks owner capabilities and permissions, preserves evidence, and excludes sessions", async () => {
+test("Activity checks owner capabilities and permissions and excludes sessions", async () => {
   const api = createResourceActivityApi(app.deps, { projectId: project.id });
-  const owner = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
   expect(await api.capabilities({ ...ref, type: "silent" })).toBeNull();
   expect(
     await api.capabilities({ type: "session", id: "one", projectId: project.id, extensionId: "pstdio" }),
@@ -325,6 +324,11 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
   await expectRejection(api.query({ resource: { ...ref, id: "missing" } })).toThrow("not found");
   await expectRejection(api.query({ resource: { ...ref, projectId: "another-project" } })).toThrow("another project");
   await expectRejection(api.publish(ref, { key: "change", kind: "change", body: "Changed" })).toThrow("owner");
+});
+
+test("Activity preserves discussion evidence and links the handed-off thread", async () => {
+  const api = createResourceActivityApi(app.deps, { projectId: project.id });
+  const owner = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
   const file = await api.attach(ref, {
     name: "test.log",
     mimeType: "text/plain",
@@ -420,6 +424,15 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     target: { harnessId: "example.activity-test.harness.agent", modelId: "model" },
   });
   expect((await app.deps.sessionService.query(project.id, { anchor: ref })).rows).toHaveLength(0);
+  const early = { ...ref, id: "early" };
+  const earlyBody = `[#T-4](${defaultPageResourceCodec.toUri(early)})`;
+  await api.publish(ref, { key: "early", kind: "comment", replyToId: handoff.id, body: earlyBody });
+  await api.publish(ref, {
+    key: "other",
+    kind: "comment",
+    replyToId: fileOnly.id,
+    body: `[#T-3](${defaultPageResourceCodec.toUri(sample)})`,
+  });
   const launches = await Promise.all([
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
@@ -429,6 +442,9 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     "Continue this work #T-2 #T-2 ``#T-3``\n\n    #T-3",
   );
   expect((await app.deps.sessionService.query(project.id, { anchor: mentioned })).rows.map((row) => row.id)).toEqual([
+    launches[0]!.sessionId!,
+  ]);
+  expect((await app.deps.sessionService.query(project.id, { anchor: early })).rows.map((row) => row.id)).toEqual([
     launches[0]!.sessionId!,
   ]);
   const reply = (replyToId: string) =>
@@ -455,7 +471,7 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     body: JSON.stringify({ resource: ref }),
   });
   expect(response.status).toBe(200);
-  expect((await response.json()).items).toHaveLength(13);
+  expect((await response.json()).items).toHaveLength(15);
   const ready = Promise.withResolvers<void>();
   const updated = Promise.withResolvers<void>();
   let close = () => {};

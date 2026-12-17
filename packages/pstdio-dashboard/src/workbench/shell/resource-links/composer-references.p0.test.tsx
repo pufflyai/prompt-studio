@@ -16,6 +16,48 @@ const ticket = { projectId: "project", type: "ticket", id: "ticket", shorthand: 
 const report = { ...ticket, type: "report", shorthand: "RP-6", id: "report", extensionId: "reports" };
 const sessionRef = { projectId: "project", type: "session", id: "created", extensionId: "pstdio" };
 const draft = { values: {}, attachments: [] };
+const checkRepeatedReferences = async (references: NonNullable<ReturnType<typeof useComposerReferences>>) => {
+  const matches = await references.search("RP", new AbortController().signal);
+  const reportPick = matches.find((item) => item.description === "report")!;
+  expect(reportPick.select("")).toBe("#RP-6");
+  expect(reportPick.select("#RP-6 and ")).toBe("#RP-6");
+  const repeated = await references.prepare("#RP-6 and #RP-6");
+  expect(repeated.targets).toEqual([report]);
+  expect(repeated.text.split("pst://")).toHaveLength(3);
+  references.prune("");
+  const pick = matches.find((item) => item.description === "session")!;
+  // The title-derived session alias and the report shorthand both read RP-6.
+  const later = pick.select("");
+  references.prune(`#R and ${later}`);
+  const earlier = reportPick.select("");
+  expect((await references.prepare(`${earlier} and ${later}`)).targets.map((ref) => ref.id)).toEqual([
+    report.id,
+    sessionRef.id,
+  ]);
+  references.prune("");
+  const original = pick.select("original ");
+  references.prune(`original ${original}`);
+  references.prune(`${original} before original ${original}`);
+  const inserted = await references.prepare(`${original} before original ${original}`);
+  expect(inserted.text.startsWith("[#RP-6](pst://extension-resource/report/")).toBe(true);
+  expect(inserted.targets.map((ref) => ref.id)).toEqual([report.id, sessionRef.id]);
+  references.prune("");
+  const chosen = pick.select("original ");
+  references.prune(`original ${chosen}`);
+  const appended = await references.prepare(`original ${chosen} then ${chosen}`);
+  expect(appended.targets.map((ref) => ref.id)).toEqual([sessionRef.id, report.id]);
+  references.prune("");
+  const token = pick.select("See #RP-6 and ");
+  const combined = await references.prepare(`See #RP-6 and ${token} then ${token}`);
+  expect(combined.targets.map((target) => target.id)).toEqual([report.id, sessionRef.id]);
+  expect(combined.text.endsWith(` then ${token}`)).toBe(true);
+  references.prune("");
+  expect((await references.prepare(token)).targets).toEqual([]);
+  const first = pick.select("");
+  references.prune(`${first} and #RP-6`);
+  references.prune("#RP-6");
+  expect((await references.prepare("#RP-6")).targets).toEqual([report]);
+};
 test("only successful submissions link their own session and a failed link can retry without reposting", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
@@ -88,41 +130,7 @@ test("only successful submissions link their own session and a failed link can r
     expect(posts[0]).toContain("[#RP-6](pst://extension-resource/report/report?");
     expect(links).toEqual([]);
     const references = composer.references!;
-    const matches = await references.search("RP", new AbortController().signal);
-    const reportPick = matches.find((item) => item.description === "report")!;
-    expect(reportPick.select("")).toBe("#RP-6");
-    expect(reportPick.select("#RP-6 and ")).toBe("#RP-6");
-    const repeated = await references.prepare("#RP-6 and #RP-6");
-    expect(repeated.targets).toEqual([report]);
-    expect(repeated.text.split("pst://")).toHaveLength(3);
-    references.prune("");
-    const pick = matches.find((item) => item.description === "session")!;
-    // The title-derived session alias and the report shorthand both read RP-6.
-    const later = pick.select("");
-    references.prune(`#R and ${later}`);
-    const earlier = reportPick.select("");
-    expect((await references.prepare(`${earlier} and ${later}`)).targets.map((ref) => ref.id)).toEqual([
-      report.id,
-      sessionRef.id,
-    ]);
-    references.prune("");
-    const original = pick.select("original ");
-    references.prune(`original ${original}`);
-    references.prune(`${original} before original ${original}`);
-    const inserted = await references.prepare(`${original} before original ${original}`);
-    expect(inserted.text.startsWith("[#RP-6](pst://extension-resource/report/")).toBe(true);
-    expect(inserted.targets.map((ref) => ref.id)).toEqual([report.id, sessionRef.id]);
-    references.prune("");
-    const token = pick.select("See #RP-6 and ");
-    const combined = await references.prepare(`See #RP-6 and ${token} then ${token}`);
-    expect(combined.targets.map((target) => target.id)).toEqual([report.id, sessionRef.id]);
-    expect(combined.text.endsWith(` then ${token}`)).toBe(true);
-    references.prune("");
-    expect((await references.prepare(token)).targets).toEqual([]);
-    const first = pick.select("");
-    references.prune(`${first} and #RP-6`);
-    references.prune("#RP-6");
-    expect((await references.prepare("#RP-6")).targets).toEqual([report]);
+    await checkRepeatedReferences(references);
     reject = true;
     await post();
     const retry = workbench.notifications.listNotifications()[0]!.actions![0]!;

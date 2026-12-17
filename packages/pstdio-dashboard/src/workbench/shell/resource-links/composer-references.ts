@@ -76,8 +76,12 @@ const insertSelection = (
 const moveSuffix = (state: DraftSelections, text: string, counts: Map<string, number>) => {
   const prior = state.text;
   if (!prior || ![...counts].some(([name, count]) => count > (state.counts.get(name) ?? 0))) return;
+  // Reserve the unchanged prefix first. An appended copy can also match the entire suffix.
+  const length = Math.min(prior.length, text.length);
+  let prefix = 0;
+  while (prefix < length && prior[prefix] === text[prefix]) prefix++;
   let same = 0;
-  while (same < Math.min(prior.length, text.length) && prior.at(-1 - same) === text.at(-1 - same)) same++;
+  while (same < length - prefix && prior.at(-1 - same) === text.at(-1 - same)) same++;
   for (const { key, name, offset } of referenceOccurrences(prior).reverse()) {
     if (offset < prior.length - same) break;
     const target = state.selected.get(key);

@@ -44,26 +44,29 @@ const handoffPrompt = async (
     resource: access.resource,
   })) as { text?: string };
   if (!snapshot?.text?.trim()) throw new Error("The resource snapshot is unavailable.");
-  const discussion = (await store.query(access.resource, { limit: 100 })).items
-    .filter((item) => item.kind === "comment")
+  const comments = (await store.query(access.resource, { limit: 100 })).items.filter((item) => item.kind === "comment");
+  const discussion = comments
     .reverse()
     .map((item) => `${item.author.name}: ${item.body}`)
     .join("\n\n");
-  return `Resource: ${JSON.stringify(access.resource)}\n\n${snapshot.text}\n\nRelevant discussion:\n${discussion}\n\nRequested work:\n${entry.body}`;
+  const prompt = `Resource: ${JSON.stringify(access.resource)}\n\n${snapshot.text}\n\nRelevant discussion:\n${discussion}\n\nRequested work:\n${entry.body}`;
+  // Only replies in this discussion can add links to the new session.
+  return { prompt, replies: comments.filter((item) => item.replyToId === entry.id) };
 };
-// Include only explicit, owner-qualified references from the handed-off comment itself.
-const handoffReferences = (entry: ResourceActivityEntry) => {
+const handoffReferences = (entry: ResourceActivityEntry, replies: ResourceActivityEntry[]) => {
   const refs = new Map<string, ResourceRef>();
   const references =
     /(?:^|(?:^|(?<=\n))[ \t]*\r?\n)(?:(?: {4}| {0,3}\t)[^\r\n]*(?:\r?\n|$))+|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[#[-\p{L}\p{N}_]+\]\((pst:\/\/extension-resource\/[^\s)[\]]+)\)/gu;
-  for (const match of entry.body.matchAll(references)) {
-    const ref = match[2] ? parseResourceLink(match[2]) : undefined;
-    if (
-      ref?.extensionId &&
-      ref.projectId === entry.resource.projectId &&
-      resourceKey(ref) !== resourceKey(entry.resource)
-    )
-      refs.set(resourceKey(ref), ref);
+  for (const comment of [entry, ...replies]) {
+    for (const match of comment.body.matchAll(references)) {
+      const ref = match[2] ? parseResourceLink(match[2]) : undefined;
+      if (
+        ref?.extensionId &&
+        ref.projectId === entry.resource.projectId &&
+        resourceKey(ref) !== resourceKey(entry.resource)
+      )
+        refs.set(resourceKey(ref), ref);
+    }
   }
   return [...refs.values()];
 };
@@ -76,7 +79,7 @@ const launch = async (
 ) => {
   const existing = await findSession(deps, access.resource, entry.id);
   if (existing && existing.status !== "failed" && existing.status !== "cancelled") return existing.id;
-  const prompt = await handoffPrompt(deps, store, access, entry);
+  const { prompt, replies } = await handoffPrompt(deps, store, access, entry);
   const target = entry.target!;
   if (existing) {
     const linkedWorkspace = await deps.workspaceSessionService.getWorkspaceBySessionId(existing.id);
@@ -104,7 +107,7 @@ const launch = async (
         harness: { harnessId: target.harnessId, model: target.modelId },
         anchors: [
           { ...access.resource, role: "primary", metadata: { ...access.resource.metadata, activityEntryId: entry.id } },
-          ...handoffReferences(entry),
+          ...handoffReferences(entry, replies),
         ],
       },
     )
