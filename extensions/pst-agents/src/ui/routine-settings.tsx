@@ -1,6 +1,7 @@
 import { Stack } from "@chakra-ui/react";
+import { accountEvents } from "@pstdio/sdk/extensions";
 import { EmptyState } from "@pstdio/ui";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { acknowledgeDraft } from "./model";
 import { AddRoutine, RoutineCard } from "./routine-card";
 import { RoutineEditor } from "./routine-editor";
@@ -8,6 +9,14 @@ import { ErrorMessage, type ScreenProps, useDraftGuard, usePages } from "./share
 
 export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & { enabled?: boolean }) {
   const query = usePages(client, (cursor) => client.commands["ui.routines.list"]({ agentId, cursor }), true);
+  const refresh = query.refresh;
+  useEffect(
+    () =>
+      client.events.subscribe(accountEvents.projectSyncChanged, () => {
+        void refresh();
+      }),
+    [client, refresh],
+  );
   const [edit, setEdit] = useState<{
     id?: string;
     revision?: string;
