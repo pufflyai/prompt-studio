@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { UnresolvedSubmissionError } from "@pstdio/ui";
 import { visibleChatDraftAttachments } from "./chat-pending-submission";
 import { createChatSession } from "./chat-session";
 
@@ -31,23 +32,85 @@ test("an early direct echo cannot clear a separate ordinary follow-up with the s
   await chat.dispose();
 });
 
-test("a direct send acceptance replaces its held row before the transcript echo arrives", async () => {
+test("a direct send's held row identifies it while the agent has not read it yet", async () => {
   const response = Promise.withResolvers<{ status: "accepted"; deliveryId: string }>();
   const chat = createChatSession({ initial: { streaming: true }, query: async () => ({}), action: async () => ({}) });
   const input = { ...action, attachments: [] };
   const sending = chat.run(input, undefined, () => response.promise);
+  const sent = chat.getSnapshot().messages;
+  expect(sent).toMatchObject([{ role: "user", parts: [{ type: "text", text: input.text }] }]);
   chat.accept({
     revision: 1,
     snapshot: {
       queuedFollowUps: [{ id: "held", prompt: input.text, steeringDelivery: { id: "direct", runStartedAt: "run" } }],
     },
   });
-  expect(chat.getSnapshot().queuedFollowUps).toHaveLength(1);
+  expect(chat.getSnapshot().queuedFollowUps).toHaveLength(0);
+  expect(chat.getSnapshot().messages).toEqual(sent);
+  expect(chat.getSnapshot().pending?.[0]?.deliveryId).toBe("direct");
+  const echo = { id: "direct", role: "user" as const, parts: [{ type: "text" as const, text: input.text }] };
+  chat.accept({ revision: 2, snapshot: { messages: [echo] } });
+  expect(chat.getSnapshot().messages).toEqual([{ ...echo, animationKey: sent[0]!.id }]);
   response.resolve({ status: "accepted", deliveryId: "direct" });
   await sending;
-  expect(chat.getSnapshot().messages).toHaveLength(1);
+  expect(chat.getSnapshot().messages).toEqual([{ ...echo, animationKey: sent[0]!.id }]);
   expect(chat.getSnapshot().queuedFollowUps).toHaveLength(0);
   await chat.dispose();
+});
+
+test("a direct send whose response is lost keeps its held delivery visible", async () => {
+  const response = Promise.withResolvers<{ status: "accepted"; deliveryId: string }>();
+  const recovery = { copyDraft: async () => {}, dismiss: () => {}, discard: () => {}, isRetained: () => true };
+  const chat = createChatSession({
+    initial: { streaming: true },
+    query: async () => ({}),
+    action: async () => ({}),
+    trackSubmission: async (_action, execute) => {
+      await execute().catch(() => {});
+      throw new UnresolvedSubmissionError(recovery);
+    },
+  });
+  const input = { ...action, attachments: [] };
+  const sending = chat.run(input, undefined, () => response.promise);
+  const held = { id: "held", prompt: input.text, steeringDelivery: { id: "direct", runStartedAt: "run" } };
+  chat.accept({ revision: 1, snapshot: { queuedFollowUps: [held] } });
+  expect(chat.getSnapshot().pending?.[0]?.deliveryId).toBe("direct");
+  response.reject(new Error("Response lost"));
+  await expect(sending).rejects.toThrow("Creation could not be confirmed");
+  expect(chat.getSnapshot().pending?.[0]).toMatchObject({ deliveryId: "direct", unresolved: expect.anything() });
+  // The send renders no message after an unresolved failure, so its held row stays visible.
+  expect(chat.getSnapshot().queuedFollowUps).toMatchObject([{ id: "held", steeringDelivery: { id: "direct" } }]);
+  expect(chat.getSnapshot().messages.filter((message) => message.role === "user")).toEqual([]);
+  chat.accept({ revision: 2, snapshot: { streaming: false, queuedFollowUps: [held] } });
+  expect(chat.getSnapshot().queuedFollowUps).toMatchObject([{ id: "held" }]);
+  await chat.dispose();
+});
+
+test("input handed to the live run shows in the transcript until its run ends", () => {
+  const held = {
+    id: "held",
+    prompt: "Look at the logs too",
+    activeRunStartedAt: "run",
+    steeringDelivery: { id: "delivery", runStartedAt: "run" },
+  };
+  const waiting = { id: "waiting", prompt: "Then write the summary" };
+  const chat = createChatSession({
+    initial: { streaming: true, queuedFollowUps: [held, waiting] },
+    query: async () => ({}),
+    action: async () => ({}),
+  });
+  chat.accept({ revision: 1, snapshot: { queuedFollowUps: [held, waiting] } });
+  expect(chat.getSnapshot().queuedFollowUps).toEqual([waiting]);
+  expect(chat.getSnapshot().messages).toEqual([
+    { id: "delivery", role: "user", parts: [{ type: "text", text: held.prompt }] },
+  ]);
+  // A different run never read this input, so it stays a visible unconfirmed request.
+  chat.accept({ revision: 2, snapshot: { queuedFollowUps: [{ ...held, activeRunStartedAt: "next" }, waiting] } });
+  expect(chat.getSnapshot().queuedFollowUps.map(({ id }) => id)).toEqual(["held", "waiting"]);
+  expect(chat.getSnapshot().messages).toEqual([]);
+  chat.accept({ revision: 3, snapshot: { streaming: false, queuedFollowUps: [held, waiting] } });
+  expect(chat.getSnapshot().queuedFollowUps.map(({ id }) => id)).toEqual(["held", "waiting"]);
+  expect(chat.getSnapshot().messages).toEqual([]);
 });
 
 test("a send queued while the chat was idle leaves the transcript when its queue row arrives", async () => {
@@ -438,6 +501,9 @@ test("a held direct request never confirms a separate ordinary follow-up", async
   reject(new Error("Could not queue follow-up"));
   await expect(sending).rejects.toThrow("Could not queue follow-up");
   expect(session.getSnapshot().draft).toMatchObject({ text: action.text, attachments: action.attachments });
-  expect(session.getSnapshot().queuedFollowUps).toMatchObject([{ id: "held-direct" }]);
+  expect(session.getSnapshot().queuedFollowUps).toEqual([]);
+  expect(session.getSnapshot().messages.filter((message) => !message.delivery)).toMatchObject([
+    { id: "other-delivery" },
+  ]);
   await session.dispose();
 });

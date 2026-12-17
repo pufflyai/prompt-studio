@@ -1,7 +1,7 @@
 import type { ChatDraft, ChatQueuedRequest, ChatRendererAction } from "@pstdio/sdk/extensions";
 import type { UnresolvedSubmissionError } from "@pstdio/ui";
 import { applySessionMessagePatch, type SessionMessage } from "@pstdio/ui/chat-ui";
-import { createPendingChatQueuePresentation } from "./chat-pending-queue";
+import { createPendingChatQueuePresentation, identifyHeldDirectSends } from "./chat-pending-queue";
 import { createChatSubmissionHistory } from "./chat-submission-history";
 import { chatMessageIdentity, claimSubmittedChatMessages } from "./chat-submission-identity";
 
@@ -57,10 +57,8 @@ const failedSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[]
 };
 
 const pendingSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[] => {
-  if (item.direct) {
-    // The stream may already show the held delivery while its request is still in flight.
-    return item.deliveryId && !item.uncertainDelivery ? [item.message] : [];
-  }
+  // A direct send joins active work, so it shows at once without a new response placeholder.
+  if (item.direct) return item.uncertainDelivery ? [] : [item.message];
   return [item.message, { id: `${item.message.id}-loading`, role: "assistant", parts: [{ type: "loading" }] }];
 };
 
@@ -76,9 +74,11 @@ export const createChatSubmissionPresentation = () => {
   const queuePresentation = createPendingChatQueuePresentation(claimed);
   const present = (
     messages: SessionMessage[],
-    pending: ChatPendingSubmission[] = [],
+    submitted: ChatPendingSubmission[] = [],
     queued: ChatQueuedRequest[] = [],
+    live = false,
   ) => {
+    const pending = identifyHeldDirectSends(submitted, queued);
     const canonical = applySessionMessagePatch(previous, { op: "replace", path: "/messages", value: messages }).map(
       (message, index) => {
         // An upstream normalizer may retain its optimistic ID when the harness confirms it.
@@ -109,8 +109,8 @@ export const createChatSubmissionPresentation = () => {
       [...issued.values()].filter((item) => !item.unresolved).sort((a, b) => a.sequence - b.sequence),
       claimed,
     );
-    const queue = queuePresentation.present(queued, pending, canonical);
-    const present = [...canonical];
+    const queue = queuePresentation.present(queued, pending, canonical, live);
+    const present = [...canonical, ...queue.held];
     const claimedNow = new Set<string>();
     const waiting: ChatPendingSubmission[] = [...queue.pending];
     for (const item of [...queue.transcript, ...queue.pending.filter((item) => item.failure)]) {
