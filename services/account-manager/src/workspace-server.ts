@@ -5,6 +5,7 @@ import { createWorkspaceBudgetReader, workspacePolicyConfig } from "./workspaces
 import { createWorkspaceGateway } from "./workspaces/gateway";
 import { jobFamily } from "./workspaces/job-template";
 import { workspaceJobs } from "./workspaces/jobs";
+import { startPreviewRevocations } from "./workspaces/preview-revocation";
 
 const address = z
   .url()
@@ -28,6 +29,7 @@ const config = z
     WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN: address.optional(),
     WORKSPACES_CONTROLLER_ORIGIN: address,
     WORKSPACES_CONTROLLER_OPERATOR_TOKEN: z.string().min(1),
+    WORKSPACES_PREVIEW_SERVICE_TOKEN: z.string().min(32).optional(),
     WORKSPACES_PREVIEW_VIEW_ORIGIN: publicOrigin.optional(),
     WORKSPACES_ALLOW_LAUNCH: z.stringbool({ truthy: ["true"], falsy: ["false"] }).default(false),
     WORKSPACES_TEMPLATES: z
@@ -95,6 +97,17 @@ async function loadMonitoring() {
 }
 
 const monitoring = await loadMonitoring();
+const service = {
+  managerOrigin: config.WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN ?? config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
+  previewServiceToken: config.WORKSPACES_PREVIEW_SERVICE_TOKEN,
+  controller: {
+    origin: config.WORKSPACES_CONTROLLER_ORIGIN,
+    issuer: config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
+    operatorToken: config.WORKSPACES_CONTROLLER_OPERATOR_TOKEN,
+    templates: config.WORKSPACES_TEMPLATES,
+  },
+};
+const revocations = service.previewServiceToken && startPreviewRevocations(service);
 const server = Bun.serve({
   hostname: config.WORKSPACES_HOST,
   port: config.WORKSPACES_PORT,
@@ -102,23 +115,18 @@ const server = Bun.serve({
   idleTimeout: 50,
   fetch: createWorkspaceGateway({
     jobs: configuredJobs(),
-    managerOrigin: config.WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN ?? config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
+    ...service,
     allowLaunch: config.WORKSPACES_ALLOW_LAUNCH,
     monitoring,
     preview: config.WORKSPACES_PREVIEW_VIEW_ORIGIN && {
       api: new URL(new URL(config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN).origin),
       views: config.WORKSPACES_PREVIEW_VIEW_ORIGIN,
     },
-    controller: {
-      origin: config.WORKSPACES_CONTROLLER_ORIGIN,
-      issuer: config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
-      operatorToken: config.WORKSPACES_CONTROLLER_OPERATOR_TOKEN,
-      templates: config.WORKSPACES_TEMPLATES,
-    },
   }),
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
+    if (revocations) clearInterval(revocations);
     void server.stop().then(() => {
       if (budgetReader) return budgetReader.end();
     });

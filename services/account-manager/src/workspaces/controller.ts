@@ -19,7 +19,7 @@ const runtimeScopes = [
 ];
 const principal = z.object({ id: z.uuid(), name: z.string(), templates: z.array(z.string()) });
 const principals = z.object({ items: z.array(principal) });
-const key = z.object({ token: z.string().min(1) });
+const key = z.object({ key: z.object({ id: z.uuid() }).optional(), token: z.string().min(1) });
 const keyLifetimeMs = 5 * 60_000;
 const rotateBeforeMs = 60_000;
 const maxCachedAccounts = 512;
@@ -69,7 +69,7 @@ export function createWorkspaceController(options: ControllerOptions, request = 
 
   const credentials = new Map<string, Credential>();
   const pending = new Map<string, Promise<Credential>>();
-  const issue = async (accountId: string, scopes: string[], expires: number): Promise<Credential> => {
+  const issue = async (accountId: string, scopes: string[], expires: number) => {
     const digest = createHash("sha256")
       .update(JSON.stringify([issuer, accountId]))
       .digest("hex");
@@ -89,8 +89,8 @@ export function createWorkspaceController(options: ControllerOptions, request = 
       templates: permitted,
     });
     if (!issued.ok) throw new Error("Controller credential unavailable");
-    const { token } = key.parse(await issued.json());
-    return { token, expires };
+    const issuedKey = key.parse(await issued.json());
+    return { token: issuedKey.token, expires, principalId: current.id, keyId: issuedKey.key?.id };
   };
 
   const credential = async (accountId: string) => {
@@ -129,8 +129,9 @@ export function createWorkspaceController(options: ControllerOptions, request = 
   // A preview grant and its view cookie stay bound to the issuing key, so the key must
   // outlive the runtime credential. It can only open previews and is never cached.
   const previewCredential = async (accountId: string, expires: number) => {
-    const { token } = await issue(accountId, ["previews:open"], expires);
-    return (path: string, init?: RequestInit) => send(token, path, init);
+    const { token, principalId, keyId } = await issue(accountId, ["previews:open"], expires);
+    if (!keyId) throw new Error("Missing controller preview key ID");
+    return { principalId, keyId, expires, request: (path: string, init?: RequestInit) => send(token, path, init) };
   };
   // The account credential has no template write scope. The controller accepts
   // repeat publication only when the immutable manifest is identical.

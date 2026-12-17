@@ -52,6 +52,15 @@ release.
 | PSX when enabled | Retain the registry's database, storage and authentication inputs | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
 | PocketCoder | See the upstream chart's `store.database.urlSecret` and `keys.secretName` | Configured by the upstream subchart |
 
+For signed-in previews, put the same dedicated random bearer credential
+(`WORKSPACES_PREVIEW_SERVICE_TOKEN`, at least 32 characters) in the Account
+Manager and Workspaces runtime Secrets. Keep it separate from controller and
+signing credentials. Apply the manager migration and update Account Manager
+before Workspaces. Missing or mismatched credentials prevent new previews and
+delay pending revocations. Keep the worker credential configured until all
+previews expire, including when disabling new previews. Drain old previews
+before upgrading because earlier versions did not record their issuing keys.
+
 Bootstrap a non-owner PocketCoder principal for the Workspace API with
 `principals:admin`, `keys:write`, `templates:read`, `workspaces:create`,
 `workspaces:read`, `workspaces:cancel`, `logs:read`, `conversations:read`,

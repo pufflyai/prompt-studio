@@ -4,6 +4,7 @@ import { relayEnabled } from "./account-features";
 import type { DeviceInput, DeviceRegistrationInput, WorkbenchInput } from "./contracts";
 import { createCredential, digestCredential } from "./credential";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
+import { requestPreviewKeyRevocation } from "./preview-keys";
 import { assertProjectCanSync } from "./project-deletion";
 import { DeviceAccessDenied } from "./renewal-errors";
 import { accounts, devices, projectMembers, spaceKeys, teams, workbenches } from "./schema";
@@ -73,7 +74,10 @@ export const removeDeviceInTransaction = async (transaction: ManagerTransaction,
     .set({ removedAt: sql`clock_timestamp()`, signingKey: null })
     .where(activeDevice(input))
     .returning({ id: devices.id });
-  if (removed.length) await rotateRemovedDeviceKeys(transaction, input.accountId);
+  if (removed.length) {
+    await requestPreviewKeyRevocation(transaction, input);
+    await rotateRemovedDeviceKeys(transaction, input.accountId);
+  }
 };
 
 export const rotateRemovedDeviceKeys = async (transaction: ManagerTransaction, userId: string) => {

@@ -162,7 +162,7 @@ function principalResponse(url: URL, init: RequestInit | undefined, onKey: () =>
   if (url.pathname === `/v1/principals/${principalId}/keys`) {
     onKey();
     if (JSON.parse(String(init?.body)).scopes.join() === "previews:open")
-      return Response.json({ token: "preview-key" }, { status: 201 });
+      return Response.json({ token: "preview-key", key: { id: workspaceId } }, { status: 201 });
     return Response.json({ token: "scoped-controller-key" }, { status: 201 });
   }
 }
@@ -202,21 +202,24 @@ function fixture(
     } else if (url.searchParams.has("external_id"))
       return Response.json({ items: [launches.get(url.searchParams.get("external_id")!)], next_cursor: null });
   }
+  function managerResponse(url: URL, token: string | null) {
+    if (url.pathname.endsWith("/preview-keys")) return Response.json({ registered: true });
+    expect(url.href).toBe(`${managerOrigin}/v1/workspace-access/check`);
+    if (revoked || token !== "Bearer workspace-grant") return Response.json({}, { status: 401 });
+    return Response.json({
+      accountId: "fixture-account",
+      deviceId: "fixture-device",
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+    });
+  }
+
   const calls: { url: string; token: string | null; body?: string }[] = [];
   const stub = (async (input: string | URL | Request, init?: RequestInit) => {
     const raw = input instanceof Request ? input.url : input;
     const url = new URL(raw);
     const token = new Headers(init?.headers).get("authorization");
     calls.push({ url: url.href, token, body: typeof init?.body === "string" ? init.body : undefined });
-    if (url.origin === new URL(managerOrigin).origin) {
-      expect(url.href).toBe(`${managerOrigin}/v1/workspace-access/check`);
-      if (revoked || token !== "Bearer workspace-grant") return Response.json({}, { status: 401 });
-      return Response.json({
-        accountId: "fixture-account",
-        deviceId: "fixture-device",
-        expiresAt: new Date(Date.now() + 300_000).toISOString(),
-      });
-    }
+    if (url.origin === new URL(managerOrigin).origin) return managerResponse(url, token);
     if (url.pathname === "/readyz") return Response.json({ checks: { "policy-reconciliation": policyStatus } });
     const managed = principalResponse(url, init, () => {
       if (revokeOnKey) revoked = true;
@@ -239,6 +242,7 @@ function fixture(
       managerOrigin,
       jobs,
       allowLaunch,
+      previewServiceToken: "fixture-service",
       ...(previewOrigin && { preview: { api: new URL(managerOrigin), views: new URL("https://views.fixture.net") } }),
       controller: {
         origin: controllerOrigin,
@@ -324,6 +328,16 @@ test("opens a one-use invitation on the deployment view host with a bounded gran
   expect(Date.parse(keys[0].expires_at)).toBeLessThanOrEqual(now + 301_000);
   expect(keys[1]).toMatchObject({ scopes: ["previews:open"], expires_at: deadline });
   expect(body.expires_at).toBe(deadline);
+  const registration = calls.findIndex(({ url }) => url.endsWith("/preview-keys"));
+  expect(registration).toBeGreaterThan(0);
+  expect(registration).toBeLessThan(calls.findIndex(({ url }) => url.endsWith("/preview-grants")));
+  expect(calls[registration].token).toBe("Bearer fixture-service");
+  expect(JSON.parse(calls[registration].body!)).toMatchObject({
+    principalId,
+    keyId: workspaceId,
+    expiresAt: deadline,
+    grant: "workspace-grant",
+  });
   const grant = JSON.parse(calls.find(({ url }) => url.endsWith("/preview-grants"))!.body!);
   expect(grant.lifetime).toBe("ceiling");
   expect(grant.previews).toEqual(["web"]);

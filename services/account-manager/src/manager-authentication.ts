@@ -160,9 +160,8 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
     workspaceAccess: config.workspaceApiBaseUrl
       ? createWorkspaceAccess({
           database: connection.db,
-          issuer: config.origin,
+          config,
           audience: config.workspaceApiBaseUrl,
-          signingSecret: config.secret,
           identifyDevice: devicesAccess.identity,
           sign: (payload) => auth.api.signJWT({ body: { payload } }),
           jwks: () => auth.api.getJwks(),
