@@ -22,6 +22,11 @@ export const fontSizes = {
   "5xl": { value: "3rem" }, // 48px
   "6xl": { value: "4.375rem" }, // 70px
   "7xl": { value: "5.25rem" }, // 84px
+  /** Document text, such as the rich text editor. Themes set these with `pstdio.uiCore.document*Size`. */
+  document: { value: "{fontSizes.md}" },
+  "document-h1": { value: "{fontSizes.4xl}" },
+  "document-h2": { value: "{fontSizes.3xl}" },
+  "document-h3": { value: "{fontSizes.lg}" },
   "icon-xs": { value: "0.875rem" }, // 14px
   "icon-sm": { value: "1rem" }, // 16px
   "icon-md": { value: "1.25rem" }, // 20px
@@ -33,4 +38,11 @@ export const fontWeights = {
   medium: { value: 500 },
   semibold: { value: 600 },
   bold: { value: 700 },
+  /** Document headings. Themes set it with `pstdio.uiCore.documentHeadingWeight`. */
+  "document-heading": { value: "{fontWeights.medium}" },
+};
+
+export const lineHeights = {
+  /** Document paragraphs. Themes set it with `pstdio.uiCore.documentLineHeight`. */
+  document: { value: "171%" },
 };

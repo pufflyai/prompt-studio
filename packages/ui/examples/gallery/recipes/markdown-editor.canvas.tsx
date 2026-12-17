@@ -4,6 +4,7 @@ import { CollaborativeMarkdownEditorExamples } from "./markdown-editor/collabora
 import { LazyMarkdownEditorExamples } from "./markdown-editor/lazy-markdown-editor";
 import { MarkdownEditorExamples } from "./markdown-editor/markdown-editor";
 import { MarkdownEditorCollaborationExamples } from "./markdown-editor/markdown-editor-collaboration";
+import { MarkdownEditorDocumentSizesExamples } from "./markdown-editor/markdown-editor-document-sizes";
 import { MarkdownEditorDocumentTypographyExamples } from "./markdown-editor/markdown-editor-document-typography";
 import { MarkdownEditorLosslessExamples } from "./markdown-editor/markdown-editor-lossless";
 import { MarkdownEditorPresenceExamples } from "./markdown-editor/markdown-editor-presence";
@@ -50,4 +51,12 @@ export const DocumentTypography = {
     "Rich text in a theme that sets `pstdio.uiCore.documentFontFamily` and `displayFontFamily` to Georgia and `textLink.foreground` to violet. Switch the frame's theme to compare with the defaults.",
   defaultTheme: "document-serif",
   render: () => <Gallery title="Document typography" example={MarkdownEditorDocumentTypographyExamples} />,
+} satisfies CanvasFrame;
+
+export const DocumentSizes = {
+  name: "Document sizes",
+  description:
+    "Rich text in a theme that sets the `pstdio.uiCore` document sizes: 16px paragraphs at 1.75 line height, 30, 22 and 18px headings, weight 600. Switch the frame's theme to compare with the defaults: 14px paragraphs and medium-weight headings.",
+  defaultTheme: "document-sizes",
+  render: () => <Gallery title="Document sizes" example={MarkdownEditorDocumentSizesExamples} />,
 } satisfies CanvasFrame;

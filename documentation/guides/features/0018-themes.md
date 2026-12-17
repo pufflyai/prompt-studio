@@ -67,6 +67,34 @@ Links in document text use the VS Code `textLink.foreground` color. Without it t
 
 Tools built with `@pstdio/ui` read these as the `fonts.display`, `fonts.document` and `colors.fg.link` tokens.
 
+### Document text sizes
+
+The same section sets the size of document text. Sizes are CSS pixels. Without them, document text keeps 14px paragraphs and medium-weight headings. Chat messages keep their own compact sizes.
+
+| Key | Sets |
+| --- | --- |
+| `documentFontSize` | Paragraphs and lists. Defaults to 14. |
+| `documentLineHeight` | Paragraph line height, as a multiple of the font size from 0.5 to 5, such as `1.75`. |
+| `documentHeading1Size`, `documentHeading2Size`, `documentHeading3Size` | The three heading levels. Default to 36, 24 and 16. |
+| `documentHeadingWeight` | Heading weight, from 1 to 1000, such as `600`. Defaults to 500. |
+
+An invalid value, such as a negative size or a string, is ignored and the default stays.
+
+```json
+{
+  "pstdio": {
+    "uiCore": {
+      "documentFontSize": 16,
+      "documentLineHeight": 1.75,
+      "documentHeading2Size": 22,
+      "documentHeadingWeight": 600
+    }
+  }
+}
+```
+
+Tools built with `@pstdio/ui` read these as the `fontSizes.document`, `fontSizes.document-h1` to `document-h3`, `lineHeights.document` and `fontWeights.document-heading` tokens.
+
 A theme extension does not add its own shortcut. All themes share Alt+Shift+T. A mode can name a theme as its `defaultTheme`.
 
 ## Learn more

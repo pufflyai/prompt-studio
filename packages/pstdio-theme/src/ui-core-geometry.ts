@@ -25,6 +25,11 @@ export const uiCoreLengths = [
   "tabGap",
   "tabPadding",
   "tabSelectedRise",
+  /** Document text, such as the rich text editor: paragraphs and the three heading levels. */
+  "documentFontSize",
+  "documentHeading1Size",
+  "documentHeading2Size",
+  "documentHeading3Size",
 ] as const;
 
 export type UiCoreGeometry = Partial<Record<(typeof uiCoreLengths)[number], number>> & {
@@ -40,6 +45,10 @@ export type UiCoreGeometry = Partial<Record<(typeof uiCoreLengths)[number], numb
   displayFontFamily?: readonly string[];
   /** Long-form document text, such as the rich text editor. */
   documentFontFamily?: readonly string[];
+  /** Line height of document paragraphs, as a multiple of their font size, such as `1.75`. */
+  documentLineHeight?: number;
+  /** Weight of document headings, from 1 to 1000, such as `600`. */
+  documentHeadingWeight?: number;
   tabStyle?: "flat" | "beveled";
   /** `inverted` paints selected rows in `bg.selected` with `fg.selected` text, like classic desktops. */
   selectionStyle?: "tint" | "inverted";
@@ -62,6 +71,19 @@ type StyleName = keyof typeof styleOptions;
 const styleNames = Object.keys(styleOptions) as StyleName[];
 const isStyle = (name: StyleName, value: unknown): value is string =>
   (styleOptions[name] as readonly unknown[]).includes(value);
+/** Unitless numbers a theme can set, with the range each accepts. */
+const numberRanges = {
+  documentLineHeight: [0.5, 5],
+  documentHeadingWeight: [1, 1000],
+} as const;
+type NumberName = keyof typeof numberRanges;
+const numberNames = Object.keys(numberRanges) as NumberName[];
+const isInRange = (name: NumberName, value: unknown): value is number =>
+  typeof value === "number" &&
+  Number.isFinite(value) &&
+  value >= numberRanges[name][0] &&
+  value <= numberRanges[name][1];
+const numberPattern = /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i;
 const fontFamilies = ["fontFamily", "monoFontFamily", "displayFontFamily", "documentFontFamily"] as const;
 const genericFonts = new Set([
   "serif",
@@ -95,6 +117,10 @@ export const uiCoreGeometryTokens = (geometry?: UiCoreGeometry) => {
     const value = geometry?.[name];
     if (typeof value === "number" && Number.isFinite(value) && value >= 0) tokens[prefix + name] = String(value);
   }
+  for (const name of numberNames) {
+    const value = geometry?.[name];
+    if (isInRange(name, value)) tokens[prefix + name] = String(value);
+  }
   for (const name of styleNames) {
     const value = geometry?.[name];
     if (isStyle(name, value)) tokens[prefix + name] = value;
@@ -110,9 +136,15 @@ export const uiCoreGeometryFromTokens = (tokens: Readonly<Record<string, string>
   const geometry: UiCoreGeometry = {};
   for (const name of uiCoreLengths) {
     const token = tokens[prefix + name];
-    if (typeof token !== "string" || !/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(token)) continue;
+    if (typeof token !== "string" || !numberPattern.test(token)) continue;
     const value = Number(token);
     if (Number.isFinite(value)) geometry[name] = value;
+  }
+  for (const name of numberNames) {
+    const token = tokens[prefix + name];
+    if (typeof token !== "string" || !numberPattern.test(token)) continue;
+    const value = Number(token);
+    if (isInRange(name, value)) geometry[name] = value;
   }
   const styles: Partial<Record<StyleName, string>> = {};
   for (const name of styleNames) {

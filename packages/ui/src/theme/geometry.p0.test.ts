@@ -63,6 +63,40 @@ describe("themeGeometryTokens", () => {
     expect(css).toContain('"--chakra-colors-fg-link":"var(--chakra-colors-blue-600)"');
   });
 
+  test("document text sizes, line height and heading weight become Chakra variables", () => {
+    const out = themeGeometryTokens(
+      tokensFor({
+        documentFontSize: 16,
+        documentLineHeight: 1.75,
+        documentHeading1Size: 30,
+        documentHeading2Size: 22,
+        documentHeading3Size: 18,
+        documentHeadingWeight: 600,
+      }),
+    );
+    expect(out).toEqual({
+      "font-sizes.document": "16px",
+      "font-sizes.document-h1": "30px",
+      "font-sizes.document-h2": "22px",
+      "font-sizes.document-h3": "18px",
+      "line-heights.document": "1.75",
+      "font-weights.document-heading": "600",
+    });
+    expect(
+      themeGeometryTokens(tokensFor({ documentLineHeight: 9, documentHeadingWeight: Number.NaN } as UiCoreGeometry)),
+    ).toEqual({});
+  });
+
+  test("document text keeps today's sizes and weight by default", () => {
+    const css = JSON.stringify(system.getTokenCss());
+    expect(css).toContain('"--chakra-font-sizes-document":"var(--chakra-font-sizes-md)"');
+    expect(css).toContain('"--chakra-font-sizes-document-h1":"var(--chakra-font-sizes-4xl)"');
+    expect(css).toContain('"--chakra-font-sizes-document-h2":"var(--chakra-font-sizes-3xl)"');
+    expect(css).toContain('"--chakra-font-sizes-document-h3":"var(--chakra-font-sizes-lg)"');
+    expect(css).toContain('"--chakra-line-heights-document":"171%"');
+    expect(css).toContain('"--chakra-font-weights-document-heading":"var(--chakra-font-weights-medium)"');
+  });
+
   test("spacing scales the layout sizes and leaves purpose-built ones alone", () => {
     const out = themeGeometryTokens(tokensFor({ spacing: 6 }));
 

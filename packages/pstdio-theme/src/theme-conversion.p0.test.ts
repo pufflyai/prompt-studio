@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { contrast } from "./color";
 import { createThemeTokens } from "./roles";
-import { uiCoreGeometryFromTokens } from "./ui-core-geometry";
+import { type UiCoreGeometry, uiCoreGeometryFromTokens } from "./ui-core-geometry";
 import { createMonacoTheme, inferThemeMode, parseVsCodeColorTheme } from "./vscode";
 
 describe("theme asset conversion", () => {
@@ -138,5 +138,36 @@ describe("theme asset conversion", () => {
     expect(invalid["uiCore.displayFontFamily"]).toBeUndefined();
     expect(invalid["uiCore.documentFontFamily"]).toBeUndefined();
     expect(uiCoreGeometryFromTokens({ "uiCore.documentFontFamily": "Georgia,url(x)" })).toEqual({});
+  });
+
+  test("keeps document text sizes, line height and heading weight, and drops invalid ones", () => {
+    const documentText = {
+      documentFontSize: 16,
+      documentLineHeight: 1.75,
+      documentHeading1Size: 30,
+      documentHeading2Size: 22,
+      documentHeading3Size: 18,
+      documentHeadingWeight: 600,
+    };
+    const tokens = createThemeTokens("light", { pstdio: { uiCore: documentText } });
+    expect(tokens["uiCore.documentFontSize"]).toBe("16");
+    expect(tokens["uiCore.documentLineHeight"]).toBe("1.75");
+    expect(tokens["uiCore.documentHeadingWeight"]).toBe("600");
+    expect(uiCoreGeometryFromTokens(tokens)).toEqual(documentText);
+
+    const invalid = createThemeTokens("light", {
+      pstdio: {
+        uiCore: {
+          documentFontSize: -1,
+          documentLineHeight: 0,
+          documentHeading2Size: "22px",
+          documentHeadingWeight: 1200,
+        } as unknown as UiCoreGeometry,
+      },
+    });
+    expect(Object.keys(invalid).filter((name) => name.startsWith("uiCore.document"))).toEqual([]);
+    expect(
+      uiCoreGeometryFromTokens({ "uiCore.documentLineHeight": "1.5;x", "uiCore.documentHeadingWeight": "0" }),
+    ).toEqual({});
   });
 });

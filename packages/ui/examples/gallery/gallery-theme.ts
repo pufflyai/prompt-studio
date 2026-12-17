@@ -22,6 +22,21 @@ export const documentSerifTheme = bundledTheme("document-serif", "Document serif
   pstdio: { uiCore: { displayFontFamily: ["Georgia", "serif"], documentFontFamily: ["Georgia", "serif"] } },
 });
 
+/** Larger document text with semibold headings, like the Scribble notebook showcase. */
+export const documentSizesTheme = bundledTheme("document-sizes", "Document sizes", "light", {
+  pstdio: {
+    uiCore: {
+      documentFontFamily: ["Georgia", "serif"],
+      documentFontSize: 16,
+      documentLineHeight: 1.75,
+      documentHeading1Size: 30,
+      documentHeading2Size: 22,
+      documentHeading3Size: 18,
+      documentHeadingWeight: 600,
+    },
+  },
+});
+
 /**
  * UI Canvas knows the built-in themes. For the imported palettes, the chart palette and the
  * bundled retro themes it may send only an id, so this project supplies their tokens.
@@ -32,6 +47,7 @@ export const galleryThemes: readonly ThemePreferenceOption[] = [
   chartForestTheme,
   ...retroThemes,
   documentSerifTheme,
+  documentSizesTheme,
 ];
 
 // An installed retro theme reaches a frame as its contribution id, e.g. `pstdio.dev.theme.8-bit`.

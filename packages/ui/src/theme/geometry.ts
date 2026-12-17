@@ -41,6 +41,13 @@ const bevelLengths = [
   ["tabSelectedRise", "pstdio.tab-rise"],
 ] as const;
 
+const documentSizes = [
+  ["documentFontSize", "font-sizes.document"],
+  ["documentHeading1Size", "font-sizes.document-h1"],
+  ["documentHeading2Size", "font-sizes.document-h2"],
+  ["documentHeading3Size", "font-sizes.document-h3"],
+] as const;
+
 /** Layout spacing scaled by the theme's spacing unit (4 px by default). */
 const spacingTokens = (unit?: number) => {
   const out: Record<string, string> = {};
@@ -71,6 +78,15 @@ export const themeGeometryTokens = (tokens: Readonly<Record<string, string>>) =>
   if (display) out["fonts.display"] = display;
   const documentFont = uiCoreFontStack(geometry.documentFontFamily);
   if (documentFont) out["fonts.document"] = documentFont;
+
+  // Document text. The paths match Chakra's variable names (`--chakra-font-sizes-document`).
+  for (const [name, token] of documentSizes) {
+    const value = geometry[name];
+    if (value !== undefined) out[token] = px(value);
+  }
+  if (geometry.documentLineHeight !== undefined) out["line-heights.document"] = String(geometry.documentLineHeight);
+  if (geometry.documentHeadingWeight !== undefined)
+    out["font-weights.document-heading"] = String(geometry.documentHeadingWeight);
 
   Object.assign(out, spacingTokens(geometry.spacing));
 

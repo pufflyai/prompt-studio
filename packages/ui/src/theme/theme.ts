@@ -1,7 +1,7 @@
 import { createSystem, defineConfig } from "@chakra-ui/react";
 import { globalCss } from "./global";
 import { colors } from "./primitives/colors";
-import { fontSizes, fonts, fontWeights } from "./primitives/fonts";
+import { fontSizes, fonts, fontWeights, lineHeights } from "./primitives/fonts";
 import { durations, easings } from "./primitives/motion";
 import { borderWidths, radii, sizes, spacing } from "./primitives/sizes";
 import { alertSlotRecipe } from "./recipes/alert";
@@ -107,6 +107,7 @@ const config = defineConfig({
       fonts,
       fontSizes,
       fontWeights,
+      lineHeights,
       radii,
       sizes,
       spacing,
