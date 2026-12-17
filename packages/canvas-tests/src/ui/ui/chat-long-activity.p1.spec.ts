@@ -157,3 +157,35 @@ test("repeated saved message ids keep replies in separate rows when scrolling", 
   await log.getByRole("button", { name: "Scroll to latest message" }).click();
   await checkRows();
 });
+
+// A clipped reasoning block or table can hide part of a reply in a narrow conversation.
+test("read both ends of a long reasoning block and the last column of a wide reply", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#LongActivity",
+    "Narrow conversation",
+  );
+  const log = preview.getByRole("log");
+  const viewport = log.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const first = log.getByText(/^Checking module 1\./);
+  const last = log.getByText(/^Checking module 40\./);
+  const table = log.getByRole("table");
+  const result = table.getByText("Approved", { exact: true });
+
+  // The scaled Canvas iframe reports 0.9999997 for a fully visible cell. Allow subpixel rounding.
+  const fullyVisible = { ratio: 0.99999 };
+  await expect(last).toBeInViewport(fullyVisible);
+  await expect(first).not.toBeInViewport();
+  await viewport.press("Home");
+  await expect(first).toBeInViewport(fullyVisible);
+  await expect(last).not.toBeInViewport();
+  await viewport.press("End");
+  await expect(last).toBeInViewport(fullyVisible);
+  const start = table.getByText("Dashboard", { exact: true });
+  await expect(start).toBeInViewport(fullyVisible);
+  await expect(result).not.toBeInViewport();
+  await start.hover();
+  await page.mouse.wheel(1500, 0);
+  await expect(result).toBeInViewport(fullyVisible);
+  await expect(last).toBeInViewport(fullyVisible);
+});

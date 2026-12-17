@@ -260,13 +260,17 @@ export const themeGeometryGlobalCss = {
     // does). Horizontal rails stay overlays: strips such as panel tabs rely on them taking no height.
     ":is(.chakra-scroll-area__scrollbar, [data-scope=scroll-area][data-part=scrollbar])[data-orientation=vertical], :is(.chakra-scroll-area__corner, [data-scope=scroll-area][data-part=corner])":
       { display: "none !important" },
+    // Keep :has() local. Targeting descendants makes text edits invalidate unrelated viewports.
+    // Each root resets the width so nested horizontal strips never inherit a vertical rail.
+    ":is(.chakra-scroll-area__root, [data-scope=scroll-area][data-part=root])": {
+      "--pstdio-scroll-area-rail": "0px",
+      "&:has(> [data-part=scrollbar][data-orientation=vertical])": { "--pstdio-scroll-area-rail": scrollbarSize },
+    },
     ":is(.chakra-scroll-area__viewport, [data-scope=scroll-area][data-part=viewport])::-webkit-scrollbar": {
       display: "block !important",
-      width: "0 !important",
+      width: "var(--pstdio-scroll-area-rail, 0px) !important",
       height: "0 !important",
     },
-    ":is(.chakra-scroll-area__root, [data-scope=scroll-area][data-part=root]):has(> [data-part=scrollbar][data-orientation=vertical]) > :is(.chakra-scroll-area__viewport, [data-part=viewport])::-webkit-scrollbar":
-      { width: `${scrollbarSize} !important` },
     "*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner": {
       background: v("colors-bg-scrollbar-track", v("colors-bg-muted")),
     },
