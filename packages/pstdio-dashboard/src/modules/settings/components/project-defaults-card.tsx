@@ -25,7 +25,7 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
   const { t } = useTranslation("settings");
 
   const { data: agents = [], isLoading: isAgentsLoading } = useAgents(projectId);
-  const { data: project, fetchStatus, isSuccess: projectDefaultsLoaded } = useProjectDefaults(projectId);
+  const { data: project } = useProjectDefaults(projectId);
   const updateProjectDefaults = useUpdateProjectDefaults(projectId);
 
   const harnessOptions = agents.map((agent) => ({
@@ -36,7 +36,6 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
   const storedDefault = project?.default_agent_id ?? "";
   const selectedHarnessId = harnessOptions.some((option) => option.value === storedDefault) ? storedDefault : "";
   const selectedHarness = agents.find((agent) => agent.id === selectedHarnessId);
-  const canSelectSingleHarness = projectDefaultsLoaded && fetchStatus === "idle" && !selectedHarnessId;
 
   const { data: models = [], isLoading: isModelsLoading } = useAgentModels(selectedHarnessId, {
     enabled: Boolean(selectedHarnessId),
@@ -65,8 +64,10 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
 
   const handleSelectHarness = (agentId: string) => {
     clearError();
+    const selection = { default_agent_id: agentId };
     updateProjectDefaults.mutate(
-      { default_agent_id: agentId, default_agent_model: null },
+      // Choosing the sole harness must preserve a model already saved by another client.
+      harnessOptions.length === 1 ? selection : { ...selection, default_agent_model: null },
       {
         onError: (error) => {
           showError({
@@ -118,7 +119,7 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
           <WorkspaceAgentMenu
             agentOptions={harnessOptions}
             selectedAgent={selectedHarnessId}
-            shouldDisableSingleAgentSwitch={!canSelectSingleHarness}
+            shouldDisableSingleAgentSwitch={Boolean(selectedHarnessId)}
             onSelectAgent={handleSelectHarness}
             modelOptions={modelOptions}
             selectedModel={selectedModelId}

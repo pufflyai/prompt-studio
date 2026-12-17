@@ -50,40 +50,23 @@ test("saves the only enabled harness and a model as the project defaults", async
     .toBe("alternate-model");
 });
 
-// Critical: a cached empty default would let a harness selection clear a model saved by another client.
-test("protects a saved model when Runtime settings cannot refresh cached defaults", async ({ page, request }) => {
-  const { id } = await createSingleHarnessProject(request, "Saved harness defaults");
+// Critical: saving the sole harness from an open picker must preserve a concurrent model choice.
+test("keeps a model saved by another client while Runtime is open", async ({ page, request }) => {
+  const { id } = await createSingleHarnessProject(request, "Concurrent model choice");
   const projectPath = `/v1/projects/${id}`;
   await page.goto(`/projects/${id}/`);
-  await expect(await openHarnessPicker(page)).toBeEnabled();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Close Runtime", exact: true }).click();
-
+  const picker = await openHarnessPicker(page);
+  await expect(picker).toBeEnabled();
+  await picker.click();
   const saved = await request.patch(projectPath, {
     data: { default_agent_id: codex, default_agent_model: "saved-model" },
   });
   expect(saved.ok()).toBe(true);
 
-  const refreshStarted = Promise.withResolvers<void>();
-  const finishRefresh = Promise.withResolvers<void>();
-  await page.route(`**${projectPath}`, async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
-    refreshStarted.resolve();
-    await finishRefresh.promise;
-    await route.fulfill({ status: 503 });
-  });
-  try {
-    const failedRead = page.waitForResponse(
-      (response) => response.url().endsWith(projectPath) && response.status() === 503,
-    );
-    const picker = await openHarnessPicker(page);
-    await refreshStarted.promise;
-    await expect(picker).toBeDisabled();
-    finishRefresh.resolve();
-    await failedRead;
-    await expect(picker).toBeDisabled();
-  } finally {
-    finishRefresh.resolve();
-  }
+  const saveFromRuntime = page.waitForResponse(
+    (response) => response.url().endsWith(projectPath) && response.request().method() === "PATCH" && response.ok(),
+  );
+  await page.getByRole("menuitem", { name: "Codex", exact: true }).click();
+  await saveFromRuntime;
   expect(await (await request.get(projectPath)).json()).toMatchObject({ default_agent_model: "saved-model" });
 });
