@@ -21,13 +21,13 @@ export const createComposerBadges = (
   const { selected } = state;
   const picks = (text: string) => {
     if (!selected.size) return [];
-    return referenceOccurrences(text, markdown).flatMap(({ key, end, label }) => {
+    return referenceOccurrences(text, markdown).flatMap(({ key, hashOffset, label }) => {
       const resource = selected.get(key);
       if (!resource) return [];
       const kind = workbench.resources.getKind(resource.type, resource.extensionId);
       return [
         {
-          offset: end - label.length - 1,
+          offset: hashOffset,
           text: `#${label}`,
           target: defaultPageResourceCodec.toUri(resource),
           icon: resource.icon ?? kind?.icon,
@@ -48,14 +48,24 @@ export const createComposerBadges = (
     const byOffset = new Map(badges.map((badge) => [badge.offset, badge]));
     selected.clear();
     if (!badges.length) return;
-    for (const { key, name, end, label } of referenceOccurrences(text, markdown)) {
+    for (const { key, name, hashOffset, label } of referenceOccurrences(text, markdown)) {
       state.counts.set(name, (state.counts.get(name) ?? 0) + 1);
-      const badge = byOffset.get(end - label.length - 1);
+      const badge = byOffset.get(hashOffset);
       if (!badge?.target || badge.text !== `#${label}`) continue;
       const resource = parseResourceLink(badge.target);
       if (resource?.extensionId && resource.projectId === projectId)
         selected.set(key, { ...resource, icon: badge.icon, label: badge.label });
     }
   };
-  return { picks, syncBadges };
+  // A failed send prepends the original message to any new typing. Restore
+  // both sets of picks before the session publishes or saves the combined draft.
+  const capturePicks = (text: string) => {
+    const submitted = picks(text);
+    return (current: string, returned: string) => {
+      const shift = returned.length - current.length;
+      const newer = state.text === current ? picks(current) : [];
+      syncBadges(returned, [...submitted, ...newer.map((pick) => ({ ...pick, offset: shift + pick.offset }))]);
+    };
+  };
+  return { picks, syncBadges, capturePicks };
 };

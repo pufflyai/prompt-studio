@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { defaultPageResourceCodec, type ResourceRef } from "@pstdio/sdk/extensions";
 import { createMemoryActivity } from "@pstdio/sdk/testing";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createChatSession } from "../../extension-host/contributions/chat-session";
@@ -89,6 +89,53 @@ const checkRepeatedReferences = async (references: NonNullable<ReturnType<typeof
   references.prune("#RP-6");
   expect((await references.prepare("#RP-6")).targets).toEqual([report]);
 };
+const checkWorkspaceBadge = async (references: NonNullable<ReturnType<typeof useComposerReferences>>) => {
+  const workspace = { ...sessionRef, type: "workspace", id: "workspace" };
+  const source = "Compare #PS-123\\_A1 now";
+  const badge = { offset: 8, text: "#PS-123_A1", target: defaultPageResourceCodec.toUri(workspace) };
+  references.syncBadges(source, [badge]);
+  expect(references.picks(source)).toMatchObject([badge]);
+  const linkedWorkspace = await references.prepare(source);
+  expect(linkedWorkspace.targets.map((ref) => ref.id)).toEqual([workspace.id]);
+  expect(linkedWorkspace.text).toBe(`Compare [#PS-123_A1](${badge.target}) now`);
+  references.prune("");
+};
+
+const checkFailedPicks = async (current: NonNullable<ReturnType<typeof useComposerReferences>>, prompt: string) => {
+  const started = Promise.withResolvers<void>();
+  const fail = Promise.withResolvers<never>();
+  const existing = createChatSession({
+    query: async () => ({}),
+    action: () => {
+      started.resolve();
+      return fail.promise;
+    },
+  });
+  const retryHandlers = nativeChatSendHandlers({
+    host: {},
+    session: existing,
+    conversation: {},
+    draft,
+    resource: sessionRef,
+    references: current,
+    run: existing.run,
+  });
+  const first = current.recall(prompt);
+  existing.changeDraft({ text: first });
+  const rejected = retryHandlers.onSubmitMessage(first, []);
+  await started.promise;
+  const second = "Next #RP-6";
+  current.syncBadges(second, [{ offset: 5, text: "#RP-6", target: defaultPageResourceCodec.toUri(report) }]);
+  existing.changeDraft({ text: second });
+  fail.reject(new Error("offline"));
+  await expect(rejected).rejects.toThrow("offline");
+  const returned = existing.getSnapshot().draft.text;
+  expect(returned).toBe(`${first}\n\n${second}`);
+  expect(current.picks(returned).map((badge) => badge.offset)).toEqual([6, first.length + 7]);
+  expect((await current.prepare(returned)).targets.map((target) => target.id)).toEqual([sessionRef.id, report.id]);
+  await existing.dispose();
+};
+
 test("only successful submissions link their own session and a failed link can retry without reposting", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
@@ -174,6 +221,7 @@ test("only successful submissions link their own session and a failed link can r
     const suggestion = (await references.search("RP", new AbortController().signal)).find(
       (item) => item.description === "session",
     )!;
+    await checkWorkspaceBadge(references);
     const aliasText = suggestion.select("");
     const markdown = `\\${aliasText}&#x20;`;
     references.prune(markdown);
@@ -279,6 +327,7 @@ test("only successful submissions link their own session and a failed link can r
     const firstSend = handlers.onSubmitMessage("#PS-123", []);
     await expect(handlers.onSubmitMessage("second", [])).rejects.toThrow("Wait for the current message");
     await firstSend;
+    await checkFailedPicks(current, prompt);
     await session.dispose();
   } finally {
     act(() => root?.unmount());

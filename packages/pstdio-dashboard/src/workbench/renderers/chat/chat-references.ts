@@ -1,5 +1,6 @@
 import type { ChatQueuedRequest, ResourceRef } from "@pstdio/sdk/extensions";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
+import type { SubmittedDraft } from "../../extension-host/contributions/chat-submission";
 import type { ComposerReferences } from "../../shell/resource-links/composer-references";
 import { submitWithNativeChatAccount } from "./native-chat-account-submit";
 import type { NativeChatHostServices } from "./native-chat-host";
@@ -19,18 +20,22 @@ export const sendWithReferences = async (
   resource: ResourceRef | undefined,
   references: ComposerReferences | undefined,
   text: string,
-  send: (text: string, confirmed?: () => void, draftEdits?: number) => Promise<unknown>,
+  send: (text: string, confirmed?: () => void, submitted?: SubmittedDraft) => Promise<unknown>,
 ) => {
   // Reserve the session before asynchronous resolution. The runner coalesces
   // duplicate submissions, so a shared receipt cannot prove a second send.
   if (preparing.has(session)) throw new Error("Wait for the current message to finish sending.");
-  if (!references || !resource || !text.includes("#")) return send(text);
-  const draftEdits = session.draftRevision();
+  const draft = { draftText: text, draftEdits: session.draftRevision() };
+  if (!references || !resource || !text.includes("#")) return send(text, undefined, draft);
+  const submitted = {
+    ...draft,
+    restorePicks: references.capturePicks(text),
+  };
   preparing.add(session);
   try {
     const prepared = await references.prepare(text);
     if (session.getSnapshot().sending) throw new Error("Wait for the current message to finish sending.");
-    if (!prepared.targets.length) return await send(text, undefined, draftEdits);
+    if (!prepared.targets.length) return await send(text, undefined, submitted);
     const receipt: { text: string; created?: ResourceRef } = { text: prepared.text };
     if (resource.type === "session-draft") pending.set(session, receipt);
     const confirmed = () => {
@@ -38,7 +43,7 @@ export const sendWithReferences = async (
       if (target && (!resource.projectId || resource.projectId === target.projectId))
         references.posted(prepared.targets, target.id);
     };
-    const result = await send(prepared.text, confirmed, draftEdits);
+    const result = await send(prepared.text, confirmed, submitted);
     if (result !== false) confirmed();
     return result;
   } finally {

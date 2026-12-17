@@ -6,6 +6,12 @@ import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatPendingSubmission, createChatPendingSubmission } from "./chat-pending-submission";
 import { chatMessageIdentity, hasDeliveredChatMessage } from "./chat-submission-identity";
 
+export interface SubmittedDraft {
+  draftText: string;
+  draftEdits: number;
+  restorePicks?(current: string, returned: string): void;
+}
+
 type Submit = Extract<ChatRendererAction, { type: "submit" }>;
 type DirectDelivery = Exclude<QueuedSteeringResult, { status: "rejected" }>;
 export type DirectChatSubmission = () => Promise<QueuedSteeringResult>;
@@ -74,11 +80,10 @@ export const createChatSubmissionRunner = (input: {
   return (
     action: Submit,
     handler: Handler,
-    invocation?: Pick<typeof input, "execute" | "changeDraft"> & {
-      directSend?: DirectChatSubmission;
-      draftText?: string;
-      draftEdits?: number;
-    },
+    invocation?: Pick<typeof input, "execute" | "changeDraft"> &
+      Partial<SubmittedDraft> & {
+        directSend?: DirectChatSubmission;
+      },
   ) => {
     if (submission) return submission;
     const source = { ...input, ...invocation };
@@ -122,6 +127,7 @@ export const createChatSubmissionRunner = (input: {
       const returned = returnFailedChatInput(draft, failed);
       const submittedTextStillPresent =
         source.read().edits === submittedEdits && draft.text.trim() === failed.text.trim();
+      if (returned.text !== draft.text) invocation?.restorePicks?.(draft.text, returned.text);
       if (returned !== draft) source.changeDraft(returned);
       // A late echo owns the submitted text and files, while newer typing belongs in the composer.
       const attachments = withoutSentAttachments(draft, failed.attachments);

@@ -1,9 +1,6 @@
-import { Icon } from "@chakra-ui/react";
 import { $applyNodeReplacement, DecoratorNode, type NodeKey, type SerializedLexicalNode } from "lexical";
-import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
-import { ResourceBadge } from "@/components/primitives/resource-badge";
-import { resolveIconComponent } from "@/utils/resolve-icon-component";
+import { ComposerBadge } from "./composer-badge";
 import type { ReferencePick } from "./reference-context";
 
 type ResourceToken = Omit<ReferencePick, "offset">;
@@ -66,18 +63,7 @@ export class ResourceReferenceNode extends DecoratorNode<ReactNode> {
 
   decorate() {
     const { text, label, icon } = this.__token;
-    return (
-      <ResourceBadge
-        data-resource-reference=""
-        display="inline-flex"
-        verticalAlign="middle"
-        maxW="full"
-        size="sm"
-        fileName={text}
-        tooltip={label ?? false}
-        icon={<Icon as={resolveIconComponent(icon ?? "") ?? FileText} boxSize="3" aria-hidden />}
-      />
-    );
+    return <ComposerBadge kind="resource" text={text} icon={icon} label={label} />;
   }
 }
 

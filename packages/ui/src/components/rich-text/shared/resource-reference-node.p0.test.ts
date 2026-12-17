@@ -68,11 +68,16 @@ test("Activity exports a selected badge as its shorthand with the surrounding Ma
 test.each([
   "\\#PS-123 and #PS-123",
   "**Check** #PS-123 now",
+  "Compare #PS-123\\_A1 now",
   "First\n\n#PS-123",
 ])("reopening an Activity reply keeps the exact badge and target in %s", (text) => {
   const editor = createHeadlessEditor();
   const source = createMarkdownSourceDocument(text);
-  const badge = { offset: text.indexOf("#"), text: "#PS-123", target: "ticket" };
+  const badge = {
+    offset: text.indexOf("#"),
+    text: text.includes("_A1") ? "#PS-123_A1" : "#PS-123",
+    target: "selected",
+  };
   editor.update(
     () => {
       source.importToLexical();

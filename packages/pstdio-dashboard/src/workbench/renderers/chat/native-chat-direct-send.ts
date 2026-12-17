@@ -47,7 +47,7 @@ const nativeChatDirectSend = (input: NativeChatSendInput) => {
         resource,
         input.references,
         action.text,
-        async (text, confirmed, draftEdits) => {
+        async (text, confirmed, submitted) => {
           await session.run(
             { ...action, text },
             undefined,
@@ -62,8 +62,7 @@ const nativeChatDirectSend = (input: NativeChatSendInput) => {
               if (result.status === "uncertain") uncertainId = result.deliveryId;
               return result;
             },
-            action.text,
-            draftEdits,
+            submitted,
           );
           const id = uncertainId;
           if (id && confirmed) {
@@ -95,8 +94,8 @@ export const nativeChatSendHandlers = (
     run: (action) =>
       action.questionResponse
         ? run(action)
-        : sendWithReferences(session, input.resource, input.references, action.text, (text, _confirmed, draftEdits) =>
-            run({ ...action, text }, undefined, undefined, action.text, draftEdits),
+        : sendWithReferences(session, input.resource, input.references, action.text, (text, _confirmed, submitted) =>
+            run({ ...action, text }, undefined, undefined, submitted),
           ),
     restoreFailedDraft,
   });

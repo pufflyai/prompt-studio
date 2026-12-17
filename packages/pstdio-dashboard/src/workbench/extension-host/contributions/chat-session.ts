@@ -13,7 +13,12 @@ import { createChatSessionDraft } from "./chat-session-draft";
 import { watchChatSession } from "./chat-session-watch";
 import { createChatSnapshot } from "./chat-snapshot";
 import { createChatProjection } from "./chat-stream-paint";
-import { createChatSubmissionRunner, type DirectChatSubmission, type TrackChatSubmission } from "./chat-submission";
+import {
+  createChatSubmissionRunner,
+  type DirectChatSubmission,
+  type SubmittedDraft,
+  type TrackChatSubmission,
+} from "./chat-submission";
 import { createChatSubmissionHandoff } from "./chat-submission-handoff";
 import { createChatViewReaders, initialChatState, projectChatState, sameChatView } from "./chat-view-state";
 
@@ -118,9 +123,9 @@ const captureChatWatchError = (
   };
 };
 
-type Delivery = [directSend?: DirectChatSubmission, draftText?: string, draftEdits?: number];
+type Delivery = [directSend?: DirectChatSubmission, draft?: SubmittedDraft];
 
-const submissionOrigin = ([directSend, draftText, draftEdits]: Delivery) => ({ directSend, draftText, draftEdits });
+const submissionOrigin = ([directSend, draft]: Delivery) => ({ directSend, ...draft });
 
 const ownsDraft = (
   action: ChatRendererAction,

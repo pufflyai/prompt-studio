@@ -48,7 +48,6 @@ import { queuedFollowUpRecipe } from "./recipes/queued-follow-up";
 import { resizableSplitLayoutSlotRecipe } from "./recipes/resizable-split-layout";
 import { scrollAreaSlotRecipe } from "./recipes/scroll-area";
 import { skeletonRecipe } from "./recipes/skeleton";
-import { skillChipRecipe } from "./recipes/skill-chip";
 import { statusBarSlotRecipe } from "./recipes/status-bar";
 import { switchSlotRecipe } from "./recipes/switch";
 import { tabsSlotRecipe } from "./recipes/tabs";
@@ -90,7 +89,6 @@ const config = defineConfig({
       chatOutline: chatOutlineRecipe,
       chatQuestionBubble: chatQuestionBubbleRecipe,
       badge: badgeRecipe,
-      skillChip: skillChipRecipe,
       button: buttonRecipe,
       divider: dividerRecipe,
       input: inputRecipe,

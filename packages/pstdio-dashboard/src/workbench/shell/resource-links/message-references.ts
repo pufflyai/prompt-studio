@@ -5,7 +5,8 @@ import type { ResourceLinksService } from "./resource-links-types";
 
 // Activity exports emphasis around a pick and escapes a line-start hash.
 // Keep the delimiters outside the match so offsets point at the reference.
-const mention = /(?<=(?:^|[\s(])\*{0,3})\\?#([\p{L}\p{N}_-]+)/gu;
+const mention = /(?<=^|[\s(])#([\p{L}\p{N}_-]+)/gu;
+const markdownMention = /(?<=(?:^|[\s(])\*{0,3})\\?#((?:[\p{L}\p{N}_-]|\\_)+)/gu;
 
 export const referenceOccurrences = (text: string, markdown = false) => {
   const count = new Map<string, number>();
@@ -15,16 +16,16 @@ export const referenceOccurrences = (text: string, markdown = false) => {
   const plain = /^(?! {4})[\p{L}\p{N} #.,!?():_-]+$/u.test(text);
   const ranges = plain ? [] : markdownLiteralRanges(text, !markdown);
   let i = 0;
-  for (const match of text.matchAll(mention)) {
+  for (const match of text.matchAll(markdown ? markdownMention : mention)) {
     const offset = match.index;
-    if (!markdown && (match[0].startsWith("\\") || text[offset - 1] === "*")) continue;
     while (i < ranges.length && ranges[i]!.end <= offset) i++;
     if (ranges[i] && ranges[i]!.start <= offset) continue;
-    const label = match[1]!;
+    const label = match[1]!.replaceAll("\\_", "_");
+    const hashOffset = offset + match[0].indexOf("#");
     const name = label.toLowerCase();
     const ordinal = count.get(name) ?? 0;
     count.set(name, ordinal + 1);
-    occurrences.push({ name, label, key: `${name}:${ordinal}`, offset, end: offset + match[0].length });
+    occurrences.push({ name, label, key: `${name}:${ordinal}`, offset, hashOffset, end: offset + match[0].length });
   }
   return occurrences;
 };
