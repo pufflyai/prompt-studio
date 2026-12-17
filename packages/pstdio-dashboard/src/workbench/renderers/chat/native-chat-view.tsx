@@ -151,6 +151,7 @@ const NativeChatConversation = (
     props.extensionId === "pstdio.session-browser" ? props.resource : undefined,
     selectedKey ? edits[selectedKey]?.referenceDraft : session,
   );
+  const referenceProject = references ? props.resource?.projectId : undefined;
   const activeDraft = selectedKey && edits[selectedKey] ? { ...draft, ...edits[selectedKey] } : draft;
   const values = activeDraft.values;
   const attachments = visibleChatDraftAttachments(activeDraft.attachments, selected ? undefined : pending);
@@ -314,7 +315,7 @@ const NativeChatConversation = (
                 />
               ) : undefined
             }
-            queuedFollowUps={projectQueuedFollowUps(queuedFollowUps, pendingActions.queue)}
+            queuedFollowUps={projectQueuedFollowUps(queuedFollowUps, pendingActions.queue, referenceProject)}
             unsavedQueueEditKeys={Object.keys(edits).filter((key) => edits[key]?.dirty)}
             onQueuedFollowUpSelect={selectEdit}
             onQueuedFollowUpDiscard={clearSelectedEdit}

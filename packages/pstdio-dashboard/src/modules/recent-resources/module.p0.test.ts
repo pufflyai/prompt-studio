@@ -43,7 +43,11 @@ const harness = (values = new Map<string, PreferenceValue>()) => {
       slots: [],
     });
   }
-  const module = w.registerModule(createRecentResourcesModule());
+  const module = w.registerModule(
+    createRecentResourcesModule(async (_projectId, refs) =>
+      refs.map((resource) => ({ resource, target: open(resource.type, resource.id) })),
+    ),
+  );
   w.pageLocations.setProject("one");
   return {
     w,
@@ -339,6 +343,11 @@ test("recent opens precede live activity results and searches keep provider rele
   const { w } = harness();
   const recent = { ...resource("session", "older"), shorthand: "quick-lime" };
   await w.navigation.openTarget({ ...open("session", "older"), resource: recent });
+  await w.navigation.openTarget(open("session", "legacy"));
+  await w.navigation.openTarget({
+    ...open("session", "archived"),
+    resource: { ...resource("session", "archived"), shorthand: "warm-lime", metadata: { archived: true } },
+  });
   w.commandPaletteResources.registerProvider({
     id: "sessions",
     resourceKind: "session",

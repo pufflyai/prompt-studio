@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { defaultPageResourceCodec, type ResourceRef } from "@pstdio/sdk/extensions";
-import { linkReferences, prepareReferences } from "./message-references";
+import { editableReferenceText, linkReferences, prepareReferences } from "./message-references";
 
 const ticket = { id: "first", projectId: "project", extensionId: "planner", type: "ticket", shorthand: "PS-123" };
 const source = { id: "session", projectId: "project", extensionId: "pstdio", type: "session" };
@@ -79,4 +79,14 @@ test("an Activity line-start escape is Markdown syntax, an authored backslash re
   for (const literal of ["\\\\#PS-123", "code `\\#PS-123`", "    \\#PS-123"]) {
     expect(await prepareReferences(literal, search, new Map(), true)).toEqual({ text: literal, targets: [] });
   }
+});
+
+test("queue edits and recalled prompts restore only same-project links outside code", async () => {
+  const uri = "pst://extension-resource/session/id?extensionId=pstdio&projectId=project";
+  const link = `[#quick-lime](${uri})`;
+  const other = link.replace("projectId=project", "projectId=other");
+  const code = `\`${link}\``;
+  const { text, selections } = editableReferenceText(`#quick-lime ${link} ${code} ${other}`, "project");
+  expect(text).toBe(`#quick-lime #quick-lime ${code} ${other}`);
+  expect(selections).toEqual({ "quick-lime:1": uri });
 });

@@ -5,7 +5,7 @@ import { parseResourceLink } from "pstdio-api-contracts";
 import { useState } from "react";
 import type { WorkbenchCore, WorkbenchModuleContext } from "../../model";
 import { workbenchText } from "../../model/shared/localization";
-import { linkReferences, prepareReferences, referenceOccurrences } from "./message-references";
+import { editableReferenceText, linkReferences, prepareReferences, referenceOccurrences } from "./message-references";
 import type { WorkbenchResourceLinksOptions } from "./resource-links-module";
 import type { ResourceLinksService } from "./resource-links-types";
 
@@ -149,6 +149,18 @@ const createReferences = (
   };
   const { selected } = state;
   const prune = (text: string) => pruneSelections(state, text);
+  const recall = (prompt: string) => {
+    const { text, selections } = editableReferenceText(prompt, projectId);
+    selected.clear();
+    state.counts.clear();
+    state.text = text;
+    for (const [key, uri] of Object.entries(selections)) {
+      const resource = parseResourceLink(uri);
+      if (resource) selected.set(key, resource);
+    }
+    prune(text);
+    return text;
+  };
   const search: ReferenceSearch = async (query, signal, page) => {
     const candidates = await service.search(query, signal, page);
     const matches = candidates.filter(
@@ -244,7 +256,7 @@ const createReferences = (
   const moveTo = (draft: object) => {
     draftSelections.set(draft, state);
   };
-  return { search, prepare, prepareActivity, posted, linkHandler, prune, beforePaste, moveTo };
+  return { search, prepare, prepareActivity, posted, linkHandler, prune, beforePaste, moveTo, recall };
 };
 export type ComposerReferences = ReturnType<typeof createReferences>;
 export const useComposerReferences = (

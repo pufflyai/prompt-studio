@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -347,6 +347,21 @@ const publishEarlyReplies = async (
   });
   return { early, unknown, missing };
 };
+const observeHandoff = (api: ReturnType<typeof createResourceActivityApi>, rootId: string, earlyId: string) => {
+  const service = app.deps.resourceLinksService;
+  const add = service.add.bind(service);
+  let duringLink: string | undefined;
+  const writing = spyOn(service, "add").mockImplementation(async (...args) => {
+    if (args[1].some((anchor) => anchor.id === earlyId) && !duringLink) {
+      duringLink = (
+        await api.publish(ref, { key: "concurrent", kind: "comment", replyToId: rootId, body: "Concurrent reply" })
+      ).sessionId;
+    }
+    return add(...args);
+  });
+  return { dispose: () => writing.mockRestore(), session: () => duringLink };
+};
+
 test("Activity preserves discussion evidence and links the handed-off thread", async () => {
   const api = createResourceActivityApi(app.deps, { projectId: project.id });
   const owner = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
@@ -448,11 +463,13 @@ test("Activity preserves discussion evidence and links the handed-off thread", a
   const { early, unknown, missing } = await publishEarlyReplies(api, handoff.id, fileOnly.id, sample);
   for (let i = 0; i < 100; i++)
     await api.publish(ref, { key: `later-${i}`, kind: "comment", body: "Another discussion" });
+  const observer = observeHandoff(api, handoff.id, early.id);
   const launches = await Promise.all([
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
     api.handoff(ref, handoff.id, { workspaceId: workspace.id }),
-  ]);
+  ]).finally(observer.dispose);
   expect(launches[0]!.sessionId).toBeString();
+  expect(observer.session()).toBe(launches[0]!.sessionId);
   expect(launches[0]!.handoffError).toContain("could not be linked");
   expect((await app.deps.sessionService.get(launches[0]!.sessionId!))?.title).toBe(
     "Continue this work #T-2 #T-2 ``#T-3``\n\n    #T-3",

@@ -2,6 +2,23 @@ import type { ChatDraft, ChatQueuedRequest, ChatRendererAction } from "@pstdio/s
 import type { ChatPanel, QueuedFollowUp } from "@pstdio/ui/chat-ui";
 import { type ComponentProps, useState } from "react";
 import type { ChatActionPreview } from "../../extension-host/contributions/chat-action-operations";
+import { restoreReferenceSelections } from "../../shell/resource-links/composer-references";
+import { editableReferenceText } from "../../shell/resource-links/message-references";
+
+// Keep the submitted request available for mutations. Only its editor projection
+// uses the authored text and occurrence-specific bindings.
+const queuedReferences = new WeakMap<
+  QueuedFollowUp,
+  { original: QueuedFollowUp; projectId: string; selections: Record<string, string> }
+>();
+const showReferences = (item: QueuedFollowUp, projectId: string) => {
+  if (!item.prompt.includes("](pst://extension-resource/")) return item;
+  const { text, selections } = editableReferenceText(item.prompt, projectId);
+  if (text === item.prompt) return item;
+  const display = { ...item, prompt: text };
+  queuedReferences.set(display, { original: item, projectId, selections });
+  return display;
+};
 
 /** Providers carry saved request settings under their own public control IDs. */
 export const queuedChatDraft = (
@@ -37,9 +54,12 @@ export const useNativeQueueEdits = (draft: Pick<ChatDraft, "values">) => {
       return;
     }
     const key = editKey ?? item.id;
-    setSelection({ item, editKey: key });
+    const linked = queuedReferences.get(item);
+    const referenceDraft = {};
+    if (linked) restoreReferenceSelections(referenceDraft, item.prompt, linked.projectId, linked.selections);
+    setSelection({ item: linked?.original ?? item, editKey: key });
     setEdits((current) =>
-      current[key] ? current : { ...current, [key]: { ...queuedChatDraft(draft, item), referenceDraft: {} } },
+      current[key] ? current : { ...current, [key]: { ...queuedChatDraft(draft, item), referenceDraft } },
     );
   };
   return { selected, selectedKey, edits, setEdits, selectEdit, clearSelectedEdit };
@@ -172,5 +192,11 @@ const projectQueueChange = (items: QueuedFollowUp[], pending: ChatActionPreview)
 };
 
 /** Show every queue change still running, in order, as if it had already succeeded. */
-export const projectQueuedFollowUps = (items: QueuedFollowUp[], pending: readonly ChatActionPreview[] = []) =>
-  pending.reduce(projectQueueChange, items);
+export const projectQueuedFollowUps = (
+  items: QueuedFollowUp[],
+  pending: readonly ChatActionPreview[] = [],
+  projectId?: string,
+) => {
+  const projected = pending.reduce(projectQueueChange, items);
+  return projectId ? projected.map((item) => showReferences(item, projectId)) : projected;
+};

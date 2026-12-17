@@ -79,7 +79,8 @@ const handoffReferences = async (store: ActivityStore, entry: ResourceActivityEn
     for (const reply of page.items) {
       if (reply.kind === "comment" && reply.replyToId === entry.id && !reply.sessionId) collect(reply);
     }
-    if (page.items.some((item) => item.id === entry.id)) break;
+    // Replies can share the root timestamp and sort after it by ID.
+    if (page.items.some((item) => item.createdAt < entry.createdAt)) break;
     cursor = page.nextCursor ?? undefined;
   } while (cursor);
   return [...refs.values()];
@@ -163,7 +164,16 @@ export const handoffResourceActivity = (
     if (entry.sessionId && !entry.handoffError) return entry;
     let sessionId = entry.sessionId;
     try {
-      sessionId ??= await launch(deps, store, access, entry, options);
+      if (!sessionId) {
+        sessionId = await launch(deps, store, access, entry, options);
+        // Publishing a reply takes its session from the parent in a transaction.
+        // Establish that boundary before reading replies, even if linking is interrupted.
+        await store.update(access.resource, id, (current) => ({
+          ...current,
+          sessionId,
+          handoffError: "Session started. Reference linking is not yet complete.",
+        }));
+      }
       await linkDiscussion(deps, store, entry, sessionId);
     } catch (error) {
       const saved = await store.update(access.resource, id, (current) => ({

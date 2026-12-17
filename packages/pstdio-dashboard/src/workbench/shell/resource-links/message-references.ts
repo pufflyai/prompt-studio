@@ -1,4 +1,5 @@
 import { defaultPageResourceCodec, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
+import { parseResourceLink } from "pstdio-api-contracts";
 import type { ResourceLinksService } from "./resource-links-types";
 
 // Keep code samples and existing Markdown links intact. A URL fragment isn't a mention.
@@ -17,6 +18,35 @@ export const referenceOccurrences = (text: string, markdown = false) => {
       count.set(name, ordinal + 1);
       return { name, key: `${name}:${ordinal}`, offset: match.index };
     });
+};
+
+// Queue snapshots carry the submitted Markdown. Project only complete,
+// same-project references that can round-trip through the plain-text editor.
+export const editableReferenceText = (prompt: string, projectId: string) => {
+  const links = new Map<number, string>();
+  let removed = 0;
+  const text = prompt.replace(tokens, (literal, _code, _name, offset: number) => {
+    const match = /^\[(#[-\p{L}\p{N}_]+)\]\((pst:\/\/extension-resource\/[^\s)]+)\)$/u.exec(literal);
+    if (
+      !match ||
+      (offset && !/[\s(]/.test(prompt[offset - 1]!)) ||
+      /^[\p{L}\p{N}_-]/u.test(prompt.slice(offset + literal.length, offset + literal.length + 2))
+    )
+      return literal;
+    const [, alias, uri] = match;
+    const ref = parseResourceLink(uri!);
+    if (!ref?.extensionId || ref.projectId !== projectId) return literal;
+    links.set(offset - removed, uri!);
+    removed += literal.length - alias!.length;
+    return alias!;
+  });
+  const selections: Record<string, string> = {};
+  if (links.size)
+    for (const { offset, key } of referenceOccurrences(text)) {
+      const uri = links.get(offset);
+      if (uri) selections[key] = uri;
+    }
+  return { text, selections };
 };
 
 // A typed shorthand is safe to bind only after every provider has finished. A picker

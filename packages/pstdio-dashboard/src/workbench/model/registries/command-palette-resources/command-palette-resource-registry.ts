@@ -64,10 +64,14 @@ export interface CommandPaletteResourceRegistryStoreState {
   refreshToken: number;
 }
 
+interface RecentResources {
+  list(): ResourceRef[];
+  resolve(refs: ResourceRef[], signal?: AbortSignal): Promise<CommandPaletteResourceResult[]>;
+}
 export interface CommandPaletteResourceRegistry {
   store: WorkbenchStore<CommandPaletteResourceRegistryStoreState>;
   recentFirst<T extends { resource: ResourceRef }>(entries: readonly T[]): readonly T[];
-  registerRecentResources(read: () => CommandPaletteResourceResult[]): Disposable;
+  registerRecentResources(read: RecentResources): Disposable;
   registerProvider(provider: CommandPaletteResourceProvider): Disposable;
   listProviders(): CommandPaletteResourceProvider[];
   queryProviders(context: CommandPaletteResourceQueryContext): Promise<CommandPaletteResourceProviderResult[]>;
@@ -76,28 +80,26 @@ export interface CommandPaletteResourceRegistry {
 
 // Only reuse available destinations from the same owner and kind. Prefer
 // current provider data when an item appears in both lists.
-const withRecent = (
+const withRecent = async (
   live: readonly CommandPaletteResourceResult[],
-  recent: CommandPaletteResourceResult[],
   provider: CommandPaletteResourceProvider,
+  recent: RecentResources,
+  refs: ResourceRef[],
+  signal?: AbortSignal,
 ) => {
-  if (!provider.resourceKind) return live;
-  const byKey = new Map(live.flatMap((item) => (item.resource ? [[resourceKey(item.resource), item] as const] : [])));
+  const keys = new Map(live.flatMap((item) => (item.resource ? [[resourceKey(item.resource), item] as const] : [])));
   const owners = new Set(
-    live.flatMap((item) =>
-      item.resource?.type === provider.resourceKind && item.resource ? [item.resource.extensionId] : [],
-    ),
+    live.flatMap(({ resource }) => (resource && resource.type === provider.resourceKind ? [resource.extensionId] : [])),
   );
-  const first = recent.flatMap((item) => {
-    const ref = item.resource;
-    if (!ref) return [];
-    const current = byKey.get(resourceKey(ref));
-    if (current) return [current];
-    if (ref.type !== provider.resourceKind || !owners.has(ref.extensionId) || (!ref.shorthand && !ref.label)) return [];
-    return [item];
-  });
-  const used = new Set(first);
-  return [...first, ...live.filter((item) => !used.has(item))];
+  const entries = refs.filter((ref) => ref.type === provider.resourceKind && owners.has(ref.extensionId));
+  const missing = entries.filter((ref) => !keys.has(resourceKey(ref)));
+  if (missing.length) {
+    const resolved = await recent.resolve(missing, signal).catch(() => []);
+    for (const item of resolved)
+      if (item.resource && item.resource.metadata?.archived !== true) keys.set(resourceKey(item.resource), item);
+  }
+  const first = new Set(entries.flatMap((ref) => keys.get(resourceKey(ref)) ?? []));
+  return [...first, ...live.filter((item) => !first.has(item))];
 };
 
 export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRegistry => {
@@ -106,11 +108,11 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
     initialState: { providers: {}, refreshToken: 0 },
   });
 
-  let readRecent: (() => CommandPaletteResourceResult[]) | undefined;
+  let readRecent: RecentResources | undefined;
   return {
     store,
     recentFirst(entries) {
-      const ranks = new Map((readRecent?.() ?? []).map((item, i) => [resourceKey(item.resource), i]));
+      const ranks = new Map((readRecent?.list() ?? []).map((item, i) => [resourceKey(item), i]));
       if (!ranks.size) return entries;
       const rank = (resource: ResourceRef) => ranks.get(resourceKey(resource)) ?? ranks.size;
       return [...entries].sort((a, b) => rank(a.resource) - rank(b.resource));
@@ -161,12 +163,16 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
           (!context.resourceType || provider.resourceKind === context.resourceType) &&
           (!context.page?.cursors || context.page.cursors.has(provider.id)),
       );
-      const recent = !context.query.trim() && !context.page && !context.resourceType ? (readRecent?.() ?? []) : [];
+      const recent = !context.query.trim() && !context.page && !context.resourceType ? readRecent : undefined;
+      const refs = recent?.list() ?? [];
       const groups = await Promise.all(
         providers.map(async (provider) => {
           try {
             const live = await provider.query(context);
-            const results = recent.length ? withRecent(live, recent, provider) : live;
+            const results =
+              recent && provider.resourceKind && live.length
+                ? await withRecent(live, provider, recent, refs, context.signal)
+                : live;
             return { providerId: provider.id, title: provider.title, results };
           } catch (error) {
             // Binding a typed shorthand requires proving that there is no second match.

@@ -8,6 +8,7 @@ import {
   workbenchCommands,
 } from "@pstdio/sdk/extensions";
 import { resolveEventReferenceId, viewDataEvents } from "pstdio-api-contracts/extension-kernel";
+import { getApiClient } from "@/lib/api";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
 import { canonicalDashboardPageTarget, canonicalDashboardResource } from "@/shared/extensions/resource-identity";
 import {
@@ -100,7 +101,10 @@ const available = (ctx: WorkbenchModuleContext, target: NavigationTarget): boole
   return false;
 };
 
-export const createRecentResourcesModule = () =>
+const resolveRecentResources = (projectId: string, refs: ResourceRef[], signal?: AbortSignal) =>
+  getApiClient().projects.resolveResourceOpenings(projectId, refs, { signal });
+
+export const createRecentResourcesModule = (resolveRecent = resolveRecentResources) =>
   ({
     id: "dashboard.recent-resources",
     activate(ctx) {
@@ -169,22 +173,33 @@ export const createRecentResourcesModule = () =>
           return resource ? [{ resource: { ...resource, icon: resource.icon ?? kind.icon }, target: item.target }] : [];
         });
       };
-      const recent = ctx.commandPaletteResources.registerRecentResources(() => {
-        const projectId = ctx.pages.store.getState().projectId;
-        if (!projectId) return [];
-        return listAvailable(projectId).map(({ resource, target }) => {
-          const title = resource.label ?? resource.id;
-          const label =
-            resource.shorthand && !title.startsWith(resource.shorthand) ? `${resource.shorthand} · ${title}` : title;
-          return {
-            id: `recent:${resourceKey(resource)}`,
-            resource,
-            label,
-            activate: async () => {
-              await ctx.navigation.openTarget(target);
-            },
-          };
-        });
+      const recent = ctx.commandPaletteResources.registerRecentResources({
+        list() {
+          const projectId = ctx.pages.store.getState().projectId;
+          return projectId ? readSaved(ctx, projectId).map((item) => item.resource) : [];
+        },
+        async resolve(refs, signal) {
+          const projectId = ctx.pages.store.getState().projectId;
+          if (!projectId || refs.some((ref) => ref.projectId !== projectId)) return [];
+          const items = await resolveRecent(projectId, refs, signal);
+          if (projectId !== ctx.pages.store.getState().projectId) return [];
+          return items.flatMap(({ resource, target }) => {
+            if (!target || !resource.label || (resource.type === "session" && !resource.shorthand)) return [];
+            const title = resource.label;
+            const label =
+              resource.shorthand && !title.startsWith(resource.shorthand) ? `${resource.shorthand} · ${title}` : title;
+            return [
+              {
+                id: `recent:${resourceKey(resource)}`,
+                resource,
+                label,
+                activate: async () => {
+                  await ctx.navigation.openTarget(target);
+                },
+              },
+            ];
+          });
+        },
       });
       ctx.commands.registerCommand(
         { id: workbenchCommands.recentResources.id, label: "Read recent resources", category: "Project" },

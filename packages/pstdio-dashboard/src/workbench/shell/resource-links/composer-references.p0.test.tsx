@@ -6,7 +6,7 @@ import { createChatSession } from "../../extension-host/contributions/chat-sessi
 import { createWorkbench } from "../../model";
 import { recordCreatedSession } from "../../renderers/chat/chat-references";
 import { nativeChatSendHandlers } from "../../renderers/chat/native-chat-direct-send";
-import { useNativeQueueEdits } from "../../renderers/chat/native-chat-queue";
+import { projectQueuedFollowUps, useNativeQueueEdits } from "../../renderers/chat/native-chat-queue";
 import { useResourceActivityComposer } from "../resource-activity/use-resource-activity-composer";
 import { useComposerReferences } from "./composer-references";
 import { createWorkbenchResourceLinksModule } from "./resource-links-module";
@@ -127,6 +127,16 @@ test("only successful submissions link their own session and a failed link can r
     await act(async () => {
       root = create(<View />);
     });
+    const prompt = "Check [#RP-6](pst://extension-resource/session/created?extensionId=pstdio&projectId=project)";
+    expect(current.recall(prompt)).toBe("Check #RP-6");
+    expect((await current.prepare("Check #RP-6")).text).toBe(prompt);
+    current.recall("");
+    const [queued] = projectQueuedFollowUps([{ id: "queued", prompt }], [], "project");
+    expect(queued!.prompt).toBe("Check #RP-6");
+    act(() => queue.selectEdit(queued!));
+    expect(queue.selected?.prompt).toBe(prompt);
+    expect((await current.prepare("Check #RP-6 again")).text).toBe(`${prompt} again`);
+    act(() => queue.selectEdit(null));
     const choices = await current.search("RP", new AbortController().signal);
     const alias = choices.find((item) => item.description === "session")!.select("");
     act(() => queue.selectEdit({ id: "next", prompt: "Change this" }));
