@@ -615,6 +615,7 @@ test("shows note files that an agent writes on disk without a reload", async ({ 
 
     // A stale editor could lead someone to overwrite an agent's work. One save must be enough.
     await expectOpenNote(page, note.title);
+    const openedAt = await page.evaluate(() => performance.timeOrigin);
     writeFileSync(notePath, '---\ntitle: "Updated on disk"\n---\n\nText from the agent');
     await expect(nativePublicTextEditor(page)).toHaveText("Text from the agent", { timeout: 15_000 });
     await expectOpenNote(page, "Updated on disk");
@@ -626,6 +627,7 @@ test("shows note files that an agent writes on disk without a reload", async ({ 
     await expect(sidebar.getByRole("option", { name: "Written on disk", exact: true })).toBeVisible({
       timeout: 15_000,
     });
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(openedAt);
   } finally {
     await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
     rmSync(repoRoot, { recursive: true, force: true });
