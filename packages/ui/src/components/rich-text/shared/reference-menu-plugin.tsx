@@ -1,6 +1,15 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { LexicalTypeaheadMenuPlugin, MenuOption } from "@lexical/react/LexicalTypeaheadMenuPlugin";
-import { $createTextNode, COMMAND_PRIORITY_CRITICAL, COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND } from "lexical";
+import {
+  $createTextNode,
+  $getSelection,
+  $isRangeSelection,
+  $isTextNode,
+  COMMAND_PRIORITY_CRITICAL,
+  COMMAND_PRIORITY_HIGH,
+  KEY_DOWN_COMMAND,
+  PASTE_COMMAND,
+} from "lexical";
 import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { type ReferenceSearch, ReferenceSearchContext, type ReferenceSuggestion } from "./reference-context";
@@ -131,19 +140,20 @@ export const ReferenceMenuPlugin = (props: DraftProps) => {
     if (!beforePaste) return;
     // Identical prepends and appends produce the same string. Bound the common
     // prefix with the actual caret before Lexical inserts clipboard content.
-    const onPaste = () => {
-      const root = editor.getRootElement();
-      const selection = root?.ownerDocument.getSelection();
-      if (!root || !selection?.isCollapsed || !selection.anchorNode || !root.contains(selection.anchorNode)) return;
-      const prefix = root.ownerDocument.createRange();
-      prefix.selectNodeContents(root);
-      prefix.setEnd(selection.anchorNode, selection.anchorOffset);
-      beforePaste(prefix.toString().length);
-    };
-    return editor.registerRootListener((root, previous) => {
-      previous?.removeEventListener("paste", onPaste, true);
-      root?.addEventListener("paste", onPaste, true);
-    });
-  }, [editor, beforePaste]);
+    return editor.registerCommand(
+      PASTE_COMMAND,
+      () => {
+        const selection = $getSelection();
+        if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
+        const node = selection.anchor.getNode();
+        if ($isTextNode(node) && node.isSimpleText()) {
+          const prefix = $referencePrefix(node, props.readDraft, selection.anchor.offset);
+          if (prefix !== null) beforePaste(prefix.length);
+        }
+        return false;
+      },
+      COMMAND_PRIORITY_CRITICAL,
+    );
+  }, [editor, beforePaste, props.readDraft]);
   return search ? <ReferenceMenu search={search} {...props} /> : null;
 };

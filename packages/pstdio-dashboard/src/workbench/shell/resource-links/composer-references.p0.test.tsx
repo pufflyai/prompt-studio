@@ -41,6 +41,13 @@ const checkRepeatedReferences = async (references: NonNullable<ReturnType<typeof
   const prepended = await references.prepare(`${same} ${same} `);
   expect(prepended.targets.map((ref) => ref.id)).toEqual([report.id, sessionRef.id]);
   references.prune("");
+  const formatted = "**a** **b** **c** ";
+  const before = formatted + pick.select(formatted);
+  references.prune(before);
+  references.beforePaste(before.length);
+  const copied = await references.prepareActivity(`${before} #RP-6`, "formatted");
+  expect(copied.targets.map((ref) => ref.id)).toEqual([sessionRef.id, report.id]);
+  references.prune("");
   const original = pick.select("original ");
   references.prune(`original ${original}`);
   references.prune(`${original} before original ${original}`);
