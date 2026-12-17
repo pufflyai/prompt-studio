@@ -108,6 +108,24 @@ test("moving an interrupted routine off page does not hide the failure", async (
   await preview.getByRole("button", { name: "Move to later page" }).click();
   await expect(preview.getByText("Check 19", { exact: true })).toBeAttached();
   await expect(preview.getByRole("alert")).toBeVisible();
+  await preview.getByRole("button", { name: "Add routine" }).click();
+  await preview.getByRole("textbox", { name: /Title/ }).fill("Independent routine");
+  await preview.locator('[contenteditable="true"]').fill("Check the queue");
+  await expect(preview.getByRole("button", { name: "Save routine" })).toBeEnabled();
+  await expect(preview.getByRole("alert")).toHaveCount(0);
+  await preview.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(preview.getByRole("alert")).toBeVisible();
   await preview.getByRole("button", { name: "Run scheduler" }).click();
   await expect(preview.getByRole("alert")).toHaveCount(0);
+});
+
+test("a new revision cancels confirmation and returns focus to the routine", async ({ page }) => {
+  const preview = await openCanvasPreview(page, "extensions/pst-agents/src/ui/supervisor.canvas.tsx#DeletionRecovery");
+  const remove = preview.getByRole("button", { name: "Delete routine", exact: true }).first();
+  await remove.press("Enter");
+  const cancel = preview.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeFocused();
+  await preview.getByRole("button", { name: "Update elsewhere" }).dispatchEvent("click");
+  await expect(cancel).toHaveCount(0);
+  await expect(remove).toBeFocused();
 });

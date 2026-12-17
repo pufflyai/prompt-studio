@@ -37,19 +37,18 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
   useLayoutEffect(() => {
     if (busy || edit) return;
     if (!pendingFocus) {
-      const focused = query.items.find((item) => item.id === focusedRoutine.current);
-      if (focused?.deleting && focused.canDelete && document.activeElement === document.body) {
+      if (focusedRoutine.current && document.activeElement === document.body) {
+        const focused = query.items.find((item) => item.id === focusedRoutine.current);
+        if (focused?.canDelete) setPendingFocus(focused.id);
+        else addButton.current?.focus();
         focusedRoutine.current = null;
-        setPendingFocus(focused.id);
-        return;
-      }
-      if (focusedRoutine.current && !focused?.canDelete) {
-        focusedRoutine.current = null;
-        if (document.activeElement === document.body) addButton.current?.focus();
       }
       return;
     }
-    if (document.activeElement === document.body) (deletionButton.current ?? addButton.current)?.focus();
+    if (document.activeElement === document.body) {
+      const button = deletionButton.current;
+      (button && !button.disabled ? button : addButton.current)?.focus();
+    }
     setPendingFocus(undefined);
   }, [busy, edit, pendingFocus, query.items]);
   useDraftGuard(!!edit);
@@ -90,7 +89,8 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
       current = false;
     };
   }, [client, missingId, query.data]);
-  const unavailable = edited?.deleting || (!!missingId && removedId === missingId);
+  const unavailable = !!edit?.id && (edited?.deleting || (!edited && removedId === edit.id));
+  const editorError = failure?.deletionId ? undefined : error;
   const form = edit && (
     <RoutineEditor
       t={t}
@@ -100,7 +100,7 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
       error={
         unavailable
           ? t("routines.unavailable", "This routine is no longer available. Copy your changes before cancelling.")
-          : error
+          : editorError
       }
       onChange={(patch) => setEdit((current) => current && { ...current, ...patch })}
       onCancel={() => {

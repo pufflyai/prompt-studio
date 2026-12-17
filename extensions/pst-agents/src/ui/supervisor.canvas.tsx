@@ -257,6 +257,10 @@ export function DeletionRecovery() {
         for (let i = 1; i < 20; i++) items.push({ ...running, id: String(i), name: `Check ${i}` });
         for (const listener of changes) listener();
       },
+      revise() {
+        items = items.map((item) => (item.active || item.deleting ? item : { ...item, revision: `${item.revision}1` }));
+        for (const listener of changes) listener();
+      },
       interrupt() {
         if (!canDelete) return;
         items = items.map((item) => (item.active ? item : { ...item, enabled: false, deleting: true }));
@@ -284,6 +288,7 @@ export function DeletionRecovery() {
         <input type="checkbox" onChange={(event) => preview.changeSync(event.target.checked)} /> Project sync
       </label>
       <Button onClick={preview.reorder}>Move to later page</Button>
+      <Button onClick={preview.revise}>Update elsewhere</Button>
       <Button onClick={preview.interrupt}>Start cleanup elsewhere</Button>
       <Button onClick={preview.deleteElsewhere}>Delete on another client</Button>
       <Button onClick={preview.recover}>Run scheduler</Button>

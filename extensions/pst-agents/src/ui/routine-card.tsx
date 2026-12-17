@@ -134,7 +134,7 @@ export function RoutineCard(props: RoutineCardProps) {
                   size="xs"
                   variant="ghost"
                   colorPalette="red"
-                  ref={focusTarget}
+                  ref={deletionRef ?? focusTarget}
                   aria-label={remove}
                   disabled={deleteDisabled}
                   onClick={() => setDeleting(true)}
