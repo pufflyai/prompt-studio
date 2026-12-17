@@ -22,12 +22,20 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
   const occurrences = useRef(new Map<string, string>());
   const addButton = useRef<HTMLButtonElement>(null);
   const deletionButton = useRef<HTMLButtonElement>(null);
+  const focusedRoutine = useRef<string | null>(null);
   const [pendingFocus, setPendingFocus] = useState<string>();
   useLayoutEffect(() => {
-    if (busy || !pendingFocus) return;
+    if (busy) return;
+    if (!pendingFocus) {
+      if (focusedRoutine.current && !query.items.some((item) => item.id === focusedRoutine.current)) {
+        focusedRoutine.current = null;
+        if (document.activeElement === document.body) addButton.current?.focus();
+      }
+      return;
+    }
     if (document.activeElement === document.body) (deletionButton.current ?? addButton.current)?.focus();
     setPendingFocus(undefined);
-  }, [busy, pendingFocus]);
+  }, [busy, pendingFocus, query.items]);
   useDraftGuard(!!edit);
   const run = async (operation: () => Promise<void>) => {
     setBusy(true);
@@ -96,7 +104,16 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
         />
       )}
       {query.items.map((routine) => (
-        <Stack key={routine.id} gap="xs">
+        <Stack
+          key={routine.id}
+          gap="xs"
+          onFocus={() => {
+            focusedRoutine.current = routine.id;
+          }}
+          onBlur={(event) => {
+            if (event.relatedTarget) focusedRoutine.current = null;
+          }}
+        >
           {edit?.id === routine.id ? (
             form
           ) : (

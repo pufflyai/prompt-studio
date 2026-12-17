@@ -166,6 +166,7 @@ test("native opening respects assigned-device access and retains On/Off on the s
   });
   await expect(openProjectAgent.run(f.ctx, {})).rejects.toThrow("Use the device that runs Supervisor");
   await expect(agentSetupView.body.query(f.ctx)).rejects.toThrow("device");
+  expect(await navigation(f.ctx)).toBeUndefined();
   await f.storage.records.commit({
     operationId: crypto.randomUUID(),
     edits: [{ recordId, set: { "/deviceId": "d", "/deleting": true } }],

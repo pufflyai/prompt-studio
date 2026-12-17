@@ -214,3 +214,17 @@ test("enabling sync stops cleanup between batches and during scheduler recovery"
   await worker.run(ctx, { routineId: routine.id } as never);
   expect(await remaining(ctx, routine.id)).toBe(1);
 });
+
+test("sync starting during occurrence reads prevents the first destructive write", async () => {
+  const { ctx, remove, routine } = await longHistory();
+  const records = ctx.storage.records;
+  const query = records.query.bind(records);
+  records.query = async (input) => {
+    const page = await query(input);
+    if (input.index === occurrenceIndex.name)
+      ctx.account.projectSyncStatus = async () => ({ state: "synced", offlineReady: true }) as never;
+    return page;
+  };
+  await expect(remove()).rejects.toThrow("local");
+  expect((await readRoutine(ctx, routine.id)).enabled).toBe(true);
+});

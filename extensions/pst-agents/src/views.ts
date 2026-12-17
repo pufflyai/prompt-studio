@@ -41,11 +41,9 @@ const supervisorTree = defineView({
     defaultExpandedNodeIds: ["supervisor"],
     async body(ctx) {
       const supervisor = await projectSupervisor(ctx.storage);
-      if (supervisor?.deleting) return [];
-      const resource =
-        supervisor && supervisor.deviceId === (await ctx.workspaces.getDevice()).deviceId
-          ? agentRef(ctx, { id: supervisor.id, name: "Supervisor" })
-          : undefined;
+      if (supervisor && (supervisor.deleting || supervisor.deviceId !== (await ctx.workspaces.getDevice()).deviceId))
+        return [];
+      const resource = supervisor ? agentRef(ctx, { id: supervisor.id, name: "Supervisor" }) : undefined;
       const children = resource
         ? [
             {
@@ -62,8 +60,8 @@ const supervisorTree = defineView({
         : [
             {
               id: "open",
-              label: supervisor ? openProjectAgent.title : agentSetupView.title,
-              icon: supervisor ? "bot" : "plus",
+              label: agentSetupView.title,
+              icon: "plus",
               target: { kind: "command" as const, target: { command: openProjectAgent.ref } },
             },
           ];
