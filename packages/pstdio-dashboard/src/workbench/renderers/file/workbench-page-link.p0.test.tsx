@@ -14,7 +14,8 @@ const ticketPage = { kind: "page", extensionId: "pstdio.planner", id: "ticket" }
 const canvasPage = { kind: "page", extensionId: "pstdio.canvas", id: "design" } as const;
 const canvas = { type: "canvas", id: "PS-1538-link", extensionId: "pstdio.canvas" };
 
-const setup = async () => {
+type Lookup = (resource: { id: string }) => Promise<unknown>;
+const setup = async (lookup: Lookup = async (resource) => (resource.id === canvas.id ? resource : null)) => {
   const w = createWorkbench({ defaultPage: homePage, pageLocationBrowser: createMemoryWorkbenchPageLocationBrowser() });
   w.modes.registerMode({ id: "project", activate() {} });
   w.pages.registerPage({ id: "home", ref: homePage, path: "", modeId: "project", main: { kind: "panels" }, slots: [] });
@@ -40,7 +41,7 @@ const setup = async () => {
     kind: "canvas",
     extensionId: "pstdio.canvas",
     label: "Canvas",
-    lookup: async (resource) => (resource.id === canvas.id ? resource : null),
+    lookup: async (resource) => ((await lookup(resource)) ? resource : null),
   });
   expect(w.pageLocations.boot("project-1").ok).toBe(true);
   await w.navigation.openPage({
@@ -59,6 +60,13 @@ const setup = async () => {
     href: link(canvas),
     foreignResource: link({ ...canvas, projectId: "project-2" }),
     deletedCanvas: link({ ...canvas, id: "removed-flow" }),
+    link,
+    renamedOwnerTicket: serializeWorkbenchPageUrl({
+      projectId: "project-1",
+      location: { page: ticketPage, resource: { type: "ticket", id: "PS-9", extensionId: "pstdio.pstdio-planner" } },
+      pages: w.pages.listPages(),
+      resources: defaultPageResourceCodec,
+    }).replace("/extensions/pstdio.planner/", "/extensions/pstdio.pstdio-planner/"),
   };
 };
 const activePage = (w: ReturnType<typeof createWorkbench>) => w.pages.store.getState().location?.page.id;
@@ -145,5 +153,39 @@ test.each([
   expect(w.notifications.listNotifications().map((notice) => notice.message)).toEqual([
     expect.stringContaining(message),
   ]);
+  await w.dispose();
+});
+
+test("a same-origin protocol-relative link opens in the workbench", async () => {
+  const { w, href } = await setup();
+  expect(openWorkbenchPageLink(w, `//workbench.local${href}`, origin)).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(activePage(w)).toBe("design");
+  await w.dispose();
+});
+
+test("a link written before its extension was renamed still opens", async () => {
+  const { w, renamedOwnerTicket } = await setup();
+  expect(renamedOwnerTicket).toContain("/extensions/pstdio.pstdio-planner/");
+  expect(openWorkbenchPageLink(w, renamedOwnerTicket, origin)).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(w.pages.store.getState().location?.resource).toMatchObject({ id: "PS-9", extensionId: "pstdio.planner" });
+  expect(w.notifications.listNotifications()).toEqual([]);
+  await w.dispose();
+});
+
+test("only the latest of two quick link activations navigates", async () => {
+  const pending = new Map<string, () => void>();
+  const { w, link } = await setup(
+    (resource) => new Promise((resolve) => pending.set(resource.id, () => resolve(true))),
+  );
+  expect(openWorkbenchPageLink(w, link({ ...canvas, id: "first" }), origin)).toBe(true);
+  expect(openWorkbenchPageLink(w, link({ ...canvas, id: "second" }), origin)).toBe(true);
+  pending.get("first")!();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(activePage(w)).toBe("ticket");
+  pending.get("second")!();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(w.pages.store.getState().location?.resource).toMatchObject({ type: "canvas", id: "second" });
   await w.dispose();
 });
