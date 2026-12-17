@@ -4,6 +4,7 @@ import {
   defineCommand,
   defineExtension,
   params,
+  type ViewFilterRule,
   type ViewSort,
 } from "@pstdio/sdk/extensions";
 
@@ -11,12 +12,19 @@ const planner = commandRef.forExtension({ publisher: "pstdio", name: "planner" }
 const readTags = planner<Record<string, never>, { tags: { id: string; options: { id: string; name: string }[] }[] }>(
   "ticket-tag.read",
 );
-type EpicScope = { epicOptionId: string; columnKeys: string[] };
+type LaneScope = { tagId: string; optionId: string; columnKeys: string[] };
 const readRows = planner<
-  EpicScope & { limit: number; cursor?: string; revision?: string; rowId?: string; sorts?: ViewSort[] },
-  { rows: { id: string; title: string; columnKey: string }[]; nextCursor: string | null; revision: string }
->("query-epic-rows");
-const readDetails = planner<EpicScope & { id: string }, { linkedTicketCount: number } | null>("read-epic-details");
+  LaneScope & { limit: number; cursor?: string; revision?: string; rowId?: string; sorts?: ViewSort[] },
+  {
+    rows: { id: string; title: string; columnKey: string }[];
+    nextCursor: string | null;
+    revision: string;
+    baseRule?: ViewFilterRule;
+  }
+>("query-ticket-lane-rows");
+const readDetails = planner<LaneScope & { id: string }, { linkedTicketCount: number } | null>(
+  "read-ticket-lane-details",
+);
 
 const scopeParams = {
   projectId: params.text({ required: true }),
@@ -26,12 +34,13 @@ const scopeParams = {
   sorts: params.json<ViewSort[]>(),
 };
 
-const readEpicOption = async (ctx: Pick<CommandContext, "commands">) => {
+const readLaneTag = async (ctx: Pick<CommandContext, "commands">) => {
   const result = await ctx.commands.execute(readTags, { params: {} });
   if (!result.ok) throw new Error(result.reason);
-  const option = result.value.tags.find(({ id }) => id === "default-type")?.options.find(({ name }) => name === "Epic");
-  if (!option) throw new Error("The fixture project needs an Epic option.");
-  return option.id;
+  const tag = result.value.tags.find(({ name }) => name === "Planning level");
+  const option = tag?.options.find(({ name }) => name === "Initiative");
+  if (!tag || !option) throw new Error("The fixture project needs a Planning level tag with an Initiative option.");
+  return { tagId: tag.id, optionId: option.id };
 };
 
 const query = defineCommand({
@@ -40,16 +49,16 @@ const query = defineCommand({
   readOnly: true,
   params: { ...scopeParams, limit: params.number({ required: true }), rowId: params.text(), cursor: params.text() },
   async run(ctx, { columnKeys, limit, cursor, rowId, sorts }) {
-    const epicOptionId = await readEpicOption(ctx);
+    const tag = await readLaneTag(ctx);
     const continuation = (cursor ? JSON.parse(cursor) : {}) as { cursor?: string; revision?: string };
     const response = await ctx.commands.execute(readRows, {
-      params: { columnKeys, epicOptionId, limit, rowId, sorts, ...continuation },
+      params: { ...tag, columnKeys, limit, rowId, sorts, ...continuation },
     });
     if (!response.ok) throw new Error(response.reason);
     const page = response.value;
     return {
       rows: page.rows.map((row) => ({ ...row, rule: { attributeId: "parentId", condition: "is", value: row.id } })),
-      baseRule: { attributeId: "type", condition: "has-none-of", value: [epicOptionId] },
+      baseRule: page.baseRule,
       nextCursor: page.nextCursor ? JSON.stringify({ cursor: page.nextCursor, revision: page.revision }) : null,
     };
   },
@@ -61,8 +70,8 @@ const disclosure = defineCommand({
   readOnly: true,
   params: { ...scopeParams, rowId: params.text({ required: true }) },
   async run(ctx, { columnKeys, rowId }) {
-    const epicOptionId = await readEpicOption(ctx);
-    const result = await ctx.commands.execute(readDetails, { params: { columnKeys, epicOptionId, id: rowId } });
+    const tag = await readLaneTag(ctx);
+    const result = await ctx.commands.execute(readDetails, { params: { ...tag, columnKeys, id: rowId } });
     if (!result.ok) throw new Error(result.reason);
     return result.value
       ? { fields: [{ label: "Linked tickets", value: String(result.value.linkedTicketCount) }] }

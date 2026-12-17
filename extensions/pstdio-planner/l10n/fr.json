@@ -1,4 +1,9 @@
 {
+  "commands.queryTicketLaneRows.title": "Rechercher les lignes du couloir de tickets",
+  "commands.readTicketLaneDetails.title": "Lire les détails du couloir de tickets",
+  "params.ticketLane.tagId": "Étiquette",
+  "params.ticketLane.optionId": "Option d’étiquette",
+  "params.ticketLane.id": "ID du ticket parent",
   "commands.templates.reset.title": "Restaurer le modèle du paquet",
   "commands.keyboardStatusOptions": "Lister les statuts des tâches",
   "commands.keyboardStatus": "Changer le statut de la tâche",

@@ -2,8 +2,7 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putStatus, putTag } from "../data/collections";
-import { resolveEpicType } from "../data/resolve-epic-type";
-import { seedDefaultStatuses } from "../data/seed";
+import { seedDefaultStatuses, seedDefaultTags } from "../data/seed";
 import { countStorageWrites } from "../data/storage-writes.fixture";
 import { putTicket } from "../data/ticket-context.fixture";
 import type { Ticket } from "../data/types";
@@ -28,9 +27,9 @@ test("pages and counts ordinary direct children under the current board filters"
   const ctx = makeCommandContext({ storage, params: {} });
   const high = { "default-priority": "default-priority-high" };
   const low = { "default-priority": "default-priority-low" };
-  const binding = await resolveEpicType(storage, {});
-  if (binding.status !== "resolved") throw new Error("The fixture project requires one Epic binding");
-  const epic = { ...high, [binding.tagId]: binding.optionId };
+  const type = (await seedDefaultTags(storage)).find(({ id }) => id === "default-type")!;
+  const binding = { tagId: type.id, optionId: "default-type-feature" };
+  const laneTag = { ...high, [binding.tagId]: binding.optionId };
   const save = (id: string, overrides: Partial<Ticket> = {}) =>
     putTicket(
       storage,
@@ -44,25 +43,25 @@ test("pages and counts ordinary direct children under the current board filters"
         ...overrides,
       }),
     );
-  await save("a", { tags: epic });
-  await save("b", { tags: epic });
+  await save("a", { tags: laneTag });
+  await save("b", { tags: laneTag });
   await save("c", { parentId: "a", tags: { ...high, [binding.tagId]: ["default-type-bug", binding.optionId] } });
   await save("d", { parentId: "a" });
   await save("e", { parentId: "a", statusId: "blocked" });
   await save("f", { parentId: "a", tags: low });
   await save("g", { parentId: "c" });
   await save("h", { dependsOn: ["a"] });
-  await save("i", { parentId: "a", tags: epic });
+  await save("i", { parentId: "a", tags: laneTag });
   await save("j", { parentId: "a", title: "Hidden by search" });
   await save("k", { tags: low });
-  const read = (selectedEpicId?: string, offset = 0, priority = "high") =>
+  const read = (selectedParentId?: string, offset = 0, priority = "high") =>
     queryTicketRenderer(ctx, {
       page: { fields: ["title"], search: "Match", limit: 2, offset },
       filter: {
         conjunction: "and",
         rules: [
           { attributeId: "type", condition: "has-none-of", value: [binding.optionId] },
-          ...(selectedEpicId ? [{ attributeId: "parentId", condition: "is" as const, value: selectedEpicId }] : []),
+          ...(selectedParentId ? [{ attributeId: "parentId", condition: "is" as const, value: selectedParentId }] : []),
           { attributeId: "priority", condition: "is-any-of", value: [`default-priority-${priority}`] },
         ],
       },

@@ -1,4 +1,9 @@
 {
+  "commands.queryTicketLaneRows.title": "查詢工單泳道中的列",
+  "commands.readTicketLaneDetails.title": "讀取工單泳道詳細資料",
+  "params.ticketLane.tagId": "標籤",
+  "params.ticketLane.optionId": "標籤選項",
+  "params.ticketLane.id": "父工單 ID",
   "navigation.files": "檔案",
   "navigation.workspaces": "工作區",
   "navigation.sessions": "工作階段",

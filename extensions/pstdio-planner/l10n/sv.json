@@ -1,4 +1,9 @@
 {
+  "commands.queryTicketLaneRows.title": "Hämta rader i uppgiftsfältet",
+  "commands.readTicketLaneDetails.title": "Hämta detaljer för uppgiftsfältet",
+  "params.ticketLane.tagId": "Tagg",
+  "params.ticketLane.optionId": "Taggalternativ",
+  "params.ticketLane.id": "ID för överordnad uppgift",
   "commands.keyboardStatusOptions": "Lista uppgiftsstatusar",
   "commands.keyboardStatus": "Ändra uppgiftsstatus",
   "params.keyboardStatus": "Status",

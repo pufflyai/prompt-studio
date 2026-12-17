@@ -1,4 +1,9 @@
 {
+  "commands.queryTicketLaneRows.title": "チケットレーンの行を取得",
+  "commands.readTicketLaneDetails.title": "チケットレーンの詳細を取得",
+  "params.ticketLane.tagId": "タグ",
+  "params.ticketLane.optionId": "タグの選択肢",
+  "params.ticketLane.id": "親チケット ID",
   "navigation.files": "ファイル",
   "navigation.workspaces": "ワークスペース",
   "navigation.sessions": "セッション",

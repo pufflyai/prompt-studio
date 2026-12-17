@@ -1,4 +1,9 @@
 {
+  "commands.queryTicketLaneRows.title": "Consultar las filas del carril de tickets",
+  "commands.readTicketLaneDetails.title": "Leer los detalles del carril de tickets",
+  "params.ticketLane.tagId": "Etiqueta",
+  "params.ticketLane.optionId": "Opción de etiqueta",
+  "params.ticketLane.id": "ID del ticket padre",
   "navigation.files": "Archivos",
   "navigation.workspaces": "Espacios de trabajo",
   "navigation.sessions": "Sesiones",

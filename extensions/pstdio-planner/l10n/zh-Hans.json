@@ -1,4 +1,9 @@
 {
+  "commands.queryTicketLaneRows.title": "查询工单泳道中的行",
+  "commands.readTicketLaneDetails.title": "读取工单泳道详情",
+  "params.ticketLane.tagId": "标签",
+  "params.ticketLane.optionId": "标签选项",
+  "params.ticketLane.id": "父工单 ID",
   "navigation.files": "文件",
   "navigation.workspaces": "工作区",
   "navigation.sessions": "会话",

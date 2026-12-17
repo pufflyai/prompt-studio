@@ -1,4 +1,9 @@
 {
+  "commands.queryTicketLaneRows.title": "티켓 레인의 행 조회",
+  "commands.readTicketLaneDetails.title": "티켓 레인 상세 정보 조회",
+  "params.ticketLane.tagId": "태그",
+  "params.ticketLane.optionId": "태그 옵션",
+  "params.ticketLane.id": "상위 티켓 ID",
   "navigation.files": "파일",
   "navigation.workspaces": "작업 공간",
   "navigation.sessions": "세션",

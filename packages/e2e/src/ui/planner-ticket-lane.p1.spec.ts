@@ -1,11 +1,16 @@
 import { folderProjectInput } from "../helpers/folder-project";
-import { executePlannerCommand, type PlannerTag, type PlannerTicket } from "../helpers/planner-api";
+import { createPlannerTag, executePlannerCommand, type PlannerTag, type PlannerTicket } from "../helpers/planner-api";
 import { installProjectFixture } from "../scripts/fixture-test";
 import { expect, test } from "../scripts/playwright-test";
 import { uiOrigin } from "../ui-server";
 
-test("selecting an epic narrows the real Tickets board to its direct children", async ({ page, request }) => {
-  const created = await request.post("/v1/projects", { data: folderProjectInput({ name: "Epic lane journey" }) });
+test("selecting a parent by a custom tag narrows the Tickets board to its direct children", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post("/v1/projects", {
+    data: folderProjectInput({ name: "Parent-ticket lane journey" }),
+  });
   expect(created.ok()).toBe(true);
   const { id } = await created.json();
   const command = <T>(name: string, params: Record<string, unknown> = {}) =>
@@ -13,10 +18,15 @@ test("selecting an epic narrows the real Tickets board to its direct children", 
   const ticket = (title: string, statusId: string, extra: Record<string, unknown> = {}) =>
     command<PlannerTicket>("create-ticket", { title, statusId, ...extra });
   try {
-    const { optionId } = await command<{ optionId: string }>("ticket-tag.resolve-epic-type");
+    const level = await createPlannerTag(request, uiOrigin, id, {
+      name: "Planning level",
+      type: "single_select",
+      options: [{ name: "Initiative", color: "blue" }],
+    });
+    const optionId = level.options[0]!.id;
     const alpha = await ticket("Alpha", "ready", { tagIds: [optionId] });
     const bravo = await ticket("Bravo", "ready");
-    const empty = await ticket("Empty epic", "blocked", { tagIds: [optionId] });
+    const empty = await ticket("Empty initiative", "blocked", { tagIds: [optionId] });
     const { tags } = await command<{ tags: PlannerTag[] }>("ticket-tag.read");
     const high = tags
       .find((tag) => tag.id === "default-priority")!
@@ -42,7 +52,7 @@ test("selecting an epic narrows the real Tickets board to its direct children", 
     await display.click();
     const pick = (title: string) => lane.getByRole("button", { name: title, exact: true });
     await expect(pick("Alpha")).toHaveAttribute("aria-pressed", "false", { timeout: 60_000 });
-    await command("set-ticket-attribute", { rowId: bravo.id, attributeId: "type", value: optionId });
+    await command("set-ticket-attribute", { rowId: bravo.id, attributeId: level.id, value: optionId });
     await expect(pick("Bravo")).toBeVisible();
     await page.getByRole("button", { name: "Filter", exact: true }).click();
     await page
@@ -79,10 +89,10 @@ test("selecting an epic narrows the real Tickets board to its direct children", 
     await expect(cards).toContainText(early.shorthand);
     await lane.getByRole("button", { name: "Clear Alpha filter" }).click();
     await expect(page.getByRole("group", { name: "Priority filter" })).toBeVisible();
-    await pick("Empty epic").click();
+    await pick("Empty initiative").click();
     await expect(cards).toHaveCount(0);
     await command("delete-ticket", { id: empty.id });
-    await expect(pick("Empty epic")).toHaveCount(0);
+    await expect(pick("Empty initiative")).toHaveCount(0);
     await expect(cards.first()).toBeVisible();
     await pick("Alpha").click();
     const inventory = await (await request.get(`/v1/projects/${id}/extensions`)).json();
@@ -101,8 +111,8 @@ test("selecting an epic narrows the real Tickets board to its direct children", 
     await expect(pick("Alpha")).toHaveAttribute("aria-pressed", "false", { timeout: 60_000 });
     expect(
       (await command<{ tags: PlannerTag[] }>("ticket-tag.read")).tags
-        .find((tag) => tag.id === "default-type")
-        ?.options.filter((option) => option.name === "Epic")
+        .find((tag) => tag.id === level.id)
+        ?.options.filter((option) => option.name === "Initiative")
         .map((option) => option.id),
     ).toEqual([optionId]);
   } finally {
