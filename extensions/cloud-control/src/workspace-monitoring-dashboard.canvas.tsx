@@ -84,7 +84,7 @@ export function Overview({ healthUnavailable = false }: { healthUnavailable?: bo
               ],
               runningByTemplate: [
                 { template: "pst-test", count: 3 },
-                { template: "pst-previews", count: 2 },
+                { template: "very-long-artifact-based-runner-template-name", count: 2 },
               ],
               templateHistory: [
                 {
@@ -96,7 +96,7 @@ export function Overview({ healthUnavailable = false }: { healthUnavailable?: bo
                   ],
                 },
                 {
-                  template: "pst-previews",
+                  template: "very-long-artifact-based-runner-template-name",
                   points: [
                     { time: from, count: 0 },
                     { time: to, count: 2 },
