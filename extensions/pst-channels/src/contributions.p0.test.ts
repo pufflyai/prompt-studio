@@ -22,8 +22,12 @@ test("Channels has one project settings form with Slack setup actions and no sta
       expect.objectContaining({ extensionId: "pstdio.channels", id: "changed" }),
     ]),
     toolbarActions: [
-      { id: "add-source", confirmOnSubmit: true },
-      { id: "edit-source", confirmOnSubmit: true },
+      { id: "add-source", input: { target: { metadata: { confirmOnSubmit: true } } }, submitLabel: expect.any(String) },
+      {
+        id: "edit-source",
+        input: { target: { metadata: { confirmOnSubmit: true } } },
+        submitLabel: expect.any(String),
+      },
       { id: "remove-source" },
     ],
   });

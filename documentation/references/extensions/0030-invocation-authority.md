@@ -20,7 +20,8 @@ Follow RB 1.A.3, RB 1.A.4 and RB 6.A.32.
   required. Declare `requiresOwnerConfirmation: true` on commands that need an
   explicit owner action. The workbench shows the command and captured inputs for
   approval, then submits that invocation. A Settings toolbar action with
-  `input` and `confirmOnSubmit: true` uses its form submission as approval
+  an explicit `submitLabel` and a required, always visible input marked with
+  `metadata: { confirmOnSubmit: true }` uses its form submission as approval
   for its own extension's command. Show all decision-relevant inputs in the
   form. Actions without a form still require separate approval. Background browser calls,
   subscriptions, CLI-created browser links and runtime bearers have no owner

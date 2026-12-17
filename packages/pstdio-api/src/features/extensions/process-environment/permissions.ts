@@ -1,7 +1,7 @@
-import type { GrantExtensionProcessEnvironmentInput } from "pstdio-api-contracts";
 import {
   approvalIdentity,
   type CheckedSource,
+  type CredentialEdit,
   effectiveGrant,
   prepareGrant,
   processEnvironmentSourceIdentity,
@@ -219,7 +219,7 @@ export const createProcessEnvironmentPermissions = (
         (await grants()).get(grantKey(projectId, extensionId)),
       ),
 
-    async grant(projectId: string, extensionId: string, request: GrantExtensionProcessEnvironmentInput) {
+    async grant(projectId: string, extensionId: string, request: CredentialEdit) {
       const names = [...new Set(request.names)];
       const supplied = Object.keys(request.credentials ?? {});
       if ((request.credentials && !supplied.length) || supplied.some((name) => !names.includes(name)))

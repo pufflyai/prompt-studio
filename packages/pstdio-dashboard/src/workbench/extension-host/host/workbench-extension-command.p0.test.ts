@@ -48,7 +48,7 @@ test("an owner confirms the captured workbench command inputs before they are di
   expect(sent).toMatchObject([{ ownerConfirmed: true, params: { destination: "selected destination" } }]);
 });
 
-test("only an opted-in settings form can confirm its own command on submit", async () => {
+test("only an explicitly approved settings form can confirm its own command on submit", async () => {
   const { w } = createResourceViewerFixture();
   const command = { id: "save", extensionId: "example", title: "Save", requiresOwnerConfirmation: true as const };
   const sent: unknown[] = [];
@@ -71,7 +71,7 @@ test("only an opted-in settings form can confirm its own command on submit", asy
       { ownerId: "dashboard.extensions", source: "extension" },
     );
   const original = register();
-  const open = (extensionId: string, confirmOnSubmit: boolean, settings = true) => {
+  const open = (extensionId: string, approval: boolean, settings = true) => {
     let form: TreeActionParamsRequest | undefined;
     const actions = mapViewToolbarActions({
       extensionId,
@@ -80,9 +80,8 @@ test("only an opted-in settings form can confirm its own command on submit", asy
           id: "edit",
           label: "Edit",
           commandId: command.id,
-          input: { channel: { type: "text" } },
+          input: { channel: { type: "text", required: true, metadata: { confirmOnSubmit: approval } } },
           submitLabel: "Save changes",
-          confirmOnSubmit,
         },
       ],
     });

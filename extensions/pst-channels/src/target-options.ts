@@ -76,6 +76,7 @@ export const sourceInput = {
   }),
   target: params.select({
     label: l10n("settings.target", "Target"),
+    metadata: { confirmOnSubmit: true },
     required: true,
     options: { command: targetOptions.ref, valueField: "id", labelField: "label" },
     description: l10n(

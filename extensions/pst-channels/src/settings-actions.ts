@@ -14,7 +14,6 @@ export const settingsActions = [
     id: "add-source",
     label: l10n("sources.add", "Add source"),
     command: saveSource.ref,
-    confirmOnSubmit: true,
     input: { channel: channelInput, ...sourceInput },
     submitLabel: "Add source",
   },
@@ -22,12 +21,11 @@ export const settingsActions = [
     id: "edit-source",
     label: l10n("sources.edit", "Edit source"),
     command: saveSource.ref,
-    confirmOnSubmit: true,
     input: sourceInput,
     submitLabel: "Save changes",
   },
   { id: "remove-source", label: removeSource.title, command: removeSource.ref },
-] satisfies (ViewToolbarAction & { confirmOnSubmit?: boolean })[];
+] satisfies ViewToolbarAction[];
 
 type ActionBinding = { id: string; groupId?: string; params: Record<string, unknown> };
 type Translate = (label: ReturnType<typeof l10n>) => string;

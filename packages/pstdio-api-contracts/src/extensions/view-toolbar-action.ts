@@ -10,7 +10,6 @@ export const viewToolbarActionSchema = z.object({
   params: jsonObjectSchema.optional(),
   input: extensionParamObjectSchema.optional(),
   submitLabel: z.string().optional(),
-  confirmOnSubmit: z.boolean().optional(),
   when: z.string().optional(),
   disabled: z.boolean().optional(),
 });

@@ -5,6 +5,7 @@ import {
 } from "pstdio-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
+import type { CredentialEdit } from "../process-environment/credential-scope";
 import { ProcessEnvironmentPermissionError } from "../process-environment/permissions";
 
 const params = z.object({ projectId: z.string(), extensionId: z.string() }).strict();
@@ -32,7 +33,7 @@ export const grantExtensionProcessEnvironmentRoute = createRoute({
   path,
   tags: ["Extensions"],
   description:
-    "Allow the selected requested names for this project and the observed extension source. Credential edits keep other grants for the same source. A null value removes the credential and its grant. A names-only request replaces the grant.",
+    "Allow the selected requested names for this project and the observed extension source. Credential edits keep other grants for the same source. A names-only request replaces the grant.",
   request: {
     params,
     body: { content: { "application/json": { schema: grantExtensionProcessEnvironmentSchema } } },
@@ -49,6 +50,25 @@ export const grantExtensionProcessEnvironmentRoute = createRoute({
       content: { "application/json": { schema: errorSchema } },
     },
   },
+});
+
+// Settings edits individual credentials. It must not replace the grant based on an earlier read.
+const fields = grantExtensionProcessEnvironmentSchema.shape;
+const credential = fields.credentials.unwrap();
+const credentialEdits = z
+  .object({
+    sourceIdentity: fields.sourceIdentity,
+    credentials: z.record(credential.keyType, credential.valueType.nullable()),
+  })
+  .strict();
+
+export const editExtensionCredentialsRoute = createRoute({
+  method: "patch",
+  path,
+  tags: ["Extensions"],
+  description: "Save or remove individual credentials. Null revokes only the corresponding name.",
+  request: { params, body: { content: { "application/json": { schema: credentialEdits } } } },
+  responses: grantExtensionProcessEnvironmentRoute.responses,
 });
 
 export const revokeExtensionProcessEnvironmentRoute = createRoute({
@@ -84,18 +104,34 @@ export const getExtensionProcessEnvironmentHandler =
     }
   };
 
+const changeCredentials = async (
+  deps: ExtensionsRouteDeps,
+  c:
+    | Parameters<AppRouteHandler<typeof grantExtensionProcessEnvironmentRoute>>[0]
+    | Parameters<AppRouteHandler<typeof editExtensionCredentialsRoute>>[0],
+  request: CredentialEdit,
+) => {
+  const { projectId, extensionId } = c.req.valid("param");
+  try {
+    return c.json(await deps.extensionProcessEnvironment.grant(projectId, extensionId, request), 200);
+  } catch (error) {
+    const { body, status } = permissionError(error);
+    if (status === 409) return c.json(body, 409);
+    if (status === 404) return c.json(body, 404);
+    return c.json(body, 400);
+  }
+};
+
 export const grantExtensionProcessEnvironmentHandler =
   (deps: ExtensionsRouteDeps): AppRouteHandler<typeof grantExtensionProcessEnvironmentRoute> =>
-  async (c) => {
-    const { projectId, extensionId } = c.req.valid("param");
-    try {
-      return c.json(await deps.extensionProcessEnvironment.grant(projectId, extensionId, c.req.valid("json")), 200);
-    } catch (error) {
-      const { body, status } = permissionError(error);
-      if (status === 409) return c.json(body, 409);
-      if (status === 404) return c.json(body, 404);
-      return c.json(body, 400);
-    }
+  (c) =>
+    changeCredentials(deps, c, c.req.valid("json"));
+
+export const editExtensionCredentialsHandler =
+  (deps: ExtensionsRouteDeps): AppRouteHandler<typeof editExtensionCredentialsRoute> =>
+  (c) => {
+    const body = c.req.valid("json");
+    return changeCredentials(deps, c, { ...body, names: Object.keys(body.credentials) });
   };
 
 export const revokeExtensionProcessEnvironmentHandler =

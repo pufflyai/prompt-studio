@@ -1,7 +1,6 @@
 ---
 "pstdio": patch
 "channels": patch
-"@pstdio/sdk": patch
 "@pstdio/ui": patch
 ---
 

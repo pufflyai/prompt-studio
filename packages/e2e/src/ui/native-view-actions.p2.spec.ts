@@ -227,9 +227,9 @@ test("manage a credential in the extension's own settings", async ({ page, reque
   let storedNames: string[] = [];
   // The host gets the synthetic password. Remounts after Save and Reset read only its presence.
   await page.route(endpoint, async (route) => {
-    if (route.request().method() === "PUT") {
+    if (["PUT", "PATCH"].includes(route.request().method())) {
       const { credentials } = route.request().postDataJSON();
-      writes.push(credentials);
+      writes.push([route.request().method(), credentials]);
       storedNames = credentials.EXPERIMENT_ACCESS_TOKEN ? ["EXPERIMENT_ACCESS_TOKEN"] : [];
     }
     await route.fulfill({ json: { ...permission, storedNames, granted: storedNames } });
@@ -245,6 +245,9 @@ test("manage a credential in the extension's own settings", async ({ page, reque
   await remove.click();
   await save.click();
   await expect(remove).toHaveCount(0);
-  expect(writes).toEqual([{ EXPERIMENT_ACCESS_TOKEN: "synthetic-token" }, { EXPERIMENT_ACCESS_TOKEN: null }]);
+  expect(writes).toEqual([
+    ["PUT", { EXPERIMENT_ACCESS_TOKEN: "synthetic-token" }],
+    ["PATCH", { EXPERIMENT_ACCESS_TOKEN: null }],
+  ]);
   await page.unroute(endpoint);
 });

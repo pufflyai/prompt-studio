@@ -1,9 +1,10 @@
 import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { createRequest } from "@pstdio/sdk/client";
 import { SettingsContentSkeleton, SettingsGroup, SettingsRow } from "@pstdio/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getApiClient } from "@/lib/api";
+import { apiClientOptions, getApiClient } from "@/lib/api";
 import type { SettingsCredentialFieldsProps } from "@/workbench/public/react";
 
 export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
@@ -40,19 +41,30 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
     )
       throw new Error(t("projectSettings.extensionsPanel.credentials.loadError"));
     const names = entries.map(([name]) => name);
-    const updated = await getApiClient()
-      .extensions.processEnvironment.grant(projectId, extensionId, {
-        sourceIdentity: identity,
-        names,
-        credentials: Object.fromEntries(
-          entries.map(([name, input]) => [name, removing.includes(name) ? null : input.value]),
-        ),
-      })
-      .catch(async (error) => {
-        // A stale source must be reloaded before another grant can be issued.
-        await refetch();
-        throw error;
-      });
+    const api = getApiClient().extensions.processEnvironment;
+    const update = removing.length
+      ? createRequest(apiClientOptions())<Awaited<ReturnType<typeof api.get>>>(
+          `/v1/projects/${encodeURIComponent(projectId)}/extension-process-environment/${encodeURIComponent(extensionId)}`,
+          {
+            method: "PATCH",
+            body: {
+              sourceIdentity: identity,
+              credentials: Object.fromEntries(
+                entries.map(([name, input]) => [name, removing.includes(name) ? null : input.value]),
+              ),
+            },
+          },
+        )
+      : api.grant(projectId, extensionId, {
+          sourceIdentity: identity,
+          names,
+          credentials: Object.fromEntries(entries.map(([name, input]) => [name, input.value])),
+        });
+    const updated = await update.catch(async (error) => {
+      // A stale source must be reloaded before another grant can be issued.
+      await refetch();
+      throw error;
+    });
     client.setQueryData(key, updated);
     // The enabled source can change while the host retires the previous credentials.
     if (

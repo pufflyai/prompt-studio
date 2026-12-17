@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
+import type { GrantExtensionProcessEnvironmentInput } from "pstdio-api-contracts";
 import { parseProcessEnvironmentDeclaration, readAcceptedRevision } from "pstdio-extensions";
 import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import type { ProcessEnvironmentGrant } from "./grant-file";
@@ -23,6 +24,10 @@ export const verifiedOrigin = async (source: ProcessEnvironmentSource, releaseRe
   const install = revision.verifiedInstall;
   if (!install || install.sourcePath !== resolve(source.source_path) || install.ref !== source.source_ref) return;
   return digest([registry, source.extension_id, source.source_path]);
+};
+
+export type CredentialEdit = Omit<GrantExtensionProcessEnvironmentInput, "credentials"> & {
+  credentials?: Record<string, string | null>;
 };
 
 export type CheckedSource = ProcessEnvironmentSource & { origin?: string };
