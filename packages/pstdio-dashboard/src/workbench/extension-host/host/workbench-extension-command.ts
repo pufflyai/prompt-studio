@@ -46,6 +46,7 @@ export interface ExecuteWorkbenchExtensionCommandInput {
   mainAdd?: MainAddNavigation;
   workspaceId?: string;
   signal?: AbortSignal;
+  requireReadOnly?: true;
   metadata?: Record<string, unknown>;
   foreground?: true;
   params?: Record<string, unknown>;
@@ -102,6 +103,7 @@ const confirmOwnerAction = async (
 const commandBody = (projectId: string, input: ExecuteWorkbenchExtensionCommandInput): CommandExecuteRequest => ({
   projectId,
   workspaceId: input.workspaceId,
+  ...(input.requireReadOnly && { requireReadOnly: true }),
   params: input.params,
   resource: input.resource,
   slot: input.slot,
@@ -160,6 +162,7 @@ export const executeWorkbenchExtensionCommandResponse = async (
   const declaredCommand = context.metadata?.commands.find((candidate) => candidate.id === commandId);
   const command = declaredCommand ?? context.workbench.commands?.getCommand(commandId)?.command;
   let body = commandBody(context.projectId, input);
+  if (input.requireReadOnly) return context.executeCommand(commandId, body, input.signal);
   if (declaredCommand?.requiresOwnerConfirmation) {
     body = structuredClone(body);
     const rejected = await confirmOwnerAction(context.workbench.commandPalette, declaredCommand, body, input.signal);
@@ -231,6 +234,7 @@ export const executeWorkbenchExtensionCommand = async (
         signal: signal && input.signal ? AbortSignal.any([signal, input.signal]) : (signal ?? input.signal),
       }),
     );
+  if (input.requireReadOnly) return send();
   const operations = context.operations;
   const create = context.createCommandIds?.has(commandId);
   const foreground = input.foreground || input.slot?.kind === "menu";

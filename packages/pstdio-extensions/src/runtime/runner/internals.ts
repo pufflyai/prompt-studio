@@ -19,4 +19,6 @@ export const findPrivateHandler = (runtime: ExtensionRuntime, id: string) =>
   runtime.privateHandlers.find((handler) => handler.id === canonicalRuntimeId(runtime, id));
 
 export const middlewaresFor = (runtime: ExtensionRuntime, commandId: string) =>
-  runtime.middlewares.filter((middleware) => middleware.commandId === commandId);
+  runtime.boardLaneCommands?.has(commandId)
+    ? []
+    : runtime.middlewares.filter((middleware) => middleware.commandId === commandId);

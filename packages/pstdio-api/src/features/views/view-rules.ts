@@ -37,11 +37,28 @@ const validateKanbanSettings = (input: object, fields: BoardField[]) => {
   const settings = parsed.data;
   const groupable = ["none", ...idsFor(fields, "groupable")];
   checkIds([settings.columnGrouping, settings.rowGrouping], groupable, "groupable field");
+  const lanes = settings.swimlanes;
+  if (lanes && lanes !== "extension") {
+    const field = fields.find((f) => f.id === lanes.field && f.groupable && f.kind === "enum");
+    if (!field || [settings.columnGrouping, settings.rowGrouping].includes(lanes.field))
+      throw new BoardViewError("Choose a single-select swimlane field different from both groupings.");
+    if (lanes.values) {
+      if (new Set(lanes.values).size !== lanes.values.length)
+        throw new BoardViewError("Choose each swimlane value once.");
+      if (field.options)
+        checkIds(
+          lanes.values,
+          field.options.map((option) => option.value),
+          "swimlane value",
+        );
+    }
+  }
   checkIds(settings.displayProperties, idsFor(fields, "displayable"), "displayable field");
   return settings;
 };
 /** Normalizes a resource list's levels the way the list shows them, so a grouping change never fails. */
 const resolveResourceListSettings = (settings: KanbanViewSettings, fields: BoardField[]) => {
+  if (settings.swimlanes) throw new BoardViewError("Swimlanes require a board.");
   if (settings.viewMode !== "list" || settings.rowGrouping !== "none")
     throw new BoardViewError("Resource lists require list display; use subGroupings for more grouping levels.");
   checkIds(settings.subGroupings ?? [], idsFor(fields, "groupable"), "groupable field");

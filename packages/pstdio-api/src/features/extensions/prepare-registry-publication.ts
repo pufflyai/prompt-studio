@@ -37,7 +37,7 @@ export const prepareRegistryPublication = async (
         preparedRevision: installed.preparedRevision,
         definitionOnly: true,
       });
-      const runtime = normalizeExtensionSources(loaded ? [loaded] : [], diagnostics);
+      const runtime = normalizeExtensionSources(loaded ? [loaded] : [], diagnostics, { isolatedSource: true });
       if (!loaded || runtime.diagnostics.some((item) => item.severity === "error"))
         throw new Error("Contribution preview preparation failed.");
       const extensionId = loaded.manifest.id;

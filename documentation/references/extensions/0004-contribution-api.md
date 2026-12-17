@@ -672,7 +672,51 @@ defineView({
 });
 ```
 
+### Board swimlanes
+
+In a board view, set `settings.swimlanes` to `{ field: "track", values: ["web", "mobile"] }` to show one horizontal lane per selected option. Use a groupable, single-select enum field different from `columnGrouping` and `rowGrouping`. Omit `values` to follow all options in field order. Views default to **None**. Set `swimlanes` to `null` to turn lanes off. Choose **Extension lane** (`"extension"`) to show the optional extension row under the same status grouping.
+
+In **Display settings**, choose **Swimlanes** and the field. Drag a lane by its name or grip to move it up or down. On a touch screen, press and hold before dragging. Use **×** to remove a lane and **+** beside its name to add it back. Removing the last lane turns swimlanes off. Select the field again to restore its lanes. **Other** collects options without a dedicated lane. Tickets without a value have a separate lane. **Save view** remembers the layout. List mode keeps the setting for the next switch to the board.
+
+Each cell retains its own sub-groups. A drop into a named lane updates the lane field together with the destination column and any targeted sub-group. **Other** accepts moves only within that lane. Lane counts reflect loaded cards, with a plus sign while another page is available. The board uses the view's existing filters and sorting. A configured swimlane layout replaces the optional compact extension lane in that view.
+
 Data table columns can declare `type` (`"string"`, `"number"`, or `"date"`) and `groupable: true`. Without a type, a column whose values are all numbers is a number field and every other column is text. Columns are filterable by default. Declare `filterable: false` on a column to exclude it from Filter and reject saved rules for it. Query-returned columns use the same option and take precedence over declared columns. Disabling filtering keeps display, sorting, and grouping available. Only groupable columns appear under Grouping in the table's Display menu. Tables group by exact value; empty values form a last "No <column>" group.
+
+### Extension lane example
+
+A companion can supply a compact row above the board. Select **Extension lane** in **Display settings** to show it. This example targets a board with a `ready` status and a string field named `team`. Selecting **Design** filters the cards by team.
+
+```ts
+import { defineCommand, defineExtension } from "@pstdio/sdk/extensions";
+
+const teams = defineCommand({
+  id: "teams",
+  title: "Teams",
+  readOnly: true,
+  run: async (_ctx, params: Record<string, unknown>) => {
+    const design = {
+      id: "design",
+      title: "Design",
+      columnKey: "ready",
+      rule: { attributeId: "team", condition: "is", value: "design" },
+    };
+    const visible = Array.isArray(params.columnKeys) && params.columnKeys.includes("ready");
+    const matches = !params.rowId || params.rowId === design.id;
+    return { rows: visible && matches ? [design] : [], nextCursor: null };
+  },
+});
+
+export default defineExtension({
+  commands: [teams],
+  boardLanes: [{
+    target: { kind: "view", extensionId: "example.tasks", id: "tickets" },
+    columnGrouping: "status",
+    query: teams.ref,
+  }],
+});
+```
+
+Use dedicated read-only commands for the query and optional disclosure. For paged boards, the target query must apply the supplied lane rules before computing counts and pages. See [Compact board lanes](0014-api-versioning.md#compact-board-lanes-api-067) for compatibility and request limits.
 
 ### Inline charts and row height (on main)
 

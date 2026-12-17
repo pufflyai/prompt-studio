@@ -51,6 +51,13 @@ const SAVED_VIEWS: KanbanRendererSavedView[] = [
     sorts: [],
   },
   {
+    id: "swimlanes",
+    title: "By priority",
+    settings: { ...viewSettings("board", ["id"]), rowGrouping: "component", swimlanes: { field: "priority" } },
+    filter: { conjunction: "and", rules: [] },
+    sorts: [],
+  },
+  {
     id: "my-work",
     title: "My work",
     settings: viewSettings("list", ["assignee", "priority"]),

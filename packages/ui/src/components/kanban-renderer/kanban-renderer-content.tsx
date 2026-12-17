@@ -1,11 +1,12 @@
 import { Box } from "@chakra-ui/react";
 import type { ReactNode } from "react";
-
 import { EmptyState } from "@/components/primitives/empty-state";
 import { CollectionFilterEmptyState } from "../collection-view/collection-filter-empty-state";
 import { CollectionViewEmptyState } from "../collection-view/collection-view-empty-state";
+import type { RenderBoardLane } from "./kanban-renderer-board";
 import { KanbanRendererBoard, type KanbanRendererBoardColumn } from "./kanban-renderer-board";
 import { KanbanRendererList, type KanbanRendererListItem } from "./kanban-renderer-list";
+import type { Swimlane } from "./swimlanes";
 import type { KanbanRendererPendingCreation, KanbanRendererSettings } from "./types";
 
 interface KanbanRendererEmptyStateProps {
@@ -16,6 +17,9 @@ interface KanbanRendererEmptyStateProps {
 }
 
 interface KanbanRendererContentProps {
+  renderLane?: RenderBoardLane;
+  swimlanes?: Swimlane[];
+  swimlaneKey?: string;
   onLoadMore?: () => void;
   loadingMore?: boolean;
   pageCursor?: string | null;
@@ -39,7 +43,7 @@ interface KanbanRendererContentProps {
   onBoardMoveItem: (
     rowId: string,
     targetColumnId: string,
-    context?: { beforeItemId?: string; targetGroupKey?: string },
+    context?: { targetLane?: string; beforeItemId?: string; targetGroupKey?: string },
   ) => Promise<void> | void;
   onBoardMoveToGroup: (
     rowId: string,
@@ -89,7 +93,7 @@ export const KanbanRendererContent = (props: KanbanRendererContentProps) => {
   } = props;
 
   if (contentPlaceholder !== undefined) return contentPlaceholder;
-  if (sourceCount > 0 && visibleCount === 0 && search.trim())
+  if (!(props.renderLane && viewMode === "board") && sourceCount > 0 && visibleCount === 0 && search.trim())
     return <CollectionViewEmptyState search={search} onClearSearch={onClearSearch} />;
 
   const filteredOut = sourceCount > 0 && filteredCount === 0;
@@ -102,10 +106,14 @@ export const KanbanRendererContent = (props: KanbanRendererContentProps) => {
   if (viewMode === "board") {
     return (
       <>
+        {boardColumns.length === 0 && props.renderLane?.(boardColumns)}
         {filterMessage}
         <Box flex="1" minH="0">
           {boardColumns.length > 0 ? (
             <KanbanRendererBoard
+              key={props.swimlanes ? props.swimlaneKey : undefined}
+              swimlanes={props.swimlanes}
+              renderLane={props.renderLane}
               onLoadMore={props.onLoadMore}
               loadingMore={props.loadingMore}
               pageCursor={props.pageCursor}

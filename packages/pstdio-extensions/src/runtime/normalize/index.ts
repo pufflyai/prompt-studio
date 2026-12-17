@@ -5,6 +5,7 @@ import type { LoadedExtensionSource } from "../loader";
 import { createAccumulator, createRegistryIndex } from "./accumulator";
 import { registerAppearance } from "./appearance";
 import { registerArtifactMounts } from "./artifact-mounts";
+import { normalizeBoardLanes } from "./board-lanes";
 import { registerCommandPaletteResources } from "./command-palette-resources";
 import { registerCommands } from "./commands";
 import { collectCompositionContributions, validateCompositionRelationships } from "./composition";
@@ -32,6 +33,8 @@ import { validateViewHeaders } from "./view-headers";
 import { registerWebviewValidation } from "./webview-validation";
 
 type NormalizeExtensionSourcesOptions = {
+  /** Inspect one install candidate before other project extensions are available. */
+  isolatedSource?: boolean;
   /** The project's local folder. Repo-scoped sources inside its `.pstdio/extensions` override other copies. */
   projectFolder?: string;
 };
@@ -140,6 +143,7 @@ export const normalizeExtensionSources = (
   validateViewHeaders(runtime);
   validatePageNavigationTargets(runtime);
   normalizeResourcePresentations(runtime);
+  normalizeBoardLanes(runtime, options.isolatedSource);
 
   return runtime;
 };

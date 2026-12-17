@@ -32,6 +32,8 @@ export interface KanbanRendererCreateRequest extends KanbanRendererCreateSubmiss
 }
 
 export interface KanbanRendererQueryState {
+  laneBase?: { extensionId: string; rule: import("@pstdio/sdk/extensions").ViewFilterRule };
+  laneSelection?: import("@pstdio/sdk/extensions").KanbanLaneSelection;
   page?: CollectionPageRequest;
   pageParams?: import("@pstdio/sdk/extensions").PageParams;
   /** The resource bound to the rendering placement. A board outside Main does not query Main's resource. */
@@ -66,6 +68,18 @@ export interface KanbanRendererContribution<
   TNode = unknown,
   TIcon = unknown,
 > {
+  lane?: {
+    extensionId: string;
+    columnGrouping?: string;
+    query(
+      input: Omit<import("@pstdio/sdk/extensions").KanbanLaneQuery, "projectId" | "viewId">,
+      signal: AbortSignal,
+    ): Promise<import("@pstdio/sdk/extensions").KanbanLanePage>;
+    disclose?(
+      input: Omit<import("@pstdio/sdk/extensions").KanbanLaneDisclosure, "projectId" | "viewId">,
+      signal: AbortSignal,
+    ): Promise<import("@pstdio/sdk/extensions").KanbanLaneDetails>;
+  };
   /** Binds this renderer to one placement, so its queries, writes and metadata stay with that placement. */
   forPlacement?(binding: KanbanRendererPlacementBinding): Partial<KanbanRendererContribution<TRow, TNode, TIcon>>;
   /** Captured host identity; never infer a hidden view's project from current selection. */

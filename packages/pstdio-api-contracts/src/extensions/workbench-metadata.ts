@@ -19,7 +19,11 @@ import {
 import { workbenchExtensionConnectionRecordSchema } from "./connections";
 import { extensionControlsRendererRecordSchema } from "./controls-renderer";
 import { extensionDataTableRendererRecordSchema } from "./data-table-renderer";
-import { extensionCommandPaletteResourceRecordSchema, extensionKanbanRendererRecordSchema } from "./kanban-renderer";
+import {
+  extensionCommandPaletteResourceRecordSchema,
+  extensionKanbanRendererRecordSchema,
+  kanbanLaneRecordSchema,
+} from "./kanban-renderer";
 import { extensionKeybindingRecordSchema } from "./keybindings";
 import { navigationTargetSchema } from "./navigation-target-metadata";
 import { workbenchExtensionPageRecordSchema } from "./page-metadata";
@@ -27,7 +31,7 @@ import { regionSettingsSchema, workbenchPlacementPresentationSchema } from "./pl
 import { workbenchHarnessRecordSchema, workbenchWorkspaceTypeRecordSchema } from "./provider-metadata";
 import { extensionFileRendererRecordSchema, extensionTreeRendererRecordSchema } from "./renderers";
 import { placementItemSchema } from "./resource-binding-metadata";
-import { resourcePresentationRecordSchema } from "./resource-presentation";
+import { resourceHierarchyProviderMetadataSchema, resourcePresentationRecordSchema } from "./resource-presentation";
 import { extensionSettingDefinitionRecordSchema, extensionSettingsSectionRecordSchema } from "./settings";
 import { viewToolbarActionSchema } from "./view-toolbar-action";
 import { resourceChangeProviderMetadataSchema } from "./workbench-resource-changes";
@@ -273,6 +277,13 @@ const workbenchExtensionStatusBarItemRecordSchema = z.object({
   when: normalizedWhenSchema.optional(),
 });
 
+const workbenchExtensionAssetRecordSchema = z.object({
+  id: z.string(),
+  localId: z.string(),
+  extensionId: z.string(),
+  title: localizableStringSchema.optional(),
+});
+
 export const workbenchExtensionMetadataSchema = z.object({
   composition: projectCompositionSchema.optional(),
   projectSetups: z
@@ -289,10 +300,9 @@ export const workbenchExtensionMetadataSchema = z.object({
   placements: z.array(workbenchExtensionPlacementRecordSchema),
   resourceChangeProviders: z.array(resourceChangeProviderMetadataSchema).optional(),
   resourceKinds: z.array(workbenchExtensionResourceKindRecordSchema),
+  boardLanes: z.array(kanbanLaneRecordSchema).optional(),
   resourcePresentations: z.array(resourcePresentationRecordSchema).optional(),
-  resourceHierarchyProviders: z
-    .array(z.object({ id: z.string(), extensionId: z.string(), resourceKind: resourceKindRefSchema }))
-    .optional(),
+  resourceHierarchyProviders: z.array(resourceHierarchyProviderMetadataSchema).optional(),
   navigationItems: z.array(workbenchExtensionNavigationItemRecordSchema),
   navigationTrees: z.array(workbenchExtensionNavigationTreeRecordSchema),
   statusBarItems: z.array(workbenchExtensionStatusBarItemRecordSchema),
@@ -319,26 +329,8 @@ export const workbenchExtensionMetadataSchema = z.object({
   connections: z.array(workbenchExtensionConnectionRecordSchema).optional(),
   workspaceTypes: z.array(workbenchWorkspaceTypeRecordSchema).optional(),
   harnesses: z.array(workbenchHarnessRecordSchema).optional(),
-  skills: z
-    .array(
-      z.object({
-        id: z.string(),
-        localId: z.string(),
-        extensionId: z.string(),
-        title: localizableStringSchema.optional(),
-      }),
-    )
-    .optional(),
-  templates: z
-    .array(
-      z.object({
-        id: z.string(),
-        localId: z.string(),
-        extensionId: z.string(),
-        title: localizableStringSchema.optional(),
-      }),
-    )
-    .optional(),
+  skills: z.array(workbenchExtensionAssetRecordSchema).optional(),
+  templates: z.array(workbenchExtensionAssetRecordSchema).optional(),
   templateTypes: z
     .array(
       z.object({
@@ -352,16 +344,7 @@ export const workbenchExtensionMetadataSchema = z.object({
       }),
     )
     .optional(),
-  themes: z
-    .array(
-      z.object({
-        id: z.string(),
-        localId: z.string(),
-        extensionId: z.string(),
-        title: localizableStringSchema.optional(),
-      }),
-    )
-    .optional(),
+  themes: z.array(workbenchExtensionAssetRecordSchema).optional(),
   diagnostics: z.array(extensionDiagnosticSchema),
 });
 

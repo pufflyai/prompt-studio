@@ -1,4 +1,4 @@
-import type { ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
+import type { ViewFilterGroup, ViewFilterRule, ViewSort } from "@pstdio/sdk/extensions";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
 import { findField, formatFieldText } from "../collection-view/collection-view-fields";
 import { filterRowsByView } from "../collection-view/collection-view-filter";
@@ -24,6 +24,7 @@ export const rowEyebrow = (row: KanbanRendererRow) => {
 
 interface NarrowKanbanRowsInput<TRow extends KanbanRendererRow> {
   providerFiltered?: boolean;
+  laneRules?: ViewFilterRule[];
   rows: TRow[];
   filter: ViewFilterGroup;
   fields: AttributeDescriptor[];
@@ -52,7 +53,15 @@ export const narrowKanbanRows = <TRow extends KanbanRendererRow>(input: NarrowKa
       return field ? formatFieldText(row, field) : [];
     }),
   ];
-  const filteredRows = filterRowsByView(rows, filter, fields);
+  const matchingView = filterRowsByView(rows, filter, fields);
+  const filteredRows = input.laneRules?.length
+    ? filterRowsByView(
+        matchingView,
+        { conjunction: "and", rules: input.laneRules },
+        // Lane rules may target fields hidden from the user-facing filter menu.
+        fields.map((field) => (field.filterable === false ? { ...field, filterable: true } : field)),
+      )
+    : matchingView;
   const visibleRows = searchRows(filteredRows, search, searchTexts);
   const columns = groupRows(filteredRows, {
     attributes,

@@ -8,6 +8,7 @@ import type {
 import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
 import type { RuntimeCommandRecord, RuntimeMiddlewareRecord } from "../../types/runtime";
 import { ExtensionDefinitionMismatchError } from "../backend-process/protocol";
+import { approvedLaneParams, boardLaneResult, validateExtensionInvocation } from "./board-lane-invocation";
 import { validateCollectionQueryRequest, validateCollectionQueryResult } from "./collection-query";
 import { readCommandRejection } from "./command-rejection";
 import { createCommandStreamWriter } from "./command-stream";
@@ -20,13 +21,13 @@ import {
   asExtension,
   holdsAdmission,
   overloadedOutcome,
+  ownerConfirmationRejection,
   runAuthorizedInvocation,
   withAdmission,
 } from "./invocation-admission";
 import { changedInvocationRejection, type MiddlewareChainResult, runMiddlewareChain } from "./middleware";
 import { createInvocationScope, type InvocationScope } from "./scope";
 import type { CommandRunnerEnvironment, InternalExecuteInput } from "./types";
-import { validateCommandParams } from "./validate-params";
 
 const streamCancelled = (input: InternalExecuteInput, scope: InvocationScope) =>
   Boolean(input.onChunk && scope.signal.aborted);
@@ -87,20 +88,9 @@ export const executeExtensionCommand = async (
   }
 };
 
-const ownerConfirmationRejection = (
-  record: RuntimeCommandRecord,
-  input: InternalExecuteInput,
-  env: CommandRunnerEnvironment,
-): CommandOutcome | undefined => {
-  if (!record.requiresOwnerConfirmation || (input.depth === 0 && env.invocationAuthority?.subject?.kind === "human"))
-    return;
-  return {
-    ok: false,
-    status: "rejected",
-    code: "owner_confirmation_required",
-    reason: "Confirm this action in the signed-in owner's workbench.",
-  };
-};
+// Automatic board reads must not trigger lifecycle subscribers that can perform writes.
+const commandLifecycle = (state: RunnerState, id: string) =>
+  state.runtime.boardLaneCommands?.has(id) ? undefined : state.dispatcher;
 
 const runExtensionCommand = async (
   state: RunnerState,
@@ -132,6 +122,7 @@ const runExtensionCommand = async (
 
   if (input.onChunk && !record.stream)
     return { ok: false, status: "error", code: "command_not_streamable", reason: "Command does not declare a stream." };
+  const lifecycle = commandLifecycle(state, record.id);
   const lifecycleOrigin = { ...input, signal: input.onChunk ? scope.signal : undefined };
   const writer = createCommandStreamWriter(input.onChunk, scope.signal);
   scope.register(writer.close);
@@ -189,7 +180,7 @@ const runExtensionCommand = async (
     );
 
   const requestedPayload = buildRequestPayload(record, initialInvocation, invocationId, input.projectId, input.source);
-  await state.dispatcher.dispatch(lifecycleEventId("requested", record.id), requestedPayload, lifecycleOrigin);
+  await lifecycle?.dispatch(lifecycleEventId("requested", record.id), requestedPayload, lifecycleOrigin);
 
   let middlewareResult: MiddlewareChainResult;
   try {
@@ -206,7 +197,7 @@ const runExtensionCommand = async (
 
   if (middlewareResult.status === "reject") {
     const rejectedPayload = { ...requestedPayload, ...middlewareResult.rejection };
-    await state.dispatcher.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, lifecycleOrigin);
+    await lifecycle?.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, lifecycleOrigin);
     return withNotices(
       {
         ok: false,
@@ -219,7 +210,7 @@ const runExtensionCommand = async (
 
   const finalInvocation = middlewareResult.invocation;
 
-  const validation = validateCommandParams(record.params, finalInvocation.params);
+  const validation = validateExtensionInvocation(state.runtime, record, input.projectId, finalInvocation);
   if (!validation.ok) {
     const rejectedPayload = {
       ...requestedPayload,
@@ -227,29 +218,31 @@ const runExtensionCommand = async (
       code: "invalid_params",
       reason: validation.reason,
     };
-    await state.dispatcher.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, lifecycleOrigin);
+    await lifecycle?.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, lifecycleOrigin);
     return withNotices({ ok: false, status: "rejected", code: "invalid_params", reason: validation.reason }, notices);
   }
 
+  const approvedParams = approvedLaneParams(state.runtime, record.id, finalInvocation.params);
   const startedPayload = {
     ...requestedPayload,
     params: finalInvocation.params,
     resource: finalInvocation.resource,
   };
 
-  await state.dispatcher.dispatch(lifecycleEventId("started", record.id), startedPayload, lifecycleOrigin);
+  await lifecycle?.dispatch(lifecycleEventId("started", record.id), startedPayload, lifecycleOrigin);
 
   const start = Date.now();
   try {
     if (input.signal?.aborted) throw input.signal.reason;
     const ctx = { ...buildCommandCtx(finalInvocation), stream: writer };
-    const value = await runAuthorizedInvocation(state.deps.authorizeInvocation, record.extensionId, () => {
+    const raw = await runAuthorizedInvocation(state.deps.authorizeInvocation, record.extensionId, () => {
       scope.signal.throwIfAborted();
       return asExtension(record.extensionId, record.id, input.projectId, () => record.run(ctx, finalInvocation.params));
     });
+    const value = boardLaneResult(state.runtime, record.id, approvedParams, raw);
     if (streamCancelled(input, scope)) throw scope.signal.reason;
     const elapsedMs = Date.now() - start;
-    await state.dispatcher.dispatch(
+    await lifecycle?.dispatch(
       lifecycleEventId("completed", record.id),
       {
         ...startedPayload,
@@ -262,7 +255,7 @@ const runExtensionCommand = async (
   } catch (err) {
     const rejection = readCommandRejection(err, scope.signal);
     if (rejection) {
-      await state.dispatcher.dispatch(
+      await lifecycle?.dispatch(
         lifecycleEventId("rejected", record.id),
         { ...startedPayload, ...rejection },
         lifecycleOrigin,
@@ -271,7 +264,7 @@ const runExtensionCommand = async (
     }
     const elapsedMs = Date.now() - start;
     const error = serializeCommandFailure(state, err);
-    await state.dispatcher.dispatch(
+    await lifecycle?.dispatch(
       lifecycleEventId("failed", record.id),
       {
         ...startedPayload,

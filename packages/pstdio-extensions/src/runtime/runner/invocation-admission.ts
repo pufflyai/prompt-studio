@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { CommandOutcome } from "@pstdio/sdk/extensions";
 import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
+import type { RuntimeCommandRecord } from "../../types/runtime";
+import type { CommandRunnerEnvironment, InternalExecuteInput } from "./types";
 
 /**
  * Commands of one extension share this allowance across every project, so opening more projects
@@ -82,3 +84,18 @@ export const runAuthorizedInvocation = <T>(
   extensionId: string,
   invoke: () => T | Promise<T>,
 ) => (authorize ? authorize(extensionId, invoke) : invoke());
+
+export const ownerConfirmationRejection = (
+  record: RuntimeCommandRecord,
+  input: InternalExecuteInput,
+  env: CommandRunnerEnvironment,
+): CommandOutcome | undefined => {
+  if (!record.requiresOwnerConfirmation || (input.depth === 0 && env.invocationAuthority?.subject?.kind === "human"))
+    return;
+  return {
+    ok: false,
+    status: "rejected",
+    code: "owner_confirmation_required",
+    reason: "Confirm this action in the signed-in owner's workbench.",
+  };
+};

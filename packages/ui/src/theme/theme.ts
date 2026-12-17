@@ -24,6 +24,7 @@ import { folderPickerSlotRecipe } from "./recipes/folder-picker";
 import { fieldsetSlotRecipe } from "./recipes/form";
 import { inputRecipe } from "./recipes/input";
 import { kanbanBoardColumnSlotRecipe } from "./recipes/kanban-board-column";
+import { kanbanLaneRowSlotRecipe } from "./recipes/kanban-lane-row";
 import { kbdRecipe } from "./recipes/kbd";
 import { keyboardBubbleSlotRecipe } from "./recipes/keyboard-bubble";
 import { keyframeTimelineRecipe } from "./recipes/keyframe-timeline";
@@ -121,6 +122,7 @@ const config = defineConfig({
       dataTable: dataTableRecipe,
       documentPresence: documentPresenceSlotRecipe,
       kanbanBoardColumn: kanbanBoardColumnSlotRecipe,
+      kanbanLaneRow: kanbanLaneRowSlotRecipe,
       scrollArea: scrollAreaSlotRecipe,
       queuedFollowUp: queuedFollowUpRecipe,
       tag: tagSlotRecipe,
