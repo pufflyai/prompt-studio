@@ -1,9 +1,10 @@
 import { Box, Flex, Text, useSlotRecipe } from "@chakra-ui/react";
-import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useContext, useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { type PromptCommand, PromptEditor } from "../../rich-text";
 import type { PromptSelectionSnapshot } from "../../rich-text/prompt-input/plugins/preserve-selection-plugin";
+import { ReferenceSearchContext } from "../../rich-text/shared/reference-context";
 import { createSerializedPromptState } from "../utils/editor-state";
 import { ChatInputActionRow } from "./chat-input-action-row";
 import {
@@ -146,6 +147,7 @@ export const ChatInputEditor = (props: EditorProps) => {
     commands = [],
   } = props;
 
+  const references = useContext(ReferenceSearchContext);
   const request = useComposerRequest(questionPrompt, decision);
   const showDraftWithQuestion = request?.kind === "question" && keepDraftVisibleForQuestion;
   const occupied = Boolean(request) && !showDraftWithQuestion;
@@ -278,6 +280,8 @@ export const ChatInputEditor = (props: EditorProps) => {
                 placeholder={<ChatInputPlaceholder placeholder={placeholder} />}
                 onChange={(nextText, state) => {
                   const serialized = JSON.stringify(state);
+                  // Only user edits drop picks. The pre-submit clear must retain their identities until send.
+                  references?.prune(nextText);
                   draft.change(nextText, serialized);
                   onEditorStateChange?.(nextText, serialized);
                   history.change(nextText);

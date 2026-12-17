@@ -35,11 +35,15 @@ export const activityEntryLinks = async (
   input: PublishResourceActivity,
   author: ActivityAuthor,
 ) => {
+  let discussionSessionId = author.type === "agent" ? author.id : undefined;
   if (input.replyToId) {
     const parent = resourceActivityEntrySchema.parse((await records.read(`entry/${input.replyToId}`)).value);
     if (resourceKey(parent.resource) !== resourceKey(resource) || parent.kind !== "comment" || parent.replyToId)
       throw new Error("Reply requires a discussion on this resource.");
+    discussionSessionId = parent.sessionId;
   }
+  // The source is validated by Activity. Targeted comments get a session only on handoff.
+  if (input.kind !== "comment" || input.target) discussionSessionId = undefined;
   let reviewQuote: string | undefined;
   if (input.reviewFinding) {
     const { reviewId, index } = input.reviewFinding;
@@ -67,5 +71,5 @@ export const activityEntryLinks = async (
       throw new Error("Attachment belongs to another resource.");
     attachments.push(value.attachment);
   }
-  return { attachments, reviewQuote };
+  return { attachments, reviewQuote, discussionSessionId };
 };

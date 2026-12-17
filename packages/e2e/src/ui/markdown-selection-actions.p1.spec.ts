@@ -89,6 +89,16 @@ test("selected text opens an editable comment popover and publishes the authored
     const replyPopover = page.getByRole("dialog", { name: "Reply", exact: true });
     const replyInput = replyPopover.getByRole("textbox", { name: "Leave a reply…", exact: true });
     await expect(replyInput).toBeFocused();
+    const target = await createPlannerTicket(request, uiOrigin, project.id, { content: "# Discuss keyboard handling" });
+    await replyInput.pressSequentially("Compare #keybo");
+    const option = page.getByRole("option", { name: /Discuss keyboard handling/ });
+    await expect(option).toBeVisible();
+    await option.click({ delay: 100 });
+    await expect(replyInput.locator("[data-resource-reference]")).toHaveText(`#${target.shorthand}`);
+    await page.keyboard.press("Escape");
+    await expect(replyPopover).toHaveCount(0);
+    await thread.getByRole("button", { name: "Continue reply", exact: true }).click();
+    await expect(replyInput.locator("[data-resource-reference]")).toHaveText(`#${target.shorthand}`);
     await replyInput.fill("Clarify the timeout budget.");
     const receivedReply = Promise.withResolvers<void>();
     const releaseReply = Promise.withResolvers<void>();
@@ -147,6 +157,22 @@ test("selected text opens an editable comment popover and publishes the authored
     await expect(activity.getByRole("alert")).toHaveCount(0);
     await expect(thread.getByText("Independent top-level draft.", { exact: true })).toHaveCount(0);
 
+    await commentInput.pressSequentially("#keybo");
+    await expect(page.getByRole("option", { name: /Discuss keyboard handling/ })).toBeVisible();
+    await commentInput.press("Enter");
+    await expect(commentInput.locator("[data-resource-reference]")).toHaveText(`#${target.shorthand}`);
+    await commentInput.press("Enter");
+    await expect(activity.getByRole("button", { name: `#${target.shorthand}`, exact: true })).toBeVisible();
+
+    await expect(commentInput).toHaveText("");
+    await commentInput.click();
+    await commentInput.pressSequentially(`Typed #${target.shorthand}`);
+    await expect(page.getByRole("option", { name: /Discuss keyboard handling/ })).toBeVisible();
+    await commentInput.press("Enter");
+    await expect(page.locator("[data-reference-menu]")).toBeHidden();
+    await expect(commentInput).toContainText(`Typed #${target.shorthand}`);
+    await commentInput.press("Enter");
+    await expect(activity.getByRole("button", { name: `#${target.shorthand}`, exact: true })).toHaveCount(2);
     await selectPassage();
     const ask = toolbar.getByRole("button", { name: "Ask agent", exact: true });
     await expect(ask).toBeVisible();

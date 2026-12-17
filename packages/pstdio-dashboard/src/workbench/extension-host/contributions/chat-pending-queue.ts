@@ -54,6 +54,8 @@ export const createPendingChatQueuePresentation = (messageClaims: Map<string, st
     if (!item.queue && !receipt) return { transcript: item };
     if (receipt) claimQueuedReceipt(claims, receipts, { ...item, queue: true }, receipt, echo);
     if (receipt || echo) {
+      // Only a matching receipt can confirm a rejected submission.
+      item.onQueueReceipt?.();
       return { pending: !item.accepted && !item.failure ? { ...item, queue: true, echoed: true } : undefined };
     }
     return {

@@ -59,6 +59,9 @@ describe("createCommandPaletteResourceRegistry", () => {
     });
 
     const results = await registry.queryProviders({ query: "x", limit: 5 });
+    await expect(
+      registry.queryProviders({ query: "x", limit: 5, page: { next: new Map(), requireComplete: true } }),
+    ).rejects.toThrow("provider exploded");
 
     expect(results).toEqual([
       { providerId: "ok", title: "Ok", results: [ok] },

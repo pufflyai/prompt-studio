@@ -138,6 +138,7 @@ export const createChatSessionProvider = (source: {
         }
       : undefined,
     stageDraft: localDraft?.save,
+    draftSkills: localDraft?.skills,
     watch: body.stream
       ? (signal) => {
           const input = source.input();
@@ -161,7 +162,9 @@ export const createChatSessionProvider = (source: {
         }
       : undefined,
   });
-  const stored = localDraft?.read();
+  const stored = localDraft?.read(
+    view.extensionId === "pstdio.session-browser" ? { session, projectId: input.projectId } : undefined,
+  );
   if (stored) session.storedDraft.restore(stored);
   return {
     session,

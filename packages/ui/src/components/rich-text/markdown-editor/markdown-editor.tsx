@@ -1,3 +1,6 @@
+import { $markdownBadges, $restoreMarkdownReferences } from "../shared/reference-badges";
+import { ReferenceSearchContext } from "../shared/reference-context";
+import { ReferenceMenuPlugin } from "../shared/reference-menu-plugin";
 import "../theme/rich-text-theme.css";
 
 import { Box, Flex } from "@chakra-ui/react";
@@ -10,7 +13,7 @@ import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { TabIndentationPlugin } from "@lexical/react/LexicalTabIndentationPlugin";
 import { $addUpdateTag, $getRoot } from "lexical";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { ContentEditable } from "../shared/components/content-editable";
 import { editorNodes, editorTheme, editorTransformers } from "../shared/editor-config";
 import { type MarkdownDocumentBinding, MarkdownDocumentContext } from "../shared/markdown-document-context";
@@ -159,6 +162,8 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const sourceDocumentRef = useRef<ReturnType<typeof createMarkdownSourceDocument> | null>(null);
   sourceDocumentRef.current ??= createMarkdownSourceDocument(body, resolveMarkdownUrl);
   const sourceDocument = sourceDocumentRef.current;
+  const references = useContext(ReferenceSearchContext);
+  const readDraft = () => joinFrontmatter(frontmatter, sourceDocument.exportFromLexical($getRoot()));
   const [floatingToolbarAnchorElem, setFloatingToolbarAnchorElem] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -174,6 +179,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       // that tag for their inserts, so ignoring history-merge would swallow them.
       $addUpdateTag(INITIAL_IMPORT_TAG);
       sourceDocument.importToLexical();
+      if (references?.picks) $restoreMarkdownReferences(references.picks, defaultState);
     },
     onError: (error: Error) => console.error(error),
     editable: isEditable,
@@ -216,15 +222,11 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
               {!collaboration && <MarkdownHistoryPlugin />}
               <LinkPlugin />
               <ListPlugin />
+              <ReferenceMenuPlugin readDraft={readDraft} />
               <ListMarkerWidthPlugin />
               {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
               <MarkdownChecklistPlugin />
-              {isEditable ? (
-                <MarkdownEnterPlugin
-                  onSubmit={onSubmit}
-                  exportMarkdown={() => joinFrontmatter(frontmatter, sourceDocument.exportFromLexical($getRoot()))}
-                />
-              ) : null}
+              {isEditable ? <MarkdownEnterPlugin onSubmit={onSubmit} exportMarkdown={readDraft} /> : null}
               {isEditable ? <MarkdownShortcutPlugin transformers={editorTransformers} /> : null}
               <CodeHighlightingPlugin />
               <ImportCodeBlocksPlugin />
@@ -268,9 +270,9 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
                     // never touched.
                     if (tags.has(INITIAL_IMPORT_TAG)) return;
                     editorState.read(() => {
-                      const root = $getRoot();
-                      const markdownBody = sourceDocument.exportFromLexical(root);
-                      onChange?.(joinFrontmatter(frontmatter, markdownBody));
+                      const markdown = readDraft();
+                      references?.syncBadges?.(markdown, $markdownBadges(markdown));
+                      onChange?.(markdown);
                     });
                   }}
                 />

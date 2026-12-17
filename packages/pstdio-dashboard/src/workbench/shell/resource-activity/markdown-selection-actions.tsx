@@ -1,6 +1,13 @@
 import { IconButton } from "@chakra-ui/react";
 import { editorSlots } from "@pstdio/sdk/extensions";
-import { AlertMessage, ScopedPopover as Popover, Portal, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import {
+  AlertMessage,
+  ScopedPopover as Popover,
+  Portal,
+  ReferenceSearchContext,
+  resolveIconComponent,
+  Tooltip,
+} from "@pstdio/ui";
 import { useMarkdownEditor } from "@pstdio/ui/rich-text";
 import { CircleHelp, MessageSquare } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -36,6 +43,7 @@ export const ResourceMarkdownSelectionActions = (props: {
     context: { resource: placement?.resource, placement: placement?.placementIdentity },
   });
   const close = () => {
+    activity?.references?.prune("");
     setDraft(undefined);
     editor.clearHighlight();
   };
@@ -129,12 +137,17 @@ export const ResourceMarkdownSelectionActions = (props: {
                 borderWidth="0"
               >
                 {draft && (
-                  <MarkdownCommentComposer
-                    draft={draft}
-                    onChange={setDraft}
-                    onPosted={() => close()}
-                    publish={activity.publish}
-                  />
+                  <ReferenceSearchContext.Provider value={activity.references}>
+                    <MarkdownCommentComposer
+                      draft={draft}
+                      onChange={(next) => {
+                        activity.references?.prune(next.body);
+                        setDraft(next);
+                      }}
+                      onPosted={() => close()}
+                      publish={activity.publish}
+                    />
+                  </ReferenceSearchContext.Provider>
                 )}
               </Popover.Content>
             </Popover.Positioner>

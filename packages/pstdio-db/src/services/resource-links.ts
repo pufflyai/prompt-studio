@@ -80,6 +80,7 @@ export const writeResourceLinks = async (
   resource: CanonicalResource,
   anchors: ResourceAnchor[],
   details = anchors,
+  preserveExisting = false,
 ) => {
   const rows = new Map<string, typeof edges.$inferInsert>();
   if (!anchors.length) return [];
@@ -117,7 +118,9 @@ export const writeResourceLinks = async (
       target: physicalKeyColumns,
       set: { role: sql`excluded.role`, details: mergedDetails },
       // Identity and role are already stored in dedicated columns. Legacy details may omit them.
-      setWhere: sql`${edges.role} is distinct from excluded.role or
+      setWhere: preserveExisting
+        ? sql`false`
+        : sql`${edges.role} is distinct from excluded.role or
         (${edges.details} - array['extensionId', 'projectId', 'type', 'id', 'role']) is distinct from
         (${mergedDetails} - array['extensionId', 'projectId', 'type', 'id', 'role'])`,
     })
@@ -145,10 +148,10 @@ const refsMatch = (resource: CanonicalResource, refs: ResourceRef[]) =>
 
 export const createResourceLinksDBService = (db: Database) => ({
   related: (input: Parameters<typeof queryRelatedResources>[1]) => queryRelatedResources(db, input),
-  add: (resource: CanonicalResource, anchors: ResourceAnchor[], details = anchors) =>
+  add: (resource: CanonicalResource, anchors: ResourceAnchor[], details = anchors, preserveExisting = false) =>
     db.transaction(async (tx) => {
       const touchSource = await lockResourceLinkSource(tx, resource);
-      const changed = await writeResourceLinks(tx, resource, anchors, details);
+      const changed = await writeResourceLinks(tx, resource, anchors, details, preserveExisting);
       if (changed.length) await touchSource();
       return changed;
     }),

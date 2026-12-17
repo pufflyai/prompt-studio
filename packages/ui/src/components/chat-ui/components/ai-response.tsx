@@ -17,6 +17,7 @@ const ChatRichContent = (props: ChatRichContentProps) => {
         defaultState={children}
         linkHandler={linkHandler}
         streaming={streaming}
+        literalHtml
         fullWidth
         scrollable={false}
       />

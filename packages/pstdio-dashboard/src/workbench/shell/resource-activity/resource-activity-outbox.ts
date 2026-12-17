@@ -8,6 +8,8 @@ import { resourceKey } from "@pstdio/sdk/extensions";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 
+import type { ComposerReferences } from "../resource-links/composer-references";
+
 /** A comment shown in the feed before its save finishes; it keeps its entry until a read loads it. */
 export interface ActivityPost {
   input: PublishResourceActivity;
@@ -66,8 +68,16 @@ const createOutbox = (resource: ResourceRef) => {
       api: ResourceActivityBinding["api"],
       input: PublishResourceActivity,
       attachments = [] as ActivityPost["attachments"],
+      references?: ComposerReferences,
     ) => {
-      senders.set(input.key, () => api.publish(resource, input));
+      const prepare = input.body.includes("#") && references?.captureActivity(input.body);
+      senders.set(input.key, async () => {
+        if (!prepare) return api.publish(resource, input);
+        const prepared = await prepare();
+        const entry = await api.publish(resource, { ...input, body: prepared.text });
+        references?.posted(prepared.targets, entry.sessionId);
+        return entry;
+      });
       posts = [...posts, { input, attachments, createdAt: new Date().toISOString() }];
       return run(input.key);
     },

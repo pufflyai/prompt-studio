@@ -149,6 +149,8 @@ export interface CommandPaletteResourceQueryParams {
   providerId: string;
   query: string;
   limit: number;
+  /** A continuation from this provider for the same query. */
+  cursor?: string;
 }
 
 export type CommandPaletteResourceTarget = NavigationTarget;
@@ -166,6 +168,7 @@ export interface CommandPaletteResourceItem {
 
 export interface CommandPaletteResourceQueryResult {
   items: CommandPaletteResourceItem[];
+  nextCursor?: string;
 }
 
 export interface CommandPaletteResourceContribution extends ContributionDefinition<"command-palette-resource"> {

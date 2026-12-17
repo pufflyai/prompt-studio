@@ -11,6 +11,7 @@ export const resourceAnchorSchema = resourceLinkRefSchema.extend({
   role: z.enum(["primary", "context", "source", "result"]).optional(),
 });
 export const addResourceAnchorsSchema = z.object({
+  preserveExisting: z.boolean().optional(),
   resource: resourceLinkRefSchema,
   anchors: z.array(resourceAnchorSchema).max(100),
 });

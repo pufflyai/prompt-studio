@@ -1,6 +1,7 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@/workbench/public/index";
-import type { ResourceLinkCandidate } from "@/workbench/public/react";
+import { configuredResourceOpener } from "@/shared/workbench/resource-openers";
+import { limitResourceTypes, resourcePickerLimit, type WorkbenchModuleContext } from "@/workbench/public/index";
+import type { ResourceLinkCandidate, ResourceLinksService } from "@/workbench/public/react";
 import { linkableResource } from "./resource-link-identity";
 
 export const searchLinkResources = async (
@@ -8,13 +9,19 @@ export const searchLinkResources = async (
   projectId: string,
   query: string,
   signal?: AbortSignal,
+  page?: Parameters<ResourceLinksService["search"]>[2],
 ) => {
   signal?.throwIfAborted();
-  const groups = await ctx.commandPaletteResources.queryProviders({ query, limit: 25, signal });
+  const groups = await ctx.commandPaletteResources.queryProviders({
+    query,
+    limit: resourcePickerLimit,
+    signal,
+    page: page?.requireComplete ? page : undefined,
+  });
   signal?.throwIfAborted();
+  const local = page?.cursors ? [] : ctx.resources.listResources(query);
   const entries: ResourceLinkCandidate[] = [
-    ...ctx.resources
-      .listResources(query)
+    ...(query.trim() ? local : ctx.commandPaletteResources.recentFirst(local))
       .filter((item) =>
         [item.searchText, item.resource.label, item.resource.shorthand, item.resource.id]
           .filter(Boolean)
@@ -22,10 +29,11 @@ export const searchLinkResources = async (
           .toLocaleLowerCase()
           .includes(query.trim().toLocaleLowerCase()),
       )
-      .slice(0, 25)
       .map((item) => ({
         resource: item.resource,
         description: item.description,
+        indicator: item.indicator,
+        group: item.group,
         open: item.activate
           ? async () => {
               await item.activate!(item.resource);
@@ -33,12 +41,14 @@ export const searchLinkResources = async (
           : undefined,
       })),
     ...groups.flatMap((group) =>
-      group.results.slice(0, 25).flatMap((item) =>
+      group.results.flatMap((item) =>
         item.resource
           ? [
               {
-                resource: { ...item.resource, label: item.label, icon: item.icon },
-                description: item.group ?? group.title,
+                resource: { ...item.resource, label: item.label, icon: item.resource.icon ?? item.icon },
+                description: item.description,
+                indicator: item.indicator,
+                group: item.group ?? group.title,
                 open: () => item.activate(),
               },
             ]
@@ -48,8 +58,18 @@ export const searchLinkResources = async (
   ];
   const unique = new Map<string, ResourceLinkCandidate>();
   for (const entry of entries) {
-    const canonical = linkableResource(entry.resource, projectId);
-    if (canonical) unique.set(resourceKey(canonical), { ...entry, resource: canonical });
+    const ref = entry.resource;
+    // A provider can navigate to a transient destination (for example a
+    // file within a workspace) which would lose its path in a resource URI.
+    if (
+      (ref.type === "workspace" && ref.metadata?.workspaceFilePath) ||
+      (ref.type === "project" && ref.id !== projectId)
+    )
+      continue;
+    const canonical = linkableResource(ref, projectId);
+    if (canonical && !unique.has(resourceKey(canonical)) && configuredResourceOpener(ctx, canonical))
+      unique.set(resourceKey(canonical), { ...entry, resource: canonical });
   }
-  return [...unique.values()];
+  const items = [...unique.values()];
+  return page?.requireComplete ? items : limitResourceTypes(items, (item) => item.resource.type);
 };

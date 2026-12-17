@@ -1,11 +1,12 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
 import type { PaletteEntry } from "@pstdio/ui";
-import type { ResourceBrowseEntry, WorkbenchCore } from "../../model";
+import { limitResourceTypes, type ResourceBrowseEntry, resourcePickerLimit, type WorkbenchCore } from "../../model";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { WorkbenchIcon } from "../shared/icon";
 import { SEARCH_MODE_ID } from "./palette-view";
 export interface WorkbenchResourcePaletteEntry extends PaletteEntry {
   resourceKey: string;
+  assetType: string;
   mode: typeof SEARCH_MODE_ID;
 }
 export const WorkbenchResourcePaletteIcon = (props: {
@@ -44,9 +45,10 @@ const createResourceEntry = (input: {
   return {
     id: `workbench-resource:${resourceKey(resource)}`,
     resourceKey: resourceKey(resource),
+    assetType: resource.type,
     mode: SEARCH_MODE_ID,
     label,
-    searchText: entry.searchText ?? label,
+    searchText: [entry.searchText ?? label, resource.shorthand].filter(Boolean).join(" "),
     description: entry.description,
     group: entry.group,
     icon: (
@@ -70,9 +72,20 @@ export const createWorkbenchResourcePaletteEntries = (input: {
   query: string;
   onClose: () => void;
   resources?: readonly ResourceBrowseEntry[];
+  limit?: number;
 }) => {
   const { onClose, query, workbench } = input;
-  return (input.resources ?? workbench.resources.listResources(query))
+  const needle = query.trim().toLowerCase();
+  const matches = (input.resources ?? workbench.resources.listResources(query)).filter(
+    (entry) =>
+      entry.activate &&
+      (!needle ||
+        [entry.resource.label, entry.searchText, entry.resource.shorthand].some((value) =>
+          value?.toLowerCase().includes(needle),
+        )),
+  );
+  const ordered = needle || input.resources ? matches : workbench.commandPaletteResources.recentFirst(matches);
+  return limitResourceTypes(ordered, (entry) => entry.resource.type, input.limit ?? resourcePickerLimit)
     .map((entry) => createResourceEntry({ workbench, entry, onClose }))
     .filter((entry): entry is WorkbenchResourcePaletteEntry => entry !== undefined);
 };

@@ -69,7 +69,7 @@ export const createResourceLinksApi = (
       );
       return { ...page, items, nextCursor: page.nextCursor ?? null };
     },
-    addAnchors: async (resource: ResourceRef, anchors: ResourceAnchor[]) => {
+    addAnchors: async (resource: ResourceRef, anchors: ResourceAnchor[], preserveExisting = false) => {
       ({ resource, anchors } = addResourceAnchorsSchema.parse({ resource, anchors }));
       const policy = await createAnchorPolicy(deps, input.projectId);
       const source = await canonicalWrite(resource);
@@ -79,7 +79,7 @@ export const createResourceLinksApi = (
         await policy.validate(source, target, "add");
         policy.requireKind(target);
       }
-      await publish(await deps.resourceLinksService.add(source, targets), "add");
+      await publish(await deps.resourceLinksService.add(source, targets, undefined, preserveExisting), "add");
     },
     removeAnchors: async (resource: ResourceRef, refs: ResourceRef[]) => {
       ({ resource, refs } = removeResourceAnchorsSchema.parse({ resource, refs }));

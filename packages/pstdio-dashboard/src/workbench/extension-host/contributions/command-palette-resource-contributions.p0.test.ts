@@ -198,3 +198,30 @@ test("a selected provider result shares admission with the registered action", a
     await workbench.dispose();
   }
 });
+
+test("resource searches continue only the provider with a next page", async () => {
+  const workbench = createWorkbench();
+  const requests: unknown[] = [];
+  registerWorkbenchExtensionCommandPaletteResources(
+    {
+      projectId: "p1",
+      workbench,
+      executeCommand: (_id, body) => {
+        requests.push(body.params);
+        return requests.length === 1 ? { items: [], nextCursor: "second" } : { items: [] };
+      },
+    },
+    [record],
+  );
+  const next = new Map<string, string>();
+  await workbench.commandPaletteResources.queryProviders({ query: "chapter", limit: 25, page: { next } });
+  expect(next.get(record.id)).toBe("second");
+  const last = new Map<string, string>();
+  await workbench.commandPaletteResources.queryProviders({
+    query: "chapter",
+    limit: 25,
+    page: { cursors: next, next: last },
+  });
+  expect(requests[1]).toMatchObject({ query: "chapter", cursor: "second", limit: 25 });
+  expect(last.size).toBe(0);
+});

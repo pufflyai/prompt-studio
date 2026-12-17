@@ -3,6 +3,7 @@ import type { MarkdownSelectionAnchor } from "@pstdio/ui/rich-text";
 import { useEffect, useState } from "react";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { openOwnedViewMenu } from "../../model/controllers/panel-menus/open-view-menu";
+import { useComposerReferences } from "../resource-links/composer-references";
 import { resourceActivityOutbox } from "./resource-activity-outbox";
 
 type Reveal = (anchor: MarkdownSelectionAnchor) => boolean;
@@ -21,6 +22,7 @@ export const useMarkdownActivity = (
   shared: boolean,
 ) => {
   const resource = placement?.resource;
+  const references = useComposerReferences(workbench, shared ? resource : undefined, undefined, true);
   const viewId = placement?.viewId;
   const owner = placement?.instanceId;
   const menu =
@@ -47,16 +49,22 @@ export const useMarkdownActivity = (
   if (!owner || !menu || !activity || !resource || allowed !== resource) return;
   const key = JSON.stringify([owner, document]);
   return {
+    references,
     /** Opens Activity with the comment already shown; a failed save stays there with Retry. */
     publish(input: { body: string; key: string; quote: string; anchor: MarkdownSelectionAnchor }) {
-      void resourceActivityOutbox(workbench, resource).send(activity.api, {
-        kind: "comment",
-        key: input.key,
-        body: input.body,
-        quote: input.quote,
-        passage: { document, ...input.anchor },
-        attachmentIds: [],
-      });
+      void resourceActivityOutbox(workbench, resource).send(
+        activity.api,
+        {
+          kind: "comment",
+          key: input.key,
+          body: input.body,
+          quote: input.quote,
+          passage: { document, ...input.anchor },
+          attachmentIds: [],
+        },
+        [],
+        references,
+      );
       openOwnedViewMenu(workbench, owner, menu.id);
     },
     registerReveal(reveal: Reveal) {
