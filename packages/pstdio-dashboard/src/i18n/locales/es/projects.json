@@ -149,6 +149,7 @@
         "oauthAuthorizationFailed": "No se completó el inicio de sesión. Vuelve a intentar la conexión."
       },
       "environmentAccess": {
+        "empty": "Esta extensión no solicita variables de entorno.",
         "credentials": "Credenciales",
         "store": "Los valores se guardan en el gestor de credenciales del equipo donde se ejecuta el servidor de Prompt Studio conectado. {{extension}} podrá usarlos en este proyecto. Deja los campos en blanco para conservar los valores actuales.",
         "title": "Acceso al entorno",

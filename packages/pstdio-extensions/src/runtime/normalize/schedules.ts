@@ -20,6 +20,8 @@ export const registerSchedules = (ext: NormalizedExtension, source: LoadedExtens
     if (
       typeof schedule.schedule !== "string" ||
       !isLocalizableString(schedule.title) ||
+      (schedule.deviceRecordKey !== undefined &&
+        (typeof schedule.deviceRecordKey !== "string" || !schedule.deviceRecordKey.trim())) ||
       !isRecord(schedule.command) ||
       schedule.command.kind !== "command"
     ) {
@@ -39,6 +41,7 @@ export const registerSchedules = (ext: NormalizedExtension, source: LoadedExtens
       ...contributionRecordBase(ext, source, "schedule", localId),
       title: schedule.title,
       cron: schedule.schedule,
+      deviceRecordKey: schedule.deviceRecordKey,
       commandId,
       params: schedule.params,
       workspaceId: schedule.workspaceId,

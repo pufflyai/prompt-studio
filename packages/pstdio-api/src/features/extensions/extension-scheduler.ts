@@ -48,7 +48,7 @@ export const createExtensionScheduler = (input: Input) => {
     const admit = await createScheduleAdmission(input.deps, projectId, snapshot);
     const jobs: Job[] = [];
     for (const schedule of snapshot.runtime.schedules) {
-      const admission = await admit(schedule);
+      const admission = await admit(schedule, "register");
       if (!admission) continue;
       const key = `${projectId}/${schedule.id}`;
       if (admission.definition) {
@@ -69,7 +69,7 @@ export const createExtensionScheduler = (input: Input) => {
         description: snapshot.project.name,
         runId: admission.definition ? (date) => automationRunId(projectId, schedule.id, date.toISOString()) : undefined,
         cron: schedule.cron,
-        catchup: admission.definition ? "skip" : undefined,
+        catchup: admission.skipCatchup ? "skip" : undefined,
         timeoutMs: EXTENSION_SCHEDULE_TIMEOUT_MS,
         meta: {
           projectId,

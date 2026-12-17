@@ -3,17 +3,17 @@ import type { ExtensionProcessEnvironmentPermission } from "@pstdio/sdk/api";
 import { ExtensionEnvironmentAccess } from "./extension-environment-access";
 
 const permission: ExtensionProcessEnvironmentPermission = {
-  extensionId: "acme.claude-code",
+  extensionId: "pstdio.channels",
   projectId: "project-1",
   sourceIdentity: "source-1",
-  requested: ["ANTHROPIC_API_KEY", "GH_TOKEN"],
+  requested: ["CHANNELS_SLACK_BOT_TOKEN", "CHANNELS_SLACK_APP_TOKEN"],
   granted: [],
   stale: false,
 };
 const noop = () => {};
 
 const meta: CanvasMeta<typeof ExtensionEnvironmentAccess> = {
-  title: "Product/Settings/Extensions/Environment access",
+  title: "Product/Settings/Environment access",
   component: ExtensionEnvironmentAccess,
   args: { permission, onAllow: noop, onRevoke: noop },
 };
@@ -25,11 +25,11 @@ export const RequestedNotGranted: Story = {
 };
 export const PartlyGranted: Story = {
   id: "projectsettings-extensionenvironmentaccess--partly-granted",
-  args: { permission: { ...permission, granted: ["GH_TOKEN"] } },
+  args: { permission: { ...permission, granted: ["CHANNELS_SLACK_APP_TOKEN"] } },
 };
 export const Granted: Story = {
   id: "projectsettings-extensionenvironmentaccess--granted",
-  args: { permission: { ...permission, granted: ["ANTHROPIC_API_KEY", "GH_TOKEN"] } },
+  args: { permission: { ...permission, granted: ["CHANNELS_SLACK_BOT_TOKEN", "CHANNELS_SLACK_APP_TOKEN"] } },
 };
 // The source changed after the grant, so the old grant no longer applies.
 export const StaleAfterSourceChange: Story = {
@@ -38,5 +38,8 @@ export const StaleAfterSourceChange: Story = {
 };
 export const Revoking: Story = {
   id: "projectsettings-extensionenvironmentaccess--revoking",
-  args: { permission: { ...permission, granted: ["ANTHROPIC_API_KEY", "GH_TOKEN"] }, pending: "revoke" },
+  args: {
+    permission: { ...permission, granted: ["CHANNELS_SLACK_BOT_TOKEN", "CHANNELS_SLACK_APP_TOKEN"] },
+    pending: "revoke",
+  },
 };

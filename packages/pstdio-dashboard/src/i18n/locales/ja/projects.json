@@ -144,6 +144,7 @@
         "oauthAuthorizationFailed": "ログインが完了しませんでした。接続をやり直してください。"
       },
       "environmentAccess": {
+        "empty": "この拡張機能は環境変数を要求していません。",
         "credentials": "認証情報",
         "store": "接続先の Prompt Studio サーバーが稼働するコンピューターの資格情報マネージャーに値を保存し、このプロジェクトで {{extension}} に使用を許可します。既存の値を保持するには空欄のままにしてください。",
         "title": "環境へのアクセス",

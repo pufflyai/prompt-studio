@@ -149,6 +149,7 @@
         "oauthAuthorizationFailed": "La connexion a échoué. Réessayez de vous connecter au service."
       },
       "environmentAccess": {
+        "empty": "Cette extension ne demande aucune variable d’environnement.",
         "credentials": "Identifiants",
         "store": "Les valeurs sont enregistrées dans le gestionnaire d’identifiants de l’ordinateur qui héberge le serveur Prompt Studio connecté. {{extension}} pourra les utiliser dans ce projet. Laissez les champs vides pour conserver les valeurs actuelles.",
         "title": "Accès à l’environnement",

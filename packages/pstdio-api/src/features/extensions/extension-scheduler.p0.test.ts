@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { storageRecordId } from "pstdio-sync/records";
 import { createTestDocumentStorage } from "../../test-utils/create-test-document-storage";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import { createExtensionProbe } from "../../test-utils/extension-probe";
@@ -41,7 +42,9 @@ const waitFor = async (condition: () => Promise<boolean> | boolean, timeoutMs = 
   throw new Error(`Condition not met within ${timeoutMs}ms`);
 };
 
-const writeScheduledExtension = (options: { scheduleDisabled?: boolean; workspaceId?: string } = {}) => {
+const writeScheduledExtension = (
+  options: { scheduleDisabled?: boolean; workspaceId?: string; deviceRecordKey?: string } = {},
+) => {
   const root = createTempRoot();
   mkdirSync(root, { recursive: true });
   writeFileSync(
@@ -77,6 +80,7 @@ const writeScheduledExtension = (options: { scheduleDisabled?: boolean; workspac
             schedule: "* * * * *",
             command: { kind: "command", id: "heartbeat" },
             workspaceId: ${JSON.stringify(options.workspaceId)},
+            deviceRecordKey: ${JSON.stringify(options.deviceRecordKey)},
             params: { from: "schedule" },${options.scheduleDisabled ? "\n            disabled: true," : ""}
           },
         ],
@@ -131,6 +135,7 @@ const createDeps = (sourcePath: string, automationPreferences: AutomationPrefere
     projectService,
     extensionStorageService: {
       ...createTestDocumentStorage(),
+      recordId: (type: string, id: string, key: string) => storageRecordId([type, id, "kv"], key),
       getKv: async () => null,
       setKv: async () => {},
       deleteKv: async () => {},
@@ -340,6 +345,54 @@ test("a cloud schedule without a device assignment stays idle", async () => {
   schedulers.push(scheduler);
   await scheduler.refresh();
   expect(cron.size()).toBe(0);
+});
+
+test("device-bound maintenance recovers after setup and checks the owner on every tick without account discovery", async () => {
+  const deps: Parameters<typeof createExtensionScheduler>[0]["deps"] = createDeps(
+    writeScheduledExtension({ deviceRecordKey: "connection" }),
+  );
+  const projectId = "project-1";
+  const { records } = await deps.extensionStorageService.open({
+    owner: { workbenchId: projectId, extensionId: "pstdio.lab" },
+  });
+  const recordId = deps.extensionStorageService.recordId("project", projectId, "connection");
+  const save = (deviceId: string) =>
+    records.commit({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId, replace: { deviceId } }],
+    });
+  deps.accountService.projectSyncStatus = async () => ({ state: "synced", offlineReady: true });
+  const state: ScheduleState = { calls: [] };
+  observe(state);
+  const cron = createTestCronDriver();
+  const now = new Date("2026-05-18T07:56:15.000Z");
+  const scheduler = createExtensionScheduler({
+    deps,
+    listProjectIds: async () => [projectId],
+    cron: cron.factory,
+    now: () => new Date(now),
+    watermarkPath: join(createTempRoot(), "watermarks.json"),
+  });
+  schedulers.push(scheduler);
+  await scheduler.refresh();
+  const tick = async () => {
+    now.setMinutes(now.getMinutes() + 1);
+    await cron.fireAll();
+  };
+  await tick();
+  expect(state.calls).toHaveLength(0);
+  await save("local");
+  await tick();
+  expect(state.calls).toHaveLength(1);
+  deps.accountService.projectSyncStatus = async () => {
+    throw new Error("account unavailable");
+  };
+  await scheduler.refresh();
+  await tick();
+  expect(state.calls).toHaveLength(2);
+  await save("other-device");
+  await tick();
+  expect(state.calls).toHaveLength(2);
 });
 
 test("publishing webview assets does not rescan schedules across projects", async () => {

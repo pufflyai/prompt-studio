@@ -182,6 +182,7 @@ export interface RuntimeScheduleRecord {
   sourcePath: string;
   title: Localizable<string>;
   cron: string;
+  deviceRecordKey?: string;
   commandId: string;
   // biome-ignore lint/suspicious/noExplicitAny: heterogeneous schedule params
   params?: any;
