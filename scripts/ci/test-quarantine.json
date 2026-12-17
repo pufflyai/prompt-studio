@@ -671,6 +671,25 @@
   },
   {
     "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/catalog-installation.p1.test.ts",
+    "name": "public selection resolves installed extensions by full ID across publishers: {\"publisher\":\"alice\",\"repoScoped\":true}",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "PS-1526",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50027819735/job/154229075581",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49927087462/job/153891380199"
+    ],
+    "removalCriteria": "Synchronize repository source discovery with selection of alice.tool. The unchanged repository case and catalog selection code passed on 09c97e2b90a8e1c8f3bb080e456180ab5bd411c0 and fell through to registry installation on a7f15a107b020410063d89a4e34166e79247d9b1. Delaying repository discovery reproduced that failure locally. Restore stable execution after a first-attempt Windows x64 API run proves selection by full ID, provisioning and peer isolation with the original 30000 ms allowance. Keep both user-home cases stable.",
+    "failureMessageIncludes": [
+      "ExtensionRegistryError: Remove the Git PSTDIO_EXTENSION_RELEASE_REF and restart.",
+      "requireExtensionRegistry",
+      "extension-source-installer.ts:96:17",
+      "catalog-installation.ts:64:60"
+    ]
+  },
+  {
+    "runner": "bun",
     "file": "packages/pstdio-api/src/features/extensions/catalog-selection.p1.test.ts",
     "name": "catalog selection enables its configured identity while unrelated discovery is blocked",
     "platforms": ["darwin"],
