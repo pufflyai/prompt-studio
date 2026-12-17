@@ -34,21 +34,37 @@ const segmentEnd = (text: string, start: number, limit: number, mode: SplitMode,
   return link && link[0] > start ? link[0] : end;
 };
 
-// Keep fence lines whole: a split inside an opening line moves before it, one inside a closing line
-// moves to its start, which leaves that block cut.
-const keepFenceLines = (end: number, start: number, fences: Fence[]) => {
+// Where a fence line's marker ends, after any indent.
+const markerEnd = (text: string, line: number) =>
+  line + (/^ {0,3}(`+|~+)/.exec(text.slice(line, line + 110))?.[0].length ?? 0);
+
+// Keep fence lines whole and the end after `start`. A split inside an opening line moves before it,
+// one inside a closing line moves to its start, which leaves that block cut. A fence line that starts
+// the post and cannot fit is cut after its marker or later: a closing line then closes its block.
+const keepFenceLines = (text: string, end: number, start: number, fences: Fence[]) => {
   const opening = fences.find((fence) => end > fence.start && end < fence.body);
-  if (opening) return opening.start > start ? opening.start : opening.body;
+  if (opening) return opening.start > start ? opening.start : Math.max(end, markerEnd(text, opening.start));
   const closing = fences.find((fence) => end > fence.close && end < fence.end);
-  return closing ? closing.close : end;
+  if (!closing) return end;
+  return closing.close > start ? closing.close : Math.max(end, markerEnd(text, closing.close));
 };
 
-// The post from `start` to at most `end`, shrunk until it fits with the fence it closes. It always
-// advances. A block it cuts is closed at its end, including one whose opening line is longer than a post.
+// The block a post ending at `end` leaves open, which the post closes and the next reopens.
+const cutBlock = (text: string, end: number, fences: Fence[]) =>
+  end < text.length
+    ? fences.find(
+        (fence) => end > fence.start && end < (fence.close < fence.end ? markerEnd(text, fence.close) : fence.end),
+      )
+    : undefined;
+
+// The post from `start` to at most `end`, shrunk until it fits with the fence it closes. Every
+// shrink keeps fence lines whole, and the post always advances. A block it cuts is closed at its end,
+// including one whose opening line is longer than a post.
 const fitPost = (text: string, start: number, end: number, reopen: string, fences: Fence[]) => {
   for (;;) {
+    end = Math.max(start + 1, keepFenceLines(text, end, start, fences));
     if (end < text.length && end - 1 > start && highSurrogate.test(text[end - 1] ?? "")) end--;
-    const cut = end < text.length ? fences.find((fence) => end > fence.start && end < fence.end) : undefined;
+    const cut = cutBlock(text, end, fences);
     const close = cut ? `${text[end - 1] === "\n" ? "" : "\n"}${cut.marker}` : "";
     const part = `${reopen}${text.slice(start, end)}${close}`;
     if (part.length <= maxSlackMessageLength) return { start, end, text: part, cut };
@@ -70,11 +86,13 @@ const splitReply = (text: string, mode: SplitMode, balanced: boolean) => {
   let reopen = "";
   while (start < text.length) {
     const limit = Math.min(start + maxSlackMessageLength - reopen.length, text.length);
-    const end = keepFenceLines(segmentEnd(text, start, limit, mode, links), start, fences);
-    const { cut, ...part } = fitPost(text, start, end, reopen, fences);
+    const { cut, ...part } = fitPost(text, start, segmentEnd(text, start, limit, mode, links), reopen, fences);
     parts.push(part);
-    reopen = cut ? `${cut.marker}\n` : "";
-    start = part.end;
+    // A post that ends at a block's closing line already closes it: the next one starts after the
+    // closing marker instead of reopening an empty block.
+    const closed = cut && part.end === cut.close;
+    reopen = cut && !closed ? `${cut.marker}\n` : "";
+    start = closed ? markerEnd(text, cut.close) : part.end;
   }
   return parts;
 };
@@ -131,8 +149,9 @@ const payloadDigest = (text: string) => Bun.CryptoHasher.hash("sha256", text, "h
 /**
  * The segments of a multipart reply, resuming the split that staged its existing segments. Segment IDs
  * follow their position, so a reply started before an upgrade must keep the earlier split; otherwise a
- * delivered segment could stand for different text and the rest would be lost. Undefined when staged
- * segments match neither split.
+ * delivered segment could stand for different text and the rest would be lost. The earlier split holds
+ * the reply's text as written, so its segments are staged with `linksRewritten` false and their links are
+ * rewritten when sent. Undefined when staged segments match neither split.
  */
 export const resumeReplySegments = async (
   conversationId: string,
@@ -141,14 +160,14 @@ export const resumeReplySegments = async (
   stagedDigest: (id: string) => Promise<string | undefined>,
 ) => {
   const plans = [
-    () => planReplySegments(conversationId, requestId, reply),
-    () => planEarlierReplySegments(conversationId, requestId, reply),
+    { split: () => planReplySegments(conversationId, requestId, reply), linksRewritten: true },
+    { split: () => planEarlierReplySegments(conversationId, requestId, reply), linksRewritten: false },
   ];
-  for (const plan of plans) {
-    const parts = plan();
+  for (const { split, linksRewritten } of plans) {
+    const parts = split();
     const digests = await Promise.all(parts.map((part) => stagedDigest(part.id)));
     if (parts.every((part, index) => digests[index] === undefined || digests[index] === payloadDigest(part.text)))
-      return parts;
+      return { parts, linksRewritten };
   }
 };
 

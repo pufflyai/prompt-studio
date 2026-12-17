@@ -692,13 +692,16 @@ const ticketPath = `/projects/project-a/extensions/pstdio.planner/ticket?resourc
 
 test.each([
   "earlier",
+  "link",
   "mismatched",
 ] as const)("a multipart reply started before an upgrade finishes its original split (%s)", async (staged) => {
   const { storage, ctx, transport, finish } = await setup();
   await writeBinding(storage, { ...binding, replyMode: "multipart" });
-  // 3,051 characters: two posts in the earlier split, one once the link is rewritten.
-  const answer = `Filed [PS-7](${ticketPath}). ${"a".repeat(3_051 - 16 - ticketPath.length)}`;
-  expect(answer.length).toBe(3_051);
+  // 3,000 characters with a ticket link, then a tail: two posts in the earlier split. The tail is
+  // plain text, or holds another ticket link that must still open the ticket.
+  const head = `Filed [PS-7](${ticketPath}). ${"a".repeat(3_000 - 16 - ticketPath.length)}`;
+  const tail = staged === "link" ? ` Also [PS-8](${ticketPath.replace("PS-7", "PS-8")}).` : "a".repeat(51);
+  const answer = `${head}${tail}`;
   const { messages } = await ctx.sessions.getConversation("session-1");
   messages[0]!.parts = [{ type: "text", text: answer }];
   const posts: string[] = [];
@@ -710,30 +713,31 @@ test.each([
   const drain = () => drainInbound(ctx, running, transport, async () => true);
   await drain();
   await drain();
-  // The earlier version delivered the first of its two posts, then Channels was upgraded.
+  // The earlier version delivered the first of its two posts, with the link as written, then Channels
+  // was upgraded.
   const event = (await readInbound(storage, inboundId(root))).value!;
   const earlier = planEarlierReplySegments(event.conversationId, "request-1", answer);
-  expect(earlier.map(({ text }) => text.length)).toEqual([3_000, 51]);
-  expect(planReplySegments(event.conversationId, "request-1", answer).map(({ id }) => id)).toEqual([earlier[0]!.id]);
-  const first = staged === "earlier" ? earlier[0]!.text : `${earlier[0]!.text.slice(0, -1)}!`;
+  expect(earlier.map(({ text }) => text)).toEqual([head, tail]);
+  expect(planReplySegments(event.conversationId, "request-1", answer)[0]!.id).toBe(earlier[0]!.id);
+  const first = staged === "mismatched" ? `${head.slice(0, -1)}!` : head;
   const delivery = await replyDelivery(ctx, event, earlier[0]!.id, first);
   const journal = deliveryJournal(storage);
   await journal.save(delivery, { ...delivery, revision: delivery.revision + 1, status: "delivered", receipt: "1.1" });
   finish(0);
   await drain();
   await drain();
-  if (staged === "earlier") {
-    // The rest of the earlier split is sent; nothing is posted twice or lost.
-    expect(posts).toEqual(["a".repeat(51)]);
-    expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
-  } else {
+  if (staged === "mismatched") {
     // A staged post that matches neither split never counts as the reply.
     expect(posts).toEqual([]);
     expect((await readInbound(storage, inboundId(root))).value).toMatchObject({
       status: "uncertain",
       diagnostic: "delivery_uncertain",
     });
+    return;
   }
+  // The rest of the earlier split is sent once, with its ticket link rewritten.
+  expect(posts).toEqual([staged === "link" ? ` Also [PS-8](${ticketLink.replace("PS-7", "PS-8")}).` : tail]);
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
 });
 
 test.each([

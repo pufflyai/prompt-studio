@@ -43,9 +43,9 @@ export const finalReplyComplete = async (ctx: CommandContext, event: Inbound, re
   const legacy = await ctx.storage.records.read(ctx.storage.records.id(`reply-stream/${first}`));
   if (stored?.streamAction || legacy.exists) return delivered(digestOf([event.conversationId, requestId, "stop"]));
   if (answer === undefined) return false;
-  const parts = await replySegments(ctx, event, requestId, shorten(answer, maxSlackReplyLength));
-  if (!parts) return false;
-  for (const part of parts) if (!(await delivered(part.id))) return false;
+  const plan = await replySegments(ctx, event, requestId, shorten(answer, maxSlackReplyLength));
+  if (!plan) return false;
+  for (const part of plan.parts) if (!(await delivered(part.id))) return false;
   return true;
 };
 
@@ -128,7 +128,7 @@ const sendMultipart = async (reply: FinalReply) => {
     if (delivery?.status === "sending" || delivery?.status === "uncertain") waitingForDeliveryId = delivery.id;
     return delivery?.status;
   };
-  const status = await reconcileReplySegments(plan, {
+  const status = await reconcileReplySegments(plan.parts, {
     async read(id) {
       const delivery = await journal.read(id);
       // A segment whose attempt ended without saving its outcome becomes uncertain, without posting again.
@@ -141,7 +141,8 @@ const sendMultipart = async (reply: FinalReply) => {
       const permission = await authorize();
       if (permission === "pending") return "queued";
       if (!permission) return "abandoned";
-      const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text, true));
+      const pending =
+        (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text, plan.linksRewritten));
       const result = await dispatchReply(ctx, event, pending, running, transport, authorize);
       if (result?.status === "failed") failed = result;
       return readStatus(result) ?? "queued";

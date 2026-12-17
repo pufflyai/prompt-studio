@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { parseMarkdown } from "chat";
 import { planReplySegments } from "./reply-segments";
 import { reconcileSlackStream } from "./reply-stream";
 import { fencedBlocks, slackLinkSpans, slackLinks } from "./slack-links";
@@ -68,16 +69,39 @@ const posted = (text: string, balanced = true) => {
   const messages = planReplySegments("thread", "request", text).map((part) => part.text);
   for (const message of messages) {
     expect(message.length).toBeLessThanOrEqual(3_000);
-    if (balanced) for (const block of fencedBlocks(message)) expect(block.close).toBeLessThan(block.end);
+    if (!balanced) continue;
+    for (const block of fencedBlocks(message)) expect(block.close).toBeLessThan(block.end);
+    // Parsed on its own, a post has no stray fence marker in its text.
+    expect(parsed(message).text).not.toMatch(/``|~~~/);
   }
   return messages;
 };
-// The text of posts without the fences added between them, for comparing with the reply.
+type MarkdownNode = { type: string; value?: string; url?: string; children?: MarkdownNode[] };
+// A post as Slack-flavored Markdown reads it: its code blocks, its other text and its link targets.
+const parsed = (message: string) => {
+  const found = { code: [] as string[], text: "", urls: [] as string[] };
+  const walk = (node: MarkdownNode) => {
+    if (node.type === "code") found.code.push(node.value ?? "");
+    else if (node.type === "text") found.text += node.value ?? "";
+    if (node.type === "link") found.urls.push(node.url ?? "");
+    for (const child of node.children ?? []) walk(child);
+  };
+  walk(parseMarkdown(message) as MarkdownNode);
+  return found;
+};
+// The code of all posts, which must be the reply's code: blocks are only cut between lines or within one.
+const postedCode = (messages: string[]) =>
+  messages
+    .flatMap((message) => parsed(message).code)
+    .join("")
+    .replace(/\n/g, "");
+// The text of posts without the fences added between them or whitespace, for comparing with the reply.
 const content = (text: string) =>
   text
     .split("\n")
     .filter((line) => !/^ {0,3}(`{3,}|~{3,})\s*$/.test(line))
-    .join("");
+    .join("")
+    .replace(/\s+/g, "");
 // Links a post shows outside code, read from that post alone.
 const shownLinks = (message: string) => slackLinkSpans(message).map(([from, to]) => message.slice(from, to));
 
@@ -200,4 +224,31 @@ test("ticket links are kept whole by budgeting with their rewritten length", () 
       (_, index) => `[PS-${1000 + index}](${uri("&projectId=planner", `ticket/PS-${1000 + index}`)})`,
     ),
   );
+});
+
+test("a closing fence line longer than a post still advances and closes its block", () => {
+  const after = `Filed [PS-1542](${page(opened)}).`;
+  for (const marker of ["```", "~~~"]) {
+    // The closing line starts a post and, with its trailing spaces, cannot fit in one.
+    const text = `${marker}\n${"c".repeat(2_990)}\n${marker}${" ".repeat(3_100)}\n${after}`;
+    const messages = delivered(text);
+    for (const message of messages) expect(parsed(message).code).not.toContain("");
+    expect(postedCode(messages)).toBe("c".repeat(2_990));
+    expect(parsed(messages.at(-1)!).urls).toEqual([opened]);
+  }
+});
+
+test("shrinking a post never splits an opening fence", () => {
+  // The fence closed at the end of the first post would not fit after the opening line, so the post
+  // ends before it, with the opening line whole in the next post.
+  for (const marker of ["```", "~~~"]) {
+    const code = Array.from({ length: 40 }, (_, line) => `line ${line}`).join("\n");
+    const text = `${"a".repeat(2_994)}\n${marker}\n${code}\n${marker}\nFiled [PS-1542](${page(opened)}).`;
+    const messages = delivered(text);
+    expect(messages[1]).toStartWith(`${marker}\n`);
+    expect(parsed(messages[0]!).code).toEqual([]);
+    for (const message of messages) expect(parsed(message).code).not.toContain("");
+    expect(postedCode(messages)).toBe(code.replace(/\n/g, ""));
+    expect(parsed(messages.at(-1)!).urls).toEqual([opened]);
+  }
 });
