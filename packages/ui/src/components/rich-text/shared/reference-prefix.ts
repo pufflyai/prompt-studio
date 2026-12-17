@@ -6,12 +6,14 @@ import { $getTextContent } from "../prompt-input/utils";
 export const $referencePrefix = (node: TextNode, readDraft = () => $getTextContent($getRoot()), caret?: number) => {
   const marker = crypto.randomUUID();
   const query = node.getTextContent();
-  node.setTextContent(caret === undefined ? marker : query.slice(0, caret) + marker + query.slice(caret));
+  const writable = node.setTextContent(
+    caret === undefined ? marker : query.slice(0, caret) + marker + query.slice(caret),
+  );
   try {
     const draft = readDraft();
     const offset = draft.indexOf(marker);
     return offset < 0 ? null : draft.slice(0, offset);
   } finally {
-    node.setTextContent(query);
+    writable.setTextContent(query);
   }
 };

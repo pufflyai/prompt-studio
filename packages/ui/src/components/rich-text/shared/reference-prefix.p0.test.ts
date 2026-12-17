@@ -28,15 +28,15 @@ test("a paste after formatted Activity text uses Markdown offsets before an iden
   const markdown = "**a** **b** **c** #RP-6";
   const source = createMarkdownSourceDocument(markdown);
   let prefix: string | null = null;
+  editor.update(() => source.importToLexical(), { discrete: true });
   editor.update(
     () => {
-      source.importToLexical();
       const text = $getRoot().getLastDescendant();
       if (!$isTextNode(text)) throw new Error("Missing text");
       prefix = $referencePrefix(text, () => source.exportFromLexical($getRoot()), text.getTextContentSize());
-      expect(source.exportFromLexical($getRoot())).toBe(markdown);
     },
     { discrete: true },
   );
   expect(prefix).toBe(markdown);
+  expect(editor.getEditorState().read(() => source.exportFromLexical($getRoot()))).toBe(markdown);
 });
