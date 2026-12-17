@@ -1201,6 +1201,7 @@ test.each([
   }
   await drain();
   await drain();
-  expect(calls).toHaveLength(5);
+  expect(calls).toHaveLength(6);
+  expect(calls[4]).toMatchObject({ working: true, verify: false, messageTs: reply.messageTs });
   expect(calls.at(-1)).toMatchObject({ working: false, messageTs: reply.messageTs });
 });

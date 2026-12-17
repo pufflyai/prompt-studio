@@ -71,7 +71,7 @@ The adapter state stores expiry, subscription, lock and queue metadata in local 
 
 ## Accept Slack threads
 
-For a native working indicator, enable AI features (the agent messaging experience) in the Slack app and grant the bot `chat:write`. Channels uses [assistant.threads.setStatus](https://docs.slack.dev/reference/methods/assistant.threads.setStatus/) for ordinary Slack threads. It shows the app as thinking after the audience and binding checks pass. The gateway refreshes the status every minute because Slack expires it after two minutes. The first reply, including an opening plan, or the end of the request clears it. Queued requests in the same thread keep the indicator active.
+For a native working indicator, enable AI features (the agent messaging experience) in the Slack app and grant the bot `chat:write`. Channels uses [assistant.threads.setStatus](https://docs.slack.dev/reference/methods/assistant.threads.setStatus/) for ordinary Slack threads. It shows the app as thinking after the audience and binding checks pass. Channels uses French for French-language Slack conversations and English when the locale is missing or unsupported. The gateway refreshes the status every minute because Slack expires it after two minutes. The first reply, including an opening plan, or the end of the request clears it. Queued requests in the same thread keep the indicator active.
 
 Grant `reactions:write` for the 👀 fallback and reinstall the Slack app after changing scopes. If Slack rejects or rate-limits the status, Channels tries to acknowledge the original message with 👀 until the answer starts or the request ends. Messages and replies still work if Slack denies both indicators.
 

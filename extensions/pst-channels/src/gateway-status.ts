@@ -3,7 +3,7 @@ import { encodeGatewayFrame, type GatewayAddress, matchesGateway, slackChannelId
 import { retryCleanup } from "./gateway-reactions";
 import type { Inbound } from "./inbound-store";
 import type { reactionMarkers } from "./reaction-markers";
-import { postFailure } from "./slack-errors";
+import { platformError, postFailure } from "./slack-errors";
 
 export const gatewayStatus = (
   address: GatewayAddress,
@@ -11,6 +11,7 @@ export const gatewayStatus = (
   signal: AbortSignal,
 ) => {
   const active = new Map<string, Inbound>();
+  const provisional = new Set<string>();
   let restored = false;
   const send = (payload: object, current = () => true) => {
     void retryCleanup(
@@ -23,7 +24,8 @@ export const gatewayStatus = (
   };
   const change = (event: Inbound, working: boolean, verify = false, posted = false) => {
     if (event.teamId !== address.teamId || !event.botUserId) return;
-    if (active.has(event.id) === working) {
+    const confirmed = working && !verify && provisional.has(event.id);
+    if (!confirmed && active.has(event.id) === working) {
       // A final answer after a plan, or each additional part, clears Slack again.
       if (
         !posted ||
@@ -31,10 +33,15 @@ export const gatewayStatus = (
       )
         return;
     }
+    if (verify) provisional.add(event.id);
+    else provisional.delete(event.id);
     if (working) active.set(event.id, event);
     else active.delete(event.id);
     const { channelId, threadTs, messageTs, botUserId } = event;
-    send({ channelId, threadTs, messageTs, botUserId, working, verify }, () => active.has(event.id) === working);
+    send(
+      { channelId, threadTs, messageTs, botUserId, working, verify },
+      () => active.has(event.id) === working && (!verify || provisional.has(event.id)),
+    );
   };
   return {
     workingIds: active,
@@ -67,6 +74,7 @@ type Thread = {
   verify?: boolean;
   expires?: number;
   retry?: number;
+  reconcile?: number;
   fallback: Set<string>;
   pending?: Promise<void>;
   timer?: ReturnType<typeof setTimeout>;
@@ -118,7 +126,8 @@ export const receiveStatus = (
       if (Date.now() < thread.expires) await setStatus(channel, ts, false);
     } catch (error) {
       const failure = postFailure(error);
-      if (failure.kind !== "rejected" && Date.now() < thread.expires) {
+      if (failure.kind === "uncertain") thread.reconcile = retryMs;
+      if (failure.kind !== "rejected" && platformError(error) !== "unknown_method" && Date.now() < thread.expires) {
         const delay = failure.kind === "rateLimited" ? Math.max(retryMs, failure.retryAfterMs) : retryMs;
         thread.retry = Math.min(delay, thread.expires - Date.now());
         return;
@@ -130,7 +139,10 @@ export const receiveStatus = (
     if (thread.verify && !(await audience?.(channel))) return;
     if (!current()) return;
     thread.verify = false;
-    await markers.remember(channel, ts);
+    // Slack may apply a timed-out clear after the next successful set. An
+    // inherited marker also means the previous process may have died mid-clear.
+    const fresh = await markers.remember(channel, ts);
+    if (!fresh && !thread.expires) thread.reconcile = retryMs;
     if (!current()) return;
     thread.expires = Date.now() + 120_000;
     try {
@@ -147,7 +159,7 @@ export const receiveStatus = (
     if (messageTs) {
       if (working) {
         thread.owners.add(messageTs);
-        thread.verify ||= verify;
+        thread.verify = verify;
       } else {
         thread.owners.delete(messageTs);
         thread.fallback.delete(messageTs);
@@ -168,7 +180,8 @@ export const receiveStatus = (
       .finally(() => {
         if (thread.pending !== pending || signal.aborted) return;
         thread.pending = undefined;
-        const delay = thread.owners.size ? refreshMs : thread.retry;
+        const delay = thread.owners.size ? Math.min(refreshMs, thread.reconcile ?? refreshMs) : thread.retry;
+        if (thread.owners.size && thread.reconcile) thread.reconcile = Math.min(refreshMs, thread.reconcile * 2);
         if (delay === undefined) threads.delete(key);
         else thread.timer = setTimeout(() => update(channelId, threadTs), delay);
       });

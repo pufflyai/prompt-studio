@@ -1433,3 +1433,31 @@ test("the plan keeps the eyes reaction, and the answer clears it", async () => {
   expect(posts).toEqual([opening, "The build is green again."]);
   expect(cleared.length).toBeGreaterThan(0);
 });
+
+test.each([
+  "plan",
+  "multipart",
+])("an uncertain write after the first %s post can clear another owner's status", async (mode) => {
+  const { ctx, state, posts, transport, drain, finish } = await setup({ replyMode: "multipart" });
+  const posted: boolean[] = [];
+  Object.assign(ctx, {
+    stopWorking: (_event: unknown, maybePosted: boolean) => {
+      if (maybePosted) posted.push(true);
+    },
+  });
+  await drain(2);
+  if (mode === "plan") {
+    state.messages = planned;
+    await drain(2);
+    finish("completed");
+  } else {
+    state.messages = toolFirst("").slice(0, 2);
+    await drain(2);
+    finish("completed", toolFirst(`${"x".repeat(2900)}\n\n${"y".repeat(2900)}`));
+  }
+  const post = transport.post;
+  transport.post = async (input) => (posts.length ? { kind: "uncertain" } : post(input));
+  await drain(4);
+  expect(posts).toHaveLength(1);
+  expect(posted).toHaveLength(2);
+});

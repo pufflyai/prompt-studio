@@ -35,8 +35,7 @@ export const replyJournal = (ctx: InboundContext, event: Inbound): DeliveryJourn
   return {
     read: journal.read,
     save(previous, next) {
-      if (next.status === "delivered" || next.status === "uncertain")
-        ctx.stopWorking?.(event, next.status === "delivered");
+      if (next.status === "delivered" || next.status === "uncertain") ctx.stopWorking?.(event, true);
       if (
         next.status === "delivered" ||
         next.status === "uncertain" ||

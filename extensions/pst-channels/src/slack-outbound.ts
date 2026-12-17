@@ -165,7 +165,7 @@ export const openSlackOutbound = async ({
   const reactionClient = new WebClient(token, { ...webClientOptions, slackApiUrl: apiUrl });
   const statusClient = new WebClient(token, { ...webClientOptions, slackApiUrl: apiUrl });
   let statusRetryAt = 0;
-  const thinking = Intl.DateTimeFormat().resolvedOptions().locale.startsWith("fr") ? "réfléchit…" : "is thinking…";
+  const locales = new Map<string, string>();
   const adapter = createSlackAdapter({
     apiUrl,
     mode: "webhook",
@@ -187,7 +187,13 @@ export const openSlackOutbound = async ({
   const shutdown = new AbortController();
   const markers = reactionMarkers(stateRoot, teamId, auth.user_id);
   const allowsThreadReply = async (id: string, lookup = client) => {
-    const { channel } = await lookup.conversations.info({ channel: id });
+    const { channel } = await lookup.conversations.info({ channel: id, include_locale: true });
+    if (channel?.id === id) {
+      locales.delete(id);
+      // One entry per possible pending conversation, scoped to this bot process.
+      if (locales.size >= 100) locales.delete(locales.keys().next().value!);
+      if (channel.locale) locales.set(id, channel.locale);
+    }
     return (
       channel?.id === id &&
       channel.is_ext_shared === false &&
@@ -229,7 +235,12 @@ export const openSlackOutbound = async ({
     statusAudience: (id) => allowsThreadReply(id, statusClient),
     statusMarkers: reactionMarkers(stateRoot, teamId, auth.user_id, "status"),
     async setStatus(channel_id, thread_ts, working) {
-      if (Date.now() < statusRetryAt) throw new Error("Slack thread status is rate limited.");
+      if (Date.now() < statusRetryAt)
+        throw Object.assign(new Error("Slack thread status is rate limited."), {
+          code: "RATE_LIMITED",
+          retryAfter: (statusRetryAt - Date.now()) / 1000,
+        });
+      const thinking = /^fr($|[-_])/i.test(locales.get(channel_id) ?? "") ? "réfléchit…" : "is thinking…";
       try {
         await statusClient.assistant.threads.setStatus({
           channel_id,

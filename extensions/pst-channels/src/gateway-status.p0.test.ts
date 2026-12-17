@@ -110,9 +110,11 @@ test.each([
     if (fields.get("status") === "") {
       calls.push("clear");
       cleared.resolve();
+      if (result === "unknown_method") return Response.json({ ok: false, error: result });
       return Response.json({ ok: true });
     }
     calls.push("working");
+    if (result === "ok") expect(String(fields.get("status"))).toContain("réfléchit");
     expect(JSON.parse(String(fields.get("loading_messages")))).toEqual([fields.get("status")]);
     if (result === "rate_limited") return new Response("", { status: 429, headers: { "retry-after": "30" } });
     if (result !== "ok") return Response.json({ ok: false, error: result });
@@ -126,6 +128,10 @@ test.each([
       const method = new URL(request.url).pathname;
       if (method === "/api/auth.test") return Response.json({ ok: true, user_id: "U999", team_id: "T123" });
       const fields = await request.formData();
+      if (method === "/api/conversations.info") {
+        expect(fields.get("include_locale")).toBe("true");
+        return Response.json({ ok: true, channel: { id: "C123", locale: "fr-CA", is_ext_shared: false } });
+      }
       if (method === "/api/assistant.threads.setStatus") return statusResponse(fields);
       if (method.startsWith("/api/reactions.")) {
         expect(fields.get("timestamp")).toBe(event.messageTs);
@@ -162,6 +168,7 @@ test.each([
       },
       controller.signal,
     );
+    expect(await transport.statusAudience("C123")).toBeTrue();
     worker.startWorking(event);
     await shown.promise;
     expect((await transport.post({ target: { ...address, channelId: "C123" }, text: "response" })).kind).toBe(
@@ -171,6 +178,10 @@ test.each([
     reactions.remove(event);
     if (result !== "rate_limited") await cleared.promise;
     if (result !== "ok") await removed.promise;
+    if (result === "unknown_method") {
+      for (let i = 0; i < 100 && (await transport.statusMarkers.owns("C123", threadTs)); i++) await Bun.sleep(2);
+      expect(await transport.statusMarkers.owns("C123", threadTs)).toBeFalse();
+    }
     expect(calls.slice(0, 2)).toEqual(["working", result === "ok" ? "clear" : "/api/reactions.add"]);
   } finally {
     controller.abort();
@@ -273,6 +284,81 @@ test("a rate limited clear keeps its marker and retries without blocking another
   } finally {
     controller.abort();
     release.resolve(false);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test.each([false, true])("reasserts the new owner after a timed-out clear lands late (restart %s)", async (restart) => {
+  const root = await directory();
+  const markers = reactionMarkers(root, address.teamId, "U999", "status");
+  const first = new AbortController();
+  const next = new AbortController();
+  const timedOut = Promise.withResolvers<void>();
+  const repaired = Promise.withResolvers<void>();
+  let visible = false;
+  let sets = 0;
+  const setStatus = async (_channel: string, _ts: string, working: boolean) => {
+    if (!working) {
+      timedOut.resolve();
+      throw new Error("timeout");
+    }
+    visible = true;
+    // Slack applies the old timed-out clear after accepting the new owner's set.
+    if (++sets === 1) visible = false;
+    else repaired.resolve();
+  };
+  try {
+    await markers.remember(event.channelId, threadTs);
+    const receive = receiveStatus(address, "U999", markers, setStatus, () => {}, first.signal, { retryMs: 20 });
+    receive({ ...frame, ready: true });
+    await timedOut.promise;
+    if (restart) first.abort();
+    const current = restart
+      ? receiveStatus(address, "U999", markers, setStatus, () => {}, next.signal, { retryMs: 20 })
+      : receive;
+    current({ ...frame, messageTs: second.messageTs });
+    await repaired.promise;
+    expect(visible).toBeTrue();
+  } finally {
+    first.abort();
+    next.abort();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("successful admission immediately confirms a provisional owner after a failed recovery lookup", async () => {
+  const root = await directory();
+  const controller = new AbortController();
+  const checked = Promise.withResolvers<void>();
+  const shown = Promise.withResolvers<void>();
+  try {
+    const receive = receiveStatus(
+      address,
+      "U999",
+      reactionMarkers(root, address.teamId, "U999", "status"),
+      async () => shown.resolve(),
+      () => {},
+      controller.signal,
+      {
+        audience: async () => {
+          checked.resolve();
+          return false;
+        },
+      },
+    );
+    const tracker = gatewayStatus(
+      address,
+      async (data) => {
+        for (const value of gatewayStream()(data)) receive(value);
+      },
+      controller.signal,
+    );
+    tracker.restoreOwner(event);
+    await checked.promise;
+    tracker.startWorking(event);
+    await shown.promise;
+  } finally {
+    controller.abort();
     await rm(root, { recursive: true, force: true });
   }
 });
