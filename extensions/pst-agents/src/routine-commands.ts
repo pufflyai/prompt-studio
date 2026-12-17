@@ -160,7 +160,7 @@ const worker = defineCommand({
       if (!record.deleted) {
         const saved = await loadStoredRoutine(ctx, routineId, record);
         if (!saved.routine.deleting) throw error;
-        await deleteRoutineBatch(ctx, saved);
+        if ((await ctx.account.projectSyncStatus()).state === "local") await deleteRoutineBatch(ctx, saved);
       }
     }
     return { routineId };
@@ -193,6 +193,7 @@ export const tick = defineCommand({
     const now = new Date().toISOString();
     // A worker can change nextDueAt, the index sort key. Finish paging the
     // current minute before starting workers so they cannot move the cursor.
+    const local = (await ctx.account.projectSyncStatus().catch(() => undefined))?.state === "local";
     const routineIds = new Set<string>();
     let cursor: string | undefined;
     do {
@@ -206,7 +207,7 @@ export const tick = defineCommand({
             { field: "deviceId", op: "eq", value: deviceId },
             {
               any: [
-                { field: "deleting", op: "eq", value: true },
+                ...(local ? [{ field: "deleting", op: "eq" as const, value: true }] : []),
                 { field: "active", op: "eq", value: true },
                 {
                   all: [

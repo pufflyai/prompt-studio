@@ -15,9 +15,11 @@ test("keyboard users can cancel a routine deletion and finish interrupted cleanu
   await remove.first().press("Enter");
   await expect(preview.getByRole("alert")).toBeVisible();
   await expect(button("Retry")).toHaveCount(0);
-  await button("Finish deletion").press("Enter");
+  await expect(button("Finish deletion")).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(button("Finish deletion")).toHaveCount(0);
   await expect(preview.getByRole("alert")).toHaveCount(0);
+  await expect(button("Add routine")).toBeFocused();
   await expect(remove).toHaveCount(1);
   await expect(remove).toBeDisabled();
 });

@@ -186,6 +186,7 @@ export const routinesList = defineCommand({
       ...(input.cursor ? { cursor: input.cursor } : {}),
       where: { field: "agentId", op: "eq", value: agent.id },
     });
+    const canDelete = (await ctx.account.projectSyncStatus().catch(() => undefined))?.state === "local";
     const items = await Promise.all(
       page.records.map(async ({ fields, recordId }) => {
         const current = await ctx.storage.records.read(recordId);
@@ -197,6 +198,7 @@ export const routinesList = defineCommand({
           id: routine.id,
           name: routine.name,
           deleting: routine.deleting,
+          canDelete,
           cadence: routine.cadence,
           time: routine.time,
           timezone: routine.timezone,

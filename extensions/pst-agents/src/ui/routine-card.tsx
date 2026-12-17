@@ -1,6 +1,6 @@
 import { Box, Button, Card, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { type Ref, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Translate } from "./shared";
 
 const Delete = resolveIconComponent("trash-2");
@@ -11,26 +11,26 @@ const Resume = resolveIconComponent("play");
 const Clock = resolveIconComponent("clock");
 const Run = resolveIconComponent("play");
 
-export function AddRoutine({ t, disabled, onClick }: { t: Translate; disabled?: boolean; onClick(): void }) {
+export function AddRoutine({
+  t,
+  disabled,
+  onClick,
+  buttonRef,
+}: {
+  buttonRef?: Ref<HTMLButtonElement>;
+  t: Translate;
+  disabled?: boolean;
+  onClick(): void;
+}) {
   return (
-    <Button size="sm" alignSelf="start" disabled={disabled} onClick={onClick}>
+    <Button ref={buttonRef} size="sm" alignSelf="start" disabled={disabled} onClick={onClick}>
       {Plus && <Plus />}
       {t("routines.create", "Add routine")}
     </Button>
   );
 }
 
-export function RoutineCard({
-  routine,
-  busy,
-  running,
-  canRun = true,
-  onEdit,
-  onDelete,
-  onPause,
-  onRun,
-  t,
-}: {
+interface RoutineCardProps {
   routine: {
     cadence?: "hourly" | "every-two-hours" | "every-four-hours" | "daily";
     name: string;
@@ -38,6 +38,7 @@ export function RoutineCard({
     timezone: string;
     enabled: boolean;
     deleting?: boolean;
+    canDelete?: boolean;
     promptPreview: string;
   };
   busy?: boolean;
@@ -45,11 +46,34 @@ export function RoutineCard({
   canRun?: boolean;
   onEdit(): void;
   onDelete(): void;
+  deletionRef?: Ref<HTMLButtonElement>;
   onPause(): void;
   onRun(): void;
   t: Translate;
-}) {
+}
+
+function InterruptedDeletion({ routine, busy, onDelete, deletionRef, t }: RoutineCardProps) {
+  const localOnly = t("routines.localOnly", "Deleting routines requires a local project.");
+  return (
+    <HStack justify="space-between" flexWrap="wrap">
+      <Text textStyle="label/M/medium" overflowWrap="anywhere">
+        {routine.name}
+      </Text>
+      {routine.canDelete === false ? (
+        <Text>{localOnly}</Text>
+      ) : (
+        <Button ref={deletionRef} size="xs" disabled={busy} onClick={onDelete}>
+          {t("routines.finishDelete", "Finish deletion")}
+        </Button>
+      )}
+    </HStack>
+  );
+}
+
+export function RoutineCard(props: RoutineCardProps) {
+  const { routine, busy, running, canRun = true, onEdit, onDelete, deletionRef, onPause, onRun, t } = props;
   const [deleting, setDeleting] = useState(false);
+  const localOnly = t("routines.localOnly", "Deleting routines requires a local project.");
   const warningId = useId();
   const focusTarget = useRef<HTMLButtonElement>(null);
   const wasDeleting = useRef(false);
@@ -57,17 +81,7 @@ export function RoutineCard({
     if (wasDeleting.current !== deleting) focusTarget.current?.focus();
     wasDeleting.current = deleting;
   }, [deleting]);
-  if (routine.deleting)
-    return (
-      <HStack justify="space-between" flexWrap="wrap">
-        <Text textStyle="label/M/medium" overflowWrap="anywhere">
-          {routine.name}
-        </Text>
-        <Button size="xs" disabled={busy} onClick={onDelete}>
-          {t("routines.finishDelete", "Finish deletion")}
-        </Button>
-      </HStack>
-    );
+  if (routine.deleting) return <InterruptedDeletion {...props} />;
   const remove = t("routines.delete", "Delete routine");
   const change = routine.enabled ? t("routines.pause", "Pause") : t("routines.resume", "Resume");
   const schedules = {
@@ -78,6 +92,7 @@ export function RoutineCard({
   };
   const schedule = schedules[routine.cadence ?? "daily"];
   const Toggle = routine.enabled ? Pause : Resume;
+  const deleteDisabled = busy || running || routine.canDelete === false;
   const edit = t("agents.edit", "Edit");
   return (
     <Card.Root variant="outline" size="sm" borderRadius="xs" borderColor="border.subtle" bg="bg.subtle">
@@ -96,10 +111,11 @@ export function RoutineCard({
                 {t("agents.cancel", "Cancel")}
               </Button>
               <Button
+                ref={deletionRef}
                 aria-describedby={warningId}
                 size="xs"
                 colorPalette="red"
-                disabled={busy || running}
+                disabled={deleteDisabled}
                 onClick={onDelete}
               >
                 {remove}
@@ -117,14 +133,14 @@ export function RoutineCard({
                   {Toggle && <Toggle />}
                 </IconButton>
               </Tooltip>
-              <Tooltip content={remove}>
+              <Tooltip content={routine.canDelete === false ? localOnly : remove}>
                 <IconButton
                   size="xs"
                   variant="ghost"
                   colorPalette="red"
                   ref={focusTarget}
                   aria-label={remove}
-                  disabled={busy || running}
+                  disabled={deleteDisabled}
                   onClick={() => setDeleting(true)}
                 >
                   {Delete && <Delete />}

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { routinesList, uiCommandMap } from "./agent-ui";
+import { activityList, activityOpen, routinesList, uiCommandMap } from "./agent-ui";
 import { agentIndex, runIndex } from "./indexes";
 import { routineFixture } from "./routine.test-fixture";
 import { routineCommands, tick } from "./routine-commands";
@@ -22,7 +22,7 @@ async function setup() {
 }
 
 test("deleting a default routine clears its schedule and occurrence prompts but preserves Activity", async () => {
-  const { ctx, routine, receipts, list, remove } = await setup();
+  const { ctx, agent, routine, receipts, list, remove } = await setup();
   const occurrence = await dispatchOccurrence(ctx, routine.id, new Date().toISOString(), { manual: true });
   const receipt = [...receipts.values()][0]!;
   receipt.status = "cancelled";
@@ -34,6 +34,14 @@ test("deleting a default routine clears its schedule and occurrence prompts but 
   expect(await list()).toHaveLength(0);
   expect(await loadOccurrence(ctx, occurrence.id)).toBeNull();
   expect(await loadRun(ctx.storage, occurrence.runId!)).toBeTruthy();
+  const opened: unknown[] = [];
+  ctx.navigation.open = (target) => {
+    opened.push(target);
+  };
+  ctx.sessions.get = async (id) => ({ id, title: "Past task" }) as never;
+  expect((await activityList.run(ctx, { agentId: agent.id })).items).toMatchObject([{ id: occurrence.runId }]);
+  await activityOpen.run(ctx, { agentId: agent.id, itemId: occurrence.runId! });
+  expect(opened).toMatchObject([{ resource: { type: "session", id: receipt.sessionId } }]);
   await expect(readRoutine(ctx, routine.id)).rejects.toThrow("Routine not found");
   const worker = routineCommands.find((command) => command.id === "routines.dispatch")!;
   await worker.run(ctx, { routineId: routine.id } as never);
@@ -184,3 +192,25 @@ for (const command of ["ui.routines.list", "routines.list", "routines.history"])
     });
   });
 }
+
+test("shared projects retain routines and cannot begin deletion", async () => {
+  const { ctx, remove, list } = await setup();
+  ctx.account.projectSyncStatus = async () => ({ state: "synced", offlineReady: true }) as never;
+  await expect(remove()).rejects.toThrow("local");
+  expect(await list()).toMatchObject([{ enabled: true, canDelete: false }]);
+});
+
+test("enabling sync stops cleanup between batches and during scheduler recovery", async () => {
+  const { ctx, remove, routine } = await longHistory();
+  const { records } = ctx.storage;
+  const commit = records.commitIfCurrent;
+  records.commitIfCurrent = async (group) => {
+    const saved = await commit(group);
+    ctx.account.projectSyncStatus = async () => ({ state: "synced", offlineReady: true }) as never;
+    return saved;
+  };
+  await expect(remove()).rejects.toThrow("local");
+  const worker = routineCommands.find((command) => command.id === "routines.dispatch")!;
+  await worker.run(ctx, { routineId: routine.id } as never);
+  expect(await remaining(ctx, routine.id)).toBe(1);
+});

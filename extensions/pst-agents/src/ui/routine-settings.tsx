@@ -1,6 +1,6 @@
 import { Stack } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { acknowledgeDraft } from "./model";
 import { AddRoutine, RoutineCard } from "./routine-card";
 import { RoutineEditor } from "./routine-editor";
@@ -20,6 +20,14 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
   const [error, setError] = useState<string>();
   const [starting, setStarting] = useState<string>();
   const occurrences = useRef(new Map<string, string>());
+  const addButton = useRef<HTMLButtonElement>(null);
+  const deletionButton = useRef<HTMLButtonElement>(null);
+  const [pendingFocus, setPendingFocus] = useState<string>();
+  useLayoutEffect(() => {
+    if (busy || !pendingFocus) return;
+    if (document.activeElement === document.body) (deletionButton.current ?? addButton.current)?.focus();
+    setPendingFocus(undefined);
+  }, [busy, pendingFocus]);
   useDraftGuard(!!edit);
   const run = async (operation: () => Promise<void>) => {
     setBusy(true);
@@ -64,6 +72,7 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
     <Stack gap="md">
       {!edit && (
         <AddRoutine
+          buttonRef={addButton}
           t={t}
           disabled={busy}
           onClick={() =>
@@ -124,7 +133,9 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
                   setEdit({ id, revision, name, prompt, time, timezone });
                 });
               }}
+              deletionRef={pendingFocus === routine.id ? deletionButton : undefined}
               onDelete={() => {
+                setPendingFocus(routine.id);
                 void run(async () => {
                   try {
                     await client.commands["routines.delete"]({

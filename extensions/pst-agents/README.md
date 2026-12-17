@@ -98,7 +98,7 @@ Updates explain what changed for the milestone, what a wait blocks and what come
 
 Supervisor can include a separate message for a [saved Slack source](../pst-channels/README.md#supervisor-alerts). Without a matching source, the reply stays in Activity.
 
-Use the trash icon and choose **Delete routine** to remove a schedule and its occurrence history. Wait for any active run to finish first. Past tasks remain in Activity. If cleanup is interrupted, the scheduler resumes it. You can also choose **Finish deletion** in Routines or retry the delete command with the original routine ID and revision.
+In a local project, use the trash icon and choose **Delete routine** to remove a schedule and its occurrence history. Wait for any active run to finish first. Past tasks remain in Activity. If cleanup is interrupted, the scheduler resumes it while the project remains local. Enabling sync stops further history deletion. You can also choose **Finish deletion** in Routines or retry the delete command with the original routine ID and revision.
 
 Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates. You can ask an existing Supervisor to schedule a wake in Activity, or add that guidance to its instructions and routine prompt.
 

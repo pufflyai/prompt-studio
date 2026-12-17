@@ -86,6 +86,7 @@
   "agents.deleteMemory": "Supprimer le souvenir",
   "agents.save": "Enregistrer",
   "agents.useReviewedRevision": "Utiliser la révision vérifiée",
+  "routines.localOnly": "La suppression de routines nécessite un projet local.",
   "routines.finishDelete": "Terminer la suppression",
   "routines.delete": "Supprimer la routine",
   "routines.deleteNote": "La planification et son historique d’exécution seront définitivement supprimés. Les tâches passées resteront dans Activité.",

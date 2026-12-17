@@ -1,5 +1,6 @@
 import { defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
 import { changed } from "./events";
+import { requireLocalProject } from "./profiles";
 import { occurrenceIndex } from "./routine-indexes";
 import { loadStoredRoutine } from "./routine-store";
 import { requireSaved, StaleRevision } from "./storage";
@@ -47,6 +48,7 @@ export async function deleteRoutineBatch(ctx: ExtensionContextBase, saved: Saved
   });
   const occurrences = await Promise.all(page.records.map((row) => records.read(row.recordId)));
   const done = !page.cursor;
+  await requireLocalProject(ctx);
   const outcome = await records.commitIfCurrent({
     operationId: crypto.randomUUID(),
     edits: [
