@@ -14,7 +14,6 @@ import {
 import { sessionBrowser } from "../refs";
 import { create } from "./navigation";
 import { sessionId, sessionResource, sessionTarget } from "./resource";
-import { isNicknamePrefix, sessionNickname } from "./session-nickname";
 import { pinSession, readPinnedSessions, readSessionPins, setSessionPinned } from "./session-pins";
 
 const pinnedSessionsGroupId = "pinned-sessions";
@@ -193,40 +192,25 @@ export const search = defineCommandPaletteResource({
   resourceKind: workbenchResourceKinds.session,
   refreshEvents: [viewDataEvents.sessionsChanged],
   async query(ctx, input) {
-    const query = input.query.trim().toLowerCase();
-    // The public search index covers titles. Only a possible nickname needs
-    // an activity-ordered scan. A full name can collide, so keep exact hits first.
-    const byNickname = isNicknamePrefix(query);
-    const exact: ExtensionSession[] = [];
-    const matches: ExtensionSession[] = [];
-    const collect = (session: ExtensionSession) => {
-      const name = sessionNickname(session.id);
-      if (name === query) exact.push(session);
-      else if (
-        matches.length < input.limit &&
-        (!byNickname || name.startsWith(query) || session.title.toLowerCase().includes(query))
-      )
-        matches.push(session);
-    };
+    const sessions: Awaited<ReturnType<typeof ctx.sessions.query>>["items"] = [];
     let cursor: string | undefined;
-    const searchExact = byNickname && query.includes("-");
-    do {
-      if ("signal" in ctx && ctx.signal instanceof AbortSignal) ctx.signal.throwIfAborted();
+    while (sessions.length < input.limit) {
       const page = await ctx.sessions.query({
-        limit: byNickname ? 200 : Math.min(200, input.limit - matches.length),
+        limit: Math.min(200, input.limit - sessions.length),
         orderBy: "lastActivity",
-        search: byNickname ? undefined : query || undefined,
+        search: input.query.trim() || undefined,
         ...(cursor ? { cursor } : {}),
       });
-      page.items.forEach(collect);
+      sessions.push(...page.items);
       cursor = page.nextCursor ?? undefined;
-    } while (cursor && exact.length < input.limit && (matches.length < input.limit || searchExact));
+      if (!cursor) break;
+    }
     return {
-      items: [...exact, ...matches].slice(0, input.limit).map((session) => {
+      items: sessions.map((session) => {
         const resource = sessionResource(session, ctx.projectId);
         return {
           id: session.id,
-          label: `${resource.shorthand} · ${resource.label}`,
+          label: resource.label,
           icon: resource.icon,
           target: sessionTarget(resource),
         };

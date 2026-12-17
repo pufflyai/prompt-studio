@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { browse, browsePage, search } from "./browse";
-import { sessionNickname } from "./session-nickname";
 import { sessionPinsIndex } from "./session-pins";
 
 test("activity-ordered sessions keep date headings unique when older requests finish or change today", async () => {
@@ -233,41 +232,4 @@ test("session rows distinguish running sessions from drafts and preserve resourc
     renderer: { rendererId: "list" },
   });
   expect(result.items.map((item) => item.icon ?? "")).toEqual(rows.map((row) => row.icon ?? ""));
-});
-
-test("a session outside recent results is searchable by nickname and keeps its title and identity", async () => {
-  const nickname = sessionNickname("older");
-  const ctx = makeCommandContext({
-    storage: createMemoryStorage(),
-    params: {},
-    overrides: {
-      sessions: {
-        query: async (input = {}) => ({
-          items: input.search
-            ? []
-            : ([
-                {
-                  id: input.cursor ? "older" : "new",
-                  title: "Same title",
-                  status: "completed",
-                  updatedAt: "2026-11-06T00:00:00Z",
-                },
-              ] as never),
-          nextCursor: input.cursor ? null : "older",
-        }),
-      },
-    },
-  });
-  const lookup = (query: string) =>
-    search.query(ctx, { query, limit: 1, providerId: "sessions", renderer: { rendererId: "list" } });
-  expect((await lookup("")).items[0]?.label).toBe(`${sessionNickname("new")} · Same title`);
-  for (const query of [nickname.slice(0, -2), nickname.toUpperCase()]) {
-    const { items } = await lookup(query);
-    expect(items).toMatchObject([
-      {
-        label: `${nickname} · Same title`,
-        target: { resource: { id: "older", shorthand: nickname, label: "Same title" } },
-      },
-    ]);
-  }
 });

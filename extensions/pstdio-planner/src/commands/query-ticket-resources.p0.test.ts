@@ -1,4 +1,4 @@
-import { expect, setSystemTime, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { archiveTicketCommand } from "./archive-ticket";
 import { makeCommandArgs, makeCommandContext } from "./command-context.fixture";
@@ -73,22 +73,4 @@ test("a later bounded page continues the list without repeating the previous mat
   const last = await queryTicketResources(ctx, { ...input, cursor: page.nextCursor });
   expect(last.items.map((item) => item.label)).toEqual(["T-3 Plan third"]);
   expect(last.nextCursor).toBeUndefined();
-});
-
-test("empty ticket suggestions prefer recent updates over board position", async () => {
-  const storage = createMemoryStorage();
-  await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Older" } }));
-  try {
-    setSystemTime(Date.now() + 1_000);
-    await createTicketCommand.run(...makeCommandArgs({ storage, params: { title: "Newer" } }));
-  } finally {
-    setSystemTime();
-  }
-  const result = await queryTicketResources(makeCommandContext({ storage, params: {} }), {
-    query: "",
-    providerId: "tickets",
-    limit: 1,
-    renderer: { rendererId: "tickets" },
-  });
-  expect(result.items.map((item) => item.label)).toEqual(["T-2 Newer"]);
 });

@@ -52,8 +52,6 @@ export const queryTicketResources = async (ctx: QueryArgs[0], input: QueryArgs[1
   const selected = new Map<string, TicketSummary>();
   const visible = (ticket: TicketSummary | undefined, phase: "exact" | "matches"): ticket is TicketSummary =>
     !!ticket && (phase === "exact" || ticketDisplayTitle(ticket).toLowerCase().includes(query));
-  const orderBy: { field: string; direction: "asc" | "desc" }[] = [{ field: "position", direction: "asc" }];
-  if (!query) orderBy.unshift({ field: "updatedInstant", direction: "desc" });
   const collect = async (predicate: StoragePredicate | undefined, phase: "exact" | "matches", start?: string) => {
     let cursor = start,
       revision: string | undefined;
@@ -66,7 +64,7 @@ export const queryTicketResources = async (ctx: QueryArgs[0], input: QueryArgs[1
         cursor,
         revision,
         where: activeMatches(predicate),
-        orderBy,
+        orderBy: [{ field: "position", direction: "asc" }],
       });
       for (const { fields } of page.records) {
         const ticket = ticketQuerySummary(fields);

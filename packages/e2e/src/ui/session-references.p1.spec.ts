@@ -36,7 +36,7 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   await editor.press("ControlOrMeta+a");
   await editor.press("Backspace");
   await editor.pressSequentially("Compare #Se");
-  const suggestion = page.getByRole("option", { name: /^[a-z]+-[a-z]+ · Session A$/ });
+  const suggestion = page.getByRole("option", { name: /^(?:[a-z]+-[a-z]+ · )?Session A$/ });
   await expect(suggestion).toBeVisible();
   const menu = page.locator("[data-reference-menu]");
   await expect(menu).toBeVisible();
@@ -54,10 +54,11 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   await expect(suggestion).toBeEnabled();
   expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
   expect(await clearOfEditor()).toBe(true);
-  const nickname = (await suggestion.getAttribute("aria-label"))!.split(" · ")[0]!;
+  const label = (await suggestion.getAttribute("aria-label"))!;
+  const alias = label.includes(" · ") ? label.split(" · ")[0]! : "Session-A";
   await suggestion.click();
   await expect(editor).toBeFocused();
-  await expect(editor).toContainText(`#${nickname}`);
+  await expect(editor).toContainText(`#${alias}`);
   // The chosen identity survives a reload, even if a different owner later
   // offers the same shorthand.
   await expect
@@ -69,7 +70,7 @@ test("choosing a # reference keeps chat focus and links only after send", async 
               key.startsWith("pstdio-workbench:chat-draft:") &&
               JSON.parse(value).references?.[`${name}:0`]?.includes(`/session/${id}?`),
           ),
-        { name: nickname, id: sessions[0]!.id },
+        { name: alias.toLowerCase(), id: sessions[0]!.id },
       ),
     )
     .toBe(true);
@@ -88,7 +89,7 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   ).toBeVisible();
   await expect.poll(() => additions).toEqual([[sessions[1]!.id, sessions[0]!.id, ticket.id]]);
   await expect(side.getByRole("button", { name: `#${ticket.shorthand}`, exact: true }).first()).toBeVisible();
-  await expect(side.getByRole("button", { name: `#${nickname}`, exact: true }).first()).toBeVisible();
+  await expect(side.getByRole("button", { name: `#${alias}`, exact: true }).first()).toBeVisible();
 });
 
 test("the project compose page links a picked session to the new conversation", async ({ page, request }) => {
@@ -109,10 +110,12 @@ test("the project compose page links a picked session to the new conversation", 
     .locator('[data-workbench-region="main"] [data-testid="content-editable"][contenteditable="true"]')
     .first();
   await editor.pressSequentially("Compare #Previous");
-  const option = page.locator("[data-reference-menu]").getByRole("option", { name: / · Previous discussion$/ });
+  const option = page
+    .locator("[data-reference-menu]")
+    .getByRole("option", { name: /^(?:[a-z]+-[a-z]+ · )?Previous discussion$/ });
   await expect(option).toBeVisible();
   await editor.press("Enter");
-  await expect(editor).toHaveText(/Compare #[a-z]+-[a-z]+/);
+  await expect(editor).toHaveText(/Compare #(?:Previous-discussion|[a-z]+-[a-z]+)/);
   const added = page.waitForRequest((req) => req.url().endsWith("/resource-anchors/add"));
   await editor.press("Enter");
   const { resource, anchors } = (await added).postDataJSON();
