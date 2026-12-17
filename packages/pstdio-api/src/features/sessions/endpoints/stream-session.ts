@@ -81,8 +81,9 @@ const streamEntry = async (
   entry: ActiveSession,
   deps: SessionsRouteDeps,
   sink: SessionEventSink,
-  queue?: StreamQueuePublisher,
+  subscription: { follow: true } | { follow: false; queue: StreamQueuePublisher },
 ): Promise<SessionEntryRead> => {
+  const queue = subscription.follow ? undefined : subscription.queue;
   while (!sink.aborted) {
     const conversation = await withinTick(entry.conversationReady).catch((error) => {
       if (deps.sessionService.store.get(id) !== entry) return null;
@@ -90,7 +91,8 @@ const streamEntry = async (
     });
     if (deps.sessionService.store.get(id) !== entry) return "replaced";
     if (!conversation) continue;
-    const current = conversation.snapshotAndSubscribe();
+    // A one-shot reader expects a fresh snapshot after backpressure. Only a live watch replays short bursts.
+    const current = conversation.snapshotAndSubscribe({ preferPatches: subscription.follow });
     const iterator = current.stream[Symbol.asyncIterator]();
     try {
       if (queue) await queue.snapshot(current.messages);
@@ -142,7 +144,7 @@ const streamRuns = async (id: string, deps: SessionsRouteDeps, sink: SessionEven
   if (sink.aborted) return true;
   if (!entry) entry = await sendInactiveSnapshot(id, deps, sink, queue);
   while (entry) {
-    if ((await streamEntry(id, entry, deps, sink, queue)) === "aborted") return true;
+    if ((await streamEntry(id, entry, deps, sink, { follow: false, queue })) === "aborted") return true;
     entry = await waitForEntry(id, deps, sink, entry);
     if (sink.aborted) return true;
   }
@@ -173,7 +175,7 @@ export const streamSession = async (
         deps,
         sink,
         () => readHistory(id, deps),
-        (entry) => streamEntry(id, entry, deps, sink),
+        (entry) => streamEntry(id, entry, deps, sink, { follow: true }),
         () => void queue.publish(),
       );
       return;
