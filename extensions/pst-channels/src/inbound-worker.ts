@@ -266,7 +266,7 @@ export const drainInbound = async (
   if (!running.inboundAppId || !ctx.sessions.submissions) return;
   await removeQueuedFiles(ctx).catch(() => undefined);
   const items = await pendingInbound(ctx.storage, 100);
-  await restoreWorking(ctx, items, running, transport, localGateway).catch(() =>
+  await restoreWorking(ctx, items, running, localGateway).catch(() =>
     ctx.logger.warn("Could not restore Slack working status."),
   );
   const handled = new Set<string>();

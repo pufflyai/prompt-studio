@@ -60,7 +60,7 @@ test("status refreshes, survives another owner's reply and cleans up after a gat
       },
       () => {},
       controller.signal,
-      15,
+      { refreshMs: 15 },
     );
     expect(receive({ ...frame, generation: 2 })).toBeFalse();
     receive({ ...frame, botUserId: "U123" });
@@ -215,6 +215,64 @@ test("an in-flight clear finishes before a newer request sets status", async () 
   } finally {
     controller.abort();
     release.resolve();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("every additional reply reasserts status for a queued owner after a plan", async () => {
+  const frames: unknown[] = [];
+  const tracker = gatewayStatus(
+    address,
+    async (data) => frames.push(...gatewayStream()(data)),
+    new AbortController().signal,
+  );
+  tracker.startWorking(event);
+  tracker.startWorking(second);
+  tracker.stopWorking(event, true);
+  tracker.stopWorking(event, true);
+  tracker.stopWorking(event, true);
+  tracker.stopWorking(event);
+  expect(frames.slice(2)).toMatchObject(
+    Array.from({ length: 3 }, () => ({ messageTs: event.messageTs, working: false })),
+  );
+  expect(tracker.workingIds.has(second.id)).toBeTrue();
+});
+
+test("a rate limited clear keeps its marker and retries without blocking another thread's status", async () => {
+  const root = await directory();
+  const markers = reactionMarkers(root, address.teamId, "U999", "status");
+  const controller = new AbortController();
+  const release = Promise.withResolvers<boolean>();
+  const shown = Promise.withResolvers<void>();
+  const cleared = Promise.withResolvers<void>();
+  let attempts = 0;
+  try {
+    const receive = receiveStatus(
+      address,
+      "U999",
+      markers,
+      async (channel, ts, working) => {
+        if (working) {
+          shown.resolve();
+          return;
+        }
+        if (++attempts === 1) throw Object.assign(new Error("limited"), { code: "RATE_LIMITED", retryAfter: 0.01 });
+        expect(await markers.owns(channel, ts)).toBeTrue();
+        cleared.resolve();
+      },
+      () => {},
+      controller.signal,
+      { retryMs: 5, audience: () => release.promise },
+    );
+    receive({ ...frame, channelId: "C456", verify: true });
+    receive(frame);
+    await shown.promise;
+    receive({ ...frame, working: false });
+    await cleared.promise;
+    expect(attempts).toBe(2);
+  } finally {
+    controller.abort();
+    release.resolve(false);
     await rm(root, { recursive: true, force: true });
   }
 });

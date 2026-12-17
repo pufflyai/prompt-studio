@@ -8,7 +8,7 @@ import { channelCommands } from "./commands";
 import { type DeliveryTransport, resolveDelivery } from "./delivery";
 import { gatewayStream } from "./gateway-protocol";
 import { gatewayReactions, receiveReactions, recoverReaction } from "./gateway-reactions";
-import { gatewayStatus } from "./gateway-status";
+import { gatewayStatus, receiveStatus } from "./gateway-status";
 import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
 import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
@@ -814,11 +814,9 @@ test.each([
         });
       }
       await removed.promise;
-      expect(calls.filter((call) => !call.endsWith("stopStream"))).toEqual([
-        "dispatch",
-        "admission",
+      // The marker lookup and Slack reply run independently.
+      expect(calls.filter((call) => call.startsWith("/api/reactions."))).toEqual([
         `/api/reactions.add ${root.messageTs} eyes`,
-        "/api/chat.startStream",
         `/api/reactions.remove ${root.messageTs} eyes`,
       ]);
     } finally {
@@ -830,34 +828,30 @@ test.each([
   }
 });
 
-test("queued follow-ups survive a gateway restart and get eyes once at admission", async () => {
-  const { storage, ctx, transport, finish } = await setup();
-  const added: string[] = [];
-  const restart = () =>
-    gatewayReactions(running, async (frame) => {
-      const value = [...gatewayStream()(frame)][0] as { action: string; messageTs: string };
-      if (value.action === "add") added.push(value.messageTs);
-    });
-  let reactions = restart();
-  transport.audience = async () => true;
-  const drain = () =>
-    drainInbound(
-      { ...ctx, startWorking: reactions.add, clearReaction: reactions.remove },
-      running,
-      transport,
-      async () => true,
-    );
+test("the first restart pass restores a lost admission and a follow-up waiting behind uncertainty", async () => {
+  const { storage, ctx, transport, finish, drain } = await setup();
   await acceptInbound(storage, root);
   await drain();
   await drain();
-  expect(await acceptInbound(storage, reply)).toBe("persisted");
-  await drain();
-  expect(added).toEqual([root.messageTs]);
-  reactions = restart();
-  expect(await acceptInbound(storage, reply)).toBe("persisted");
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("submitting");
+  const restored = async () => {
+    const frames: unknown[] = [];
+    const tracker = gatewayStatus(running, async (data) => frames.push(...gatewayStream()(data)), ctx.signal);
+    await drainInbound({ ...ctx, ...tracker }, running, transport, async () => true);
+    return frames;
+  };
+  expect(await restored()).toMatchObject([{ working: true, verify: true, messageTs: root.messageTs }, { ready: true }]);
+  transport.post = async () => ({ kind: "uncertain" });
   finish(0);
-  for (let i = 0; i < 5; i++) await drain();
-  expect(added).toEqual([root.messageTs, reply.messageTs]);
+  await drain();
+  await drain();
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("uncertain");
+  await acceptInbound(storage, reply);
+  expect(await restored()).toMatchObject([
+    { working: true, verify: true, messageTs: reply.messageTs },
+    { ready: true },
+  ]);
+  expect((await readInbound(storage, inboundId(reply))).value?.status).toBe("queued");
 });
 
 test("a stalled acknowledgement cannot hold the audience receipt or admission", async () => {
@@ -906,30 +900,83 @@ test("a stalled acknowledgement cannot hold the audience receipt or admission", 
   }
 });
 
-test("file preparation can retry without dispatching a second acknowledgement", async () => {
+test("status denial after a file retry acknowledges both queued messages once across restarts", async () => {
   const { storage, ctx, transport } = await setup();
-  const calls: string[] = [];
-  const restart = () => gatewayReactions(running, async () => calls.push("add"));
-  let reactions = restart();
   transport.audience = async () => true;
-  transport.slackFile = async () => {
-    calls.push("file");
-    return { kind: "retry" };
+  transport.slackFile = async () => ({ kind: "retry" });
+  const calls: string[] = [];
+  const acknowledged = Promise.withResolvers<void>();
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test")
+        return Response.json({ ok: true, user_id: root.botUserId, team_id: root.teamId });
+      if (method === "/api/conversations.info")
+        return Response.json({ ok: true, channel: { id: root.channelId, is_ext_shared: false } });
+      if (method === "/api/assistant.threads.setStatus") return Response.json({ ok: false, error: "missing_scope" });
+      if (method === "/api/reactions.add") {
+        calls.push(String((await request.formData()).get("timestamp")));
+        if (calls.length === 2) acknowledged.resolve();
+      }
+      return Response.json({ ok: true });
+    },
+  });
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-file-status-"));
+  const slack = await openSlackOutbound({
+    stateRoot,
+    token: "xoxb-fake-for-loopback-only",
+    apiUrl: new URL("api/", server.url).href,
+    teamId: root.teamId,
+  });
+  const restart = () => {
+    const controller = new AbortController();
+    const reaction = receiveReactions(running, slack.botUserId, slack.react, () => {});
+    const write = async (data: Uint8Array) => {
+      for (const value of gatewayStream()(data)) if (!reaction(value)) receive(value);
+    };
+    const tracker = gatewayStatus(running, write, controller.signal);
+    const reactions = gatewayReactions(running, write, controller.signal);
+    const fallback = Promise.withResolvers<void>();
+    const receive = receiveStatus(
+      running,
+      slack.botUserId,
+      slack.statusMarkers,
+      slack.setStatus,
+      (data) => {
+        for (const frame of gatewayStream()(data)) tracker.fallback(frame, reactions.add);
+        fallback.resolve();
+      },
+      controller.signal,
+      { audience: slack.statusAudience },
+    );
+    const drain = () =>
+      drainInbound({ ...ctx, ...tracker, clearReaction: reactions.remove }, running, transport, async () => true);
+    return { controller, drain, fallback };
   };
-  await acceptInbound(storage, { ...root, files: [{ id: "F001" }] });
-  const drain = () => drainInbound({ ...ctx, startWorking: reactions.add }, running, transport, async () => true);
-  await drain();
-  await drain();
-  reactions = restart();
+  let gateway = restart();
   try {
-    setSystemTime(Date.now() + 2000);
-    await drain();
-    expect(calls).toEqual(["add", "file", "file"]);
+    await acceptInbound(storage, { ...root, files: [{ id: "F001" }] });
+    await drainInbound(ctx, running, transport, async () => true);
+    await drainInbound(ctx, running, transport, async () => true);
+    expect((await readInbound(storage, inboundId(root))).value?.fileRetry).toBeDefined();
+    await acceptInbound(storage, reply);
+    await gateway.drain();
+    await acknowledged.promise;
+    gateway.controller.abort();
+    gateway = restart();
+    await gateway.drain();
+    await gateway.fallback.promise;
+    await gateway.drain();
+    expect(calls.sort()).toEqual([root.messageTs, reply.messageTs]);
   } finally {
-    setSystemTime();
+    gateway.controller.abort();
+    await slack.close();
+    server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
   }
 });
-
 test.each(["completed", "disabled"])("selected session accepts only its exact request’s reply (%s)", async (result) => {
   const { storage, ctx, transport, submitted, finish, posts } = await setup();
   const reactions: string[] = [];

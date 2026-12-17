@@ -1,6 +1,12 @@
-import type { DeliveryTransport } from "./delivery";
 import type { InboundContext } from "./inbound-status";
-import { allowsInbound, type Inbound, type pendingInbound, readBinding, readInbound } from "./inbound-store";
+import {
+  allowsInbound,
+  type Inbound,
+  type pendingInbound,
+  readBinding,
+  readInbound,
+  replyIsWaiting,
+} from "./inbound-store";
 import { firstReplyDelivery } from "./reply-delivery";
 import { planStepIds } from "./reply-plan";
 import { type Connection, deliveryJournal } from "./store";
@@ -14,29 +20,26 @@ const alreadyShown = async (ctx: InboundContext, event: Inbound) => {
 
 const candidate = async (ctx: InboundContext, id: string, running: Connection, first: boolean) => {
   const { value: event } = await readInbound(ctx.storage, id);
-  if (!event || event.teamId !== running.teamId || event.appId !== running.inboundAppId) return;
-  if (event.status === "uncertain" || (first && event.status === "queued")) return;
-  if (first && event.status === "submitting" && !event.fileRetry && !event.attachments?.length) return;
-  return event;
+  if (!event?.botUserId || event.teamId !== running.teamId || event.appId !== running.inboundAppId) return;
+  if (first && event.status === "submitting" && !ctx.restoring?.()) return;
+  if (event.status === "uncertain" || (await alreadyShown(ctx, event))) return;
+  // A new head gets its normal admission check. A blocked follow-up can stay
+  // queued indefinitely, and a submitting request may already have a receipt.
+  if (first && event.status === "queued" && !(await replyIsWaiting(ctx.storage, event))) return;
+  const { value } = await readBinding(ctx.storage, event.channelId);
+  if (value?.generation === event.generation && allowsInbound(value, event)) return event;
 };
 
-// The submission worker handles only the oldest request per conversation.
-// Register the rest before a reply can release the previous owner's status.
-// On restart the same bounded inbox rebuilds ownership before marker cleanup.
+// Rebuild all owners before cleanup. The gateway independently checks Slack's
+// audience for restored requests so a slow lookup cannot stall delivery.
 export const restoreWorking = async (
   ctx: InboundContext,
   items: Awaited<ReturnType<typeof pendingInbound>>,
   running: Connection,
-  transport: DeliveryTransport,
   localGateway: () => Promise<boolean>,
 ) => {
-  if (!ctx.startWorking || !ctx.workingIds) return;
+  if (!ctx.restoreOwner || !ctx.workingIds) return;
   const seen = new Set<string>();
-  const audiences = new Map<string, boolean>();
-  const allowed = async (event: Inbound) => {
-    const { value } = await readBinding(ctx.storage, event.channelId);
-    return value && value.generation === event.generation && allowsInbound(value, event);
-  };
   for (const {
     fields: { id, conversationId },
   } of items.records) {
@@ -45,20 +48,7 @@ export const restoreWorking = async (
     seen.add(conversationId);
     if (ctx.workingIds.has(id)) continue;
     const event = await candidate(ctx, id, running, first);
-    if (!event?.botUserId || !(await allowed(event)) || (await alreadyShown(ctx, event))) continue;
-    const { channelId, threadTs, teamId, botUserId } = event;
-    const key = `${channelId}:${botUserId}`;
-    if (!audiences.has(key)) {
-      const audience = await transport.audience?.({
-        teamId,
-        channelId,
-        threadTs,
-        botUserId,
-        generation: running.generation,
-      });
-      audiences.set(key, audience === true);
-    }
-    if (audiences.get(key) && (await localGateway()) && (await allowed(event))) ctx.startWorking(event);
+    if (event && (await localGateway())) ctx.restoreOwner(event);
   }
   ctx.statusReady?.();
 };

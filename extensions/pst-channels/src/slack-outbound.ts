@@ -139,6 +139,7 @@ export const openSlackOutbound = async ({
 }): Promise<
   DeliveryTransport & {
     botUserId: string;
+    statusAudience: (channel: string) => Promise<boolean>;
     statusMarkers: ReturnType<typeof reactionMarkers>;
     setStatus: (channel: string, thread: string, working: boolean) => Promise<unknown>;
     react: Reaction;
@@ -185,8 +186,8 @@ export const openSlackOutbound = async ({
 
   const shutdown = new AbortController();
   const markers = reactionMarkers(stateRoot, teamId, auth.user_id);
-  const allowsThreadReply = async (id: string) => {
-    const { channel } = await client.conversations.info({ channel: id });
+  const allowsThreadReply = async (id: string, lookup = client) => {
+    const { channel } = await lookup.conversations.info({ channel: id });
     return (
       channel?.id === id &&
       channel.is_ext_shared === false &&
@@ -225,6 +226,7 @@ export const openSlackOutbound = async ({
       shutdown.abort();
       return chat.shutdown();
     },
+    statusAudience: (id) => allowsThreadReply(id, statusClient),
     statusMarkers: reactionMarkers(stateRoot, teamId, auth.user_id, "status"),
     async setStatus(channel_id, thread_ts, working) {
       if (Date.now() < statusRetryAt) throw new Error("Slack thread status is rate limited.");
@@ -245,7 +247,7 @@ export const openSlackOutbound = async ({
     async react(action, channel, timestamp, warn) {
       const args = { channel, timestamp, name: "eyes" };
       if (action === "add") {
-        if (shutdown.signal.aborted) return;
+        if (shutdown.signal.aborted || (await markers.owns(channel, timestamp).catch(() => false))) return;
         return addEyes(reactionClient, args, markers, warn);
       }
       const removed = await removeEyes(

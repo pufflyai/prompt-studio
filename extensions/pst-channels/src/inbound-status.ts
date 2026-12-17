@@ -8,7 +8,9 @@ import { channelsChanged, deliveryJournal } from "./store";
 export type InboundContext = CommandContext & {
   workingIds?: Pick<ReadonlySet<string>, "has">;
   startWorking?: (event: Inbound) => void;
-  stopWorking?: (event: Inbound) => void;
+  restoreOwner?: (event: Inbound) => void;
+  stopWorking?: (event: Inbound, posted?: boolean) => void;
+  restoring?: () => boolean;
   statusReady?: () => void;
   clearReaction?: (event: Inbound) => void;
 };
@@ -33,7 +35,8 @@ export const replyJournal = (ctx: InboundContext, event: Inbound): DeliveryJourn
   return {
     read: journal.read,
     save(previous, next) {
-      if (next.status === "delivered" || next.status === "uncertain") ctx.stopWorking?.(event);
+      if (next.status === "delivered" || next.status === "uncertain")
+        ctx.stopWorking?.(event, next.status === "delivered");
       if (
         next.status === "delivered" ||
         next.status === "uncertain" ||

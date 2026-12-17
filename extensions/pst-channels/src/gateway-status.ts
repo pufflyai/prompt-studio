@@ -3,6 +3,7 @@ import { encodeGatewayFrame, type GatewayAddress, matchesGateway, slackChannelId
 import { retryCleanup } from "./gateway-reactions";
 import type { Inbound } from "./inbound-store";
 import type { reactionMarkers } from "./reaction-markers";
+import { postFailure } from "./slack-errors";
 
 export const gatewayStatus = (
   address: GatewayAddress,
@@ -20,12 +21,20 @@ export const gatewayStatus = (
       () => console.warn("Could not request Slack thread status."),
     );
   };
-  const change = (event: Inbound, working: boolean) => {
-    if (event.teamId !== address.teamId || !event.botUserId || active.has(event.id) === working) return;
+  const change = (event: Inbound, working: boolean, verify = false, posted = false) => {
+    if (event.teamId !== address.teamId || !event.botUserId) return;
+    if (active.has(event.id) === working) {
+      // A final answer after a plan, or each additional part, clears Slack again.
+      if (
+        !posted ||
+        ![...active.values()].some((other) => other.channelId === event.channelId && other.threadTs === event.threadTs)
+      )
+        return;
+    }
     if (working) active.set(event.id, event);
     else active.delete(event.id);
     const { channelId, threadTs, messageTs, botUserId } = event;
-    send({ channelId, threadTs, messageTs, botUserId, working }, () => active.has(event.id) === working);
+    send({ channelId, threadTs, messageTs, botUserId, working, verify }, () => active.has(event.id) === working);
   };
   return {
     workingIds: active,
@@ -42,7 +51,9 @@ export const gatewayStatus = (
       return true;
     },
     startWorking: (event: Inbound) => change(event, true),
-    stopWorking: (event: Inbound) => change(event, false),
+    restoreOwner: (event: Inbound) => change(event, true, true),
+    stopWorking: (event: Inbound, posted = false) => change(event, false, false, posted),
+    restoring: () => !restored,
     statusReady() {
       if (restored) return;
       restored = true;
@@ -53,6 +64,9 @@ export const gatewayStatus = (
 
 type Thread = {
   owners: Set<string>;
+  verify?: boolean;
+  expires?: number;
+  retry?: number;
   fallback: Set<string>;
   pending?: Promise<void>;
   timer?: ReturnType<typeof setTimeout>;
@@ -65,7 +79,11 @@ export const receiveStatus = (
   setStatus: (channel: string, thread: string, working: boolean) => Promise<unknown>,
   write: (frame: Uint8Array) => void,
   signal: AbortSignal,
-  refreshMs = 60_000,
+  {
+    refreshMs = 60_000,
+    audience,
+    retryMs = 1000,
+  }: { refreshMs?: number; audience?: (channel: string) => Promise<boolean>; retryMs?: number } = {},
 ) => {
   const threads = new Map<string, Thread>();
   signal.addEventListener(
@@ -92,14 +110,45 @@ export const receiveStatus = (
       );
     }
   };
-  const update = (channelId: string, threadTs: string, messageTs?: string, working = false) => {
+  const clear = async (thread: Thread, channel: string, ts: string) => {
+    thread.retry = undefined;
+    if (!(await markers.owns(channel, ts)) || thread.owners.size || signal.aborted) return;
+    thread.expires ??= Date.now() + 120_000;
+    try {
+      if (Date.now() < thread.expires) await setStatus(channel, ts, false);
+    } catch (error) {
+      const failure = postFailure(error);
+      if (failure.kind !== "rejected" && Date.now() < thread.expires) {
+        const delay = failure.kind === "rateLimited" ? Math.max(retryMs, failure.retryAfterMs) : retryMs;
+        thread.retry = Math.min(delay, thread.expires - Date.now());
+        return;
+      }
+    }
+    await markers.forget(channel, ts);
+  };
+  const show = async (thread: Thread, channel: string, ts: string, current: () => boolean) => {
+    if (thread.verify && !(await audience?.(channel))) return;
+    if (!current()) return;
+    thread.verify = false;
+    await markers.remember(channel, ts);
+    if (!current()) return;
+    thread.expires = Date.now() + 120_000;
+    try {
+      await setStatus(channel, ts, true);
+    } catch {
+      if (current()) fallback(thread, channel);
+    }
+  };
+  const update = (channelId: string, threadTs: string, messageTs?: string, working = false, verify = false) => {
     if (signal.aborted) return;
     const key = `${channelId}:${threadTs}`;
     const thread: Thread = threads.get(key) ?? { owners: new Set(), fallback: new Set() };
     threads.set(key, thread);
     if (messageTs) {
-      if (working) thread.owners.add(messageTs);
-      else {
+      if (working) {
+        thread.owners.add(messageTs);
+        thread.verify ||= verify;
+      } else {
         thread.owners.delete(messageTs);
         thread.fallback.delete(messageTs);
       }
@@ -107,24 +156,11 @@ export const receiveStatus = (
     clearTimeout(thread.timer);
     // Slack clears the status on any reply. Reassert it for remaining owners.
     // Read the latest owners when a queued write runs, including restart cleanup.
+    const current = () => !signal.aborted && thread.pending === pending;
     const run = async () => {
-      if (signal.aborted || thread.pending !== pending) return;
-      if (thread.owners.size) {
-        await markers.remember(channelId, threadTs);
-        if (!thread.owners.size || signal.aborted) return;
-        try {
-          await setStatus(channelId, threadTs, true);
-        } catch {
-          fallback(thread, channelId);
-        }
-      } else if ((await markers.owns(channelId, threadTs)) && !thread.owners.size && !signal.aborted) {
-        try {
-          await setStatus(channelId, threadTs, false);
-        } finally {
-          // A rejected clear expires at Slack. Never retry a stale clear against a later request.
-          await markers.forget(channelId, threadTs);
-        }
-      }
+      if (!current()) return;
+      if (thread.owners.size) await show(thread, channelId, threadTs, current);
+      else await clear(thread, channelId, threadTs);
     };
     const pending = (thread.pending ?? Promise.resolve())
       .then(run)
@@ -132,8 +168,9 @@ export const receiveStatus = (
       .finally(() => {
         if (thread.pending !== pending || signal.aborted) return;
         thread.pending = undefined;
-        if (!thread.owners.size) threads.delete(key);
-        else thread.timer = setTimeout(() => update(channelId, threadTs), refreshMs);
+        const delay = thread.owners.size ? refreshMs : thread.retry;
+        if (delay === undefined) threads.delete(key);
+        else thread.timer = setTimeout(() => update(channelId, threadTs), delay);
       });
     thread.pending = pending;
   };
@@ -158,7 +195,7 @@ export const receiveStatus = (
       slackMessageId.test(messageTs) &&
       typeof working === "boolean"
     )
-      update(channelId, threadTs, messageTs, working);
+      update(channelId, threadTs, messageTs, working, frame.verify === true);
     return true;
   };
 };

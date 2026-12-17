@@ -60,6 +60,7 @@ export const runGatewayProgram = async (args: string[]) => {
       transport.setStatus,
       write,
       cleanup.signal,
+      { audience: transport.statusAudience },
     );
     let posting: Promise<void> | undefined;
     try {
