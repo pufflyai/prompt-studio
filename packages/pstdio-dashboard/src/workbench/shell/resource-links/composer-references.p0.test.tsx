@@ -66,6 +66,10 @@ const checkRepeatedReferences = async (references: NonNullable<ReturnType<typeof
   expect(combined.text.endsWith(` then ${token}`)).toBe(true);
   references.prune("");
   expect((await references.prepare(token)).targets).toEqual([]);
+  const unchanged = pick.select("");
+  references.prune(`${unchanged} and #RP-6`);
+  expect((await references.prepare(`${unchanged} and #RP-`)).targets.map((item) => item.id)).toEqual([sessionRef.id]);
+  references.prune("");
   const first = pick.select("");
   references.prune(`${first} and #RP-6`);
   references.prune("#RP-6");

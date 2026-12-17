@@ -94,21 +94,47 @@ const moveSuffix = (state: DraftSelections, text: string, counts: Map<string, nu
   }
 };
 
+// A deletion can make the same label match either end of the old text.
+// Retain a pick only outside every possible single-edit boundary.
+const survivingPicks = (state: DraftSelections, text: string, next: Map<string, number>) => {
+  const prior = state.text;
+  const kept = new Map<string, ResourceRef>();
+  if (!prior || ![...state.counts].some(([name, count]) => (next.get(name) ?? 0) < count)) return kept;
+  const length = Math.min(prior.length, text.length);
+  let prefix = 0,
+    suffix = 0;
+  while (prefix < length && prior[prefix] === text[prefix]) prefix++;
+  while (suffix < length && prior.at(-suffix - 1) === text.at(-suffix - 1)) suffix++;
+  const occurrences = new Map(referenceOccurrences(text, state.markdown).map((item) => [item.offset, item]));
+  for (const item of referenceOccurrences(prior, state.markdown)) {
+    const resource = state.selected.get(item.key);
+    if (!resource || (next.get(item.name) ?? 0) >= (state.counts.get(item.name) ?? 0)) continue;
+    const before = item.offset + item.name.length + 1 <= Math.min(prefix, length - suffix);
+    const after = item.offset >= prior.length - Math.min(suffix, length - prefix);
+    if (!before && !after) continue;
+    const current = occurrences.get(before ? item.offset : item.offset + text.length - prior.length);
+    if (current?.name === item.name) kept.set(current.key, resource);
+  }
+  return kept;
+};
+
 const pruneSelections = (state: DraftSelections, text: string) => {
   const { selected, counts } = state;
   if (!selected.size) return;
   const next = new Map<string, number>();
   for (const { name } of referenceOccurrences(text, state.markdown)) next.set(name, (next.get(name) ?? 0) + 1);
+  const kept = survivingPicks(state, text, next);
   moveSuffix(state, text, next);
   state.text = text;
   state.pasteOffset = undefined;
   state.inserted = undefined;
-  // After removing a duplicate we cannot tell which occurrence survived. Resolve the literal again.
+  // Rebuild decreased counts only from unambiguous survivors.
   for (const key of selected.keys()) {
     const [name, ordinal] = key.split(":");
     const count = next.get(name!) ?? 0;
     if (Number(ordinal) >= count || count < (counts.get(name!) ?? 0)) selected.delete(key);
   }
+  for (const [key, ref] of kept) selected.set(key, ref);
   state.counts = next;
 };
 // A restored label must not silently resolve to a different owner. Store

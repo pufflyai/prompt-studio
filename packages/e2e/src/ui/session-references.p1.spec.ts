@@ -2,6 +2,7 @@ import { createPlannerTicket } from "../helpers/planner-api";
 import { openSessionsInOneSidePanelTab } from "../helpers/session-side-panel";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
+import { createResourceActionsProject, prepareResourceActionsDashboard } from "./helpers/resource-actions";
 
 test("choosing a # reference keeps chat focus and links only after send", async ({ page, request }) => {
   const { sessions, project } = await openSessionsInOneSidePanelTab(page, request, "Chat references");
@@ -88,4 +89,34 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   await expect.poll(() => additions).toEqual([[sessions[1]!.id, sessions[0]!.id, ticket.id]]);
   await expect(side.getByRole("button", { name: `#${ticket.shorthand}`, exact: true }).first()).toBeVisible();
   await expect(side.getByRole("button", { name: `#${nickname}`, exact: true }).first()).toBeVisible();
+});
+
+test("the project compose page links a picked session to the new conversation", async ({ page, request }) => {
+  const project = await createResourceActionsProject(request);
+  const saved = await request.post("/v1/sessions", {
+    data: {
+      project_id: project.id,
+      title: "Previous discussion",
+      prompt: "",
+      agent: "pstdio.workbench-fixture.harness.fake",
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  const previous = await saved.json();
+  await prepareResourceActionsDashboard(page, project.id);
+  await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations/compose`);
+  const editor = page
+    .locator('[data-workbench-region="main"] [data-testid="content-editable"][contenteditable="true"]')
+    .first();
+  await editor.pressSequentially("Compare #Previous");
+  const option = page.locator("[data-reference-menu]").getByRole("option", { name: / · Previous discussion$/ });
+  await expect(option).toBeVisible();
+  await editor.press("Enter");
+  await expect(editor).toHaveText(/Compare #[a-z]+-[a-z]+/);
+  const added = page.waitForRequest((req) => req.url().endsWith("/resource-anchors/add"));
+  await editor.press("Enter");
+  const { resource, anchors } = (await added).postDataJSON();
+  expect(resource.type).toBe("session");
+  expect(resource.id).not.toBe(previous.id);
+  expect(anchors.map((target: { id: string }) => target.id)).toEqual([previous.id]);
 });

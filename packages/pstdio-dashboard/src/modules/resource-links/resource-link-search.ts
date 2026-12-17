@@ -1,4 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
+import { configuredResourceOpener } from "@/shared/workbench/resource-openers";
 import { limitResourceTypes, resourcePickerLimit, type WorkbenchModuleContext } from "@/workbench/public/index";
 import type { ResourceLinkCandidate, ResourceLinksService } from "@/workbench/public/react";
 import { linkableResource } from "./resource-link-identity";
@@ -55,8 +56,16 @@ export const searchLinkResources = async (
   ];
   const unique = new Map<string, ResourceLinkCandidate>();
   for (const entry of entries) {
-    const canonical = linkableResource(entry.resource, projectId);
-    if (canonical && !unique.has(resourceKey(canonical)))
+    const ref = entry.resource;
+    // A provider can navigate to a transient destination (for example a
+    // file within a workspace) which would lose its path in a resource URI.
+    if (
+      (ref.type === "workspace" && ref.metadata?.workspaceFilePath) ||
+      (ref.type === "project" && ref.id !== projectId)
+    )
+      continue;
+    const canonical = linkableResource(ref, projectId);
+    if (canonical && !unique.has(resourceKey(canonical)) && configuredResourceOpener(ctx, canonical))
       unique.set(resourceKey(canonical), { ...entry, resource: canonical });
   }
   const items = [...unique.values()];

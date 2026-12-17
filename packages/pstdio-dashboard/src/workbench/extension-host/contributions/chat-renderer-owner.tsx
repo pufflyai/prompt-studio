@@ -120,6 +120,12 @@ const trimInactiveSlots = (slots: Map<string, { active: number }>) => {
   }
 };
 
+// The project's Compose page has no persisted session until the first send.
+const composeResource = (extensionId: string, projectId: string): ResourceRef | undefined =>
+  extensionId === "pstdio.session-browser"
+    ? { type: "session-draft", id: projectId, extensionId: "pstdio", projectId }
+    : undefined;
+
 export const createChatRendererOwner = (
   initialInput: RegisterWorkbenchExtensionContributionsInput,
   view: ChatRecord,
@@ -300,7 +306,7 @@ export const createChatRendererOwner = (
                 placementOpen: render.placementOpen,
                 placementSelected: render.placementSelected,
                 workbench: render.workbench,
-                resource: render.instance.resource,
+                resource: render.instance.resource ?? composeResource(view.extensionId, input.projectId),
                 extensionId: view.extensionId,
                 emptyTitle: body.emptyTitle === undefined ? undefined : text(body.emptyTitle),
                 emptyDescription: body.emptyDescription === undefined ? undefined : text(body.emptyDescription),

@@ -9,8 +9,10 @@ import {
 } from "@pstdio/sdk/extensions";
 import { resolveEventReferenceId, viewDataEvents } from "pstdio-api-contracts/extension-kernel";
 import { getApiClient } from "@/lib/api";
+import { executeExtensionCommandValue } from "@/shared/extensions/api";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
 import { canonicalDashboardPageTarget, canonicalDashboardResource } from "@/shared/extensions/resource-identity";
+import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
 import {
   limitResourceTypes,
   type WorkbenchModuleContext,
@@ -101,8 +103,22 @@ const available = (ctx: WorkbenchModuleContext, target: NavigationTarget): boole
   return false;
 };
 
-const resolveRecentResources = (projectId: string, refs: ResourceRef[], signal?: AbortSignal) =>
-  getApiClient().projects.resolveResourceOpenings(projectId, refs, { signal });
+const resolveRecentResources = (projectId: string, refs: ResourceRef[], signal?: AbortSignal) => {
+  // URLs and older saved visits can carry just an ID. Ask the same presentation
+  // provider as the session tabs for current nicknames and status in one batch.
+  const presentation = getCachedDashboardExtensionMetadata(projectId)?.resourcePresentations?.find(
+    ({ resourceKind }) => resourceKind.id === "session" && resourceKind.extensionId === "pstdio",
+  );
+  if (presentation && refs.every((ref) => ref.type === "session" && ref.extensionId === "pstdio")) {
+    return executeExtensionCommandValue<import("@pstdio/sdk/extensions").ResourceResolution[]>(
+      projectId,
+      presentation.resolveCommand,
+      { resources: refs },
+      signal,
+    );
+  }
+  return getApiClient().projects.resolveResourceOpenings(projectId, refs, { signal });
+};
 
 export const createRecentResourcesModule = (resolveRecent = resolveRecentResources) =>
   ({
