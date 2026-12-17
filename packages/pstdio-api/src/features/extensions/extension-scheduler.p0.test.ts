@@ -17,11 +17,15 @@ const processOwners: ReturnType<typeof createTestExtensionProcessOwners>[] = [];
 // The scheduled command runs in a worker; it reports each call to the test's current state.
 const probe = createExtensionProbe();
 type ScheduleState = { calls: unknown[]; blocker?: Promise<void> };
-const observe = (state: ScheduleState) =>
+const observe = (state: ScheduleState) => {
+  const started = Promise.withResolvers<void>();
   probe.answer(async (call) => {
     state.calls.push(call);
+    started.resolve();
     await state.blocker;
   });
+  return started.promise;
+};
 afterAll(() => probe.stop());
 const schedulers: Array<{ dispose: () => Promise<void> }> = [];
 
@@ -31,15 +35,25 @@ const createTempRoot = () => {
   return root;
 };
 
-const waitFor = async (condition: () => Promise<boolean> | boolean, timeoutMs = 2_000) => {
-  const started = Date.now();
-
-  while (Date.now() - started < timeoutMs) {
-    if (await condition()) return;
-    await Bun.sleep(25);
-  }
-
-  throw new Error(`Condition not met within ${timeoutMs}ms`);
+// Cold extension setup and dispatch share the test deadline. Observe the first
+// registration directly so the test never needs to trigger another catalog read.
+const scheduleTestTimeout = 15_000;
+const createObservedCron = () => {
+  const cron = createTestCronDriver();
+  const registered = Promise.withResolvers<void>();
+  const factory: typeof cron.factory = (...args) => {
+    const handle = cron.factory(...args);
+    registered.resolve();
+    return handle;
+  };
+  return {
+    ...cron,
+    factory,
+    async waitForRegistration() {
+      await registered.promise;
+      expect(cron.size()).toBe(1);
+    },
+  };
 };
 
 const writeScheduledExtension = (
@@ -199,7 +213,7 @@ describe("createExtensionScheduler", () => {
       scheduleId: snapshot.runtime.schedules[0]!.id,
       deviceId: "local",
     });
-    const cron = createTestCronDriver();
+    const cron = createObservedCron();
     let reads = 0;
     deps.extensionRuntimeCatalog.get = async () => {
       reads++;
@@ -213,57 +227,62 @@ describe("createExtensionScheduler", () => {
         watermarkPath: join(createTempRoot(), "watermarks.json"),
       }),
     );
-    await waitFor(() => cron.size() === 1);
+    await cron.waitForRegistration();
     expect(reads).toBe(1);
   });
 
-  test("runs extension schedule commands with schedule metadata", async () => {
-    const sourcePath = writeScheduledExtension();
-    const run = Promise.withResolvers<void>();
-    const state = {
-      calls: [] as Array<{ source?: string; metadata?: Record<string, unknown>; params?: unknown }>,
-      blocker: run.promise,
-    };
-    observe(state);
+  test(
+    "runs extension schedule commands with schedule metadata",
+    async () => {
+      const sourcePath = writeScheduledExtension();
+      const run = Promise.withResolvers<void>();
+      const state = {
+        calls: [] as Array<{ source?: string; metadata?: Record<string, unknown>; params?: unknown }>,
+        blocker: run.promise,
+      };
+      const started = observe(state);
 
-    const now = new Date("2026-05-18T07:56:15.000Z");
-    const cron = createTestCronDriver();
-    const scheduler = createExtensionScheduler({
-      deps: createDeps(sourcePath),
-      listProjectIds: async () => ["project-1"],
-      watermarkPath: join(createTempRoot(), "extension-schedule-watermarks.json"),
-      now: () => now,
-      cron: cron.factory,
-    });
-    schedulers.push(scheduler);
+      const now = new Date("2026-05-18T07:56:15.000Z");
+      const cron = createObservedCron();
+      const scheduler = createExtensionScheduler({
+        deps: createDeps(sourcePath),
+        listProjectIds: async () => ["project-1"],
+        watermarkPath: join(createTempRoot(), "extension-schedule-watermarks.json"),
+        now: () => now,
+        cron: cron.factory,
+      });
+      schedulers.push(scheduler);
 
-    await waitFor(() => cron.size() === 1);
-    void cron.fireAll();
-
-    await waitFor(() => state.calls.length === 1);
-    try {
-      expect(scheduler.activity()).toEqual([
-        {
-          id: expect.any(String),
-          label: "Heartbeat",
-          description: "Project",
+      await cron.waitForRegistration();
+      const fired = cron.fireAll();
+      try {
+        await Promise.race([started, fired]);
+        expect(state.calls).toHaveLength(1);
+        expect(scheduler.activity()).toEqual([
+          {
+            id: expect.any(String),
+            label: "Heartbeat",
+            description: "Project",
+          },
+        ]);
+      } finally {
+        run.resolve();
+        await fired;
+      }
+      expect(state.calls[0]).toMatchObject({
+        source: "schedule",
+        params: { from: "schedule" },
+        metadata: {
+          reason: "live",
+          runId: expect.any(String),
+          scheduleId: "pstdio.lab.schedule.heartbeat",
+          scheduleTitle: "Heartbeat",
+          scheduledFor: "2026-05-18T07:56:00.000Z",
         },
-      ]);
-    } finally {
-      run.resolve();
-    }
-    expect(state.calls[0]).toMatchObject({
-      source: "schedule",
-      params: { from: "schedule" },
-      metadata: {
-        reason: "live",
-        runId: expect.any(String),
-        scheduleId: "pstdio.lab.schedule.heartbeat",
-        scheduleTitle: "Heartbeat",
-        scheduledFor: "2026-05-18T07:56:00.000Z",
-      },
-    });
-  });
+      });
+    },
+    scheduleTestTimeout,
+  );
 
   test("skips schedules the user disabled via automation preferences", async () => {
     const sourcePath = writeScheduledExtension();
@@ -286,47 +305,54 @@ describe("createExtensionScheduler", () => {
     expect(cron.size()).toBe(0);
   });
 
-  test("runs author-disabled schedules the user explicitly enabled", async () => {
-    const sourcePath = writeScheduledExtension({ scheduleDisabled: true });
+  test(
+    "runs author-disabled schedules the user explicitly enabled",
+    async () => {
+      const sourcePath = writeScheduledExtension({ scheduleDisabled: true });
+      const state = { calls: [] as unknown[] };
+      observe(state);
+
+      const cron = createObservedCron();
+      const scheduler = createExtensionScheduler({
+        deps: createDeps(sourcePath, [
+          { extension_instance_id: "instance-1", automation_id: "pstdio.lab.schedule.heartbeat", enabled: true },
+        ]),
+        listProjectIds: async () => ["project-1"],
+        watermarkPath: join(createTempRoot(), "extension-schedule-watermarks.json"),
+        now: () => new Date("2026-05-18T07:56:15.000Z"),
+        cron: cron.factory,
+      });
+      schedulers.push(scheduler);
+
+      await cron.waitForRegistration();
+      await cron.fireAll();
+      expect(state.calls).toHaveLength(1);
+    },
+    scheduleTestTimeout,
+  );
+});
+
+test(
+  "a schedule never runs in the project folder when its explicit workspace is missing",
+  async () => {
+    const sourcePath = writeScheduledExtension({ workspaceId: "removed-workspace" });
     const state = { calls: [] as unknown[] };
     observe(state);
-
-    const cron = createTestCronDriver();
+    const cron = createObservedCron();
     const scheduler = createExtensionScheduler({
-      deps: createDeps(sourcePath, [
-        { extension_instance_id: "instance-1", automation_id: "pstdio.lab.schedule.heartbeat", enabled: true },
-      ]),
+      deps: createDeps(sourcePath),
       listProjectIds: async () => ["project-1"],
-      watermarkPath: join(createTempRoot(), "extension-schedule-watermarks.json"),
+      watermarkPath: join(createTempRoot(), "watermarks.json"),
       now: () => new Date("2026-05-18T07:56:15.000Z"),
       cron: cron.factory,
     });
     schedulers.push(scheduler);
-
-    await waitFor(() => cron.size() === 1);
-    void cron.fireAll();
-
-    await waitFor(() => state.calls.length === 1);
-  });
-});
-
-test("a schedule never runs in the project folder when its explicit workspace is missing", async () => {
-  const sourcePath = writeScheduledExtension({ workspaceId: "removed-workspace" });
-  const state = { calls: [] as unknown[] };
-  observe(state);
-  const cron = createTestCronDriver();
-  const scheduler = createExtensionScheduler({
-    deps: createDeps(sourcePath),
-    listProjectIds: async () => ["project-1"],
-    watermarkPath: join(createTempRoot(), "watermarks.json"),
-    now: () => new Date("2026-05-18T07:56:15.000Z"),
-    cron: cron.factory,
-  });
-  schedulers.push(scheduler);
-  await waitFor(() => cron.size() === 1);
-  await cron.fireAll();
-  expect(state.calls).toEqual([]);
-});
+    await cron.waitForRegistration();
+    await cron.fireAll();
+    expect(state.calls).toEqual([]);
+  },
+  scheduleTestTimeout,
+);
 
 test("a cloud schedule without a device assignment stays idle", async () => {
   const sourcePath = writeScheduledExtension();
