@@ -1,3 +1,4 @@
+import "@pstdio/ui/style.css";
 import { HStack, Icon, Image } from "@chakra-ui/react";
 import { EmptyState, resolveIconComponent } from "@pstdio/ui";
 import { DataTable } from "@pstdio/ui/data-table";

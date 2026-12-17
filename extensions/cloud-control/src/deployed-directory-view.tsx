@@ -1,4 +1,3 @@
-import "@pstdio/ui/style.css";
 import { Button, ChakraProvider, Stack, Text } from "@chakra-ui/react";
 import { accountEvents, createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
 import { useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";

@@ -1,3 +1,4 @@
+import "@pstdio/ui/style.css";
 import { directoryView } from "./deployed-directory-view";
 import { UsersTable } from "./deployed-users-table";
 
