@@ -90,6 +90,7 @@ export interface TreeNode {
   iconTooltip?: string;
   tooltip?: string;
   endContent?: unknown;
+  endContentAsDescription?: boolean;
   commandId?: string;
   resource?: ResourceRef;
   target?: NavigationTarget;
