@@ -51,10 +51,7 @@ export const outboundWorker = async (
 ) => {
   if (!running.runId) return;
   const journal = deliveryJournal(ctx.storage);
-  const localGateway = async () =>
-    !signal.aborted &&
-    (await ctx.account.projectSyncStatus()).state === "local" &&
-    ownsGateway((await readConnection(ctx.storage)).value, running);
+  const localGateway = async () => !signal.aborted && ownsGateway((await readConnection(ctx.storage)).value, running);
 
   const authorize = async (delivery: Delivery) => {
     if (
@@ -66,7 +63,7 @@ export const outboundWorker = async (
       return false;
     const allowed = delivery.id.startsWith("alert-")
       ? await alertAllowed(ctx, delivery)
-      : await deliveryGrantAllows(ctx.storage, delivery, ctx.projectId);
+      : await deliveryGrantAllows(ctx.storage, delivery, ctx.projectId, running.deviceId);
     return !signal.aborted && allowed;
   };
 

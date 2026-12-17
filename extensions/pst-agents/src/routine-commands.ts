@@ -1,7 +1,7 @@
 import { defineCommand, defineSchedule, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { ownedAgent, selectedAgentId } from "./commands";
-import { requireLocalProject } from "./profiles";
+import { supervisorId } from "./profiles";
 import { routineSettings } from "./routine-config";
 import { readRoutinePrompt } from "./routine-store";
 import {
@@ -13,7 +13,7 @@ import {
   reconcileRoutine,
 } from "./routines";
 import { hash } from "./runs";
-import { readRecordPage } from "./storage";
+import { agentKey, readRecordPage } from "./storage";
 
 const routineId = params.text({ required: true, label: "Routine" });
 const expectedRevision = params.text({ required: true, label: "Current revision" });
@@ -177,7 +177,6 @@ export const tick = defineCommand({
   id: "routines.tick",
   title: l10n("routines.tick", "Check due routines"),
   async run(ctx) {
-    await requireLocalProject(ctx);
     const { deviceId } = await ctx.workspaces.getDevice();
     const now = new Date().toISOString();
     // A worker can change nextDueAt, the index sort key. Finish paging the
@@ -240,4 +239,5 @@ export const routineSchedule = defineSchedule({
   title: l10n("routines.schedule", "Supervisor routines"),
   schedule: "* * * * *",
   command: tick.ref,
+  deviceRecordKey: agentKey(supervisorId),
 });

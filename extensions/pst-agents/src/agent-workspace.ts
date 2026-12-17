@@ -4,7 +4,7 @@ import type { ExtensionContextBase, WorkspaceProviderResult } from "@pstdio/sdk/
 import { defineWorkspaceType, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { readMemory } from "./memory";
-import { agentKind, loadAgent, readIdentity, requireDevice, requireLocalProject } from "./profiles";
+import { agentKind, loadAgent, readAgentProfile, readIdentity, requireDevice } from "./profiles";
 
 const providerName = "agent-workspace";
 export const agentWorkspaceProvider = `pstdio.agents.workspace-type.${providerName}`;
@@ -58,7 +58,9 @@ async function assertWorkspacePath(path: string) {
 }
 
 async function readyWorkspace(ctx: ExtensionContextBase, owner: { agentId: string }, workspaceId: string) {
-  await requireLocalProject(ctx);
+  // Retained host sessions can resume while deletion blocks new workspaces.
+  const { agent } = await readAgentProfile(ctx.storage, owner.agentId);
+  await requireDevice(ctx, agent);
   const dir = folder(owner, workspaceId);
   const rootPath = await workspaceRoot(ctx, dir);
   await assertWorkspacePath(join(rootPath, "AGENTS.md"));

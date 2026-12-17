@@ -69,6 +69,20 @@ test("approved external targets isolate Slack threads, recover admission, and re
   expect(f.workspaces).toHaveLength(2);
 });
 
+test("approved Slack requests stay on the assigned device without an account lookup", async () => {
+  const f = await fixture();
+  f.ctx.account.projectSyncStatus = async () => {
+    throw new Error("account unavailable");
+  };
+  await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Updated instructions");
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "External review" };
+  expect((await startExternal.run(f.context(gateway), input)).target?.sessionId).toBe("s1");
+  f.ctx.workspaces.getDevice = async () => ({ deviceId: "other", deviceName: "Other" });
+  await expect(continueExternal.run(f.context(gateway), { ...input, eventId: "event2" })).rejects.toThrow();
+  expect(f.inputs).toHaveLength(1);
+});
+
 test("rejects unverified and incompatible callers and a changed audience", async () => {
   const f = await fixture();
   await expect(externalPolicy.run(f.context(owner), f.installation)).rejects.toMatchObject({

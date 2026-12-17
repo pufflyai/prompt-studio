@@ -13,7 +13,7 @@ import { agentActivityView, settingsSections, settingsTarget } from "./agent-ui-
 import { agentsChanged } from "./events";
 import { agentIndex } from "./indexes";
 import { agentsPageReference } from "./navigation";
-import { agentKind, agentRef, projectSupervisor, requireLocalProject } from "./profiles";
+import { agentKind, agentRef, projectSupervisor } from "./profiles";
 import { runKind } from "./runs";
 
 export const agentResource = defineResourceKind({
@@ -65,7 +65,6 @@ const agentTable = defineView({
     emptyTitle: l10n("agents.emptyTitle", "Your project Supervisor"),
     emptyDescription: l10n("agents.emptyDescription", "Set up Supervisor on the device that will run it."),
     async query(ctx, { page, filter, sorts }) {
-      await requireLocalProject(ctx);
       const { deviceId } = await ctx.workspaces.getDevice();
       const supervisor = await projectSupervisor(ctx.storage);
       const result = await readCollectionViewPage(ctx.storage, {
@@ -144,7 +143,6 @@ const supervisorTree = defineView({
     refreshEvents: [agentsChanged],
     defaultExpandedNodeIds: ["supervisor"],
     async body(ctx) {
-      if ((await ctx.account.projectSyncStatus()).state !== "local") return [];
       const supervisor = await projectSupervisor(ctx.storage);
       if (supervisor?.deleting) return [];
       const resource =

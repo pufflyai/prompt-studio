@@ -11,7 +11,6 @@ import {
   loadAgent,
   readIdentity,
   requireDevice,
-  requireLocalProject,
   updateIdentity,
 } from "./profiles";
 import { openRunSession, readRun, reconcileRun, retrySavedRun, wakeAgent } from "./runs";
@@ -87,7 +86,6 @@ const list = defineCommand({
   cli: true,
   params: page,
   async run(ctx, input) {
-    await requireLocalProject(ctx);
     const { deviceId } = await ctx.workspaces.getDevice();
     const result = await readRecordPage(ctx.storage, "agents", {
       ...input,
