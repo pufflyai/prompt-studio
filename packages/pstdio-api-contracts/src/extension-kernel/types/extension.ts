@@ -180,10 +180,9 @@ export interface CommandDefinition<
   stream?: CommandStreamDeclaration<TChunk>;
   /**
    * Contracts this command fulfils. Other extensions find it with `ctx.commands.discover`.
-   * `defineCommand` also checks the result type; it stays open here so every command stays assignable.
+   * Erased command collections accept all result types. defineCommand checks each concrete handler.
    */
-  // biome-ignore lint/suspicious/noExplicitAny: the result check lives in defineCommand
-  implements?: readonly ContractRef<SchemaParams<TSchema>, any>[];
+  implements?: readonly ContractRef<SchemaParams<TSchema>, never>[];
   run: CommandRunHandler<SchemaParams<TSchema>, TResult, TSettings, TChunk>;
 }
 

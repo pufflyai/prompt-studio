@@ -1,4 +1,5 @@
 import { contractRefId, type ParamObjectSchema } from "@pstdio/sdk/extensions";
+import { isValidLocalContributionId } from "pstdio-api-contracts/extension-kernel";
 import type { ExtensionDiagnostic } from "../../types/runtime";
 import { createDiagnostic } from "../diagnostics";
 import { isRecord } from "./accumulator";
@@ -15,9 +16,10 @@ const isContract = (value: unknown): value is { extensionId: string; id: string;
   isRecord(value) &&
   value.kind === "contract" &&
   typeof value.extensionId === "string" &&
-  value.extensionId.length > 0 &&
+  isValidLocalContributionId(value.extensionId) &&
   typeof value.id === "string" &&
-  value.id.length > 0;
+  isValidLocalContributionId(value.id) &&
+  (value.schema === undefined || isRecord(value.schema));
 
 /** The first param that breaks the contract: missing, typed differently, or required only by the command. */
 const mismatchedParam = (params: ParamObjectSchema, schema: unknown) => {
@@ -39,6 +41,7 @@ const mismatchedParam = (params: ParamObjectSchema, schema: unknown) => {
 export const normalizeCommandContracts = (input: CommandContractsInput) => {
   const diagnostics: ExtensionDiagnostic[] = [];
   const ids: string[] = [];
+  const seen = new Set<string>();
   if (!Array.isArray(input.contracts)) return { ids, diagnostics };
 
   const report = (code: string, message: string, metadata: Record<string, string>) =>
@@ -59,7 +62,8 @@ export const normalizeCommandContracts = (input: CommandContractsInput) => {
       continue;
     }
     const contractId = contractRefId(contract);
-    if (ids.includes(contractId)) continue;
+    if (seen.has(contractId)) continue;
+    seen.add(contractId);
     const param = mismatchedParam(input.params, contract.schema);
     if (param !== undefined) {
       report(

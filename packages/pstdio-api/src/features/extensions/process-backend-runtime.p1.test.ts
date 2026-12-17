@@ -365,10 +365,17 @@ const captureHostContext = async () => {
   return captured!;
 };
 
-test("worker discovery and the filtered command endpoint use the same project snapshot",async()=>{
- const response=await handle.app.request(`/v1/projects/${projectId}/extensions/commands?implements=example.owner.contract.write`);
- expect(await response.json()).toMatchObject({commands:[{id:"example.isolated.command.save",implements:["example.owner.contract.write"]}]});
- expect((await execute("discover")).outcome).toMatchObject({ok:true,value:[{command:{extensionId:"example.isolated",kind:"command",id:"save"}}]});
+test("worker discovery and the filtered command endpoint use the same project snapshot", async () => {
+  const response = await handle.app.request(
+    `/v1/projects/${projectId}/extensions/commands?implements=example.owner.contract.write`,
+  );
+  expect(await response.json()).toMatchObject({
+    commands: [{ id: "example.isolated.command.save", implements: ["example.owner.contract.write"] }],
+  });
+  expect((await execute("discover")).outcome).toMatchObject({
+    ok: true,
+    value: [{ command: { extensionId: "example.isolated", kind: "command", id: "save" } }],
+  });
 });
 
 test("a process-mode command runs in its worker and uses host storage through ctx", async () => {

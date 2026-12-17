@@ -313,6 +313,20 @@ a Git worktree. The command receives `{ providerId, params }` and passes it to `
 `--workspace '{"providerId":"pstdio.worktree","params":{"base":"main"}}'`. `harness` and `resource` params also accept
 JSON on the CLI.
 
+### Discover commands
+
+Call `const entries = await ctx.commands.discover(search)` in a command, hook or
+other extension context with command helpers. Results include your own matching
+commands and are sorted by extension ID and local command ID. Each entry has
+`extensionId`, `extensionName`, `title`, optional `description` and a qualified
+`command`. Use `await ctx.commands.execute(entry.command, { params })` for normal
+validation, middleware and a typed outcome. An empty list means no provider matches.
+
+API clients can filter the project command list with
+`client.extensions.listCommands(projectId, { implements: contractRefId(search) })`.
+The HTTP query parameter is `implements`. It matches a full contract ID such as
+`example.dashboard.contract.data-source.query`.
+
 ## CLI contributions
 
 Set `cli: true` to expose a command as `pst <publisher>.<name> <command-id>`. Dots in the local command ID become path segments: extension `acme.bookmarks` and ID `links.add` produce `pst acme.bookmarks links add`. Installing and enabling the extension makes its CLI paths available in that project.

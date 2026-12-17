@@ -166,6 +166,7 @@ export {
   type WebviewClient,
   type WebviewClientOptions,
   type WebviewCommandsClient,
+  type WebviewContractsClient,
   type WebviewSettingsClient,
 } from "./webview-client";
 export type {

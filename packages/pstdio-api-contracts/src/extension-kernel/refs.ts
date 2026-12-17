@@ -49,14 +49,12 @@ interface ContractRefFactory {
 
 /** Build a typed contract that commands from any extension can implement. */
 export const contractRef: ContractRefFactory = {
-  forExtension:
-    (owner) =>
-    (id, options) => ({
-      extensionId: `${owner.publisher}.${owner.name}`,
-      kind: "contract",
-      id,
-      ...(options?.schema ? { schema: options.schema } : {}),
-    }),
+  forExtension: (owner) => (id, options) => ({
+    extensionId: `${owner.publisher}.${owner.name}`,
+    kind: "contract",
+    id,
+    ...(options?.schema ? { schema: options.schema } : {}),
+  }),
 };
 
 /** The runtime id of a contract, used to match implementers and to scope webview grants. */

@@ -200,12 +200,21 @@ describe("createWebviewClient settings", () => {
   });
 });
 
-test("contract calls keep the provider's qualified command and the caller's workspace",async()=>{
- const contract={extensionId:"acme.owner",kind:"contract" as const,id:"search"};
- const provider={commandId:"acme.db.command.find"};
- const {host,calls}=createHost(({method})=>method==="commands.discover"?[provider]:successOutcome(42),"acme.consumer");
- const client=createWebviewClient(host,{workspaceId:"workspace"});
- const [entry]=await client.contracts.discover(contract);
- expect(await client.contracts.execute(entry!,{query:"cpu"})).toBe(42);
- expect(calls).toEqual([{method:"commands.discover",params:{contractId:"acme.owner.contract.search"}},{method:"commands.execute",params:{commandId:provider.commandId,workspaceId:"workspace",params:{query:"cpu"}}}]);
+test("contract calls keep the provider's qualified command and the caller's workspace", async () => {
+  const contract = { extensionId: "acme.owner", kind: "contract" as const, id: "search" };
+  const provider = { commandId: "acme.db.command.find" };
+  const { host, calls } = createHost(
+    ({ method }) => (method === "commands.discover" ? [provider] : successOutcome(42)),
+    "acme.consumer",
+  );
+  const client = createWebviewClient(host, { workspaceId: "workspace" });
+  const [entry] = await client.contracts.discover(contract);
+  expect(await client.contracts.execute(entry!, { query: "cpu" })).toBe(42);
+  expect(calls).toEqual([
+    { method: "commands.discover", params: { contractId: "acme.owner.contract.search" } },
+    {
+      method: "commands.execute",
+      params: { commandId: provider.commandId, workspaceId: "workspace", params: { query: "cpu" } },
+    },
+  ]);
 });

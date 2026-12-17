@@ -224,10 +224,14 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
         activityRail.sync();
       };
 
-      const metadataRefresh = createExtensionQueryObservation({
+      const metadataRefresh = createExtensionQueryObservation<DashboardExtensionMetadata>({
         isAvailable: () =>
           ctx.activation.isActive() && !owner.isDisposed() && !(input.queries ?? sharedQueries).isDisposed(),
-        apply: applyMetadata,
+        apply: (projectId, value) => {
+          applyMetadata(projectId, value);
+          // Providers can change without altering any visible workbench contributions.
+          publishExtensionEvent({ id: viewDataEvents.extensionsChanged.id, projectId }, owner);
+        },
         notice: createWorkbenchReadNotice(ctx.notifications, "project tools"),
         onComplete: (id) => setDashboardExtensionsReadyProject(ctx, id),
         onPending: () => clearDashboardExtensionsReadyProject(ctx),

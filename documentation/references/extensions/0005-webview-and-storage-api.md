@@ -425,6 +425,17 @@ See [watched mounts](0021-artifact-mounts-and-storage.md#watched-mounts).
 
 `createWebviewClient` also exposes `page`, `files`, navigation, placement, notices and preferences. Subscribe through the events client and dispose subscriptions when the view unmounts. Pass `{ workspaceId }` when commands need a specific workspace; omitted commands use the project's default workspace. The client defaults to the host's calling extension ID; a type-only import does not change routing. See the [client contract](../../../packages/sdk/src/extensions/webview-client.ts) for signatures and options.
 
+### Discover providers
+
+Declare `commandsDiscover(search)` in the view's capabilities for each shared
+contract. The grant covers only that ID. Call `await client.contracts.discover(search)`
+for localized titles and descriptions. To run a provider, declare `commands.execute`
+and use `await client.contracts.execute(entry, params)`. Failures throw.
+
+Subscribe with `client.events.subscribe(viewDataEvents.extensionsChanged, refresh)`.
+On `view.extensions.changed`, repeat discovery for the current project. Call the
+returned unsubscribe function when the view closes. See [Shared contracts](0002-manifest-and-installation.md#shared-contracts).
+
 ## Streamed commands
 
 Declare the `commands.stream` webview capability to read a command that declares `stream: streamOf<TChunk>()`:
