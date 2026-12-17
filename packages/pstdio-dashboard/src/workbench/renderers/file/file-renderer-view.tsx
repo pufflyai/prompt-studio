@@ -31,6 +31,7 @@ import { FileRendererStatusNotice } from "./file-renderer-status-notice";
 import { SelectedTextEditor } from "./selected-text-editor";
 import { useFileRendererAuthority } from "./use-file-renderer-authority";
 import { useFileRendererBinding } from "./use-file-renderer-binding";
+import { openWorkbenchPageLink } from "./workbench-page-link";
 
 interface WorkbenchFileRendererViewProps {
   workbench: WorkbenchCore;
@@ -260,6 +261,7 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
               documentPath={currentLoaded?.filePath}
             />
           }
+          onOpenLink={(href) => openWorkbenchPageLink(workbench, href)}
           onSourceSelection={(selection) => reportSelection(selection, currentLoaded?.filePath)}
           contributionCanSave={Boolean(contribution.save)}
           onActiveSectionChange={

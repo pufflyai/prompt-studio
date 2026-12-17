@@ -1,3 +1,4 @@
+import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { relatedResourceOpeningSchema } from "pstdio-api-contracts";
 import { text } from "pstdio-extensions/workbench";
 import { unwrapCommandValue } from "./command-response";
@@ -18,6 +19,17 @@ export const registerResourceKinds = (input: InternalRegisterWorkbenchExtensionC
       extensionId: kind.extensionId,
       label: text(kind.label, kind.id),
       icon: kind.icon ?? "FileText",
+      lookup: kind.resolveCommand
+        ? async (resource, signal) => {
+            const response = await input.executeCommand(
+              kind.resolveCommand!,
+              { projectId: input.projectId, resource, source: "dashboard" },
+              signal,
+            );
+            signal.throwIfAborted();
+            return (unwrapCommandValue(response) as ResourceRef | null | undefined) ?? null;
+          }
+        : undefined,
       relatedOpenings:
         input.resolveRelatedResourceOpenings ??
         (kind.relatedOpeningsCommand

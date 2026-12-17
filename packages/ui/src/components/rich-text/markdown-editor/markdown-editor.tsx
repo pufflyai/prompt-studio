@@ -18,6 +18,7 @@ import { ContentEditable } from "../shared/components/content-editable";
 import { editorNodes, editorTheme, editorTransformers } from "../shared/editor-config";
 import { type MarkdownDocumentBinding, MarkdownDocumentContext } from "../shared/markdown-document-context";
 import type { MarkdownImageFiles } from "../shared/markdown-image-files";
+import { type MarkdownLinkOpener, MarkdownLinkOpenerContext } from "../shared/markdown-link-opener-context";
 import { createMarkdownSourceDocument } from "../shared/markdown-source-document";
 import type { MarkdownUrlResolver } from "../shared/markdown-url";
 import { MarkdownUrlProvider } from "../shared/markdown-url-context";
@@ -63,6 +64,8 @@ export interface MarkdownEditorProps {
   scrollable?: boolean;
   sectionNavigation?: MarkdownSectionNavigation;
   resolveMarkdownUrl?: MarkdownUrlResolver;
+  /** Opens activated links in the host, such as pages of the app. Unclaimed links open in a new browser tab. */
+  onOpenLink?: MarkdownLinkOpener;
   /** Storage for image files added to the document. */
   imageFiles?: MarkdownImageFiles;
   onActiveSectionChange?: (sectionId: string | null) => void;
@@ -143,6 +146,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     scrollable = true,
     sectionNavigation,
     resolveMarkdownUrl,
+    onOpenLink,
     imageFiles,
     onActiveSectionChange,
     onChange,
@@ -200,106 +204,108 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       overflow="visible"
     >
       <MarkdownUrlProvider resolver={resolveMarkdownUrl}>
-        <MarkdownDocumentContext.Provider value={collaboration ? collaborationRef : null}>
-          <LexicalComposer initialConfig={initialConfig}>
-            <MarkdownEditorProvider
-              source={sourceDocument}
-              frontmatter={frontmatter}
-              bindingRef={collaborationRef}
-              imageFiles={imageFiles}
-            >
-              {plugins}
-              {isEditable ? <MarkdownSlashCommandPlugin /> : null}
-              {sectionNavigation ? (
-                <MarkdownSectionNavigationPlugin
-                  anchors={sectionNavigation.anchors}
-                  targetId={sectionNavigation.targetId}
-                  onActiveSectionChange={onActiveSectionChange}
-                />
-              ) : null}
-              {autoFocus ? <AutoFocusPlugin /> : null}
-              {!autoFocus && focusOnOpen ? <MarkdownFocusOnOpenPlugin shouldFocus={focusOnOpen} /> : null}
-              {!collaboration && <MarkdownHistoryPlugin />}
-              <LinkPlugin />
-              <ListPlugin />
-              <ReferenceMenuPlugin readDraft={readDraft} />
-              <ListMarkerWidthPlugin />
-              {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
-              <MarkdownChecklistPlugin />
-              {isEditable ? <MarkdownEnterPlugin onSubmit={onSubmit} exportMarkdown={readDraft} /> : null}
-              {isEditable ? <MarkdownShortcutPlugin transformers={editorTransformers} /> : null}
-              <CodeHighlightingPlugin />
-              <ImportCodeBlocksPlugin />
-              <CodeBlockActionsPlugin anchorElem={floatingToolbarAnchorElem} />
-              <EquationPlugin />
-              <MarkdownIntentPlugins
+        <MarkdownLinkOpenerContext.Provider value={onOpenLink}>
+          <MarkdownDocumentContext.Provider value={collaboration ? collaborationRef : null}>
+            <LexicalComposer initialConfig={initialConfig}>
+              <MarkdownEditorProvider
                 source={sourceDocument}
                 frontmatter={frontmatter}
-                onSelection={onSourceSelection}
-              />
-              <RichTextPlugin
-                contentEditable={
-                  <ContentEditable
-                    ariaLabel={ariaLabel}
-                    tabIndex={0}
-                    fullWidth={fullWidth}
-                    padding={padding}
-                    layerStyle="markdownEditorInset"
-                    scrollable={scrollable}
+                bindingRef={collaborationRef}
+                imageFiles={imageFiles}
+              >
+                {plugins}
+                {isEditable ? <MarkdownSlashCommandPlugin /> : null}
+                {sectionNavigation ? (
+                  <MarkdownSectionNavigationPlugin
+                    anchors={sectionNavigation.anchors}
+                    targetId={sectionNavigation.targetId}
+                    onActiveSectionChange={onActiveSectionChange}
                   />
-                }
-                placeholder={
-                  placeholder ? (
-                    <MarkdownPlaceholder text={placeholder} padding={padding} fullWidth={fullWidth} />
-                  ) : null
-                }
-                ErrorBoundary={LexicalErrorBoundary}
-              />
-              <MarkdownFloatingPlugins
-                editable={isEditable}
-                anchor={floatingToolbarAnchorElem}
-                actions={selectionToolbar}
-              />
-              {shouldTrackChanges ? (
-                <OnChangePlugin
-                  ignoreSelectionChange
-                  ignoreHistoryMergeTagChange={false}
-                  onChange={(editorState, _editor, tags) => {
-                    // Reporting the mount-time import as a change makes every mount
-                    // look like an edit and schedules a save of content the user
-                    // never touched.
-                    if (tags.has(INITIAL_IMPORT_TAG)) return;
-                    editorState.read(() => {
-                      const markdown = readDraft();
-                      references?.syncBadges?.(markdown, $markdownBadges(markdown));
-                      onChange?.(markdown);
-                    });
-                  }}
-                />
-              ) : null}
-              <ToggleEditablePlugin isEditable={editable} />
-              {collaboration && (
-                <MarkdownPresencePlugin
-                  collaboration={collaboration}
+                ) : null}
+                {autoFocus ? <AutoFocusPlugin /> : null}
+                {!autoFocus && focusOnOpen ? <MarkdownFocusOnOpenPlugin shouldFocus={focusOnOpen} /> : null}
+                {!collaboration && <MarkdownHistoryPlugin />}
+                <LinkPlugin />
+                <ListPlugin />
+                <ReferenceMenuPlugin readDraft={readDraft} />
+                <ListMarkerWidthPlugin />
+                {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
+                <MarkdownChecklistPlugin />
+                {isEditable ? <MarkdownEnterPlugin onSubmit={onSubmit} exportMarkdown={readDraft} /> : null}
+                {isEditable ? <MarkdownShortcutPlugin transformers={editorTransformers} /> : null}
+                <CodeHighlightingPlugin />
+                <ImportCodeBlocksPlugin />
+                <CodeBlockActionsPlugin anchorElem={floatingToolbarAnchorElem} />
+                <EquationPlugin />
+                <MarkdownIntentPlugins
                   source={sourceDocument}
-                  bindingRef={collaborationRef}
-                  containerRef={editorContainerRef}
+                  frontmatter={frontmatter}
+                  onSelection={onSourceSelection}
                 />
-              )}
-              {debug && <TreeViewPlugin />}
-              {collaboration && (
-                <MarkdownCollaborationPlugin
-                  collaboration={collaboration}
-                  source={sourceDocument}
+                <RichTextPlugin
+                  contentEditable={
+                    <ContentEditable
+                      ariaLabel={ariaLabel}
+                      tabIndex={0}
+                      fullWidth={fullWidth}
+                      padding={padding}
+                      layerStyle="markdownEditorInset"
+                      scrollable={scrollable}
+                    />
+                  }
+                  placeholder={
+                    placeholder ? (
+                      <MarkdownPlaceholder text={placeholder} padding={padding} fullWidth={fullWidth} />
+                    ) : null
+                  }
+                  ErrorBoundary={LexicalErrorBoundary}
+                />
+                <MarkdownFloatingPlugins
                   editable={isEditable}
-                  onChange={onChange}
-                  bindingRef={collaborationRef}
-                  onFinishingChange={setFinishing}
+                  anchor={floatingToolbarAnchorElem}
+                  actions={selectionToolbar}
                 />
-              )}
-            </MarkdownEditorProvider>
-          </LexicalComposer>
-        </MarkdownDocumentContext.Provider>
+                {shouldTrackChanges ? (
+                  <OnChangePlugin
+                    ignoreSelectionChange
+                    ignoreHistoryMergeTagChange={false}
+                    onChange={(editorState, _editor, tags) => {
+                      // Reporting the mount-time import as a change makes every mount
+                      // look like an edit and schedules a save of content the user
+                      // never touched.
+                      if (tags.has(INITIAL_IMPORT_TAG)) return;
+                      editorState.read(() => {
+                        const markdown = readDraft();
+                        references?.syncBadges?.(markdown, $markdownBadges(markdown));
+                        onChange?.(markdown);
+                      });
+                    }}
+                  />
+                ) : null}
+                <ToggleEditablePlugin isEditable={editable} />
+                {collaboration && (
+                  <MarkdownPresencePlugin
+                    collaboration={collaboration}
+                    source={sourceDocument}
+                    bindingRef={collaborationRef}
+                    containerRef={editorContainerRef}
+                  />
+                )}
+                {debug && <TreeViewPlugin />}
+                {collaboration && (
+                  <MarkdownCollaborationPlugin
+                    collaboration={collaboration}
+                    source={sourceDocument}
+                    editable={isEditable}
+                    onChange={onChange}
+                    bindingRef={collaborationRef}
+                    onFinishingChange={setFinishing}
+                  />
+                )}
+              </MarkdownEditorProvider>
+            </LexicalComposer>
+          </MarkdownDocumentContext.Provider>
+        </MarkdownLinkOpenerContext.Provider>
       </MarkdownUrlProvider>
     </Flex>
   );
