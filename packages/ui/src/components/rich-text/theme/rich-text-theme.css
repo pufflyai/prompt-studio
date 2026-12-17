@@ -740,11 +740,15 @@ li.rich-text__nestedListItem {
   margin-top: var(--chakra-spacing-2, 0.5rem);
 }
 
+.rich-text__p2,
 .rich-text__p {
   font-family: var(--chakra-fonts-document);
   font-size: calc(var(--chakra-pstdio-document-font-size, var(--chakra-font-sizes-md)) * var(--rich-text-font-scale, 1));
   line-height: var(--chakra-pstdio-document-line-height, 171%);
   letter-spacing: 0.14px;
+}
+
+.rich-text__p {
   margin: 0;
   margin-top: var(--chakra-spacing-3, 0.75rem);
   margin-bottom: var(--chakra-spacing-3, 0.75rem);
@@ -787,10 +791,6 @@ li.rich-text__nestedListItem {
 }
 
 .rich-text__p2 {
-  font-family: var(--chakra-fonts-document);
-  font-size: calc(var(--chakra-pstdio-document-font-size, var(--chakra-font-sizes-md)) * var(--rich-text-font-scale, 1));
-  line-height: var(--chakra-pstdio-document-line-height, 171%);
-  letter-spacing: 0.14px;
   margin: 0;
 }
 
