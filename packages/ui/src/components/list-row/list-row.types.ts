@@ -88,6 +88,8 @@ export interface ListRowItem {
   };
   /** Custom content rendered on the right, before any hover actions. Use for Kbd shortcuts, counts, or badges. */
   endContent?: ReactNode;
+  /** Expose changing status as a description without renaming the row. */
+  endContentAsDescription?: boolean;
   /** Extension-supplied previews, independent of the icon size. */
   startContent?: ReactNode;
   /** Keep authoring controls visible without hover. */

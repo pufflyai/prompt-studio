@@ -141,6 +141,9 @@ const resolveSideTarget = (workbench: WorkbenchCore, target: TreeNode["target"])
   }
 };
 
+const activityResource = (context: TreeNodeRenderContext, resource?: ResourceRef) =>
+  resource && resourceChangesFor(context.workbench)?.tracks(resource) ? resource : undefined;
+
 const toTreeListNode = (
   node: TreeNode,
   childrenByNodeId: Record<string, TreeNode[]>,
@@ -240,17 +243,23 @@ const toTreeListNode = (
       onCommandError: context.onCommandError,
       onRequestParams: context.onRequestParams,
     }),
+    get endContentAsDescription() {
+      return (
+        node.endContentAsDescription ??
+        (Boolean(activityResource(context, resource)) && !resolveTreeNodeEndContent(node, resource))
+      );
+    },
     get endContent() {
       const original = resolveTreeNodeEndContent(node, resource);
-      const existing =
-        resource && resourceChangesFor(context.workbench)?.tracks(resource) ? (
-          <>
-            {original}
-            <ActivityDot workbench={context.workbench} resource={resource} />
-          </>
-        ) : (
-          original
-        );
+      const tracked = activityResource(context, resource);
+      const existing = tracked ? (
+        <>
+          {original}
+          <ActivityDot workbench={context.workbench} resource={tracked} />
+        </>
+      ) : (
+        original
+      );
       const action =
         node.target ?? (node.commandId ? { kind: "command" as const, commandId: node.commandId } : undefined);
       return action ? (
