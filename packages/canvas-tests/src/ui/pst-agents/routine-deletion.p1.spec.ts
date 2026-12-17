@@ -64,6 +64,10 @@ test("external deletion preserves unsaved text and prevents saving the removed r
   await title.fill("Unsaved update");
   const save = preview.getByRole("button", { name: "Save routine" });
   await expect(save).toBeEnabled();
+  await preview.getByRole("button", { name: "Move to later page" }).click();
+  await expect(preview.getByText("Check 19", { exact: true })).toBeAttached();
+  await expect(title).toHaveValue("Unsaved update");
+  await expect(save).toBeEnabled();
   await preview.getByRole("button", { name: "Delete on another client" }).click();
   await expect(save).toBeDisabled();
   await expect(title).toHaveValue("Unsaved update");
@@ -73,4 +77,11 @@ test("external deletion preserves unsaved text and prevents saving the removed r
   await cancel.press("Enter");
   await expect(title).toHaveCount(0);
   await expect(preview.getByRole("button", { name: "Add routine" })).toBeEnabled();
+});
+
+test("an externally interrupted deletion keeps keyboard focus on recovery", async ({ page }) => {
+  const preview = await openCanvasPreview(page, "extensions/pst-agents/src/ui/supervisor.canvas.tsx#DeletionRecovery");
+  await preview.getByRole("button", { name: "Edit", exact: true }).first().focus();
+  await preview.getByRole("button", { name: "Start cleanup elsewhere" }).dispatchEvent("click");
+  await expect(preview.getByRole("button", { name: "Finish deletion" })).toBeFocused();
 });

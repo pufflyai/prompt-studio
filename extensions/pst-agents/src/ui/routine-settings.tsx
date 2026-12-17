@@ -39,6 +39,10 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
     if (busy) return;
     if (!pendingFocus) {
       const focused = query.items.find((item) => item.id === focusedRoutine.current);
+      if (focused?.deleting && focused.canDelete && document.activeElement === document.body) {
+        setPendingFocus(focused.id);
+        return;
+      }
       if (focusedRoutine.current && !focused?.canDelete) {
         focusedRoutine.current = null;
         if (document.activeElement === document.body) addButton.current?.focus();
@@ -62,7 +66,26 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
     }
   };
 
-  const unavailable = !!edit?.id && !query.items.some((item) => item.id === edit.id && !item.deleting);
+  // Ordering by next due time can move an edited routine beyond the loaded pages.
+  const edited = query.items.find((item) => item.id === edit?.id);
+  const missingId = edited ? undefined : edit?.id;
+  const [removedId, setRemovedId] = useState<string>();
+  useEffect(() => {
+    if (!missingId || !query.data) return;
+    let current = true;
+    void client.commands["routines.show"]({ routineId: missingId }).then(
+      (result) => {
+        if (current) setRemovedId("deleted" in result ? missingId : undefined);
+      },
+      (cause) => {
+        if (current) setFailure({ message: String(cause) });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [client, missingId, query.data]);
+  const unavailable = edited?.deleting || (!!missingId && removedId === missingId);
   const form = edit && (
     <RoutineEditor
       t={t}

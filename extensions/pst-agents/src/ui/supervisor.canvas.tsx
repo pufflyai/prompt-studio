@@ -201,6 +201,7 @@ export function Routines() {
 export function DeletionRecovery() {
   const [preview] = useState(() => {
     let canDelete = true;
+    let reordered = false;
     const listeners = new Set<() => void>();
     const changes = new Set<() => void>();
     let items = ["Daily report", "Running check"].map((name, index) => ({
@@ -231,7 +232,10 @@ export function DeletionRecovery() {
           if (!item) return { deleted: true };
           return { ...item, prompt: item.promptPreview };
         },
-        "ui.routines.list": async () => ({ items: items.map((item) => ({ ...item, canDelete })), nextCursor: null }),
+        "ui.routines.list": async ({ cursor }: { cursor?: string }) => ({
+          items: items.filter((item) => !reordered || item.active === !cursor).map((item) => ({ ...item, canDelete })),
+          nextCursor: reordered && !cursor ? "later" : null,
+        }),
         "routines.delete": async ({ routineId, expectedRevision }: { routineId: string; expectedRevision: string }) => {
           const item = items.find((row) => row.id === routineId && row.revision === expectedRevision);
           if (!item || item.active) throw new Error("Routine unavailable");
@@ -245,6 +249,18 @@ export function DeletionRecovery() {
     } as unknown as Client;
     return {
       client,
+      reorder() {
+        if (reordered) return;
+        reordered = true;
+        const running = items.find((item) => item.active)!;
+        for (let i = 1; i < 20; i++) items.push({ ...running, id: String(i), name: `Check ${i}` });
+        for (const listener of changes) listener();
+      },
+      interrupt() {
+        if (!canDelete) return;
+        items = items.map((item) => (item.active ? item : { ...item, enabled: false, deleting: true }));
+        for (const listener of changes) listener();
+      },
       deleteElsewhere() {
         if (!canDelete) return;
         items = items.filter((item) => item.active);
@@ -266,6 +282,8 @@ export function DeletionRecovery() {
       <label>
         <input type="checkbox" onChange={(event) => preview.changeSync(event.target.checked)} /> Project sync
       </label>
+      <Button onClick={preview.reorder}>Move to later page</Button>
+      <Button onClick={preview.interrupt}>Start cleanup elsewhere</Button>
       <Button onClick={preview.deleteElsewhere}>Delete on another client</Button>
       <Button onClick={preview.recover}>Run scheduler</Button>
       <RoutineSettings client={preview.client} agentId="preview" t={t} enabled={false} />
