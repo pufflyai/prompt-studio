@@ -7,11 +7,13 @@ import {
   type Binding,
   type Inbound,
   inboundId,
+  inboundUnfinished,
   pendingInbound,
   readBinding,
   readInbound,
   readThread,
   replyIsWaiting,
+  requestOwner,
   threadRoot,
   writeThread,
 } from "./inbound-store";
@@ -112,7 +114,7 @@ const getAdmission = async (
       .submit({
         key,
         precondition,
-        target: { kind: "existing", sessionId: binding.sessionId },
+        target: { kind: "existing", sessionId: binding.sessionId, steer: true },
         prompt,
         ...(attachments.length ? { attachments } : {}),
       })
@@ -125,7 +127,7 @@ const getAdmission = async (
       key,
       precondition,
       target: existing
-        ? { kind: "existing", sessionId: existing.sessionId }
+        ? { kind: "existing", sessionId: existing.sessionId, steer: true }
         : {
             kind: "new",
             title: `Slack ${event.channelId} · ${event.threadTs}`,
@@ -186,6 +188,8 @@ const advanceInbound = async (
     requestId: receipt.requestId,
     ...(thread.priorSessionId ? { priorSessionId: thread.priorSessionId } : {}),
   };
+  const joinedId = await requestOwner(ctx.storage, event, receipt.requestId);
+  if (joinedId) return settleJoined(ctx, { ...correlated, joinedId }, receipt, joinedId);
   const permit = gatewayPermit(ctx, event, localGateway);
   const allowReply = async (): Promise<DeliveryAuthorization> => {
     const allowed = await permit();
@@ -219,6 +223,22 @@ const advanceInbound = async (
   if (decided === true) return;
   return sendFinal({ ...reply, answer: decided?.answer });
 };
+// The message joined an earlier message's running request. That message posts the one answer, so
+// this one ends without a reply once the request and that message's reply have ended.
+const settleJoined = async (
+  ctx: InboundContext,
+  event: Inbound,
+  receipt: SessionSubmissionReceipt,
+  ownerId: string,
+) => {
+  const ended = receipt.status === "completed" || receipt.status === "failed" || receipt.status === "cancelled";
+  if (!ended) return event.status === "submitted" || setInboundStatus(ctx, event, "submitted");
+  const owner = (await readInbound(ctx.storage, ownerId)).value;
+  if (owner && inboundUnfinished(owner.status)) return;
+  if (receipt.status === "completed") return setInboundStatus(ctx, event, "completed");
+  return setInboundStatus(ctx, event, "failed", "request_failed");
+};
+
 const sessionGone = new Set(["expired_submission_key", "session_not_found"]);
 
 const recordAdmissionError = async (
@@ -288,7 +308,8 @@ export const drainInbound = async (
         await setInboundStatus(ctx, value, "skipped", "binding_changed");
         continue;
       }
-      handled.add(fields.conversationId);
+      // While the thread's agent works, later messages go to it right away instead of waiting.
+      if (value.status !== "submitted") handled.add(fields.conversationId);
       await advanceInbound(ctx, value, matched, running, transport, localGateway);
     } catch (error) {
       await recordAdmissionError(ctx, value, binding, error, running, transport, localGateway);

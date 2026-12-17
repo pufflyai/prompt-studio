@@ -191,8 +191,43 @@ test("a lost admission response is recovered, ordered replies reuse the one thre
   ]);
   await drain();
   await drain();
-  expect(submitted[2]?.target).toEqual({ kind: "existing", sessionId: "session-1" });
+  expect(submitted[2]?.target).toEqual({ kind: "existing", sessionId: "session-1", steer: true });
   expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
+});
+
+test("a reply sent while the agent works joins its running request and the thread gets one answer", async () => {
+  const { storage, drain, submitted, posts, finish, ctx, completed } = await setup();
+  const submissions = ctx.sessions.submissions!;
+  const submit = submissions.submit.bind(submissions);
+  // The host delivers a steered reply into the running request, so its receipt shares that request.
+  submissions.submit = async (input) => {
+    const receipt = await submit(input);
+    if (input.target.kind !== "existing" || !input.target.steer) return receipt;
+    const joined = { ...receipt, requestId: completed.get(submitted[0]!.key)!.requestId };
+    completed.set(input.key, joined);
+    return joined;
+  };
+  await acceptInbound(storage, root);
+  for (let pass = 0; pass < 3; pass++) await drain();
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("submitted");
+
+  await acceptInbound(storage, reply);
+  await drain();
+  await drain();
+  expect(submitted[1]?.target).toEqual({ kind: "existing", sessionId: "session-1", steer: true });
+  expect((await readInbound(storage, inboundId(reply))).value).toMatchObject({
+    status: "submitted",
+    requestId: "request-1",
+    joinedId: inboundId(root),
+  });
+
+  finish(0);
+  finish(1);
+  for (let pass = 0; pass < 4; pass++) await drain();
+  expect(posts.map(({ text }) => text)).toEqual(["Final text"]);
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
+  expect((await readInbound(storage, inboundId(reply))).value?.status).toBe("completed");
+  expect(submitted).toHaveLength(2);
 });
 
 test("reset after admission suppresses the old response and gives follow-ups a fresh session", async () => {
@@ -546,7 +581,7 @@ test.each([
     await drain();
     await drain();
     expect(submitted[index]?.target).toEqual(
-      index ? { kind: "existing", sessionId: "session-1" } : expect.objectContaining({ kind: "new" }),
+      index ? { kind: "existing", sessionId: "session-1", steer: true } : expect.objectContaining({ kind: "new" }),
     );
     if (index) expect(submitted[index]?.prompt).toContain("NO_SLACK_REPLY");
     expect(submitted[index]?.prompt).toEndWith(turn.text);
@@ -1070,7 +1105,7 @@ test.each(["completed", "disabled"])("selected session accepts only its exact re
   await acceptInbound(storage, root);
   for (let n = 0; n < 3; n++) await drain();
   expect(reactions).toEqual(["add"]);
-  expect(submitted[0]?.target).toEqual({ kind: "existing", sessionId: "chosen" });
+  expect(submitted[0]?.target).toEqual({ kind: "existing", sessionId: "chosen", steer: true });
   const caller = (requestId: string) =>
     makeCommandContext({
       storage,

@@ -56,6 +56,8 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   waitingForDeliveryId?: string;
   sessionId?: string;
   requestId?: string;
+  /** The earlier message whose running request this message joined. That message posts the answer. */
+  joinedId?: string;
   priorSessionId?: string;
   attachments?: InboundFile[];
   /** Slack asked to slow down while this file was read. */
@@ -183,6 +185,23 @@ export const pendingInbound = (storage: ExtensionStorageApi, limit: number, conv
     limit,
     cursor,
   });
+
+export const inboundUnfinished = (status: InboundStatus) => (tasksInProgress as InboundStatus[]).includes(status);
+
+/**
+ * The earlier unfinished message in the thread that started the request this message joined. A
+ * message sent while the agent works is delivered into its running request instead of a new one.
+ * The owner is found once, at admission, and then kept on the message.
+ */
+export const requestOwner = async (storage: ExtensionStorageApi, event: Inbound, requestId: string) => {
+  if (event.joinedId || event.status !== "submitting") return event.joinedId;
+  const pending = await pendingInbound(storage, maxPending, event.conversationId);
+  for (const { fields } of pending.records) {
+    if (fields.id === event.id || typeof fields.id !== "string") return;
+    const { value } = await readInbound(storage, fields.id);
+    if (value?.requestId === requestId) return value.id;
+  }
+};
 
 export const replyIsWaiting = async (storage: ExtensionStorageApi, event: Inbound) => {
   const earlier = await storage.records.query({
