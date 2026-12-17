@@ -87,7 +87,7 @@
   "agents.save": "Enregistrer",
   "agents.useReviewedRevision": "Utiliser la révision vérifiée",
   "routines.delete": "Supprimer la routine",
-  "routines.deleteNote": "Les tâches passées resteront dans Activité.",
+  "routines.deleteNote": "La planification et son historique d’exécution seront définitivement supprimés. Les tâches passées resteront dans Activité.",
   "agents.addMemory": "Ajouter un souvenir",
   "agents.emptyMemory": "Aucun souvenir",
   "agents.emptyMemoryDescription": "Ajoutez du contexte utile pour les prochaines sessions.",

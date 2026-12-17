@@ -1,7 +1,7 @@
 import { defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
 import { changed } from "./events";
 import { occurrenceIndex } from "./routine-indexes";
-import { loadRoutine } from "./routine-store";
+import { loadStoredRoutine } from "./routine-store";
 import { requireSaved, StaleRevision } from "./storage";
 
 export const deleteRoutine = defineCommand({
@@ -14,20 +14,23 @@ export const deleteRoutine = defineCommand({
     expectedRevision: params.text({ required: true, label: "Current revision" }),
   },
   async run(ctx, { routineId, expectedRevision }) {
-    const saved = await loadRoutine(ctx, routineId);
-    if (saved.routine.revision !== expectedRevision) throw new StaleRevision();
-    await deleteRoutineBatch(ctx, saved);
+    let saved = await loadStoredRoutine(ctx, routineId);
+    while (true) {
+      if (saved.routine.revision !== expectedRevision) throw new StaleRevision();
+      if (await deleteRoutineBatch(ctx, saved)) break;
+      saved = await loadStoredRoutine(ctx, routineId);
+    }
     await changed(ctx, saved.routine.agentId).catch(() => undefined);
     return { routineId, deleted: true };
   },
 });
 
-// Retire the schedule atomically with the first 99 occurrences. The minute
-// worker reclaims any remaining prompt assets, even after an interruption.
+// Keep the configuration revision so an interrupted request can resume.
+// The storage revision guards each batch, including scheduler recovery.
 // Run receipts belong to Activity and outlive the routine.
 export async function deleteRoutineBatch(
   ctx: ExtensionContextBase,
-  { record, routine }: Awaited<ReturnType<typeof loadRoutine>>,
+  { record, routine }: Awaited<ReturnType<typeof loadStoredRoutine>>,
 ) {
   const { records } = ctx.storage;
   if (routine.active || routine.activeOccurrenceId || routine.pendingOccurrenceId)
@@ -47,9 +50,7 @@ export async function deleteRoutineBatch(
         {
           recordId: record.recordId,
           expectedRevision: record.revision,
-          ...(done
-            ? { deleted: true }
-            : { set: { "/enabled": false, "/deleting": true, "/revision": crypto.randomUUID() } }),
+          ...(done ? { deleted: true } : { set: { "/enabled": false, "/deleting": true } }),
         },
         ...occurrences.map((item) => ({
           recordId: item.recordId,
@@ -59,4 +60,5 @@ export async function deleteRoutineBatch(
       ],
     }),
   );
+  return done;
 }

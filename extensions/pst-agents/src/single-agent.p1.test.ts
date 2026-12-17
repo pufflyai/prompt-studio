@@ -165,6 +165,12 @@ test("native opening respects assigned-device access and retains On/Off on the s
     edits: [{ recordId, set: { "/deviceId": "other" } }],
   });
   await expect(openProjectAgent.run(f.ctx, {})).rejects.toThrow("Use the device that runs Supervisor");
+  await expect(agentSetupView.body.query(f.ctx)).rejects.toThrow("device");
+  await f.storage.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId, set: { "/deviceId": "d", "/deleting": true } }],
+  });
+  await expect(agentSetupView.body.query(f.ctx)).rejects.toThrow("deleting");
 });
 
 test("the native setup page supplies fields and applies the guarded public create command before opening the agent", async () => {

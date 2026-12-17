@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { routinesList, uiCommandMap } from "./agent-ui";
 import { agentIndex, runIndex } from "./indexes";
 import { routineFixture } from "./routine.test-fixture";
-import { routineCommands } from "./routine-commands";
+import { routineCommands, tick } from "./routine-commands";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { loadOccurrence, occurrenceKey } from "./routine-store";
 import { dispatchOccurrence, pauseRoutine, readRoutine, reconcileRoutine } from "./routines";
@@ -49,7 +49,7 @@ test("routine deletion refuses stale revisions and active runs", async () => {
   expect((await readRoutine(ctx, routine.id)).active).toBe(true);
 });
 
-test("deletion clears long routine histories in bounded batches", async () => {
+async function longHistory() {
   const { ctx, routine, list, remove } = await setup();
   const ids = Array.from({ length: 100 }, () => crypto.randomUUID());
   await saveRecords(
@@ -65,6 +65,26 @@ test("deletion clears long routine histories in bounded batches", async () => {
       },
     })),
   );
+  return { ctx, routine, list, remove };
+}
+
+async function remaining(ctx: Awaited<ReturnType<typeof setup>>["ctx"], id: string) {
+  const rows = await ctx.storage.records.query({
+    index: occurrenceIndex.name,
+    fields: ["id"],
+    where: { field: "routineId", op: "eq", value: id },
+  });
+  return rows.records.length;
+}
+
+test("deletion completes long histories without scheduled automation", async () => {
+  const { ctx, routine, remove } = await longHistory();
+  await remove();
+  expect(await remaining(ctx, routine.id)).toBe(0);
+});
+
+async function interrupted() {
+  const { ctx, routine, list, remove } = await longHistory();
   const { records } = ctx.storage;
   const commit = records.commitIfCurrent;
   records.commitIfCurrent = async (group) => {
@@ -75,12 +95,26 @@ test("deletion clears long routine histories in bounded batches", async () => {
   records.commitIfCurrent = commit;
   expect(await list()).toHaveLength(0);
   await expect(pauseRoutine(ctx, routine.id, routine.revision, true)).rejects.toThrow();
-  const worker = routineCommands.find((command) => command.id === "routines.dispatch")!;
-  await worker.run(ctx, { routineId: routine.id } as never);
-  const rows = await ctx.storage.records.query({
-    index: occurrenceIndex.name,
-    fields: ["id"],
-    where: { field: "routineId", op: "eq", value: routine.id },
-  });
-  expect(rows.records).toHaveLength(0);
+  expect(await remaining(ctx, routine.id)).toBe(1);
+  return { ctx, routine, remove };
+}
+
+test("the original delete request can resume interrupted cleanup", async () => {
+  const { ctx, routine, remove } = await interrupted();
+  await remove();
+  expect(await remaining(ctx, routine.id)).toBe(0);
+});
+
+test("the scheduler finds interrupted deletions and finishes the enqueued batch", async () => {
+  const { ctx, routine } = await interrupted();
+  const batches: unknown[] = [];
+  ctx.automation.enqueue = async ({ input }) => {
+    batches.push(input?.params);
+    return {} as never;
+  };
+  await tick.run(ctx, {});
+  expect(batches).toEqual([{ routineIds: [routine.id] }]);
+  const worker = routineCommands.find((command) => command.id === "routines.dispatch-batch")!;
+  await worker.run(ctx, batches[0] as never);
+  expect(await remaining(ctx, routine.id)).toBe(0);
 });

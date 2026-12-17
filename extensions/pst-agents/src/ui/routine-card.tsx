@@ -124,7 +124,10 @@ export function RoutineCard({
         </HStack>
         {deleting && (
           <Text color="fg.muted" textStyle="paragraph/S/regular">
-            {t("routines.deleteNote", "Past tasks will stay in Activity.")}
+            {t(
+              "routines.deleteNote",
+              "This permanently deletes the schedule and its run history. Past tasks stay in Activity.",
+            )}
           </Text>
         )}
         <LazyRichMessage key={routine.promptPreview} defaultState={routine.promptPreview} fullWidth />
