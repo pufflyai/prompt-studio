@@ -52,7 +52,7 @@ const checkRepeatedReferences = async (references: NonNullable<ReturnType<typeof
   references.prune(next);
   const copied = await firstPost();
   expect(copied.targets.map((ref) => ref.id)).toEqual([sessionRef.id, report.id]);
-  expect(references.picks(next).map((badge) => badge.target)).toEqual([reportPick.target]);
+  expect(references.picks(next).map((badge) => badge.target)).toEqual([defaultPageResourceCodec.toUri(report)]);
   references.prune("");
   const original = pick.select("original ");
   references.prune(`original ${original}`);
