@@ -85,6 +85,12 @@ describe("themeGeometryGlobalCss", () => {
     }
   });
 
+  test("beveled scroll areas reserve width on their own root without targeting a descendant of :has()", () => {
+    const css = JSON.stringify(system.getGlobalCss());
+    expect(css).toContain("--pstdio-scroll-area-rail");
+    expect(css).not.toContain(":has(> [data-part=scrollbar][data-orientation=vertical]) >");
+  });
+
   test("the rules ship in the Chakra system every view renders", () => {
     const global = JSON.stringify(system.getGlobalCss());
 
