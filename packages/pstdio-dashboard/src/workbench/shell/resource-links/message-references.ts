@@ -5,13 +5,17 @@ import type { ResourceLinksService } from "./resource-links-types";
 // Keep code samples and existing Markdown links intact. A URL fragment isn't a mention.
 // Inline code can contain shorter runs of backticks. Only an equal-length run closes the span.
 const tokens =
-  /(?:^|(?:^|(?<=\n))[ \t]*\r?\n)(?:(?: {4}| {0,3}\t)[^\r\n]*(?:\r?\n|$))+|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[[^[\]\n]*\]\([^\n)]*\)|(?:^|(?<=[\s(]))\\?#([\p{L}\p{N}_-]+)/gu;
+  /(?:^|(?:^|(?<=\n))[ \t]*\r?\n)(?:(?: {4}| {0,3}\t)[^\r\n]*(?:\r?\n|$))+|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[[^[\]\n]*\]\([^\n)]*\)|(?<=(?:^|[\s(])\*{0,3})\\?#([\p{L}\p{N}_-]+)/gu;
 
-// Markdown export escapes a leading hash. A backslash typed by the author is itself escaped.
+// Activity exports emphasis around a pick and escapes a line-start hash. Keep the
+// delimiters outside the match so offsets still point at the reference itself.
+const plainLiteral = (text: string, offset: number, token: string) =>
+  token.startsWith("\\") || text[offset - 1] === "*";
+
 export const referenceOccurrences = (text: string, markdown = false) => {
   const count = new Map<string, number>();
   return [...text.matchAll(tokens)]
-    .filter((match) => match[2] && (markdown || !match[0].startsWith("\\")))
+    .filter((match) => match[2] && (markdown || !plainLiteral(text, match.index, match[0])))
     .map((match) => {
       const name = match[2]!.toLowerCase();
       const ordinal = count.get(name) ?? 0;
@@ -100,7 +104,7 @@ export const prepareReferences = async (
   await Promise.all(Array.from({ length: Math.min(names.size, 3) }, resolve));
   const targets = new Map<string, ResourceRef>();
   const body = text.replace(tokens, (literal, _ticks: string | undefined, name: string | undefined, offset: number) => {
-    if (!markdown && literal.startsWith("\\")) return literal;
+    if (!markdown && plainLiteral(text, offset, literal)) return literal;
     const ref = picked.get(offset) ?? (name && resolved.get(name.toLowerCase()));
     if (!ref) return literal;
     targets.set(resourceKey(ref), ref);

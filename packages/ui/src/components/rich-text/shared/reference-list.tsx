@@ -24,7 +24,7 @@ export const ReferenceList = (props: ReferenceListProps) => {
   const menu = useComposerMenuPosition();
   const active = useTypeaheadScope(anchor);
   const menuId = useId();
-  const styles = useSlotRecipe({ key: "menu" })({ variant: "commands" });
+  const styles = useSlotRecipe({ key: "menu" })({ variant: "references" });
   const viewport = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = viewport.current;
@@ -69,16 +69,7 @@ export const ReferenceList = (props: ReferenceListProps) => {
   }, [editor, active, highlighted, options, pending, selectedIndex, onHighlight]);
 
   return (
-    <Box
-      ref={menu}
-      css={styles.content}
-      position="fixed"
-      minW="0"
-      maxW="none"
-      zIndex="popover"
-      data-reference-menu=""
-      aria-busy={pending}
-    >
+    <Box ref={menu} css={styles.content} position="fixed" data-reference-menu="" aria-busy={pending}>
       <ScrollArea
         viewportRef={viewport}
         maxH="var(--composer-menu-height)"
@@ -91,11 +82,7 @@ export const ReferenceList = (props: ReferenceListProps) => {
           },
         }}
       >
-        {!options.length && (
-          <Text role="status" px="sm" py="xs" color="fg.muted">
-            {pending ? "Searching…" : "No matching resources"}
-          </Text>
-        )}
+        {!options.length && <Text role="status">{pending ? "Searching…" : "No matching resources"}</Text>}
         {options.map((option, index) => {
           const { group, description, label, icon, shorthand } = option.suggestion;
           const previous = options[index - 1]?.suggestion;
@@ -107,7 +94,7 @@ export const ReferenceList = (props: ReferenceListProps) => {
           return (
             <Fragment key={option.key}>
               {heading !== (previous?.group ?? previous?.description) && (
-                <Text px="sm" pt="xs" pb="2xs" textStyle="label/XS/medium" color="fg.muted" truncate>
+                <Text css={styles.itemGroupLabel} truncate>
                   {heading}
                 </Text>
               )}
@@ -120,8 +107,6 @@ export const ReferenceList = (props: ReferenceListProps) => {
                 aria-disabled={pending}
                 tabIndex={-1}
                 css={styles.item}
-                py="2xs"
-                minH="0"
                 aria-selected={selectedIndex === index}
                 data-searchable-menu-row=""
                 data-highlighted={selectedIndex === index ? "" : undefined}
@@ -129,9 +114,9 @@ export const ReferenceList = (props: ReferenceListProps) => {
                 onPointerMove={() => !pending && onHighlight(index)}
                 onClick={() => !pending && onSelect(option)}
               >
-                <Icon as={resolveIconComponent(icon ?? "") ?? FileText} boxSize="3.5" flexShrink="0" aria-hidden />
+                <Icon as={resolveIconComponent(icon ?? "") ?? FileText} css={styles.itemIndicator} aria-hidden />
                 {shorthand && title !== label && (
-                  <Text as="span" color="fg.muted" flexShrink="0">
+                  <Text as="span" css={styles.itemCommand}>
                     {shorthand}
                   </Text>
                 )}

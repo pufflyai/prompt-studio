@@ -90,3 +90,11 @@ test("queue edits and recalled prompts restore only same-project links outside c
   expect(text).toBe(`#quick-lime #quick-lime ${code} ${other}`);
   expect(selections).toEqual({ "quick-lime:1": uri });
 });
+
+test("Activity emphasis preserves references without touching code, existing links or URL fragments", async () => {
+  expect((await prepareReferences("**#PS-123**", search)).targets).toEqual([]);
+  const literal = "`**#PS-123**` [**#PS-123**](https://example.com) https://example.com/*#PS-123";
+  const result = await prepareReferences(`${literal} (**#PS-123**)`, search, new Map(), true);
+  expect(result.text).toBe(`${literal} (**[#PS-123](${defaultPageResourceCodec.toUri(ticket)})**)`);
+  expect(result.targets).toEqual([ticket]);
+});

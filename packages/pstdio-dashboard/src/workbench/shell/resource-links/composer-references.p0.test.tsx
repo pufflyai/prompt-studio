@@ -167,6 +167,15 @@ test("only successful submissions link their own session and a failed link can r
     expect(prepared.targets.map((item) => item.id)).toEqual([sessionRef.id]);
     expect(prepared.text.startsWith("[#RP-6](")).toBe(true);
     references.prune("");
+    for (const delimiter of ["*", "**", "***"]) {
+      const formatted = `${delimiter}${suggestion.select("")}${delimiter}`;
+      references.prune(formatted);
+      const linked = await references.prepareActivity(formatted, delimiter);
+      expect(linked.targets.map((item) => item.id)).toEqual([sessionRef.id]);
+      expect(linked.text.startsWith(`${delimiter}[#RP-6](`)).toBe(true);
+      expect(linked.text.endsWith(`)${delimiter}`)).toBe(true);
+      references.prune("");
+    }
     await checkRepeatedReferences(references);
     reject = true;
     await post();
