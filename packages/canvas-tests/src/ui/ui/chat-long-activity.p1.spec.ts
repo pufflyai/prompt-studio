@@ -172,18 +172,20 @@ test("read both ends of a long reasoning block and the last column of a wide rep
   const table = log.getByRole("table");
   const result = table.getByText("Approved", { exact: true });
 
-  await expect(last).toBeInViewport();
+  // The scaled Canvas iframe reports 0.9999997 for a fully visible cell. Allow subpixel rounding.
+  const fullyVisible = { ratio: 0.99999 };
+  await expect(last).toBeInViewport(fullyVisible);
   await expect(first).not.toBeInViewport();
   await viewport.press("Home");
-  await expect(first).toBeInViewport();
+  await expect(first).toBeInViewport(fullyVisible);
   await expect(last).not.toBeInViewport();
   await viewport.press("End");
-  await expect(last).toBeInViewport();
+  await expect(last).toBeInViewport(fullyVisible);
   const start = table.getByText("Dashboard", { exact: true });
-  await expect(start).toBeInViewport();
+  await expect(start).toBeInViewport(fullyVisible);
   await expect(result).not.toBeInViewport();
   await start.hover();
   await page.mouse.wheel(1500, 0);
-  await expect(result).toBeInViewport();
-  await expect(last).toBeInViewport();
+  await expect(result).toBeInViewport(fullyVisible);
+  await expect(last).toBeInViewport(fullyVisible);
 });
