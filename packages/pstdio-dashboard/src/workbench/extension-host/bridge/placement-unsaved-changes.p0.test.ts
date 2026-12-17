@@ -1,0 +1,178 @@
+import { expect, test } from "bun:test";
+import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
+import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createWorkbench } from "../../model";
+import { createResourceViewerFixture } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
+import { toPanelInstance } from "../../model/registries/layout/panel-api";
+import { hasPlacementUnsavedChanges } from "../../model/registries/layout/placement-unsaved-changes";
+import { getBridgeWebviewHostEventPublisher } from "./bridge-webview-renderer";
+import { createWorkbenchWebviewHostCapabilities } from "./webview-host-capabilities";
+
+const declared = ["placement.setUnsavedChanges"];
+
+const setup = () => {
+  const workbench = createWorkbench();
+  const page = { kind: "page" as const, id: "notes", extensionId: "acme.notes" };
+  workbench.modes.registerMode({ id: "review", activate: () => undefined });
+  workbench.views.registerView({ id: "notes", title: "Notes", body: { kind: "react", render: () => null } });
+  workbench.pages.registerPage({
+    id: "notes",
+    ref: page,
+    title: "Notes",
+    path: "notes",
+    modeId: "review",
+    main: { kind: "panels", empty: { kind: "view", id: "notes" } },
+    slots: ["editor", "inspector"].map((id) => ({
+      id,
+      region: "side",
+      item: { kind: "view", view: { kind: "view", id: "notes" }, presence: "open" },
+    })),
+  });
+  workbench.pageLocations.setProject("project-1");
+  workbench.pageLocations.navigate({ kind: "page", page });
+  const tabs = () => workbench.layout.getLayout().regions.side.widgets;
+  const connect = (index: number) => {
+    const placement = tabs()[index]!;
+    const hostEvents = createHostEventPublisher();
+    hostEvents.bind(() => undefined);
+    const capabilities = createWorkbenchWebviewHostCapabilities({
+      workbench,
+      hostEvents,
+      placement: toPanelInstance(placement),
+    });
+    const gate = createHostCapabilityGate({ capabilities, declaredCapabilities: declared });
+    const report = (unsaved: boolean) => gate.call({ method: "placement.setUnsavedChanges", params: { unsaved } });
+    return { placement, hostEvents, report };
+  };
+  const unsaved = (widgetId: string) => {
+    const placement = findPlacement(workbench, widgetId);
+    return placement ? hasPlacementUnsavedChanges(workbench, placement) : false;
+  };
+  return { workbench, tabs, connect, unsaved };
+};
+
+const findPlacement = (workbench: ReturnType<typeof createWorkbench>, widgetId: string) =>
+  Object.values(workbench.layout.getLayout().regions)
+    .flatMap((region) => region.widgets)
+    .find((widget) => widget.widgetId === widgetId);
+
+test("an editor shows and clears unsaved changes on its own tab only", async () => {
+  const { connect, unsaved } = setup();
+  const editor = connect(0);
+  const inspector = connect(1);
+  await editor.report(true);
+  expect(unsaved(editor.placement.widgetId)).toBe(true);
+  expect(unsaved(inspector.placement.widgetId)).toBe(false);
+  // Another editor cannot clear a report it does not own.
+  await inspector.report(false);
+  expect(unsaved(editor.placement.widgetId)).toBe(true);
+  await editor.report(false);
+  expect(unsaved(editor.placement.widgetId)).toBe(false);
+});
+
+test("reporting requires a declaration and a boolean, and rejects a caller-supplied placement", async () => {
+  const { workbench, tabs, unsaved } = setup();
+  const hostEvents = createHostEventPublisher();
+  const capabilities = createWorkbenchWebviewHostCapabilities({
+    workbench,
+    hostEvents,
+    placement: toPanelInstance(tabs()[0]!),
+  });
+  const undeclared = createHostCapabilityGate({ capabilities });
+  await expect(undeclared.call({ method: "placement.setUnsavedChanges", params: { unsaved: true } })).rejects.toThrow(
+    "did not declare",
+  );
+  const gate = createHostCapabilityGate({ capabilities, declaredCapabilities: declared });
+  for (const params of [{}, { unsaved: "yes" }, { unsaved: true, placementId: tabs()[1]!.widgetId }])
+    await expect(gate.call({ method: "placement.setUnsavedChanges", params })).rejects.toMatchObject({
+      code: "invalid_params",
+    });
+  expect(tabs().some((tab) => unsaved(tab.widgetId))).toBe(false);
+});
+
+test("the report stays with the live editor when its tab is inactive or moves", async () => {
+  const { workbench, connect, unsaved } = setup();
+  const editor = connect(0);
+  const inspector = connect(1);
+  await editor.report(true);
+  workbench.layout.activatePanel(inspector.placement.widgetId);
+  expect(unsaved(editor.placement.widgetId)).toBe(true);
+  const destination = workbench.getPanelDestinations(editor.placement.widgetId).find((region) => region !== "side");
+  expect(destination).toBeDefined();
+  workbench.movePanel(editor.placement.widgetId, destination!);
+  const moved = findPlacement(workbench, editor.placement.widgetId);
+  expect(workbench.layout.getLayout().regions[destination!].widgets).toContain(moved!);
+  expect(unsaved(editor.placement.widgetId)).toBe(true);
+});
+
+test("disposing the editor removes its report and stale reports cannot reach a replacement", async () => {
+  const { workbench, connect, unsaved } = setup();
+  const editor = connect(0);
+  await editor.report(true);
+  editor.hostEvents.unbind();
+  expect(unsaved(editor.placement.widgetId)).toBe(false);
+
+  const replacement = connect(0);
+  await expect(editor.report(true)).rejects.toThrow();
+  expect(unsaved(replacement.placement.widgetId)).toBe(false);
+  await replacement.report(true);
+  await expect(editor.report(false)).rejects.toThrow();
+  expect(unsaved(replacement.placement.widgetId)).toBe(true);
+  await workbench.closePlacement(replacement.placement.placementIdentity!);
+  await expect(replacement.report(true)).rejects.toThrow();
+});
+
+test("rebinding the view to another resource does not transfer the old report", async () => {
+  const { workbench, connect, unsaved } = setup();
+  const id = workbench.layout.getLayout().regions.side.widgets[0]!.widgetId;
+  const bind = (resourceId: string) =>
+    workbench.layout.updateWidgetPlacement(id, { resource: { type: "note", id: resourceId } });
+  bind("one");
+  const editor = connect(0);
+  await editor.report(true);
+  expect(unsaved(id)).toBe(true);
+  expect(bind("two").resource?.id).toBe("two");
+  expect(unsaved(id)).toBe(false);
+  await expect(editor.report(true)).rejects.toThrow();
+  bind("one");
+  expect(unsaved(id)).toBe(false);
+});
+
+test("the same guest can clear its report after a Side to Main ownership transfer", async () => {
+  const { w, openSide, openMain, side } = createResourceViewerFixture();
+  await openSide("a");
+  const source = side();
+  const hostEvents = getBridgeWebviewHostEventPublisher(w, source);
+  hostEvents.bind(() => undefined);
+  const capabilities = createWorkbenchWebviewHostCapabilities({ workbench: w, placement: source, hostEvents });
+  await capabilities["placement.setUnsavedChanges"]({ unsaved: true });
+  await openMain("a");
+  const destination = w.pages.getContent()!;
+  expect(destination.widgetId).not.toBe(source.instanceId);
+  expect(getBridgeWebviewHostEventPublisher(w, toPanelInstance(destination))).toBe(hostEvents);
+  expect(hasPlacementUnsavedChanges(w, destination)).toBe(true);
+  await capabilities["placement.setUnsavedChanges"]({ unsaved: false });
+  expect(hasPlacementUnsavedChanges(w, destination)).toBe(false);
+  w.dispose();
+});
+
+test("an editor cannot report across projects with matching tab identities", async () => {
+  const { workbench, tabs, connect, unsaved } = setup();
+  const other = setup();
+  const editor = connect(0);
+  await editor.report(true);
+  expect(other.unsaved(editor.placement.widgetId)).toBe(false);
+  const capabilities = createWorkbenchWebviewHostCapabilities({
+    workbench,
+    placement: toPanelInstance(tabs()[0]!),
+    hostEvents: editor.hostEvents,
+    projectId: "other",
+  });
+  await expect(
+    Promise.resolve().then(() => capabilities["placement.setUnsavedChanges"]({ unsaved: false })),
+  ).rejects.toThrow();
+  expect(unsaved(editor.placement.widgetId)).toBe(true);
+  workbench.pageLocations.switchProject("other");
+  await expect(editor.report(true)).rejects.toThrow();
+  expect(unsaved(editor.placement.widgetId)).toBe(false);
+});

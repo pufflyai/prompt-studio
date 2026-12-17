@@ -106,6 +106,11 @@ const editingSession = (adapters: ExtensionWebviewHostAdapters) => {
     });
 };
 
+const unsavedChangesCapability = (placement: ExtensionWebviewHostAdapters["placement"]) => {
+  const report = placement?.setUnsavedChanges?.bind(placement);
+  return capability("placement.setUnsavedChanges", report && ((request) => report(request.unsaved)));
+};
+
 export const createExtensionWebviewHostCapabilities = (
   adapters: ExtensionWebviewHostAdapters,
   terminalOwnerId?: string,
@@ -124,6 +129,7 @@ export const createExtensionWebviewHostCapabilities = (
     commandContracts,
     terminal,
   } = adapters;
+
   const terminalCapability = hostEvents ? terminalHandler(terminal, hostEvents, terminalOwnerId) : undefined;
   const readHarnesses = adapters.harnesses?.read.bind(adapters.harnesses);
   const account = createAccountCapability(adapters.account);
@@ -151,10 +157,7 @@ export const createExtensionWebviewHostCapabilities = (
         }),
     ),
     "placement.close": capability("placement.close", placement && (() => placement.close())),
-    "placement.setUnsavedChanges": capability(
-      "placement.setUnsavedChanges",
-      placement?.setUnsavedChanges && ((request) => placement.setUnsavedChanges!(request.unsaved)),
-    ),
+    "placement.setUnsavedChanges": unsavedChangesCapability(placement),
     "notification.show": capability(
       "notification.show",
       notifications?.show &&

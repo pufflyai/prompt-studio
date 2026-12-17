@@ -201,3 +201,34 @@ Typecheck the extension with `skipLibCheck: false`. Fix the field named by `pst 
 The linked examples are compiled and tested with Extension Lab, so they match the current API. To build your own host app on the workbench, see the [Workbench reference](../../references/workbench/0001-overview.md).
 
 *Updated at: 2026-11-09*
+
+## Reporting unsaved edits
+
+Declare `placement.setUnsavedChanges` in the editor webview's capabilities.
+Use the [webview API](../../references/extensions/0005-webview-and-storage-api.md)
+with a supporting SDK and host. Keep edits and save policy in the extension.
+
+```ts
+import type { GuestHost } from "@pstdio/sdk/extensions";
+
+function editor(host: GuestHost, write: (text: string) => Promise<void>) {
+  let revision = 0;
+  return {
+    changed() {
+      revision++;
+      return host.call("placement.setUnsavedChanges", { unsaved: true });
+    },
+    async save(text: string) {
+      const saving = revision;
+      await write(text);
+      if (saving === revision) {
+        await host.call("placement.setUnsavedChanges", { unsaved: false });
+      }
+    },
+  };
+}
+```
+
+Create one editor per document binding. Run saves one at a time. If a write
+fails or someone edits during the write, the dot stays visible. When restoring
+a draft in a new editor, report its current state again.
