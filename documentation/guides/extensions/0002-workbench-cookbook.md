@@ -200,8 +200,6 @@ Typecheck the extension with `skipLibCheck: false`. Fix the field named by `pst 
 
 The linked examples are compiled and tested with Extension Lab, so they match the current API. To build your own host app on the workbench, see the [Workbench reference](../../references/workbench/0001-overview.md).
 
-*Updated at: 2026-11-09*
-
 ## Reporting unsaved edits
 
 Declare `placement.setUnsavedChanges` in the editor webview's capabilities.
@@ -229,6 +227,10 @@ function editor(host: GuestHost, write: (text: string) => Promise<void>) {
 }
 ```
 
-Create one editor per document binding. Run saves one at a time. If a write
+Create the editor inside the webview mount. This capability starts a fresh
+guest for a new document binding. Keep the original host with each save and
+cancel pending work on disposal. Run saves one at a time. If a write
 fails or someone edits during the write, the dot stays visible. When restoring
 a draft in a new editor, report its current state again.
+
+*Updated at: 2026-12-18*

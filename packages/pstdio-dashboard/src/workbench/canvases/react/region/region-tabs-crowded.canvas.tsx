@@ -2,12 +2,29 @@ import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { PageRef } from "@pstdio/sdk/extensions";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import runtimeScript from "pstdio-extensions/bridge/webview-runtime.bundle.js?raw";
+import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
 import { useState } from "react";
-import { createWorkbenchWebviewHostCapabilities } from "../../../extension-host/bridge/webview-host-capabilities";
 import { createWorkbench } from "../../../model/index";
+import {
+  createWorkbenchWebviewHostAdapters,
+  getBridgeWebviewHostEventPublisher,
+  renderBridgeWebviewFrame,
+} from "../../../public/extensions";
 import { WorkbenchStory } from "../../examples/workbench-story";
+
+const runtimeUrl = URL.createObjectURL(
+  new Blob([renderInlineExtensionRuntimeHtml(runtimeScript)], { type: "text/html" }),
+);
+const editorModule = `export default { mount(root, host) {
+  root.innerHTML = '<input aria-label="Draft"><button>Save</button><button>Start slow save</button>';
+  const report = unsaved => host.call('placement.setUnsavedChanges', {unsaved});
+  root.querySelector('input').oninput = () => report(true);
+  root.querySelector('button').onclick = () => report(false);
+  root.lastChild.onclick = () => setTimeout(() => report(false), 1000);
+  return () => root.replaceChildren();
+} };`;
+const moduleUrl = `data:text/javascript;charset=utf-8,${encodeURIComponent(editorModule)}`;
 
 const createCrowdedWorkbench = (editors = false) => {
   const page: PageRef = { extensionId: "preview", kind: "page", id: "crowded-tabs" };
@@ -28,7 +45,26 @@ const createCrowdedWorkbench = (editors = false) => {
       id: `tab-${index}`,
       title,
       icon: editors && index === 1 ? undefined : "file",
-      body: { kind: "react", render: () => <Text p="md">{title}</Text> },
+      body:
+        editors && index < 3
+          ? {
+              kind: "webview",
+              render: ({ instance, visible }) =>
+                renderBridgeWebviewFrame({
+                  visible,
+                  title: title + " editor",
+                  webview: { runtimeUrl, moduleUrl, capabilities: ["placement.setUnsavedChanges"] },
+                  context: {
+                    workbench,
+                    webviewId: instance.panelId,
+                    placement: instance,
+                    hostEvents: getBridgeWebviewHostEventPublisher(workbench, instance),
+                  },
+                  createProps: () => ({}),
+                  createHostAdapters: createWorkbenchWebviewHostAdapters,
+                }),
+            }
+          : { kind: "react", render: () => <Text p="md">{title}</Text> },
     });
   }
   workbench.pages.registerPage({
@@ -37,7 +73,7 @@ const createCrowdedWorkbench = (editors = false) => {
     title: "Crowded tabs",
     path: "crowded-tabs",
     modeId: "crowded",
-    main: { kind: "view", view: { kind: "view", id: "tab-0" }, cardinality: "one" },
+    main: { kind: "view", view: { kind: "view", id: editors ? "tab-7" : "tab-0" }, cardinality: "one" },
     slots: labels.map((_, index) => ({
       id: `slot-${index}`,
       region: "secondary",
@@ -99,35 +135,20 @@ export const FullTitle: Story = {
   args: { workbench: createCrowdedWorkbench() },
 };
 
-// Exercise the same declared host calls as a webview without writing a real document.
-const editorFixture = () => {
-  const workbench = createCrowdedWorkbench(true);
-  const editors = workbench.layout
-    .listPanelInstances("secondary")
-    .slice(0, 3)
-    .map((placement) => {
-      const hostEvents = createHostEventPublisher();
-      hostEvents.bind(() => undefined);
-      const capabilities = createWorkbenchWebviewHostCapabilities({ workbench, placement, hostEvents });
-      const host = createHostCapabilityGate({ capabilities, declaredCapabilities: ["placement.setUnsavedChanges"] });
-      return (unsaved: boolean) => host.call({ method: "placement.setUnsavedChanges", params: { unsaved } });
-    });
-  const report = (unsaved: boolean) => Promise.all(editors.map((editor) => editor(unsaved)));
-  const move = () => workbench.movePanel(workbench.layout.listPanelInstances("secondary")[0]!.instanceId, "side");
-  return { workbench, report, move };
-};
-
 export const UnsavedEditors = () => {
-  const [{ workbench, report, move }] = useState(editorFixture);
+  const [workbench] = useState(() => createCrowdedWorkbench(true));
+  const first = () => workbench.layout.listPanelInstances("secondary")[0]!.instanceId;
   return (
     <ChakraProvider value={psTheme}>
-      <button type="button" onClick={() => void report(true)}>
-        Edit first three
+      <button
+        type="button"
+        onClick={() =>
+          workbench.layout.updateWidgetPlacement(first(), { resource: { type: "document", id: "next", label: "Next" } })
+        }
+      >
+        Switch document
       </button>
-      <button type="button" onClick={() => void report(false)}>
-        Save edits
-      </button>
-      <button type="button" onClick={move}>
+      <button type="button" onClick={() => workbench.movePanel(first(), "side")}>
         Move first to Side
       </button>
       <Box width="full" maxW="sm">

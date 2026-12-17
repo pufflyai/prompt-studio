@@ -1,4 +1,4 @@
-import { resourceKey } from "@pstdio/sdk/extensions";
+import { viewerBindingKey } from "../../controllers/resource-viewers/viewer-captures";
 import { captureViewerHost, type ViewerHost } from "../../controllers/resource-viewers/viewer-host-continuity";
 import { currentViewerSource } from "../../controllers/resource-viewers/viewer-source";
 import type { WorkbenchCore } from "../../workbench-core-types";
@@ -29,9 +29,9 @@ export const createUnsavedChangesReporter = (
   const viewer = workbench.viewers.capturePlacementContext(placement);
   const source = placement.placementIdentity && currentViewerSource(workbench, placement.placementIdentity, host);
   const matches =
-    resourceKey(source?.resource) === resourceKey(placement.resource) &&
-    source?.resource?.device?.ownerId === placement.resource?.device?.ownerId &&
-    source?.resource?.device?.id === placement.resource?.device?.id &&
+    !!source &&
+    viewerBindingKey(workbench, source.resource, source.identity) ===
+      viewerBindingKey(workbench, placement.resource, source.identity) &&
     (!projectId || projectId === viewer.projectId);
   // React renders new adapters before the departing frame unbinds. Acquire the
   // connection on the first admitted call, after the new guest has connected.

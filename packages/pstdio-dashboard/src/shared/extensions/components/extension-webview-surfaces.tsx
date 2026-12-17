@@ -95,7 +95,7 @@ export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
     ? "var(--status-widget-fill, var(--chakra-colors-bg))"
     : webviewSurfaceBackground;
   useEffect(() => subscribeWebviewExtensionEvents(hostEvents, projectId), [hostEvents, projectId]);
-  const { ready, error, frame, restart } = useBridgeWebviewFrame({
+  const { ready, error, editorKey, frame, restart } = useBridgeWebviewFrame({
     workbench: props.workbench,
     resource: extensionProps.resource,
     capabilities,
@@ -119,6 +119,7 @@ export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
       <ErrorBoundary key={view.id} onError={(err) => void reportClientError(err, view)}>
         {!error && !ready ? <WebviewLoading kind={props.loading} background={background} /> : null}
         <ExtensionFrame
+          key={editorKey}
           visible={props.visible}
           {...frame}
           sizing={props.sizing}

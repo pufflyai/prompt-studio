@@ -95,7 +95,6 @@ const start = async () => {
   acceptBridgeMessagesOnlyFromHost();
 
   const visibility = createViewVisibility(document);
-  let bindingRevision: number | undefined;
   const propsStore = createPropsStore<WebviewHostProps>(createWebviewHostProps());
   const hostEventListeners = new Map<string, Set<(payload: unknown) => void>>();
   const subscribeHostEvent = (scope: string, handler: (payload: unknown) => void) => {
@@ -127,10 +126,7 @@ const start = async () => {
     if (!view?.mount) throw new Error("Extension module does not export a default view (defineExtensionView).");
 
     const host = createGuestHost(
-      (request) =>
-        connection.remote.call(
-          request.method === "placement.setUnsavedChanges" ? { ...request, bindingRevision } : request,
-        ),
+      (request) => connection.remote.call(request),
       subscribeHostEvent,
       message.extensionId,
       propsStore,
@@ -173,7 +169,6 @@ const start = async () => {
         visibility.setVisible(message.visible ?? true);
         keyboardShortcuts = message.keyboardShortcuts ?? [];
         applyTheme(message.theme, message.themeVariables, message.themeStyles);
-        bindingRevision = message.bindingRevision;
         propsStore.set(message.props);
         await viewLifecycle.initialize(message);
 
@@ -221,7 +216,6 @@ const start = async () => {
       applyTheme(message.theme, message.variables, message.styles);
     },
     propsUpdate: (message: PropsUpdateMessage) => {
-      bindingRevision = message.bindingRevision;
       propsStore.set(message.props);
     },
     hostEvent: (message: HostEventMessage) => {

@@ -367,8 +367,10 @@ Its accessible description includes “Unsaved changes” while the dot is visib
 The report follows the live editor through tab switches and moves. Disconnecting,
 closing or binding to another resource ends it. When multiple webviews share
 a tab, the dot remains until every reporting webview clears or disconnects.
-This transient report never saves
-the document, changes close behavior or restores a draft.
+Declaring this capability scopes the webview to its document. A different
+document or device gets a fresh guest, so a delayed save from the previous
+document cannot clear its indicator. The report never saves the document,
+changes close behavior or restores a draft.
 
 Require `engines.pstdio` of `^0.6.7` and a published SDK and host with this capability.
 See [Reporting unsaved edits](../../guides/extensions/0002-workbench-cookbook.md#reporting-unsaved-edits).
@@ -664,4 +666,4 @@ Agents use the same authenticated API:
 
 These routes store extension-owned values. Declared settings use the settings API. Theme and locale remain host appearance choices. Use `ctx.storage` for extension product data rather than view preferences.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-18*

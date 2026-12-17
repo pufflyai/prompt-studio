@@ -213,3 +213,35 @@ test("clearing or disconnecting a companion leaves the editor's report in place"
   await editor.report(false);
   expect(unsaved(editor.placement.widgetId)).toBe(false);
 });
+
+test.each(["device", "document"])("a %s change retires stale reports even after switching back", async (binding) => {
+  const { w, openSide, side } = createResourceViewerFixture({ document: true });
+  await openSide("a");
+  const source = side();
+  const bind = (id: string) =>
+    w.layout.updateWidgetPlacement(source.instanceId, {
+      resource: {
+        ...source.resource!,
+        ...(binding === "device" ? { device: { id, ownerId: "owner", name: id } } : { metadata: { document: id } }),
+      },
+    });
+  const first = bind("first");
+  const hostEvents = createHostEventPublisher();
+  hostEvents.bind(() => undefined);
+  const connect = () =>
+    createWorkbenchWebviewHostCapabilities({ workbench: w, placement: toPanelInstance(first), hostEvents });
+  const editor = connect();
+  await editor["placement.setUnsavedChanges"]({ unsaved: true });
+  expect(hasPlacementUnsavedChanges(w, first)).toBe(true);
+  const second = bind("second");
+  expect(hasPlacementUnsavedChanges(w, second)).toBe(false);
+  await expect(
+    Promise.resolve().then(() => connect()["placement.setUnsavedChanges"]({ unsaved: true })),
+  ).rejects.toThrow();
+  bind("first");
+  expect(hasPlacementUnsavedChanges(w, first)).toBe(false);
+  await expect(
+    Promise.resolve().then(() => editor["placement.setUnsavedChanges"]({ unsaved: false })),
+  ).rejects.toThrow();
+  w.dispose();
+});
