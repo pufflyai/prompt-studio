@@ -10,7 +10,10 @@ const describePending = (pending: Set<Request>) =>
   [...pending]
     .map((request) => {
       const url = new URL(request.url());
-      const path = url.pathname.replace(/[(),;]/g, (character) => encodeURIComponent(character));
+      const path = url.pathname.replace(
+        /[(),;]/g,
+        (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+      );
       return `${request.method()} ${url.origin}${path}`;
     })
     .join(", ") || "none";
