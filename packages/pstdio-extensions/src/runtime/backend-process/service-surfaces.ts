@@ -51,6 +51,7 @@ export const serviceSurfaces: Members = {
   workspaceFiles: object(calls(...mountCalls, "syncDir")),
   files: object(calls("readText", "writeText", "createText", "delete")),
   skills: object(calls("list")),
+  notifications: object(calls("desktop")),
   activity: object(
     calls(
       "capabilities",

@@ -24,6 +24,7 @@ import { createAccountApi } from "./account";
 import { createActivityApi } from "./activity";
 import { createArtifactsApi } from "./artifacts";
 import { createAutomationApi } from "./automation";
+import { createDesktopApi } from "./desktop";
 import { createDiagnosticsApi } from "./diagnostics";
 import { createExtensionFilesApi } from "./extension-files";
 import { createFilesApi } from "./files";
@@ -222,6 +223,7 @@ export const createCommandEnvironment = (
     project: input.project,
     workspaceId: input.workspaceId,
     ...hostApis,
+    notifications: createDesktopApi(deps, input, enabledSource),
     views: createViewsApi(deps, input),
     activity: createActivityApi(deps, { projectId: input.projectId, enabledSource }),
     activityForInvocation: (source) => createActivityApi(deps, { projectId: input.projectId, enabledSource, source }),

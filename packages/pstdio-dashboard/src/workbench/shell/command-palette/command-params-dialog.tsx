@@ -11,6 +11,7 @@ import {
 import { Fragment, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { Command, RegisteredMenuItem, WorkbenchCommandExecutionContext, WorkbenchCore } from "../../model";
+import { rememberSubmittedLabel } from "../../model/submitted-labels";
 import { useCommandDialogFocus } from "./command-dialog-focus";
 import type { ExecuteOptionCommand } from "./command-option-resolver";
 import { CommandOptionStatus } from "./command-option-status";
@@ -108,7 +109,9 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     onClose();
   };
 
+  const [enteredLabel, setEnteredLabel] = useState<CommandParamValue>();
   const setValue = (key: string, value: CommandParamValue) => {
+    if (key === titleParam) setEnteredLabel(value);
     setValues((current) => ({ ...current, [key]: value }));
   };
 
@@ -176,6 +179,8 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
         label: request.label,
       };
       await onRun(submission);
+      if (submission.commandId === "pstdio.session-browser.command.rename" && enteredLabel === params.title)
+        rememberSubmittedLabel("session", resolved.sessionId, enteredLabel);
       if (!accepted) onClose();
     } catch (caught) {
       // After admission the operation owns both the failure and the submitted draft.

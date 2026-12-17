@@ -1,4 +1,26 @@
 {
+  "desktopAlerts": {
+    "title": "Notifications",
+    "intro": "Session and project names you enter may appear on your lock screen.",
+    "unsupported": "Desktop notifications are unavailable on this device.",
+    "mode": "Notify me",
+    "away": "When not viewing the session",
+    "background": "When the app is in the background",
+    "always": "Always",
+    "never": "Never",
+    "question": "Agent needs input",
+    "approval": "Approval required",
+    "success": "Agent finished",
+    "failure": "Agent failed",
+    "sound": "Play sound",
+    "extensions": "Extensions",
+    "trust": "Allow only trusted extensions. Their messages may appear on your lock screen.",
+    "noBanner": "No banner? Check system notification permissions, Focus, and screen sharing settings.",
+    "blocked": "Prompt Studio couldn’t send the notification. Check notification permissions in system settings and try again.",
+    "test": "Send test notification",
+    "unavailable": "Could not open this notification’s destination.",
+    "error": "Could not update desktop notifications."
+  },
   "runtimeSettings": {
     "title": "Runtime Settings",
     "description": "Configure the global concurrency value used by session queue scheduling.",

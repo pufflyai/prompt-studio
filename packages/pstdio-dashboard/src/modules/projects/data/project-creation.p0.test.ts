@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
-import { createWorkbench } from "@/workbench/public/index";
+import { createWorkbench, submittedLabel } from "@/workbench/public/index";
 import { createProjectsModule } from "../module";
 import { getProjectCreation, projectCreationPresentation } from "./project-creation";
 
@@ -161,6 +161,7 @@ test("only the owning team can resume a retained folder receipt", async () => {
 
   const creation = getProjectCreation();
   await expect(creation.open(path, team)).rejects.toThrow("Workspace read interrupted");
+  expect(submittedLabel("project", "team-project", team.name)).toBeUndefined();
   expect(projectCreationPresentation(creation.read(), team.teamAccountId)).toMatchObject({ name: team.name, path });
   expect(projectCreationPresentation(creation.read()).path).toBeUndefined();
   expect(projectCreationPresentation(creation.read(), "team-b").path).toBeUndefined();
@@ -184,6 +185,7 @@ test("only the owning team can resume a retained folder receipt", async () => {
     await expect(
       creation.open(recovered.path!, { teamAccountId: recoveredTeam!, name: recovered.name! }),
     ).resolves.toMatchObject({ id: "team-project", name: team.name });
+    expect(submittedLabel("project", "team-project", team.name)).toBe(team.name);
   } finally {
     await workbench.dispose();
   }

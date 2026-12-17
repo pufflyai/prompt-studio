@@ -1,4 +1,26 @@
 {
+  "desktopAlerts": {
+    "title": "Aviseringar",
+    "intro": "Sessions- och projektnamn du anger kan visas på låsskärmen.",
+    "unsupported": "Aviseringar stöds inte på den här enheten.",
+    "mode": "Meddela mig",
+    "away": "När jag inte visar sessionen",
+    "background": "När appen är i bakgrunden",
+    "always": "Alltid",
+    "never": "Aldrig",
+    "question": "Agenten behöver svar",
+    "approval": "Godkännande krävs",
+    "success": "Agenten är klar",
+    "failure": "Agenten misslyckades",
+    "sound": "Spela ljud",
+    "extensions": "Tillägg",
+    "trust": "Tillåt bara betrodda tillägg. Deras meddelanden kan visas på låsskärmen.",
+    "noBanner": "Visas ingen banderoll? Kontrollera aviseringsbehörigheter, fokusläge och skärmdelning i systeminställningarna.",
+    "blocked": "Prompt Studio kunde inte skicka aviseringen. Kontrollera aviseringsbehörigheterna i systeminställningarna och försök igen.",
+    "test": "Skicka en testavisering",
+    "unavailable": "Det gick inte att öppna aviseringens mål.",
+    "error": "Det gick inte att uppdatera aviseringarna."
+  },
   "runtimeSettings": {
     "title": "Körmiljö",
     "description": "Ange hur många sessioner som kan köras samtidigt i hela installationen.",

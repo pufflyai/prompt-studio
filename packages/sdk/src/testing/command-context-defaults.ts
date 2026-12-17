@@ -155,6 +155,7 @@ export const createCommandContextDefaults = (input: {
       combineQueuedFollowUps: unavailable,
       steerQueuedFollowUp: unavailable,
     },
+    notifications: { desktop: unavailable },
     activity: createMemoryActivity(),
     automation: { enqueue: unavailable, get: async () => undefined, list: async () => [], cancel: unavailable },
     // A signed-out device: every project is local until a test overrides the account.

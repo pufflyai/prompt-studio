@@ -42,16 +42,16 @@ export const initializeConversation = (
       onApprovalRequest: (request) => {
         if (deps.sessionService.store.get(sessionId) !== entry) return;
         void publish(() =>
-          deps.sessionService.update(sessionId, { contentEvent: { kind: "input", id: request.id } }),
+          deps.sessionService.update(sessionId, { contentEvent: { kind: "input", id: request.id } }, "approval"),
         ).catch(() => undefined);
         entry.eventStore.push({ op: "add", path: "/approval_request", value: request });
       },
       // Status is host-owned: the harness only reports that it is waiting for the person.
       onQuestionAsked: async (id) => {
         if (deps.sessionService.store.get(sessionId) !== entry) return;
-        await publish(() => deps.sessionService.update(sessionId, { contentEvent: { kind: "input", id } })).catch(
-          () => undefined,
-        );
+        await publish(() =>
+          deps.sessionService.update(sessionId, { contentEvent: { kind: "input", id } }, "question"),
+        ).catch(() => undefined);
         await deps.sessionService.transitionStatus(sessionId, "awaiting_input", { expectedOwner: entry });
       },
       // A run that ended while the answer was in flight must stay in its terminal status.
