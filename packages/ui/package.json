@@ -49,6 +49,10 @@
       "import": "./dist/theme.js",
       "types": "./dist/theme.d.ts"
     },
+    "./chat-model": {
+      "import": "./dist/chat-model.js",
+      "types": "./dist/chat-model.d.ts"
+    },
     "./chat-ui": {
       "import": "./dist/chat-ui.js",
       "types": "./dist/chat-ui.d.ts"
