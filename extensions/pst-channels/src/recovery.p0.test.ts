@@ -49,6 +49,15 @@ const setup = async (value?: Connection, previousRun = automationRun("terminal",
     storage,
     params: {},
     overrides: {
+      projectId: "test-project",
+      invocation: {
+        authority: {
+          version: 1,
+          projectId: "test-project",
+          deviceId: local.deviceId,
+          subject: { kind: "human", principalId: "owner" },
+        },
+      },
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
         getDevice: async () => ({ deviceId: local.deviceId, deviceName: "Local" }),
@@ -499,7 +508,7 @@ test("reconnecting the same workspace with only the bot clears inbound setup", a
   expect((await readConnection(storage)).value?.inboundAppId).toBeUndefined();
 });
 
-test("first-time Slack setup distinguishes bot verification, the default binding and routine approval", async () => {
+test("first-time Slack setup distinguishes bot verification, the default binding and Supervisor source", async () => {
   const { ctx, storage } = await setup({ ...baseConnection, health: "verified" }, automationRun("terminal", "running"));
   const form = channelSettings.body;
   const status = () => connectionCommands.status.run(ctx, {});
@@ -545,7 +554,7 @@ test("unreadable setup records leave the connection status and disconnect contro
     automationRun("terminal", "running"),
   );
   const read = storage.records.read.bind(storage.records);
-  let failed = storage.records.id("destination/default");
+  const failed = storage.records.id("destination/default");
   storage.records.read = async (id) => {
     if (id === failed) throw new Error("storage unavailable");
     return read(id);
@@ -553,19 +562,13 @@ test("unreadable setup records leave the connection status and disconnect contro
   expect(await connectionCommands.status.run(ctx, {})).toMatchObject({
     health: "verified",
     defaultReplies: "unavailable",
-    supervisorAlerts: "off",
+    supervisorAlerts: "unavailable",
   });
   const form = await channelSettings.body.query(ctx);
   expect(form.groups?.[0]?.params).toContainEqual(expect.objectContaining({ id: "enabled", defaultValue: true }));
   expect(form.groups?.[0]?.params).toContainEqual(
     expect.objectContaining({ id: "defaultReplies", value: expect.stringContaining("Cannot") }),
   );
-  failed = storage.records.id("supervisor-alerts");
-  expect(await connectionCommands.status.run(ctx, {})).toMatchObject({
-    health: "verified",
-    defaultReplies: "no_default",
-    supervisorAlerts: "unavailable",
-  });
   expect((await channelSettings.body.query(ctx)).groups?.[0]?.params).toContainEqual(
     expect.objectContaining({ id: "supervisorAlerts", value: expect.stringContaining("Cannot") }),
   );

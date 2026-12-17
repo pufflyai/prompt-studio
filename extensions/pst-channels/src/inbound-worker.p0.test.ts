@@ -463,8 +463,8 @@ test.each([
     outcome: "missing agent target",
     status: "failed",
     diagnostic: "target_unavailable",
-    english: "compatible Supervisor",
-    french: "extension Supervisor compatible",
+    english: "available on this device",
+    french: "disponible sur cet appareil",
   },
   {
     outcome: "unsupported native instructions",

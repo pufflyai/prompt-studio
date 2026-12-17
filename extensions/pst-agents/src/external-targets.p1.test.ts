@@ -1,21 +1,17 @@
 import { expect, test } from "bun:test";
-import type { InvocationSubject, NavigationTarget } from "@pstdio/sdk/extensions";
+import type { InvocationSubject } from "@pstdio/sdk/extensions";
 import extension from "../extension";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { listChannels } from "./channel-management";
-import { externalApprovalView, openExternalApproval } from "./external-approval-ui";
 import { policyAddress } from "./external-policy";
 import {
-  approveExternal,
   continueExternal,
   externalPolicy,
   readExternal,
   retireExternalBinding,
   startExternal,
 } from "./external-targets";
-import { channelApprovalIndex } from "./indexes";
 import { applyMemory } from "./memory";
-import { configureAgent, loadAgent, updateIdentity } from "./profiles";
+import { configureAgent, updateIdentity } from "./profiles";
 import { routineFixture } from "./routine.test-fixture";
 import { createRoutine, dispatchOccurrence, reconcileRoutine } from "./routines";
 import { saveRecords } from "./storage";
@@ -28,6 +24,8 @@ const gateway = {
   deviceId: "device",
 } as const;
 
+const retirement = { ...gateway, commandRef: "pstdio.channels.command.prepare-binding-approval" };
+
 const fixture = async () => {
   const agent = await routineFixture();
   const context = (subject: InvocationSubject | null) => ({
@@ -35,19 +33,19 @@ const fixture = async () => {
     invocation: { authority: { version: 1 as const, projectId: "test-project", deviceId: "device", subject } },
   });
   const installation = { agentId: agent.agent.id, appId: "A123", teamId: "T123", channelId: "C123" };
-  const approve = () => approveExternal.run(context(owner), { ...installation, enabled: true });
+  const resolve = () => externalPolicy.run(context(null), installation);
   const start = () => ({
     ...installation,
     threadId: "1710000000.000001",
     bindingGeneration: 1,
     eventId: "event1",
   });
-  return { ...agent, approve, context, installation, start };
+  return { ...agent, resolve, context, installation, start };
 };
 
-test("approved external targets isolate Slack threads, recover admission, and reuse only their dedicated session", async () => {
+test("external targets isolate Slack threads, recover admission, and reuse only their dedicated session", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "  External review\r\nwith indentation.  " };
   f.loseResponse();
   await expect(startExternal.run(f.context(gateway), input)).rejects.toThrow("lost response");
@@ -69,22 +67,22 @@ test("approved external targets isolate Slack threads, recover admission, and re
   expect(f.workspaces).toHaveLength(2);
 });
 
-test("new Slack threads use the harness selected after channel approval", async () => {
+test("new Slack threads use the harness selected after saving a source", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const harness = { harnessId: "pstdio.harness-copilot.harness.copilot", model: "new-model" };
   await configureAgent(f.ctx, { agentId: f.agent.id, expectedRevision: f.agent.configRevision, harness });
   await startExternal.run(f.context(gateway), { ...f.start(), revision, prompt: "Review" });
   expect(f.inputs[0]?.target).toMatchObject({ kind: "new", harness, workspaceId: f.workspaces[0] });
 });
 
-test("approved Slack requests stay on the assigned device without an account lookup", async () => {
+test("Slack requests stay on the assigned device without an account lookup", async () => {
   const f = await fixture();
   f.ctx.account.projectSyncStatus = async () => {
     throw new Error("account unavailable");
   };
   await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Updated instructions");
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "External review" };
   expect((await startExternal.run(f.context(gateway), input)).target?.sessionId).toBe("s1");
   f.ctx.workspaces.getDevice = async () => ({ deviceId: "other", deviceName: "Other" });
@@ -94,13 +92,7 @@ test("approved Slack requests stay on the assigned device without an account loo
 
 test("rejects unverified and incompatible callers and a changed audience", async () => {
   const f = await fixture();
-  await expect(externalPolicy.run(f.context(owner), f.installation)).rejects.toMatchObject({
-    code: "target_unavailable",
-  });
-  await expect(approveExternal.run(f.context(null), { ...f.installation, enabled: true })).rejects.toMatchObject({
-    code: "target_unavailable",
-  });
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "External review" };
   await expect(startExternal.run(f.context({ ...gateway, commandRef: "other.command" }), input)).rejects.toMatchObject({
     code: "target_unavailable",
@@ -125,12 +117,6 @@ const editSupervisor = async (f: Awaited<ReturnType<typeof fixture>>) => {
   return { identityRevision: identity.revision, memoryRevision: memory.revision };
 };
 
-const listedChannels = async (f: Awaited<ReturnType<typeof fixture>>) => {
-  await f.ctx.storage.records.defineIndexes([channelApprovalIndex]);
-  const { items } = await listChannels.run(f.ctx, { agentId: f.agent.id });
-  return items.map(({ enabled, stale, revision }) => ({ enabled, stale, revision }));
-};
-
 const captureWorkspaceParams = (f: Awaited<ReturnType<typeof fixture>>) => {
   const params: unknown[] = [];
   const create = f.ctx.workspaces.create;
@@ -141,9 +127,9 @@ const captureWorkspaceParams = (f: Awaited<ReturnType<typeof fixture>>) => {
   return params;
 };
 
-test("editing Instructions, memory and configuration keeps an approved channel working", async () => {
+test("editing Instructions, memory and configuration keeps a saved source working", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "Before the edit" };
   const first = await startExternal.run(f.context(gateway), input);
   const params = captureWorkspaceParams(f);
@@ -162,12 +148,11 @@ test("editing Instructions, memory and configuration keeps an approved channel w
   expect((await readExternal.run(f.context(gateway), next)).target?.sessionId).toBe("s3");
   expect(f.inputs.map(({ target }) => target.kind)).toEqual(["new", "existing", "new"]);
   expect(params).toEqual([{ agentId: f.agent.id, ...current }]);
-  expect(await listedChannels(f)).toEqual([{ enabled: true, stale: false, revision }]);
 });
 
 test("an edit between folder setup and admission retries the new thread with current Instructions and memory", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "Edited during admission" };
   const params = captureWorkspaceParams(f);
   const removed: string[] = [];
@@ -196,7 +181,7 @@ test("an edit between folder setup and admission retries the new thread with cur
 
 test("overlapping starts across an edit admit only the folder for current Instructions", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "Overlapping attempts" };
   const params = captureWorkspaceParams(f);
   const removed: string[] = [];
@@ -236,7 +221,7 @@ test("overlapping starts across an edit admit only the folder for current Instru
 
 test("a folder still being prepared is replaced after an edit", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "Prepared slowly" };
   const params = captureWorkspaceParams(f);
   const removed: string[] = [];
@@ -286,7 +271,7 @@ const checkFingerprints = (f: Awaited<ReturnType<typeof fixture>>) => {
 
 test("a late superseded start recovers the receipt admitted with current Instructions", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "Late attempt" };
   const paused = checkFingerprints(f);
   const older = startExternal.run(f.context(gateway), input);
@@ -304,7 +289,7 @@ test("a late superseded start recovers the receipt admitted with current Instruc
 
 test("a conflicting start for the same event without a newer Supervisor stays a conflict", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "First wording" };
   const paused = checkFingerprints(f);
   const older = startExternal.run(f.context(gateway), input);
@@ -317,7 +302,7 @@ test("a conflicting start for the same event without a newer Supervisor stays a 
 
 test("a folder recovered after a lost create response is replaced after an edit", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "Lost create" };
   const removed: string[] = [];
   f.ctx.workspaces.delete = async (id) => {
@@ -348,47 +333,11 @@ test("a folder recovered after a lost create response is replaced after an edit"
   expect(removed).toEqual(["lost-create"]);
 });
 
-test("an approval saved with pinned Supervisor revisions keeps working after an upgrade", async () => {
+test("the verified Channels binding job can retire sources but cannot submit tasks", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
-  const address = await policyAddress(f.context(owner), f.installation);
-  const saved = await f.ctx.storage.records.read(address);
-  // Approvals from earlier versions stored the revisions they were granted against.
-  await saveRecords(f.ctx.storage, [
-    {
-      recordId: address,
-      expectedRevision: saved.revision,
-      replace: {
-        ...(saved.value as object),
-        configRevision: "old-config",
-        identityRevision: "old-identity",
-        memoryRevision: "old-memory",
-      },
-    },
-  ]);
-  const params = captureWorkspaceParams(f);
+  const { revision } = await f.resolve();
   const bindingJob = f.context({ ...gateway, commandRef: "pstdio.channels.command.prepare-binding-approval" });
   expect(await externalPolicy.run(bindingJob, f.installation)).toMatchObject({ revision });
-  const input = { ...f.start(), revision, prompt: "After the upgrade" };
-  expect(await startExternal.run(f.context(gateway), input)).toMatchObject({ status: "submitted" });
-  const { agent } = await loadAgent(f.ctx.storage, f.agent.id);
-  expect(params).toEqual([
-    { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision: agent.memoryRevision },
-  ]);
-  expect(await listedChannels(f)).toEqual([{ enabled: true, stale: false, revision }]);
-});
-
-test("the verified Channels binding job can inspect and retire approval but cannot grant access or submit tasks", async () => {
-  const f = await fixture();
-  const { revision } = await f.approve();
-  const bindingJob = f.context({ ...gateway, commandRef: "pstdio.channels.command.prepare-binding-approval" });
-  expect(await externalPolicy.run(bindingJob, f.installation)).toMatchObject({ revision });
-  await expect(externalPolicy.run(f.context(gateway), f.installation)).rejects.toMatchObject({
-    code: "target_unavailable",
-  });
-  await expect(approveExternal.run(bindingJob, { ...f.installation, enabled: true })).rejects.toMatchObject({
-    code: "target_unavailable",
-  });
   await expect(startExternal.run(bindingJob, { ...f.start(), revision, prompt: "Do work" })).rejects.toMatchObject({
     code: "target_unavailable",
   });
@@ -406,11 +355,12 @@ test("the verified Channels binding job can inspect and retire approval but cann
 
 test("turning an agent off skips fresh channel wakes but preserves accepted thread receipts", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "External task" };
   const admitted = await startExternal.run(f.context(gateway), input);
   const state = await showAgentState(f.ctx, f.agent.id);
   await setAgentEnabled(f.ctx, f.agent.id, false, state.revision);
+  expect(await f.resolve()).toMatchObject({ enabled: false, revision });
 
   expect((await readExternal.run(f.context(gateway), input)).target?.sessionId).toBe(admitted.target?.sessionId);
   expect(await continueExternal.run(f.context(gateway), { ...input, eventId: "new-event" })).toMatchObject({
@@ -427,7 +377,7 @@ test("turning an agent off skips fresh channel wakes but preserves accepted thre
 for (const operation of ["first", "continuation"] as const) {
   test(`revocation commits against the same durable fence as an in-flight ${operation} admission`, async () => {
     const f = await fixture();
-    const { revision } = await f.approve();
+    const { revision } = await f.resolve();
     const input = { ...f.start(), revision, prompt: "External review" };
     if (operation === "continuation") await startExternal.run(f.context(gateway), input);
     const gate = Promise.withResolvers<void>();
@@ -460,7 +410,7 @@ for (const operation of ["first", "continuation"] as const) {
         : continueExternal.run(paused, { ...input, eventId: "fresh-follow-up" });
     try {
       await enter.promise;
-      await approveExternal.run(f.context(owner), { ...f.installation, enabled: false });
+      await retireExternalBinding.run(f.context(retirement), { ...f.installation, revision, generation: 2 });
     } finally {
       gate.resolve();
     }
@@ -471,7 +421,7 @@ for (const operation of ["first", "continuation"] as const) {
 
 test("retiring a binding generation fences its pending wake while allowing the replacement", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "External review" };
   const ctx = f.context(gateway);
   const gate = Promise.withResolvers<void>();
@@ -501,7 +451,7 @@ test("retiring a binding generation fences its pending wake while allowing the r
   );
   try {
     await entered.promise;
-    await retireExternalBinding.run(f.context(owner), { ...f.installation, revision, generation: 2 });
+    await retireExternalBinding.run(f.context(retirement), { ...f.installation, revision, generation: 2 });
   } finally {
     gate.resolve();
   }
@@ -511,46 +461,43 @@ test("retiring a binding generation fences its pending wake while allowing the r
   expect(replacement.target?.sessionId).toBe("s1");
 });
 
-test("the project Agent keeps its Slack approval dialog alongside Activity", () => {
-  expect(extension.commands?.some(({ id }) => id === "open-external-approval")).toBe(true);
-  expect(extension.pages?.find(({ id }) => id === "external-approval")).toMatchObject({
-    resource: { kinds: [{ id: "persistent-agent" }] },
-    main: { kind: "view", view: { id: "external-approval" } },
-  });
+test("Slack sources are managed in Channels only", () => {
+  expect(extension.commands?.some(({ id }) => id === "external-approve" || id === "open-external-approval")).toBe(
+    false,
+  );
+  expect(extension.pages?.some(({ id }) => id === "external-approval")).toBe(false);
   expect(extension.pages?.find(({ id }) => id === "agent")?.main).toMatchObject({
     kind: "view",
     view: { id: "agent-activity" },
   });
 });
 
-test("the approval dialog opens the selected Agent with the guarded workbench command", async () => {
+test("existing sources keep working and revoked legacy revisions stay blocked until an owner saves a new source", async () => {
   const f = await fixture();
-  const context = f.context(owner);
-  const opened: NavigationTarget[] = [];
-  await openExternalApproval.run(
-    {
-      ...context,
-      navigation: {
-        open: (target) => {
-          opened.push(target);
-        },
+  const recordId = await policyAddress(f.ctx, f.installation);
+  const input = { ...f.start(), revision: "legacy", prompt: "External review" };
+  for (const enabled of [true, false]) {
+    const record = await f.ctx.storage.records.read(recordId);
+    await saveRecords(f.ctx.storage, [
+      {
+        recordId,
+        expectedRevision: record.revision,
+        replace: { ...f.installation, deviceId: "device", enabled, revision: "legacy", identityRevision: "old" },
       },
-    },
-    { agentId: f.agent.id, locale: "fr-CA" },
-  );
-  const target = opened[0];
-  expect(target).toMatchObject({
-    kind: "dialog",
-    resource: { id: f.agent.id },
-    params: { language: "fr" },
+    ]);
+    if (enabled) expect(await startExternal.run(f.context(gateway), input)).toMatchObject({ status: "submitted" });
+    else
+      await expect(readExternal.run(f.context(gateway), input)).rejects.toMatchObject({ code: "target_unavailable" });
+  }
+  const { revision } = await f.resolve();
+  expect(await startExternal.run(f.context(gateway), { ...input, revision, bindingGeneration: 2 })).toMatchObject({
+    status: "submitted",
   });
-  expect(externalApprovalView.body).toMatchObject({ kind: "webview", capabilities: ["commands.execute"] });
-  expect(approveExternal.requiresOwnerConfirmation).toBe(true);
 });
 
 test("retries a Slack start with the same approved workspace when transport fails before admission", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "Exact Slack task" };
   const submit = f.ctx.sessions.submissions.submit;
   const observed: string[] = [];
@@ -569,7 +516,7 @@ test("retries a Slack start with the same approved workspace when transport fail
 
 test("a failed Slack folder setup refuses the request and removes the failed folder", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "Exact Slack task" };
   const removed: string[] = [];
   f.ctx.workspaces.create = async () =>
@@ -585,7 +532,7 @@ test("a failed Slack folder setup refuses the request and removes the failed fol
 
 test("an existing provisioning workspace keeps the same Slack event pending", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "Exact Slack task" };
   f.ctx.workspaces.query = async () => ({
     items: [
@@ -611,7 +558,7 @@ test("an existing provisioning workspace keeps the same Slack event pending", as
 
 test("retires the guarded folder after definitive Slack admission refusal", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "Exact Slack task" };
   const removed: string[] = [];
   let submissions = 0;
@@ -634,7 +581,7 @@ test("retires the guarded folder after definitive Slack admission refusal", asyn
 
 test("an accepted Slack receipt wins a competing admission refusal", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const input = { ...f.start(), revision, prompt: "Exact Slack task" };
   const submit = f.ctx.sessions.submissions.submit;
   const removed: string[] = [];
@@ -657,7 +604,7 @@ test("an accepted Slack receipt wins a competing admission refusal", async () =>
 
 test("a reply to a routine alert resumes that run’s session, including after a lost response", async () => {
   const f = await fixture();
-  const { revision } = await f.approve();
+  const { revision } = await f.resolve();
   const routine = await createRoutine(f.ctx, {
     agentId: f.agent.id,
     time: "09:00",
@@ -680,4 +627,19 @@ test("a reply to a routine alert resumes that run’s session, including after a
   const unknown = { ...fromAlert, threadId: "1710000000.000002", alertOccurrenceId: "f".repeat(64) };
   await expect(startExternal.run(ctx, unknown)).rejects.toMatchObject({ code: "target_unavailable" });
   expect(f.inputs).toHaveLength(3);
+});
+
+test("a fresh Slack source resolves without a separate approval and only Channels can use it", async () => {
+  const f = await fixture();
+  const { revision } = await externalPolicy.run(f.context(null), f.installation);
+  const input = { ...f.start(), revision, prompt: "External review" };
+  await expect(startExternal.run(f.context(owner), input)).rejects.toMatchObject({ code: "target_unavailable" });
+  await expect(startExternal.run(f.context(null), input)).rejects.toMatchObject({ code: "target_unavailable" });
+  for (const change of [{ appId: "A456" }, { teamId: "T456" }, { channelId: "C456" }, { revision: "fake" }]) {
+    await expect(startExternal.run(f.context(gateway), { ...input, ...change })).rejects.toMatchObject({
+      code: "target_unavailable",
+    });
+  }
+  expect(f.inputs).toHaveLength(0);
+  expect(await startExternal.run(f.context(gateway), input)).toMatchObject({ status: "submitted" });
 });

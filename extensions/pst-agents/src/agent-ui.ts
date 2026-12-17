@@ -17,12 +17,9 @@ import {
   taskText,
 } from "./activity-details";
 import { showAgentState } from "./agent-state";
-import { listChannels } from "./channel-management";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
 import { openConfiguration, openSettings, runPage } from "./editors";
 import { changed } from "./events";
-import { openExternalApproval } from "./external-approval-ui";
-import { approveExternal } from "./external-targets";
 import { runIndex } from "./indexes";
 import {
   configureLearningCommand,
@@ -304,7 +301,6 @@ export const activityOpen = defineCommand({
 });
 
 export const uiCommands = [
-  listChannels,
   activityAttach,
   activityImage,
   activityCancel,
@@ -315,11 +311,8 @@ export const uiCommands = [
   proposalsList,
   routinesList,
   activityOpen,
-  openExternalApproval,
 ];
 export const uiCommandMap = {
-  "ui.channels.list": listChannels,
-  "external-approve": approveExternal,
   "ui.activity.attach": activityAttach,
   "ui.activity.image": activityImage,
   "ui.activity.cancel": activityCancel,
@@ -348,5 +341,4 @@ export const uiCommandMap = {
   "learning.reject": learningRejectCommand,
   reflect: reflectCommand,
   "open-configuration": openConfiguration,
-  "open-external-approval": openExternalApproval,
 };

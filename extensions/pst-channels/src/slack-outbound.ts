@@ -314,8 +314,8 @@ export const openSlackOutbound = async ({
       ) {
         return { kind: "rejected" };
       }
-      if (target.threadTs) {
-        if (target.botUserId !== auth.user_id) return { kind: "accessDenied" };
+      if (target.threadTs || authorize) {
+        if (target.threadTs && target.botUserId !== auth.user_id) return { kind: "accessDenied" };
         const unavailable = await checkWrite(target.channelId, authorize);
         if (unavailable) return unavailable;
       }

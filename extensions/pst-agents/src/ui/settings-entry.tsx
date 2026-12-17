@@ -2,7 +2,6 @@ import { Button, Card, Stack, Text } from "@chakra-ui/react";
 import { LazyRichMessage } from "@pstdio/ui";
 import { LazyMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import { useState } from "react";
-import { ManageChannels } from "./channel-dialog";
 import { MemorySettings } from "./memory-settings";
 import { RoutineSettings } from "./routine-settings";
 import { InstructionsHeader, SettingsView } from "./settings-view";
@@ -28,7 +27,6 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
         t={t}
         busy={busy}
         dirty={dirty}
-        channels={<ManageChannels client={client} agentId={agentId} t={t} disabled={busy} dirty={dirty || stale} />}
         onConfiguration={() => {
           setError(undefined);
           void client.commands["open-configuration"]({ agentId }).catch((cause) => setError(String(cause)));

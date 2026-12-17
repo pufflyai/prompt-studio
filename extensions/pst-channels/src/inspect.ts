@@ -20,14 +20,3 @@ export const conversations = defineCommand({
     };
   },
 });
-
-export const grants = defineCommand({
-  id: "grants-list",
-  title: l10n("grants.list", "List Slack authorizations"),
-  cli: { path: ["grants", "list"] },
-  params: { cursor },
-  async run(ctx, { cursor }) {
-    const { records, cursor: nextCursor } = await ctx.storage.records.query({ index: "grants", cursor, limit: 50 });
-    return { items: records.map(({ fields }) => fields), nextCursor };
-  },
-});

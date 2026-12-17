@@ -81,7 +81,7 @@ export const sourceInput = {
     options: { command: targetOptions.ref, valueField: "id", labelField: "label" },
     description: l10n(
       "sources.targetHelp",
-      "A new session starts per thread. An existing session shares context across threads. Replies are visible to the channel.",
+      "An existing session shares context across threads. Supervisor uses project instructions and memory and can send routine alerts here. Everyone in the channel can see replies.",
     ),
   }),
   harness: params.harness({

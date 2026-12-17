@@ -44,6 +44,7 @@ export type Destination = {
   channelId: string;
   channelName?: string;
   audienceRevision?: string;
+  fromSource?: boolean;
 };
 
 export type StoredDelivery = Delivery & { schema: 1; payloadDigest: string };
@@ -58,19 +59,6 @@ export const channelIndexes: StorageRecordIndex[] = [
       channelName: { path: ["channelName"], type: "string" },
       channelId: { path: ["channelId"], type: "string" },
       teamId: { path: ["teamId"], type: "string" },
-    },
-  },
-  {
-    name: "grants",
-    keyPrefix: "grant/",
-    orderBy: [{ field: "expiresAt", direction: "desc" }],
-    fields: {
-      id: { path: ["id"], type: "string" },
-      destination: { path: ["destination"], type: "string" },
-      subject: { path: ["subject", "kind"], type: "string" },
-      expiresAt: { path: ["expiresAt"], type: "number" },
-      revokedAt: { path: ["revokedAt"], type: "number" },
-      maxDeliveries: { path: ["maxDeliveries"], type: "number" },
     },
   },
   {
@@ -139,9 +127,9 @@ export const readDestination = async (storage: ExtensionStorageApi, alias: strin
 };
 
 export const writeDestination = (storage: ExtensionStorageApi, observed: StorageRecord, next: Destination) =>
-  save(storage, observed, { ...next, audienceRevision: storage.ids.create() });
+  save(storage, observed, { ...next, fromSource: false, audienceRevision: storage.ids.create() });
 
-// Stage a new destination for the same commit as the binding. No delivery grant is created.
+// Stage a new destination for the same commit as the binding. Removing the source also stops these deliveries.
 export const prepareSourceAudience = async (
   storage: ExtensionStorageApi,
   teamId: string,
@@ -162,7 +150,7 @@ export const prepareSourceAudience = async (
   const first = await readDestination(storage, "default");
   let alias = first.value ? `slack-${channelId.toLowerCase()}` : "default";
   let previous = alias === "default" ? first : await readDestination(storage, alias);
-  // A user may have reassigned the original alias. Leave its audience and grants alone.
+  // A user may have reassigned the original alias. Keep its existing audience.
   if (previous.value) {
     alias = `slack-${Bun.CryptoHasher.hash("sha256", storage.ids.create(), "hex").slice(0, 20)}`;
     previous = await readDestination(storage, alias);
@@ -176,6 +164,7 @@ export const prepareSourceAudience = async (
       alias,
       teamId,
       channelId,
+      fromSource: true,
       audienceRevision: storage.ids.create(),
       ...(channelName ? { channelName } : {}),
     } satisfies Destination,
@@ -224,7 +213,7 @@ export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Deli
       value.target.threadTs !== delivery.target.threadTs ||
       value.target.botUserId !== delivery.target.botUserId
     ) {
-      throw new Error("This delivery key already belongs to a different message, destination, or grant.");
+      throw new Error("This delivery key already belongs to a different message or destination.");
     }
     return value;
   };
