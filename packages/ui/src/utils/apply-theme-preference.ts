@@ -83,14 +83,15 @@ export const applyThemePreferenceToElement = (
   const preference = themePreferences.find((option) => option.id === theme) ?? { id: theme, mode: "light" };
   const mode = getThemePreferenceMode(theme, themePreferences);
   const previousTheme = el.getAttribute("data-theme");
-  if (previousTheme !== theme || el.getAttribute("data-color-mode") !== mode) {
-    el.classList.remove("light", "dark");
-    if (previousTheme) el.classList.remove(getThemePreferenceClassName(previousTheme));
-    el.classList.add(...getThemePreferenceClassNames(theme, mode));
-    el.setAttribute("data-theme", theme);
-    el.setAttribute("data-color-mode", mode);
-    el.style.colorScheme = mode;
+  const otherMode = mode === "dark" ? "light" : "dark";
+  if (previousTheme && previousTheme !== theme) el.classList.remove(getThemePreferenceClassName(previousTheme));
+  if (el.classList.contains(otherMode)) el.classList.remove(otherMode);
+  for (const name of getThemePreferenceClassNames(theme, mode)) {
+    if (!el.classList.contains(name)) el.classList.add(name);
   }
+  if (previousTheme !== theme) el.setAttribute("data-theme", theme);
+  if (el.getAttribute("data-color-mode") !== mode) el.setAttribute("data-color-mode", mode);
+  if (el.style.colorScheme !== mode) el.style.colorScheme = mode;
   applyThemeTokens(el, preference);
 };
 

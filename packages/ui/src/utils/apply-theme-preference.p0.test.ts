@@ -14,6 +14,7 @@ const createFakeElement = () => {
   return {
     writes: () => writes,
     classList: {
+      contains: (name: string) => classes.has(name),
       add: (...names: string[]) => {
         for (const name of names) classes.add(name);
       },
@@ -67,6 +68,23 @@ describe("applyThemePreference", () => {
     expect(root.style.getPropertyValue("--chakra-colors-fg")).toBe("blue");
     expect(root.style.getPropertyValue("--chakra-colors-bg")).toBe("");
     expect(root.style.getPropertyValue("--chakra-colors-bg-active")).toBe("");
+  });
+
+  test("reapplying a theme restores the selected mode and classes after a surface update", () => {
+    const root = createFakeElement();
+    const apply = () => applyThemePreferenceToElement(root as never, "pstdio-dark");
+    apply();
+    root.classList.remove("theme-pstdio-dark", "dark");
+    root.classList.add("light", "surface");
+    apply();
+    expect(root.classList.contains("dark")).toBe(true);
+    expect(root.classList.contains("theme-pstdio-dark")).toBe(true);
+    expect(root.classList.contains("light")).toBe(false);
+    expect(root.classList.contains("surface")).toBe(true);
+
+    root.style.colorScheme = "light";
+    apply();
+    expect(root.style.colorScheme).toBe("dark");
   });
 
   test("mixes the pressed color from the theme surface when the theme leaves it out", () => {
