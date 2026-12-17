@@ -210,7 +210,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
   const outlineStyles = useRecipe({ key: "chatOutline" })();
   const { messages: merged, rows } = useMemo(() => buildChatTranscript(messages, streaming), [messages, streaming]);
   const hasMessages = merged.length > 0;
-  const hasOutline = merged.length > 2 && rows.some((row) => row.type === "user");
+  const hasOutline = false; // Diagnostic only. Isolate the conversation outline.
   const messageListKey = conversationKey ?? merged[0]?.id;
   const messageListIdentity = hasMessages ? (messageListKey ?? "active-conversation") : null;
   const [readyMessageListKey, setReadyMessageListKey] = useState<string | null>(null);
