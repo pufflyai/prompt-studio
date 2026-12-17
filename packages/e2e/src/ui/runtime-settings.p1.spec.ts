@@ -50,21 +50,40 @@ test("saves the only enabled harness and a model as the project defaults", async
     .toBe("alternate-model");
 });
 
-// Critical: choosing the same harness while defaults are unknown would clear the saved model.
-test("protects the saved model when Runtime settings cannot read the project defaults", async ({ page, request }) => {
+// Critical: a cached empty default would let a harness selection clear a model saved by another client.
+test("protects a saved model when Runtime settings cannot refresh cached defaults", async ({ page, request }) => {
   const { id } = await createSingleHarnessProject(request, "Saved harness defaults");
   const projectPath = `/v1/projects/${id}`;
+  await page.goto(`/projects/${id}/`);
+  await expect(await openHarnessPicker(page)).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Close Runtime", exact: true }).click();
+
   const saved = await request.patch(projectPath, {
     data: { default_agent_id: codex, default_agent_model: "saved-model" },
   });
   expect(saved.ok()).toBe(true);
 
-  await page.goto(`/projects/${id}/`);
-  await page.route(`**${projectPath}`, (route) => route.fulfill({ status: 503 }));
-  const failedRead = page.waitForResponse(
-    (response) => response.url().endsWith(projectPath) && response.status() === 503,
-  );
-  const picker = await openHarnessPicker(page);
-  await failedRead;
-  await expect(picker).toBeDisabled();
+  const refreshStarted = Promise.withResolvers<void>();
+  const finishRefresh = Promise.withResolvers<void>();
+  await page.route(`**${projectPath}`, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    refreshStarted.resolve();
+    await finishRefresh.promise;
+    await route.fulfill({ status: 503 });
+  });
+  try {
+    const failedRead = page.waitForResponse(
+      (response) => response.url().endsWith(projectPath) && response.status() === 503,
+    );
+    const picker = await openHarnessPicker(page);
+    await refreshStarted.promise;
+    await expect(picker).toBeDisabled();
+    finishRefresh.resolve();
+    await failedRead;
+    await expect(picker).toBeDisabled();
+  } finally {
+    finishRefresh.resolve();
+  }
+  expect(await (await request.get(projectPath)).json()).toMatchObject({ default_agent_model: "saved-model" });
 });

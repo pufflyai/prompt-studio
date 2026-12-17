@@ -25,7 +25,7 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
   const { t } = useTranslation("settings");
 
   const { data: agents = [], isLoading: isAgentsLoading } = useAgents(projectId);
-  const { data: project } = useProjectDefaults(projectId);
+  const { data: project, fetchStatus, isSuccess: projectDefaultsLoaded } = useProjectDefaults(projectId);
   const updateProjectDefaults = useUpdateProjectDefaults(projectId);
 
   const harnessOptions = agents.map((agent) => ({
@@ -36,6 +36,7 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
   const storedDefault = project?.default_agent_id ?? "";
   const selectedHarnessId = harnessOptions.some((option) => option.value === storedDefault) ? storedDefault : "";
   const selectedHarness = agents.find((agent) => agent.id === selectedHarnessId);
+  const canSelectSingleHarness = projectDefaultsLoaded && fetchStatus === "idle" && !selectedHarnessId;
 
   const { data: models = [], isLoading: isModelsLoading } = useAgentModels(selectedHarnessId, {
     enabled: Boolean(selectedHarnessId),
@@ -117,7 +118,7 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
           <WorkspaceAgentMenu
             agentOptions={harnessOptions}
             selectedAgent={selectedHarnessId}
-            shouldDisableSingleAgentSwitch={!project || Boolean(selectedHarnessId)}
+            shouldDisableSingleAgentSwitch={!canSelectSingleHarness}
             onSelectAgent={handleSelectHarness}
             modelOptions={modelOptions}
             selectedModel={selectedModelId}
