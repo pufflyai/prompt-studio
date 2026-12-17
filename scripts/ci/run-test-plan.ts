@@ -58,7 +58,8 @@ export const executePlan = async (plan: TestPlan, options: Options) => {
   // Reports stay in the checkout; their placement must not choose install storage.
   const fixtureDirectory = mkdtempSync(join(options.fixtureParent ?? tmpdir(), "pstdio-test-fixtures-"));
   const results: TestRunResult[] = [];
-  let cleanupFailed = false;
+  // A preserved checkpoint must never certify an invocation before cleanup.
+  let cleanupComplete = false;
   const phases: TestPhase[] = [];
   const identity = { source: plan.source, planDigest: plan.digest, executionId, job: process.env.GITHUB_JOB ?? null };
   const record = (values: Parameters<typeof testPhase>[1]) => phases.push(testPhase(identity, values));
@@ -76,7 +77,7 @@ export const executePlan = async (plan: TestPlan, options: Options) => {
           phases,
           elapsedMs: performance.now() - started,
           ...reconcileTestResults(plan, results, executionId, runIds),
-          ...(cleanupFailed ? { outcome: "failure", complete: false } : {}),
+          ...(!cleanupComplete ? { outcome: "failure", complete: false } : {}),
         },
         null,
         2,
@@ -134,12 +135,12 @@ export const executePlan = async (plan: TestPlan, options: Options) => {
   } finally {
     process.off("SIGINT", interrupt);
     process.off("SIGTERM", interrupt);
-    cleanupFailed = !cleanupPreparedFixtures(fixtureDirectory, record);
+    cleanupComplete = cleanupPreparedFixtures(fixtureDirectory, record);
     save();
   }
   const verification = reconcileTestResults(plan, results, executionId, runIds);
   console.log(`Test plan ${plan.digest.slice(0, 12)}: ${verification.outcome}; evidence ${relative(root, directory)}`);
-  return { ...verification, ...(cleanupFailed ? { outcome: "failure", complete: false } : {}), results, phases };
+  return { ...verification, ...(!cleanupComplete ? { outcome: "failure", complete: false } : {}), results, phases };
 };
 
 const createSetupRunner = (

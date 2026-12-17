@@ -27,7 +27,6 @@ interface CheckResult {
   id: string;
   outcome: "success" | "failure" | "cancelled";
   exitCode: number | null;
-  storageDiagnostic?: boolean;
   storageError?: "ENOSPC";
 }
 
@@ -112,8 +111,10 @@ const openCheckLog = (
     return (data: Buffer) => {
       if (diskFull || !monitorStorage) return;
       const output = tail + data.toString();
-      diskFull = /ENOSPC:|no space left on device/i.test(output);
-      tail = output.slice(-24);
+      diskFull = /ENOSPC: no space left on device,? (write|open|copyfile|mkdir|rename|link|create|ftruncate)\b/i.test(
+        output,
+      );
+      tail = output.slice(-64);
     };
   };
   let diskFull = false;
@@ -141,8 +142,7 @@ const openCheckLog = (
 };
 
 const checkResult = (result: CheckResult, diskFull: boolean, logError?: NodeJS.ErrnoException) => {
-  if (logError?.code === "ENOSPC") result.storageError = "ENOSPC";
-  if (diskFull && result.outcome !== "success") result.storageDiagnostic = true;
+  if (logError?.code === "ENOSPC" || (diskFull && result.outcome !== "success")) result.storageError = "ENOSPC";
   return result;
 };
 
@@ -186,7 +186,7 @@ export const runCiChecks = async (checks: Check[], options: Options) => {
       close: closeLog,
       stdout,
       stderr,
-    } = openCheckLog(check, index, options.logDirectory, stop, options.cleanupOnExit);
+    } = openCheckLog(check, index, options.logDirectory, stop, options.inheritProcessGroup || options.cleanupOnExit);
     const child = spawn(command, args, {
       cwd: check.cwd,
       env: { ...process.env, ...options.env, CI_PRIORITY: options.priority },
@@ -267,8 +267,6 @@ export const runCiChecks = async (checks: Check[], options: Options) => {
       process.removeListener("SIGTERM", stop);
     }
   }
-  if (options.inheritProcessGroup && results.some((result) => result.storageError))
-    throw Object.assign(new Error("Cannot retain worker logs"), { code: "ENOSPC" });
   return {
     results,
     ...(cleanupFailures.length ? { cleanupFailures } : {}),

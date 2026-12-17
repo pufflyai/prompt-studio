@@ -71,12 +71,8 @@ export const runLocalReview = async (
       capacityBlocker ??= `${id} reported ENOSPC. Inspect the phase log, free space and resume unfinished work.`;
     phases.push({ id, command, elapsedMs: Date.now() - phaseStart, ...result });
     save();
-    if (result.outcome !== "success") {
-      const failure = result.results[0]?.storageDiagnostic
-        ? "failed. Output mentioned ENOSPC. Check logs for disk or watcher limits before resuming."
-        : "failed";
-      throw new Error(`${id}: ${controller.signal.aborted ? controller.signal.reason : failure}`);
-    }
+    if (result.outcome !== "success")
+      throw new Error(`${id}: ${controller.signal.aborted ? controller.signal.reason : "failed"}`);
   };
   const outcome = () => {
     if (capacityBlocker) return "insufficient_capacity";

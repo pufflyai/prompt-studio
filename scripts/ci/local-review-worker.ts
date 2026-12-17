@@ -87,6 +87,7 @@ export const executeReview = async (
       elapsedMs: Date.now() - start,
     });
     await save();
+    if (result.results[0]?.storageError) throw Object.assign(new Error(check.id), { code: "ENOSPC" });
     return result.outcome === "success";
   };
   try {
