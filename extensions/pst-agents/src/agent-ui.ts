@@ -12,13 +12,14 @@ import {
 } from "./activity-details";
 import { showAgentState } from "./agent-state";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
+import { deleteRoutine } from "./delete-routine";
 import { openConfiguration, openSettings, runPage } from "./editors";
 import { changed } from "./events";
 import { runIndex } from "./indexes";
 import { readMemory } from "./memory";
 import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
-import { routineIndex } from "./routine-indexes";
+import { routineIndex, visibleRoutines } from "./routine-indexes";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
 import { type AgentRun, taskFiles } from "./run-schema";
 import { submitInOrder } from "./run-thread";
@@ -183,7 +184,7 @@ export const routinesList = defineCommand({
       fields: ["id"],
       limit: 20,
       ...(input.cursor ? { cursor: input.cursor } : {}),
-      where: { field: "agentId", op: "eq", value: agent.id },
+      where: visibleRoutines(agent.id),
     });
     const items = await Promise.all(
       page.records.map(async ({ fields }) => {
@@ -282,6 +283,7 @@ export const uiCommandMap = {
   "routines.configure": configure,
   "routines.show": show,
   "routines.pause": pause,
+  "routines.delete": deleteRoutine,
   "routines.run": runRoutine,
   "open-settings": openSettings,
   "open-configuration": openConfiguration,

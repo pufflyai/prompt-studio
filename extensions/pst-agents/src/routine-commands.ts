@@ -1,9 +1,11 @@
 import { defineCommand, defineSchedule, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { ownedAgent, selectedAgentId } from "./commands";
+import { deleteRoutine, deleteRoutineBatch } from "./delete-routine";
 import { supervisorId } from "./profiles";
 import { routineSettings } from "./routine-config";
-import { readRoutinePrompt } from "./routine-store";
+import { visibleRoutines } from "./routine-indexes";
+import { loadStoredRoutine, readRoutinePrompt, routineKey } from "./routine-store";
 import {
   configureRoutine,
   createRoutine,
@@ -89,7 +91,7 @@ const list = defineCommand({
     await ownedAgent(ctx, input.agentId);
     return readRecordPage(ctx.storage, "routines", {
       ...input,
-      where: { field: "agentId", op: "eq", value: input.agentId },
+      where: visibleRoutines(input.agentId),
     });
   },
 });
@@ -147,11 +149,22 @@ const worker = defineCommand({
   automation: true,
   params: { routineId },
   async run(ctx, input) {
-    await reconcileRoutine(ctx, input.routineId, true);
-    const { routine } = await loadRoutine(ctx, input.routineId);
-    if (routine.enabled && routine.nextDueAt <= new Date().toISOString())
-      await dispatchOccurrence(ctx, routine.id, routine.nextDueAt);
-    return { routineId: routine.id };
+    const { routineId } = input;
+    try {
+      await reconcileRoutine(ctx, routineId, true);
+      const { routine } = await loadRoutine(ctx, routineId);
+      if (routine.enabled && routine.nextDueAt <= new Date().toISOString())
+        await dispatchOccurrence(ctx, routineId, routine.nextDueAt);
+    } catch (error) {
+      // Deletion can win at any point after the scheduler queued this ID.
+      const record = await ctx.storage.records.read(ctx.storage.records.id(routineKey(routineId)));
+      if (!record.deleted) {
+        const saved = await loadStoredRoutine(ctx, routineId);
+        if (!saved.routine.deleting) throw error;
+        await deleteRoutineBatch(ctx, saved);
+      }
+    }
+    return { routineId };
   },
 });
 
@@ -194,6 +207,7 @@ export const tick = defineCommand({
             { field: "deviceId", op: "eq", value: deviceId },
             {
               any: [
+                { field: "deleting", op: "eq", value: true },
                 { field: "active", op: "eq", value: true },
                 {
                   all: [
@@ -224,6 +238,7 @@ export const tick = defineCommand({
 export const routineCommands = [
   create,
   configure,
+  deleteRoutine,
   list,
   show,
   pause,

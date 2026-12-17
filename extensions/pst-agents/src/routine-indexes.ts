@@ -1,4 +1,4 @@
-import type { StorageRecordIndex } from "@pstdio/sdk/extensions";
+import type { StoragePredicate, StorageRecordIndex } from "@pstdio/sdk/extensions";
 export const routineIndex = {
   name: "routines",
   keyPrefix: "routine:",
@@ -13,11 +13,18 @@ export const routineIndex = {
     deviceId: { path: ["deviceId"], type: "string" },
     nextDueAt: { path: ["nextDueAt"], type: "string" },
     active: { path: ["active"], type: "boolean" },
+    deleting: { path: ["deleting"], type: "boolean" },
     enabled: { path: ["enabled"], type: "boolean" },
   },
-  equality: ["agentId", "deviceId", "active", "enabled"],
+  equality: ["agentId", "deviceId", "active", "enabled", "deleting"],
   orderBy: [{ field: "nextDueAt", direction: "asc" }],
 } satisfies StorageRecordIndex;
+export function visibleRoutines(agentId: string): StoragePredicate {
+  return {
+    all: [{ field: "agentId", op: "eq", value: agentId }, { not: { field: "deleting", op: "eq", value: true } }],
+  };
+}
+
 export const occurrenceIndex = {
   name: "routine-occurrences",
   keyPrefix: "occurrence:",

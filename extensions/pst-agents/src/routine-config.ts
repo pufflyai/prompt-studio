@@ -31,6 +31,7 @@ export const routineSchema = routineSettings.omit({ prompt: true }).extend({
   deviceId: z.string(),
   revision: z.string(),
   enabled: z.boolean(),
+  deleting: z.literal(true).optional(),
   nextDueAt: z.string(),
   lastEvaluatedAt: z.string().nullable(),
   successfulCheckpoint: z.string().nullable(),

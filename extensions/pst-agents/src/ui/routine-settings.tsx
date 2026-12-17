@@ -98,6 +98,7 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
             form
           ) : (
             <RoutineCard
+              key={routine.revision}
               t={t}
               routine={routine}
               canRun={enabled}
@@ -127,6 +128,19 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
                     routineId: routine.id,
                   });
                   setEdit({ id, revision, name, prompt, time, timezone });
+                });
+              }}
+              onDelete={() => {
+                void run(async () => {
+                  try {
+                    await client.commands["routines.delete"]({
+                      routineId: routine.id,
+                      expectedRevision: routine.revision,
+                    });
+                    occurrences.current.delete(routine.id);
+                  } finally {
+                    await query.refresh();
+                  }
                 });
               }}
               onPause={() => {

@@ -1,7 +1,9 @@
 import { Box, Button, Card, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { LazyRichMessage, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import { useState } from "react";
 import type { Translate } from "./shared";
 
+const Delete = resolveIconComponent("trash-2");
 const Plus = resolveIconComponent("plus");
 const Edit = resolveIconComponent("pencil");
 const Pause = resolveIconComponent("pause");
@@ -24,6 +26,7 @@ export function RoutineCard({
   running,
   canRun = true,
   onEdit,
+  onDelete,
   onPause,
   onRun,
   t,
@@ -40,10 +43,13 @@ export function RoutineCard({
   running?: boolean;
   canRun?: boolean;
   onEdit(): void;
+  onDelete(): void;
   onPause(): void;
   onRun(): void;
   t: Translate;
 }) {
+  const [deleting, setDeleting] = useState(false);
+  const remove = t("routines.delete", "Delete routine");
   const change = routine.enabled ? t("routines.pause", "Pause") : t("routines.resume", "Resume");
   const schedules = {
     hourly: t("routines.hourly", "Every hour"),
@@ -65,34 +71,62 @@ export function RoutineCard({
               <Text textStyle="label/S/regular">{routine.enabled ? schedule : t("routines.paused", "Paused")}</Text>
             </HStack>
           </Stack>
-          <HStack gap="xs">
-            <Tooltip content={edit}>
-              <IconButton size="xs" variant="ghost" aria-label={edit} disabled={busy || running} onClick={onEdit}>
-                {Edit && <Edit />}
-              </IconButton>
-            </Tooltip>
-            <Tooltip content={change}>
-              <IconButton size="xs" variant="ghost" aria-label={change} disabled={busy} onClick={onPause}>
-                {Toggle && <Toggle />}
-              </IconButton>
-            </Tooltip>
-            {canRun && (
-              <Button
-                size="xs"
-                variant="outline"
-                borderRadius="xs"
-                loading={running}
-                aria-busy={!!running}
-                aria-label={running ? t("routines.inProgress", "Run in progress") : t("routines.run", "Run now")}
-                disabled={busy || running || !routine.enabled}
-                onClick={onRun}
-              >
-                {Run && <Run />}
-                {t("routines.run", "Run now")}
+          {deleting ? (
+            <HStack gap="xs">
+              <Button size="xs" variant="ghost" disabled={busy} onClick={() => setDeleting(false)}>
+                {t("agents.cancel", "Cancel")}
               </Button>
-            )}
-          </HStack>
+              <Button size="xs" colorPalette="red" disabled={busy || running} onClick={onDelete}>
+                {remove}
+              </Button>
+            </HStack>
+          ) : (
+            <HStack gap="xs">
+              <Tooltip content={edit}>
+                <IconButton size="xs" variant="ghost" aria-label={edit} disabled={busy || running} onClick={onEdit}>
+                  {Edit && <Edit />}
+                </IconButton>
+              </Tooltip>
+              <Tooltip content={change}>
+                <IconButton size="xs" variant="ghost" aria-label={change} disabled={busy} onClick={onPause}>
+                  {Toggle && <Toggle />}
+                </IconButton>
+              </Tooltip>
+              <Tooltip content={remove}>
+                <IconButton
+                  size="xs"
+                  variant="ghost"
+                  colorPalette="red"
+                  aria-label={remove}
+                  disabled={busy || running}
+                  onClick={() => setDeleting(true)}
+                >
+                  {Delete && <Delete />}
+                </IconButton>
+              </Tooltip>
+              {canRun && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  borderRadius="xs"
+                  loading={running}
+                  aria-busy={!!running}
+                  aria-label={running ? t("routines.inProgress", "Run in progress") : t("routines.run", "Run now")}
+                  disabled={busy || running || !routine.enabled}
+                  onClick={onRun}
+                >
+                  {Run && <Run />}
+                  {t("routines.run", "Run now")}
+                </Button>
+              )}
+            </HStack>
+          )}
         </HStack>
+        {deleting && (
+          <Text color="fg.muted" textStyle="paragraph/S/regular">
+            {t("routines.deleteNote", "Past tasks will stay in Activity.")}
+          </Text>
+        )}
         <LazyRichMessage key={routine.promptPreview} defaultState={routine.promptPreview} fullWidth />
       </Card.Body>
     </Card.Root>
