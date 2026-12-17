@@ -201,7 +201,7 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
   const start = bounds ? bounds.from / 1000 : end - windows[range];
   const step = (end - start) / historySteps(end - start, 60);
   const snapshot: Snapshot = {
-    range,
+    range: timeRange ?? range,
     section,
     queriedAt: now,
     start,

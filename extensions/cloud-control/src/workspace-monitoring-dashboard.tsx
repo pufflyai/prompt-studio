@@ -4,7 +4,7 @@ import { EmptyState, ScrollArea } from "@pstdio/ui";
 import { type DashboardDataSource, type DashboardDefinition, DashboardRenderer } from "@pstdio/ui/dashboard-renderer";
 import { type ReactNode, useEffect, useState } from "react";
 import { gcpComputeCostUnavailable } from "./gcp-compute-cost";
-import { MonitoringPeriodPicker } from "./monitoring-period-picker";
+import { MonitoringPeriodGuard, MonitoringPeriodPicker } from "./monitoring-period-picker";
 import type { Snapshot, WindowRange } from "./relay/model";
 import { RelayMonitoringOverview } from "./relay/overview";
 import { poll } from "./relay/poll";
@@ -151,6 +151,17 @@ const relayRanges = { hour: "1h", day: "24h", week: "7d" } satisfies Record<
 >;
 
 export function WorkspaceMonitoringDashboard(props: DashboardProps) {
+  return (
+    <MonitoringPeriodGuard
+      range={props.range}
+      t={props.t}
+      onChange={(value) => props.update({ "monitoring-range": value })}
+    >
+      <DashboardContent {...props} />
+    </MonitoringPeriodGuard>
+  );
+}
+function DashboardContent(props: DashboardProps) {
   const { client, range, update, locale, t } = props;
   const [summary, setSummary] = useState<MonitoringSummary>();
   const [counts, setCounts] = useState<DeploymentCounts>();

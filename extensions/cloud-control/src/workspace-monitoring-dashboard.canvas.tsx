@@ -3,7 +3,7 @@ import { psTheme } from "@pstdio/ui";
 import { useState } from "react";
 import { estimateGcpComputeCost } from "./gcp-compute-cost";
 import { periodBounds } from "./monitoring-period";
-import { MonitoringPeriodPicker } from "./monitoring-period-picker";
+import { MonitoringPeriodGuard, MonitoringPeriodPicker } from "./monitoring-period-picker";
 import { checks, panelDefinitions, type Snapshot } from "./relay/model";
 import { WorkspaceMonitoringOverview } from "./workspace-monitoring-dashboard";
 
@@ -67,71 +67,73 @@ export function Overview({ healthUnavailable = false }: { healthUnavailable?: bo
   return (
     <ChakraProvider value={psTheme}>
       <Box w="full" h="3xl" minH="0" display="flex" flexDirection="column">
-        <Flex justify="end" p="md" borderBottomWidth="1px">
-          <MonitoringPeriodPicker range={range} onChange={setRange} t={(_, label) => label} />
-        </Flex>
-        <WorkspaceMonitoringOverview
-          summary={{
-            name: "Cloud deployment",
-            running: 5,
-            peak: 5,
-            from,
-            to,
-            points: [
-              { time: from, count: 2 },
-              { time: to, count: 5 },
-            ],
-            runningByTemplate: [
-              { template: "pst-test", count: 3 },
-              { template: "pst-previews", count: 2 },
-            ],
-            templateHistory: [
-              {
-                template: "pst-test",
-                points: [
-                  { time: from, count: 0 },
-                  { time: (from + to) / 2, count: 1 },
-                  { time: to, count: 3 },
-                ],
+        <MonitoringPeriodGuard range={range} onChange={setRange} t={(_, label) => label}>
+          <Flex justify="end" p="md" borderBottomWidth="1px">
+            <MonitoringPeriodPicker range={range} onChange={setRange} t={(_, label) => label} />
+          </Flex>
+          <WorkspaceMonitoringOverview
+            summary={{
+              name: "Cloud deployment",
+              running: 5,
+              peak: 5,
+              from,
+              to,
+              points: [
+                { time: from, count: 2 },
+                { time: to, count: 5 },
+              ],
+              runningByTemplate: [
+                { template: "pst-test", count: 3 },
+                { template: "pst-previews", count: 2 },
+              ],
+              templateHistory: [
+                {
+                  template: "pst-test",
+                  points: [
+                    { time: from, count: 0 },
+                    { time: (from + to) / 2, count: 1 },
+                    { time: to, count: 3 },
+                  ],
+                },
+                {
+                  template: "pst-previews",
+                  points: [
+                    { time: from, count: 0 },
+                    { time: to, count: 2 },
+                  ],
+                },
+                {
+                  template: "finished-preview",
+                  points: [
+                    { time: from, count: 2 },
+                    { time: to, count: 0 },
+                  ],
+                },
+              ],
+              monthlyCostUsd: 1080,
+              usage: { runtimeMs: 7_200_000, costUsd: 1.5, unpricedRuntimeMs: 1_800_000 },
+              buckets: [{ from, to, runtimeMs: 7_200_000, costUsd: 1.5, unpricedRuntimeMs: 1_800_000 }],
+            }}
+            counts={{ extensions: 38, accounts: 127 }}
+            relay={healthUnavailable ? null : { ...snapshot, panels: [] }}
+            relayCharts={{ ...snapshot, section: "Charts", health: [] }}
+            cost={cost}
+            nodes={{
+              activeNodes: 3,
+              nodeHistory: {
+                start: from / 1000,
+                end: to / 1000,
+                points: [2, 2, 3, 5, null, null, 4, 3, 3].map((value, index) => ({
+                  time: (from + ((to - from) * index) / 8) / 1000,
+                  value,
+                })),
               },
-              {
-                template: "pst-previews",
-                points: [
-                  { time: from, count: 0 },
-                  { time: to, count: 2 },
-                ],
-              },
-              {
-                template: "finished-preview",
-                points: [
-                  { time: from, count: 2 },
-                  { time: to, count: 0 },
-                ],
-              },
-            ],
-            monthlyCostUsd: 1080,
-            usage: { runtimeMs: 7_200_000, costUsd: 1.5, unpricedRuntimeMs: 1_800_000 },
-            buckets: [{ from, to, runtimeMs: 7_200_000, costUsd: 1.5, unpricedRuntimeMs: 1_800_000 }],
-          }}
-          counts={{ extensions: 38, accounts: 127 }}
-          relay={healthUnavailable ? null : { ...snapshot, panels: [] }}
-          relayCharts={{ ...snapshot, section: "Charts", health: [] }}
-          cost={cost}
-          nodes={{
-            activeNodes: 3,
-            nodeHistory: {
-              start: from / 1000,
-              end: to / 1000,
-              points: [2, 2, 3, 5, null, null, 4, 3, 3].map((value, index) => ({
-                time: (from + ((to - from) * index) / 8) / 1000,
-                value,
-              })),
-            },
-          }}
-          locale="en"
-          range={range}
-          t={(_key, fallback, args) => fallback.replace(/{{(.*?)}}/g, (match, name) => String(args?.[name] ?? match))}
-        />
+            }}
+            locale="en"
+            range={range}
+            t={(_key, fallback, args) => fallback.replace(/{{(.*?)}}/g, (match, name) => String(args?.[name] ?? match))}
+          />
+        </MonitoringPeriodGuard>
       </Box>
     </ChakraProvider>
   );

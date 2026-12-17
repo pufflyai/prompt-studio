@@ -147,6 +147,7 @@
   "cloud-workspaces.last-4-hours": "4 dernières heures",
   "cloud-workspaces.last-12-hours": "12 dernières heures",
   "cloud-workspaces.last-2-days": "2 derniers jours",
+  "cloud-workspaces.range-expired": "Cette période est hors de l’historique disponible. Choisissez une période dans les 7 derniers jours.",
   "cloud-workspaces.range-from": "Début",
   "cloud-workspaces.range-to": "Fin",
   "cloud-workspaces.custom-range": "Période personnalisée · UTC",

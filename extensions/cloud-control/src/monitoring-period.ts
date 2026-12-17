@@ -3,6 +3,7 @@ import type { MonitoringWindow } from "./workspace-monitoring-data";
 
 const minute = 60_000;
 const day = 1440 * minute;
+export const retentionMs = 7 * day;
 export const presets = [
   ["15m", 15, "last-15-minutes", "Last 15 minutes"],
   ["30m", 30, "last-30-minutes", "Last 30 minutes"],
@@ -17,10 +18,15 @@ export const presets = [
 export function periodBounds(value: string, now = Date.now()) {
   const preset = presets.find(([key]) => key === value);
   if (preset) return { from: now - preset[1] * minute, to: now };
+  const period = fixedPeriod(value);
+  if (period && period.from >= now - retentionMs && period.to <= now) return period;
+}
+
+export function fixedPeriod(value: string) {
   const match = /^(\d{13}):(\d{13})$/.exec(value);
   const from = Number(match?.[1]);
   const to = Number(match?.[2]);
-  if (!match || from % minute || to % minute || to - from < minute || from < now - 7 * day || to > now) return;
+  if (!match || from % minute || to % minute || to - from < minute) return;
   return { from, to };
 }
 

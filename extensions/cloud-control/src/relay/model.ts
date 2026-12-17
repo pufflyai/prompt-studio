@@ -34,7 +34,7 @@ export interface FailureRow {
 }
 export interface Snapshot {
   deployment?: { id: string; managerOrigin: string };
-  range: WindowRange;
+  range: string;
   section: Section;
   queriedAt: number;
   start: number;

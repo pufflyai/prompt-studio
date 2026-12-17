@@ -1,7 +1,7 @@
 import { Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import { Chart, chartColor } from "@pstdio/ui/charts";
-import { areaY, barX, barY, colorLegend, defineChart, lineY, rect, ruleX, stack } from "@tanstack/charts";
+import { areaY, barX, barY, colorLegend, defineChart, dot, lineY, rect, ruleX, stack } from "@tanstack/charts";
 import { focusGroupX, focusNearestY } from "@tanstack/charts/focus";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleBand } from "@tanstack/charts/scales/band";
@@ -95,6 +95,9 @@ export const SeriesChart = ({ panel, domain }: { panel: Panel; domain: [number, 
         )}
       />
     );
+  const isolated = points.filter(
+    ({ segment }, index) => points[index - 1]?.segment !== segment && points[index + 1]?.segment !== segment,
+  );
   const mark =
     panel.kind === "area"
       ? areaY(points, { x: "time", y: "value", z: "segment", color: "series", layout: stack(), fillOpacity: 0.7 })
@@ -106,7 +109,9 @@ export const SeriesChart = ({ panel, domain }: { panel: Panel; domain: [number, 
       definition={defineChart(
         {
           marks:
-            panel.kind === "bar" ? [barY(points, { x: "time", y: "value", color: "series", layout: stack() })] : [mark],
+            panel.kind === "bar"
+              ? [barY(points, { x: "time", y: "value", color: "series", layout: stack() })]
+              : [mark, decorative(dot(isolated, { x: "time", y: "value", color: "series" }))],
           scales: {
             x:
               panel.kind === "bar"

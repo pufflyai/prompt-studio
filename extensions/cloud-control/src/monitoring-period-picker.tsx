@@ -1,7 +1,7 @@
 import { Button, Flex, Icon, Input, Popover, Portal, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { getIconComponent } from "@pstdio/ui";
-import { useState } from "react";
-import { periodBounds, presets } from "./monitoring-period";
+import { type ReactNode, useEffect, useState } from "react";
+import { fixedPeriod, periodBounds, presets, retentionMs } from "./monitoring-period";
 import type { Translate } from "./workspace-monitoring-ui";
 
 interface PeriodProps {
@@ -18,12 +18,14 @@ export function MonitoringPeriodPicker({ range, onChange, t }: PeriodProps) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const now = Date.now();
-  const bounds = periodBounds(range, now);
+  const bounds = periodBounds(range, now) ?? fixedPeriod(range);
   const selected = presets.find(([key]) => key === range);
   const label = t("cloud-workspaces.time-range", "Time range");
   const title = selected ? t(`cloud-workspaces.${selected[2]}`, selected[3]) : undefined;
+  const firstMinute = Math.ceil((now - retentionMs) / 60000) * 60000;
+  const start = selected ? Math.max(bounds?.from ?? now - 3600000, firstMinute) : (bounds?.from ?? now - 3600000);
   const dates = bounds
-    ? `${[stamp(bounds.from), stamp(bounds.to)].map((value) => value.replace("T", " ")).join(" – ")} UTC`
+    ? `${[stamp(start), stamp(bounds.to)].map((value) => value.replace("T", " ")).join(" – ")} UTC`
     : undefined;
   const candidate = `${timestamp(from)}:${timestamp(to)}`;
   const valid = !!periodBounds(candidate, now);
@@ -37,7 +39,7 @@ export function MonitoringPeriodPicker({ range, onChange, t }: PeriodProps) {
       positioning={{ placement: "bottom-end" }}
       onOpenChange={({ open }) => {
         if (open) {
-          setFrom(stamp(Math.ceil((bounds?.from ?? now - 3600000) / 60000) * 60000));
+          setFrom(stamp(start));
           setTo(stamp(bounds?.to ?? now));
         }
         setOpen(open);
@@ -117,5 +119,29 @@ export function MonitoringPeriodPicker({ range, onChange, t }: PeriodProps) {
         </Popover.Positioner>
       </Portal>
     </Popover.Root>
+  );
+}
+
+export function MonitoringPeriodGuard({ children, ...props }: PeriodProps & { children: ReactNode }) {
+  const { range, t } = props;
+  const [expired, setExpired] = useState<string>();
+  const fixed = fixedPeriod(range);
+  const expiry = fixed && fixed.from + retentionMs;
+  useEffect(() => {
+    if (!expiry || expiry < Date.now()) return;
+    const timer = setTimeout(() => setExpired(range), expiry - Date.now() + 1);
+    return () => clearTimeout(timer);
+  }, [range, expiry]);
+  if (expired !== range && periodBounds(range)) return children;
+  return (
+    <Stack gap="md" p="md" align="start">
+      <MonitoringPeriodPicker {...props} />
+      <Text role="status">
+        {t(
+          "cloud-workspaces.range-expired",
+          "This interval is outside the available history. Choose a range within the last 7 days.",
+        )}
+      </Text>
+    </Stack>
   );
 }

@@ -365,3 +365,12 @@ test("historical capacity uses the selected end while the status badge stays cur
   expect(instant("capacity")).toBe(to / 1000);
   expect(instant("status")).toBeGreaterThan(to / 1000);
 });
+
+test("Relay reports the effective period and rejects fixed windows beyond retention", async () => {
+  const { ctx } = fixture();
+  const snapshot = await readSnapshot(ctx, { section: "Charts", timeRange: "15m" });
+  expect(snapshot.range).toBe("15m");
+  expect(snapshot.end - snapshot.start).toBe(900);
+  const from = Math.floor(Date.now() / 60000) * 60000 - 7 * 86400000 - 60000;
+  await expect(readSnapshot(ctx, { section: "Charts", timeRange: `${from}:${from + 60000}` })).rejects.toThrow("range");
+});
