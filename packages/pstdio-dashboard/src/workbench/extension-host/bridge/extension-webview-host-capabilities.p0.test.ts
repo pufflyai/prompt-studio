@@ -532,3 +532,16 @@ test("partial account services reject unavailable operations instead of resolvin
   expect(await read({ account: legacy, accountQueries: queries }, { op: "status" })).toMatchObject({ login: null });
   expect(await read({ account: legacy, accountQueries: queries }, { op: "query", query })).toEqual(snapshot);
 });
+
+test("discovery accepts the same long contract ids as the declaration and runtime", async () => {
+  const contractId = `acme.owner.contract.${"a".repeat(513)}`;
+  const capabilities = createExtensionWebviewHostCapabilities({
+    commandContracts: {
+      discover: ({ contractId: id }) => {
+        expect(id).toBe(contractId);
+        return [];
+      },
+    },
+  });
+  expect(await capabilities["commands.discover"]({ contractId })).toEqual([]);
+});

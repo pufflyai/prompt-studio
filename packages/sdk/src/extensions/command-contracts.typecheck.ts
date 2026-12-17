@@ -101,3 +101,55 @@ contract<{ query: string }>("search", { schema: {} });
 contract<{ query: string }>("search", { schema: { query: params.number({ required: true }) } });
 // @ts-expect-error required in the contract
 contract<{ query: string }>("search", { schema: { query: params.text() } });
+
+const numeric = defineCommand({ id: "numeric", title: "Number", params: schema, run: () => 42 });
+export const widened: CommandDefinition<typeof schema, unknown> = numeric;
+const unionResult = contract<{ query: string }, string | number>("mixed");
+export async function narrowing(ctx: CommandHelpersApi, guest: import("./index").WebviewContractsClient) {
+  // @ts-expect-error a provider could return a string
+  await ctx.discover<{ query: string }, number>(unionResult);
+  // @ts-expect-error a webview must handle both results too
+  await guest.discover<{ query: string }, number>(unionResult);
+}
+const mixed = [
+  {
+    id: "bad",
+    title: "Bad",
+    ref: { kind: "command" as const, id: "bad" },
+    params: schema,
+    implements: [search],
+    run: () => "wrong",
+  },
+  { id: "other", title: "Other", ref: { kind: "command" as const, id: "other" }, run: () => "other" },
+];
+// @ts-expect-error check the implementing member even in a mixed array
+defineExtension({ commands: mixed });
+// @ts-expect-error a schema type does not provide the runtime declaration
+defineCommand<typeof schema, { count: number }>({
+  id: "find",
+  title: "Find",
+  implements: [search],
+  run: () => ({ count: 1 }),
+});
+
+const ordinary: CommandDefinition<typeof schema, number> = {
+  id: "ordinary",
+  ref: { kind: "command", id: "ordinary" },
+  params: schema,
+  title: "Ordinary",
+  run: () => 1,
+};
+export const erased: CommandDefinition<typeof schema, unknown> = ordinary;
+defineExtension({
+  commands: [
+    {
+      id: "good",
+      title: "Good",
+      ref: { kind: "command", id: "good" },
+      params: schema,
+      implements: [search],
+      run: () => ({ count: 1, more: true }),
+    },
+    ordinary,
+  ],
+});

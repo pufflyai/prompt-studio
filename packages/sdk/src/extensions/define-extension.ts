@@ -1,7 +1,7 @@
 import type {
-  ContractRef,
   ExtensionDefinition,
   ExtensionSettingProperty,
+  ImplementedContract,
   ParamObjectSchema,
   ParamsOf,
 } from "pstdio-api-contracts/extension-kernel";
@@ -27,21 +27,19 @@ export type SettingsMap<TSettings> = TSettings extends {
 
 // Inline literals have no defineCommand call. Check each concrete handler
 // before its type is erased by the heterogeneous extension command list.
+type CheckedCommand<C> = C extends { implements: readonly unknown[]; run: (...args: never[]) => infer R }
+  ? C & {
+      implements: readonly ImplementedContract<
+        C extends { params: infer S extends ParamObjectSchema } ? ParamsOf<S> : Record<string, never>,
+        Awaited<R>
+      >[];
+    }
+  : "implements" extends keyof C
+    ? C
+    : C & { implements?: never };
 type InlineContracts<T> = T extends { commands: infer Commands extends readonly unknown[] }
   ? {
-      commands: {
-        [K in keyof Commands]: Commands[K] extends {
-          implements: readonly unknown[];
-          run: (...args: never[]) => infer R;
-        }
-          ? {
-              implements: readonly ContractRef<
-                Commands[K] extends { params: infer S extends ParamObjectSchema } ? ParamsOf<S> : Record<string, never>,
-                Awaited<R>
-              >[];
-            }
-          : unknown;
-      };
+      commands: { [K in keyof Commands]: CheckedCommand<Commands[K]> };
     }
   : unknown;
 

@@ -19,7 +19,7 @@ export interface CommandRef<TParams extends Struct = Struct, TResult = unknown> 
  * implementers list it in `implements`, and consumers pass it to `ctx.commands.discover`.
  * Build it with `contractRef.forExtension`. A breaking change needs a new id.
  */
-export interface ContractRef<
+export interface ImplementedContract<
   TParams extends Struct = Struct,
   TResult = unknown,
   TKeys extends PropertyKey = keyof TParams,
@@ -36,6 +36,12 @@ export interface ContractRef<
   readonly paramNames?: TKeys;
   /** Type only. Implementers must return a value assignable to `TResult`. */
   readonly acceptsResult?: (result: TResult) => void;
+}
+
+/** A provider may return a subtype, but consumers must handle every promised result. */
+export interface ContractRef<P extends Struct = Struct, R = unknown, K extends PropertyKey = keyof P>
+  extends ImplementedContract<P, R, K> {
+  readonly result?: R;
 }
 
 /** A command from an enabled extension that implements a contract. */

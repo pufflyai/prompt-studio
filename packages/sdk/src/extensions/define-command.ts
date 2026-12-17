@@ -1,9 +1,9 @@
 import type {
   CommandDefinition,
   CommandStreamDeclaration,
-  ContractRef,
   ContributionDefinition,
   HookDefinition,
+  ImplementedContract,
   JsonValue,
   MiddlewareDefinition,
   ParamObjectSchema,
@@ -21,11 +21,11 @@ type CommandInput<TSchema extends ParamObjectSchema | undefined, TResult, TChunk
   "ref" | "implements"
 > & {
   /** Contracts this command fulfils. Each contract's params must be valid here, and the result must fit the contract. */
-  implements?: readonly ContractRef<
+  implements?: readonly ImplementedContract<
     TSchema extends ParamObjectSchema ? ParamsOf<TSchema> : Record<string, never>,
     TResult
   >[];
-};
+} & (TSchema extends ParamObjectSchema ? { params: TSchema } | { implements?: never } : unknown);
 
 /**
  * Define a single command outside an extension's object literal. Use this when commands
