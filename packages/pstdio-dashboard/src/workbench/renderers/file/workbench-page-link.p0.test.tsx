@@ -35,6 +35,13 @@ const setup = async () => {
       slots: [],
     });
   }
+  // The owner reports a deleted canvas as missing while this one is available.
+  w.resources.registerKind({
+    kind: "canvas",
+    extensionId: "pstdio.canvas",
+    label: "Canvas",
+    lookup: async (resource) => (resource.id === canvas.id ? resource : null),
+  });
   expect(w.pageLocations.boot("project-1").ok).toBe(true);
   await w.navigation.openPage({
     page: ticketPage,
@@ -47,7 +54,12 @@ const setup = async () => {
       pages: w.pages.listPages(),
       resources: defaultPageResourceCodec,
     });
-  return { w, href: link(canvas), foreignResource: link({ ...canvas, projectId: "project-2" }) };
+  return {
+    w,
+    href: link(canvas),
+    foreignResource: link({ ...canvas, projectId: "project-2" }),
+    deletedCanvas: link({ ...canvas, id: "removed-flow" }),
+  };
 };
 const activePage = (w: ReturnType<typeof createWorkbench>) => w.pages.store.getState().location?.page.id;
 const settle = () => act(async () => await new Promise((resolve) => setTimeout(resolve, 0)));
@@ -124,6 +136,7 @@ test.each([
   ["another project", () => "/projects/project-2/extensions/pstdio.canvas/canvases/design", "another project"],
   ["another project's resource", (links: { foreignResource: string }) => links.foreignResource, "another project"],
   ["an unknown page", () => "/projects/project-1/extensions/missing/page", "unavailable"],
+  ["a deleted canvas", (links: { deletedCanvas: string }) => links.deletedCanvas, "unavailable"],
 ])("a link to %s shows a notice and stays on the ticket", async (_case, href, message) => {
   const { w, ...links } = await setup();
   expect(openWorkbenchPageLink(w, href(links), origin)).toBe(true);

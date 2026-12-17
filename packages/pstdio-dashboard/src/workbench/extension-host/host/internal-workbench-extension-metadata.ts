@@ -85,6 +85,7 @@ export interface InternalWorkbenchExtensionMetadata {
     activityHandoff?: boolean;
     id: string;
     relatedOpeningsCommand?: string;
+    resolveCommand?: string;
     extensionId: string;
     label?: WorkbenchExtensionMetadata["resourceKinds"][number]["label"];
     icon?: string;

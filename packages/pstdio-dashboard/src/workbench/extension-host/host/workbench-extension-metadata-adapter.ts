@@ -255,6 +255,7 @@ export const toInternalWorkbenchExtensionMetadata = (
       activityHandoff: kind.activityHandoff,
       id: kind.localId,
       relatedOpeningsCommand: kind.relatedOpeningsCommand,
+      resolveCommand: kind.resolveCommand,
       extensionId: kind.extensionId,
       label: kind.label,
       icon: kind.icon,

@@ -121,3 +121,42 @@ test("host composition supplies related openings for an extension-owned kind", a
     await workbench.dispose();
   }
 });
+
+test("a resource kind with a resolve command reports a missing resource as null", async () => {
+  for (const [value, expected] of [
+    [
+      { ...source, label: "Current note" },
+      { ...source, label: "Current note" },
+    ],
+    [null, null],
+  ] as const) {
+    const workbench = createWorkbench();
+    const calls: unknown[] = [];
+    registerWorkbenchExtensionContributions({
+      workbench,
+      projectId: "project",
+      executeCommand: (commandId, body) => {
+        calls.push({ commandId, body });
+        return { outcome: { ok: true, status: "success", value, navigationRequests: [] } } satisfies CommandResponse;
+      },
+      metadata: {
+        ...emptyWorkbenchExtensionMetadata,
+        resourceKinds: [
+          {
+            id: "note",
+            localId: "note",
+            extensionId: "example.notes",
+            resolveCommand: "example.notes.command.resolve",
+          },
+        ],
+      },
+    });
+    expect(await workbench.resources.getKind("note")!.lookup!(source, new AbortController().signal)).toEqual(expected);
+    expect(calls).toEqual([
+      {
+        commandId: "example.notes.command.resolve",
+        body: { projectId: "project", resource: source, source: "dashboard" },
+      },
+    ]);
+  }
+});

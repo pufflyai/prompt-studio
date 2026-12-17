@@ -1,6 +1,15 @@
 import { $isLinkNode } from "@lexical/link";
 import { $findMatchingParent } from "@lexical/utils";
-import { $getSelection, $isRangeSelection, CLICK_COMMAND, COMMAND_PRIORITY_LOW, type LexicalEditor } from "lexical";
+import {
+  $getNearestNodeFromDOMNode,
+  $getSelection,
+  $isRangeSelection,
+  CLICK_COMMAND,
+  COMMAND_PRIORITY_LOW,
+  isDOMNode,
+  type LexicalEditor,
+  type LexicalNode,
+} from "lexical";
 import type { MarkdownLinkOpener } from "../../markdown-link-opener-context";
 import { getSelectedNode } from "./utils/getSelectedNode";
 import { sanitizeUrl } from "./utils/url";
@@ -11,9 +20,12 @@ export const registerLinkActivation = (editor: LexicalEditor, opener: () => Mark
     CLICK_COMMAND,
     (event) => {
       if (!event.metaKey && !event.ctrlKey) return false;
+      // Lexical updates its selection after the click, so the clicked element names the link.
+      const target = isDOMNode(event.target) ? $getNearestNodeFromDOMNode(event.target) : null;
       const selection = $getSelection();
-      if (!$isRangeSelection(selection)) return false;
-      const linkNode = $findMatchingParent(getSelectedNode(selection), $isLinkNode);
+      const node: LexicalNode | null = target ?? ($isRangeSelection(selection) ? getSelectedNode(selection) : null);
+      if (!node) return false;
+      const linkNode = $findMatchingParent(node, $isLinkNode);
       if (!$isLinkNode(linkNode)) return false;
       const href = sanitizeUrl(linkNode.getURL());
       // Host pages open in the app; the desktop window denies window.open for them.
