@@ -618,6 +618,7 @@ ID for a breaking change.
 The handler must accept the contract parameters and return a compatible result.
 With an optional runtime schema, every contract parameter must exist with the
 same type, and every required command parameter must be required by the contract.
+Workspace providers and fixed choices must accept every value the contract allows.
 A mismatch produces `command_contract_params_mismatch` during checks and runtime
 loading. The command remains callable but drops out of that contract's results.
 See [command discovery](0003-command-and-process-api.md#discover-commands).

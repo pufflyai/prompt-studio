@@ -182,8 +182,15 @@ export interface CommandDefinition<
    * Contracts this command fulfils. Other extensions find it with `ctx.commands.discover`.
    * Erased command collections accept all result types. defineCommand checks each concrete handler.
    */
-  implements?: readonly ContractRef<SchemaParams<TSchema>, never>[];
-  run: CommandRunHandler<SchemaParams<TSchema>, TResult, TSettings, TChunk>;
+  implements?: readonly ContractRef<SchemaParams<TSchema>, NoInfer<unknown extends TResult ? never : TResult>>[];
+  // Only a heterogeneous collection has an `any` schema. Preserve each
+  // command's own parameter type when checking its handler in that collection.
+  run: CommandRunHandler<
+    0 extends 1 & TSchema ? NonNullable<TSchema> : SchemaParams<TSchema>,
+    TResult,
+    TSettings,
+    TChunk
+  >;
 }
 
 /**

@@ -100,3 +100,25 @@ for (const [reason, shape] of Object.entries({
     expect(runtime.commands[0]?.implements).toBeUndefined();
   });
 }
+
+test("a workspace provider cannot narrow the contract's allowed workspaces", () => {
+  const workspace = contractRef.forExtension({ publisher: "acme", name: "tool" })<{ target?: { providerId: string } }>(
+    "open",
+    { schema: { target: params.workspace() } },
+  );
+  const runtime = normalizeExtensionSources([
+    source("workspaces", [
+      {
+        id: "open",
+        title: "Open",
+        ref: { kind: "command", id: "open" },
+        implements: [workspace],
+        params: { target: params.workspace({ providers: ["a"] }) },
+        run: () => true,
+      },
+    ]),
+  ]);
+  expect(runtime.diagnostics).toMatchObject([
+    { code: "command_contract_params_mismatch", metadata: { param: "target" } },
+  ]);
+});

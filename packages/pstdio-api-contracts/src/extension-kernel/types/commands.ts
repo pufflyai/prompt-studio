@@ -19,7 +19,11 @@ export interface CommandRef<TParams extends Struct = Struct, TResult = unknown> 
  * implementers list it in `implements`, and consumers pass it to `ctx.commands.discover`.
  * Build it with `contractRef.forExtension`. A breaking change needs a new id.
  */
-export interface ContractRef<TParams extends Struct = Struct, TResult = unknown> {
+export interface ContractRef<
+  TParams extends Struct = Struct,
+  TResult = unknown,
+  TKeys extends PropertyKey = keyof TParams,
+> {
   /** The owning extension. A contract always belongs to one extension. */
   readonly extensionId: string;
   readonly kind: "contract";
@@ -28,6 +32,8 @@ export interface ContractRef<TParams extends Struct = Struct, TResult = unknown>
   readonly schema?: ParamObjectSchema;
   /** Type only. Implementers must accept these params. */
   readonly params?: TParams;
+  /** Require the implementation to declare every parameter, even for an empty schema. */
+  readonly paramNames?: TKeys;
   /** Type only. Implementers must return a value assignable to `TResult`. */
   readonly acceptsResult?: (result: TResult) => void;
 }

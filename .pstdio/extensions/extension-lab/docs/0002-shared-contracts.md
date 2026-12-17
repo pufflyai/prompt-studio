@@ -1,73 +1,27 @@
 # Discover two data sources
 
-This standalone example needs a host and SDK supporting extension API 0.6.7.
-Use a fresh extension with the three files below. The two commands share one
-package for convenience. Move either to another enabled extension with the
-same contract file to try cross-extension lookup.
+This standalone [Extension Lab example](../examples/shared-contracts/setup.ts)
+uses a host and SDK supporting extension API 0.6.7. Run these commands from
+the repository root. Choose an empty disposable folder. The
+setup script installs the staged SDK and its dependencies in each example.
 
-## contract.ts
-
-```ts
-import { contractRef, params } from "@pstdio/sdk/extensions";
-
-export const schema = { query: params.text({ required: true }) };
-export const search = contractRef.forExtension({ publisher: "example", name: "dashboard" })<
-  { query: string }, string[]
->("data-source.query", { schema });
+```sh
+bun run --cwd packages/sdk build
+project=$(mktemp -d)
+bun .pstdio/extensions/extension-lab/examples/shared-contracts/setup.ts "$project"
+echo "$project"
 ```
 
-## extension.ts
+Open the printed folder as a project. Enable the three example extensions.
+Open **Release search**. Mail returns “Release notes” and Issues returns
+“Release checklist”. Disable Mail in Extensions and return to the open page.
+Only Issues remains. Disable Issues and the page shows “No sources enabled”.
 
-```ts
-import { commandsDiscover, defineCommand, defineExtension, defineView, packageAsset } from "@pstdio/sdk/extensions";
-import { schema, search } from "./contract";
+The [contract](../examples/shared-contracts/contract.ts) belongs to the dashboard.
+Each [provider](../examples/shared-contracts/provider.ts) implements it with
+different data. The [consumer](../examples/shared-contracts/consumer.ts) grants
+discovery for that contract and command execution. Its [webview](../examples/shared-contracts/results.ts)
+repeats the search when the enabled sources change. The setup script creates
+new directories and refuses to replace an existing example.
 
-const source = (id: string, title: string, items: string[]) => defineCommand({
-  id, title, params: schema, implements: [search],
-  run: (_, { query }) => items.filter(item => item.includes(query)),
-});
-
-export default defineExtension({
-  commands: [source("mail", "Mail", ["Release notes", "Travel"]), source("issues", "Issues", ["Release checklist"])],
-  views: [defineView({
-    id: "results", title: "Release search",
-    body: {
-      kind: "webview", entry: packageAsset("./results.ts", import.meta.url),
-      capabilities: [commandsDiscover(search), "commands.execute"],
-    },
-  })],
-});
-```
-
-## results.ts
-
-```ts
-import { createWebviewClient, defineExtensionView, viewDataEvents } from "@pstdio/sdk/extensions";
-import { search } from "./contract";
-
-export default defineExtensionView({
-  render({ host, mount }) {
-    const client = createWebviewClient(host);
-    let revision = 0;
-    async function refresh() {
-      const current = ++revision;
-      try {
-        const providers = await client.contracts.discover(search);
-        const lines = await Promise.all(providers.map(async provider => {
-          const names = await client.contracts.execute(provider, { query: "Release" });
-          return provider.title + " — " + names.join(", ");
-        }));
-        if (revision === current) mount.innerText = lines.join("\n") || "No sources enabled";
-      } catch (error) {
-        if (revision === current) mount.innerText = String(error);
-      }
-    }
-    const stop = client.events.subscribe(viewDataEvents.extensionsChanged, refresh);
-    void refresh();
-    return () => { revision++; stop(); };
-  },
-});
-```
-
-Open the results view in a page. Mail returns “Release notes” and Issues returns
-“Release checklist”. Disable a separately installed provider and its line disappears.
+*Updated at: 2026-12-18*

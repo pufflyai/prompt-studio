@@ -25,7 +25,27 @@ const isContract = (value: unknown): value is { extensionId: string; id: string;
 const mismatchedParam = (params: ParamObjectSchema, schema: unknown) => {
   if (!isRecord(schema)) return undefined;
   for (const [name, descriptor] of Object.entries(schema)) {
-    if (!isRecord(descriptor) || params[name]?.type !== descriptor.type) return name;
+    const input = params[name];
+    if (!input || !isRecord(descriptor) || input.type !== descriptor.type) return name;
+    if (input.type === "workspace" && input.providers) {
+      const allowed = input.providers;
+      if (!Array.isArray(descriptor.providers) || descriptor.providers.some((id) => !allowed.includes(id))) return name;
+    }
+    if (
+      (input.type === "select" || input.type === "multi-select") &&
+      !input.allowCustomValues &&
+      Array.isArray(input.options)
+    ) {
+      const allowed = new Set(input.options.map((option) => option.value));
+      if (
+        descriptor.allowCustomValues ||
+        !Array.isArray(descriptor.options) ||
+        descriptor.options.some(
+          (option) => !isRecord(option) || typeof option.value !== "string" || !allowed.has(option.value),
+        )
+      )
+        return name;
+    }
   }
   return Object.entries(params).find(
     ([name, descriptor]) =>

@@ -200,3 +200,9 @@ test("webview discovery grants cover only the declared contract", async () => {
   ).toThrow("Webview did not declare");
   expect(validateWebviewCapabilityNames(["commands.discover"])).toHaveLength(1);
 });
+
+test("discovery grants require a qualified contract id", () => {
+  for (const id of ["*", "bad", "acme.tool.contract.", "acme.tool.command.search", "acme.tool.contract.*"]) {
+    expect(validateWebviewCapabilityNames([`commands.discover:${id}`])).toHaveLength(1);
+  }
+});

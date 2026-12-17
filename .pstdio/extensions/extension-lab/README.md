@@ -101,6 +101,6 @@ The examples' layouts, data, and themes come from the UI Core showcases. Host co
 
 Example saves commit the complete field batch to one shared record. A failed batch leaves earlier saved values intact, and replacing a parent clears its older child patches. Existing example fields migrate once; Scribble keeps its native page records.
 
-*Updated at: 2026-12-12*
-
 [Discover two data sources](docs/0002-shared-contracts.md) shows a standalone webview and two command providers.
+
+*Updated at: 2026-12-18*

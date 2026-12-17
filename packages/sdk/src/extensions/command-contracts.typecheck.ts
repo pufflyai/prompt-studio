@@ -1,4 +1,4 @@
-import { type CommandHelpersApi, contractRef, defineCommand, params } from "./index";
+import { type CommandDefinition, type CommandHelpersApi, contractRef, defineCommand, params } from "./index";
 
 const search = contractRef.forExtension({ publisher: "acme", name: "search" })<{ query: string }, { count: number }>(
   "query",
@@ -26,3 +26,29 @@ export async function discover(commands: CommandHelpersApi) {
   const result = await commands.execute(entry!.command, { params: { query: "example" } });
   if (result.ok) return result.value.count;
 }
+
+export const invalidResult: CommandDefinition<typeof schema, string> = {
+  id: "find",
+  title: "Find",
+  ref: { kind: "command", id: "find" },
+  params: schema,
+  // @ts-expect-error a direct command definition must also return a compatible result
+  implements: [search],
+  run: () => "wrong",
+};
+defineCommand({
+  id: "find",
+  title: "Find",
+  params: {},
+  // @ts-expect-error the implementation must declare query
+  implements: [search],
+  run: () => ({ count: 1 }),
+});
+defineCommand({
+  id: "find",
+  title: "Find",
+  params: { other: params.text() },
+  // @ts-expect-error unrelated optional parameters do not implement query
+  implements: [search],
+  run: () => ({ count: 1 }),
+});
