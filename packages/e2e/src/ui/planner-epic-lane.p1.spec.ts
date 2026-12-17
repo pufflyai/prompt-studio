@@ -34,6 +34,12 @@ test("selecting an epic narrows the real Tickets board to its direct children", 
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${id}/extensions/pstdio.planner/tickets`);
     const lane = page.getByRole("region", { name: "Board lane" });
+    await expect(lane).toHaveCount(0);
+    const display = page.getByRole("button", { name: "Display settings", exact: true });
+    await display.click();
+    await page.getByRole("button", { name: "Swimlanes None", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Extension lane", exact: true }).click();
+    await display.click();
     const pick = (title: string) => lane.getByRole("button", { name: title, exact: true });
     await expect(pick("Alpha")).toHaveAttribute("aria-pressed", "false", { timeout: 60_000 });
     await command("set-ticket-attribute", { rowId: bravo.id, attributeId: "type", value: optionId });
