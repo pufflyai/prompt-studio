@@ -1,5 +1,6 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { Activity, type ReferenceSearch, ReferenceSearchContext, ResourceBadge } from "@pstdio/ui";
+import { ChatInput, createSerializedPromptState } from "@pstdio/ui/chat-ui";
 import { MessageSquare, Ticket } from "lucide-react";
 import { useState } from "react";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
@@ -24,11 +25,12 @@ const resources = [
 const search: ReferenceSearch = async (query) =>
   resources
     .filter((row) => row.label.toLowerCase().includes(query.toLowerCase()))
-    .map((row) => ({ ...row, description: row.group, select: () => `#${row.shorthand}` }));
+    .map((row) => ({ ...row, target: row.id, description: row.group, select: () => `#${row.shorthand}` }));
 
 export const ReferenceFlow = () => {
   const [context, setContext] = useState<(typeof contexts)[number]>("Chat");
   const [draft, setDraft] = useState("Please check ");
+  const [preview, setPreview] = useState<string>();
   const [sent, setSent] = useState(false);
   const [opened, setOpened] = useState(false);
   const linked = context !== "Standalone Activity";
@@ -36,6 +38,7 @@ export const ReferenceFlow = () => {
   const parts = draft.split(/((?<!\S)#PS-123(?![\w-]))/g);
   const reset = () => {
     setDraft("Please check ");
+    setPreview(undefined);
     setSent(false);
     setOpened(false);
   };
@@ -69,17 +72,38 @@ export const ReferenceFlow = () => {
         {!sent && (
           <Stack gap="xs">
             <Text textStyle="label/S/regular" color="fg.muted">
-              Type # and select a ticket or session. Enter inserts its badge.
+              Type # and select a ticket or session. In chat, click a badge to inspect it before sending.
             </Text>
-            <ReferenceSearchContext.Provider value={{ prune() {}, search }}>
-              <Activity.Composer
-                variant={context === "Chat" ? "standalone" : "compact"}
-                value={draft}
-                submitLabel={context === "Chat" ? "Send" : "Comment"}
-                onChange={setDraft}
-                onSubmit={() => setSent(true)}
-              />
-            </ReferenceSearchContext.Provider>
+            {context === "Chat" ? (
+              <ReferenceSearchContext.Provider value={{ prune() {}, search, openReference: setPreview }}>
+                <ChatInput
+                  defaultState={createSerializedPromptState("Use the review skill for ", [0])}
+                  commands={[
+                    {
+                      name: "/review",
+                      skillName: "review",
+                      description: "Review a ticket",
+                      skillContent: "Check the ticket’s acceptance criteria before submitting a review.",
+                    },
+                  ]}
+                  onSubmit={(text) => {
+                    setDraft(text);
+                    setSent(true);
+                  }}
+                />
+                {preview && <Text>{resources.find((item) => item.id === preview)?.label}</Text>}
+              </ReferenceSearchContext.Provider>
+            ) : (
+              <ReferenceSearchContext.Provider value={{ prune() {}, search }}>
+                <Activity.Composer
+                  variant="compact"
+                  value={draft}
+                  submitLabel="Comment"
+                  onChange={setDraft}
+                  onSubmit={() => setSent(true)}
+                />
+              </ReferenceSearchContext.Provider>
+            )}
           </Stack>
         )}
         {sent && !opened && (

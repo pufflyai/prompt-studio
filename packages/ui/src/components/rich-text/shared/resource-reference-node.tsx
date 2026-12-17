@@ -1,11 +1,24 @@
 import { $applyNodeReplacement, DecoratorNode, type NodeKey, type SerializedLexicalNode } from "lexical";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import { ComposerBadge } from "./composer-badge";
-import type { ReferencePick } from "./reference-context";
+import { type ReferencePick, ReferenceSearchContext } from "./reference-context";
 
 type ResourceToken = Omit<ReferencePick, "offset">;
 
 type SerializedReference = SerializedLexicalNode & ResourceToken;
+
+const ReferenceBadge = ({ text, label, icon, target }: ResourceToken) => {
+  const open = useContext(ReferenceSearchContext)?.openReference;
+  return (
+    <ComposerBadge
+      kind="resource"
+      text={text}
+      icon={icon}
+      label={label}
+      onOpen={target && open ? () => open(target) : undefined}
+    />
+  );
+};
 
 // Undo restores the selected target along with the badge. Only its alias
 // belongs in the plain text and Markdown sent to the composer.
@@ -62,8 +75,7 @@ export class ResourceReferenceNode extends DecoratorNode<ReactNode> {
   }
 
   decorate() {
-    const { text, label, icon } = this.__token;
-    return <ComposerBadge kind="resource" text={text} icon={icon} label={label} />;
+    return <ReferenceBadge {...this.__token} />;
   }
 }
 

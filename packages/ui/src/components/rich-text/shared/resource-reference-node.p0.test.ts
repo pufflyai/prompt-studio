@@ -1,9 +1,21 @@
 import { expect, test } from "bun:test";
-import { $createParagraphNode, $createTextNode, $getRoot, createEditor, type ParagraphNode } from "lexical";
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  createEditor,
+  type ParagraphNode,
+  type TextNode,
+} from "lexical";
 import { $createSkillNode, SkillNode } from "../prompt-input/skill-node";
 import { $getTextContent, getTextFromSerializedEditorState } from "../prompt-input/utils";
 import { createMarkdownSourceDocument } from "./markdown-source-document";
-import { $markdownBadges, $restoreMarkdownReferences, $restoreReferences } from "./reference-badges";
+import {
+  $markdownBadges,
+  $restoreMarkdownReferences,
+  $restoreReferences,
+  registerPromptReferenceBoundaries,
+} from "./reference-badges";
 import { $createResourceReferenceNode, ResourceReferenceNode } from "./resource-reference-node";
 import { createHeadlessEditor } from "./transformers/markdown-transformers-test-utils";
 
@@ -89,5 +101,39 @@ test.each([
     const exported = source.exportFromLexical($getRoot());
     expect(exported).toBe(text);
     expect($markdownBadges(exported)).toMatchObject([badge]);
+  });
+});
+
+test.each([
+  ["x", " ", false],
+  [" ", "4", false],
+  [" ", ",", true],
+])("edits around a badge keep only complete references (%s, %s)", (before, after, keep) => {
+  const editor = createEditor({ nodes: [ResourceReferenceNode] });
+  registerPromptReferenceBoundaries(editor);
+  editor.update(
+    () => {
+      $getRoot().append(
+        $createParagraphNode().append(
+          $createTextNode(" "),
+          $createResourceReferenceNode({ text: "#PS-123" }),
+          $createTextNode(" "),
+        ),
+      );
+    },
+    { discrete: true },
+  );
+  editor.update(
+    () => {
+      const paragraph = $getRoot().getFirstChildOrThrow<ParagraphNode>();
+      paragraph.getFirstChildOrThrow<TextNode>().setTextContent(before);
+      paragraph.getLastChildOrThrow<TextNode>().setTextContent(after);
+    },
+    { discrete: true },
+  );
+  editor.read(() => {
+    const paragraph = $getRoot().getFirstChildOrThrow<ParagraphNode>();
+    expect(paragraph.getTextContent()).toBe(`${before}#PS-123${after}`);
+    expect(paragraph.getChildren().some((node) => node instanceof ResourceReferenceNode)).toBe(keep);
   });
 });

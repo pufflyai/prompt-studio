@@ -22,6 +22,7 @@ import { FocusRequestPlugin } from "./plugins/focus-request-plugin";
 import { ImperativeAPIPlugin, type PromptEditorRef } from "./plugins/ImperativeAPIPlugin";
 import { KeyboardShortcutPlugin } from "./plugins/KeyboardShortcutPlugin";
 import { PreserveSelectionPlugin, type PromptSelectionSnapshot } from "./plugins/preserve-selection-plugin";
+import { SkillCommandsContext } from "./skill-badge";
 import { SkillNode } from "./skill-node";
 import theme from "./theme/prompt-input-theme";
 import { $getTextContent, getTextFromSerializedEditorState } from "./utils";
@@ -87,11 +88,13 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
     <Flex direction="column" justifyContent="space-between" width="100%" position="relative">
       <LexicalComposer initialConfig={initialConfig}>
         <HistoryPlugin />
-        <RichTextPlugin
-          contentEditable={<ContentEditable fullWidth />}
-          placeholder={placeholderNode}
-          ErrorBoundary={LexicalErrorBoundary}
-        />
+        <SkillCommandsContext.Provider value={commands}>
+          <RichTextPlugin
+            contentEditable={<ContentEditable fullWidth />}
+            placeholder={placeholderNode}
+            ErrorBoundary={LexicalErrorBoundary}
+          />
+        </SkillCommandsContext.Provider>
         <OnChangePlugin
           ignoreSelectionChange
           ignoreHistoryMergeTagChange={false}

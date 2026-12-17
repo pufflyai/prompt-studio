@@ -338,7 +338,10 @@ const publishEarlyReplies = async (
   const earlyBody = [early, unknown, missing]
     .map((target) => `[#T-4](${defaultPageResourceCodec.toUri(target)})`)
     .join(" ");
-  await api.publish(ref, { key: "early", kind: "comment", replyToId: handoffId, body: earlyBody });
+  // An embedded run of backticks is code. A longer closing fence lets real links resume.
+  const example = `[#T-3](${defaultPageResourceCodec.toUri(sample)})`;
+  const body = ["```js", "const fence = '```';", example, "````", earlyBody].join("\n");
+  await api.publish(ref, { key: "early", kind: "comment", replyToId: handoffId, body });
   await api.publish(ref, {
     key: "other",
     kind: "comment",

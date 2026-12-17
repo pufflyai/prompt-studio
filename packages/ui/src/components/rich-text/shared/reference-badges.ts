@@ -1,4 +1,14 @@
-import { $getNodeByKey, $getRoot, $isParagraphNode, $isTextNode, $nodesOfType, type LexicalNode } from "lexical";
+import {
+  $createTextNode,
+  $getNodeByKey,
+  $getRoot,
+  $isParagraphNode,
+  $isTextNode,
+  $nodesOfType,
+  type LexicalEditor,
+  type LexicalNode,
+  TextNode,
+} from "lexical";
 import { $getTextContent } from "../prompt-input/utils";
 import { createMarkdownSourcePoints } from "./markdown-source-points";
 import type { ReferencePick, ReferencePicks } from "./reference-context";
@@ -73,4 +83,26 @@ export const $markdownBadges = (text: string) => {
     });
     return node.pick(text[start] === "\\" ? start + 1 : start);
   });
+};
+
+// A label joined to surrounding text is no longer a complete chat mention.
+// Drop the button in the same Lexical edit, before saving or submitting.
+const checkBoundary = (node: LexicalNode | null) => {
+  if (!(node instanceof ResourceReferenceNode)) return;
+  const before = node.getPreviousSibling()?.getTextContent();
+  const after = node.getNextSibling()?.getTextContent();
+  if ((before && !/[\s(]$/.test(before)) || (after && /^[\p{L}\p{N}_-]/u.test(after)))
+    node.replace($createTextNode(node.getTextContent()));
+};
+
+export const registerPromptReferenceBoundaries = (editor: LexicalEditor) => {
+  const removeBadge = editor.registerNodeTransform(ResourceReferenceNode, checkBoundary);
+  const removeText = editor.registerNodeTransform(TextNode, (node) => {
+    checkBoundary(node.getPreviousSibling());
+    checkBoundary(node.getNextSibling());
+  });
+  return () => {
+    removeBadge();
+    removeText();
+  };
 };

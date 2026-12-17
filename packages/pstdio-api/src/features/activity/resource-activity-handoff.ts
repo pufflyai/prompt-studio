@@ -57,18 +57,22 @@ const handoffPrompt = async (
 
 const handoffReferences = async (store: ActivityStore, entry: ResourceActivityEntry) => {
   const refs = new Map<string, ResourceRef>();
-  const references =
-    /(?:^|(?:^|(?<=\n))[ \t]*\r?\n)(?:(?: {4}| {0,3}\t)[^\r\n]*(?:\r?\n|$))+|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|```[\s\S]*$|~~~[\s\S]*?(?:~~~|$)|\[#[-\p{L}\p{N}_]+\]\((pst:\/\/extension-resource\/[^\s)[\]]+)\)/gu;
   const collect = (comment: ResourceActivityEntry) => {
-    for (const match of comment.body.matchAll(references)) {
-      const ref = match[2] ? parseResourceLink(match[2]) : undefined;
-      if (
-        ref?.extensionId &&
-        ref.projectId === entry.resource.projectId &&
-        resourceKey(ref) !== resourceKey(entry.resource)
-      )
-        refs.set(resourceKey(ref), ref);
-    }
+    if (!comment.body.includes("pst://extension-resource/")) return;
+    // Only actual Markdown links count. Inline code and fenced examples
+    // can contain identical text, including runs of backticks.
+    Bun.markdown.render(comment.body, {
+      link(label, { href }) {
+        const ref = /^#[-\p{L}\p{N}_]+$/u.test(label) ? parseResourceLink(href) : undefined;
+        if (
+          ref?.extensionId &&
+          ref.projectId === entry.resource.projectId &&
+          resourceKey(ref) !== resourceKey(entry.resource)
+        )
+          refs.set(resourceKey(ref), ref);
+        return "";
+      },
+    });
   };
   collect(entry);
   // The prompt excerpt is bounded. References belong to the whole discussion,

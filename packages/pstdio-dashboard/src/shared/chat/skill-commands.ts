@@ -1,6 +1,7 @@
 import type { SkillDetails } from "pstdio-api-contracts";
 
-type Skill = Pick<SkillDetails, "name" | "description" | "enabled" | "deletedAt">;
+type Skill = Pick<SkillDetails, "name" | "description" | "enabled" | "deletedAt"> &
+  Partial<Pick<SkillDetails, "files">>;
 
 export const loadSkillCommands = async (
   query: (cursor?: string) => Promise<{ items: Skill[]; nextCursor: string | null }>,
@@ -19,9 +20,10 @@ export const loadSkillCommands = async (
 
 export const skillCommands = (skills: Skill[]) => {
   const seen = new Set(["login", "logout"]);
-  return skills.flatMap(({ name, description, enabled, deletedAt }) => {
+  return skills.flatMap(({ name, description, enabled, deletedAt, files }) => {
     if (enabled === false || deletedAt || !/^[a-z0-9][a-z0-9_-]*$/.test(name) || seen.has(name)) return [];
     seen.add(name);
-    return [{ name: `/${name}`, description: description || "Project skill", skillName: name }];
+    const skillContent = files?.find((file) => file.path === "SKILL.md")?.content;
+    return [{ name: `/${name}`, description: description || "Project skill", skillName: name, skillContent }];
   });
 };

@@ -5,7 +5,7 @@ import { uiOrigin } from "../ui-server";
 import { createResourceActionsProject, prepareResourceActionsDashboard } from "./helpers/resource-actions";
 
 test("choosing a # reference keeps chat focus and links only after send", async ({ page, request }) => {
-  const { sessions, project } = await openSessionsInOneSidePanelTab(page, request, "Chat references");
+  const { header, sessions, project } = await openSessionsInOneSidePanelTab(page, request, "Chat references");
   const ticket = await createPlannerTicket(request, uiOrigin, project.id, { content: "# Restore keyboard focus" });
   const side = page.locator('[data-workbench-region="side"]');
   const editor = side.getByTestId("content-editable").last();
@@ -92,7 +92,13 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   await editor.press("Enter");
   await expect(menu).toBeHidden();
   await expect(editor.locator("[data-resource-reference]")).toHaveText([`#${alias}`, `#${ticket.shorthand}`]);
+  // Opening a picked ticket must leave the unsent draft and its links untouched.
+  await editor.getByRole("button", { name: `#${ticket.shorthand}`, exact: true }).click();
+  await expect(header.getByRole("tab", { name: /Restore keyboard focus/ })).toHaveAttribute("aria-selected", "true");
+  await header.getByRole("tab", { name: "Session B", exact: true }).click();
+  await expect(editor.locator("[data-resource-reference]")).toHaveCount(2);
   expect(additions).toEqual([]);
+  await editor.press("ControlOrMeta+End");
   await editor.press("Enter");
   await expect(
     side.locator("[data-chat-response]").filter({ hasText: "<something> [something]" }).first(),

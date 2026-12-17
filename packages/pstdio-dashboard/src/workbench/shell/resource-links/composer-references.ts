@@ -288,7 +288,20 @@ const createReferences = (
   const moveTo = (draft: object) => {
     draftSelections.set(draft, state);
   };
-  return { search, ...badges, prepare, prepareActivity, posted, linkHandler, prune, beforePaste, moveTo, recall };
+  const openReference = markdown ? undefined : (uri: string) => linkHandler.open({ source: uri, origin: "reference" });
+  return {
+    search,
+    openReference,
+    ...badges,
+    prepare,
+    prepareActivity,
+    posted,
+    linkHandler,
+    prune,
+    beforePaste,
+    moveTo,
+    recall,
+  };
 };
 export type ComposerReferences = ReturnType<typeof createReferences>;
 export const useComposerReferences = (
@@ -307,24 +320,19 @@ export const useComposerReferences = (
     );
 
   const key = resourceKey(source);
-  const [current, setCurrent] = useState<{
-    key: string | undefined;
-    draft?: object;
-    markdown?: boolean;
-    options?: WorkbenchResourceLinksOptions;
-    value?: ComposerReferences;
-  }>({ key: undefined });
+  const create = () => ({
+    key,
+    options,
+    markdown,
+    draft,
+    value:
+      workbench && source && options
+        ? createReferences(workbench, options.createService(source), source, draft, markdown)
+        : undefined,
+  });
+  const [current, setCurrent] = useState(create);
   if (current.key !== key || current.options !== options || current.draft !== draft || current.markdown !== markdown) {
-    const next = {
-      key,
-      options,
-      markdown,
-      draft,
-      value:
-        workbench && source && options
-          ? createReferences(workbench, options.createService(source), source, draft, markdown)
-          : undefined,
-    };
+    const next = create();
     setCurrent(next);
     return next.value;
   }

@@ -29,6 +29,7 @@ export const ReferenceSearchContext = createContext<
   | {
       search: ReferenceSearch;
       picks?: ReferencePicks;
+      openReference?(target: string): void;
       syncBadges?(text: string, badges: ReferencePick[]): void;
       prune(text: string): void;
       beforePaste?(offset: number): void;

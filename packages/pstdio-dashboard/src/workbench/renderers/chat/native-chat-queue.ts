@@ -11,11 +11,17 @@ const queuedReferences = new WeakMap<
   QueuedFollowUp,
   { original: QueuedFollowUp; projectId: string; selections: Record<string, string> }
 >();
+// The composer uses object identity to track queued edits. A transcript
+// refresh must not make an unchanged request look like a replacement.
+const displayed = new WeakMap<QueuedFollowUp, { projectId: string; item: QueuedFollowUp }>();
 const showReferences = (item: QueuedFollowUp, projectId: string) => {
   if (!item.prompt.includes("](pst://extension-resource/")) return item;
+  const cached = displayed.get(item);
+  if (cached?.projectId === projectId) return cached.item;
   const { text, selections } = editableReferenceText(item.prompt, projectId);
   if (text === item.prompt) return item;
   const display = { ...item, prompt: text };
+  displayed.set(item, { projectId, item: display });
   queuedReferences.set(display, { original: item, projectId, selections });
   return display;
 };
@@ -198,5 +204,13 @@ export const projectQueuedFollowUps = (
   projectId?: string,
 ) => {
   const projected = pending.reduce(projectQueueChange, items);
-  return projectId ? projected.map((item) => showReferences(item, projectId)) : projected;
+  if (!projectId) return projected;
+  let result = projected;
+  for (const [index, item] of projected.entries()) {
+    const display = showReferences(item, projectId);
+    if (display === item) continue;
+    if (result === projected) result = projected.slice();
+    result[index] = display;
+  }
+  return result;
 };

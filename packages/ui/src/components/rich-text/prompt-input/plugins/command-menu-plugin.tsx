@@ -17,6 +17,8 @@ export interface PromptCommand {
   /** Optional editable expansion for a shortcut. */
   insertText?: string;
   skillName?: string;
+  /** Preview only. Never copy instructions into the draft or submitted text. */
+  skillContent?: string;
   disabledReason?: string;
   /** Select local draft intent without inserting native command text. */
   onSelect?: () => void;

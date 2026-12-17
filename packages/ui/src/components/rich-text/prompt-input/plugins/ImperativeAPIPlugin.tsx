@@ -1,7 +1,7 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { $getRoot, HISTORY_MERGE_TAG } from "lexical";
 import { useContext, useImperativeHandle, useLayoutEffect } from "react";
-import { $restoreReferences } from "../../shared/reference-badges";
+import { $restoreReferences, registerPromptReferenceBoundaries } from "../../shared/reference-badges";
 import { ReferenceSearchContext } from "../../shared/reference-context";
 import { generateEditorStateFromString } from "../utils";
 
@@ -13,6 +13,7 @@ export interface PromptEditorRef {
 export function ImperativeAPIPlugin({ editorRef }: { editorRef: React.ForwardedRef<PromptEditorRef> }) {
   const [editor] = useLexicalComposerContext();
 
+  useLayoutEffect(() => registerPromptReferenceBoundaries(editor), [editor]);
   const picks = useContext(ReferenceSearchContext)?.picks;
   useLayoutEffect(() => {
     if (picks) editor.update(() => $restoreReferences(picks), { tag: HISTORY_MERGE_TAG });

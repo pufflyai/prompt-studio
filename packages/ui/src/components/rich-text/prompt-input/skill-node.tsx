@@ -1,7 +1,7 @@
 import { $applyNodeReplacement, DecoratorNode, type NodeKey, type SerializedLexicalNode } from "lexical";
 import type { ReactNode } from "react";
 
-import { ComposerBadge } from "../shared/composer-badge";
+import { SkillBadge } from "./skill-badge";
 
 type SerializedSkill = SerializedLexicalNode & { name: string; text: string };
 
@@ -47,7 +47,7 @@ export class SkillNode extends DecoratorNode<ReactNode> {
   }
 
   decorate() {
-    return <ComposerBadge kind="skill" text={this.__name} icon="book-open" label={this.__name} />;
+    return <SkillBadge name={this.__name} />;
   }
 }
 
