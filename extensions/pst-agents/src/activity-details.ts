@@ -13,51 +13,6 @@ import { isExpired, isTerminalRequest } from "./run-expiry";
 import { isMatchingRunReceipt } from "./run-schema";
 import { type AgentRun, type loadRun, loadTask, projectRunStatus } from "./runs";
 
-async function readAnswerMessage(ctx: ExtensionContextBase, sessionId: string, messageId: string) {
-  let cursor: string | undefined;
-  let complete = true;
-  // The host can return a continuation before it reaches the requested message.
-  for (let pageIndex = 0; pageIndex < 8; pageIndex++) {
-    const page = await ctx.sessions.history.read({ sessionId, messageId, cursor, limit: 1, maxBytes: 16_384 });
-    const message = page.items.find(
-      (item) => item.messageId === messageId && item.role === "assistant" && item.excerpt.trim(),
-    );
-    if (message) return { message, complete: true, nextCursor: page.nextCursor };
-    complete &&= page.coverage === "complete";
-    if (page.items.length || !page.nextCursor) return { message: null, complete };
-    cursor = page.nextCursor;
-  }
-  return { message: null, complete: false };
-}
-
-// A skipped checkpoint value may precede the answer. Follow its cursor to
-// establish that no later reply was skipped before accepting the older text.
-async function completeTail(ctx: ExtensionContextBase, sessionId: string, messageId: string, cursor?: string | null) {
-  for (let pageIndex = 0; cursor && pageIndex < 8; pageIndex++) {
-    const page = await ctx.sessions.history.read({ sessionId, messageId, cursor, limit: 1, maxBytes: 16_384 });
-    if (page.coverage !== "complete") return false;
-    if (page.items.length) return page.items[0]?.role === "user";
-    cursor = page.nextCursor;
-  }
-  return !cursor;
-}
-
-// Callers outside Activity only read bounded, saved history.
-export async function readAnswer(ctx: ExtensionContextBase, receipt: SessionSubmissionReceipt) {
-  if (receipt.status !== "completed" || typeof ctx.sessions.history?.read !== "function") return null;
-  let partial = false;
-  for (const id of receipt.assistantMessageIds.slice(-16).reverse()) {
-    const result = await readAnswerMessage(ctx, receipt.sessionId, id).catch(() => null);
-    if (!result) return null;
-    partial ||= !result.complete;
-    const { message } = result;
-    if (message && partial && !(await completeTail(ctx, receipt.sessionId, id, result.nextCursor).catch(() => false)))
-      return null;
-    if (message) return { text: message.excerpt, truncated: message.truncated, createdAt: message.createdAt };
-  }
-  return null;
-}
-
 type Conversation = Awaited<ReturnType<ExtensionContextBase["sessions"]["getConversation"]>>;
 const reportBytes = 32 * 1024;
 function joinAnswer(parts: string[], routine: boolean) {
