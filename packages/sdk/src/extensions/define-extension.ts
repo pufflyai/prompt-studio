@@ -1,4 +1,10 @@
-import type { ExtensionDefinition, ExtensionSettingProperty } from "pstdio-api-contracts/extension-kernel";
+import type {
+  ContractRef,
+  ExtensionDefinition,
+  ExtensionSettingProperty,
+  ParamObjectSchema,
+  ParamsOf,
+} from "pstdio-api-contracts/extension-kernel";
 import { collectionQueryIndex } from "./collection-view";
 
 type SettingValue<TProperty> = TProperty extends { type: "boolean" }
@@ -19,6 +25,26 @@ export type SettingsMap<TSettings> = TSettings extends {
   ? { [K in keyof TProperties & string]: SettingValue<TProperties[K]> }
   : Record<string, never>;
 
+// Inline literals have no defineCommand call. Check each concrete handler
+// before its type is erased by the heterogeneous extension command list.
+type InlineContracts<T> = T extends { commands: infer Commands extends readonly unknown[] }
+  ? {
+      commands: {
+        [K in keyof Commands]: Commands[K] extends {
+          implements: readonly unknown[];
+          run: (...args: never[]) => infer R;
+        }
+          ? {
+              implements: readonly ContractRef<
+                Commands[K] extends { params: infer S extends ParamObjectSchema } ? ParamsOf<S> : Record<string, never>,
+                Awaited<R>
+              >[];
+            }
+          : unknown;
+      };
+    }
+  : unknown;
+
 type NoExtraFields<Definition, Contract> = Definition & Record<Exclude<keyof Definition, keyof Contract>, never>;
 
 /**
@@ -27,7 +53,7 @@ type NoExtraFields<Definition, Contract> = Definition & Record<Exclude<keyof Def
  * id and typed ref before it reaches this boundary.
  */
 export const defineExtension = <const TDefinition extends ExtensionDefinition>(
-  extension: NoExtraFields<TDefinition, ExtensionDefinition>,
+  extension: NoExtraFields<TDefinition, ExtensionDefinition> & InlineContracts<NoInfer<TDefinition>>,
 ) => {
   const installed = [...(extension.storageIndexes ?? [])];
   for (const view of extension.views ?? []) {

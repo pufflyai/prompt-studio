@@ -6,12 +6,12 @@ import {
   parseExtensionApiDeclaration,
   supportsExtensionApiVersion,
 } from "pstdio-api-contracts/extension-kernel";
+import { ID_SEGMENT_PATTERN } from "../contract-identity";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import { createDiagnostic } from "./diagnostics";
 import { readExtensionPack } from "./extension-pack";
 import { parseProcessEnvironmentDeclaration } from "./process-environment-declaration";
 
-const ID_SEGMENT_PATTERN = /^[a-z][a-z0-9-]*$/;
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 
 export const isRuntimeCliName = (value: unknown): value is string =>

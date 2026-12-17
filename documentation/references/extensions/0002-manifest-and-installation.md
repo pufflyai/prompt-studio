@@ -612,10 +612,11 @@ Consumers import `plannerCommands.publish`. They do not repeat the provider iden
 With extension API 0.6.7, publish a reference from a shared module using
 `contractRef.forExtension({ publisher, name })<Params, Result>(id, { schema })`.
 Use a local contribution ID such as `data-source.query`. A provider passes
-`implements: [search]` to `defineCommand`. The owner can be absent. Use a new
+`implements: [search]` to `defineCommand`. The owner can be absent. Only the first declaration of a contract ID on a command counts. Use a new
 ID for a breaking change.
 
 The handler must accept the contract parameters and return a compatible result.
+For optional contract parameters, declare `required: false` explicitly.
 With an optional runtime schema, every contract parameter must exist with the
 same type, and every required command parameter must be required by the contract.
 Workspace providers and fixed choices must accept every value the contract allows.

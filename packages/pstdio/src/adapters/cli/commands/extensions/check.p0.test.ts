@@ -127,3 +127,35 @@ describe("extensions check", () => {
     await expect(createHandler(deps)({} as never)).rejects.toThrow("1 error(s)");
   });
 });
+
+test("installed and source checks name the rejected contract diagnostic", async () => {
+  const code = "command_contract_params_mismatch";
+  const local = makeDeps();
+  const source = writeSource(`^${EXTENSION_API_VERSION}`);
+  writeFileSync(
+    join(source, "extension.ts"),
+    `export default {commands:[{
+ id:"find",title:"Find",ref:{kind:"command",id:"find"},run:()=>1,
+ implements:[{kind:"contract",extensionId:"other.tool",id:"search",schema:{query:{type:"text"}}}]
+ }]};`,
+  );
+  await expect(createHandler(local)({ source } as never)).rejects.toThrow("error(s)");
+  expect(local.log.mock.calls[0]![0]).toContain(code);
+  const installed = {
+    ...makeDeps(),
+    diagnostics: async () => ({
+      roots: [
+        {
+          scope: "user" as const,
+          path: "/host/extensions",
+          check: {
+            ...makeCheck("/host/extensions", 1),
+            diagnostics: [{ code, message: "Missing query", severity: "error" as const }],
+          },
+        },
+      ],
+    }),
+  };
+  await expect(createHandler(installed)({} as never)).rejects.toThrow("error(s)");
+  expect(installed.log.mock.calls[0]![0]).toContain(code);
+});

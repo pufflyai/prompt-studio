@@ -1,7 +1,7 @@
 import type { CommandRef, ContractRef } from "./types/commands";
 import type { EventRef } from "./types/events";
 import type { Struct } from "./types/json";
-import type { ParamObjectSchema } from "./types/params";
+import type { ParamDescriptor, ParamObjectSchema, ParamValue } from "./types/params";
 
 interface ExternalRefInput {
   extensionId: string;
@@ -38,12 +38,24 @@ export const eventRef = <TPayload extends Struct = Struct>(input: ExternalRefInp
   kind: "event",
 });
 
+type DescriptorFor<Value, D extends ParamDescriptor = ParamDescriptor<Value>> = D extends ParamDescriptor
+  ? ParamValue<D> extends Value
+    ? D
+    : never
+  : never;
+type ContractSchema<P extends Struct> = keyof P extends never
+  ? ParamObjectSchema
+  : {
+      [K in keyof P]-?: DescriptorFor<Exclude<P[K], undefined>> &
+        (undefined extends P[K] ? { required?: false } : { required: true });
+    };
+
 interface ContractRefFactory {
   forExtension(
     owner: ExtensionOwner,
   ): <TParams extends Struct = Struct, TResult = unknown>(
     id: string,
-    options?: { schema?: ParamObjectSchema },
+    options?: { schema?: ContractSchema<TParams> },
   ) => ContractRef<TParams, TResult>;
 }
 

@@ -1,4 +1,11 @@
-import { type CommandDefinition, type CommandHelpersApi, contractRef, defineCommand, params } from "./index";
+import {
+  type CommandDefinition,
+  type CommandHelpersApi,
+  contractRef,
+  defineCommand,
+  defineExtension,
+  params,
+} from "./index";
 
 const search = contractRef.forExtension({ publisher: "acme", name: "search" })<{ query: string }, { count: number }>(
   "query",
@@ -52,3 +59,45 @@ defineCommand({
   implements: [search],
   run: () => ({ count: 1 }),
 });
+
+export const unknownResult: CommandDefinition<typeof schema> = {
+  id: "find",
+  title: "Find",
+  ref: { kind: "command", id: "find" },
+  params: schema,
+  // @ts-expect-error a concrete result type is required to promise a count
+  implements: [search],
+  run: () => "wrong",
+};
+defineExtension({
+  commands: [
+    {
+      id: "find",
+      title: "Find",
+      ref: { kind: "command", id: "find" },
+      params: schema,
+      // @ts-expect-error inline handlers must also return a compatible result
+      implements: [search],
+      run: () => "wrong",
+    },
+  ],
+});
+defineExtension({
+  commands: [
+    {
+      id: "find",
+      title: "Find",
+      ref: { kind: "command", id: "find" },
+      // @ts-expect-error inline handlers must declare query
+      implements: [search],
+      run: () => ({ count: 1 }),
+    },
+  ],
+});
+const contract = contractRef.forExtension({ publisher: "acme", name: "tool" });
+// @ts-expect-error missing query
+contract<{ query: string }>("search", { schema: {} });
+// @ts-expect-error incompatible type
+contract<{ query: string }>("search", { schema: { query: params.number({ required: true }) } });
+// @ts-expect-error required in the contract
+contract<{ query: string }>("search", { schema: { query: params.text() } });

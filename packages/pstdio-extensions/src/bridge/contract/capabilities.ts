@@ -5,7 +5,7 @@ import {
   WEBVIEW_HOST_CAPABILITY_VERSION,
   WEBVIEW_SCOPED_DECLARABLE_CAPABILITIES,
 } from "pstdio-api-contracts";
-import { isValidLocalContributionId } from "pstdio-api-contracts/extension-kernel";
+import { isValidContract } from "../../contract-identity";
 import type { HostCapabilityRequest } from "./index";
 
 export {
@@ -61,7 +61,8 @@ export const parseWebviewCapabilityDeclaration = (capability: string) => {
 // A scoped capability needs `name:scope`; every other capability must stay bare.
 const validateDeclarationShape = (parsed: ReturnType<typeof parseWebviewCapabilityDeclaration>) => {
   if (parsed.name === "commands.discover") {
-    return !!parsed.scope && isValidLocalContributionId(parsed.scope) && /^[^.]+\.[^.]+\.contract\./.test(parsed.scope);
+    const match = parsed.scope?.match(/^([^.]+\.[^.]+)\.contract\.(.+)$/);
+    return !!match && isValidContract(match[1]!, match[2]!);
   }
   if (isScopedCapability(parsed.name)) return Boolean(parsed.scope);
   return parsed.scope === undefined;

@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { contractRef, defineCommand, EXTENSION_API_VERSION, params } from "@pstdio/sdk/extensions";
+import {
+  contractRef,
+  defineCommand,
+  defineHook,
+  defineMiddleware,
+  EXTENSION_API_VERSION,
+  eventRef,
+  params,
+} from "@pstdio/sdk/extensions";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "../normalize";
 import { createCommandRunner } from "../runner";
@@ -47,13 +55,29 @@ test("discover qualifies and sorts providers without their contract owner and ex
       return { entries, result };
     },
   });
-  const runtime = normalizeExtensionSources([
-    source("z", [provider("last"), consumer]),
-    source("a", [provider("second"), provider("first")]),
-  ]);
+  const caller = source("z", [provider("last"), consumer]);
+  const eventProviders: string[] = [];
+  caller.definition.hooks = [
+    defineHook({
+      id: "after",
+      event: eventRef({ extensionId: "acme.z", id: "command.completed:find" }),
+      async run(ctx) {
+        eventProviders.push(...(await ctx.commands.discover(query)).map((entry) => entry.command.id));
+      },
+    }),
+  ];
+  caller.definition.middlewares = [
+    defineMiddleware({
+      id: "patch",
+      command: { extensionId: "acme.a", kind: "command", id: "first" },
+      run: (ctx) => ctx.commands.patchParams({ query: "patched" }),
+    }),
+  ];
+  const runtime = normalizeExtensionSources([caller, source("a", [provider("second"), provider("first")])]);
   expect(runtime.diagnostics).toEqual([]);
   const runner = createCommandRunner(runtime, { buildEnvironment: () => stubEnvironment(makeStorage().api) });
   const outcome = await runner.execute({ projectId: "one", commandId: "acme.z.command.find" });
+  expect(eventProviders).toEqual(["first", "second", "last"]);
   expect(outcome).toMatchObject({
     ok: true,
     value: {
@@ -68,7 +92,7 @@ test("discover qualifies and sorts providers without their contract owner and ex
         { command: { id: "second" } },
         { command: { id: "last" } },
       ],
-      result: { ok: true, value: "first!" },
+      result: { ok: true, value: "firstpatched" },
     },
   });
 });
@@ -104,7 +128,7 @@ for (const [reason, shape] of Object.entries({
 test("a workspace provider cannot narrow the contract's allowed workspaces", () => {
   const workspace = contractRef.forExtension({ publisher: "acme", name: "tool" })<{ target?: { providerId: string } }>(
     "open",
-    { schema: { target: params.workspace() } },
+    { schema: { target: params.workspace({ required: false }) } },
   );
   const runtime = normalizeExtensionSources([
     source("workspaces", [
@@ -121,4 +145,22 @@ test("a workspace provider cannot narrow the contract's allowed workspaces", () 
   expect(runtime.diagnostics).toMatchObject([
     { code: "command_contract_params_mismatch", metadata: { param: "target" } },
   ]);
+});
+
+test("the first declaration of a contract id determines the schema check", () => {
+  const typed = { ...query, extensionId: "acme.my--tool" };
+  const untyped = { ...typed, schema: undefined };
+  const command = provider("find");
+  for (const [first, second] of [
+    [typed, untyped],
+    [untyped, typed],
+  ] as const) {
+    const runtime = normalizeExtensionSources([
+      source("duplicate", [{ ...command, params: {}, run: () => "", implements: [first, second] }]),
+    ]);
+    expect(runtime.diagnostics.map((item) => item.code)).toEqual(
+      first.schema ? ["command_contract_params_mismatch"] : [],
+    );
+    expect(runtime.commands[0]?.implements).toEqual(first.schema ? undefined : ["acme.my--tool.contract.data.query"]);
+  }
 });

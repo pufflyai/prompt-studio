@@ -202,7 +202,15 @@ test("webview discovery grants cover only the declared contract", async () => {
 });
 
 test("discovery grants require a qualified contract id", () => {
-  for (const id of ["*", "bad", "acme.tool.contract.", "acme.tool.command.search", "acme.tool.contract.*"]) {
+  expect(validateWebviewCapabilityNames(["commands.discover:acme.my--tool.contract.data.query"])).toEqual([]);
+  for (const id of [
+    "*",
+    "bad",
+    "owner.contract.search",
+    "acme.tool.contract.",
+    "acme.tool.command.search",
+    "acme.tool.contract.*",
+  ]) {
     expect(validateWebviewCapabilityNames([`commands.discover:${id}`])).toHaveLength(1);
   }
 });

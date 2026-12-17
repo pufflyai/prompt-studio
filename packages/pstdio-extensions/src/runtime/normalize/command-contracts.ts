@@ -1,5 +1,5 @@
 import { contractRefId, type ParamObjectSchema } from "@pstdio/sdk/extensions";
-import { isValidLocalContributionId } from "pstdio-api-contracts/extension-kernel";
+import { isValidContract } from "../../contract-identity";
 import type { ExtensionDiagnostic } from "../../types/runtime";
 import { createDiagnostic } from "../diagnostics";
 import { isRecord } from "./accumulator";
@@ -16,9 +16,8 @@ const isContract = (value: unknown): value is { extensionId: string; id: string;
   isRecord(value) &&
   value.kind === "contract" &&
   typeof value.extensionId === "string" &&
-  isValidLocalContributionId(value.extensionId) &&
   typeof value.id === "string" &&
-  isValidLocalContributionId(value.id) &&
+  isValidContract(value.extensionId, value.id) &&
   (value.schema === undefined || isRecord(value.schema));
 
 /** The first param that breaks the contract: missing, typed differently, or required only by the command. */
