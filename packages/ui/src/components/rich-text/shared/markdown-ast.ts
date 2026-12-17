@@ -1,4 +1,4 @@
-import type { Paragraph, PhrasingContent, Root, RootContent } from "mdast";
+import type { Nodes, Paragraph, PhrasingContent, Root, RootContent } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown, gfmToMarkdown } from "mdast-util-gfm";
 import { type InlineMath, mathToMarkdown } from "mdast-util-math";
@@ -66,6 +66,23 @@ const parseDocument = markdownParser(false);
 const parseChat = markdownParser(true);
 
 export const parseMarkdownSource = (markdown: string) => parseLegacyInlineSource(markdown, parseDocument);
+
+// Source edits must preserve entire links, including their labels, and literal
+// content. Use original offsets even when the renderer normalizes legacy math.
+export const markdownLiteralRanges = (markdown: string, literalHtml = false) => {
+  const ranges: { start: number; end: number; type: string }[] = [];
+  const visit = (node: Nodes) => {
+    if ("children" in node && node.type !== "link" && node.type !== "linkReference") {
+      node.children.forEach(visit);
+      return;
+    }
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (node.type !== "text" && start !== undefined && end !== undefined) ranges.push({ start, end, type: node.type });
+  };
+  visit(parseLegacyInlineSource(markdown, literalHtml ? parseChat : parseDocument));
+  return ranges;
+};
 
 export const parseMarkdown = (markdown: string, literalHtml = false) =>
   parseLegacyMath(markdown, literalHtml ? parseChat : parseDocument);

@@ -140,6 +140,7 @@ export {
   useThemePreference,
 } from "@/utils/theme-preference";
 export { UnresolvedSubmission, UnresolvedSubmissionError } from "./components/primitives/unresolved-submission";
+export { markdownLiteralRanges } from "./components/rich-text/shared/markdown-ast";
 export {
   type ReferenceSearch,
   ReferenceSearchContext,

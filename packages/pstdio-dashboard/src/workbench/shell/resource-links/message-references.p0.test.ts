@@ -98,3 +98,39 @@ test("Activity emphasis preserves references without touching code, existing lin
   expect(result.text).toBe(`${literal} (**[#PS-123](${defaultPageResourceCodec.toUri(ticket)})**)`);
   expect(result.targets).toEqual([ticket]);
 });
+
+test.each([
+  "[See #PS-123][ticket]\n\n[ticket]: https://example.com",
+  "[See #PS-123][]\n\n[See #PS-123]: https://example.com",
+  "[See #PS-123]\n\n[See #PS-123]: https://example.com",
+  "[See [issue] #PS-123](https://example.com/a_(b))",
+  "![See [issue] #PS-123][photo]\n\n[photo]: https://example.com/image",
+])("existing Markdown links never become session references: %s", async (text) => {
+  let queries = 0;
+  const result = await prepareReferences(text, async () => {
+    queries++;
+    return [{ resource: ticket }];
+  });
+  expect(result).toEqual({ text, targets: [] });
+  expect(queries).toBe(0);
+});
+
+test("only a mention outside a link consumes a selected alias or typed match", async () => {
+  const link = "[See [issue] #PS-123][ticket]";
+  const definition = "[ticket]: https://example.com";
+  const picked = { ...ticket, id: "picked" };
+  const result = await prepareReferences(
+    `${link} #PS-123 #PS-123\n\n${definition}`,
+    search,
+    new Map([["ps-123:0", picked]]),
+    true,
+  );
+  expect(result.text).toBe(
+    `${link} [#PS-123](${defaultPageResourceCodec.toUri(picked)}) [#PS-123](${defaultPageResourceCodec.toUri(ticket)})\n\n${definition}`,
+  );
+  expect(result.targets).toEqual([picked, ticket]);
+});
+
+test("ordinary bracketed text still allows references", async () => {
+  expect((await prepareReferences("[See #PS-123] for context", search)).targets).toEqual([ticket]);
+});
