@@ -1,5 +1,22 @@
 # channels
 
+## 0.5.0
+
+_2026-12-17_
+
+### Minor Changes
+
+- 8fab69d: Show a working status in Slack threads while Channels handles requests, with an eyes reaction when status is unavailable.
+- 1a837bc: Save a Slack source to use Supervisor and receive routine alerts. Verified project tasks can send to saved Slack destinations without separate delivery grants.
+
+### Patch Changes
+
+- 1536073: Finish a confirmed multipart or streamed Slack reply even when the session no longer shows its final answer.
+- d3ab191: Show a Slack delivery as uncertain when Slack accepted it but saving the result failed, instead of leaving it sending until the gateway restarts. It is never posted again.
+- 3e2528e: Enter, replace and remove credentials in the extension’s own settings. The host manages the saved values without a separate Environment access page.
+- 3a1492a: Keep Slack and approved Supervisor replies running on the assigned device when Cloud sync is unavailable or the project folder is briefly missing. Turning Slack off still keeps it off, and task reviews, history cleanup and profile deletion still require a local project.
+- 3e2528e: Save Slack sources directly from Add source or Edit source. Only allow new sources when Slack is connected and ready to receive messages. Extensions can explicitly use a Settings form submission to confirm their own action. When owner verification is unavailable, direct users to the desktop app.
+
 ## 0.4.0
 
 _2026-12-16_
