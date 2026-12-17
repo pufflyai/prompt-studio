@@ -4,6 +4,7 @@ import { runTestCommand, TestCommandError } from "../scripts/run-test-command";
 interface FailedSmokeReport {
   host?: { version?: unknown };
   extension?: { id?: unknown; sourceHash?: unknown };
+  browser?: { name?: unknown; version?: unknown };
   coverage?: { projectContext?: unknown; visited?: unknown; unexercised?: unknown; counts?: unknown };
   evidence?: { directory?: unknown; browserLog?: unknown; hostLog?: unknown };
   durations?: Record<string, unknown>;
@@ -45,29 +46,36 @@ const hasCompleteEvidence = (report: FailedSmokeReport, directory: string) => {
   );
 };
 
-// PS-1540 quarantines only this exact outcome: a complete exit-1 report whose sole
-// failure is page-load past the unchanged 10000 ms readiness deadline.
+// PS-1540 quarantines only this exact outcome: a complete exit-1 dashboard report whose
+// sole failure is page-load past the unchanged 10000 ms readiness deadline.
 const readinessMiss =
-  /^(?:Error: )?Dashboard readiness deadline exceeded \(10000ms\) waiting for (host registration|network idle \(pending: [^()]*\)|webview ready \([^()]*\))\.$/;
+  /^(?:Error: )?Dashboard readiness deadline exceeded \(10000ms\) waiting for ((?:host registration|network idle|webview ready \([^()]+\)); pending: [^();]+)\.$/;
+const readinessMissChecks: Record<string, string> = {
+  "install-check": "passed",
+  "host-registration": "passed",
+  "page-load": "failed",
+  "webview-load": "not-run",
+  "runtime-diagnostics": "passed",
+};
 const onlyReadinessMiss = (error: TestCommandError, report: FailedSmokeReport | null) => {
   if (error.status !== 1 || error.signal || !report || report.result !== "failed" || report.exitCode !== 1) return;
   const directory = report.evidence?.directory;
-  if (typeof directory !== "string" || !hasCompleteEvidence(report, directory) || !Array.isArray(report.checks)) return;
-  const { checks } = report;
   if (
-    checks.some(
-      (check) =>
-        !check ||
-        typeof check.id !== "string" ||
-        !smokeCheckIds.has(check.id) ||
-        !["passed", "failed", "not-run"].includes(String(check.status)),
-    ) ||
-    !checks.some((check) => check.id === "install-check" && check.status === "passed")
+    typeof directory !== "string" ||
+    !hasCompleteEvidence(report, directory) ||
+    report.browser?.name !== "chromium" ||
+    typeof report.browser.version !== "string" ||
+    !report.browser.version ||
+    !Number.isFinite(report.durations?.dashboard) ||
+    !Array.isArray(report.checks) ||
+    report.checks.length !== Object.keys(readinessMissChecks).length ||
+    Object.entries(readinessMissChecks).some(
+      ([id, status]) => report.checks!.filter((check) => check?.id === id && check.status === status).length !== 1,
+    )
   )
     return;
-  const failed = checks.filter((check) => check.status === "failed");
-  if (failed.length !== 1 || failed[0]!.id !== "page-load" || typeof failed[0]!.message !== "string") return;
-  return failed[0]!.message.match(readinessMiss)?.[1];
+  const message = report.checks.find((check) => check.id === "page-load")!.message;
+  return typeof message === "string" ? message.match(readinessMiss)?.[1] : undefined;
 };
 
 function unexpectedExit(error: TestCommandError) {
