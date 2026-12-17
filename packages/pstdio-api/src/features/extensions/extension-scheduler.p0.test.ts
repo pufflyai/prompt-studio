@@ -256,7 +256,7 @@ describe("createExtensionScheduler", () => {
       await cron.waitForRegistration();
       const fired = cron.fireAll();
       try {
-        await started;
+        await Promise.race([started, fired]);
         expect(state.calls).toHaveLength(1);
         expect(scheduler.activity()).toEqual([
           {
