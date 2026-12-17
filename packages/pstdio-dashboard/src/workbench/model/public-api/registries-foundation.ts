@@ -6,7 +6,11 @@ export type {
   CommandPaletteResourceRegistry,
   CommandPaletteResourceResult,
 } from "../registries/command-palette-resources/command-palette-resource-registry";
-export { createCommandPaletteResourceRegistry } from "../registries/command-palette-resources/command-palette-resource-registry";
+export {
+  createCommandPaletteResourceRegistry,
+  limitResourceTypes,
+  resourcePickerLimit,
+} from "../registries/command-palette-resources/command-palette-resource-registry";
 export type {
   Command,
   CommandHandler,

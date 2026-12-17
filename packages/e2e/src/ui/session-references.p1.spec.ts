@@ -35,7 +35,7 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   await editor.press("ControlOrMeta+a");
   await editor.press("Backspace");
   await editor.pressSequentially("Compare #Se");
-  const suggestion = page.getByRole("option", { name: "Session A", exact: true });
+  const suggestion = page.getByRole("option", { name: /^[a-z]+-[a-z]+ · Session A$/ });
   await expect(suggestion).toBeVisible();
   const menu = page.locator("[data-reference-menu]");
   await expect(menu).toBeVisible();
@@ -53,9 +53,10 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   await expect(suggestion).toBeEnabled();
   expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
   expect(await clearOfEditor()).toBe(true);
-  await page.getByRole("option", { name: "Session A", exact: true }).click();
+  const nickname = (await suggestion.getAttribute("aria-label"))!.split(" · ")[0]!;
+  await suggestion.click();
   await expect(editor).toBeFocused();
-  await expect(editor).toContainText("#Session-A");
+  await expect(editor).toContainText(`#${nickname}`);
   expect(additions).toEqual([]);
   await editor.pressSequentially(` <something> [something] and #${ticket.shorthand}`);
   await expect(menu).toContainText("Restore keyboard focus");
@@ -71,5 +72,5 @@ test("choosing a # reference keeps chat focus and links only after send", async 
   ).toBeVisible();
   await expect.poll(() => additions).toEqual([[sessions[1]!.id, sessions[0]!.id, ticket.id]]);
   await expect(side.getByRole("button", { name: `#${ticket.shorthand}`, exact: true }).first()).toBeVisible();
-  await expect(side.getByRole("button", { name: "#Session-A", exact: true }).first()).toBeVisible();
+  await expect(side.getByRole("button", { name: `#${nickname}`, exact: true }).first()).toBeVisible();
 });

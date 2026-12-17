@@ -6,6 +6,7 @@ import type {
   WorkbenchCore,
   WorkbenchResourceSearchRequest,
 } from "../../model";
+import { resourcePickerLimit } from "../../model";
 
 export interface OpenResourceChoice {
   kind: string;
@@ -13,8 +14,6 @@ export interface OpenResourceChoice {
   icon?: string;
   open(): void;
 }
-
-const searchLimit = 50;
 
 // The palette lists synchronously, so each query's provider results are cached and announced when they arrive.
 const createResourceSearch = (
@@ -29,7 +28,7 @@ const createResourceSearch = (
   const load = async (query: string) => {
     const groups = await workbench.commandPaletteResources.queryProviders({
       query,
-      limit: searchLimit,
+      limit: resourcePickerLimit,
       resourceType: kind,
     });
     results.set(
@@ -37,8 +36,15 @@ const createResourceSearch = (
       groups.flatMap((group) =>
         group.results.flatMap((result) => {
           if (!result.resource) return [];
-          const resource = { ...result.resource, label: result.resource.label ?? result.label };
-          return [{ resource, description: result.description, activate: () => open(resource) }];
+          const resource = { ...result.resource, label: result.label };
+          return [
+            {
+              resource,
+              searchText: [query, result.label, ...(result.keywords ?? [])].join(" "),
+              description: result.description,
+              activate: () => open(result.resource!),
+            },
+          ];
         }),
       ),
     );

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
+import { resourcePickerLimit } from "../../model";
 import { WorkbenchActionErrors } from "../notifications/action-errors";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -19,7 +20,6 @@ interface ResourceCommandDialogProps {
   param: CommandParamEntry;
   onClose(): void;
 }
-const RESOURCE_PAGE_SIZE = 100;
 
 export const ResourceCommandDialog = (props: ResourceCommandDialogProps) => {
   const [current, setCurrent] = useState({ request: props.request, revision: 0 });
@@ -31,7 +31,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
   const { t: translate } = useWorkbenchTranslation();
   const [execution] = useState(() => createResourceParamCommand(workbench, request));
   const [submitting, setSubmitting] = useState(false);
-  const [search, setSearch] = useState({ query: "", limit: RESOURCE_PAGE_SIZE });
+  const [search, setSearch] = useState({ query: "", limit: resourcePickerLimit });
   const [resources, setResources] = useState<Awaited<ReturnType<typeof queryCommandResources>>["resources"]>([]);
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
@@ -62,6 +62,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
   const entries: PaletteEntry[] = createWorkbenchResourcePaletteEntries({
     workbench,
     query: search.query,
+    limit: search.limit,
     onClose,
     resources: resources.map((entry) => ({
       ...entry,
@@ -81,7 +82,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
       label: translate("moreResources"),
       searchText: `${search.query} More resources`,
       onActivate: () => {
-        if (!loading) setSearch((current) => ({ ...current, limit: current.limit + RESOURCE_PAGE_SIZE }));
+        if (!loading) setSearch((current) => ({ ...current, limit: current.limit + resourcePickerLimit }));
       },
     });
   return (
@@ -106,7 +107,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
         }
         footerEnd={submitting ? <span role="status">{translate("running")}</span> : undefined}
         emptyLabel={loading ? translate("loadingResources") : translate("noResources")}
-        onQueryChange={(query) => setSearch({ query, limit: RESOURCE_PAGE_SIZE })}
+        onQueryChange={(query) => setSearch({ query, limit: resourcePickerLimit })}
         onClose={() => {
           if (!execution.pending) onClose();
         }}

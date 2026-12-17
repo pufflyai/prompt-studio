@@ -38,3 +38,34 @@ test("omits discovery results from unavailable owners and undeclared host kinds"
   });
   expect(await searchLinkResources(ctx as WorkbenchModuleContext, "project", "")).toEqual([]);
 });
+
+test("the picker caps each kind without continuing, but typed references can check every match", async () => {
+  const ctx = createWorkbench();
+  ctx.resources.registerProvider({
+    id: "workspaces",
+    kind: "workspace",
+    list: () => Array.from({ length: 35 }, (_, i) => ({ resource: { type: "workspace", id: String(i) } })),
+  });
+  ctx.commandPaletteResources.registerProvider({
+    id: "sessions",
+    title: "Sessions",
+    query: async ({ page }) => {
+      page?.next.set("sessions", "next");
+      return Array.from({ length: 28 }, (_, i) => ({
+        id: String(i),
+        label: `Session ${i}`,
+        resource: { type: "session", id: String(i) },
+        activate() {},
+      }));
+    },
+  });
+  const next = new Map<string, string>();
+  const search = (requireComplete: boolean) =>
+    searchLinkResources(ctx as WorkbenchModuleContext, "project", "", undefined, { next, requireComplete });
+  const visible = await search(false);
+  expect(visible.filter((item) => item.resource.type === "workspace")).toHaveLength(20);
+  expect(visible.filter((item) => item.resource.type === "session")).toHaveLength(20);
+  expect(next.size).toBe(0);
+  expect(await search(true)).toHaveLength(63);
+  expect(next.get("sessions")).toBe("next");
+});

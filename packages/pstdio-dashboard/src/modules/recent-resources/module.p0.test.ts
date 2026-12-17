@@ -334,3 +334,30 @@ test("syncing unrelated archived sessions leaves recent resources alone", async 
     await w.dispose();
   }
 });
+
+test("recent opens precede live activity results and searches keep provider relevance", async () => {
+  const { w } = harness();
+  const recent = { ...resource("session", "older"), shorthand: "quick-lime" };
+  await w.navigation.openTarget({ ...open("session", "older"), resource: recent });
+  w.commandPaletteResources.registerProvider({
+    id: "sessions",
+    resourceKind: "session",
+    title: "Sessions",
+    query: async () =>
+      Array.from({ length: 23 }, (_, i) => ({
+        id: String(i),
+        label: String(i),
+        resource: resource("session", String(i)),
+        activate() {},
+      })),
+  });
+  const list = async (query: string) =>
+    (await w.commandPaletteResources.queryProviders({ query, limit: 20 }))[0]!.results;
+  const items = await list("");
+  expect(items).toHaveLength(20);
+  expect(items[0]?.label).toBe("quick-lime · older");
+  expect((await list("0"))[0]?.label).toBe("0");
+  w.resources.removed(recent);
+  expect((await list(""))[0]?.label).toBe("0");
+  await w.dispose();
+});

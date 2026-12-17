@@ -1,6 +1,23 @@
-import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
+
+export const resourcePickerLimit = 20;
+
+export const limitResourceTypes = <T>(
+  entries: readonly T[],
+  typeOf: (entry: T) => string,
+  limit = resourcePickerLimit,
+  counts = new Map<string, number>(),
+) => {
+  return entries.filter((entry) => {
+    const type = typeOf(entry);
+    const count = counts.get(type) ?? 0;
+    if (count >= limit) return false;
+    counts.set(type, count + 1);
+    return true;
+  });
+};
 
 export interface CommandPaletteResourceQueryContext {
   query: string;
@@ -49,11 +66,37 @@ export interface CommandPaletteResourceRegistryStoreState {
 
 export interface CommandPaletteResourceRegistry {
   store: WorkbenchStore<CommandPaletteResourceRegistryStoreState>;
+  registerRecentResources(read: () => CommandPaletteResourceResult[]): Disposable;
   registerProvider(provider: CommandPaletteResourceProvider): Disposable;
   listProviders(): CommandPaletteResourceProvider[];
   queryProviders(context: CommandPaletteResourceQueryContext): Promise<CommandPaletteResourceProviderResult[]>;
   refresh(): void;
 }
+
+// Only reuse available destinations from the same owner and kind. Prefer
+// current provider data when an item appears in both lists.
+const withRecent = (
+  live: readonly CommandPaletteResourceResult[],
+  recent: CommandPaletteResourceResult[],
+  provider: CommandPaletteResourceProvider,
+) => {
+  const byKey = new Map(live.flatMap((item) => (item.resource ? [[resourceKey(item.resource), item] as const] : [])));
+  const owners = new Set(
+    live.flatMap((item) =>
+      item.resource?.type === provider.resourceKind && item.resource ? [item.resource.extensionId] : [],
+    ),
+  );
+  const first = recent.flatMap((item) => {
+    const ref = item.resource;
+    if (!ref) return [];
+    const current = byKey.get(resourceKey(ref));
+    if (current) return [current];
+    if (ref.type !== provider.resourceKind || !owners.has(ref.extensionId) || !ref.shorthand) return [];
+    return [item];
+  });
+  const used = new Set(first);
+  return [...first, ...live.filter((item) => !used.has(item))];
+};
 
 export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRegistry => {
   const store = createWorkbenchStore<CommandPaletteResourceRegistryStoreState>({
@@ -61,8 +104,15 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
     initialState: { providers: {}, refreshToken: 0 },
   });
 
+  let readRecent: (() => CommandPaletteResourceResult[]) | undefined;
   return {
     store,
+    registerRecentResources(read) {
+      readRecent = read;
+      return createDisposable(() => {
+        if (readRecent === read) readRecent = undefined;
+      });
+    },
 
     registerProvider(provider) {
       const snapshot = store.getState();
@@ -103,10 +153,12 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
           (!context.resourceType || provider.resourceKind === context.resourceType) &&
           (!context.page?.cursors || context.page.cursors.has(provider.id)),
       );
-      return Promise.all(
+      const recent = !context.query.trim() && !context.page ? (readRecent?.() ?? []) : [];
+      const groups = await Promise.all(
         providers.map(async (provider) => {
           try {
-            const results = await provider.query(context);
+            const live = await provider.query(context);
+            const results = recent.length ? withRecent(live, recent, provider) : live;
             return { providerId: provider.id, title: provider.title, results };
           } catch (error) {
             // Binding a typed shorthand requires proving that there is no second match.
@@ -116,6 +168,17 @@ export const createCommandPaletteResourceRegistry = (): CommandPaletteResourceRe
           }
         }),
       );
+      if (context.page?.requireComplete) return groups;
+      const counts = new Map<string, number>();
+      return groups.map((group) => ({
+        ...group,
+        results: limitResourceTypes(
+          group.results,
+          (item) => item.resource?.type ?? group.providerId,
+          context.limit,
+          counts,
+        ),
+      }));
     },
 
     refresh() {

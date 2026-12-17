@@ -1,5 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@/workbench/public/index";
+import { limitResourceTypes, resourcePickerLimit, type WorkbenchModuleContext } from "@/workbench/public/index";
 import type { ResourceLinkCandidate, ResourceLinksService } from "@/workbench/public/react";
 import { linkableResource } from "./resource-link-identity";
 
@@ -11,7 +11,12 @@ export const searchLinkResources = async (
   page?: Parameters<ResourceLinksService["search"]>[2],
 ) => {
   signal?.throwIfAborted();
-  const groups = await ctx.commandPaletteResources.queryProviders({ query, limit: 25, signal, page });
+  const groups = await ctx.commandPaletteResources.queryProviders({
+    query,
+    limit: resourcePickerLimit,
+    signal,
+    page: page?.requireComplete ? page : undefined,
+  });
   signal?.throwIfAborted();
   const entries: ResourceLinkCandidate[] = [
     ...(page?.cursors ? [] : ctx.resources.listResources(query))
@@ -22,7 +27,6 @@ export const searchLinkResources = async (
           .toLocaleLowerCase()
           .includes(query.trim().toLocaleLowerCase()),
       )
-      .slice(0, 25)
       .map((item) => ({
         resource: item.resource,
         description: item.description,
@@ -34,7 +38,7 @@ export const searchLinkResources = async (
           : undefined,
       })),
     ...groups.flatMap((group) =>
-      group.results.slice(0, 25).flatMap((item) =>
+      group.results.flatMap((item) =>
         item.resource
           ? [
               {
@@ -53,5 +57,6 @@ export const searchLinkResources = async (
     const canonical = linkableResource(entry.resource, projectId);
     if (canonical) unique.set(resourceKey(canonical), { ...entry, resource: canonical });
   }
-  return [...unique.values()];
+  const items = [...unique.values()];
+  return page?.requireComplete ? items : limitResourceTypes(items, (item) => item.resource.type);
 };

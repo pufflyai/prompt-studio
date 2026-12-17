@@ -47,3 +47,18 @@ test("resource search displays the current owner icon without a surface indicato
   });
   workbench.dispose();
 });
+
+test("palette limits each type after applying live search", async () => {
+  const workbench = createWorkbench();
+  const resources = ["ticket", "session"].flatMap((type) =>
+    Array.from({ length: 32 }, (_, i) => ({
+      resource: { type, id: String(i), label: `${type} ${i}` },
+      activate() {},
+    })),
+  );
+  const list = (query: string) => createWorkbenchResourcePaletteEntries({ workbench, resources, query, onClose() {} });
+  expect(list("")).toHaveLength(40);
+  expect(list("")[20]?.label).toBe("session 0");
+  expect(list("session 31").map((row) => row.label)).toEqual(["session 31"]);
+  await workbench.dispose();
+});
