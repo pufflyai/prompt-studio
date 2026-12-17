@@ -79,6 +79,88 @@ test("posting shows the comment at once and lets the next post start while earli
   }
 });
 
+test("replies to different threads and a new comment all send at once", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const workbench = createWorkbench();
+  const api = createMemoryActivity();
+  const resource: ResourceRef = { projectId: "project", extensionId: "notes", type: "note", id: "document" };
+  const first = await api.publish(resource, { key: "first", kind: "comment", body: "First thread" });
+  const second = await api.publish(resource, { key: "second", kind: "comment", body: "Second thread" });
+  const release = Promise.withResolvers<void>();
+  const sending: string[] = [];
+  const binding: ResourceActivityBinding = {
+    capabilities: { comments: true },
+    api: {
+      ...api,
+      publish: async (target, input) => {
+        sending.push(input.body);
+        await release.promise;
+        return api.publish(target, input);
+      },
+    },
+    watch,
+  };
+  let activity!: ReturnType<typeof useResourceActivity>;
+  const replies = new Map<string, ReturnType<typeof useResourceActivityComposer>>();
+  const Reply = (props: { replyToId: string }) => {
+    replies.set(props.replyToId, useResourceActivityComposer(workbench, binding, resource, props));
+    return null;
+  };
+  const Fixture = () => {
+    activity = useResourceActivity(workbench, binding, resource, true);
+    return (
+      <>
+        <Reply replyToId={first.id} />
+        <Reply replyToId={second.id} />
+      </>
+    );
+  };
+  let root: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      root = create(<Fixture />);
+    });
+    const posts: Promise<unknown>[] = [];
+    for (const [id, body] of [
+      [first.id, "Reply one"],
+      [second.id, "Reply two"],
+    ] as const) {
+      const reply = replies.get(id)!;
+      act(() => reply.changeDraft({ ...reply.draft, body, key: body }));
+      act(() => {
+        posts.push(replies.get(id)!.publish());
+      });
+      expect(replies.get(id)!.draft.body).toBe("");
+    }
+    act(() => activity.changeDraft({ ...activity.draft, body: "New comment", key: "new" }));
+    act(() => {
+      posts.push(activity.publish());
+    });
+    // Nothing waits for an earlier save: all three are in flight and already shown.
+    expect(sending).toEqual(["Reply one", "Reply two", "New comment"]);
+    const shown = (body: string) => activity.items.find((entry) => entry.body === body);
+    expect(shown("Reply one")?.replyToId).toBe(first.id);
+    expect(shown("Reply two")?.replyToId).toBe(second.id);
+    expect(shown("New comment")?.replyToId).toBeUndefined();
+    await act(async () => {
+      release.resolve();
+      await Promise.all(posts);
+    });
+    expect(activity.posts.size).toBe(0);
+    const saved = (await api.query({ resource })).items;
+    expect(saved.find((entry) => entry.body === "Reply one")?.replyToId).toBe(first.id);
+    expect(saved.find((entry) => entry.body === "Reply two")?.replyToId).toBe(second.id);
+    expect(saved).toHaveLength(5);
+  } finally {
+    release.resolve();
+    await act(async () => root?.unmount());
+    await workbench.dispose();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
 test("a failed reply stays beside its thread with its attachments and retries without duplicating", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
