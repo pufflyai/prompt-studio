@@ -44,3 +44,28 @@ test("scheduler recovery clears the failed delete and restores keyboard focus", 
   await expect(preview.getByRole("button", { name: "Add routine" })).toBeFocused();
   await expect(preview.getByRole("alert")).toHaveCount(0);
 });
+
+test("sync starting during recovery moves focus to an available control", async ({ page }) => {
+  const preview = await openCanvasPreview(page, "extensions/pst-agents/src/ui/supervisor.canvas.tsx#DeletionRecovery");
+  const remove = preview.getByRole("button", { name: "Delete routine", exact: true }).first();
+  await remove.press("Enter");
+  await remove.press("Enter");
+  const finish = preview.getByRole("button", { name: "Finish deletion" });
+  await expect(finish).toBeFocused();
+  await preview.getByRole("checkbox", { name: "Project sync" }).dispatchEvent("click");
+  await expect(finish).toHaveCount(0);
+  await expect(preview.getByRole("button", { name: "Add routine" })).toBeFocused();
+});
+
+test("external deletion preserves unsaved text and prevents saving the removed routine", async ({ page }) => {
+  const preview = await openCanvasPreview(page, "extensions/pst-agents/src/ui/supervisor.canvas.tsx#DeletionRecovery");
+  await preview.getByRole("button", { name: "Edit", exact: true }).first().click();
+  const title = preview.getByRole("textbox", { name: /Title/ });
+  await title.fill("Unsaved update");
+  const save = preview.getByRole("button", { name: "Save routine" });
+  await expect(save).toBeEnabled();
+  await preview.getByRole("button", { name: "Delete on another client" }).click();
+  await expect(save).toBeDisabled();
+  await expect(title).toHaveValue("Unsaved update");
+  await expect(preview.getByRole("alert")).toBeVisible();
+});

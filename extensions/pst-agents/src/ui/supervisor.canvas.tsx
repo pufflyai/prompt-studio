@@ -226,6 +226,11 @@ export function DeletionRecovery() {
         },
       },
       commands: {
+        "routines.show": async ({ routineId }: { routineId: string }) => {
+          const item = items.find((row) => row.id === routineId);
+          if (!item) return { deleted: true };
+          return { ...item, prompt: item.promptPreview };
+        },
         "ui.routines.list": async () => ({ items: items.map((item) => ({ ...item, canDelete })), nextCursor: null }),
         "routines.delete": async ({ routineId, expectedRevision }: { routineId: string; expectedRevision: string }) => {
           const item = items.find((row) => row.id === routineId && row.revision === expectedRevision);
@@ -240,6 +245,11 @@ export function DeletionRecovery() {
     } as unknown as Client;
     return {
       client,
+      deleteElsewhere() {
+        if (!canDelete) return;
+        items = items.filter((item) => item.active);
+        for (const listener of changes) listener();
+      },
       recover() {
         if (!canDelete) return;
         items = items.filter((item) => !item.deleting);
@@ -256,6 +266,7 @@ export function DeletionRecovery() {
       <label>
         <input type="checkbox" onChange={(event) => preview.changeSync(event.target.checked)} /> Project sync
       </label>
+      <Button onClick={preview.deleteElsewhere}>Delete on another client</Button>
       <Button onClick={preview.recover}>Run scheduler</Button>
       <RoutineSettings client={preview.client} agentId="preview" t={t} enabled={false} />
     </Stack>

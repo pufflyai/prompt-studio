@@ -38,7 +38,8 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
   useLayoutEffect(() => {
     if (busy) return;
     if (!pendingFocus) {
-      if (focusedRoutine.current && !query.items.some((item) => item.id === focusedRoutine.current)) {
+      const focused = query.items.find((item) => item.id === focusedRoutine.current);
+      if (focusedRoutine.current && !focused?.canDelete) {
         focusedRoutine.current = null;
         if (document.activeElement === document.body) addButton.current?.focus();
       }
@@ -61,12 +62,17 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
     }
   };
 
+  const unavailable = !!edit?.id && !query.items.some((item) => item.id === edit.id && !item.deleting);
   const form = edit && (
     <RoutineEditor
       t={t}
       edit={edit}
-      busy={busy}
-      error={error}
+      busy={busy || unavailable}
+      error={
+        unavailable
+          ? t("routines.unavailable", "This routine is no longer available. Copy your changes before cancelling.")
+          : error
+      }
       onChange={(patch) => setEdit((current) => current && { ...current, ...patch })}
       onCancel={() => setEdit(undefined)}
       onSave={() => {
