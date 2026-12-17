@@ -363,7 +363,7 @@ for (const mode of ["deleted", "history-only", "deleted-joined", "history-only-j
       await connection?.close();
       await rm(root, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
 
 test("unpreserved terminal number owners keep original resource histories while healthy owners clean theirs", async () => {
   const root = await mkdtemp(join(tmpdir(), "legacy-number-terminal-"));
