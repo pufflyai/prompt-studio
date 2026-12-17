@@ -182,7 +182,7 @@ export const createChatSession = (input: ChatSessionInput) => {
         item.returned?.draftEdits === drafts.edits() &&
         !state.pending?.some((next) => next.message.id === item.message.id),
     );
-    if (delivered?.returned) drafts.change(delivered.returned.previous);
+    delivered?.returned?.restore(drafts.change);
     if (expectedValues && merged.valuesChanged) {
       drafts.changed(capturedSave);
       // Only draft-dependent reads can replay outdated controls over the action result.

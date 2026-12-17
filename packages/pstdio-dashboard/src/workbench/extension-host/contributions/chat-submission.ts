@@ -9,7 +9,8 @@ import { chatMessageIdentity, hasDeliveredChatMessage } from "./chat-submission-
 export interface SubmittedDraft {
   draftText: string;
   draftEdits: number;
-  restorePicks?(current: string, returned: string): void;
+  onQueueReceipt?(): void;
+  restorePicks?(current: string, returned: string): () => void;
 }
 
 type Submit = Extract<ChatRendererAction, { type: "submit" }>;
@@ -127,13 +128,17 @@ export const createChatSubmissionRunner = (input: {
       const returned = returnFailedChatInput(draft, failed);
       const submittedTextStillPresent =
         source.read().edits === submittedEdits && draft.text.trim() === failed.text.trim();
-      if (returned.text !== draft.text) invocation?.restorePicks?.(draft.text, returned.text);
+      const restorePreviousPicks =
+        returned.text !== draft.text ? invocation?.restorePicks?.(draft.text, returned.text) : undefined;
       if (returned !== draft) source.changeDraft(returned);
       // A late echo owns the submitted text and files, while newer typing belongs in the composer.
       const attachments = withoutSentAttachments(draft, failed.attachments);
       return {
         draftEdits: source.read().edits,
-        previous: { text: submittedTextStillPresent ? "" : draft.text, attachments },
+        restore(changeDraft: typeof source.changeDraft) {
+          restorePreviousPicks?.();
+          changeDraft({ text: submittedTextStillPresent ? "" : draft.text, attachments });
+        },
       };
     };
     let delivery: DirectDelivery | undefined;
@@ -209,13 +214,20 @@ export const createChatSubmissionRunner = (input: {
             sending: false,
             pending: current.pending?.map((item) =>
               item === queued
-                ? { ...item, knownMessages, failure: error instanceof Error ? error.message : String(error), returned }
+                ? {
+                    ...item,
+                    knownMessages,
+                    onQueueReceipt: invocation?.onQueueReceipt,
+                    failure: error instanceof Error ? error.message : String(error),
+                    returned,
+                  }
                 : item,
             ),
           });
           throw error;
         }
-        if (!queued?.echoed) returnInput();
+        if (queued?.echoed) invocation?.onQueueReceipt?.();
+        else returnInput();
         source.publish({
           sending: false,
           pending: source.read().pending?.filter((item) => item.message.id !== pending?.message.id),

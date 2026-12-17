@@ -38,12 +38,16 @@ export const sendWithReferences = async (
     if (!prepared.targets.length) return await send(text, undefined, submitted);
     const receipt: { text: string; created?: ResourceRef } = { text: prepared.text };
     if (resource.type === "session-draft") pending.set(session, receipt);
+    let linked = false;
     const confirmed = () => {
+      if (linked) return;
       const target = resource.type === "session" ? resource : receipt.created;
-      if (target && (!resource.projectId || resource.projectId === target.projectId))
+      if (target && (!resource.projectId || resource.projectId === target.projectId)) {
+        linked = true;
         references.posted(prepared.targets, target.id);
+      }
     };
-    const result = await send(prepared.text, confirmed, submitted);
+    const result = await send(prepared.text, confirmed, { ...submitted, onQueueReceipt: confirmed });
     if (result !== false) confirmed();
     return result;
   } finally {

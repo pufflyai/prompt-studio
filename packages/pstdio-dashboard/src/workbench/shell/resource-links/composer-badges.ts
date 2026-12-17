@@ -65,6 +65,7 @@ export const createComposerBadges = (
       const shift = returned.length - current.length;
       const newer = state.text === current ? picks(current) : [];
       syncBadges(returned, [...submitted, ...newer.map((pick) => ({ ...pick, offset: shift + pick.offset }))]);
+      return () => syncBadges(current, newer);
     };
   };
   return { picks, syncBadges, capturePicks };

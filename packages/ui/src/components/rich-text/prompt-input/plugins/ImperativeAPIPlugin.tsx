@@ -5,6 +5,8 @@ import { $restoreReferences, registerPromptReferenceBoundaries } from "../../sha
 import { ReferenceSearchContext } from "../../shared/reference-context";
 import { generateEditorStateFromString } from "../utils";
 
+export const RESTORE_REFERENCES_TAG = "restore-references";
+
 export interface PromptEditorRef {
   /** Replace text and report it through onChange with its matching editor state. */
   setEditorValue: (value: string) => void;
@@ -16,7 +18,11 @@ export function ImperativeAPIPlugin({ editorRef }: { editorRef: React.ForwardedR
   useLayoutEffect(() => registerPromptReferenceBoundaries(editor), [editor]);
   const picks = useContext(ReferenceSearchContext)?.picks;
   useLayoutEffect(() => {
-    if (picks) editor.update(() => $restoreReferences(picks), { tag: HISTORY_MERGE_TAG });
+    if (picks)
+      editor.update(() => $restoreReferences(picks), {
+        tag: [HISTORY_MERGE_TAG, RESTORE_REFERENCES_TAG],
+        discrete: true,
+      });
   }, [editor, picks]);
 
   useImperativeHandle(

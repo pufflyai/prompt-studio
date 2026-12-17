@@ -19,7 +19,7 @@ import { CommentPlugin } from "./plugins/CommentPlugin/CommentPlugin";
 import { CommentNode } from "./plugins/CommentPlugin/nodes/CommentNode/CommentNode";
 import { CommandMenuPlugin, type PromptCommand } from "./plugins/command-menu-plugin";
 import { FocusRequestPlugin } from "./plugins/focus-request-plugin";
-import { ImperativeAPIPlugin, type PromptEditorRef } from "./plugins/ImperativeAPIPlugin";
+import { ImperativeAPIPlugin, type PromptEditorRef, RESTORE_REFERENCES_TAG } from "./plugins/ImperativeAPIPlugin";
 import { KeyboardShortcutPlugin } from "./plugins/KeyboardShortcutPlugin";
 import { PreserveSelectionPlugin, type PromptSelectionSnapshot } from "./plugins/preserve-selection-plugin";
 import { SkillCommandsContext } from "./skill-badge";
@@ -98,7 +98,7 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
         <OnChangePlugin
           ignoreSelectionChange
           ignoreHistoryMergeTagChange={false}
-          onChange={(editorState) => {
+          onChange={(editorState, _editor, tags) => {
             editorState.read(() => {
               // handle comment blocks properly
               const root = $getRoot();
@@ -106,6 +106,13 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
 
               // A pre-submit remount clears the editor before the host reads its picks.
               const badges = references ? $promptBadges() : [];
+              // Restoring the saved buttons must not count as typing. A late
+              // delivery can still remove a returned, otherwise untouched draft.
+              if (tags.has(RESTORE_REFERENCES_TAG)) {
+                previousTextRef.current = rawText;
+                previousPicks.current = badges;
+                return;
+              }
               if (rawText) references?.syncBadges?.(rawText, badges);
               // Two recalled messages can have the same aliases but different targets.
               const prior = previousPicks.current;

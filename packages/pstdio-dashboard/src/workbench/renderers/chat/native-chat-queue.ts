@@ -92,6 +92,10 @@ export type NativeQueueMutation = (
   extra?: Pick<QueueAction, "prompt" | "direction" | "steps" | "target" | "placement">,
 ) => Promise<void>;
 
+// Queue writes compare the captured payload against the server's receipt.
+// Never rebase a display alias in place of its original Markdown.
+const submittedItem = (item: QueuedFollowUp) => queuedReferences.get(item)?.original ?? item;
+
 export const queuedChatGestures = (
   items: ChatQueuedRequest[] | undefined,
   mutate: NativeQueueMutation,
@@ -103,18 +107,19 @@ export const queuedChatGestures = (
   const run = (work: () => Promise<unknown>) => void Promise.resolve().then(work).catch(report);
   const find = (id: string) => findQueuedChatRequest(items, id);
   return {
-    onQueuedFollowUpRemove: (id, item) => run(() => mutate("remove", item ?? find(id))),
+    onQueuedFollowUpRemove: (id, item) => run(() => mutate("remove", item ? submittedItem(item) : find(id))),
     onQueuedFollowUpMove: (id, direction, steps, selection) =>
       run(() =>
-        mutate("move", selection?.source ?? find(id), {
+        mutate("move", selection ? submittedItem(selection.source) : find(id), {
           direction,
           steps,
-          target: selection?.target,
+          target: selection?.target && submittedItem(selection.target),
           placement: selection?.placement,
         }),
       ),
-    onQueuedFollowUpCombine: (source, target) => mutate("combine", source, { target }),
-    onQueuedFollowUpSteer: (item) => mutate("steer", item),
+    onQueuedFollowUpCombine: (source, target) =>
+      mutate("combine", submittedItem(source), { target: submittedItem(target) }),
+    onQueuedFollowUpSteer: (item) => mutate("steer", submittedItem(item)),
   };
 };
 

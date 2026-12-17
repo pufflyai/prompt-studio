@@ -136,6 +136,58 @@ const checkFailedPicks = async (current: NonNullable<ReturnType<typeof useCompos
   await existing.dispose();
 };
 
+const checkQueuedReceipt = async (
+  references: NonNullable<ReturnType<typeof useComposerReferences>>,
+  links: ResourceRef[][],
+) => {
+  for (const early of [false, true]) {
+    const count = links.length;
+    const queued = Promise.withResolvers<string>();
+    const fail = Promise.withResolvers<never>();
+    const session = createChatSession({
+      initial: { streaming: true },
+      query: async () => ({}),
+      action: async (action) => {
+        if (action.type !== "submit") throw new Error("Expected submit");
+        queued.resolve(action.text);
+        return fail.promise;
+      },
+    });
+    const handlers = nativeChatSendHandlers({
+      host: {},
+      session,
+      conversation: { streaming: true },
+      draft,
+      resource: sessionRef,
+      references,
+      run: session.run,
+    });
+    const sending = handlers.onSubmitMessage("Check #PS-123", []);
+    const prompt = await queued.promise;
+    const newer = "Next #PS-123";
+    const target = defaultPageResourceCodec.toUri(report);
+    if (!early) {
+      // The next draft has the same label but a different, explicitly picked target.
+      references.syncBadges(newer, [{ offset: 5, text: "#PS-123", target }]);
+      session.changeDraft({ text: newer });
+    }
+    const receipt = () => session.accept({ revision: 1, snapshot: { queuedFollowUps: [{ id: "saved", prompt }] } });
+    if (early) receipt();
+    fail.reject(new Error("response lost"));
+    await sending.catch(() => {});
+    if (!early) {
+      expect(links).toHaveLength(count);
+      receipt();
+      expect(session.getSnapshot().draft.text).toBe(newer);
+      expect(references.picks(newer).map((badge) => badge.target)).toEqual([target]);
+      references.prune("");
+    }
+    await Promise.resolve();
+    expect(links.slice(count)).toEqual([[sessionRef, ticket]]);
+    await session.dispose();
+  }
+};
+
 test("only successful submissions link their own session and a failed link can retry without reposting", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
@@ -328,6 +380,7 @@ test("only successful submissions link their own session and a failed link can r
     await expect(handlers.onSubmitMessage("second", [])).rejects.toThrow("Wait for the current message");
     await firstSend;
     await checkFailedPicks(current, prompt);
+    await checkQueuedReceipt(current, links);
     await session.dispose();
   } finally {
     act(() => root?.unmount());
