@@ -1,11 +1,10 @@
-import { Box, Button, Card, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, Card, HStack, Stack } from "@chakra-ui/react";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import { useEffect, useState } from "react";
 import type { MemoryCategory } from "../memory-categories";
 import { nextOccurrence } from "../routine-config";
 import { projectStatusCheck } from "../supervisor-defaults";
 import { AddMemory, DeleteMemoryPrompt, MemoryCard, MemoryList } from "./memory-card";
-import { ProposalReview } from "./memory-proposals";
 import { AddRoutine, RoutineCard } from "./routine-card";
 import { RoutineEditor } from "./routine-editor";
 import type { Translate } from "./shared";
@@ -20,13 +19,6 @@ export function PreviewMemories({ t }: { t: Translate }) {
     { id: "project", category: "project", content: "**Project codename:** Riverstone" },
     { id: "workflow", category: "workflow", content: "Run focused checks before proposing a change." },
   ]);
-  const [pending, setPending] = useState(true);
-  const proposed = {
-    id: "notes",
-    category: "preferences",
-    content: "Keep release notes short and lead with the user benefit.",
-  } as const;
-  const before = entries.map(({ content }) => content).join("\n\n");
   const [edit, setEdit] = useState<PreviewEntry>();
   const [deleting, setDeleting] = useState(false);
   const close = () => {
@@ -95,31 +87,6 @@ export function PreviewMemories({ t }: { t: Translate }) {
             ),
           )}
         </MemoryList>
-      )}
-      <Text as="h2" mt="md" textStyle="label/M/medium">
-        Review proposals
-      </Text>
-      {pending ? (
-        <MemoryList>
-          <Box p="sm">
-            <ProposalReview
-              t={t}
-              editing={!!edit}
-              proposal={{
-                candidate: { reason: "You asked for shorter release notes in the last two reviews." },
-                messages: [{ id: "note", text: "Please keep release notes short and start with the user benefit." }],
-                before,
-                after: [before, proposed.content].filter(Boolean).join("\n\n"),
-              }}
-              onDecide={(decision) => {
-                if (decision === "approve") setEntries([...entries, proposed]);
-                setPending(false);
-              }}
-            />
-          </Box>
-        </MemoryList>
-      ) : (
-        <Text color="fg.muted">No pending proposals.</Text>
       )}
     </Stack>
   );

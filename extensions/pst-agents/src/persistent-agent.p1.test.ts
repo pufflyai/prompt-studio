@@ -122,19 +122,14 @@ describe("approved project knowledge", () => {
     expect(revisions.records).toHaveLength(1);
   });
 
-  test("accepts an exact Unicode limit and rejects an over-capacity batch without changing the saved revision", async () => {
+  test("saves long memory without a document character cap", async () => {
     const { ctx, agent } = await fixture();
     const saved = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
-      { kind: "add", entryId: "fact", content: "e\u0301".repeat(2200), provenance },
+      { kind: "add", entryId: "first", content: "e\u0301".repeat(10_000), provenance },
+      { kind: "add", entryId: "second", content: "x".repeat(10_000), provenance },
     ]);
-    expect(saved).toMatchObject({ used: 2200, limit: 2200, markdown: "é".repeat(2200) });
-
-    await expect(
-      applyMemory(ctx.storage, agent.id, saved.revision, [
-        { kind: "replace", entryId: "fact", content: "é".repeat(2199), provenance },
-        { kind: "add", entryId: "second", content: "x", provenance },
-      ]),
-    ).rejects.toThrow("free 2");
+    expect(saved).toMatchObject({ used: 20_002, markdown: `${"é".repeat(10_000)}\n\n${"x".repeat(10_000)}` });
+    expect(saved).not.toHaveProperty("limit");
     expect(await readMemory(ctx.storage, agent.id)).toEqual(saved);
   });
 

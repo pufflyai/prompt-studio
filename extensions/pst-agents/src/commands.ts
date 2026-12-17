@@ -138,10 +138,7 @@ const memoryRead = defineCommand({
 export const memoryApply = defineCommand({
   id: "memory.apply",
   title: l10n("agents.memoryApply", "Save project memory"),
-  description: l10n(
-    "agents.memoryApplyDescription",
-    "Apply an entire batch to the current local MEMORY.md revision. The saved document fits 2,200 Unicode characters, including separators.",
-  ),
+  description: l10n("agents.memoryApplyDescription", "Apply an entire batch to the current local MEMORY.md revision."),
   cli: true,
   params: {
     agentId,

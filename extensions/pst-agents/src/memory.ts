@@ -12,11 +12,11 @@ import {
   stageMarkdown,
 } from "./storage";
 
-export const memoryLimit = 2200;
 const maxEntries = 128;
 const entryId = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
 const source = z
   .strictObject({
+    // Entries approved before memory proposals were removed keep "approved-learning".
     kind: z.enum(["user-authored", "correction", "verified-fact", "approved-learning"]),
     sessionId: z.string().min(1).max(100).optional(),
     requestId: z.string().min(1).max(100).optional(),
@@ -56,7 +56,6 @@ const revisionSchema = z.strictObject({
   entries: z.array(entryInfo),
   previousRevision: z.string().optional(),
   restoredFrom: z.string().optional(),
-  pendingLearning: z.boolean().optional(),
 });
 type Entry = z.infer<typeof entryInput>;
 
@@ -67,7 +66,6 @@ export async function readMemory(storage: ExtensionStorageApi, agentId: string, 
     "Memory revision not found.",
   );
   const metadata = revisionSchema.parse(record.value);
-  if (metadata.pendingLearning) throw new Error("This learning revision has not been approved.");
   if (metadata.agentId !== agentId) throw new Error("Memory revision not found.");
   const markdown = await readMarkdown(storage, record.asset);
   let start = 0;
@@ -76,7 +74,7 @@ export async function readMemory(storage: ExtensionStorageApi, agentId: string, 
     start += length + 2;
     return { ...entry, content };
   });
-  return { ...metadata, entries, markdown, limit: memoryLimit };
+  return { ...metadata, entries, markdown };
 }
 
 export async function stageMemory(
@@ -88,11 +86,6 @@ export async function stageMemory(
   if (entries.length > maxEntries) throw new Error(`Keep at most ${maxEntries} memory entries.`);
   const markdown = entries.map(({ content }) => content).join("\n\n");
   const used = Array.from(markdown).length;
-  if (used > memoryLimit) {
-    throw new Error(
-      `MEMORY.md uses ${used}/${memoryLimit} characters. Shorten it to free ${used - memoryLimit} characters.`,
-    );
-  }
   if (new Set(entries.map(({ content }) => content)).size !== entries.length) {
     throw new Error("Project memory already contains identical text.");
   }
@@ -109,7 +102,7 @@ export async function stageMemory(
     previousRevision: agent.memoryRevision,
     ...(restoredFrom ? { restoredFrom } : {}),
   };
-  return { observed, asset, metadata, result: { ...metadata, entries, markdown, limit: memoryLimit } };
+  return { observed, asset, metadata, result: { ...metadata, entries, markdown } };
 }
 
 function editEntry(entries: Map<string, Entry>, operation: MemoryOperation) {
@@ -137,18 +130,16 @@ export async function planMemory(
   agentId: string,
   expectedRevision: string,
   input: unknown,
-  provenance: "manual" | "learning-proposal" = "manual",
 ) {
   const operations = operationsSchema.parse(input);
   if (
-    provenance === "manual" &&
     operations.some(
       (op) =>
         (op.kind === "add" || op.kind === "replace") &&
         op.provenance.some((source) => source.kind === "approved-learning"),
     )
   )
-    throw new Error("Learning provenance requires an approved proposal.");
+    throw new Error("Only entries saved from approved proposals keep approved-learning provenance.");
   const observed = await loadAgent(storage, agentId);
   if (observed.agent.memoryRevision !== expectedRevision) throw new StaleRevision();
   const current = await readMemory(storage, agentId, expectedRevision);
