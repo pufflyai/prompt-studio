@@ -87,8 +87,8 @@ const presentSavedRequests = (
     }
     if (hasDeliveredChatMessage(messages, delivery.id, request.attachments)) continue;
     const send = pending.find((item) => item.direct && item.deliveryId === delivery.id);
-    // The send that owns this delivery shows its own message.
-    if (send && !send.uncertainDelivery) continue;
+    // The send that owns this delivery shows its own message, unless it failed or is unconfirmed.
+    if (send && !send.uncertainDelivery && !send.failure) continue;
     // Unconfirmed input stays visible in the queue once its run ends or is replaced.
     const current = !request.activeRunStartedAt || request.activeRunStartedAt === delivery.runStartedAt;
     if (!send && live && current) held.push(heldDeliveryMessage(request, delivery.id));

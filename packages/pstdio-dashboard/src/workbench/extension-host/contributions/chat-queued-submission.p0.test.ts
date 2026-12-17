@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { UnresolvedSubmissionError } from "@pstdio/ui";
 import { visibleChatDraftAttachments } from "./chat-pending-submission";
 import { createChatSession } from "./chat-session";
 
@@ -54,6 +55,34 @@ test("a direct send's held row identifies it while the agent has not read it yet
   await sending;
   expect(chat.getSnapshot().messages).toEqual([{ ...echo, animationKey: sent[0]!.id }]);
   expect(chat.getSnapshot().queuedFollowUps).toHaveLength(0);
+  await chat.dispose();
+});
+
+test("a direct send whose response is lost keeps its held delivery visible", async () => {
+  const response = Promise.withResolvers<{ status: "accepted"; deliveryId: string }>();
+  const recovery = { copyDraft: async () => {}, dismiss: () => {}, discard: () => {}, isRetained: () => true };
+  const chat = createChatSession({
+    initial: { streaming: true },
+    query: async () => ({}),
+    action: async () => ({}),
+    trackSubmission: async (_action, execute) => {
+      await execute().catch(() => {});
+      throw new UnresolvedSubmissionError(recovery);
+    },
+  });
+  const input = { ...action, attachments: [] };
+  const sending = chat.run(input, undefined, () => response.promise);
+  const held = { id: "held", prompt: input.text, steeringDelivery: { id: "direct", runStartedAt: "run" } };
+  chat.accept({ revision: 1, snapshot: { queuedFollowUps: [held] } });
+  expect(chat.getSnapshot().pending?.[0]?.deliveryId).toBe("direct");
+  response.reject(new Error("Response lost"));
+  await expect(sending).rejects.toThrow("Creation could not be confirmed");
+  expect(chat.getSnapshot().pending?.[0]).toMatchObject({ deliveryId: "direct", unresolved: expect.anything() });
+  // The send renders no message after an unresolved failure, so its held row stays visible.
+  expect(chat.getSnapshot().queuedFollowUps).toMatchObject([{ id: "held", steeringDelivery: { id: "direct" } }]);
+  expect(chat.getSnapshot().messages.filter((message) => message.role === "user")).toEqual([]);
+  chat.accept({ revision: 2, snapshot: { streaming: false, queuedFollowUps: [held] } });
+  expect(chat.getSnapshot().queuedFollowUps).toMatchObject([{ id: "held" }]);
   await chat.dispose();
 });
 
