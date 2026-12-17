@@ -1,6 +1,6 @@
 import "../theme/rich-text-theme.css";
 
-import { Flex, useRecipe } from "@chakra-ui/react";
+import { Box, Flex, useRecipe } from "@chakra-ui/react";
 import { ClickableLinkPlugin } from "@lexical/react/LexicalClickableLinkPlugin";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
@@ -109,49 +109,79 @@ function RichMessageContent(props: RichMessageProps) {
       overflow="hidden"
       overflowX={scrollable ? undefined : "auto"}
     >
-      <MarkdownUrlProvider resolver={resolveMarkdownUrl}>
-        <MarkdownTableSettingsContext value={CHAT_TABLE_SETTINGS}>
-          <LexicalComposer initialConfig={initialConfig}>
-            <RichMessageStatePlugin
-              body={body}
-              resolver={resolveMarkdownUrl}
-              isEditable={isEditable}
-              streaming={streaming}
-              loadedRef={loadedRef}
-              sourceDocumentRef={sourceDocumentRef}
-            />
-            {isEditable ? <LinkPlugin /> : null}
-            <ChatLinkPlugin />
-            <ClickableLinkPlugin newTab />
-            {isEditable ? <ListPlugin /> : null}
-            <ListMarkerWidthPlugin />
-            {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
-            {!streaming ? <CodeHighlightingPlugin /> : null}
-            {isEditable ? <ImportCodeBlocksPlugin /> : null}
-            <EquationPlugin />
-            <RichTextPlugin
-              contentEditable={<ContentEditable fullWidth={fullWidth} isRichMessage scrollable={scrollable} />}
-              ErrorBoundary={LexicalErrorBoundary}
-            />
-            {shouldTrackChanges ? (
-              <OnChangePlugin
-                ignoreSelectionChange
-                ignoreHistoryMergeTagChange={false}
-                onChange={(editorState, _editor, tags) => {
-                  if (tags.has(SOURCE_IMPORT_TAG)) return;
-                  editorState.read(() => {
-                    const root = $getRoot();
-                    const markdownBody = sourceDocumentRef.current?.exportFromLexical(root) ?? "";
-                    onChange?.(joinFrontmatter(frontmatter, markdownBody));
-                  });
-                }}
+      {/* Diagnostic only. Isolate editor setup for read-only unformatted paragraphs. */}
+      {!debug &&
+      !isEditable &&
+      !scrollable &&
+      fullWidth &&
+      !streaming &&
+      /^[a-zA-Z][a-zA-Z0-9 ,.!?'":;]*$/.test(body) ? (
+        <Box width="100%" minH="100%">
+          <Box
+            data-testid="content-editable"
+            contentEditable={false}
+            height="fit-content"
+            minH="100%"
+            width="100%"
+            maxWidth="100%"
+            marginInline="0"
+            textStyle="paragraph/M/regular"
+            fontFamily="document"
+            fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
+            position="relative"
+            outline="none"
+            style={{ whiteSpace: "pre-wrap", overflowWrap: "break-word" }}
+          >
+            <p className="rich-text__p">
+              <span>{body}</span>
+            </p>
+          </Box>
+        </Box>
+      ) : (
+        <MarkdownUrlProvider resolver={resolveMarkdownUrl}>
+          <MarkdownTableSettingsContext value={CHAT_TABLE_SETTINGS}>
+            <LexicalComposer initialConfig={initialConfig}>
+              <RichMessageStatePlugin
+                body={body}
+                resolver={resolveMarkdownUrl}
+                isEditable={isEditable}
+                streaming={streaming}
+                loadedRef={loadedRef}
+                sourceDocumentRef={sourceDocumentRef}
               />
-            ) : null}
-            <ToggleEditablePlugin isEditable={isEditable} />
-            {debug && <TreeViewPlugin />}
-          </LexicalComposer>
-        </MarkdownTableSettingsContext>
-      </MarkdownUrlProvider>
+              {isEditable ? <LinkPlugin /> : null}
+              <ChatLinkPlugin />
+              <ClickableLinkPlugin newTab />
+              {isEditable ? <ListPlugin /> : null}
+              <ListMarkerWidthPlugin />
+              {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
+              {!streaming ? <CodeHighlightingPlugin /> : null}
+              {isEditable ? <ImportCodeBlocksPlugin /> : null}
+              <EquationPlugin />
+              <RichTextPlugin
+                contentEditable={<ContentEditable fullWidth={fullWidth} isRichMessage scrollable={scrollable} />}
+                ErrorBoundary={LexicalErrorBoundary}
+              />
+              {shouldTrackChanges ? (
+                <OnChangePlugin
+                  ignoreSelectionChange
+                  ignoreHistoryMergeTagChange={false}
+                  onChange={(editorState, _editor, tags) => {
+                    if (tags.has(SOURCE_IMPORT_TAG)) return;
+                    editorState.read(() => {
+                      const root = $getRoot();
+                      const markdownBody = sourceDocumentRef.current?.exportFromLexical(root) ?? "";
+                      onChange?.(joinFrontmatter(frontmatter, markdownBody));
+                    });
+                  }}
+                />
+              ) : null}
+              <ToggleEditablePlugin isEditable={isEditable} />
+              {debug && <TreeViewPlugin />}
+            </LexicalComposer>
+          </MarkdownTableSettingsContext>
+        </MarkdownUrlProvider>
+      )}
     </Flex>
   );
 }
