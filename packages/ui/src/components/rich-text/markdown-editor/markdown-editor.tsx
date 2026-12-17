@@ -183,6 +183,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   return (
     <Flex
       ref={editorContainerRef}
+      data-markdown-editor=""
       className="rich-text"
       justifyContent="space-between"
       width="100%"
