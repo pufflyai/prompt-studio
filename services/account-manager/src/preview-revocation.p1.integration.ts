@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { createAuthorityFixture, deviceProfile, provisionAccount } from "./authority.fixture";
 import * as implementation from "./index";
 import { authenticationConfig } from "./manager-authentication.fixture";
@@ -26,6 +27,7 @@ function controllerFixture() {
   const cookies = new Map<string, string>();
   const revoked = new Set<string>();
   let unavailable = false;
+  const issued: string[] = [];
   function handle(request: Request) {
     const url = new URL(request.url);
     const token = request.headers.get("authorization")?.slice(7) ?? "";
@@ -38,6 +40,7 @@ function controllerFixture() {
       const id = crypto.randomUUID();
       const token = crypto.randomUUID();
       tokens.set(token, id);
+      issued.push(id);
       return Response.json({ key: { id }, token });
     }
     if (request.method === "DELETE") {
@@ -61,6 +64,7 @@ function controllerFixture() {
   }
   return {
     handle,
+    lastKeyRevoked: () => revoked.has(issued.at(-1)!),
     setUnavailable(value: boolean) {
       unavailable = value;
     },
@@ -90,8 +94,10 @@ test("open preview cookies follow device removal and account disable across work
   });
   const manager = implementation.createManagerHandler(auth, config.origin);
   const upstream = controllerFixture();
+  let beforeRegistration: (() => Promise<void>) | undefined;
   const transport = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
+    if (request.url.endsWith("/preview-keys") && beforeRegistration) await beforeRegistration();
     return new URL(request.url).origin === config.origin ? manager(request) : upstream.handle(request);
   }) as typeof fetch;
   const service = { controller, previewServiceToken, managerOrigin: config.origin };
@@ -99,14 +105,18 @@ test("open preview cookies follow device removal and account disable across work
     { ...service, allowLaunch: false, preview: { api: new URL(config.origin), views } },
     transport,
   );
-  async function open(device: { deviceId: string; token: string }) {
+  async function invite(device: { deviceId: string; token: string }, client = gateway) {
     const { access_token } = await auth.workspaceAccess!.issue(device.token, device.deviceId);
-    const result = await gateway(
+    const result = await client(
       new Request(`https://workspaces.example.test/v1/workspaces/${workspaceId}/previews/web`, {
         method: "POST",
         headers: { authorization: `Bearer ${access_token}` },
       }),
     );
+    return result;
+  }
+  async function open(device: { deviceId: string; token: string }) {
+    const result = await invite(device);
     expect(result.status).toBe(200);
     return upstream.exchange(new URL((await result.json()).url).searchParams.get("token")!);
   }
@@ -122,7 +132,24 @@ test("open preview cookies follow device removal and account disable across work
     );
     const status = () => [a, b, c, d].map(upstream.read);
     expect(status()).toEqual([200, 200, 200, 200]);
-    await owner.removeDevice({ accountId, deviceId: first.deviceId });
+    beforeRegistration = async () => {
+      await owner.removeDevice({ accountId, deviceId: first.deviceId });
+    };
+    expect((await invite(first)).status).toBe(401);
+    expect(upstream.lastKeyRevoked()).toBe(true);
+    beforeRegistration = undefined;
+    // Simulate a deployment with a mismatched service token while the user grant is valid.
+    const unavailable = createWorkspaceGateway(
+      {
+        ...service,
+        previewServiceToken: crypto.randomUUID(),
+        allowLaunch: false,
+        preview: { api: new URL(config.origin), views },
+      },
+      transport,
+    );
+    expect((await invite(second, unavailable)).status).toBe(503);
+    expect(upstream.lastKeyRevoked()).toBe(true);
     await owner.registerDevice({ accountId, ...deviceProfile(first.deviceId) });
     upstream.setUnavailable(true);
     await expect(revokePendingPreviews(service, transport)).rejects.toThrow("pending");
@@ -146,3 +173,101 @@ test("open preview cookies follow device removal and account disable across work
     await Promise.all([auth.close(), owner.close()]);
   }
 }, 15000);
+
+// The external controller checkout is available for deployment verification (see infra/helm/README.md).
+if (process.env.POCKETCODER_SRC) {
+  const { createPreviewFlow } = await import(
+    `${process.env.POCKETCODER_SRC}/packages/server/src/previews/preview-flow-fixture.ts`
+  );
+  test("PocketCoder top-level cookies end selectively after removal and disable", async () => {
+    const owner = fixture.owner();
+    const accountId = await provisionAccount(owner, false);
+    const config = authenticationConfig(fixture.databaseUrl);
+    const previewServiceToken = crypto.randomUUID();
+    const auth = implementation.createManagerAuthentication({
+      ...config,
+      workspaceApiBaseUrl: "https://api.example.org",
+      previewServiceToken,
+    });
+    const manager = implementation.createManagerHandler(auth, config.origin);
+    const flow = await createPreviewFlow();
+    const { server, baseUrl, workspace, publicViews } = flow;
+    const { principal } = await server.store.getMachineKeyWithPrincipal(server.keyId);
+    await server.store.updatePrincipal(principal.id, [...principal.scopes, "keys:write"], principal.templateNames);
+    const service = {
+      managerOrigin: config.origin,
+      previewServiceToken,
+      controller: { origin: baseUrl, issuer: config.origin, operatorToken: server.token, templates: ["fixture-echo"] },
+    };
+    const transport = (async (input: string | URL, init?: RequestInit) => {
+      const url = new URL(input);
+      if (url.origin === config.origin) return manager(new Request(input, init));
+      // Map the pre-created fixture workspace to the enrolled account.
+      if (url.pathname === "/v1/principals")
+        return Response.json({
+          items: [
+            {
+              id: principal.id,
+              name:
+                "pstdio-cloud-" +
+                createHash("sha256")
+                  .update(JSON.stringify([config.origin, accountId]))
+                  .digest("hex"),
+              templates: principal.templateNames,
+            },
+          ],
+        });
+      return fetch(input, init);
+    }) as typeof fetch;
+    const gateway = createWorkspaceGateway(
+      {
+        ...service,
+        allowLaunch: false,
+        preview: { api: new URL(publicViews.apiOrigin), views: new URL(publicViews.origin) },
+      },
+      transport,
+    );
+    const timer = startPreviewRevocations(service, transport);
+    try {
+      for (let i = 0; i < 100 && (await server.store.getWorkspace(workspace.id)).state !== "ready"; i++)
+        await Bun.sleep(50);
+      async function open(device: { token: string; deviceId: string }) {
+        const { access_token } = await auth.workspaceAccess!.issue(device.token, device.deviceId);
+        const res = await gateway(
+          new Request(`${publicViews.apiOrigin}/v1/workspaces/${workspace.id}/previews/web`, {
+            method: "POST",
+            headers: { authorization: `Bearer ${access_token}` },
+          }),
+        );
+        expect(res.status).toBe(200);
+        const url = new URL((await res.json()).url);
+        const headers = { host: url.host, "x-forwarded-host": url.host, "x-forwarded-proto": "https" };
+        const exchange = await fetch(baseUrl + url.pathname + url.search, { headers, redirect: "manual" });
+        expect(exchange.status).toBe(303);
+        const cookie = exchange.headers.get("set-cookie")!.split(";")[0]!;
+        return async () => {
+          const page = await fetch(`${baseUrl}/`, { headers: { ...headers, cookie } });
+          await page.text();
+          return page.status;
+        };
+      }
+      const first = await owner.registerDevice({ accountId, ...deviceProfile() });
+      const second = await owner.registerDevice({ accountId, ...deviceProfile() });
+      const a = await open(first);
+      const b = await open(second);
+      const c = await open(second);
+      const statuses = () => Promise.all([a(), b(), c()]);
+      expect(await statuses()).toEqual([200, 200, 200]);
+      await owner.removeDevice({ accountId, deviceId: first.deviceId });
+      await Bun.sleep(1600);
+      expect(await statuses()).toEqual([401, 200, 200]);
+      await owner.disable({ accountId, requestId: "disable" });
+      await Bun.sleep(1600);
+      expect(await statuses()).toEqual([401, 401, 401]);
+    } finally {
+      clearInterval(timer);
+      await flow.close();
+      await Promise.all([auth.close(), owner.close()]);
+    }
+  }, 20000);
+}

@@ -3,7 +3,6 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, sql } from "drizzle-
 import { z } from "zod";
 import { digestCredential } from "./credential";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
-import { DeviceAccessDenied } from "./renewal-errors";
 import { previewKeys } from "./schema";
 
 export const requestPreviewKeyRevocation = (
@@ -41,7 +40,7 @@ export function previewKeyService(
 ) {
   return async (token: string, request: Request) => {
     if (!secret || !timingSafeEqual(Buffer.from(digestCredential(token)), Buffer.from(digestCredential(secret))))
-      throw new DeviceAccessDenied();
+      return null;
     const input = command.parse(await request.json());
     if (input.action === "register") {
       await register(input.grant, {

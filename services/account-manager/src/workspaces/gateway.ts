@@ -1,6 +1,7 @@
 import { identitySchema } from "pstdio-sync-contracts";
 import { z } from "zod";
 import { readBearer } from "../device-http";
+import { DeviceAccessDenied } from "../renewal-errors";
 import { type ControllerOptions, createWorkspaceController } from "./controller";
 import { jobFamily } from "./job-template";
 import { jobRequest, lookupJob, submitJob, type WorkspaceJobs } from "./jobs";
@@ -42,6 +43,11 @@ const workspaceCreate = z.strictObject({
 });
 const reply = (status: number, body: unknown) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
+
+const gatewayFailure = (error: unknown) =>
+  error instanceof DeviceAccessDenied
+    ? reply(401, { error: "Cloud sign-in required" })
+    : reply(503, { error: "Cloud Workspaces unavailable" });
 
 type Operation =
   | { kind: "users" }
@@ -288,8 +294,8 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
       if (target.kind === "users" || target.kind === "monitoring")
         return await operatorRead(target, identity.accountId, url, grant, incoming.signal);
       return await forward(target, incoming, identity, grant, url);
-    } catch {
-      return reply(503, { error: "Cloud Workspaces unavailable" });
+    } catch (error) {
+      return gatewayFailure(error);
     }
   };
 }

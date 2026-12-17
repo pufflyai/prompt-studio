@@ -234,7 +234,10 @@ const workspaceAccessRoute = (auth: Authentication, request: Request, path: stri
   const access = auth.workspaceAccess;
   if (!access) return json({ error: "Cloud Workspaces unavailable" }, 404);
   const token = bearer(request);
-  if (previews) return access.previewKeys(token, request).then((body) => json(body));
+  if (previews)
+    return access
+      .previewKeys(token, request)
+      .then((body) => (body ? json(body) : json({ error: "Preview service access required" }, 403)));
   if (users)
     return access.check(token).then(async ({ accountId }) => {
       const cursor = z

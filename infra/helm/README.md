@@ -61,6 +61,18 @@ delay pending revocations. Keep the worker credential configured until all
 previews expire, including when disabling new previews. Drain old previews
 before upgrading because earlier versions did not record their issuing keys.
 
+To verify cookie revocation before deployment, install dependencies in the
+pinned PocketCoder checkout with `bun install --frozen-lockfile`. From
+`services/account-manager`, run the following against a disposable PostgreSQL
+test instance with permission to create roles and databases. The external
+fixture starts a controller and supervisor on loopback. Without the checkout,
+the isolated integration suite exercises delivery with a controller fixture.
+
+```sh
+POCKETCODER_SRC=/absolute/path/to/pocketcoder MANAGER_TEST_ADMIN_URL="$TEST_DATABASE_URL" \
+  bun --no-env-file test ./src/preview-revocation.p1.integration.ts
+```
+
 Bootstrap a non-owner PocketCoder principal for the Workspace API with
 `principals:admin`, `keys:write`, `templates:read`, `workspaces:create`,
 `workspaces:read`, `workspaces:cancel`, `logs:read`, `conversations:read`,

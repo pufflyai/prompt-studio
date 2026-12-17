@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DeviceAccessDenied } from "../renewal-errors";
 import type { ControllerOptions } from "./controller";
 
 interface Service {
@@ -20,9 +21,24 @@ async function command(service: Service, body: unknown, request: typeof fetch) {
   });
   if (!response.ok) {
     await response.body?.cancel();
+    if (response.status === 401) throw new DeviceAccessDenied();
     throw new Error("Preview key service unavailable");
   }
   return response.json();
+}
+
+async function revokeKey(service: Service, principalId: string, keyId: string, request: typeof fetch) {
+  const response = await request(new URL(`/v1/principals/${principalId}/keys/${keyId}`, service.controller.origin), {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${service.controller.operatorToken}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(3000),
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error("Controller key revocation failed");
+  }
+  z.object({ revoked: z.literal(true) }).parse(await response.json());
 }
 
 export async function registerPreviewKey(
@@ -31,38 +47,33 @@ export async function registerPreviewKey(
   key: { principalId: string; keyId: string; expires: number },
   request: typeof fetch,
 ) {
-  const result = await command(
-    service,
-    {
-      action: "register",
-      grant,
-      principalId: key.principalId,
-      keyId: key.keyId,
-      expiresAt: new Date(key.expires).toISOString(),
-    },
-    request,
-  );
-  z.object({ registered: z.literal(true) }).parse(result);
+  try {
+    const result = await command(
+      service,
+      {
+        action: "register",
+        grant,
+        principalId: key.principalId,
+        keyId: key.keyId,
+        expiresAt: new Date(key.expires).toISOString(),
+      },
+      request,
+    );
+    z.object({ registered: z.literal(true) }).parse(result);
+  } catch (error) {
+    // No grant or invitation has been created. Discard the unused credential even on a lost response.
+    await revokeKey(service, key.principalId, key.keyId, request).catch(() =>
+      console.warn("Could not revoke unused preview key"),
+    );
+    throw error;
+  }
 }
 
 export async function revokePendingPreviews(service: Service, request = fetch) {
   const { keys } = pending.parse(await command(service, { action: "poll" }, request));
   const results = await Promise.allSettled(
     keys.map(async ({ principalId, keyId }) => {
-      const response = await request(
-        new URL(`/v1/principals/${principalId}/keys/${keyId}`, service.controller.origin),
-        {
-          method: "DELETE",
-          headers: { authorization: `Bearer ${service.controller.operatorToken}` },
-          redirect: "error",
-          signal: AbortSignal.timeout(3000),
-        },
-      );
-      if (!response.ok) {
-        await response.body?.cancel();
-        throw new Error("Controller key revocation failed");
-      }
-      z.object({ revoked: z.literal(true) }).parse(await response.json());
+      await revokeKey(service, principalId, keyId, request);
       return keyId;
     }),
   );
