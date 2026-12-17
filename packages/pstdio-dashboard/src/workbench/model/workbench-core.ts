@@ -277,7 +277,7 @@ export const createWorkbench = (input: createWorkbenchInput = {}) => {
     placeholders,
     pageLocations,
     pages,
-    navigation: createCoreNavigationRegistry(() => core),
+    navigation: createCoreNavigationRegistry(() => core, input.openHref),
     navigationTrees,
     panelMenuState,
     preferences: createPreferenceRegistry({ persistence: input.preferencePersistence }),

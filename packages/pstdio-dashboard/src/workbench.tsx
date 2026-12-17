@@ -37,6 +37,7 @@ import { getDashboardSelectedProjectId } from "./shared/app/project-context";
 import { getCachedDashboardExtensionMetadata } from "./shared/extensions/workbench-extension-contributions";
 import { resolveDashboardPersistenceScope } from "./shared/workbench/dashboard-persistence-scope";
 import { DASHBOARD_SIDENAV_REGION_SIZE } from "./shared/workbench/dashboard-sidenav";
+import { createDashboardHrefOpener } from "./shared/workbench/open-project-page-url";
 
 export { dashboardWorkbenchStorageNamespace } from "@/shared/app/dashboard-workbench-storage-keys";
 
@@ -142,6 +143,8 @@ export const createDashboardWorkbench = (input: CreateDashboardWorkbenchInput = 
       sidenav: { size: DASHBOARD_SIDENAV_REGION_SIZE },
     },
     resolvePagePersistenceScope: resolveDashboardPersistenceScope,
+    // Prompt Studio links stay in the app, including links to another project.
+    openHref: createDashboardHrefOpener(() => workbench),
     ...persistence,
     ...(pageLocationBrowser ? { pageLocationBrowser } : {}),
   });

@@ -94,7 +94,7 @@ export interface NavigationDispatcherContext {
     region?: WorkbenchPanelRegion,
     context?: NavigationInvocationContext,
   ): Promise<unknown> | unknown;
-  openHref?(href: string): Promise<unknown> | unknown;
+  openHref?(href: string, context?: NavigationInvocationContext): Promise<unknown> | unknown;
 }
 export interface MainAddNavigation {
   isCurrent(): boolean;
@@ -185,14 +185,14 @@ const dispatchItem = async (
   }
   if (target.kind === "href") {
     if (!dispatcher.openHref) throw new Error(`Cannot open navigation href target: ${target.href}`);
-    return dispatcher.openHref(target.href);
+    return dispatcher.openHref(target.href, context);
   }
   return dispatcher.executeCommand(target.commandId, target.args, target.region, context);
 };
 
 const validateItem = (target: NavigationTargetItem, dispatcher: NavigationDispatcherContext) => {
   if (target.kind === "href" && !isNavigationTarget(target)) {
-    throw new Error("Navigation requires an HTTP or HTTPS URL.");
+    throw new Error("Navigation requires an HTTP or HTTPS URL or a Prompt Studio link.");
   }
   if (target.kind === "panel" && dispatcher.canOpenPanel?.(target) === false) {
     throw new Error(`Cannot open navigation panel target: ${target.panel.id}`);
