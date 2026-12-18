@@ -1,7 +1,5 @@
-import { dlopen } from "bun:ffi";
-import { execFile } from "node:child_process";
+import { dlopen, ptr } from "bun:ffi";
 import { readdirSync, readFileSync, readlinkSync } from "node:fs";
-import { promisify } from "node:util";
 
 export type ProcessEntry = {
   pid: number;
@@ -12,7 +10,6 @@ export type ProcessEntry = {
   threads?: number;
 };
 
-const run = promisify(execFile);
 export const timeLeft = (deadline: number) => Math.ceil(deadline - performance.now());
 export const unfinished = () => new Error("The extension backend worker process tree did not stop.");
 
@@ -51,22 +48,8 @@ const linuxProcesses = (deadline: number, pids?: number[]) => {
 export const readProcesses = async (deadline: number, pids?: number[]): Promise<ProcessEntry[]> => {
   if (pids?.length === 0) return [];
   if (process.platform === "linux") return linuxProcesses(deadline, pids);
-  const timeout = timeLeft(deadline);
-  if (timeout <= 0) throw unfinished();
-  const selection = pids ? ["-p", pids.join(",")] : ["-A"];
-  const { stdout } = await run("ps", [...selection, "-o", "pid=,ppid=,pgid=,stat=,lstart="], { timeout }).catch(
-    (error) => {
-      // A targeted Darwin ps exits 1 when every requested PID disappeared.
-      if (pids && error.code === 1 && !error.stderr) return { stdout: error.stdout as string };
-      throw error;
-    },
-  );
-  return stdout.split("\n").flatMap((line) => {
-    const row = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.+)$/.exec(line);
-    if (!row) return [];
-    const [, pid, parent, group, state, started] = row;
-    return [{ pid: Number(pid), parent: Number(parent), group: Number(group), state, started }];
-  });
+  if (timeLeft(deadline) <= 0) throw unfinished();
+  return darwinProcesses(deadline, pids);
 };
 
 const readLinuxChildren = (pid: number, deadline: number) => {
@@ -81,12 +64,67 @@ const readLinuxChildren = (pid: number, deadline: number) => {
 };
 
 const loadDarwinProcessList = () =>
-  dlopen("/usr/lib/libproc.dylib", { proc_listchildpids: { args: ["i32", "ptr", "i32"], returns: "i32" } });
+  dlopen("/usr/lib/libproc.dylib", {
+    proc_listchildpids: { args: ["i32", "ptr", "i32"], returns: "i32" },
+    proc_listallpids: { args: ["ptr", "i32"], returns: "i32" },
+    proc_pidinfo: { args: ["i32", "i32", "u64", "ptr", "i32"], returns: "i32" },
+  });
 let darwinProcessList: ReturnType<typeof loadDarwinProcessList> | undefined;
+const darwinLibrary = () => {
+  darwinProcessList ??= loadDarwinProcessList();
+  return darwinProcessList.symbols;
+};
+
+// struct proc_bsdinfo from <sys/proc_info.h>, read with PROC_PIDTBSDINFO.
+const PROC_PIDTBSDINFO = 3;
+const BSD_INFO_SIZE = 136;
+const PROC_FLAG_INEXIT = 4;
+// Darwin process states from <sys/proc.h>, as the first letter `ps` prints for them.
+const darwinStates: Record<number, string> = { 1: "R", 2: "R", 3: "S", 4: "T", 5: "Z" };
+
+/**
+ * Reads process identity through libproc instead of spawning `ps`, which cost the backend a
+ * process launch per sample. Processes that cannot be inspected, such as zombies or another
+ * user's processes, are left out, which callers already treat as not running.
+ */
+const readDarwinProcess = (pid: number, info: Uint8Array): ProcessEntry | undefined => {
+  if (darwinLibrary().proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, ptr(info), BSD_INFO_SIZE) !== BSD_INFO_SIZE) return;
+  const view = new DataView(info.buffer, info.byteOffset, BSD_INFO_SIZE);
+  const flags = view.getUint32(0, true);
+  const state = darwinStates[view.getUint32(4, true)];
+  if (!state) return;
+  return {
+    pid: view.getUint32(12, true),
+    parent: view.getUint32(16, true),
+    group: view.getUint32(100, true),
+    state: flags & PROC_FLAG_INEXIT ? `${state}E` : state,
+    // Start time to the microsecond distinguishes reused PIDs.
+    started: `${view.getBigUint64(120, true)}.${view.getBigUint64(128, true)}`,
+  };
+};
+
+const listDarwinProcesses = (deadline: number) => {
+  const { proc_listallpids } = darwinLibrary();
+  for (let capacity = 1024; timeLeft(deadline) > 0; capacity *= 2) {
+    const pids = new Int32Array(capacity);
+    const count = proc_listallpids(ptr(pids), pids.byteLength);
+    if (count <= 0) return [];
+    if (count < capacity) return Array.from(pids.subarray(0, count));
+  }
+  throw unfinished();
+};
+
+const darwinProcesses = (deadline: number, pids?: number[]) => {
+  const info = new Uint8Array(BSD_INFO_SIZE);
+  return (pids ?? listDarwinProcesses(deadline)).flatMap((pid) => {
+    if (timeLeft(deadline) <= 0) throw unfinished();
+    const row = readDarwinProcess(pid, info);
+    return row ? [row] : [];
+  });
+};
 
 const readDarwinChildren = (pid: number, deadline: number) => {
-  darwinProcessList ??= loadDarwinProcessList();
-  const { proc_listchildpids } = darwinProcessList.symbols;
+  const { proc_listchildpids } = darwinLibrary();
   // libproc returns the PID count. A full buffer may omit children.
   for (let capacity = 16; timeLeft(deadline) > 0; capacity *= 2) {
     const children = new Int32Array(capacity);
