@@ -198,6 +198,26 @@ test("status forgets pending saves when their owner leaves return review", async
   expect(pages()).toBeGreaterThan(before);
 });
 
+test("an in-flight status cannot repopulate an owner cleared during the read", async () => {
+  const { laptop, projectId, owner } = await seeded({ "PS-1": { title: "Seed" } });
+  await laptop.db.insert(owners).values({ project_id: projectId, extension_id: "example.other", joined: true });
+  await laptop.service.cloudReturn.signOut();
+  await laptop.save("PS-1", { set: { "/title": "Changed" } });
+  const first = await laptop.status();
+  const transaction = laptop.db.transaction.bind(laptop.db);
+  // Clear the marker between listing active owners and reading their summaries.
+  laptop.db.transaction = (async (run: Parameters<typeof transaction>[0], ...rest: unknown[]) => {
+    laptop.db.transaction = transaction;
+    await withOrderedOwner(laptop.db, owner, (_journal, tx) => setOrderedReturnState(tx, owner, null));
+    return transaction(run, ...(rest as []));
+  }) as typeof transaction;
+  await laptop.status();
+  await withOrderedOwner(laptop.db, owner, (_journal, tx) => setOrderedReturnState(tx, owner, "signed-out"));
+  const reads = countOperationReads(laptop.db);
+  expect(await laptop.status()).toEqual(first);
+  expect(reads()).toBeGreaterThan(0);
+});
+
 test("status evicts the least recently read project after 32 projects", async () => {
   const { laptop, projectId, owner } = await seeded({ "PS-1": { title: "Seed" } });
   const ids = Array.from({ length: 32 }, () => crypto.randomUUID());
@@ -253,7 +273,8 @@ test("repeated status reads reuse the unsent-save summary until a pending save c
   const pageReads = countOperationReads(laptop.db);
   expect(await laptop.status()).toEqual(first);
   expect(pageReads()).toBe(0);
-  // Keep the original queue position after folding to isolate content invalidation.
+  // Journal identity binds the fingerprint. Editing an existing pending record folds
+  // it into a replacement operation. Even reusing its position must not hide that edit.
   const pending = and(isNotNull(operations.envelope), isNull(operations.settled_epoch));
   const [original] = await laptop.db.select().from(operations).where(pending).orderBy(operations.local_sequence);
   await laptop.save("PS-1", { set: { "/status": "Done" } });
@@ -263,6 +284,7 @@ test("repeated status reads reuse the unsent-save summary until a pending save c
     .where(and(pending, sql`'PS-1' = ANY(${operations.touches})`))
     .returning();
   expect(rewritten).toHaveLength(1);
+  expect(rewritten[0]!.operation_id).not.toBe(original!.operation_id);
   const before = pageReads();
   const next = await laptop.status();
   expect(pageReads()).toBeGreaterThan(before);

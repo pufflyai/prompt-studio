@@ -193,7 +193,8 @@ export const createOrderedCloudReturn = (
           if (cached?.ownerId === row.ownerId) return cached;
           const { records, deletions } = await orderedReturnSummary(createOrderedJournal(tx, owner));
           const next = { ownerId: row.ownerId, total: records.length, deletions, records: records.slice(0, listed) };
-          entries.set(owner.extensionId, next);
+          // A return can finish between listing owners and this transaction.
+          if (await readOrderedReturnState(tx, owner)) entries.set(owner.extensionId, next);
           return next;
         });
         changed.total += summary.total;
