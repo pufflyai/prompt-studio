@@ -495,3 +495,38 @@ test("intent and acceptance events plus the send acknowledgement schedule one tr
   expect(loader.get().data).toBe(3);
   stop();
 });
+
+test("linked Activity picks up an older session when a new message arrives and drops removed links", async () => {
+  const handlers = new Map<
+    Parameters<WebviewEventsClient["subscribe"]>[0],
+    Parameters<WebviewEventsClient["subscribe"]>[1]
+  >();
+  let selected: string[] | undefined;
+  const stop = subscribeAgentData(
+    {
+      subscribe(event, listener) {
+        handlers.set(event, listener);
+        return () => handlers.delete(event);
+      },
+    },
+    (ids) => {
+      selected = ids;
+    },
+    "sessions",
+    () => [{ id: "removed", sessionId: "removed" }],
+  );
+  handlers.get(viewDataEvents.sessionsChanged)?.({
+    type: "changed",
+    id: viewDataEvents.sessionsChanged.id,
+    resourceIds: ["removed", "older", "unrelated"],
+  });
+  expect(selected).toEqual(["removed", "older", "unrelated"]);
+  const page = await refreshRows({ items: [{ id: "removed" }] }, selected!, async () => [{ id: "older" }], "sessions");
+  expect(page.items).toEqual([{ id: "older" }]);
+  handlers.get(viewDataEvents.resourceAnchorsChanged)?.({
+    type: "changed",
+    id: viewDataEvents.resourceAnchorsChanged.id,
+  });
+  expect(selected).toBeUndefined();
+  stop();
+});
