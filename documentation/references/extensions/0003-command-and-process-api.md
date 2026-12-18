@@ -1138,4 +1138,4 @@ Prompt Studio hosts do not implement this draft API. Use
 `ctx.sessions.history` to read bounded, request-correlated text. These sessions
 use the chosen harness's usual tool and workspace permissions.
 
-*Updated at: 2026-12-13*
+*Updated at: 2026-12-18*
