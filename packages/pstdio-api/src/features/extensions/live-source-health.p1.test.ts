@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import { writeExtension } from "./default-extensions-test-fixtures";
-import { installedSourceIssue } from "./live-source-health";
+import * as preparation from "./extension-preparation";
+import { installedSourceIssue, liveSourceHealth } from "./live-source-health";
 import { listProjectExtensionInventory } from "./project-extension-inventory";
 
 test("reports a broken live source behind an accepted revision before navigation", async () => {
@@ -162,6 +163,26 @@ test("reports a broken live source behind an accepted revision before navigation
     else process.env.PSTDIO_HOME = previous.home;
     if (previous.defaults === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
     else process.env.PSTDIO_DEFAULT_EXTENSIONS = previous.defaults;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("unchanged manifest health does not queue behind extension evaluations", async () => {
+  const root = await mkdtemp(join(tmpdir(), "manifest-health-"));
+  const file = join(root, "package.json");
+  const runs = spyOn(preparation, "runExtensionPreparation");
+  try {
+    await writeFile(file, "{}");
+    expect(await liveSourceHealth(root)).toBeUndefined();
+    runs.mockClear();
+    expect(await liveSourceHealth(root)).toBeUndefined();
+    expect(runs.mock.calls.filter(([task]) => task === "source.fingerprint")).toHaveLength(0);
+    await writeFile(join(root, "replacement"), JSON.stringify({ dependencies: { "missing-health-fixture": "*" } }));
+    await fs.rename(join(root, "replacement"), file);
+    expect((await liveSourceHealth(root))?.message).toContain("missing-health-fixture");
+    expect(runs.mock.calls.filter(([task]) => task === "source.fingerprint")).toHaveLength(1);
+  } finally {
+    runs.mockRestore();
     await rm(root, { recursive: true, force: true });
   }
 });
