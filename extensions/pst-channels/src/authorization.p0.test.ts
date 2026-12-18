@@ -724,7 +724,13 @@ test("allowed replies to a helper send start Supervisor with the update on a leg
   );
   expect(calls[0]).toEqual(expect.objectContaining({ prompt: expect.stringContaining(reply.text) }));
   expect(calls[0]).not.toHaveProperty("alertOccurrenceId");
-  expect((calls[0] as { prompt: string }).prompt.length).toBeLessThanOrEqual(maxRequestPromptLength);
+  const { prompt } = calls[0] as { prompt: string };
+  expect(prompt.length).toBeLessThanOrEqual(maxRequestPromptLength);
+  const instructions = prompt.split("Original update:")[0];
+  expect(instructions).toMatch(/one direct sentence.*short bullets.*one work item per bullet/i);
+  expect(instructions).toMatch(/name each work item in plain words/i);
+  expect(instructions).toMatch(/never.*bare ticket IDs.*PR numbers.*unexplained shorthand.*dense paragraph/i);
+  expect(instructions).toMatch(/verified clickable Markdown links.*ticket.*pull request.*CI run.*session.*preview/i);
 
   // An older independent send can use evidence that this same source was already accepting messages.
   const { record, value } = await readDelivery(storage, send.id);
