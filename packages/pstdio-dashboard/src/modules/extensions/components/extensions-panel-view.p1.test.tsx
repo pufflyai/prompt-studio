@@ -303,3 +303,45 @@ test("hides packs from installed and available rows, search and bulk upgrades", 
   expect(panel("Zeta")).not.toContain("extensions-empty");
   expect(panel("kit")).toContain("extensions-empty");
 });
+
+test("the list keeps the enabled published copy and a separate checkout after repeated upgrades", () => {
+  const copy = (id: string, enabled: boolean, lastLoadedAt: string) => ({
+    ...groupedExtension(id, enabled, "global", true),
+    extensionId: "example.tool",
+    displayName: "Tool",
+    installName: `published-${crypto.randomUUID()}`,
+    lastLoadedAt,
+    instanceUpdatedAt: lastLoadedAt,
+    canUpgrade: true,
+  });
+  const active = copy("active", true, "2026-12-16T00:00:00Z");
+  const newer = copy("newer", false, "2026-12-17T00:00:00Z");
+  const older = copy("older", false, "2026-12-11T00:00:00Z");
+  const checkout = { ...groupedExtension("checkout", false, "repo", false), extensionId: active.extensionId };
+  const disabled = (copy: typeof older) => ({
+    ...copy,
+    instanceCreatedAt: copy.lastLoadedAt,
+    instanceUpdatedAt: "2026-12-19T00:00:00Z",
+  });
+  const rows = (extensions: ProjectExtensionInstance[]) => {
+    const html = renderToStaticMarkup(
+      <ChakraProvider value={psTheme}>
+        <ExtensionsPanelView extensions={extensions} marketplace={[]} diagnostics={[]} />
+      </ChakraProvider>,
+    );
+    return Array.from(html.matchAll(/data-extension-id="([^"]+)"/g), (match) => match[1]).sort();
+  };
+  expect(rows([older, active, newer, checkout])).toEqual(["active", "checkout"]);
+  const local = { ...checkout, enabled: true };
+  expect(rows([disabled(older), disabled(newer), local])).toEqual(["checkout", "newer"]);
+  expect(rows([disabled(newer), disabled(older), local])).toEqual(["checkout", "newer"]);
+  const original = { ...older, visibility: "public" as const, installName: active.extensionId };
+  expect(rows([original, active, checkout])).toEqual(["active", "checkout"]);
+  expect(rows([{ ...original, installName: original.name }, active])).toEqual(["active"]);
+  expect(rows([{ ...original, installName: "custom" }, active])).toEqual(["active", "older"]);
+  expect(rows([older, { ...active, updateAvailable: true }, newer])).toEqual(["active"]);
+  expect(rows([active, { ...older, updateAvailable: true }])).toEqual(["active", "older"]);
+  expect(
+    rows([older, { ...active, enabled: false, instanceUpdatedAt: "2026-12-18T00:00:00Z" }, newer, checkout]),
+  ).toEqual(["active", "checkout"]);
+});
