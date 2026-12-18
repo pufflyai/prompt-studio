@@ -90,10 +90,47 @@ const restoreFailedReload = async (
   }
 };
 
+const reportFailedReload = async (
+  deps: ReloadDeps,
+  existing: InstalledSource,
+  pending: InstalledSource | undefined,
+  error: unknown,
+) => {
+  const code = error instanceof ExtensionValidationError ? error.code : "extension_reload_failed";
+  const current = await deps.installedExtensionSourcesService.get(existing.id);
+  if (!current) throw new Error(`Installed extension not found: ${existing.id}`);
+  const ownPending = pending?.updated_at === current.updated_at && current.status === "pending";
+  if (
+    current.source_path !== existing.source_path ||
+    current.loaded_revision !== existing.loaded_revision ||
+    (!ownPending && current.source_hash !== existing.source_hash)
+  )
+    throw error;
+  const views = webviewFailures((ownPending ? existing : current).last_error_json);
+  const currentErrorJson = buildErrorJson(code, error, views.length ? { otherWebviewFailures: views } : {});
+  // Source that failed validation is never adopted: keep the hash the project accepted so the
+  // extension still reports an update waiting rather than looking up to date and broken.
+  const updated = await deps.installedExtensionSourcesService.updateLoadStateIfUnchanged(
+    existing.id,
+    current.updated_at,
+    {
+      source_hash: existing.source_hash,
+      status: "error",
+      last_error_json: currentErrorJson,
+    },
+  );
+  if (!updated) throw error;
+
+  deps.emitInstalledSource(updated);
+  await deps.notifyInstalledSourcesChanged(existing.source_path);
+  return { installedSource: updated, check: null };
+};
+
 const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSource) => {
   const hash = deps.hashExtension ?? hashExtensionSourceAsync;
   const check = deps.checkExtension ?? checkCandidateSource;
   const previous = await readAcceptedRevision(existing.source_path);
+  let pending: InstalledSource | undefined;
   let adopted: PreparedExtensionRevision | undefined;
   let nextSourceHash: string | null = null;
 
@@ -115,6 +152,7 @@ const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSou
     });
     if (!updated) throw new Error(`Installed extension not found: ${existing.id}`);
 
+    pending = updated;
     if (result.loaded.preparedRevision) {
       await acceptPreparedRevision(existing.source_path, result.loaded.preparedRevision, {
         expectedState: preparedRevisionState(previous),
@@ -143,20 +181,7 @@ const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSou
     return { installedSource: completed, check: result.check };
   } catch (error) {
     await restoreFailedReload(deps, existing, previous, adopted);
-    const code = error instanceof ExtensionValidationError ? error.code : "extension_reload_failed";
-    const currentErrorJson = buildErrorJson(code, error);
-    // Source that failed validation is never adopted: keep the hash the project accepted so the
-    // extension still reports an update waiting rather than looking up to date and broken.
-    const updated = await deps.installedExtensionSourcesService.updateLoadState(existing.id, {
-      source_hash: existing.source_hash,
-      status: "error",
-      last_error_json: currentErrorJson,
-    });
-    if (!updated) throw new Error(`Installed extension not found: ${existing.id}`);
-
-    deps.emitInstalledSource(updated);
-    await deps.notifyInstalledSourcesChanged(existing.source_path);
-    return { installedSource: updated, check: null };
+    return reportFailedReload(deps, existing, pending, error);
   }
 };
 

@@ -8,6 +8,9 @@ const isFailure = (value: unknown): value is Failure =>
   "message" in value &&
   typeof value.message === "string";
 
+export const isWebviewFailure = (error: Record<string, unknown>) =>
+  error.code === "extension_webview_build_failed" && isFailure(error);
+
 // Keep the most recent error in the original fields for the health panel.
 // A source-level error remains primary until an explicit source refresh.
 export const webviewFailures = (error: unknown) => {
@@ -29,7 +32,7 @@ export const updateWebviewFailure = (
   const remaining = webviewFailures(error).filter((item) => item.webviewId !== viewId);
   if (failure && isFailure(failure)) remaining.unshift(failure);
   const { otherWebviewFailures: _, ...source } = error ?? {};
-  const primary = error && error.code !== "extension_webview_build_failed" ? source : remaining.shift();
+  const primary = error && !isWebviewFailure(error) ? source : remaining.shift();
   if (!primary) return null;
   return remaining.length ? { ...primary, otherWebviewFailures: remaining } : primary;
 };

@@ -10,7 +10,7 @@ import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { parseLinkedFolderRef } from "./linked-folder-source";
 import { requestedNames } from "./process-environment/credential-scope";
 import { currentPackDetails } from "./retired-extensions";
-import { webviewFailures } from "./webview-failures";
+import { isWebviewFailure, webviewFailures } from "./webview-failures";
 
 // Uninstall can retain the database row to restore user data on reinstall.
 export const hasInstalledSource = (record: { installedSource: { source_path: string } }) =>
@@ -103,8 +103,7 @@ const instanceError = (source: InstalledSourceLike) => {
   const views = webviewFailures(error);
   if (!error || !views.length) return error ?? null;
   const causes = views.map((view) => `${view.webviewId} (${source.source_path}): ${view.message}`);
-  if (error.code !== "extension_webview_build_failed" && typeof error.message === "string")
-    causes.unshift(error.message);
+  if (!isWebviewFailure(error) && typeof error.message === "string") causes.unshift(error.message);
   return { ...error, message: causes.join("\n") };
 };
 
