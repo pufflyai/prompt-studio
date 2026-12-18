@@ -234,7 +234,8 @@ const assertSourceUnchanged = (review: InstallExtensionSourceInput["reviewedTarg
 export const prepareAndInstallExtensionSource = async (input: InstallExtensionSourceInput) => {
   const pstHome = resolvePstHome(input);
   const tempDir = mkdtempSync(join(tmpdir(), "pstdio-extension-source-"));
-  const stage = trackPreparationStage([tempDir]);
+  using stages = new DisposableStack();
+  stages.defer(trackPreparationStage([tempDir]).release);
   let stagingRoot: string | null = null;
   let retained = false;
 
@@ -275,7 +276,8 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
     if (!reuseExisting) {
       mkdirSync(extensionsRoot, { recursive: true });
       stagingRoot = mkdtempSync(join(dirname(extensionsRoot), ".extension-install-"));
-      stage.add(stagingRoot);
+      // Recovery on another Windows worker may have the source record open. Publish a separate record.
+      stages.defer(trackPreparationStage([stagingRoot]).release);
       installPath = join(stagingRoot, directoryName);
       await traceSetupPhase("extension.source_copy", { extension: installName }, () =>
         stageInstallSource(
@@ -340,6 +342,5 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
   } finally {
     if (stagingRoot && !retained) await removePathBestEffort(stagingRoot);
     await removePathBestEffort(tempDir);
-    stage.release();
   }
 };

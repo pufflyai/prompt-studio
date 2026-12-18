@@ -8,6 +8,14 @@ import { backendWorkerCommand } from "./pool";
 import { HANDLER_MARKER } from "./protocol";
 import { type BackendWorker, startBackendWorker } from "./supervisor";
 
+// A killed process stays a zombie until its new parent reaps it. A zombie has stopped, but
+// `kill(pid, 0)` still finds it on macOS, so give the reaper a moment before checking.
+const stillAlive = async (pid: number) => {
+  const until = performance.now() + 1_000;
+  while (isProcessAlive(pid) && performance.now() < until) await Bun.sleep(10);
+  return isProcessAlive(pid);
+};
+
 const cleanLateChildren = async (path: string) => {
   const marker = Bun.file(path);
   if (!(await marker.exists())) return;
@@ -90,7 +98,10 @@ export default { commands: [{ id: "agent", async start(_ctx, graceful, lateChild
         const { late, anchor } = await Bun.file(lateChild).json();
         expect(late).toBeGreaterThan(0);
         expect(anchor).toBeGreaterThan(0);
-        expect({ late: isProcessAlive(late), anchor: isProcessAlive(anchor) }).toEqual({ late: false, anchor: false });
+        expect({ late: await stillAlive(late), anchor: await stillAlive(anchor) }).toEqual({
+          late: false,
+          anchor: false,
+        });
       }
       for (const result of results) expect(result.status === "fulfilled" ? "stopped" : result.reason).toBe("stopped");
     }
@@ -99,7 +110,7 @@ export default { commands: [{ id: "agent", async start(_ctx, graceful, lateChild
     if (mode === "explicit stop" && process.platform !== "win32") {
       expect(await Bun.file(graceful).text()).toBe("1");
     }
-    expect({ worker: session.workerPid, agent: agentPid, alive: isProcessAlive(agentPid) }).toEqual({
+    expect({ worker: session.workerPid, agent: agentPid, alive: await stillAlive(agentPid) }).toEqual({
       worker: session.workerPid,
       agent: agentPid,
       alive: false,

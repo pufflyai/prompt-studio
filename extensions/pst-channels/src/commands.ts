@@ -276,11 +276,13 @@ const resolve = defineCommand({
   },
 });
 
+const retryDeliveryParams = { id: deliveryId };
+
 const retryDelivery = defineCommand({
   id: "deliveries-retry",
   title: l10n("deliveries.retry", "Retry Slack delivery"),
   cli: { path: ["deliveries", "retry"] },
-  params: { id: deliveryId },
+  params: retryDeliveryParams,
   async run(ctx, { id }) {
     const authority = requireTaskAuthority(ctx);
     const journal = deliveryJournal(ctx.storage);
@@ -305,7 +307,7 @@ const ownerRetryDelivery = defineCommand({
   id: "deliveries-retry-owner",
   title: retryDelivery.title,
   requiresOwnerConfirmation: true,
-  params: retryDelivery.params,
+  params: retryDeliveryParams,
   run: retryDelivery.run,
 });
 

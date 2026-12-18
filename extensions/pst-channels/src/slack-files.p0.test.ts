@@ -267,7 +267,7 @@ test("a file in a thread reply reaches the existing session", async () => {
   await f.drainUntil("completed", inboundId(reply));
   expect(f.submitted.map(({ target, attachments }) => [target, attachments])).toEqual([
     [expect.objectContaining({ kind: "new" }), undefined],
-    [{ kind: "existing", sessionId: "session-1" }, [{ file_id: "attachment-1" }]],
+    [{ kind: "existing", sessionId: "session-1", steer: true }, [{ file_id: "attachment-1" }]],
   ]);
   expect(f.submitted[1]?.prompt).toContain(
     'see attached\n\nFiles shared with this Slack message:\n- "notes.txt": attached',

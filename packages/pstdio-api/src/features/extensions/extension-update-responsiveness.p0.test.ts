@@ -1,10 +1,12 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { installExtensionSource, removePathBestEffort } from "./install-extension-source";
+import { makeExtension } from "./install-extension-source-test-fixtures";
 import { promotePreparedSource } from "./promote-extension-source";
 
 const roots: string[] = [];
@@ -108,4 +110,38 @@ test("replaces multiple extensions concurrently without retaining old dependenci
   const locks = join(home, ".extension-source-locks");
   for (const entry of readdirSync(locks, { withFileTypes: true }))
     if (entry.isDirectory()) expect(readdirSync(join(locks, entry.name))).toEqual([]);
+});
+
+test("an update succeeds while a peer reads its preparation record on Windows", async () => {
+  const home = mkdtempSync(join(tmpdir(), "extension-update-reader-"));
+  roots.push(home);
+  const target = join(home, "extensions", "tool");
+  const source = join(home, "tool");
+  makeExtension(target, { version: "1.0.0" });
+  makeExtension(source, { version: "2.0.0" });
+  const records = join(home, "cache", "extension-stages");
+  const rename = fs.renameSync;
+  // A Windows reader can deny replacement of an existing record during recovery.
+  using _reader = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+    if (dirname(String(to)) === records && existsSync(to)) {
+      throw Object.assign(new Error("Cannot replace an open record"), { code: "EPERM" });
+    }
+    rename(from, to);
+  });
+  const previous = process.env.PSTDIO_HOME;
+  process.env.PSTDIO_HOME = home;
+  try {
+    const result = await installExtensionSource({
+      source,
+      force: true,
+      skipInstall: true,
+      isPackagedRuntime: () => false,
+    });
+    expect(result.targetPath).toBe(target);
+    expect(JSON.parse(readFileSync(join(target, "package.json"), "utf8")).version).toBe("2.0.0");
+    expect(readdirSync(records)).toEqual([]);
+  } finally {
+    if (previous === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = previous;
+  }
 });
