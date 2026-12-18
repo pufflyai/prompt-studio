@@ -28,6 +28,12 @@ export const groupResourceRows = (rows: RelatedResourceRow[]) => {
   return [...groups];
 };
 
+export const resourceGroupLabel = (type: string, rows: RelatedResourceRow[]) => {
+  const labels = new Set(rows.map(({ candidate }) => candidate.group));
+  const [label] = labels;
+  return labels.size === 1 && label ? label : type.replace(/[-_]+/g, " ");
+};
+
 const RelatedResourceListRow = (props: {
   row: RelatedResourceRow;
   onOpen(candidate: ResourceLinkCandidate, placement?: "registered"): Promise<void>;
@@ -272,7 +278,7 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
                       textTransform="uppercase"
                       py="2"
                     >
-                      {type.replace(/[-_]+/g, " ")}s
+                      {resourceGroupLabel(type, group)}
                     </Text>
                     {group.map((row) => (
                       <RelatedResourceListRow

@@ -65,6 +65,17 @@ export const projectResourceLinkRows = (
   return projected;
 };
 
+// Retry missing live peers without retaining a stale destination.
+const nextLiveKeys = (refs: ResourceRef[], candidates: Map<string, ResourceLinkCandidate>, liveKeys: Set<string>) => {
+  const nextLive = new Set<string>();
+  for (const ref of refs) {
+    const id = resourceKey(ref);
+    const candidate = candidates.get(id);
+    if (candidate ? hasLiveStatus(candidate.resource) : liveKeys.has(id) || hasLiveStatus(ref)) nextLive.add(id);
+  }
+  return nextLive;
+};
+
 export const useResourceLinkRows = (service: ResourceLinksService, resource: ResourceRef, cursor?: string) => {
   const [rows, setRows] = useState<RelatedResourceRow[]>([]);
   const [nextCursor, setNextCursor] = useState<string>();
@@ -72,10 +83,8 @@ export const useResourceLinkRows = (service: ResourceLinksService, resource: Res
   const [readError, setReadError] = useState<string>();
   const [revision, setRevision] = useState(0);
   const poll = useRef<(() => Promise<void>) | undefined>(undefined);
-  useLiveResourceRefresh(
-    rows.some((row) => hasLiveStatus(row.candidate.resource)),
-    () => poll.current?.(),
-  );
+  const [live, setLive] = useState(false);
+  useLiveResourceRefresh(live, () => poll.current?.());
   const changes = useSyncExternalStore(
     service.changes?.subscribe ?? subscribeToNoChanges,
     service.changes?.getSnapshot ?? getNoChanges,
@@ -88,6 +97,8 @@ export const useResourceLinkRows = (service: ResourceLinksService, resource: Res
     let current: AbortController | undefined;
     let latest: Promise<void> | undefined;
     let closed = false;
+    let liveKeys = new Set<string>();
+    setLive(false);
     const refresh = (operationSignal?: AbortSignal, background = false): Promise<void> => {
       if (closed || operationSignal?.aborted) return Promise.resolve();
       current?.abort();
@@ -111,6 +122,8 @@ export const useResourceLinkRows = (service: ResourceLinksService, resource: Res
           const resolved = refs.length ? await service.resolve(refs, signal) : [];
           if (signal.aborted) return;
           const candidates = new Map(resolved.map((item) => [resourceKey(item.resource), item]));
+          liveKeys = nextLiveKeys(refs, candidates, liveKeys);
+          setLive(liveKeys.size > 0);
           setRows(
             page.items.map((edge, index) => ({
               edge,

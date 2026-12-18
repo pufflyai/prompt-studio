@@ -93,7 +93,7 @@ test("moving to a new link page detaches a held obsolete reconciliation read", a
   }
 });
 
-test("linked status updates on the open page and stops when the live resource leaves", async () => {
+test("linked status survives an omitted result and stops after completion", async () => {
   const source = { type: "session", projectId: "project", extensionId: "pstdio", id: "source" };
   const target = { ...source, type: "build", extensionId: "example", id: "run" };
   let reads = 0;
@@ -102,9 +102,10 @@ test("linked status updates on the open page and stops when the live resource le
     list: async () => ({ items: [{ source, target }] }),
     add: async () => {},
     remove: async () => {},
-    resolve: async () => [
-      { resource: { ...target, iconLabel: ++reads === 1 ? "Running" : "Succeeded", metadata: { liveStatus } } },
-    ],
+    resolve: async () =>
+      ++reads === 2
+        ? []
+        : [{ resource: { ...target, iconLabel: reads === 1 ? "Running" : "Succeeded", metadata: { liveStatus } } }],
     search: async () => [],
     subscribe: () => () => {},
   };
@@ -123,6 +124,10 @@ test("linked status updates on the open page and stops when the live resource le
       tree = create(<Probe />);
     });
     expect(result).toBe("Running");
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(result).toBeUndefined();
     liveStatus = false;
     await act(async () => {
       jest.advanceTimersByTime(30_000);
@@ -131,7 +136,7 @@ test("linked status updates on the open page and stops when the live resource le
     await act(async () => {
       jest.advanceTimersByTime(60_000);
     });
-    expect(reads).toBe(2);
+    expect(reads).toBe(3);
   } finally {
     await act(async () => tree?.unmount());
     jest.useRealTimers();

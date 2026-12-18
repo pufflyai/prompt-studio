@@ -181,6 +181,17 @@ test("website resources keep valid owner links and open only through configured 
         ],
       }),
     });
+    const request = async (includeWeb?: boolean) => {
+      const response = await fixture.app.request(`/v1/projects/${projectId}/resource-openings`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ resources: refs, includeWeb }),
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    expect(await request()).toEqual(refs.map(() => ({ resource: expect.anything() })));
+    expect(await request(true)).toMatchObject([{ target }, {}, {}, {}]);
     expect((await api.resolveOpenings(refs)).every((item) => !item.target)).toBe(true);
     expect((await api.resolveOpenings(refs, { includeWeb: true })).map((item) => item.target)).toEqual([
       target,
