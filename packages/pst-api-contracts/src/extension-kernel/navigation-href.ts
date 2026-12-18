@@ -16,4 +16,4 @@ export const isNavigationHref = (href: unknown, dashboardOrigin?: string) => {
 export const isPromptStudioHref = (href: unknown): href is string =>
   typeof href === "string" &&
   !/\s/.test(href) &&
-  (/^\/projects\/[^/?#]+(?:[/?#]|$)/.test(href) || /^pst:\/\/extension-resource\//i.test(href));
+  (/^\/projects\/[^/?#]+(?:[/?#]|$)/.test(href) || /^pst(?:dio)?:\/\/extension-resource\//i.test(href));

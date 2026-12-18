@@ -279,3 +279,9 @@ describe("redactSensitiveText", () => {
     expect(redacted).toContain("[Redacted]");
   });
 });
+
+test("runtime credential assignments are redacted under either spelling", () => {
+  expect(redactSensitiveText("PST_INVOCATION_TOKEN=private PSTDIO_API_TOKEN=legacy")).toBe(
+    "PST_INVOCATION_TOKEN=[Redacted] PSTDIO_API_TOKEN=[Redacted]",
+  );
+});

@@ -58,7 +58,7 @@ const handoffPrompt = async (
 const handoffReferences = async (store: ActivityStore, entry: ResourceActivityEntry) => {
   const refs = new Map<string, ResourceRef>();
   const collect = (comment: ResourceActivityEntry) => {
-    if (!comment.body.includes("pst://extension-resource/")) return;
+    if (!/pst(?:dio)?:\/\/extension-resource\//i.test(comment.body)) return;
     // Only actual Markdown links count. Inline code and fenced examples
     // can contain identical text, including runs of backticks.
     Bun.markdown.render(comment.body, {
@@ -118,7 +118,7 @@ const launch = async (
     { projectId: access.resource.projectId },
     {
       title: entry.body
-        .replace(/\[(#[-\p{L}\p{N}_]+)\]\(pst:\/\/extension-resource\/[^\s)[\]]+\)/gu, "$1")
+        .replace(/\[(#[-\p{L}\p{N}_]+)\]\(pst(?:dio)?:\/\/extension-resource\/[^\s)[\]]+\)/gu, "$1")
         .slice(0, 100),
       prompt,
       workspaceId: options?.workspaceId,

@@ -15,7 +15,7 @@ const queuedReferences = new WeakMap<
 // refresh must not make an unchanged request look like a replacement.
 const displayed = new WeakMap<QueuedFollowUp, { projectId: string; item: QueuedFollowUp }>();
 const showReferences = (item: QueuedFollowUp, projectId: string) => {
-  if (!item.prompt.includes("](pst://extension-resource/")) return item;
+  if (!/\]\(pst(?:dio)?:\/\/extension-resource\//i.test(item.prompt)) return item;
   const cached = displayed.get(item);
   if (cached?.projectId === projectId) return cached.item;
   const { text, selections } = editableReferenceText(item.prompt, projectId);

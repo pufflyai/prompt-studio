@@ -116,7 +116,7 @@ export const openProjectResource = async (
 
 /** The dashboard path of a Prompt Studio page link, or `undefined` for other links. */
 const dashboardPath = (href: string) => {
-  if (isPromptStudioHref(href)) return /^pst:/i.test(href) ? undefined : href;
+  if (isPromptStudioHref(href)) return /^pst(?:dio)?:/i.test(href) ? undefined : href;
   try {
     const url = new URL(href);
     if (url.origin === window.location.origin && url.pathname.startsWith("/projects/"))
@@ -144,7 +144,7 @@ export const openDashboardHref = async (workbench: WorkbenchCore, href: string, 
       request.dispose();
     }
   };
-  if (/^pst:/i.test(href)) {
+  if (/^pst(?:dio)?:/i.test(href)) {
     const resource = parseResourceLink(href);
     if (!resource) throw new Error("This Prompt Studio resource link is invalid.");
     if (resource.projectId && resource.projectId !== sourceProjectId) {

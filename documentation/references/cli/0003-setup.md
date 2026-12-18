@@ -28,6 +28,8 @@ If the new runtime exits before it is ready, the CLI reports its exit code or si
 
 In builds with short setting names, the CLI accepts the `PST_` settings below. Earlier versions use the same suffix with `PSTDIO_`. If both are set, the original name wins, even when empty. Keep the original spelling when sharing settings with older versions. Credentials such as `PSTDIO_API_TOKEN` and `PSTDIO_AUTOMATION_TOKEN` keep their existing names.
 
+Use the original endpoint settings with an existing API, automation or invocation token. An explicit `--api-port`, an existing `PSTDIO_API_URL` or `PSTDIO_API_PORT`, or any of these credentials takes precedence over short endpoint settings. The names `PST_API_TOKEN`, `PST_AUTOMATION_TOKEN` and `PST_INVOCATION_TOKEN` are reserved. They cannot supply credentials. A conflicting value stops startup.
+
 ### Runtime state
 
 | Variable | Default | Purpose |

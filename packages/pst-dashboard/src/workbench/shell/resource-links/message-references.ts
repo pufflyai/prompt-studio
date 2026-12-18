@@ -40,7 +40,7 @@ export const editableReferenceText = (prompt: string, projectId: string) => {
   for (const { start: offset, end, type } of markdownLiteralRanges(prompt, true)) {
     if (type !== "link") continue;
     const literal = prompt.slice(offset, end);
-    const match = /^\[(#[-\p{L}\p{N}_]+)\]\((pst:\/\/extension-resource\/[^\s)]+)\)$/u.exec(literal);
+    const match = /^\[(#[-\p{L}\p{N}_]+)\]\((pst(?:dio)?:\/\/extension-resource\/[^\s)]+)\)$/u.exec(literal);
     if (!match || (offset && !/[\s(]/.test(prompt[offset - 1]!)) || /^[\p{L}\p{N}_-]/u.test(prompt.slice(end, end + 2)))
       continue;
     const [, alias, uri] = match;

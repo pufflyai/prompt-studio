@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { type InspectGitHub, type InstallTarget, inspectGitHubSchema, installTargetSchema } from "pst-api-contracts";
+import { manifestFields } from "pst-extensions";
 import { expandHomePath } from "pst-paths";
 import type { apiClient } from "@/features/api-client";
 import type { localExtensionSourceRequest } from "@/features/extensions/local-source-request";
@@ -144,13 +145,15 @@ const uploadTarget = async (upload: FormData) => {
   const manifest = JSON.parse(await file.text());
   if (typeof manifest?.publisher !== "string" || typeof manifest?.name !== "string")
     throw new Error("Provide publisher and name in package.json.");
-  const scope = manifest.pstdio?.scope ?? "user";
-  if (scope !== "user" && scope !== "repo") throw new Error("Use user or repo for pstdio.scope.");
+  const { metadata, key, error } = manifestFields(manifest);
+  if (error) throw new Error(error);
+  const scope = (metadata as { scope?: unknown } | undefined)?.scope ?? "user";
+  if (scope !== "user" && scope !== "repo") throw new Error(`Use user or repo for ${key}.scope.`);
   return {
     id: `${manifest.publisher}.${manifest.name}`,
     scope,
     installName: String(upload.get("installName") ?? upload.get("folderName")),
-  };
+  } as const;
 };
 
 export type AddReview = Review & {
