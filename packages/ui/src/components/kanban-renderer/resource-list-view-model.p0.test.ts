@@ -324,7 +324,7 @@ test("resource lists keep the status icon and semantic color supplied by the own
       {
         id: "42",
         title: "Job",
-        resource: { type: "run", id: "42", icon: "circle-x", iconColor: "fg.error" },
+        resource: { type: "run", id: "42", icon: "circle-x", iconColor: "fg.error", iconLabel: "Failed" },
         attributes: {},
       },
     ],
@@ -334,6 +334,7 @@ test("resource lists keep the status icon and semantic color supplied by the own
     sorts: [],
     search: "",
   });
+  expect(run.statusLabel).toBe("Failed");
   expect(run.statusColor).toBe("fg.error");
   expect(run.statusIcon).toBe(CircleX);
 });

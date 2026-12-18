@@ -76,6 +76,15 @@ const useRefreshHold = (bindingRef: RefObject<RendererReadBinding | undefined>) 
   };
 };
 
+const trackLoad = async <T>(active: RefObject<number>, load: () => T | Promise<T>) => {
+  active.current++;
+  try {
+    return await load();
+  } finally {
+    active.current--;
+  }
+};
+
 export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
   const { workbench, ownerKey, queryKey, refreshKey } = options;
   const enabled = !useContext(ViewPreviewContext) && options.enabled !== false;
@@ -87,6 +96,7 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
   const warm = enabled ? workbench.views.reads.peek<T>({ ...options, queryKey: cacheKey }) : undefined;
   const [state, setState] = useState(() => readState(identity, cacheKey, warm));
   const retryRef = useRef<(() => Promise<void>) | undefined>(undefined);
+  const activeLoads = useRef(0);
   const refreshRef = useRef<((reason?: "observe" | "refresh") => Promise<void>) | undefined>(undefined);
   const lastRefreshKey = useRef(refreshKey);
   const callbacks = useRef(options);
@@ -193,7 +203,8 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
               latest.queryKey === queryKey &&
               latest.refreshKey === current.refreshKey &&
               rendererScopeKey(latest) === scopeKey;
-            return (sameQuery ? latest : current).load(signal, publish, owner.value());
+            const loader = sameQuery ? latest : current;
+            return trackLoad(activeLoads, () => loader.load(signal, publish, owner.value()));
           },
           onProgress: (value: T) => {
             // A replacement keeps even a partial snapshot. Progress within its original read still grows.
@@ -257,6 +268,7 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
     acceptedValue: warm?.error ? current.value : (warm?.data ?? previousAccepted ?? current.value),
     error: connectionLost ? undefined : current.error?.message,
     loading: current.loading || (connectionLost && current.value === undefined),
+    isReading: () => activeLoads.current > 0,
     refreshInBackground: () => refreshRef.current?.("refresh"),
     retry: () => retryRef.current?.() ?? Promise.resolve(),
     holdRefresh,

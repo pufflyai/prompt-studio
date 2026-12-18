@@ -19,6 +19,7 @@ interface ResourceLinkPickerProps {
 export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { service, excludeKey, busy, onCancel, onSelect } = props;
+  const [liveScope] = useState({});
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ResourceLinkCandidate[]>([]);
   const [selected, setSelected] = useState<ResourceLinkCandidate>();
@@ -46,7 +47,7 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
     setError(undefined);
     const timer = setTimeout(() => {
       void service
-        .search(query, controller.signal)
+        .search(query, controller.signal, { liveScope, next: new Map() })
         .then((items) => {
           if (cancelled) return;
           const next = items.filter((item) => resourceKey(item.resource) !== excludeKey);
@@ -71,7 +72,7 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [service, query, excludeKey, revision]);
+  }, [service, query, excludeKey, revision, liveScope]);
   return (
     <Stack gap="3" textAlign="start">
       <Input

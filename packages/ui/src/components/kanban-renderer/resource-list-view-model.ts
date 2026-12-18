@@ -59,6 +59,7 @@ const resourceStatus = ({ resource, icon }: KanbanRendererRow) => {
   if (!resource || typeof resource !== "object") return { statusIcon: resourceIcon(icon) };
   return {
     statusIcon: resourceIcon("icon" in resource && typeof resource.icon === "string" ? resource.icon : icon),
+    statusLabel: "iconLabel" in resource && typeof resource.iconLabel === "string" ? resource.iconLabel : undefined,
     statusColor: "iconColor" in resource && typeof resource.iconColor === "string" ? resource.iconColor : undefined,
   };
 };

@@ -58,6 +58,8 @@ export interface ExtensionTreeNode {
   actions?: ExtensionTreeAction[];
   contextMenuActions?: ExtensionTreeAction[];
   collapsible?: boolean;
+  /** Start this dynamic group open until the user collapses it. */
+  defaultExpanded?: boolean;
   disabled?: boolean;
   selected?: boolean;
   children?: ExtensionTreeNode[];
@@ -75,6 +77,8 @@ export interface ExtensionTreeSection {
   label?: Localizable<string>;
   actions?: ExtensionTreeAction[];
   collapsible?: boolean;
+  /** Start this dynamic group open until the user collapses it. */
+  defaultExpanded?: boolean;
   emptyState?: ExtensionTreeSectionEmptyState;
   nodes: ExtensionTreeNode[];
   nextCursor?: string;

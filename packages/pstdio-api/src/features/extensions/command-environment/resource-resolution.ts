@@ -2,9 +2,9 @@ import { extensionResourceRefSchema } from "pstdio-api-contracts";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import {
   isNavigationTarget,
+  type LinkedResourceResolution,
   qualifyNavigationTarget,
   type ResourceRef,
-  type ResourceResolution,
   resourceKey,
   workbenchPages,
 } from "pstdio-api-contracts/extension-kernel";
@@ -56,7 +56,7 @@ const resolveHostResource = async (deps: ExtensionsRouteDeps, ref: ResourceRef, 
 const ownerResolutions = (batch: ResourceRef[], value: unknown, runtime: ExtensionRuntime) => {
   const owner = batch[0]!;
   if (!Array.isArray(value)) return [];
-  const results = new Map<string, ResourceResolution>();
+  const results = new Map<string, LinkedResourceResolution>();
   const allowed = new Set(batch.map(resourceKey));
   for (const item of value) {
     const parsed = extensionResourceRefSchema.safeParse(item?.resource);
@@ -74,7 +74,7 @@ const ownerResolutions = (batch: ResourceRef[], value: unknown, runtime: Extensi
     results.set(key, {
       resource,
       ...(target && isRuntimeNavigationTargetAvailable(runtime, target)
-        ? { target: target as ResourceResolution["target"] }
+        ? { target: target as LinkedResourceResolution["target"] }
         : {}),
     });
   }
@@ -102,7 +102,7 @@ export const resolveResourceRecords = async (
   const requested = new Map(refs.map((ref) => [resourceKey(ref), ref]));
   const { runtime } = await read(() => deps.extensionRuntimeCatalog.get(input.projectId));
   const groups = new Map<string, ResourceRef[]>();
-  const resolved: ResourceResolution[] = [];
+  const resolved: LinkedResourceResolution[] = [];
   for (const ref of requested.values()) {
     if (ref.extensionId === "pstdio") {
       const host = await read(() => resolveHostResource(deps, ref, input.signal));

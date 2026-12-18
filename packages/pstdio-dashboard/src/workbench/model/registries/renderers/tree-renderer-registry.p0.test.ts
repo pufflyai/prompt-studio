@@ -267,3 +267,21 @@ describe("createTreeRendererRegistry persistence", () => {
     });
   });
 });
+
+test("dynamic tree defaults open new groups and respect an explicit collapse on refresh", () => {
+  const { trees } = createRegistry();
+  trees.registerTreeRenderer({ id: "links", title: "Links", getBody: () => [], getChildren: () => [] });
+  const group = (id: string) => ({ id, defaultExpanded: true, nodes: [{ id, label: id, defaultExpanded: true }] });
+  trees.expandDefaults("links", [group("build"), group("image")], "doc");
+  expect(trees.getTreeState("links", "doc")).toMatchObject({
+    expandedSectionIds: ["build", "image"],
+    expandedNodeIds: ["build", "image"],
+  });
+  trees.setSectionExpanded("links", "build", false, "doc");
+  trees.setNodeExpanded("links", "image", false, "doc");
+  trees.expandDefaults("links", [group("build"), group("image"), group("tag")], "doc");
+  expect(trees.getTreeState("links", "doc")).toMatchObject({
+    expandedSectionIds: ["image", "tag"],
+    expandedNodeIds: ["build", "tag"],
+  });
+});

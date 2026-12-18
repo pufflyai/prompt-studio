@@ -22,9 +22,11 @@ export const useTreeResourceRefresh = (
   tree: LoadedTreeData,
   refresh: () => Promise<void>,
   refreshInBackground: () => Promise<void> | undefined,
+  isReading: () => boolean,
 ) => {
   const sources = liveSources(tree);
   useLiveResourceRefresh(sources.size > 0, () => {
+    if (isReading()) return;
     for (const id of sources) {
       if (id && workbench.views.getView(id)) workbench.views.refreshView(id);
     }

@@ -4,12 +4,14 @@ import { createWorkbenchStore } from "../../shared/store/workbench-store";
 import type {
   CreateTreeRendererRegistryInput,
   RegisteredTreeRendererContribution,
+  TreeNode,
   TreeRendererContribution,
   TreeRendererImplementation,
   TreeRendererRefreshListener,
   TreeRendererRegistry,
   TreeRendererState,
   TreeRendererStoreState,
+  TreeViewSection,
 } from "./tree-renderer-types";
 import { treeStateKey } from "./tree-state-scope";
 
@@ -39,6 +41,35 @@ const expandedState =
     const ids = toggleId(state[field], id, expanded);
     return ids === state[field] ? state : { ...state, [field]: ids };
   };
+
+const nodeExpansion = (id: string, expanded: boolean) => (state: TreeRendererState) => {
+  const next = expandedState("expandedNodeIds", id, expanded)(state);
+  const collapsed = state.collapsedNodeIds ?? [];
+  const collapsedNodeIds = toggleId(collapsed, id, !expanded);
+  return collapsedNodeIds === collapsed ? next : { ...next, collapsedNodeIds };
+};
+
+const treeDefaults = (sections: readonly TreeViewSection[]) => {
+  const sectionIds: string[] = [];
+  const nodeIds: string[] = [];
+  const visit = (node: TreeNode) => {
+    if (node.defaultExpanded) nodeIds.push(node.id);
+    node.children?.forEach(visit);
+  };
+  for (const section of sections) {
+    if (section.defaultExpanded) sectionIds.push(section.id);
+    section.nodes.forEach(visit);
+  }
+  return { sectionIds, nodeIds };
+};
+
+const applyDefaults = (sectionIds: string[], nodeIds: string[]) => (state: TreeRendererState) => {
+  const next = expandUncollapsedSections(state, sectionIds);
+  const missing = nodeIds.filter(
+    (key) => !state.collapsedNodeIds?.includes(key) && !state.expandedNodeIds.includes(key),
+  );
+  return missing.length ? { ...next, expandedNodeIds: [...state.expandedNodeIds, ...missing] } : next;
+};
 
 const sectionExpansion = (sectionId: string, expanded: boolean) => (state: TreeRendererState) => {
   const next = expandedState("expandedSectionIds", sectionId, expanded)(state);
@@ -239,13 +270,18 @@ export const createTreeRendererRegistry = (input: CreateTreeRendererRegistryInpu
 
     setNodeExpanded(id, nodeId, expanded, stateScope) {
       requireTree(id);
-      updateState(id, expandedState("expandedNodeIds", nodeId, expanded), "setNodeExpanded", stateScope);
+      updateState(id, nodeExpansion(nodeId, expanded), "setNodeExpanded", stateScope);
     },
     setSectionExpanded(id, sectionId, expanded, stateScope) {
       requireTree(id);
       updateState(id, sectionExpansion(sectionId, expanded), "setSectionExpanded", stateScope);
     },
 
+    expandDefaults(id, sections, stateScope) {
+      const { sectionIds, nodeIds } = treeDefaults(sections);
+      if (!sectionIds.length && !nodeIds.length) return;
+      updateState(id, applyDefaults(sectionIds, nodeIds), "expandDefaults", stateScope);
+    },
     expandSections(id, sectionIds, stateScope) {
       if (sectionIds.length === 0) return;
       updateState(id, (state) => expandUncollapsedSections(state, sectionIds), "expandSections", stateScope);

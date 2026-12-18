@@ -27,6 +27,7 @@ export const useWorkbenchCommandPaletteResourceEntries = (input: UseWorkbenchCom
   const [live, setLive] = useState(false);
   const [revision, setRevision] = useState(0);
   useLiveResourceRefresh(open && live, () => setRevision((value) => value + 1));
+  const liveScope = useRef({});
   const closeRef = useRef(onClose);
 
   useLayoutEffect(() => {
@@ -35,6 +36,7 @@ export const useWorkbenchCommandPaletteResourceEntries = (input: UseWorkbenchCom
 
   useEffect(() => {
     if (!open) {
+      liveScope.current = {};
       setEntries([]);
       setLive(false);
       return;
@@ -47,7 +49,7 @@ export const useWorkbenchCommandPaletteResourceEntries = (input: UseWorkbenchCom
     const controller = new AbortController();
     const handle = setTimeout(() => {
       void workbench.commandPaletteResources
-        .queryProviders({ query, limit: resourcePickerLimit, signal: controller.signal })
+        .queryProviders({ query, limit: resourcePickerLimit, signal: controller.signal, liveScope: liveScope.current })
         .then((groups) => {
           if (controller.signal.aborted) return;
           setLive(groups.some((group) => group.results.some((result) => result.target && result.indicator)));

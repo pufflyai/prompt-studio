@@ -16,6 +16,18 @@ interface RelatedResourcesProps {
   onClose(): void;
 }
 
+export const groupResourceRows = (rows: RelatedResourceRow[]) => {
+  const groups = new Map<string, RelatedResourceRow[]>();
+  for (const row of rows) {
+    if (row.pending) continue;
+    const type = row.candidate.resource.type;
+    const group = groups.get(type) ?? [];
+    group.push(row);
+    groups.set(type, group);
+  }
+  return [...groups];
+};
+
 const RelatedResourceListRow = (props: {
   row: RelatedResourceRow;
   onOpen(candidate: ResourceLinkCandidate, placement?: "registered"): Promise<void>;
@@ -250,16 +262,28 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
                 </Text>
               ) : null}
               <ScrollArea maxH="80">
-                {rows
-                  .filter((row) => !row.pending)
-                  .map((row) => (
-                    <RelatedResourceListRow
-                      key={JSON.stringify([resourceKey(row.edge.source), resourceKey(row.edge.target)])}
-                      row={row}
-                      onOpen={open}
-                      onRemove={remove}
-                    />
-                  ))}
+                {groupResourceRows(rows).map(([type, group]) => (
+                  <details key={type} open>
+                    <Text
+                      as="summary"
+                      cursor="pointer"
+                      textStyle="xs"
+                      color="fg.muted"
+                      textTransform="uppercase"
+                      py="2"
+                    >
+                      {type.replace(/[-_]+/g, " ")}s
+                    </Text>
+                    {group.map((row) => (
+                      <RelatedResourceListRow
+                        key={JSON.stringify([resourceKey(row.edge.source), resourceKey(row.edge.target)])}
+                        row={row}
+                        onOpen={open}
+                        onRemove={remove}
+                      />
+                    ))}
+                  </details>
+                ))}
               </ScrollArea>
               <ResourceLinkPagination cursor={cursor} nextCursor={nextCursor} loading={loading} onChange={setCursor} />
             </>

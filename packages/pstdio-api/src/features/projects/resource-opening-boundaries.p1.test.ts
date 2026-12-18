@@ -160,9 +160,17 @@ test("website resources keep valid owner links and open only through configured 
       id,
     }));
     const api = createResourcesApi(fixture.deps, { projectId, extensionId: "example.reader" });
+    expect((await api.resolveMany(refs)).every((item) => !item.target)).toBe(true);
     const target = { kind: "href" as const, href: refs[0]!.id };
-    expect((await api.resolveMany(refs)).map((item) => item.target)).toEqual([target, undefined, undefined, undefined]);
-    expect((await api.resolveOpenings(refs)).map((item) => item.target)).toEqual(refs.map(() => undefined));
+    expect((await api.resolveMany(refs, { includeWeb: true })).map((item) => item.target)).toEqual([
+      target,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect((await api.resolveOpenings(refs, { includeWeb: true })).map((item) => item.target)).toEqual(
+      refs.map(() => undefined),
+    );
     await fixture.deps.projectInfoService.write(projectId, {
       composition: JSON.stringify({
         resourceOpeners: [
@@ -173,7 +181,8 @@ test("website resources keep valid owner links and open only through configured 
         ],
       }),
     });
-    expect((await api.resolveOpenings(refs)).map((item) => item.target)).toEqual([
+    expect((await api.resolveOpenings(refs)).every((item) => !item.target)).toBe(true);
+    expect((await api.resolveOpenings(refs, { includeWeb: true })).map((item) => item.target)).toEqual([
       target,
       undefined,
       undefined,

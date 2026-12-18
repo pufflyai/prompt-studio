@@ -16,6 +16,7 @@ export const searchLinkResources = async (
     query,
     limit: resourcePickerLimit,
     signal,
+    liveScope: page?.liveScope,
     page: page?.requireComplete ? page : undefined,
   });
   signal?.throwIfAborted();

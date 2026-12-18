@@ -8,12 +8,17 @@ test("a live sidebar refreshes its contributing view when the remote changes", a
   const owner = { kind: "page", id: "ticket", extensionId: "planner" } as const;
   const resource = { type: "run", id: "one", metadata: { liveStatus: true } };
   let status = "Running";
+  let calls = 0;
+  const slow = Promise.withResolvers<void>();
   workbench.views.registerView({
     id: "links",
     title: "Links",
     body: {
       kind: "tree",
-      getBody: () => [{ id: "runs", nodes: [{ id: "run", label: status, resource }] }],
+      getBody: async () => {
+        if (++calls > 1) await slow.promise;
+        return [{ id: "runs", nodes: [{ id: "run", label: status, resource }] }];
+      },
       getChildren: () => [],
     },
   });
@@ -53,8 +58,14 @@ test("a live sidebar refreshes its contributing view when the remote changes", a
     await act(async () => {
       jest.advanceTimersByTime(30_000);
     });
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(calls).toBe(2);
+    await act(async () => slow.resolve());
     expect(label).toBe("Completed");
   } finally {
+    slow.resolve();
     await act(async () => tree?.unmount());
     jest.useRealTimers();
     environment.IS_REACT_ACT_ENVIRONMENT = previous;

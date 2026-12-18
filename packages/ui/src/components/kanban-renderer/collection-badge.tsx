@@ -1,6 +1,6 @@
 import { Badge, Icon, Text } from "@chakra-ui/react";
-import type { LucideIcon } from "lucide-react";
-import * as lucideIcons from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import { resolveIconComponent } from "../../utils/resolve-icon-component";
 import { preventRowAccessoryDrag } from "../list-row/list-row-accessory-events";
 import { Tooltip } from "../primitives/tooltip";
 
@@ -15,28 +15,9 @@ export interface CollectionBadgeProps {
   onClick?: () => void;
 }
 
-const toPascalCase = (value: string) =>
-  value
-    .split(/[^a-zA-Z0-9]+/)
-    .filter(Boolean)
-    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
-    .join("");
-
-const resolveIcon = (name: string | undefined) => {
-  if (!name) return undefined;
-  const pascalName = toPascalCase(name);
-  for (const candidate of [name, pascalName, `${pascalName}Icon`]) {
-    const component = (lucideIcons as Record<string, unknown>)[candidate];
-    if (component && (typeof component === "function" || typeof component === "object")) {
-      return component as LucideIcon;
-    }
-  }
-  return undefined;
-};
-
 export const CollectionBadge = (props: CollectionBadgeProps) => {
   const { label, icon, iconColor, iconLabel, external, color, tooltip, onClick } = props;
-  const BadgeIcon = resolveIcon(icon);
+  const BadgeIcon = icon ? resolveIconComponent(icon) : undefined;
   const name = tooltip ?? label;
   const accessibleName = [
     name,
@@ -52,9 +33,7 @@ export const CollectionBadge = (props: CollectionBadgeProps) => {
       <Text as="span" textStyle="label/XS/medium" minW="0" maxW="10rem" truncate>
         {label}
       </Text>
-      {external && onClick ? (
-        <Icon as={lucideIcons.ArrowUpRight} boxSize="3.5" flexShrink={0} aria-hidden="true" />
-      ) : null}
+      {external && onClick ? <Icon as={ArrowUpRight} boxSize="3.5" flexShrink={0} aria-hidden="true" /> : null}
     </>
   );
 

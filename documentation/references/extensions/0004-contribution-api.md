@@ -72,7 +72,14 @@ For a linkable web resource, declare the command palette provider's `resourceKin
 and use the same canonical URL for the item's `id` and its `href` target. This lets
 the link picker preserve the resource identity. The owner's `resolveMany` can
 return metadata and the same web target. Configure a command opener for saved
-links in the project composition.
+links in the project composition. Pass `{ includeWeb: true }` as the second
+argument to `ctx.resources.resolveMany` or `ctx.resources.resolveOpenings` to
+receive web targets. Callers that omit it still receive the reference and
+metadata, with no target for a web destination.
+
+For a tree group created at query time, return `collapsible: true` and
+`defaultExpanded: true` on its section or node. Use a stable ID so a refresh
+respects a person's decision to collapse the group.
 
 For changing statuses, return `icon`, `iconColor`, `iconLabel` and
 `metadata.liveStatus: true` on the resolved resource. Visible linked views

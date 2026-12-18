@@ -110,6 +110,8 @@ export interface TreeNode {
   actions?: TreeAction[];
   contextMenuActions?: TreeAction[];
   collapsible?: boolean;
+  /** Start this dynamic group open until the user collapses it. */
+  defaultExpanded?: boolean;
   disabled?: boolean;
   // Marks this node as the selected one so the host highlights it (e.g. the open
   // document in a files tree). The renderer reflects it into the tree selection.
@@ -133,6 +135,8 @@ export interface TreeViewSection {
   label?: Localizable<string>;
   actions?: TreeAction[];
   collapsible?: boolean;
+  /** Start this dynamic group open until the user collapses it. */
+  defaultExpanded?: boolean;
   emptyState?: TreeSectionEmptyState;
   nodes: TreeNode[];
   /** Cursor for more nodes, appended automatically when this section's end enters view. Requires `page`. */
