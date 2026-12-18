@@ -23,7 +23,7 @@ export default defineExtension({
     }),
     defineSkill({
       id: "pstdio",
-      title: "Use pstdio",
+      title: "Use pst",
       source: packageAsset("./skills/pstdio", import.meta.url),
     }),
   ],

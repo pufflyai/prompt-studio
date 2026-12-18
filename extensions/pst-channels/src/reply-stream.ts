@@ -83,24 +83,27 @@ export const reconcileSlackStream = async ({
 }): Promise<StreamOutcome> => {
   if (!text.trim()) return "delivered";
   // Appended segments build one Slack message, so a code block they cut stays open between them.
-  // Segment IDs follow their position, so a stream started before an upgrade keeps its earlier split
-  // and text: it was started without rewritten links, and its later segments are appended as written.
-  const plans = [
+  // Keep the split and link spelling that produced the saved receipts. Two versions may
+  // share a start but differ at a later append, so compare every staged action.
+  let plans = [
     planReplySegments(conversationId, requestId, text, { continuous: true }),
+    planReplySegments(conversationId, requestId, text, { continuous: true, previousLinks: true }),
     planEarlierReplySegments(conversationId, requestId, text),
   ];
-  const staged = plans[0]![0] && (await stagedDigest(plans[0]![0].id));
-  const parts = plans.find(
-    ([first]) =>
-      !first || staged === undefined || staged === digestOf(JSON.stringify(startAction(recipientId, first.text))),
-  );
-  // A staged start that matches neither split cannot resume without losing or repeating text.
-  if (!parts) return "uncertain";
   let streamId: string | null = null;
-  for (const part of parts) {
-    const action: SlackStreamAction = streamId
-      ? { kind: "append", messageId: streamId, text: part.text }
-      : startAction(recipientId, part.text);
+  for (let index = 0; index < plans[0]!.length; index++) {
+    const actionFor = (value: string): SlackStreamAction =>
+      streamId ? { kind: "append", messageId: streamId, text: value } : startAction(recipientId, value);
+    const staged = await stagedDigest(plans[0]![index]!.id);
+    if (staged !== undefined) {
+      plans = plans.filter((parts) => {
+        const part = parts[index];
+        return part && staged === digestOf(JSON.stringify(actionFor(part.text)));
+      });
+      if (!plans.length) return "uncertain";
+    }
+    const part = plans[0]![index]!;
+    const action = actionFor(part.text);
     const result = await dispatch({ id: part.id, action });
     const status = stepState(result);
     if (status !== "delivered") return status;
