@@ -7,7 +7,7 @@ import type { TreeActionParamsRequest } from "./tree-actions";
 import { treeActionParamsFallback } from "./tree-inline-input";
 
 interface TreeParamsDialogProps {
-  inline?: boolean;
+  inlineGroup?: string;
   disabled?: boolean;
   sections?: TreeListSection[];
   expansion?: { expandedNodeIds: string[]; expandedSectionIds: string[] };
@@ -22,7 +22,7 @@ export const TreeParamsDialog = (props: TreeParamsDialogProps) => {
   const request = treeActionParamsFallback(props.sections ?? [], props.request, props.expansion);
   return (
     <CommandParamsDialog
-      inline={props.inline}
+      inlineGroup={props.inlineGroup}
       disabled={props.disabled}
       request={request?.request ?? null}
       renderParamField={renderParamField}

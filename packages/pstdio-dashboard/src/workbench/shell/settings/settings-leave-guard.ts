@@ -3,6 +3,8 @@ import { createWorkbenchStore } from "../../model/shared/store/workbench-store";
 
 export interface SettingsDraft {
   title: string;
+  inlineGroup?: string;
+  saveLabel?: string;
   dirty: boolean;
   saving?: boolean;
   disabled?: boolean;
@@ -22,19 +24,30 @@ export const createSettingsLeaveGuard = () => {
   });
   let warning: Warning | null = null;
   let actions: SettingsDraft | undefined;
+  let dirtyGroups = new Set<string>();
+  // Save child edits before a parent change can invalidate their bindings.
+  const dirtyDrafts = () =>
+    [...drafts]
+      .filter((draft) => draft.dirty)
+      .sort((a, b) => Number(Boolean(b.inlineGroup)) - Number(Boolean(a.inlineGroup)));
   const changed = () => {
     const first = [...drafts][0];
+    const groups = new Set(
+      [...drafts].flatMap((draft) => (draft.dirty && draft.inlineGroup ? [draft.inlineGroup] : [])),
+    );
+    if (groups.size !== dirtyGroups.size || [...groups].some((id) => !dirtyGroups.has(id))) dirtyGroups = groups;
     actions = first
       ? {
           title: first.title,
+          saveLabel: dirtyDrafts().find((draft) => draft.saveLabel)?.saveLabel,
           dirty: [...drafts].some((draft) => draft.dirty),
           saving: [...drafts].some((draft) => draft.saving),
           disabled: [...drafts].some((draft) => draft.dirty && draft.disabled),
           save: async () => {
-            for (const draft of drafts) if (draft.dirty) await draft.save();
+            for (const draft of dirtyDrafts()) await draft.save();
           },
           reset: async () => {
-            for (const draft of drafts) if (draft.dirty) await draft.reset();
+            for (const draft of dirtyDrafts()) await draft.reset();
           },
         }
       : undefined;
@@ -54,6 +67,7 @@ export const createSettingsLeaveGuard = () => {
   return {
     getSnapshot: () => warning,
     getActions: () => actions,
+    getDirtyGroups: () => dirtyGroups,
     changed,
     subscribe: (listener: () => void) => projection.subscribe(listener),
     register(draft: SettingsDraft) {
@@ -82,7 +96,7 @@ export const createSettingsLeaveGuard = () => {
       if (!resolve || warning?.saving) return;
       publish({ title: warning!.title, saving: true });
       try {
-        for (const draft of [...drafts].filter((entry) => entry.dirty)) {
+        for (const draft of dirtyDrafts()) {
           if (save) await draft.save();
           else await draft.reset();
         }

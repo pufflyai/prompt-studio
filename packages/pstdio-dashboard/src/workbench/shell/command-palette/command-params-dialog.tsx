@@ -1,18 +1,11 @@
-import { Button, CloseButton, HStack, Input, SimpleGrid, Stack, Text } from "@chakra-ui/react";
-import {
-  ActionErrorSlot,
-  AlertMessage,
-  ScopedDialog as Dialog,
-  handleDialogAcceptShortcut,
-  ScrollArea,
-  UnresolvedSubmission,
-  UnresolvedSubmissionError,
-} from "@pstdio/ui";
-import { Fragment, useRef, useState } from "react";
+import { Input, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { UnresolvedSubmissionError } from "@pstdio/ui";
+import { Fragment, type ReactNode, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { Command, RegisteredMenuItem, WorkbenchCommandExecutionContext, WorkbenchCore } from "../../model";
 import { rememberSubmittedLabel } from "../../model/submitted-labels";
-import { useCommandDialogFocus } from "./command-dialog-focus";
+import { useSettingsChanges } from "../settings/settings-page-context";
+import { CommandFormDialog } from "./command-form-dialog";
 import type { ExecuteOptionCommand } from "./command-option-resolver";
 import { CommandOptionStatus } from "./command-option-status";
 import {
@@ -43,7 +36,7 @@ export interface CommandParamsRequest {
 export type { CommandParamFieldProps, CommandParamFieldRenderer } from "./command-param-field";
 
 interface CommandParamsDialogProps {
-  inline?: boolean;
+  inlineGroup?: string;
   disabled?: boolean;
   workbench?: WorkbenchCore;
   request: CommandParamsRequest | null;
@@ -84,7 +77,8 @@ export const CommandParamsDialog = (props: CommandParamsDialogProps) => {
 const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandParamsRequest }) => {
   const { t: translate } = useWorkbenchTranslation();
   const { request, renderParamField, prepareArgs, executeOptionCommand, onClose, onRun } = props;
-  const [values, setValues] = useState<Record<string, CommandParamValue>>(() =>
+  const inline = Boolean(props.inlineGroup);
+  const [initial] = useState<Record<string, CommandParamValue>>(() =>
     buildCommandParamInitialValues(
       request.record.command.params,
       request.args,
@@ -92,6 +86,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
       request.record.command.resourceMutation,
     ),
   );
+  const [values, setValues] = useState(initial);
   const [resolved] = useState(() =>
     resolveCommandResourceParams(request.record.command.params, request.args, request.context),
   );
@@ -101,8 +96,6 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
   const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string | undefined>>({});
   const visible = visibleCommandParams(request.record.command.params, values, resolved);
   const entries = listCommandParamEntries(visible);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const finalFocusEl = useCommandDialogFocus(props.workbench);
   const rename = request.record.command.resourceMutation;
   const titleParam = rename?.kind === "rename" ? rename.labelParam : undefined;
 
@@ -122,7 +115,8 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     request.record.command.params ?? {},
     activeValues,
     executeOptionCommand,
-    setValue,
+    // Loading choices must never stage a change to an existing binding.
+    inline ? () => {} : setValue,
     resolved,
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -140,8 +134,25 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     }
     return invalid;
   };
+  const prepare = async () => {
+    const params = normalizeCommandParamValues(visible, values);
+    const args = mergeCommandParamArgs(request.args, { ...resolved, ...params }, request.record.command.params);
+    const preparedArgs = prepareArgs
+      ? await prepareArgs({
+          commandId: request.record.command.id,
+          args,
+          context: request.context,
+          onArgsChange: (nextArgs) =>
+            setValues((current) =>
+              mergePreparedValues(current, visible, nextArgs, request.context, request.record.command.resourceMutation),
+            ),
+        })
+      : args;
+    return { params, preparedArgs };
+  };
+  const blocked = props.disabled || submitting || unresolved;
   const run = async () => {
-    if (props.disabled || submitting || unresolved) return;
+    if (blocked) return;
     const invalid = validationErrors();
     setFieldErrors(invalid);
     if (Object.keys(invalid).length > 0) return;
@@ -149,25 +160,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     setError(undefined);
     let accepted = false;
     try {
-      const params = normalizeCommandParamValues(visible, values);
-      const args = mergeCommandParamArgs(request.args, { ...resolved, ...params }, request.record.command.params);
-      const preparedArgs = prepareArgs
-        ? await prepareArgs({
-            commandId: request.record.command.id,
-            args,
-            context: request.context,
-            onArgsChange: (nextArgs) =>
-              setValues((current) =>
-                mergePreparedValues(
-                  current,
-                  visible,
-                  nextArgs,
-                  request.context,
-                  request.record.command.resourceMutation,
-                ),
-              ),
-          })
-        : args;
+      const { params, preparedArgs } = await prepare();
       const submission = {
         commandId: request.record.command.id,
         args: preparedArgs,
@@ -186,7 +179,9 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
       if (!accepted) onClose();
     } catch (caught) {
       // After admission the operation owns both the failure and the submitted draft.
-      if (!accepted) failSubmission(caught);
+      if (accepted) return;
+      if (inline) throw caught;
+      failSubmission(caught);
     } finally {
       if (!accepted) setSubmitting(false);
     }
@@ -199,15 +194,29 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     Object.keys(validationErrors()).length === 0 &&
     entries.every((entry) => !entry.required || isFilled(entry, values[entry.key]));
 
+  useSettingsChanges(
+    inline
+      ? {
+          inlineGroup: props.inlineGroup,
+          saveLabel: request.submitLabel,
+          dirty: JSON.stringify(values) !== JSON.stringify(initial),
+          saving: submitting,
+          disabled: !isValid,
+          onSave: run,
+          onReset: onClose,
+        }
+      : undefined,
+  );
   const fieldsDisabled = submitting || Boolean(props.disabled);
-  const FieldContainer = props.inline ? Stack : Fragment;
+  const FieldContainer = inline ? Stack : Fragment;
   const fields = (
     <>
       {entries.map((entry) => {
         const state = options.states[entry.key];
         const dynamic = entry.options && !Array.isArray(entry.options);
-        const fullWidth = props.inline || entry.key === titleParam;
+        const fullWidth = inline || entry.key === titleParam;
         const fieldProps = {
+          inline,
           fullWidth,
           changeDelay: fullWidth ? 0 : undefined,
           entry: dynamic ? { ...entry, options: state?.options ?? [] } : entry,
@@ -262,85 +271,34 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
       })}
     </>
   );
-  const buttons = (
-    <>
-      {unresolved ? <UnresolvedSubmission submission={unresolved} onClose={close} onDiscard={close} /> : null}
-      {error ? (
-        <ActionErrorSlot edge="above">
-          <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
-        </ActionErrorSlot>
-      ) : null}
-      <HStack gap="2">
-        <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
-          {translate("cancel")}
-        </Button>
-        <Button size="sm" variant="primary" disabled={!isValid} loading={submitting} onClick={() => void run()}>
-          {request.submitLabel ?? (titleParam ? translate("save") : translate("run"))}
-        </Button>
-      </HStack>
-    </>
-  );
-  if (props.inline)
-    return (
-      <Stack gap="md" borderTopWidth="1px" borderColor="border.subtle" pt="sm">
-        <SimpleGrid
-          columns={2}
-          gap="sm"
-          css={{ "@container settings (max-width: 27rem)": { gridTemplateColumns: "minmax(0, 1fr)" } }}
-        >
-          {fields}
-        </SimpleGrid>
-        <HStack justify="end" position="relative">
-          {buttons}
-        </HStack>
-      </Stack>
-    );
-
+  if (inline) return <InlineFields columns={entries.length}>{fields}</InlineFields>;
   return (
-    <Dialog.Root
-      finalFocusEl={finalFocusEl}
-      initialFocusEl={
-        titleParam
-          ? () => contentRef.current?.querySelector<HTMLInputElement>("input:not(:disabled)") ?? null
-          : undefined
-      }
-      open={request !== null}
-      size={titleParam ? "sm" : "lg"}
-      scrollBehavior="inside"
-      onOpenChange={(details) => !details.open && close()}
-    >
-      <Dialog.Backdrop />
-      <Dialog.Positioner>
-        <Dialog.Content
-          ref={contentRef}
-          display="flex"
-          flexDirection="column"
-          maxH="calc(100% - 48px)"
-          onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void run(), isValid && !submitting)}
-        >
-          <Dialog.Header>
-            <Stack gap="2xs" minW="0">
-              <Dialog.Title>{request?.label ?? translate("runCommand")}</Dialog.Title>
-              {request?.record.command.description ? (
-                <Text textStyle="paragraph/XS/regular" color="fg.muted" truncate>
-                  {request.record.command.description}
-                </Text>
-              ) : null}
-            </Stack>
-            <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" disabled={submitting} />
-            </Dialog.CloseTrigger>
-          </Dialog.Header>
-          <Dialog.Body flex="1" minH="0" p="0">
-            <ScrollArea h="full" contentProps={{ px: "sm", py: "md" }}>
-              {/* Fields carry the param editor's own row padding, so the form is a
-                  flush stack of rows rather than rows spaced twice over. */}
-              <Stack gap="0">{fields}</Stack>
-            </ScrollArea>
-          </Dialog.Body>
-          <Dialog.Footer position="relative">{buttons}</Dialog.Footer>
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+    <CommandFormDialog
+      workbench={props.workbench}
+      request={request}
+      fields={fields}
+      error={error}
+      clearError={() => setError(undefined)}
+      unresolved={unresolved}
+      submitting={submitting}
+      isValid={isValid}
+      close={close}
+      run={run}
+      titleParam={titleParam}
+    />
   );
 };
+
+const InlineFields = ({ columns, children }: { columns: number; children: ReactNode }) => (
+  <SimpleGrid
+    columns={columns}
+    gap="sm"
+    pb="md"
+    css={{
+      "& > *": { minWidth: 0 },
+      "@container settings (max-width: 24rem)": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+    }}
+  >
+    {children}
+  </SimpleGrid>
+);

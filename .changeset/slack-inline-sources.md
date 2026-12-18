@@ -2,4 +2,4 @@
 "channels": patch
 ---
 
-Expand Slack channels to edit sources inline and use the pencil to update saved connection tokens with a disconnect warning.
+Edit Slack channels in a single row, save or reset changes together and use the pencil to update tokens with a disconnect warning.

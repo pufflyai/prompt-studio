@@ -1,40 +1,11 @@
 import { Box, Stack } from "@chakra-ui/react";
 import type { ControlsQueryResult } from "@pstdio/sdk/extensions";
-import type { InputGroup, Param } from "@pstdio/ui/param-editor";
+import type { InputGroup } from "@pstdio/ui/param-editor";
 import type { ReactNode } from "react";
 import { workbenchText } from "../../model/shared/localization";
 import { uniqueToolbarActions, ViewToolbarActions } from "../view-toolbar-actions";
+import { credentialPlacement } from "./control-draft";
 import type { WorkbenchControlsViewProps } from "./controls-view";
-
-export const credentialPlacement = ({
-  params,
-  groups,
-}: {
-  params?: unknown[];
-  groups?: { id: string; collapsible?: boolean; params?: unknown[] }[];
-}) => {
-  if (
-    !params?.length &&
-    groups?.[0] &&
-    ((groups.length === 1 && groups[0].collapsible) || (groups[0].params?.length === 0 && !groups[0].collapsible))
-  )
-    return `group/${groups[0].id}`;
-  return params?.length || groups?.length ? "footer" : "standalone";
-};
-
-// A dirty password needs a stable parent, but restrictions on ordinary fields must refresh.
-export const retainCredentialLayout = (
-  previous: { params: Param[]; groups: InputGroup[] },
-  result: ControlsQueryResult,
-) => {
-  const params = [...(result.params ?? []), ...(result.groups ?? []).flatMap((group) => group.params)];
-  const current = new Map(params.map((param) => [param.id, param]));
-  const refresh = (param: Param): Param => current.get(param.id) ?? { ...param, readOnly: true };
-  return {
-    params: previous.params.map(refresh),
-    groups: previous.groups.map((group) => ({ ...group, params: group.params.map(refresh) })),
-  };
-};
 
 const actionRow = (
   props: WorkbenchControlsViewProps,
@@ -68,7 +39,8 @@ const actionRow = (
               menuLabel: workbenchText("actionsFor", { name: contribution.title }),
               disabled,
               group: Boolean(groupId),
-              inline: inlineTitle && forms?.[0] ? { title: inlineTitle, id: forms[0].id } : undefined,
+              inline:
+                inlineTitle && groupId && forms?.[0] ? { groupId, title: inlineTitle, id: forms[0].id } : undefined,
             }
           : undefined
       }
@@ -88,7 +60,7 @@ export const controlsExtras = (
   credentials: ReactNode,
   settingsPage: boolean,
   disabled: boolean,
-  layout: Pick<ControlsQueryResult, "actionBindings"> & Parameters<typeof credentialPlacement>[0],
+  layout: Pick<ControlsQueryResult, "actionBindings" | "readOnly"> & Parameters<typeof credentialPlacement>[0],
 ) => {
   const { actionBindings } = layout;
   const placement = credentialPlacement(layout);
@@ -97,6 +69,7 @@ export const controlsExtras = (
     // An empty collapsed group can use its single parameterized action as its content.
     if (
       !settingsPage ||
+      props.contribution.updateValue ||
       !group.collapsible ||
       !group.defaultCollapsed ||
       group.params.length ||
@@ -104,7 +77,7 @@ export const controlsExtras = (
       placement === `group/${group.id}`
     )
       return null;
-    return actionRow(props, null, true, disabled, actionBindings, group.id, group.title);
+    return actionRow(props, null, true, Boolean(layout.readOnly), actionBindings, group.id, group.title);
   };
   const footer = actionRow(props, credentials, settingsPage, disabled, actionBindings);
   const groupActions = ({ id }: { id: string }) =>

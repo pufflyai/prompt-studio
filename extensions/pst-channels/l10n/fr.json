@@ -77,7 +77,7 @@
   "sources.edit": "Modifier la source",
   "sources.remove": "Supprimer la source",
   "sources.save": "Enregistrer la source",
-  "sources.allow": "Utilisateurs autorisés (facultatif)",
+  "sources.allow": "Utilisateurs autorisés",
   "sources.workspace": "Espace de travail",
   "sources.targetHelp": "Une session existante partage son contexte entre les fils. Supervisor utilise les instructions et la mémoire du projet et peut envoyer des alertes ici. Tout le canal peut lire les réponses.",
   "sources.allowHelp": "Collez les liens de profils Slack ou les identifiants de membres. Laissez vide pour autoriser tous les membres du canal.",

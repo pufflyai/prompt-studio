@@ -1,4 +1,5 @@
-import { HStack } from "@chakra-ui/react";
+import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { ScopedPopover as Popover, Portal } from "@pstdio/ui";
 import {
   filterHarnessParamValues,
   HarnessModelPicker,
@@ -6,10 +7,11 @@ import {
   HarnessParamInlineControls,
   type HarnessParamValues,
   harnessParamValuesEqual,
+  ParamEditorLabel,
   resolveHarnessParamDefaults,
 } from "@pstdio/ui/param-editor";
 import { findAgentModel, resolveAgentModelParams } from "pstdio-api-contracts/agent-model-params";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { resolveSynchronizedModel } from "@/shared/agents/agent-model-selection";
 import { useHarnessParamPresentation } from "@/shared/agents/harness-param-presentation";
 import { useAgentModels } from "@/shared/agents/use-agent-models";
@@ -49,7 +51,8 @@ const readHarness = (value: CommandParamFieldProps["value"]) => {
 
 export const HarnessParamField = (props: HarnessParamFieldProps) => {
   const { entry, value, disabled, onChange, workbench } = props;
-  const { lockIdentity, preserveSettings, settingsMode } = props.harness ?? {};
+  const { lockIdentity, settingsMode } = props.harness ?? {};
+  const preserveSettings = props.inline || props.harness?.preserveSettings;
   const projectId = getDashboardSelectedProjectId(workbench);
   const { data: project } = useProject(projectId);
   const { data: agents = [], isLoading: isAgentsLoading } = useAgents(projectId);
@@ -69,22 +72,7 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
   });
   const models = modelsQuery.data ?? [];
 
-  const agentOptions = agents.map((agent) => ({
-    label: agent.name,
-    value: agent.id,
-    disabled: agent.availability.type === "NOT_FOUND",
-    description: agent.availability.reason,
-    icon: agent.icon ? () => <ExtensionIcon name={agent.icon} size="xs" /> : undefined,
-  }));
-  const modelOptions = models.map((entry) => ({
-    label: entry.label ?? entry.id,
-    value: entry.id,
-    description: entry.description,
-  }));
-  if (model && !modelOptions.some((option) => option.value === model)) {
-    modelOptions.push({ label: model, value: model, description: undefined });
-  }
-
+  const { agentOptions, modelOptions } = pickerOptions(agents, models, model);
   const defaultAgent = project?.default_agent_id;
   const baseParamSchema = harnessParamDefaults.data?.schema ?? selectedAgentInfo?.params;
   const selectedModelInfo = findAgentModel(models, model);
@@ -229,7 +217,7 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
       </HStack>
     );
 
-  return (
+  const picker = (
     <>
       <HarnessModelPicker
         variant={props.harness?.presentation}
@@ -266,4 +254,65 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
       />
     </>
   );
+
+  if (!props.inline) return picker;
+  const label = modelOptions.find((option) => option.value === model)?.label || selectedAgentInfo?.name || entry.label;
+  return (
+    <InlineHarnessPicker entry={entry} label={label} disabled={disabled}>
+      {picker}
+    </InlineHarnessPicker>
+  );
+};
+
+const InlineHarnessPicker = ({
+  entry,
+  label,
+  disabled,
+  children,
+}: Pick<HarnessParamFieldProps, "entry" | "disabled"> & { label: string; children: ReactNode }) => {
+  return (
+    <Stack gap="xs" minW="0">
+      <ParamEditorLabel name={entry.label} description={entry.description} />
+      <Popover.Root positioning={{ placement: "bottom-end", strategy: "fixed" }}>
+        <Popover.Trigger asChild>
+          <Button size="xs" variant="outline" aria-label={`${entry.label} ${label}`} disabled={disabled}>
+            <Text as="span" truncate>
+              {label}
+            </Text>
+          </Button>
+        </Popover.Trigger>
+        <Portal>
+          <Popover.Positioner>
+            <Popover.Content p="sm" w="sm" maxW="90vw">
+              {children}
+            </Popover.Content>
+          </Popover.Positioner>
+        </Portal>
+      </Popover.Root>
+    </Stack>
+  );
+};
+
+const pickerOptions = (
+  agents: NonNullable<ReturnType<typeof useAgents>["data"]>,
+  models: NonNullable<ReturnType<typeof useAgentModels>["data"]>,
+  model: string,
+) => {
+  const agentOptions = agents.map((agent) => ({
+    label: agent.name,
+    value: agent.id,
+    disabled: agent.availability.type === "NOT_FOUND",
+    description: agent.availability.reason,
+    icon: agent.icon ? () => <ExtensionIcon name={agent.icon} size="xs" /> : undefined,
+  }));
+  const modelOptions = models.map((entry) => ({
+    label: entry.label ?? entry.id,
+    value: entry.id,
+    description: entry.description,
+  }));
+  if (model && !modelOptions.some((option) => option.value === model)) {
+    modelOptions.push({ label: model, value: model, description: undefined });
+  }
+
+  return { agentOptions, modelOptions };
 };

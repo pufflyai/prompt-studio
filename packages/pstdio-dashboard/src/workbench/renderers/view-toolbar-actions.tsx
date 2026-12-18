@@ -13,7 +13,12 @@ import { TreeParamsDialog } from "./tree/tree-params-dialog";
 interface ViewToolbarActionsProps {
   workbench: WorkbenchCore;
   actions?: ViewToolbarAction[];
-  settings?: { menuLabel: string; disabled: boolean; group?: boolean; inline?: { title: string; id: string } };
+  settings?: {
+    menuLabel: string;
+    disabled: boolean;
+    group?: boolean;
+    inline?: { groupId: string; title: string; id: string };
+  };
   context?: WorkbenchCommandExecutionContext;
   renderParamField?: CommandParamFieldRenderer;
 }
@@ -31,16 +36,21 @@ export const uniqueToolbarActions = (actions?: ViewToolbarAction[]) => {
 };
 const settingsActions = (actions: ViewToolbarAction[] | undefined, settings: ViewToolbarActionsProps["settings"]) =>
   settings ? actions?.filter((action) => action.presentation === "secondary").map((action) => action.id) : undefined;
+const useSettingsLocks = ({ workbench, settings }: ViewToolbarActionsProps) => {
+  const guard = settingsLeaveGuard(workbench);
+  const draft = useSyncExternalStore(guard.subscribe, guard.getActions);
+  const disabled = Boolean(settings && (settings.disabled || draft?.saving));
+  const locked = disabled || Boolean(settings && draft?.dirty);
+  const dirty = settings?.inline && guard.getDirtyGroups().has(settings.inline.groupId);
+  return { disabled, locked, dirty };
+};
+
 export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
   const { workbench, context, renderParamField } = props;
   const actions = uniqueToolbarActions(props.actions);
-  const guard = settingsLeaveGuard(workbench);
-  const savingOrDirty = useSyncExternalStore(guard.subscribe, () => {
-    const draft = guard.getActions();
-    return Boolean(props.settings && (draft?.dirty || draft?.saving));
-  });
   const inline = props.settings?.inline;
-  const locked = Boolean(props.settings?.disabled || savingOrDirty);
+  const [collapsed, setCollapsed] = useState(false);
+  const { disabled, locked, dirty } = useSettingsLocks(props);
   const [request, setRequest] = useState<TreeActionParamsRequest | null>(null);
   const [error, setError] = useState<string>();
   useWorkbenchStore(workbench.context.store, (state) => state.values);
@@ -58,11 +68,11 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
   const available = useRef<typeof items>([]);
   useLayoutEffect(() => {
     if (locked && !inline) setRequest(null);
-    available.current = locked ? [] : items;
+    available.current = locked ? items.filter((item) => item.id === inline?.id && !disabled) : items;
     return () => {
       available.current = [];
     };
-  }, [items, locked, inline]);
+  }, [items, locked, inline, disabled]);
   const invoke = (id: string) => {
     const item = available.current.find((action) => action.id === id);
     if (!item || item.disabled) return;
@@ -131,10 +141,16 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
       {props.settings ? alert : null}
     </>
   );
+  const expanded = Boolean(request) && !collapsed;
+  const boundArgs = actions?.find((action) => action.id === inline?.id)?.args;
+  useLayoutEffect(() => {
+    if (inline && request && !dirty && JSON.stringify(boundArgs) !== JSON.stringify(request.request.args))
+      setRequest(null);
+  }, [inline, request, dirty, boundArgs]);
   const form = (
     <TreeParamsDialog
-      inline={Boolean(inline)}
-      disabled={locked || Boolean(inline && (!edit || edit.disabled))}
+      inlineGroup={inline?.groupId}
+      disabled={inline ? props.settings?.disabled || !edit || edit.disabled : locked}
       workbench={workbench}
       request={locked && !inline ? null : request}
       renderParamField={renderParamField}
@@ -162,17 +178,26 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
             whiteSpace="normal"
             overflowWrap="anywhere"
             textAlign="start"
-            aria-expanded={Boolean(request)}
-            disabled={locked || !edit || edit.disabled}
-            onClick={() => (request ? setRequest(null) : invoke(inline.id))}
+            aria-expanded={expanded}
+            disabled={disabled || !edit || edit.disabled}
+            onClick={() => {
+              if (request && !dirty) setRequest(null);
+              else if (request) setCollapsed(!collapsed);
+              else {
+                setCollapsed(false);
+                invoke(inline.id);
+              }
+            }}
           >
-            <WorkbenchIcon name={request ? "ChevronDown" : "ChevronRight"} size={14} />
+            <WorkbenchIcon name={expanded ? "ChevronDown" : "ChevronRight"} size={14} />
             {inline.title}
           </Button>
         }
         actions={toolbar}
       >
-        {form}
+        <Box hidden={collapsed} inert={disabled}>
+          {form}
+        </Box>
       </SettingsGroup>
     </Box>
   );

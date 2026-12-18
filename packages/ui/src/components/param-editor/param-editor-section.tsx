@@ -1,6 +1,6 @@
-import { Button, Collapsible, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, Collapsible, Flex, Icon, Stack, Text } from "@chakra-ui/react";
 import type { HarnessControl } from "@pstdio/sdk/extensions";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { SettingsGroup } from "../settings/settings-list";
 import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
@@ -139,6 +139,15 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
   const contentOpen = canCollapse ? open : true;
 
   if (variant === "settings") {
+    const status = description?.startsWith("✓ ") ? (
+      <Badge colorPalette="green" variant="subtle" size="sm">
+        <Icon as={Check} boxSize="3" />
+        {description.slice(2)}
+      </Badge>
+    ) : (
+      description
+    );
+    const details = params.length > 0 && params.every((param) => param.type === "readOnly");
     const body = (
       <>
         <ParamEditorSectionBody {...props} />
@@ -147,7 +156,7 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
     );
     if (!canCollapse)
       return (
-        <SettingsGroup title={title} description={description} actions={props.actions}>
+        <SettingsGroup title={title} description={status} actions={props.actions}>
           {body}
         </SettingsGroup>
       );
@@ -157,6 +166,7 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
           <Button
             size="sm"
             variant="ghost"
+            px={details ? "0" : undefined}
             maxW="full"
             h="auto"
             minH="8"
@@ -166,11 +176,11 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
             aria-expanded={open}
             onClick={() => setOpen(!open)}
           >
-            <Icon as={ChevronDown} transform={open ? "rotate(0deg)" : "rotate(-90deg)"} />
+            {!details && <Icon as={ChevronDown} transform={open ? "rotate(0deg)" : "rotate(-90deg)"} />}
             {title}
           </Button>
         }
-        description={description}
+        description={status}
         actions={props.actions}
       >
         <Collapsible.Root open={open}>
