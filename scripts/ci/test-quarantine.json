@@ -248,7 +248,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-dashboard/src/shared/extensions/webview-service-adapters.p0.test.ts",
+    "file": "packages/pst-dashboard/src/shared/extensions/webview-service-adapters.p0.test.ts",
     "name": "exact expiry retires an unknown resolve and settles a queued dismissal",
     "platforms": ["linux"],
     "arch": "x64",
@@ -268,7 +268,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-dashboard/src/shared/extensions/extension-setting-operations.p0.test.ts",
+    "file": "packages/pst-dashboard/src/shared/extensions/extension-setting-operations.p0.test.ts",
     "name": "a live authorized instance can verify a device write after its source project disappears",
     "platforms": ["linux"],
     "arch": "x64",
@@ -288,7 +288,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-dashboard/src/modules/settings/data/use-templates.p0.test.ts",
+    "file": "packages/pst-dashboard/src/modules/settings/data/use-templates.p0.test.ts",
     "name": "a lost template save keeps the same text across views and checks the exact template without saving again",
     "platforms": ["linux"],
     "arch": "x64",

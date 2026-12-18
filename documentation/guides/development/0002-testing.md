@@ -44,8 +44,8 @@ bun run --cwd scripts verify:docs-snippets   # authoring guide code equals infra
 `static_checks` runs the first two on every stage. External sites are checked separately by the **Documentation links** workflow (`.github/workflows/docs-external-links.yml`) every Monday and on manual dispatch, so an outage elsewhere cannot fail a pull request. Run it locally with `bun run --cwd scripts verify:docs-external-links`.
 
 ```bash
-bun run test -- --file packages/pstdio-dashboard/src/workbench.p0.test.ts
-bun run --cwd packages/pstdio-dashboard test -- src/workbench.p0.test.ts
+bun run test -- --file packages/pst-dashboard/src/workbench.p0.test.ts
+bun run --cwd packages/pst-dashboard test -- src/workbench.p0.test.ts
 bun run test -- --scope pstdio-api --priority p1
 bun run test -- --stage merge_queue --base origin/main --list
 bun run test -- --file packages/e2e/src/ui/startup.p1.spec.ts

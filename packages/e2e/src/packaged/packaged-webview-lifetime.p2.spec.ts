@@ -14,7 +14,7 @@ test("built settings frames own independent captures through replacement and dis
     const build = spawnSync(
       "bun",
       [
-        join(import.meta.dirname, "../../../pstdio-dashboard/scripts/build-workbench-browser-fixtures.ts"),
+        join(import.meta.dirname, "../../../pst-dashboard/scripts/build-workbench-browser-fixtures.ts"),
         "settings",
         root,
       ],

@@ -31,7 +31,7 @@ test("chat model and harness parameters retain the compact toolbar", async ({ pa
 test("existing workspace selection and extension harness icon retain composer parity", async ({ page }, info) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/shared/command-params/workspace-param-field.canvas.tsx#ComposerWorkspace",
+    "packages/pst-dashboard/src/shared/command-params/workspace-param-field.canvas.tsx#ComposerWorkspace",
   );
   await expect(preview.getByRole("button", { name: "Select device", exact: true })).toHaveCount(0);
   const workspace = preview.getByRole("button", { name: "Select workspace", exact: true });

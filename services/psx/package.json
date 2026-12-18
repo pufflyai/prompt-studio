@@ -12,7 +12,7 @@
     "db:generate": "drizzle-kit generate --config ./drizzle.config.ts",
     "typecheck": "bun check",
     "lint": "bun run typecheck && biome check .",
-    "test:integration": "bun ../../packages/pstdio-sync-contracts/scripts/isolated.ts"
+    "test:integration": "bun ../../packages/pst-sync-contracts/scripts/isolated.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1152.0",

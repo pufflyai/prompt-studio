@@ -41,7 +41,7 @@ test("catalog pages retry quietly only while displayed", async ({ page }) => {
   await page.clock.install();
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/shared/extensions/catalog-connection-recovery.canvas.tsx#InitialConnectionFailure",
+    "packages/pst-dashboard/src/shared/extensions/catalog-connection-recovery.canvas.tsx#InitialConnectionFailure",
   );
   await expect(preview.getByText(/^Read attempts [1-9]/)).toBeVisible();
   await expect(preview.getByText("Loading extensions", { exact: true })).toBeVisible();

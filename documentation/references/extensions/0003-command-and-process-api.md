@@ -585,7 +585,7 @@ Warnings are actionable even when the extension still loads. For example, `exten
 
 Command context resolves the selected project/workspace and exposes typed services. `ctx.projectFiles` addresses the project's default folder; `ctx.workspaceFiles` addresses the invocation workspace. Use `ctx.workspaces.getDefault()` when the operation explicitly needs the default workspace. Remote file access must follow the provider's declared capabilities instead of assuming a local path.
 
-The [context types](../../../packages/pstdio-api-contracts/src/extension-kernel/types/context.ts) define the complete project, workspace, session, file, command, event, notification, activity, storage, automation, connection, and process APIs. The [SDK package guide](../../../packages/sdk/README.md) shows file scopes and authoring boundaries.
+The [context types](../../../packages/pst-api-contracts/src/extension-kernel/types/context.ts) define the complete project, workspace, session, file, command, event, notification, activity, storage, automation, connection, and process APIs. The [SDK package guide](../../../packages/sdk/README.md) shows file scopes and authoring boundaries.
 
 ### File access
 

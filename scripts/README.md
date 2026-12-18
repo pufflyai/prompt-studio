@@ -24,7 +24,7 @@ under a checked root.
   // Generated trees included via directory globs.
   // Pattern must end with `/**` (only suffix glob is supported).
   "globs": [
-    "packages/pstdio-dashboard/dist/**",
+    "packages/pst-dashboard/dist/**",
     "packages/pstdio-db/drizzle/**",
     "packages/pstdio-db/vendor/**",
     "extensions/pstdio-planner/**",

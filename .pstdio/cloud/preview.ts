@@ -6,7 +6,7 @@ const views = new URL(process.env.WORKSPACE_PREVIEW_ORIGIN!);
 const port = Number(process.env.PORT);
 const local = `http://127.0.0.1:${port}`;
 const root = process.cwd();
-const dist = `${root}/packages/pstdio-dashboard/dist`;
+const dist = `${root}/packages/pst-dashboard/dist`;
 const assets = new Set(await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: dist, onlyFiles: true })));
 if (!assets.has("index.html")) throw new Error("Build the dashboard before starting the preview.");
 const dashboard = (await Bun.file(`${dist}/index.html`).text()).replace(
