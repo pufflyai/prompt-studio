@@ -36,18 +36,7 @@ const complete = async (input: InitialWebviewInput) => {
   const retained = previous.webviews !== undefined;
   const reportFailure = async (error: unknown) => {
     input.signal.throwIfAborted();
-    // A batch error cannot identify the broken view. Use guarded individual
-    // builds so a removed entry does not mark its siblings as broken.
-    if (retained && Object.keys(previous.webviews!).length > 1 && existsSync(join(row.source_path, "package.json")))
-      return false;
-    if (retained)
-      await reportViews(
-        input,
-        Object.keys(previous.webviews!).map((id) => [
-          id,
-          { status: "failure", error: error instanceof Error ? error : new Error(String(error)) },
-        ]),
-      );
+    if (previous.webviews) await diagnoseRejectedBatch(input, Object.keys(previous.webviews), error);
     input.signal.throwIfAborted();
     return retained;
   };
@@ -98,6 +87,33 @@ const complete = async (input: InitialWebviewInput) => {
     signal: input.signal,
   });
   return true;
+};
+
+// Diagnose a rejected batch without publishing singleton outputs. The accepted
+// pages must continue to refer to one complete build until the entire batch passes.
+const diagnoseRejectedBatch = async (input: InitialWebviewInput, ids: string[], error: unknown) => {
+  const { row, snapshot } = input.current;
+  const isolate = ids.length > 1 && existsSync(join(row.source_path, "package.json"));
+  const recovering = failedWebviewIds(row);
+  const results: Parameters<typeof reportViews>[1] = [];
+  for (const id of ids) {
+    input.signal.throwIfAborted();
+    let failure = error;
+    if (isolate) {
+      const loaded = { ...snapshot.loaded, preparedRevision: { ...snapshot.loaded.preparedRevision! } };
+      try {
+        await validateExtensionWebviews(loaded, row.source_path, row.install_name, input.signal, id);
+        const artifact = loaded.preparedRevision.webviews?.[id];
+        if (artifact && recovering.includes(id)) results.push([id, { status: "success", artifact }]);
+        continue;
+      } catch (cause) {
+        input.signal.throwIfAborted();
+        failure = cause;
+      }
+    }
+    results.push([id, { status: "failure", error: failure instanceof Error ? failure : new Error(String(failure)) }]);
+  }
+  await reportViews(input, results);
 };
 
 const isSameSource = (

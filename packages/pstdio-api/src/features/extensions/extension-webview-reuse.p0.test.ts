@@ -174,6 +174,21 @@ for (const scenario of ["single", "sibling", "late removal"] as const)
       expect(webviewFailures(row.last_error_json).map((item) => item.webviewId)).toEqual([id]);
       expect(await read()).toContain("'accepted'");
       expect(row.last_error_json?.message).toContain("main.tsx");
+      if (scenario === "sibling") {
+        const other = join(f.sourcePath, "src/other.tsx");
+        writeFileSync(other, "export const broken = ;");
+        await manager.refresh(f.sourcePath);
+        expect(
+          webviewFailures(row.last_error_json)
+            .map((item) => item.webviewId)
+            .sort(),
+        ).toEqual([id, sibling].sort());
+        writeFileSync(other, "export const repaired = true;");
+        await manager.refresh(f.sourcePath);
+        expect(webviewFailures(row.last_error_json).map((item) => item.webviewId)).toEqual([id]);
+        expect((await extensions.readAcceptedRevision(f.sourcePath))?.webviews).toEqual(revision.webviews);
+        expect(errors).toEqual([]);
+      }
       if (scenario !== "single") return;
       writeFileSync(entry, "export const broken = ;");
       await manager.refresh(f.sourcePath);
