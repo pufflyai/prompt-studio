@@ -93,7 +93,7 @@ test("status refreshes, survives another owner's reply and cleans up after a gat
   }
 });
 
-// The first loopback Slack exchange took 14.4s on a Windows x64 release runner.
+// The first gateway status case timed out after 14.4s on a Windows x64 release runner.
 test.each([
   "ok",
   "missing_scope",
