@@ -161,7 +161,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const { extensionId, extensionInstanceId, installName, projectId, resource, terminal, title, webview, webviewId } =
     props;
   const { themePreference, themePreferences } = useThemePreference();
-  const projectExtensions = useProjectExtensions(projectId);
+  const projectExtensions = useProjectExtensions(projectId, "webview");
   const { showError, showNotice, feedback, clearError, requireReload, surfaceRef } = useWebviewFeedback(
     props,
     projectExtensions.data?.extensions,
