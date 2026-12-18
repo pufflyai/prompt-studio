@@ -54,7 +54,11 @@ const createCrowdedWorkbench = (editors = false) => {
                 renderBridgeWebviewFrame({
                   visible,
                   title: title + " editor",
-                  webview: { runtimeUrl, moduleUrl, capabilities: ["placement.setUnsavedChanges"] },
+                  webview: {
+                    runtimeUrl,
+                    moduleUrl,
+                    capabilities: [index === 0 ? "placement.setUnsavedChanges@1" : "placement.setUnsavedChanges"],
+                  },
                   context: {
                     workbench,
                     webviewId: instance.panelId,
