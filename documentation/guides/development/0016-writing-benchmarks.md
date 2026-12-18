@@ -8,7 +8,7 @@ After this consolidation, agents must not add, delete, replace, resize, reorder,
 
 `bun run verify:benchmarks` checks the nine authorized entry points, single case registration, metric allowlist and source digest. Executable workload/fixture/runner source is included in the digest, so grouping another loop or case under an existing ID changes the reviewed source. Formatting and comments do not change the TypeScript digest. A harness repair can keep the scenario version and fixture identity when semantics are unchanged.
 
-A self-edited lock is not human authorization. Add the `benchmark` label to PRs that change benchmarks, workload definitions, fixtures, metrics, budgets or runners. Agents must leave these PRs for human review and merge, even when CI is green: do not merge directly, enable auto-merge or add them to the merge queue, and do not remove the label to bypass the rule. The PR records the human review and merge decision. There is no deployment approval or separate environment permission. See [PR labels](0004-pull-request-labels.md#benchmark-review-and-merge).
+A self-edited lock does not authorize a change. Label every benchmark PR `benchmark`. Only new benchmarks and changes to performance budgets require human review and merge under [004.1.11](../../guidance/0004-ci.md#1-finishing-a-pull-request). Agents may merge other authorized changes after green CI and the usual reviews. For example, repairing a fixture loader while preserving the data and order follows normal review. Resizing the fixture requires explicit authorization even when an agent can merge the PR. See [PR labels](0004-pull-request-labels.md#benchmark-review-and-merge).
 
 ## Scenarios and hosts
 

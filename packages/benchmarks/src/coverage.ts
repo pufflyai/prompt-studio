@@ -42,7 +42,7 @@ export const benchmarkCoverageErrors = (files: string[], suites: SuiteFiles[]) =
     const assigned = owners.get(file) ?? [];
     if (!assigned.length)
       errors.push(
-        `${file} is not authorized by the frozen catalog. An explicit human instruction and a benchmark-labeled PR for human merge are required.`,
+        `${file} is not authorized by the frozen catalog. New benchmarks require explicit authorization and a benchmark-labeled PR for human review and merge.`,
       );
     else if (assigned.length > 1) errors.push(`${file} is tracked by multiple suites: ${assigned.join(", ")}`);
   }
