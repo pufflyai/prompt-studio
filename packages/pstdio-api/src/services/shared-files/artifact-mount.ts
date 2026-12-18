@@ -119,14 +119,15 @@ export const createSharedArtifactMount = (
   // A point read can reuse its projection when both the journal and local bytes still match.
   // Recheck ancestors and the real-path boundary each time; remote edits and deletes fall back
   // to reconciliation, as do external filesystem edits and cold reads.
-  const unchanged = async (path: string) => {
+  const unchanged = async (path: string, source: "read" | "watch" = "read") => {
     await assertBoundary(posix.relative(prefix, path));
     const paths = [...tree.ancestors(path), path];
     const storage = await open();
     const state = await projection.read(paths);
     for (const current of paths) {
       const previous = state[current];
-      if (!previous?.node) return;
+      // A reported directory can have different children even when its kind matches.
+      if (!previous?.node || (source === "watch" && current === path && previous.node.kind === "directory")) return;
       const record = await storage.records.read(fileRecordId(current));
       if (!record.exists || record.deleted || record.revision !== previous.revision) return;
       const disk = await io.source(current);
@@ -264,7 +265,7 @@ export const createSharedArtifactMount = (
       });
     },
     refresh: () => run(async () => {}),
-    matchesImport: (paths: string[]) => matchesImport(key, paths.map(fullPath), unchanged),
+    matchesImport: (paths: string[]) => matchesImport(key, paths.map(fullPath), (path) => unchanged(path, "watch")),
     async refreshText(documentKey: string) {
       const copies = await deps.extensionStorageService.nativeFileProjections.copies({ owner, documentKey });
       for (const copy of copies) {
