@@ -78,8 +78,14 @@ receive web targets. Callers that omit it still receive the reference and
 metadata, with no target for a web destination.
 
 For a tree group created at query time, return `collapsible: true` and
-`defaultExpanded: true` on its section or node. Use a stable ID so a refresh
-respects a person's decision to collapse the group.
+`defaultExpanded: true` on its section. Use a stable ID so a refresh respects
+a person's decision to collapse the group.
+
+When one paginated query supplies several groups, set `groupsAsSections: true`
+on the source section. Return one top-level node per group with a unique section
+ID, a label and its rows in `children`. Reuse that ID on subsequent pages to
+append rows. Each group uses the standard section header and inherits
+`defaultExpanded`. The source section owns the shared cursor.
 
 For changing statuses, return `icon`, `iconColor`, `iconLabel` and
 `metadata.liveStatus: true` on the resolved resource. Visible linked views

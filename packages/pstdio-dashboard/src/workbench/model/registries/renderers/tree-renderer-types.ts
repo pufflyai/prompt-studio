@@ -105,8 +105,6 @@ export interface TreeNode {
   menuPlacement?: "top-start" | "top-end" | "bottom-start" | "bottom-end" | "right-start" | "left-start";
   showContextMenuTrigger?: boolean;
   collapsible?: boolean;
-  /** Start this dynamic group open until the user collapses it. */
-  defaultExpanded?: boolean;
   disabled?: boolean;
   children?: TreeNode[];
   /** Read the next bounded page of children. */
@@ -147,6 +145,8 @@ export interface TreeViewSection {
   collapsible?: boolean;
   /** Start this dynamic group open until the user collapses it. */
   defaultExpanded?: boolean;
+  /** Render each top-level group as its own section. Pages share a cursor and extend groups by id. */
+  groupsAsSections?: boolean;
   emptyState?: TreeSectionEmptyState;
   nodes: TreeNode[];
   nextPage?: TreePageLoader;
@@ -208,7 +208,6 @@ export interface TreeRendererState {
   expandedNodeIds: string[];
   expandedSectionIds: string[];
   collapsedSectionIds?: string[];
-  collapsedNodeIds?: string[];
   selectedNodeId?: string;
   loading?: boolean;
 }
@@ -257,7 +256,6 @@ export interface TreeRendererRegistry {
   getTreeState(id: string, stateScope?: string): TreeRendererState;
   setNodeExpanded(id: string, nodeId: string, expanded: boolean, stateScope?: string): void;
   setSectionExpanded(id: string, sectionId: string, expanded: boolean, stateScope?: string): void;
-  expandDefaults(id: string, sections: readonly TreeViewSection[], stateScope?: string): void;
   expandSections(id: string, sectionIds: readonly string[], stateScope?: string): void;
   setSelectedNode(id: string, nodeId: string | undefined, stateScope?: string): void;
   setLoading(id: string, loading: boolean): void;

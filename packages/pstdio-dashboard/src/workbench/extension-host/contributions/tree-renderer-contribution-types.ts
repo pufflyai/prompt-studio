@@ -58,8 +58,6 @@ export interface ExtensionTreeNode {
   actions?: ExtensionTreeAction[];
   contextMenuActions?: ExtensionTreeAction[];
   collapsible?: boolean;
-  /** Start this dynamic group open until the user collapses it. */
-  defaultExpanded?: boolean;
   disabled?: boolean;
   selected?: boolean;
   children?: ExtensionTreeNode[];
@@ -79,6 +77,8 @@ export interface ExtensionTreeSection {
   collapsible?: boolean;
   /** Start this dynamic group open until the user collapses it. */
   defaultExpanded?: boolean;
+  /** Render each top-level group as its own section. Pages share a cursor and extend groups by id. */
+  groupsAsSections?: boolean;
   emptyState?: ExtensionTreeSectionEmptyState;
   nodes: ExtensionTreeNode[];
   nextCursor?: string;

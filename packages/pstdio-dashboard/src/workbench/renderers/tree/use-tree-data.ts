@@ -80,7 +80,13 @@ export const useTreeData = (
   useLayoutEffect(() => {
     const trees = getWorkbenchRenderers(workbench);
     if (trees.getTreeRenderer(treeViewId))
-      trees.expandDefaults(treeViewId, [...pages.header, ...pages.body, ...pages.footer], stateScope);
+      trees.expandSections(
+        treeViewId,
+        [...pages.header, ...pages.body, ...pages.footer]
+          .filter((section) => section.defaultExpanded)
+          .map((section) => section.id),
+        stateScope,
+      );
   }, [workbench, treeViewId, pages.header, pages.body, pages.footer, stateScope]);
   const loadChildren = (id: string, retry = true) => {
     void pages
