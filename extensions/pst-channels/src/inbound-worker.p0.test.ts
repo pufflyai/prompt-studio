@@ -230,6 +230,38 @@ test("a reply sent while the agent works joins its running request and the threa
   expect(submitted).toHaveLength(2);
 });
 
+test("a joined reply that the agent refuses gets its own request and posts its own answer", async () => {
+  const { storage, drain, submitted, posts, finish, ctx, completed } = await setup();
+  const submissions = ctx.sessions.submissions!;
+  const submit = submissions.submit.bind(submissions);
+  submissions.submit = async (input) => {
+    const receipt = await submit(input);
+    if (input.target.kind !== "existing" || !input.target.steer) return receipt;
+    const joined = { ...receipt, requestId: completed.get(submitted[0]!.key)!.requestId };
+    completed.set(input.key, joined);
+    return joined;
+  };
+  await acceptInbound(storage, root);
+  for (let pass = 0; pass < 3; pass++) await drain();
+  await acceptInbound(storage, reply);
+  await drain();
+  await drain();
+  expect((await readInbound(storage, inboundId(reply))).value?.joinedId).toBe(inboundId(root));
+
+  // The agent refused the live input, so the host queued it as its own request.
+  const replyKey = submitted[1]!.key;
+  completed.set(replyKey, { ...completed.get(replyKey)!, requestId: "request-2", status: "queued" });
+  finish(0);
+  for (let pass = 0; pass < 3; pass++) await drain();
+  expect(posts).toHaveLength(1);
+  expect((await readInbound(storage, inboundId(reply))).value?.status).not.toBe("completed");
+
+  finish(1);
+  for (let pass = 0; pass < 4; pass++) await drain();
+  expect(posts).toHaveLength(2);
+  expect((await readInbound(storage, inboundId(reply))).value?.status).toBe("completed");
+});
+
 test("reset after admission suppresses the old response and gives follow-ups a fresh session", async () => {
   const { storage, drain, submitted, posts, finish } = await setup();
   await acceptInbound(storage, root);

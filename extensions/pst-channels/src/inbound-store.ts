@@ -191,10 +191,16 @@ export const inboundUnfinished = (status: InboundStatus) => (tasksInProgress as 
 /**
  * The earlier unfinished message in the thread that started the request this message joined. A
  * message sent while the agent works is delivered into its running request instead of a new one.
- * The owner is found once, at admission, and then kept on the message.
+ * The owner is found once, at admission, and then kept on the message while the request matches.
  */
 export const requestOwner = async (storage: ExtensionStorageApi, event: Inbound, requestId: string) => {
-  if (event.joinedId || event.status !== "submitting") return event.joinedId;
+  if (event.joinedId) {
+    // The agent can refuse live input after admission. The host then queues it as its own request,
+    // and this message must post that request's answer.
+    const { value: owner } = await readInbound(storage, event.joinedId);
+    return owner?.requestId === requestId ? event.joinedId : undefined;
+  }
+  if (event.status !== "submitting") return;
   const pending = await pendingInbound(storage, maxPending, event.conversationId);
   for (const { fields } of pending.records) {
     if (fields.id === event.id || typeof fields.id !== "string") return;
