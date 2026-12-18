@@ -202,6 +202,7 @@ const ChatOutlineButton = (props: ChatOutlineButtonProps) => {
   const { index, prompt, reply, pitch, active } = props;
   return (
     <Tooltip
+      openDelay={0}
       closeDelay={0}
       positioning={{ placement: "right" }}
       content={

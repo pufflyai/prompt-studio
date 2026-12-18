@@ -22,6 +22,7 @@ import type { ExtensionReviewSource } from "../features/extensions/review-extens
 import { installUpgradedPackMembers } from "../features/extensions/upgrade-extension-pack";
 import type { ExtensionService, ExtensionUpgradeServiceDeps } from "./extension-upgrade-service";
 import { keepsLocalCheckout } from "./published-extension-alternative";
+import { reviewedInstallDestination } from "./reviewed-install-destination";
 
 type ExistingInstance = NonNullable<Awaited<ReturnType<ExtensionService["getProjectExtensionInstance"]>>>;
 type UpgradeResult = {
@@ -40,6 +41,11 @@ const reviewedInstallInput = (installName: string, source: { path: string; ref: 
   source.ref === null
     ? { source: source.path }
     : { source: installName, preparedSource: { path: source.path, ref: source.ref } };
+
+const preparedCandidate = (installed: InstalledExtensionSource) => ({
+  metadata: installed.metadata,
+  candidate: { installName: installed.installName, ...toExtensionEnableInput(installed) },
+});
 
 export const createExtensionUpgradeReviewService = (input: {
   deps: ExtensionUpgradeServiceDeps;
@@ -121,29 +127,36 @@ export const createExtensionUpgradeReviewService = (input: {
     review: Parameters<Parameters<typeof useExtensionSourceReview>[7]>[0],
   ) => {
     const workspace = await deps.workspaceService.getDefault(projectId);
-    const installed = await install({
-      ...reviewedInstallInput(existing.installedSource.install_name, review.source),
-      installName: `published-${id}`,
-      allocateSeparateSource: true,
-      repoPath: workspace?.root_path ?? undefined,
-      reviewedUpgrade: review.upgrade,
-      retainBackup: true,
-    });
+    const reuse = await reviewedInstallDestination(deps.extensionService, projectId, reviewHome(), review);
+    const { metadata, candidate } =
+      reuse?.existing ??
+      preparedCandidate(
+        await install({
+          ...reviewedInstallInput(existing.installedSource.install_name, review.source),
+          installName: `published-${id}`,
+          allocateSeparateSource: true,
+          repoPath: workspace?.root_path ?? undefined,
+          reviewedUpgrade: review.upgrade,
+          ...reuse?.input,
+          retainBackup: true,
+        }),
+      );
     try {
-      if (resolve(installed.targetPath) === resolve(source.path))
+      if (resolve(candidate.sourcePath) === resolve(source.path))
         throw new Error("Published source did not allocate a separate provider.");
       assertExtensionUpgradeWorkingTree(source.path, review.upgrade.workingFingerprint, { ignoreGit: true });
-      if (installed.metadata.extensionPack) {
+      if (metadata.extensionPack) {
         // This review owns candidate rollback, including a local edit while members install.
-        await installUpgradedPackMembers([projectId], { metadata: installed.metadata }, deps.installPackMembers);
+        await installUpgradedPackMembers([projectId], { metadata }, deps.installPackMembers);
         assertExtensionUpgradeWorkingTree(source.path, review.upgrade.workingFingerprint, { ignoreGit: true });
       }
     } catch (error) {
-      if (installed.installation) await settlePreparedInstall(installed.installation, false);
+      if ("installation" in candidate && candidate.installation)
+        await settlePreparedInstall(candidate.installation, false);
       throw error;
     }
     const switched = await deps.extensionService.enableInstalledSourceForProject(
-      { projectId, installName: installed.installName, ...toExtensionEnableInput(installed) },
+      { projectId, ...candidate, verifyBeforeActivation: reuse?.verifyBeforeActivation },
       { expectedProvider: source.separateProviderId },
     );
     return { ...switched, changed: true };

@@ -27,6 +27,8 @@ export const extensionSourceAuthor = (extensionId: string, sourceKind: string) =
 type InstanceLike = {
   id: string;
   scope_id: string;
+  updated_at?: string;
+  created_at?: string;
   display_name_override: string | null;
   enabled: boolean;
   config_json: unknown;
@@ -126,6 +128,8 @@ export const toProjectExtensionInstance = (
     ownership: installedSource.source_kind === "local_path" ? "mine" : "unknown",
     visibility: publicExtensionVisibility(installedSource.extension_id, installedSource.source_ref),
     status: incompatible ? "error" : installedSource.status,
+    instanceUpdatedAt: instance.updated_at,
+    instanceCreatedAt: instance.created_at,
     lastLoadedAt: installedSource.last_loaded_at,
     lastError: incompatible ?? ((installedSource.last_error_json ?? null) as Record<string, unknown> | null),
     enabled: instance.enabled,
