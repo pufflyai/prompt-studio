@@ -6,8 +6,10 @@ import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createDb, createInstalledExtensionSourcesDBService } from "pstdio-db";
 import { acceptPreparedRevision, readAcceptedRevision, stopExtensionPreparation } from "pstdio-extensions";
 import { checkCandidateSource } from "../features/extensions/extension-candidate";
+import { hashExtensionSourceAsync } from "../features/extensions/extension-runtime";
 import { webviewFailures } from "../features/extensions/webview-failures";
 import {
+  reconcileRestoredSource,
   reloadInstalledSourceBySourcePath,
   reportWebviewBuildFailure,
   reportWebviewBuildSuccess,
@@ -98,9 +100,14 @@ test("a rejected webview reload reports its build error while retaining the acce
   expect(await failures()).toEqual(["other", "page"]);
   await reportWebviewBuildSuccess(deps, id, "page", await expected());
   expect(await failures()).toEqual(["other"]);
+  const reconcile = async () =>
+    reconcileRestoredSource(sources, await currentRow(), await hashExtensionSourceAsync(source));
+  expect(await reconcile()).toBeUndefined();
+  writeFileSync(view, 'document.body.textContent = "Accepted view";');
+  expect(await reconcile()).toMatchObject({ status: "error", last_error_json: { webviewId: "other" } });
   await reportWebviewBuildSuccess(deps, id, "other", await expected());
   expect(await failures()).toEqual([]);
-  expect((await currentRow()).last_error_json?.code).toBe("extension_webview_build_failed");
+  expect(await currentRow()).toMatchObject({ status: "loaded", last_error_json: null });
   writeFileSync(view, 'document.body.textContent = "Repaired view";');
   const repaired = await reload();
   expect(repaired.installedSource).toMatchObject({ status: "loaded", last_error_json: null });

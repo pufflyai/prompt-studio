@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
 import { readAcceptedRevision, retainExtensionPreparation, stopUnownedExtensionPreparation } from "pstdio-extensions";
 import { apiLogger } from "../../lib/logger";
+import { reconcileRestoredSource } from "../../services/extension-reload";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createProjectService } from "../../services/project-service";
 import type { createWorkspaceService } from "../../services/workspace-service";
@@ -35,7 +36,7 @@ export const createInstalledExtensionRuntime = (input: {
   createRootWatcher?: typeof createExtensionRootWatcher;
   createSourceWatcher?: typeof createExtensionSourceWatcher;
   createWebviewBuildManager?: typeof createExtensionWebviewBuildManager;
-  eventBus?: Pick<EventBus, "subscribe">;
+  eventBus?: Pick<EventBus, "subscribe" | "emit">;
   extensionService: ReturnType<typeof createExtensionService>;
   harnessRegistry: HarnessRegistryService;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
@@ -200,7 +201,12 @@ export const createInstalledExtensionRuntime = (input: {
   const provisionWhenSourceChanged = async (sourcePath: string) => {
     // The root watcher handles a removed folder.
     if (!existsSync(sourcePath)) return;
+    const observed = input.eventBus ? await input.installedExtensionSourcesService.getBySourcePath(sourcePath) : null;
     const sourceHash = await hashExtensionSourceAsync(sourcePath);
+    if (observed) {
+      const restored = await reconcileRestoredSource(input.installedExtensionSourcesService, observed, sourceHash);
+      if (restored) input.eventBus?.emit("installed_extension_sources", "set", restored);
+    }
     if (provisionedSourceHashes.get(sourcePath) !== sourceHash) {
       await input.provisionWorkspacesUsingSource(sourcePath);
       provisionedSourceHashes.set(sourcePath, sourceHash);

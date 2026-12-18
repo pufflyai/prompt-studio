@@ -94,6 +94,7 @@ const reportFailedReload = async (
   deps: ReloadDeps,
   existing: InstalledSource,
   pending: InstalledSource | undefined,
+  candidateHash: string | null,
   error: unknown,
 ) => {
   const code = error instanceof ExtensionValidationError ? error.code : "extension_reload_failed";
@@ -107,7 +108,12 @@ const reportFailedReload = async (
   )
     throw error;
   const views = webviewFailures((ownPending ? existing : current).last_error_json);
-  const currentErrorJson = buildErrorJson(code, error, views.length ? { otherWebviewFailures: views } : {});
+  const currentErrorJson = buildErrorJson(code, error, {
+    ...(views.length && { otherWebviewFailures: views }),
+    ...(code === "extension_webview_build_failed" &&
+      candidateHash &&
+      candidateHash !== existing.source_hash && { rejectedSourceHash: candidateHash }),
+  });
   // Source that failed validation is never adopted: keep the hash the project accepted so the
   // extension still reports an update waiting rather than looking up to date and broken.
   const updated = await deps.installedExtensionSourcesService.updateLoadStateIfUnchanged(
@@ -124,6 +130,22 @@ const reportFailedReload = async (
   deps.emitInstalledSource(updated);
   await deps.notifyInstalledSourcesChanged(existing.source_path);
   return { installedSource: updated, check: null };
+};
+
+// Only clear validation feedback for a different candidate. A view still
+// needs its own successful rebuild, even if the source hash matches again.
+export const reconcileRestoredSource = async (
+  service: ReloadDeps["installedExtensionSourcesService"],
+  source: InstalledSource,
+  diskHash: string,
+) => {
+  const error = source.last_error_json;
+  if (!error?.rejectedSourceHash || source.source_hash !== diskHash || source.status !== "error") return;
+  const [primary, ...others] = webviewFailures(error);
+  return service.updateLoadStateIfUnchanged(source.id, source.updated_at, {
+    status: primary ? "error" : "loaded",
+    last_error_json: primary ? { ...primary, ...(others.length && { otherWebviewFailures: others }) } : null,
+  });
 };
 
 const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSource) => {
@@ -181,7 +203,7 @@ const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSou
     return { installedSource: completed, check: result.check };
   } catch (error) {
     await restoreFailedReload(deps, existing, previous, adopted);
-    return reportFailedReload(deps, existing, pending, error);
+    return reportFailedReload(deps, existing, pending, nextSourceHash, error);
   }
 };
 
