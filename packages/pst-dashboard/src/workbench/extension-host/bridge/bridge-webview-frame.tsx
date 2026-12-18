@@ -24,7 +24,7 @@ export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
   const statusBarContext = useStatusBarContext(statusBar ? workbench : undefined);
   const host = frameProps.props as Partial<WebviewHostProps> | undefined;
   const pageProps = resolveWebviewPageProps(pageState, { ...host?.viewLocation, resource: host?.resource });
-  const { error, frame, reportError } = useBridgeWebviewFrame({
+  const { error, editorKey, frame, reportError } = useBridgeWebviewFrame({
     workbench,
     resource: host?.resource,
     capabilities: frameProps.capabilities,
@@ -56,6 +56,7 @@ export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
       ) : null}
       <ErrorBoundary key={view.id} onError={reportError}>
         <ExtensionFrame
+          key={editorKey}
           view={view}
           {...frameProps}
           {...frame}
