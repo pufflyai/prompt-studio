@@ -33,6 +33,26 @@ async function alertOccurrence(storage: ExtensionStorageApi, binding: Binding, m
   if (records.length === 1 && typeof id === "string" && /^alert-[a-f0-9]{64}$/.test(id)) return id.slice(6);
 }
 
+// A source generation changes on every rebind. An earlier accepted message proves that
+// the current generation already existed when a pre-upgrade independent send was staged.
+async function legacySourceMatches(storage: ExtensionStorageApi, binding: Binding, createdAt: number) {
+  if (binding.agentTarget?.agentId !== "project-agent" || binding.agentTarget.revision.startsWith("source:"))
+    return false;
+  const { records } = await storage.records.query({
+    index: "slack-inbox",
+    where: {
+      all: [
+        { field: "channelId", op: "eq", value: binding.channelId },
+        { field: "generation", op: "eq", value: binding.generation },
+        { field: "createdAt", op: "lt", value: createdAt },
+      ],
+    },
+    fields: ["id"],
+    limit: 1,
+  });
+  return records.length === 1;
+}
+
 // Ordinary sends have no routine occurrence. Only a confirmed root on this connection can start a request.
 async function sentRoot(storage: ExtensionStorageApi, binding: Binding, revision: string, message: SlackMessage) {
   if (!binding.agentTarget) return;
@@ -41,6 +61,8 @@ async function sentRoot(storage: ExtensionStorageApi, binding: Binding, revision
     where: {
       all: [
         { field: "receipt", op: "eq", value: message.threadTs },
+        { field: "targetTeam", op: "eq", value: binding.teamId },
+        { field: "targetChannel", op: "eq", value: binding.channelId },
         { field: "status", op: "eq", value: "delivered" },
       ],
     },
@@ -54,10 +76,9 @@ async function sentRoot(storage: ExtensionStorageApi, binding: Binding, revision
   const { target } = delivery;
   if (target.threadTs || target.teamId !== binding.teamId || target.channelId !== binding.channelId) return;
   const expected = delivery.sourceRevision ?? delivery.replySourceRevision;
-  // Older independent sends did not record a source. Limit that fallback to the original project Supervisor.
-  if (expected !== undefined) {
-    if (expected !== revision) return;
-  } else if (binding.agentTarget.agentId !== "project-agent" || binding.agentTarget.revision.startsWith("source:"))
+  if (
+    expected !== undefined ? expected !== revision : !(await legacySourceMatches(storage, binding, delivery.createdAt))
+  )
     return;
   const { value: connection } = await readConnection(storage);
   if (

@@ -3,7 +3,7 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { admitAuthorizedDelivery, deliveryAllowed, requireDeliverySubject } from "./authorization";
 import { channelCommands } from "./commands";
 import { dispatchDelivery } from "./delivery";
-import { acceptInbound, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
+import { acceptInbound, inboundId, inboxIndexes, readInbound, writeBinding, writeInbound } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
 import { outboundWorker } from "./outbound";
 import { status } from "./setup-status";
@@ -672,6 +672,15 @@ test("allowed replies to a helper send start Supervisor with the update on a leg
     kind: "message" as const,
     text: "Which check failed?",
   };
+  const earlier = {
+    ...reply,
+    kind: "app_mention" as const,
+    threadTs: "1700000000.000001",
+    messageTs: "1700000000.000001",
+  };
+  expect(await acceptInbound(storage, earlier)).toBe("persisted");
+  const prior = await readInbound(storage, inboundId(earlier));
+  await writeInbound(storage, prior.record, { ...prior.value!, status: "completed", createdAt: Date.now() - 1000 });
   const text = "The release is blocked by a failed check.";
   const send = await admitAuthorizedDelivery(storage, encoded, { destination: "daily", key: "progress", text });
   expect(await acceptInbound(storage, reply)).toBe("ignored");
@@ -679,6 +688,19 @@ test("allowed replies to a helper send start Supervisor with the update on a leg
   expect(await acceptInbound(storage, { ...reply, senderId: "U456" })).toBe("ignored");
   await writeBinding(storage, { ...legacy, channelId: "C456" });
   expect(await acceptInbound(storage, { ...reply, channelId: "C456" })).toBe("ignored");
+  const destination = await readDestination(storage, "other");
+  await writeDestination(storage, destination.record, {
+    schema: 1,
+    alias: "other",
+    teamId: source.teamId,
+    channelId: "C456",
+  });
+  const other = await admitAuthorizedDelivery(storage, encoded, {
+    destination: "other",
+    key: "progress",
+    text: "Other update",
+  });
+  await deliveryJournal(storage).save(other, { ...other, status: "delivered", receipt: reply.threadTs, revision: 2 });
   expect(await acceptInbound(storage, reply)).toBe("persisted");
   const calls: unknown[] = [];
   ctx.commands.execute = (async (command, args) => {
@@ -692,15 +714,13 @@ test("allowed replies to a helper send start Supervisor with the update on a leg
   expect(calls[0]).toMatchObject({ prompt: expect.stringContaining(reply.text) });
   expect(calls[0]).not.toHaveProperty("alertOccurrenceId");
 
-  const later = { ...reply, messageTs: "1710000002.000001" };
-  await writeBinding(storage, { ...legacy, generation: 2 });
-  expect(await acceptInbound(storage, later)).toBe("ignored");
-
-  // A pre-upgrade independent destination recorded only the Slack connection and channel.
+  // An older independent send can use evidence that this same source was already accepting messages.
   const { record, value } = await readDelivery(storage, send.id);
   const { replySourceRevision: _revision, ...old } = value!;
   await save(storage, record, old);
-  expect(await acceptInbound(storage, later)).toBe("persisted");
-  await writeBinding(storage, { ...source, generation: 3 });
-  expect(await acceptInbound(storage, { ...later, messageTs: "1710000003.000001" })).toBe("ignored");
+  expect(await acceptInbound(storage, { ...reply, messageTs: "1710000002.000001" })).toBe("persisted");
+  await writeBinding(storage, { ...legacy, generation: 2 });
+  expect(await acceptInbound(storage, { ...reply, messageTs: "1710000003.000001" })).toBe("ignored");
+  await writeBinding(storage, { ...legacy, channelId: "C456", generation: 2 });
+  expect(await acceptInbound(storage, { ...reply, channelId: "C456" })).toBe("ignored");
 });
