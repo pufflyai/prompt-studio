@@ -95,14 +95,40 @@ test("plays, seeks and loops a large MP4 from the project folder", async ({ page
     await expect.poll(() => player.evaluate((element) => (element as HTMLVideoElement).currentTime)).toBeLessThan(1);
     await loop.click();
     await expect(player).toHaveJSProperty("loop", false);
-    // Expiration can deny the next request while the document remains open.
-    await page.route(media, (route) => route.fulfill({ status: 401 }), { times: 1 });
-    await player.evaluate((element) => (element as HTMLVideoElement).load());
-    await page.getByRole("alert").getByRole("button", { name: "Retry" }).click();
-    await expect.poll(() => player.evaluate((element) => (element as HTMLVideoElement).readyState)).toBeGreaterThan(0);
     await select("broken.mp4");
     await expect(page.getByRole("alert").filter({ visible: true })).toBeVisible();
     await expect(player).toHaveCount(0);
+    // This isolated server runs without auth. Exercise the browser's authenticated
+    // path with an expiring grant issuer, forwarding valid reads to the real endpoint.
+    const grants = new Map<string, string>();
+    await page.route(media, async (route) => {
+      const req = route.request();
+      if (req.method() !== "POST") return route.fallback();
+      expect(req.headers().authorization).toBe("Bearer video-fixture");
+      const grant = crypto.randomUUID();
+      grants.set(grant, req.url());
+      await route.fulfill({ json: { grant } });
+    });
+    await page.route("**/v1/workspace-media?grant=*", async (route) => {
+      const req = route.request();
+      const grant = new URL(req.url()).searchParams.get("grant")!;
+      const url = grants.get(grant);
+      if (!url) return route.fulfill({ status: 401 });
+      await route.continue({ url });
+    });
+    await page.evaluate(() => localStorage.setItem("pstdio.browserSession", "video-fixture"));
+    await select("Demo #1.MP4");
+    const ready = () => player.evaluate((element) => (element as HTMLVideoElement).readyState);
+    await expect.poll(ready).toBeGreaterThan(0);
+    const original = await player.getAttribute("src");
+    expect(original).toContain("/workspace-media?grant=");
+    grants.clear();
+    await player.evaluate((element) => (element as HTMLVideoElement).load());
+    await page.getByRole("alert").getByRole("button", { name: "Retry" }).click();
+    await expect.poll(ready).toBeGreaterThan(0);
+    expect(await player.getAttribute("src")).not.toBe(original);
+    expect(grants.size).toBe(1);
+    await page.evaluate(() => localStorage.removeItem("pstdio.browserSession"));
     await select("note.txt");
     await expectWorkspaceDocument(page, "note.txt");
   } finally {

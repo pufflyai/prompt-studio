@@ -6,9 +6,13 @@ import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-
 
 // Record a local sample so the controls work offline without a committed movie.
 const VideoExample = () => {
-  const [sample, setSample] = useState<string>();
+  const [sample, setSample] = useState<string | null>();
   const [mode, setMode] = useState("Recording");
   useEffect(() => {
+    if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported("video/mp4")) {
+      setSample(null);
+      return;
+    }
     const canvas = document.createElement("canvas");
     canvas.width = 640;
     canvas.height = 360;
@@ -52,11 +56,11 @@ const VideoExample = () => {
         ))}
       </Flex>
       <Box flex="1" minH="0">
-        {sample ? (
+        {sample !== undefined || mode === "Unplayable" ? (
           <VideoPreview
             key={mode}
             title="demo.mp4"
-            src={mode === "Unplayable" ? undefined : sample}
+            src={mode === "Unplayable" ? undefined : (sample ?? undefined)}
             seeking={mode.startsWith("Seeking")}
             onRetry={() => setMode("Recording")}
           />
