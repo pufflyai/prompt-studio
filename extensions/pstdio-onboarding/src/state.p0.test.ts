@@ -1,11 +1,14 @@
 import { expect, test } from "bun:test";
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { createSetupState } from "./state";
 
 const fixture = () => {
   const values = new Map<string, unknown>([["hidden", false]]);
   const selected: string[][] = [];
   const context = {
+    projectId: "example",
+    storage: createMemoryStorage(),
     settings: {
       get: async (key: string) => values.get(key),
       set: async (key: string, value: unknown) => {
@@ -24,7 +27,7 @@ const fixture = () => {
   } as unknown as ExtensionContextBase;
   return { selected, context, state: createSetupState() };
 };
-test("remembered choices use device settings while explicit selection queues the current project", async () => {
+test("remembered choices use project storage while explicit selection queues the current project", async () => {
   const { context, state, selected } = fixture();
   await state.update(context, { step: "harnesses", harnesses: ["codex", "codex"] });
   expect(selected).toEqual([["harness-codex"]]);
@@ -92,4 +95,28 @@ test("Coding install failures still leave completion editable", async () => {
     "installation failed",
   );
   expect((await state.read(context)).completed).toBe(false);
+});
+
+test("an unfinished project keeps its submitted step across another project's skip", async () => {
+  const { context, state } = fixture();
+  const first = { ...context, projectId: "first" };
+  const second = { ...context, projectId: "second", storage: createMemoryStorage() };
+  await state.update(first, { step: "harnesses", harnesses: [] });
+  expect((await state.load(second)).resumeWork).toBe(false);
+  await state.update(second, { step: "skip" });
+  expect(await createSetupState().read(first)).toMatchObject({ completed: false, harnesses: [] });
+  expect((await createSetupState().load(first)).resumeWork).toBe(true);
+  expect(await createSetupState().read(second)).toMatchObject({ completed: true });
+});
+
+test("opening records started, loading Skip survives reload, and a late start cannot undo it", async () => {
+  const { context, state } = fixture();
+  expect(await state.status(context)).toBe("new");
+  await state.update(context, { step: "start" });
+  expect(await state.status(context)).toBe("started");
+  await state.update(context, { step: "skip" });
+  await state.update(context, { step: "start" });
+  expect(await createSetupState().status(context)).toBe("skipped");
+  await state.update(context, { step: "complete", workAreas: [] });
+  expect(await createSetupState().status(context)).toBe("completed");
 });

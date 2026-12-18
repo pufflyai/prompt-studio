@@ -1,14 +1,23 @@
-/**
- * Desktop opens a created project in its own workbench, so the workbench that created it hands
- * the project's setup to the workbench that shows it.
- */
+type Opening = "created" | "return";
+
+// A desktop project may already have a workbench, or receive one after the picker closes.
 export const createProjectSetupHandoff = () => {
-  const pending = new Set<string>();
+  const pending = new Map<string, Opening>();
+  const listeners = new Set<(projectId: string) => void>();
   return {
-    hand: (projectId: string) => {
-      pending.add(projectId);
+    hand(projectId: string, reason: Opening) {
+      pending.set(projectId, reason);
+      for (const listener of listeners) listener(projectId);
     },
-    take: (projectId: string | undefined) => (projectId ? pending.delete(projectId) : false),
+    take(projectId: string) {
+      const reason = pending.get(projectId);
+      pending.delete(projectId);
+      return reason;
+    },
+    subscribe(listener: (projectId: string) => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   };
 };
 

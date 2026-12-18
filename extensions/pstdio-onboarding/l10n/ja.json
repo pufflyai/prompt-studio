@@ -13,7 +13,7 @@
   "onboarding.skip": "セットアップをスキップ",
   "onboarding.chooseHarnesses": "ハーネスを選択",
   "onboarding.chooseWork": "何に取り組みますか？",
-  "onboarding.noHarness": "Prompt Studioは引き続き使用できますが、アプリからハーネスを実行できません。",
+  "onboarding.noHarness": "エージェントを実行するにはハーネスを選択してください。選択せずに続行することもできます。",
   "onboarding.continue": "続ける",
   "onboarding.finish": "完了",
   "onboarding.back": "戻る",
@@ -21,7 +21,9 @@
   "onboarding.title": "初期設定",
   "onboarding.dontShow": "初期設定を表示しない",
   "retry": "Retry",
+  "commands.status": "プロジェクトのセットアップ状況を読み取る",
   "commands.preferences": "セットアップの設定を読む",
   "commands.read": "セットアップの選択を読む",
-  "commands.update": "セットアップの選択を保存"
+  "commands.update": "セットアップの選択を保存",
+  "onboarding.missingCli": "エージェントを実行する前に、選択したコマンドラインツールをインストールしてサインインしてください。今すぐ続行できます。"
 }

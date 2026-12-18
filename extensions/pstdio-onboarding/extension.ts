@@ -33,7 +33,6 @@ export default defineExtension({
         default: false,
         title: l10n("onboarding.dontShow", "Don’t show onboarding"),
       },
-      choices: { type: "object", scope: "device", default: { completed: false, harnesses: null, workAreas: null } },
     },
   },
 });
