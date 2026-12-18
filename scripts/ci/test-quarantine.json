@@ -744,8 +744,7 @@
     "removalCriteria": "Track the Windows readiness repair in pufflyai/prompt-studio#3190. Repair the project extensions request that kept the dashboard busy and restore this case after a first-attempt Windows x64 packaged CLI run reports the empty view and completes cleanup with the original 10000 ms readiness deadline and 30000 ms case allowance. The unchanged case passed in 8441.69 ms and failed after 17810.70 ms. Only a complete exit-1 report with page-load as the sole failure qualifies. Other readiness phases, setup, incomplete execution and cleanup failures remain blocking.",
     "failureMessageIncludes": [
       "Extension smoke missed the 10000 ms dashboard readiness deadline after complete setup (exit 1, page-load only) waiting for network idle; pending: GET http://127.0.0.1:",
-      "/v1/projects/",
-      "/extensions."
+      "/extensions. (only project extensions GET pending)"
     ]
   },
   {
