@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import { writeExtension } from "./default-extensions-test-fixtures";
+import * as preparation from "./extension-preparation";
 import { listProjectExtensionInventory } from "./project-extension-inventory";
 
 test("inventory change checks leave a live frontend continuation admitted and still detect unadopted edits", async () => {
@@ -59,6 +60,49 @@ test("inventory change checks leave a live frontend continuation admitted and st
     release.resolve();
     await continuation;
     await inventory;
+    await handle?.close();
+    if (previous.home === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = previous.home;
+    if (previous.defaults === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
+    else process.env.PSTDIO_DEFAULT_EXTENSIONS = previous.defaults;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("listing again reads no unchanged source and still shows an edit on the next listing", async () => {
+  const root = await mkdtemp(join(tmpdir(), "extension-inventory-hash-reuse-"));
+  const previous = { home: process.env.PSTDIO_HOME, defaults: process.env.PSTDIO_DEFAULT_EXTENSIONS };
+  process.env.PSTDIO_HOME = join(root, "home");
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = JSON.stringify(["base-themes"]);
+  const source = join(root, "home/extensions/base-themes");
+  writeExtension(source, "base-themes");
+  const runs = spyOn(preparation, "runExtensionPreparation");
+  let handle: Awaited<ReturnType<typeof createTestApp>> | undefined;
+  try {
+    handle = await createTestApp({ databasePath: ":memory:", storageRoot: join(root, "storage") });
+    const response = await handle.app.request("/v1/projects", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(folderProjectInput({ name: "Inventory" })),
+    });
+    const { id } = (await response.json()) as { id: string };
+    // Each listing owns its signal, so background source checks never count toward a listing.
+    const list = async () => {
+      const { signal } = new AbortController();
+      const { extensions } = await listProjectExtensionInventory(handle!.deps, id, signal);
+      const hashed = runs.mock.calls.filter(
+        ([task, , options]) => task === "source.hash" && options?.signal === signal,
+      );
+      return { updateAvailable: extensions[0]!.updateAvailable, hashed: hashed.length };
+    };
+
+    expect(await list()).toEqual({ updateAvailable: false, hashed: 1 });
+    expect(await list()).toEqual({ updateAvailable: false, hashed: 0 });
+    await writeFile(join(source, "edited.txt"), "unadopted edit");
+    expect(await list()).toEqual({ updateAvailable: true, hashed: 1 });
+    expect(await list()).toEqual({ updateAvailable: true, hashed: 0 });
+  } finally {
+    runs.mockRestore();
     await handle?.close();
     if (previous.home === undefined) delete process.env.PSTDIO_HOME;
     else process.env.PSTDIO_HOME = previous.home;

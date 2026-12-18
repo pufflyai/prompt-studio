@@ -58,7 +58,7 @@ export const runMiddlewareChain = async (
         return asExtension(mw.extensionId, mw.id, ctx.projectId, () => mw.handler(ctx, params));
       })) as CommandMiddlewareResult;
     } catch (err) {
-      host.onCommandFailure?.(mw.extensionId, mw.commandId, err);
+      if (!ctx.signal?.aborted) host.onCommandFailure?.(mw.extensionId, mw.commandId, err);
       if (err instanceof ExtensionDefinitionMismatchError)
         host.onExtensionReloadRequired?.(err.extensionId, err.message);
       const message = err instanceof Error ? err.message : String(err);

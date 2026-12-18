@@ -309,7 +309,7 @@ export const drainInbound = async (
   transport: DeliveryTransport,
   localGateway: () => Promise<boolean>,
 ) => {
-  if (!running.inboundAppId || !ctx.sessions.submissions) return;
+  if (!running.inboundAppId || !ctx.sessions.submissions) return false;
   await removeQueuedFiles(ctx).catch(() => undefined);
   const items = await pendingInbound(ctx.storage, 100);
   await restoreWorking(ctx, items, running, localGateway).catch(() =>
@@ -323,7 +323,7 @@ export const drainInbound = async (
       handled.has(fields.conversationId)
     )
       continue;
-    if (!(await localGateway())) return;
+    if (!(await localGateway())) return true;
     const { value } = await readInbound(ctx.storage, fields.id);
     if (!value) continue;
     let binding: Binding | undefined;
@@ -341,4 +341,6 @@ export const drainInbound = async (
       await recordAdmissionError(ctx, value, binding, error, running, transport, localGateway);
     }
   }
+  // Pending requests include running agent replies, which the gateway keeps polling quickly.
+  return items.records.length > 0;
 };

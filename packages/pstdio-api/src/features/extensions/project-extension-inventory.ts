@@ -2,7 +2,7 @@ import { extensionUpgradeConcurrency } from "pst-extensions/preparation-client";
 import { resolveCatalogIcon } from "./catalog-icon";
 import type { ExtensionsRouteDeps } from "./deps";
 import type { ExtensionCatalog } from "./extension-catalog";
-import { runExtensionPreparation } from "./extension-preparation";
+import { readExtensionSourceHashes } from "./extension-source-hashes";
 import { linkedFolderChanged, parseLinkedFolderRef } from "./linked-folder-source";
 import { hasInstalledSource, toProjectExtensionInstance } from "./project-extension-instance";
 import { readProjectExtensionRestrictions } from "./project-extension-restrictions";
@@ -27,26 +27,19 @@ export const listProjectExtensionInventory = async (
     }
   }
   const key = (source: { id: string; source_path: string }) => `${source.id}\0${source.source_path}`;
-  const hashes = new Map<string, string | null>();
+  const hashes = new Map<string, string>();
   let records = await deps.extensionService.listProjectExtensionInstances(projectId);
   let installedRecords = records.filter(hasInstalledSource);
   while (true) {
-    const missing = installedRecords.filter(({ installedSource }) => !hashes.has(key(installedSource)));
+    const missing = installedRecords
+      .map(({ installedSource }) => installedSource)
+      .filter((source) => !hashes.has(key(source)));
     if (!missing.length) break;
-    // Inventory checks discover edits; polling status must not repeatedly retire a
-    // live frontend validation as though every source were a requested tool.
-    // Each request owns at most one queued inspection, including while live work
-    // holds admission. Abandoning its read releases that waiter's queue ownership.
-    for (const { installedSource } of missing) {
-      hashes.set(
-        key(installedSource),
-        await runExtensionPreparation<string>(
-          "source.hash",
-          { sourcePath: installedSource.source_path },
-          { preserveActiveContinuation: true, signal },
-        ),
-      );
-    }
+    const current = await readExtensionSourceHashes(
+      missing.map((source) => source.source_path),
+      signal,
+    );
+    for (const source of missing) hashes.set(key(source), current.get(source.source_path)!);
     // A build or source replacement can finish while inspection waits. Read its
     // current feedback, and inspect any new source before describing its edits.
     records = await deps.extensionService.listProjectExtensionInstances(projectId);
