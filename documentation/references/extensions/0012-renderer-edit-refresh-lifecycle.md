@@ -233,7 +233,8 @@ Extensions use public `viewDataEvents` for host-owned session, workspace, and se
 | Planner ticket board | `tickets.changed`, sessions, workspaces |
 | Planner ticket tree | `tickets.changed`, sessions, workspaces |
 | Planner editor and properties | `tickets.changed` |
-| Notes tree, editor, and tab title | `notes.changed`, workspaces |
+| Notes tree and tab title | `notes.changed`, `documents` mount changes, workspaces |
+| Notes editor | `documents` mount changes, workspaces |
 | Lab example board | Its storage collection event |
 | Host session list and selected session | Sessions, workspace links, and linked workspaces |
 | Host workspace table | Workspaces and workspace diff summaries |
