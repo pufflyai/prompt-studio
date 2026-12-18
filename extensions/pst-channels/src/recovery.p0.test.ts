@@ -131,26 +131,12 @@ test("older hosts explain how to supply missing credentials", async () => {
   expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Update Prompt Studio");
 });
 
-test("a verified bot connection explains when receiving Slack messages still needs setup", async () => {
+test("a verified bot connection without an app token shows it is sending only, without setup hints", async () => {
   const { ctx } = await setup({ ...baseConnection, health: "verified" }, automationRun("terminal", "running"));
   const host = await channelSettings.body.query(ctx, { renderer, supportsCredentialFields: true });
   expect(host.actionBindings).toEqual([]);
-  const legacy = await channelSettings.body.query(ctx);
-  expect(legacy.groups?.[0]?.params).toContainEqual(
-    expect.objectContaining({
-      id: "defaultReplies",
-      type: "readOnly",
-      value: expect.stringContaining("Update Prompt Studio"),
-    }),
-  );
-  expect(host.groups?.[0]?.params).toContainEqual(
-    expect.objectContaining({
-      id: "defaultReplies",
-      type: "readOnly",
-      value: expect.stringContaining("Socket Mode"),
-    }),
-  );
-  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Sending only");
+  expect(host.groups?.[0]?.params.map((param) => param.id)).toEqual(["enabled"]);
+  expect(host.groups?.[0]?.description).toContain("Sending only");
 });
 
 test("invalid Slack credentials never start a connection", async () => {
@@ -521,13 +507,7 @@ test("first-time Slack setup distinguishes bot verification, the default binding
   expect(await status()).toMatchObject({ defaultReplies: "no_default", supervisorAlerts: "off" });
   await channelCommands.createDestination.run(ctx, { alias: "default", channelId: "C123" });
   expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
-  const replyField = async () =>
-    (await form.query(ctx)).groups?.[0]?.params.find((item) => item.id === "defaultReplies");
-  const before = await replyField();
-  expect(before).toMatchObject({ type: "readOnly" });
-  expect((await form.query(ctx)).groups?.[0]?.params).toContainEqual(
-    expect.objectContaining({ id: "supervisorAlerts", type: "readOnly" }),
-  );
+  expect((await form.query(ctx)).groups?.[0]?.params.map((item) => item.id)).toEqual(["enabled"]);
   const binding = {
     schema: 1 as const,
     generation: 1,
@@ -543,7 +523,6 @@ test("first-time Slack setup distinguishes bot verification, the default binding
   expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
   await writeBinding(storage, { ...binding, appId: "A123" });
   expect(await status()).toMatchObject({ defaultReplies: "bound", supervisorAlerts: "off" });
-  expect(await replyField()).not.toEqual(before);
   await writeBinding(storage, { ...binding, appId: "A123", enabled: false });
   expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
 });
@@ -565,11 +544,5 @@ test("unreadable setup records leave the connection status and disconnect contro
     supervisorAlerts: "unavailable",
   });
   const form = await channelSettings.body.query(ctx);
-  expect(form.groups?.[0]?.params).toContainEqual(expect.objectContaining({ id: "enabled", defaultValue: true }));
-  expect(form.groups?.[0]?.params).toContainEqual(
-    expect.objectContaining({ id: "defaultReplies", value: expect.stringContaining("Cannot") }),
-  );
-  expect((await channelSettings.body.query(ctx)).groups?.[0]?.params).toContainEqual(
-    expect.objectContaining({ id: "supervisorAlerts", value: expect.stringContaining("Cannot") }),
-  );
+  expect(form.groups?.[0]?.params).toEqual([expect.objectContaining({ id: "enabled", defaultValue: true })]);
 });

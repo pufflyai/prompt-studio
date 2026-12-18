@@ -86,21 +86,9 @@
   "sources.link": "Collez le lien ou l’identifiant du canal. Invitez l’application Slack dans ce canal.",
   "sources.channel": "Canal Slack",
   "conversations.filesUnavailable": "Certains fichiers Slack n’ont pas été joints. La demande indique chaque fichier et la raison. Vérifiez les types et les tailles des fichiers, ainsi que la portée files:read de l’application Slack.",
-  "settings.alertsPaused": "Supervisor est désactivé. Activez-le pour reprendre les alertes des routines.",
-  "settings.alertsPending": "Les alertes de Supervisor reprendront après la mise à jour de la source.",
-  "settings.alertsStale": "Supervisor a changé. Modifiez la source et enregistrez la cible Supervisor actuelle.",
-  "settings.alertsActive": "Les alertes de Supervisor utilisent la source Slack par défaut ou la seule source correspondante.",
-  "settings.alertsAmbiguous": "Choisissez une destination Supervisor par défaut pour recevoir les alertes.",
-  "settings.alertsOff": "Enregistrez une source avec Supervisor comme cible pour recevoir les alertes des routines. Si Supervisor est déjà sélectionné, enregistrez à nouveau la source.",
-  "settings.alertsUnavailable": "Impossible de charger les sources de Supervisor. Rouvrez les paramètres Slack.",
-  "settings.addSource": "Vérifiez les abonnements Slack et les droits de lecture du canal, puis choisissez Ajouter une source. Tous les participants au fil peuvent lire les réponses.",
-  "settings.testSource": "Vérifiez les abonnements aux événements Slack et les droits de lecture du canal. Mentionnez l’application depuis un compte autorisé pour tester les réponses.",
-  "settings.addAppToken": "Pour recevoir des messages, déconnectez Slack et enregistrez. Saisissez le jeton d’application Socket Mode, reconnectez Slack et enregistrez.",
-  "settings.sendOnlyLegacy": "Mettez à jour Prompt Studio pour saisir le jeton d’application Socket Mode ici.",
   "destinations.create": "Ajouter une destination Slack",
   "destinations.alias": "Alias de destination",
   "destinations.aliasHelp": "Utilisez des minuscules, des chiffres et des traits d’union.",
   "destinations.channel": "Identifiant du canal Slack",
-  "destinations.channelHelp": "Choisissez le canal Slack ou le message direct. Vérifiez qui peut le lire avant d’enregistrer.",
-  "settings.sourcesUnavailable": "Impossible de charger les sources Slack. Rouvrez les paramètres Slack pour réessayer."
+  "destinations.channelHelp": "Choisissez le canal Slack ou le message direct. Vérifiez qui peut le lire avant d’enregistrer."
 }
