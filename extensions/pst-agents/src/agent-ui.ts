@@ -7,9 +7,9 @@ import {
   readActivityTurn,
   readSessions,
   readTurnReceipt,
-  savedAnswer,
   taskText,
 } from "./activity-details";
+import { activitySessions } from "./activity-sessions";
 import { showAgentState } from "./agent-state";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
 import { deleteRoutine } from "./delete-routine";
@@ -103,12 +103,12 @@ export const activityList = defineCommand({
         const isAutomated = isRoutine || run.triggerKind === "scheduled";
         const task = isAutomated ? "" : await taskText(ctx, saved, Boolean(session));
         const [answer, actions] =
-          sessionId && receipt && !isLearning
+          sessionId && !isLearning
             ? await Promise.all([
                 readAnswer(receipt, run, session, input.deferAnswers),
-                actionsFor(sessionId, isAutomated),
+                receipt ? actionsFor(sessionId, isAutomated) : [],
               ])
-            : [savedAnswer(run, Boolean(session), receipt), []];
+            : [null, []];
 
         return {
           id: run.id,
@@ -267,6 +267,7 @@ export const uiCommands = [
   activitySubmit,
   activityList,
   activityAnswers,
+  activitySessions,
   settingsRead,
   routinesList,
   activityOpen,
@@ -278,6 +279,7 @@ export const uiCommandMap = {
   "ui.activity.submit": activitySubmit,
   "ui.activity.list": activityList,
   "ui.activity.answers": activityAnswers,
+  "ui.activity.sessions": activitySessions,
   "ui.settings.read": settingsRead,
   "ui.routines.list": routinesList,
   "ui.activity.open": activityOpen,
