@@ -12,7 +12,9 @@ The label includes the repository and number, plus the host for GitHub Enterpris
 
 ## Read status at a glance
 
-Linked CI runs show a green check for success, a red cross for failure, or a distinct icon for queued, running, cancelled and other states. PR labels show Draft, Open, Review required, Changes requested, Approved, Queued, Merged or Closed. Queued means the PR is in GitHub’s merge queue. Changes requested is a review decision. Closed means the PR was closed without merging.
+Tickets and sessions group links by resource type. Select a heading to collapse or expand that group. A status refresh preserves your choice.
+
+An amber timer means a PR is in GitHub’s merge queue or a CI run is waiting to start. A green check means a run succeeded and a red cross means it failed. PR labels show Draft, Open, Review required, Changes requested, Approved, Queued, Merged or Closed. Changes requested is a review decision. Closed means the PR was closed without merging.
 
 An up-right arrow marks a link that opens in your browser. Open resource views, the command palette and the link picker refresh statuses every 30 seconds while visible. Search fetches status for the matching results, including on first use. Lookups share recent display data for up to 20 seconds. If GitHub is unavailable, the ordinary PR or workflow icon still opens the link. Evidence reads always query GitHub directly.
 
@@ -35,7 +37,7 @@ With `--include-runs`, the command reads the PR's current checks and links each 
 
 ## Setup and live evidence
 
-GitHub is an optional extension. Install it from PSX in your project on a host with extension API 0.6.7 or later. The default project composition includes both GitHub openers. Projects with custom `resourceOpeners` can copy the two `pstdio.github` entries from [the defaults](../../packages/pstdio-api/files/default-project-composition.json).
+GitHub is an optional extension. Install it from PSX in your project on a host with extension API 0.6.7 or later. The default project composition includes both GitHub openers. Projects with custom `resourceOpeners` can copy the two `pstdio.github` entries from the [default project composition](https://github.com/pufflyai/prompt-studio/blob/main/packages/pstdio-api/files/default-project-composition.json).
 
 ```sh
 pst extensions add pstdio.github
