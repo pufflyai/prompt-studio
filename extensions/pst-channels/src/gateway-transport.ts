@@ -249,8 +249,8 @@ const readAction = (value: unknown): SlackStreamAction | undefined => {
     return { kind: "append", messageId: value.messageId, text: value.text };
 };
 
-// The gateway has already checked Slack's audience when it asks the worker to
-// recheck the project records. No Slack write has started while this is pending.
+// The gateway asks the worker for permission before writing. Source posts and replies
+// check Slack's audience first. Independent sends only need the worker's permission.
 export const gatewayWritePermissions = (address: GatewayAddress, write: (frame: Uint8Array) => void) => {
   let closed = false;
   let pending: { id: string; resolve(permission: DeliveryAuthorization): void } | undefined;

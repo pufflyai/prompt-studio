@@ -831,3 +831,16 @@ test("a Supervisor reservation after dispatch confirmation stops an independent 
   expect(posts).toBe(0);
   expect(result).toMatchObject({ status: "failed", error: "access_denied", receipt: null });
 });
+
+test("a Supervisor reservation during a message file read prevents queueing the direct send", async () => {
+  const { storage, admit } = await setup();
+  const text = async () => {
+    await writeBinding(storage, source);
+    return "file contents";
+  };
+  await expect(admit({ text })).rejects.toMatchObject({
+    code: "access_denied",
+    message: expect.stringContaining("Supervisor"),
+  });
+  expect((await listDeliveries(storage)).records).toHaveLength(0);
+});

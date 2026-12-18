@@ -86,7 +86,7 @@ async function destinationSource(
     return {
       error: "This Slack channel is reserved for Supervisor. Use the routine report or reply in the active thread.",
     };
-  if (destination.fromSource === false) return { revision: undefined };
+  if (destination.fromSource === false) return { revision: undefined, replySourceRevision: record.revision };
   if (
     !value?.enabled ||
     value.appId !== connection.inboundAppId ||
@@ -119,13 +119,18 @@ export const admitAuthorizedDelivery = async (
   )
     throw denied();
 
-  const source = await destinationSource(storage, connection, destination, subject);
-  if (source.error) throw channelError("access_denied", source.error);
-  const sourceRevision = source.revision;
+  const checkSource = async () => {
+    const source = await destinationSource(storage, connection, destination, subject);
+    if (source.error) throw channelError("access_denied", source.error);
+    return source;
+  };
+  const initial = await checkSource();
   const text = typeof input.text === "string" ? input.text : await input.text();
   if (!text.trim() || text.length > maxSlackMessageLength)
     throw channelError("invalid_delivery", "Enter a Slack message with at most 3,000 characters.");
-  const replySourceRevision = sourceRevision ?? (await readBinding(storage, destination.channelId)).record.revision;
+  const source = typeof input.text === "string" ? initial : await checkSource();
+  if (source.revision !== initial.revision) throw denied();
+  const { revision: sourceRevision, replySourceRevision } = source;
   const scope = deliveryScope(projectId, deviceId, subject);
   const id = `send-${digest([scope, input.destination, input.key])}`;
   return stageDelivery(
