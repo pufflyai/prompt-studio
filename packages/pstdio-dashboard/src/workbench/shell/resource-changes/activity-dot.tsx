@@ -62,6 +62,7 @@ export const ResourceActivityDot = ({ id }: { id?: string }) => {
       <Box
         as="span"
         id={id}
+        data-tab-activity
         role="img"
         aria-label={translate("newActivity")}
         boxSize="1.5"

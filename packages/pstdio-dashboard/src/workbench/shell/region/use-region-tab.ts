@@ -1,7 +1,7 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, useEffect, useRef } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchWidgetPlacement } from "../../model";
-import { usePlacementTab } from "../shared/use-placement-tab";
+import { useEditorTab } from "../shared/use-placement-tab";
 import { useTabDrag } from "./tab-drag-context";
 import { useTabContextMenu } from "./use-tab-context-menu";
 
@@ -19,7 +19,7 @@ export interface WorkbenchRegionTabProps {
 }
 export const useRegionTab = (props: WorkbenchRegionTabProps, triggerId: string) => {
   const { workbench, placement, disabled = false, sortable = false, region, nextWidgetId, previousWidgetId } = props;
-  const snapshot = usePlacementTab(placement, workbench);
+  const snapshot = useEditorTab(placement, workbench);
   const { menu, show, onContextMenu } = useTabContextMenu(triggerId, disabled);
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const start = useRef({ x: 0, y: 0 });

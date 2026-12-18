@@ -54,6 +54,7 @@ export const WEBVIEW_DECLARABLE_CAPABILITIES = [
   "navigation.open",
   "page.params.update",
   "placement.close",
+  "placement.setUnsavedChanges",
   "notification.show",
   "notification.action",
   "notification.resolve",
@@ -139,6 +140,11 @@ export interface WebviewNotificationResolveParams {
 }
 /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
 export type WebviewNotificationDismissParams = Pick<WebviewNotificationResolveParams, "id" | "dedupeKey">;
+
+/** Report whether the calling editor has edits that have not reached its own storage. */
+export interface WebviewPlacementSetUnsavedChangesParams {
+  unsaved: boolean;
+}
 
 export interface WebviewPageParamsUpdateParams {
   /** Merge overrides into the active page. Null resets a name to its declared default. */
@@ -282,6 +288,7 @@ export interface WebviewHostCapabilityParams {
   "page.params.update": WebviewPageParamsUpdateParams;
   "navigation.open": WebviewNavigationOpenParams;
   "placement.close": Record<string, never>;
+  "placement.setUnsavedChanges": WebviewPlacementSetUnsavedChangesParams;
   "notification.show": CommandNotice | WebviewNotificationShowParams;
   /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.action": WebviewNotificationActionParams;
@@ -334,6 +341,7 @@ export interface WebviewHostCapabilityResults {
   "page.params.update": { location: PageLocation };
   "navigation.open": void;
   "placement.close": void;
+  "placement.setUnsavedChanges": void;
   "notification.show": void;
   /** @deprecated Invoke a command using ctx.activity.publish for durable feedback. */
   "notification.action": Notification;

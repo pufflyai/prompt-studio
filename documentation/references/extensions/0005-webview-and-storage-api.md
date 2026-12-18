@@ -355,6 +355,26 @@ their separate `CommandOutcomeError.outcome` contract.
 Declare bare capability names. Versioned declarations such as `"clipboard.write@1"` remain
 accepted but are deprecated through 0.44. Typed clients still require the declarations they use.
 `client.placement.close()` needs `placement.close`. Use `notification.show` for system notices in the status bar.
+
+Declare `placement.setUnsavedChanges` on an editor webview to report unsaved edits.
+Call `host.call("placement.setUnsavedChanges", { unsaved: true })` to show a warning
+dot before Close, or pass `false` to clear it. The call returns `Promise<void>`.
+The host accepts only the required boolean. It selects the calling editor's tab
+and rejects extra fields, including placement and resource IDs.
+
+The tab keeps its label, leading icon or contributed indicator, and activity marker.
+Its accessible description includes “Unsaved changes” while the dot is visible.
+The report follows the live editor through tab switches and moves. Disconnecting,
+closing or binding to another resource ends it. When multiple webviews share
+a tab, the dot remains until every reporting webview clears or disconnects.
+Declaring this capability scopes the webview to its document. A different
+document or device gets a fresh guest, so a delayed save from the previous
+document cannot clear its indicator. The report never saves the document,
+changes close behavior or restores a draft.
+
+Require `engines.pstdio` of `^0.6.7` and a published SDK and host with this capability.
+See [Reporting unsaved edits](../../guides/extensions/0002-workbench-cookbook.md#reporting-unsaved-edits).
+
 The compatibility method `client.notify.toast({ type, title?, message })` uses the same host routing.
 The older `{ level, title, message? }` input shape is deprecated.
 
@@ -646,4 +666,4 @@ Agents use the same authenticated API:
 
 These routes store extension-owned values. Declared settings use the settings API. Theme and locale remain host appearance choices. Use `ctx.storage` for extension product data rather than view preferences.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-18*

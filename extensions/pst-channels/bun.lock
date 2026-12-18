@@ -6,7 +6,7 @@
       "name": "channels",
       "dependencies": {
         "@chat-adapter/slack": "4.47.0",
-        "@pstdio/sdk": "0.52.1-preview.sha-607cc293f8ac223fc18a95f75de32832e789b588",
+        "@pstdio/sdk": "0.53.0-preview.sha-89041d97fbcbf0683e69b9d96306a78c61530e13",
         "@slack/socket-mode": "2.0.7",
         "@slack/web-api": "7.18.0",
         "chat": "4.47.0",
@@ -26,7 +26,7 @@
 
     "@noble/hashes": ["@noble/hashes@2.5.0", "", {}, "sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA=="],
 
-    "@pstdio/sdk": ["@pstdio/sdk@0.52.1-preview.sha-607cc293f8ac223fc18a95f75de32832e789b588", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-BppYS0X1SBwJAZwmOBMAmzrohqvt8Mv/lg4QICjQrFIjl1pklD0N93JCFx00GjvQacG1joN+tTAvuvGVPTubrA=="],
+    "@pstdio/sdk": ["@pstdio/sdk@0.53.0-preview.sha-89041d97fbcbf0683e69b9d96306a78c61530e13", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-zuOR1YxRKC9AvaxI4ZVDiv+BtWN6lHoFDADFIsXiguDtYyA55N1htHaYyCfnyuvbj728Zi3cBNn6WtqRZBQcgQ=="],
 
     "@slack/logger": ["@slack/logger@4.0.1", "", { "dependencies": { "@types/node": ">=18" } }, "sha512-6cmdPrV/RYfd2U0mDGiMK8S7OJqpCTm7enMLRR3edccsPX8j7zXTLnaEF4fhxxJJTAIOil6+qZrnUPTuaLvwrQ=="],
 

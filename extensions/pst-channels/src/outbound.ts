@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { deliveryAllowed } from "./authorization";
 import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterrupted } from "./delivery";
@@ -9,9 +8,11 @@ import {
   channelsChanged,
   connectionDeliveryGeneration,
   deliveryJournal,
+  queueVersion,
   readConnection,
   readOutgoingText,
   reconcileInterruptedDeliveries,
+  waitForQueue,
 } from "./store";
 import { alertAllowed } from "./supervisor-alerts";
 
@@ -34,6 +35,9 @@ const lookupPending = async (ctx: CommandContext, status: "queued" | "failed") =
     fields: ["id"],
     limit: 20,
   });
+
+const busyPause = 500;
+const idlePause = 5000;
 
 export const ownsGateway = (current: Connection | undefined, running: Connection) =>
   !!current?.desired &&
@@ -68,16 +72,21 @@ export const outboundWorker = async (
     return !signal.aborted && allowed;
   };
 
+  // Poll every half second while there is work. With nothing pending, back off to five seconds so
+  // an idle connection does not keep the backend busy; work queued in this process wakes it early.
+  let pause = busyPause;
   while (await localGateway()) {
+    const version = queueVersion();
     // A delivery this worker left sending, such as one whose result failed to save after Slack
     // accepted it, becomes uncertain without posting again. Other runs' records stay with the supervisor.
     const attemptInProgress = async (workerId: string, delivery: Delivery) =>
       workerId !== running.runId || !sendingInterrupted(delivery, running.runId);
-    if (await reconcileInterruptedDeliveries(ctx.storage, attemptInProgress)) {
-      await ctx.events.emit(channelsChanged, { section: "deliveries" });
-    }
-    await drainInbound(ctx, running, transport, localGateway);
+    const reconciled = await reconcileInterruptedDeliveries(ctx.storage, attemptInProgress);
+    if (reconciled) await ctx.events.emit(channelsChanged, { section: "deliveries" });
+    const inboundPending = await drainInbound(ctx, running, transport, localGateway);
     const [queued, retryable] = await Promise.all([lookupPending(ctx, "queued"), lookupPending(ctx, "failed")]);
+    const busy = reconciled || inboundPending || queued.records.length > 0 || retryable.records.length > 0;
+    pause = busy ? busyPause : Math.min(pause * 2, idlePause);
     for (const { fields } of [...queued.records, ...retryable.records]) {
       if (signal.aborted) return;
       if (typeof fields.id !== "string") continue;
@@ -95,8 +104,6 @@ export const outboundWorker = async (
       }).catch(() => undefined);
       if (result) await ctx.events.emit(channelsChanged, { section: "deliveries" });
     }
-    await sleep(500, undefined, { signal }).catch((error: unknown) => {
-      if (!signal.aborted) throw error;
-    });
+    await waitForQueue(version, pause, signal);
   }
 };

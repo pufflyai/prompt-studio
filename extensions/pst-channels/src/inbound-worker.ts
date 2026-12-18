@@ -7,6 +7,7 @@ import {
   type Binding,
   type Inbound,
   inboundId,
+  inboundUnfinished,
   pendingInbound,
   readBinding,
   readInbound,
@@ -17,6 +18,7 @@ import {
 } from "./inbound-store";
 import { sendFinal } from "./reply-delivery";
 import { answerEarlyPlan, closeEarlyPlan, planOpening, sendEarlyPlan } from "./reply-plan";
+import { requestOwner } from "./request-owner";
 import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
 import { type Connection, save } from "./store";
@@ -112,7 +114,7 @@ const getAdmission = async (
       .submit({
         key,
         precondition,
-        target: { kind: "existing", sessionId: binding.sessionId },
+        target: { kind: "existing", sessionId: binding.sessionId, steer: true },
         prompt,
         ...(attachments.length ? { attachments } : {}),
       })
@@ -125,7 +127,7 @@ const getAdmission = async (
       key,
       precondition,
       target: existing
-        ? { kind: "existing", sessionId: existing.sessionId }
+        ? { kind: "existing", sessionId: existing.sessionId, steer: true }
         : {
             kind: "new",
             title: `Slack ${event.channelId} · ${event.threadTs}`,
@@ -180,12 +182,15 @@ const advanceInbound = async (
     return setInboundStatus(ctx, event, "failed", "execution_device_unavailable");
   }
   const thread = await associateThread(ctx, event, receipt);
+  // A join the agent refused leaves the message with its own request, so drop the old owner.
+  const { joinedId: _previousOwner, ...unjoined } = event;
   const correlated = {
-    ...event,
+    ...unjoined,
     sessionId: receipt.sessionId,
     requestId: receipt.requestId,
     ...(thread.priorSessionId ? { priorSessionId: thread.priorSessionId } : {}),
   };
+  if (await correlateRequest(ctx, event, correlated, receipt)) return;
   const permit = gatewayPermit(ctx, event, localGateway);
   const allowReply = async (): Promise<DeliveryAuthorization> => {
     const allowed = await permit();
@@ -219,6 +224,47 @@ const advanceInbound = async (
   if (decided === true) return;
   return sendFinal({ ...reply, answer: decided?.answer });
 };
+/**
+ * Save which request the message belongs to before acting on it. Returns true when this pass ends
+ * here: the message joined another message's request, or its saved request had to be updated.
+ */
+const correlateRequest = async (
+  ctx: InboundContext,
+  event: Inbound,
+  correlated: Inbound,
+  receipt: SessionSubmissionReceipt,
+) => {
+  const joinedId = await requestOwner(ctx.storage, event, receipt.requestId);
+  if (joinedId) {
+    const joined = { ...correlated, joinedId };
+    // Save the join first, so a later pass still knows this message has no answer of its own.
+    if (event.status !== "submitted" || event.joinedId !== joinedId || event.requestId !== receipt.requestId)
+      await setInboundStatus(ctx, joined, "submitted");
+    else await settleJoined(ctx, joined, receipt, joinedId);
+    return true;
+  }
+  // Keep the saved request current so the reply command and owner lookups find this message.
+  if (event.status !== "submitted" || (!event.joinedId && event.requestId === receipt.requestId)) return false;
+  await setInboundStatus(ctx, correlated, "submitted");
+  return true;
+};
+
+// The message joined an earlier message's running request. That message posts the one answer, so
+// this one ends without a reply once the request and that message's reply have ended.
+const settleJoined = async (
+  ctx: InboundContext,
+  event: Inbound,
+  receipt: SessionSubmissionReceipt,
+  ownerId: string,
+) => {
+  const ended = receipt.status === "completed" || receipt.status === "failed" || receipt.status === "cancelled";
+  if (!ended) return;
+  const owner = (await readInbound(ctx.storage, ownerId)).value;
+  if (owner && inboundUnfinished(owner.status)) return;
+  if (receipt.status === "completed") return setInboundStatus(ctx, event, "completed");
+  return setInboundStatus(ctx, event, "failed", "request_failed");
+};
+
 const sessionGone = new Set(["expired_submission_key", "session_not_found"]);
 
 const recordAdmissionError = async (
@@ -263,7 +309,7 @@ export const drainInbound = async (
   transport: DeliveryTransport,
   localGateway: () => Promise<boolean>,
 ) => {
-  if (!running.inboundAppId || !ctx.sessions.submissions) return;
+  if (!running.inboundAppId || !ctx.sessions.submissions) return false;
   await removeQueuedFiles(ctx).catch(() => undefined);
   const items = await pendingInbound(ctx.storage, 100);
   await restoreWorking(ctx, items, running, localGateway).catch(() =>
@@ -277,7 +323,7 @@ export const drainInbound = async (
       handled.has(fields.conversationId)
     )
       continue;
-    if (!(await localGateway())) return;
+    if (!(await localGateway())) return true;
     const { value } = await readInbound(ctx.storage, fields.id);
     if (!value) continue;
     let binding: Binding | undefined;
@@ -288,10 +334,13 @@ export const drainInbound = async (
         await setInboundStatus(ctx, value, "skipped", "binding_changed");
         continue;
       }
-      handled.add(fields.conversationId);
+      // While the thread's agent works, later messages go to it right away instead of waiting.
+      if (value.status !== "submitted") handled.add(fields.conversationId);
       await advanceInbound(ctx, value, matched, running, transport, localGateway);
     } catch (error) {
       await recordAdmissionError(ctx, value, binding, error, running, transport, localGateway);
     }
   }
+  // Pending requests include running agent replies, which the gateway keeps polling quickly.
+  return items.records.length > 0;
 };
