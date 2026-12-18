@@ -8,6 +8,7 @@ import { nextOccurrence } from "./routine-config";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, readRoutine, reconcileRoutine } from "./routines";
 import { wakeAgent } from "./runs";
+import { planOpening } from "./supervisor-defaults";
 
 async function fixture() {
   const f = await routineFixture();
@@ -221,7 +222,7 @@ test("Off skips new scheduled and manual prompt occurrences without admission or
   expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBeNull();
 });
 
-test("routine tasks retain configured bytes without prompt scaffolding", async () => {
+test("routine tasks retain configured bytes after the opening instruction", async () => {
   const f = await fixture();
   const task = "  Review\r\nwork  \n";
   const routine = await createRoutine(f.ctx, {
@@ -233,7 +234,7 @@ test("routine tasks retain configured bytes without prompt scaffolding", async (
     prompt: task,
   });
   await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
-  expect(f.inputs[0]?.prompt).toBe(task);
+  expect(f.inputs[0]?.prompt).toBe(planOpening + task);
 });
 
 test("accepted legacy checkpoint recovery survives a lost occurrence link and a fresh generation while Off", async () => {
@@ -322,7 +323,7 @@ test("a routine with Skip does not replay a missed wake after a manual task ends
   expect(occurrence).toMatchObject({ status: "skipped", reason: "active_request" });
   for (const receipt of f.receipts.values()) receipt.status = "completed";
   await reconcileRoutine(f.ctx, routine.id);
-  expect(f.inputs.map((input) => input.prompt)).toEqual(["Manual test"]);
+  expect(f.inputs.map((input) => input.prompt)).toEqual(["Manual test"].map((text) => planOpening + text));
 });
 
 test("each routine continues its own session for eight admitted checks and preserves admission guards", async () => {

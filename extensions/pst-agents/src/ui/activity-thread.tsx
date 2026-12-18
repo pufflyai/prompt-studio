@@ -7,9 +7,23 @@ import { MessageComposer } from "./message-composer";
 import type { Translate } from "./shared";
 import { activityStatus, isTyping } from "./status";
 
+/** A message the agent wrote during the run. */
+export interface RunMessage {
+  id: string;
+  text: string;
+  createdAt?: number;
+  /** Where the message was delivered. Activity posts show only here; Slack posts are mirrored with their channel. */
+  sentTo?: { kind: "activity" } | { kind: "slack"; channel: string };
+}
+
+const SendIcon = resolveIconComponent("send");
+
 const ChangeIcon = resolveIconComponent("circle-dashed");
 const SessionIcon = resolveIconComponent("message-circle");
-const relative = new Intl.RelativeTimeFormat(undefined, { style: "narrow", numeric: "auto" });
+const relative = new Intl.RelativeTimeFormat(undefined, {
+  style: "narrow",
+  numeric: "auto",
+});
 const periods = [
   ["year", 525600],
   ["month", 43200],
@@ -49,16 +63,71 @@ function Events({ turns, t }: { turns: ActivityTurn[]; t: Translate }) {
   );
 }
 
+function RunPost({
+  turnId,
+  post,
+  view,
+  divider,
+}: {
+  turnId: string;
+  post: RunMessage;
+  view: ActivityViewProps;
+  divider: boolean;
+}) {
+  const slack = post.sentTo?.kind === "slack" ? post.sentTo.channel : undefined;
+  return (
+    <Activity.Reply
+      data-activity-item={turnId}
+      data-activity-part="answer"
+      actor={{ name: view.name }}
+      borderTopWidth={divider ? "1px" : "0"}
+      borderColor="border.subtle"
+      timestamp={post.createdAt && <Stamp at={post.createdAt} />}
+    >
+      {slack && (
+        <HStack gap="2xs" color="fg.muted" mb="2xs">
+          {SendIcon && <SendIcon size="0.9em" />}
+          <Text textStyle="label/XS/regular">
+            {view.t("agents.sentToSlack", "Sent to Slack · {{channel}}").replace("{{channel}}", slack)}
+          </Text>
+        </HStack>
+      )}
+      <LazyRichMessage key={post.text} defaultState={post.text} linkHandler={view.linkHandler} fullWidth />
+    </Activity.Reply>
+  );
+}
+
+/** The opening message and posts, in the order the agent wrote them. The root may already show the opening. */
+function RunPosts({
+  item,
+  view,
+  divider,
+  inRoot,
+}: {
+  item: ActivityTurn;
+  view: ActivityViewProps;
+  divider?: boolean;
+  inRoot?: boolean;
+}) {
+  const posts = [...(item.opening && !inRoot ? [item.opening] : []), ...(item.posts ?? [])];
+  return posts.map((post, index) => (
+    <RunPost turnId={item.id} key={post.id} post={post} view={view} divider={!!divider || index > 0} />
+  ));
+}
+
 function Response({
   item,
   view,
   divider,
   root,
+  inRoot,
 }: {
   item: ActivityTurn;
   view: ActivityViewProps;
   divider?: boolean;
   root?: boolean;
+  /** The thread's root already shows this turn's first message. */
+  inRoot?: boolean;
 }) {
   const { t, name, onAction } = view;
   const message = item.answer && (
@@ -76,17 +145,26 @@ function Response({
       )}
     </>
   );
-  if (root && message) return message;
+  // An automated run starts its thread with the opening message; the final message follows as a reply.
+  if (root && item.opening) {
+    return <LazyRichMessage defaultState={item.opening.text} linkHandler={view.linkHandler} fullWidth />;
+  }
+  if (root && message && !item.posts?.length) return message;
+  if (root && item.posts?.length) return <Text>{name}</Text>;
+  const posts = (item.opening && !inRoot ? 1 : 0) + (item.posts?.length ?? 0);
+  // A run with one message shows it once: it is both the first and the last.
+  const answer = item.answer;
   return (
     <>
-      {item.answer && (
+      <RunPosts item={item} view={view} divider={divider} inRoot={inRoot} />
+      {answer && (
         <Activity.Reply
           data-activity-item={item.id}
           data-activity-part="answer"
           actor={{ name }}
-          borderTopWidth={divider ? "1px" : "0"}
+          borderTopWidth={divider || posts ? "1px" : "0"}
           borderColor="border.subtle"
-          timestamp={item.answer.createdAt && <Stamp at={item.answer.createdAt} />}
+          timestamp={answer.createdAt && <Stamp at={answer.createdAt} />}
         >
           {message}
         </Activity.Reply>
@@ -128,7 +206,9 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
         bg="bg.subtle"
         shadow="xs"
         actor={first.isAutomated ? { name: view.name } : first.actor}
-        timestamp={<Stamp at={(first.isAutomated && first.answer?.createdAt) || first.createdAt} />}
+        timestamp={
+          <Stamp at={(first.isAutomated && (first.opening?.createdAt ?? first.answer?.createdAt)) || first.createdAt} />
+        }
         actions={
           session && (
             <Tooltip content={openLabel}>
@@ -148,7 +228,9 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
         composer={canReply && <MessageComposer view={view} threadId={id} />}
         replies={
           <>
-            {!first.isAutomated && <Response item={first} view={view} />}
+            {(!first.isAutomated || first.opening || first.posts?.length) && (
+              <Response item={first} view={view} inRoot={first.isAutomated} />
+            )}
             {rest.map((item) => (
               <Fragment key={item.id}>
                 {!item.isAutomated && (

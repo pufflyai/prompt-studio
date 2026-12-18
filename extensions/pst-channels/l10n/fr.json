@@ -1,4 +1,5 @@
 {
+  "sources.postTargets": "Destinations autorisées",
   "settings.off": "Désactivé",
   "settings.connecting": "Connexion…",
   "settings.connected": "Connecté",

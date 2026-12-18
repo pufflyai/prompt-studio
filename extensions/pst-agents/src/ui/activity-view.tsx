@@ -4,7 +4,7 @@ import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { ActivityFile, ReadImage } from "./activity-files";
 import type { ActivitySource } from "./activity-links";
-import { Thread } from "./activity-thread";
+import { type RunMessage, Thread } from "./activity-thread";
 import { MessageComposer } from "./message-composer";
 import { groupThreads } from "./model";
 import { ErrorMessage, LoadingIndicator, type Translate } from "./shared";
@@ -19,6 +19,8 @@ export interface ActivityTurn {
   markdown: string;
   attachments?: ActivityFile[];
   status: string;
+  opening?: RunMessage;
+  posts?: RunMessage[];
   answer: { text: string; createdAt?: number; truncated: boolean } | null;
   actions: { id: string; summary: string; createdAt: string }[];
   startsSession: boolean;

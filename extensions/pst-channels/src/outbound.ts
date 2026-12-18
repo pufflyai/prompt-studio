@@ -3,6 +3,7 @@ import { deliveryAllowed } from "./authorization";
 import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterrupted } from "./delivery";
 import type { InboundContext } from "./inbound-status";
 import { drainInbound } from "./inbound-worker";
+import { postAllowed } from "./post";
 import {
   type Connection,
   channelsChanged,
@@ -14,7 +15,6 @@ import {
   reconcileInterruptedDeliveries,
   waitForQueue,
 } from "./store";
-import { alertAllowed } from "./supervisor-alerts";
 
 const lookupPending = async (ctx: CommandContext, status: "queued" | "failed") =>
   ctx.storage.records.query({
@@ -66,8 +66,8 @@ export const outboundWorker = async (
       !(await localGateway())
     )
       return false;
-    const allowed = delivery.id.startsWith("alert-")
-      ? await alertAllowed(ctx, delivery)
+    const allowed = delivery.id.startsWith("post-")
+      ? await postAllowed(ctx, delivery)
       : await deliveryAllowed(ctx.storage, delivery, ctx.projectId, running.deviceId);
     return !signal.aborted && allowed;
   };

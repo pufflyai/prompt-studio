@@ -1417,3 +1417,52 @@ test.each([
   expect(calls[4]).toMatchObject({ working: true, verify: false, messageTs: reply.messageTs });
   expect(calls.at(-1)).toMatchObject({ working: false, messageTs: reply.messageTs });
 });
+
+test("a fast Slack request sends the plan, queued thread post and final answer once in order", async () => {
+  const { storage, drain, submitted, posts, finish, ctx, transport } = await setup();
+  const { post, postAllowed } = await import("./post");
+  const { dispatchDelivery } = await import("./delivery");
+  const { readOutgoingText } = await import("./store");
+  await writeConnection(storage, (await readConnection(storage)).record, running);
+  await acceptInbound(storage, root);
+  for (let i = 0; i < 3; i++) await drain();
+  expect(submitted[0]?.prompt).toContain(planOpening);
+  const conversation = await ctx.sessions.getConversation("session-1");
+  conversation.messages.unshift({
+    id: "prompt",
+    role: "user",
+    parts: [{ type: "text", text: root.text }],
+    sender: { type: "user", id: "slack", name: "Slack", requestId: "request-1" },
+  });
+  const subject = {
+    kind: "session-request" as const,
+    sessionId: "session-1",
+    requestId: "request-1",
+    deviceId: running.deviceId,
+  };
+  const task = {
+    ...ctx,
+    invocation: {
+      ...ctx.invocation,
+      authority: { version: 1 as const, projectId: ctx.projectId, deviceId: running.deviceId, subject },
+    },
+  };
+  const result = await post.run(task, { message: "Skip this one?" });
+  expect(result.target.threadTs).toBe(root.threadTs);
+  const dispatch = () =>
+    dispatchDelivery({
+      id: result.id,
+      journal: deliveryJournal(storage),
+      transport,
+      authorize: (d) => postAllowed(ctx, d),
+      loadText: (d) => readOutgoingText(storage, d),
+    });
+  finish(0);
+  await drain();
+  await dispatch();
+  await drain();
+  await dispatch();
+  await drain();
+  await drain();
+  expect(posts.map((p) => p.text)).toEqual(["Private preamble", "Skip this one?", "Final text"]);
+});

@@ -4,18 +4,19 @@ import { channelCommands } from "./src/commands";
 import { connectionCommands, connectionOpened, connectionSchedule } from "./src/connection";
 import { inboxIndexes } from "./src/inbound-store";
 import { conversations } from "./src/inspect";
+import { post } from "./src/post";
 import { channelSettings, channelsSection, settingsPanel } from "./src/settings";
 import { channelIndexes } from "./src/store";
-import { queueAlert } from "./src/supervisor-alerts";
 
-import { removeSource, saveSource, targetOptions } from "./src/target-options";
+import { postOptions, removeSource, saveSource, targetOptions } from "./src/target-options";
 export default defineExtension({
   commands: [
+    postOptions,
     saveSource,
     removeSource,
     targetOptions,
     conversations,
-    queueAlert,
+    post,
     ...Object.values(connectionCommands),
     ...Object.values(inboundCommands),
     ...Object.values(channelCommands),

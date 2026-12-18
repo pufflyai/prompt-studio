@@ -127,6 +127,7 @@ export function AgentActivity(props: ScreenProps) {
   const currentReplies = replies?.page === query.data ? replies : undefined;
   const runs = visible.map((item) => ({
     ...item,
+    opening: item.opening ?? replies?.answers.get(item)?.opening,
     answer: item.answer ?? replies?.answers.get(item) ?? null,
   }));
   const items = mergeActivity(runs, sessions);

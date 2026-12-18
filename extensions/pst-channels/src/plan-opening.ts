@@ -1,5 +1,6 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { maxSlackMessageLength } from "./gateway-protocol";
+import type { Inbound } from "./inbound-store";
 import { save, schemaValue } from "./store";
 import { quietReply } from "./thread-reply";
 
@@ -19,12 +20,13 @@ export const earlyPlanText = (
   awaitingInput = false,
 ): string | null | undefined => {
   const start = messages
-    .map((message) => message.role === "user" && message.sender?.requestId === requestId)
+    .map((message) => message.role === "user" && (message.sender?.requestId ?? message.harnessRequestId) === requestId)
     .lastIndexOf(true);
   if (start < 0) return;
   for (let index = start + 1; index < messages.length; index++) {
     const message = messages[index];
     if (!message || message.role === "user") return null;
+    if (message.role === "tool") return null;
     if (message.role !== "assistant") continue;
     const { opening, usedTool, settled, streaming } = openingOf(message);
     if (!opening) {
@@ -60,10 +62,11 @@ export const openingText = (message: ConversationMessages[number]) => openingOf(
 /** The request's first assistant message with text before any tool, which its opening comes from. */
 export const openingMessage = (requestId: string, messages: ConversationMessages) => {
   const start = messages
-    .map((message) => message.role === "user" && message.sender?.requestId === requestId)
+    .map((message) => message.role === "user" && (message.sender?.requestId ?? message.harnessRequestId) === requestId)
     .lastIndexOf(true);
   for (const message of start < 0 ? [] : messages.slice(start + 1)) {
     if (message.role === "user") return;
+    if (message.role === "tool") return null;
     if (message.role !== "assistant") continue;
     const { opening, usedTool } = openingOf(message);
     if (opening) return message;
@@ -140,3 +143,11 @@ export const readOpening = async (
     await save(ctx.storage, record, { schema: 1, digest: digestOf(observed.text), seenAt: Date.now() });
   return text;
 };
+
+const digestOf = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
+export const planStepIds = (event: Inbound, requestId: string) => ({
+  plan: digestOf([event.conversationId, requestId, "plan"]),
+  stoppedNote: digestOf([event.conversationId, requestId, "plan-stopped-note"]),
+});
+
+export const planSkipped = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-skipped/${id}`);

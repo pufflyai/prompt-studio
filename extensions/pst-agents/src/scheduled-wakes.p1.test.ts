@@ -12,6 +12,7 @@ import {
   identityIndex,
   learningIndex,
   memoryIndex,
+  postIndex,
   runIndex,
   scheduledWakeIndex,
 } from "./indexes";
@@ -29,6 +30,7 @@ import {
   retryScheduledWake,
   scheduleWake,
 } from "./scheduled-wakes";
+import { planOpening } from "./supervisor-defaults";
 
 function dispatch(ctx: CommandContext, wakeId: string, jobId = "job-1") {
   return dispatchScheduledWake.run(
@@ -69,6 +71,7 @@ async function fixture() {
     identityIndex,
     memoryIndex,
     learningIndex,
+    postIndex,
     scheduledWakeIndex,
   ]);
   const jobs = new Map<string, AutomationRun>();
@@ -218,7 +221,7 @@ test("a due wake submits one Supervisor task even when dispatch is retried", asy
   const first = await dispatch(f.ctx, wake.wakeId);
   expect(first).toMatchObject({ status: "submitted", requestId: "r1" });
   expect(await dispatch(f.ctx, wake.wakeId, "another-job")).toEqual(first);
-  expect(f.inputs.map((task) => task.prompt)).toEqual([prompt]);
+  expect(f.inputs.map((task) => task.prompt)).toEqual([prompt].map((text) => planOpening + text));
 });
 
 test("an edit during wake reservation prevents submission with stale settings", async () => {
@@ -259,7 +262,7 @@ test("an interrupted scheduling request can recover its saved task by wake ID", 
   expect(items).toMatchObject([{ key: f.task.key, status: "unconfirmed" }]);
   expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ wakeId, status: "queued" });
   await dispatch(f.ctx, wakeId);
-  expect(f.inputs.map(({ prompt }) => prompt)).toEqual([f.task.prompt]);
+  expect(f.inputs.map(({ prompt }) => prompt)).toEqual([f.task.prompt].map((text) => planOpening + text));
 });
 
 test("listing keeps other wake IDs when a host job lookup fails", async () => {

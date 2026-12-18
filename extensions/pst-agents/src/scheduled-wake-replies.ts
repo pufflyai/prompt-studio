@@ -25,14 +25,20 @@ export const scheduledWakeCompletionHook = defineHook({
       const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey });
       if (!isMatchingRunReceipt(run, receipt) || receipt.sessionId !== sessionId || !receipt.assistantMessageIds.length)
         continue;
-      const preview = await confirmedReply(ctx, receipt, false);
-      if (!preview) continue;
+      const reply = await confirmedReply(ctx, receipt);
+      if (!reply) continue;
+      const { opening, ...preview } = reply;
       try {
         await saveRecords(ctx.storage, [
           {
             recordId: record.recordId,
             expectedRevision: record.revision,
-            set: { "/scheduledReply": preview, "/requestStatus": "completed", "/exitCause": "completed" },
+            set: {
+              ...(opening ? { "/opening": opening } : {}),
+              "/scheduledReply": preview,
+              "/requestStatus": "completed",
+              "/exitCause": "completed",
+            },
           },
         ]);
       } catch (error) {

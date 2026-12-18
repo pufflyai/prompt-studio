@@ -5,7 +5,7 @@ import { type Binding, readBinding } from "./inbound-store";
 import { canReceive } from "./session-target";
 import { isSlackConnected } from "./setup-status";
 import { discoverSlack, parseChannel } from "./slack-setup";
-import { type Connection, readConnection, readDestination } from "./store";
+import { type Connection, listDestinations, readConnection, readDestination } from "./store";
 
 const supervisors = commandRef<Record<string, never>, { items: { id: string; enabled: boolean }[] }>({
   extensionId: "pstdio.agents",
@@ -53,6 +53,29 @@ export const targetOptions = defineCommand({
   run: (ctx) => choices(ctx),
 });
 
+export const postOptions = defineCommand({
+  id: "post-options",
+  title: "Saved post targets",
+  params: {},
+  async run(ctx) {
+    const { value: connection } = await ownerConnection(ctx);
+    const options = [];
+    let cursor: string | undefined;
+    do {
+      const page = await listDestinations(ctx.storage, cursor);
+      for (const { fields } of page.records) {
+        if (fields.teamId === connection.teamId && typeof fields.alias === "string")
+          options.push({ id: fields.alias, label: [fields.alias, fields.channelName ?? fields.channelId].join(" · ") });
+      }
+      cursor = page.cursor ?? undefined;
+    } while (cursor);
+    return options;
+  },
+});
+export const postTargets = params.multiSelect({
+  label: l10n("sources.postTargets", "Post targets"),
+  options: { command: postOptions.ref, valueField: "id", labelField: "label" },
+});
 export const sourceInput = {
   allow: params.text({
     label: l10n("sources.allow", "Allowed users (optional)"),
@@ -146,8 +169,8 @@ export const saveSource = defineCommand({
   id: "save-source",
   title: l10n("sources.save", "Save source"),
   requiresOwnerConfirmation: true,
-  params: { snapshot, editing: params.boolean(), channel: channelInput, ...sourceInput },
-  async run(ctx, { channel, snapshot, editing, target, harness, respond, allow }) {
+  params: { snapshot, postTargets, editing: params.boolean(), channel: channelInput, ...sourceInput },
+  async run(ctx, { channel, snapshot, editing, target, harness, respond, allow, postTargets }) {
     const { connection, current, common, channelId } = await checkSource(ctx, channel, snapshot, !!editing);
     if (!connection.inboundAppId) throw new Error("Connect Slack with an app token to receive messages.");
     // configureSource checks an existing session by ID, even if it is absent from the picker.
@@ -171,6 +194,7 @@ export const saveSource = defineCommand({
         throw new Error("The Slack workspace or app changed. Reconnect Slack.");
       channelName = details.channelName;
     }
+    await validateTargets(ctx, editing, postTargets);
     await configureSource(
       ctx,
       {
@@ -182,7 +206,12 @@ export const saveSource = defineCommand({
         ...(target.startsWith("supervisor/") ? { agentId: target.slice("supervisor/".length) } : {}),
         ...(target.startsWith("session/") ? { sessionId: target.slice("session/".length) } : {}),
       },
-      { channelName, allowEveryone: !allow?.trim(), options: target === "new" ? harness?.params : undefined },
+      {
+        channelName,
+        postTargets,
+        allowEveryone: !allow?.trim(),
+        options: target === "new" ? harness?.params : undefined,
+      },
     );
   },
 });
@@ -196,3 +225,12 @@ export const removeSource = defineCommand({
     await inboundCommands.disableBinding.run(ctx, common);
   },
 });
+
+async function validateTargets(ctx: CommandContext, editing?: boolean, postTargets?: string[]) {
+  if (postTargets?.length) {
+    if (!editing) throw new Error("Edit a saved source to add post targets.");
+    const options = await postOptions.run(ctx, {});
+    if (postTargets.some((alias) => !options.some((option) => option.id === alias)))
+      throw new Error("Choose a saved destination.");
+  }
+}
