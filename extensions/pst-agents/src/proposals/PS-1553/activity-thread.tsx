@@ -19,7 +19,7 @@ export interface RunMessage {
 
 /**
  * PS-1553: a turn keeps the agent's first message (`opening`), any message it posted with
- * `pst pstdio.agents post` while working (`posts`), and its final message (`answer`).
+ * `pst pstdio.channels post` or `pst pstdio.agents activity post` while working (`posts`), and its final message (`answer`).
  */
 export type MessageTurn = ActivityTurn & {
   opening?: RunMessage;
