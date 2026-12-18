@@ -10,13 +10,15 @@ import { createTestApp } from "../../test-utils/create-test-app";
 import { createSessionsApi } from "../extensions/command-environment/sessions";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 
-type Steering = "accept" | "reject" | "unsupported";
+type Steering = "accept" | "reject" | "reject-after-stop" | "unsupported";
 
 // A harness whose turns keep running until the test finishes them, like an agent in a long tool call.
 const fixture = async (steering: Steering) => {
   const runs: { events: HarnessEventSink; done: { resolve: (exit: HarnessExit) => void } }[] = [];
   const steered: HarnessSteeringInput[] = [];
   const started = Promise.withResolvers<void>();
+  // Set once the API exists: resolves after the host has settled the first request.
+  let firstSettled = async () => {};
   const add = (events: HarnessEventSink, value: Record<string, unknown>) =>
     events.push({ op: "add", path: `/messages/${events.getMessages().length}`, value });
   const turn = (input: { prompt: string; events: HarnessEventSink }) => {
@@ -29,6 +31,11 @@ const fixture = async (steering: Steering) => {
     const steer = async (input: HarnessSteeringInput): Promise<HarnessSteeringResult> => {
       steered.push(input);
       if (steering === "reject") return { status: "rejected", reason: "The turn cannot take input now." };
+      // The person stops the session while the agent still holds the input; it refuses it afterwards.
+      if (steering === "reject-after-stop") {
+        await firstSettled();
+        return { status: "rejected", reason: "The turn ended before taking the input." };
+      }
       add(run.events, { id: input.deliveryId, role: "user", parts: [{ type: "text", text: input.prompt }] });
       return { status: "accepted" };
     };
@@ -57,6 +64,13 @@ const fixture = async (steering: Steering) => {
     project: { ...project, shorthand: "L" },
     extensionId: "pstdio.test",
   });
+  const receiptRow = async (key: string) =>
+    (await app.deps.sessionQueueEntriesService.getSubmission({
+      project_id: project.id,
+      owner_id: "local",
+      extension_id: "pstdio.test",
+      key,
+    })) ?? undefined;
   const first = await api.submissions.submit({
     key: "first",
     target: { kind: "new", title: "Thread", workspaceId: workspace!.id, harness: { harnessId: testHarnessId("live") } },
@@ -64,6 +78,8 @@ const fixture = async (steering: Steering) => {
   });
   await started.promise;
   await until(async () => (await api.submissions.get({ key: "first" }))?.status === "running");
+  firstSettled = () =>
+    until(async () => ["cancelled", "finishing_cancelled"].includes((await receiptRow("first"))?.status ?? ""));
   const reply = (key: string, prompt: string) =>
     api.submissions.submit({ key, target: { kind: "existing", sessionId: first.sessionId, steer: true }, prompt });
   /** The agent answers and the run ends. */
@@ -143,6 +159,21 @@ test("a reply the agent refuses becomes an ordinary queued follow-up", async () 
     await until(async () => (await f.receipt("reply")).status === "completed");
     expect((await f.receipt("reply")).assistantMessageIds).toEqual(["working-2", "final-2"]);
     expect((await f.receipt("first")).status).toBe("completed");
+  } finally {
+    await f.app.close();
+  }
+});
+
+test("a reply refused after the person stops the run gets its own queued request", async () => {
+  const f = await fixture("reject-after-stop");
+  try {
+    const joined = await f.reply("reply", "Also check the tests");
+    expect(joined.requestId).toBe(f.first.requestId);
+    await f.app.deps.sessionService.cancel(f.first.sessionId);
+    await until(async () => (await f.receipt("first")).status === "cancelled");
+
+    await until(async () => (await f.receipt("reply")).requestId !== f.first.requestId);
+    expect(await f.receipt("reply")).toMatchObject({ status: "queued", assistantMessageIds: [] });
   } finally {
     await f.app.close();
   }

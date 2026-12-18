@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, session_submissions } from "../../db/schemas.pg";
 import { insertSubmission, type SubmissionAdmission, submissionWhere } from "./submissions";
@@ -57,10 +57,12 @@ export const createSteeredSubmissionOperations = (db: DbClient) => ({
         )
         .returning();
       if (!entry) return null;
+      // The refusal can arrive after the joined request was cancelled or settled, as when an agent
+      // refuses input it had not taken at the end of its turn. The receipt follows the prompt anyway.
       await tx
         .update(session_submissions)
         .set({ queue_position: queuePosition, status: "queued", assistant_message_ids: [], exit_cause: null })
-        .where(and(submissionWhere(submission), inArray(session_submissions.status, ["running", "awaiting-input"])));
+        .where(and(submissionWhere(submission), ne(session_submissions.queue_position, queuePosition)));
       return entry;
     }),
 });
