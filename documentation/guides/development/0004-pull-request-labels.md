@@ -28,18 +28,18 @@ The [visual-change globs](../../../.github/labeler.yml) match the core paths des
 - `src/**/*.{tsx,jsx,css,scss,less,html}`
 - `**/{webview,webviews,components,pages,views,ui,themes,styles}/**/*.{ts,js,tsx,jsx,html,css,scss,less,json}`
 - `src/**/{,*-}{view,views,menu,toolbar,action-bar,theme,style,styles,webview,webviews,pages}.{js,ts}`
-- `src/**/themes.{js,ts}`, `icons/**` and `stories/**/*.tsx`
+- `src/**/themes.{js,ts}`, `icons/**`, `assets/**/*.{svg,png,ico,webp,jpg,jpeg}` and `stories/**/*.tsx`
 
 Each matching file must also pass these exclusions, including core files. A test alongside a visual change does not suppress the label.
 
 ```text
-!**/{test,tests,__tests__,testing,test-helpers,test-utils,test-support,*-fixtures,e2e,mock,mocks,__mocks__,fixtures,fixture,__fixtures__,helpers,docs,documentation,references,server,backend}/**
+!**/{test,tests,__tests__,testing,test-helpers,test-utils,test-support,*-fixtures,e2e,mock,mocks,mock-data,__mocks__,fixtures,fixture,__fixtures__,helpers,docs,documentation,references,server,backend}/**
 !**/*.{test,spec,server,helper,helpers,fixture,fixtures,d}.*
 !**/{test,testing,spec,server,helper,helpers,utils,fixture,fixtures}.*
 !**/*{test-fixture,test-support,test-helpers,test-utils,-fixture,-helper,-server}*
 !**/utils/**/*.{js,ts}
 !{extensions,.pstdio/extensions}/*/**/{webview,webviews,components,pages,views,ui}/**/{model,*-model,types,*-api,use-*,activity-links,ticket-properties-values,period}.{ts,js}
-!**/story-{runs,data,samples}.*
+!**/{,*-}{story-runs,story-data,story-samples,mock-data}.*
 !**/*.{md,mdx}
 ```
 
@@ -85,7 +85,7 @@ The labeler includes additions and deletions using GitHub's `filename`. For a re
 
 ## Maintain and rerun
 
-Repository maintainers own the mappings. When a sensitive boundary moves, update `.github/labeler.yml`. Keep manual consequence labels out of that file. Create new repository labels before merging a mapping and update this guide when their meaning changes. Area labels use amber (`D4A72C`); manual consequence labels use red (`B60205`).
+Repository maintainers own the mappings. When a sensitive boundary moves, update `.github/labeler.yml`. Keep manual consequence labels out of that file. Create new repository labels before merging a mapping and update this guide when their meaning changes. Area labels and the manual `benchmark` label use amber (`D4A72C`). Other manual consequence labels such as `waiting-for-release` use red (`B60205`).
 
 After the policy reaches `main`, repeat this dispatch for each open PR targeting `main`, replacing 123 with its number. Check both review labels and the status on the current head.
 

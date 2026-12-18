@@ -90,14 +90,14 @@ visual-change:
             packages/pstdio-dashboard/public/**,packages/ui/public/font/**,design/prompt-studio-design-system.pen,\
             {extensions,.pstdio/extensions}/*/{src/**/*.{tsx,jsx,css,scss,less,html},\
             **/{webview,webviews,components,pages,views,ui,themes,styles}/**/*.{ts,js,tsx,jsx,html,css,scss,less,json},\
-            src/**/{,*-}{view,views,menu,toolbar,action-bar,theme,style,styles,webview,webviews,pages}.{js,ts},src/**/themes.{js,ts},icons/**,stories/**/*.tsx}}"
-          - "!**/{test,tests,__tests__,testing,test-helpers,test-utils,test-support,*-fixtures,e2e,mock,mocks,__mocks__,fixtures,fixture,__fixtures__,helpers,docs,documentation,references,server,backend}/**"
+            src/**/{,*-}{view,views,menu,toolbar,action-bar,theme,style,styles,webview,webviews,pages}.{js,ts},src/**/themes.{js,ts},icons/**,assets/**/*.{svg,png,ico,webp,jpg,jpeg},stories/**/*.tsx}}"
+          - "!**/{test,tests,__tests__,testing,test-helpers,test-utils,test-support,*-fixtures,e2e,mock,mocks,mock-data,__mocks__,fixtures,fixture,__fixtures__,helpers,docs,documentation,references,server,backend}/**"
           - "!**/*.{test,spec,server,helper,helpers,fixture,fixtures,d}.*"
           - "!**/{test,testing,spec,server,helper,helpers,utils,fixture,fixtures}.*"
           - "!**/*{test-fixture,test-support,test-helpers,test-utils,-fixture,-helper,-server}*"
           - "!**/utils/**/*.{js,ts}"
           - "!{extensions,.pstdio/extensions}/*/**/{webview,webviews,components,pages,views,ui}/**/{model,*-model,types,*-api,use-*,activity-links,ticket-properties-values,period}.{ts,js}"
-          - "!**/story-{runs,data,samples}.*"
+          - "!**/{,*-}{story-runs,story-data,story-samples,mock-data}.*"
           - "!**/*.{md,mdx}"
   # Declarative SDK views and embedded UI outside the usual naming conventions.
   - changed-files:
