@@ -16,6 +16,7 @@ const requests = {
   "navigation.open": { target: { kind: "page", page: { kind: "page", id: "notes" } } },
   "page.params.update": { params: {} },
   "placement.close": {},
+  "placement.setUnsavedChanges": { unsaved: true },
   "notification.show": { level: "info", title: "Saved" },
   "notification.action": { title: "Review", kind: "info" },
   "notification.resolve": { id: "notification" },

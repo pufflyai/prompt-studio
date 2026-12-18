@@ -128,6 +128,7 @@ export type {
 export {
   ALWAYS_AVAILABLE_WEBVIEW_CAPABILITIES,
   createHostCapabilityGate,
+  parseWebviewCapabilityDeclaration,
   validateWebviewCapabilityDeclarations,
   validateWebviewCapabilityNames,
   WEBVIEW_DECLARABLE_CAPABILITIES,

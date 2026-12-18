@@ -7,6 +7,13 @@ import { viewerResourceKey } from "./displayed-viewers";
 import { captureViewerHost, hasViewerHost, type ViewerHost } from "./viewer-host-continuity";
 import { currentViewerSource } from "./viewer-source";
 
+// A retained widget may be rebound to the same path on another device.
+export const viewerBindingKey = (core: WorkbenchCore, resource?: ResourceRef, identity?: PlacementIdentity) => {
+  if (!resource) return undefined;
+  const key = identity ? viewerResourceKey(core, resource, identity) : core.pages.resourceReferenceKey(resource);
+  return resource.device ? JSON.stringify([key, resource.device.ownerId, resource.device.id]) : key;
+};
+
 interface CaptureSource {
   resource?: ResourceRef;
   owner?: { placement: string; key: string };
@@ -39,7 +46,7 @@ export const createViewerCaptures = (
   let projectScope: { projectId: string | undefined } | undefined;
   const subscriptions: (() => void)[] = [];
   const updateOpenLease = (core: WorkbenchCore, key: string, lease: CaptureLease, source: CaptureSource) => {
-    const resourceKey = source.resource && viewerResourceKey(core, source.resource, lease.identity);
+    const resourceKey = source.resource && viewerBindingKey(core, source.resource, lease.identity);
     const next = { parked: false, owner: source.owner, isRetained: source.isRetained, mayPark: source.mayPark };
     const reopened = lease.isResourceCurrent?.() === false && source.resourceReopened === true;
     const ownerChanged =
@@ -117,7 +124,7 @@ export const createViewerCaptures = (
           identity,
           host,
           projectId: core.pages.store.getState().projectId,
-          resourceKey: source.resource ? viewerResourceKey(core, source.resource, identity) : undefined,
+          resourceKey: source.resource ? viewerBindingKey(core, source.resource, identity) : undefined,
           owner: source.owner,
           current: true,
           parked: false,

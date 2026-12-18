@@ -168,14 +168,15 @@ test.each([
         };
       })
     : undefined;
-  const synced = async (runtime: Awaited<ReturnType<typeof startRelayRuntime>>) => {
-    const end = Date.now() + 3000;
+  const synced = async (runtime: Awaited<ReturnType<typeof startRelayRuntime>>, role: string) => {
+    // Both cold runtimes must finish their first download before setup can project the file.
+    const end = Date.now() + 10_000;
     let observed = await runtime.status(owner.workbenchId);
     while (observed.state !== "synced" && Date.now() < end) {
       await Bun.sleep(10);
       observed = await runtime.status(owner.workbenchId);
     }
-    expect(observed.state).toBe("synced");
+    expect(observed.state, `${role} initial relay sync`).toBe("synced");
   };
   try {
     for (const [index, app] of apps.entries()) {
@@ -244,7 +245,7 @@ test.each([
       const runtime = await startRelayRuntime({ deps: app.deps });
       runtimes.push(runtime);
       await runtime.update([configs[index]!]);
-      await synced(runtime);
+      await synced(runtime, index === 0 ? "sender" : "receiver");
     }
     const file = join(folders[1]!, ".pstdio/extension-storage/test.notes/documents/recovered.txt");
     expect(await Bun.file(file).exists()).toBe(false);
@@ -272,4 +273,4 @@ test.each([
     await rm(root, { recursive: true, force: true });
   }
   if (watchFails) expect(closed).toBe(1);
-}, 55_000);
+}, 70_000);

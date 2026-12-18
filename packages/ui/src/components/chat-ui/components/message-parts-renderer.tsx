@@ -1,6 +1,7 @@
 import { Box, Image, Spinner } from "@chakra-ui/react";
 import { canPreviewChatImage } from "pst-api-contracts/session-attachment-types";
 import type { ReactNode } from "react";
+import { ImageViewer } from "@/components/image-viewer/image-viewer";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ResourceBadge } from "@/components/primitives/resource-badge";
 import { RichMessage } from "@/components/rich-text";
@@ -10,7 +11,7 @@ import {
   indexChatImageSources,
   useChatImageHistory,
 } from "../links/chat-image-sources";
-import type { ChatLinkProps } from "../links/chat-link";
+import type { ChatLinkHandler, ChatLinkProps } from "../links/chat-link";
 import { ChatLinkProvider, useChatLinkHandler } from "../links/chat-link-context";
 import { parseQuestionPrompt } from "../tool-rendering/question-prompt";
 import { Response } from "./ai-response";
@@ -32,8 +33,10 @@ export interface MessagePartsProps extends ChatLinkProps {
 
 const filePartLabel = (part: FilePart) => part.filename ?? part.url.split("/").pop() ?? "attachment";
 
+const isImageFilePart = (part: FilePart) => canPreviewChatImage(filePartLabel(part), part.mediaType);
+
 const filePartThumbnail = (part: FilePart) =>
-  canPreviewChatImage(filePartLabel(part), part.mediaType) ? (
+  isImageFilePart(part) ? (
     <Image
       src={part.url}
       alt={`${filePartLabel(part)} preview thumbnail`}
@@ -43,7 +46,7 @@ const filePartThumbnail = (part: FilePart) =>
     />
   ) : undefined;
 
-const openFilePart = (part: FilePart, linkHandler?: import("../links/chat-link").ChatLinkHandler) => {
+const openFilePart = (part: FilePart, linkHandler?: ChatLinkHandler) => {
   if (linkHandler) {
     void linkHandler.open({ source: part.url, origin: "reference" });
     return;
@@ -52,6 +55,43 @@ const openFilePart = (part: FilePart, linkHandler?: import("../links/chat-link")
   if (typeof window !== "undefined") {
     window.open(part.url, "_blank", "noopener,noreferrer");
   }
+};
+
+// Attachment URLs may be blob URLs that links cannot open, so images open in the viewer.
+const FilePartBadge = (props: { part: FilePart; images: FilePart[]; linkHandler?: ChatLinkHandler }) => {
+  const { part, images, linkHandler } = props;
+  const label = filePartLabel(part);
+  const imageIndex = images.indexOf(part);
+  if (imageIndex < 0)
+    return (
+      <Box width="fit-content">
+        <ResourceBadge
+          fileName={label}
+          size="sm"
+          tone="neutral"
+          icon={filePartThumbnail(part)}
+          onSelect={() => openFilePart(part, linkHandler)}
+        />
+      </Box>
+    );
+  return (
+    <Box width="fit-content">
+      <ImageViewer
+        images={images.map((image) => ({ src: image.url, alt: filePartLabel(image) }))}
+        initialIndex={imageIndex}
+      >
+        <ResourceBadge
+          as="button"
+          fileName={label}
+          size="sm"
+          tone="neutral"
+          icon={filePartThumbnail(part)}
+          aria-label={`View ${label}`}
+          cursor="zoom-in"
+        />
+      </ImageViewer>
+    </Box>
+  );
 };
 
 const getErrorMessage = (part: ErrorPart) => {
@@ -115,6 +155,7 @@ function MessagePartsContent(props: MessagePartsProps) {
   const imageHistory = useChatImageHistory();
   const localImages = indexChatImageSources([message], linkHandler);
   const parts = message.parts ?? [];
+  const attachedImages = parts.filter((part): part is FilePart => part.type === "file" && isImageFilePart(part));
   const nodes: ReactNode[] = [];
 
   for (let partIndex = 0; partIndex < parts.length; partIndex += 1) {
@@ -173,17 +214,7 @@ function MessagePartsContent(props: MessagePartsProps) {
         break;
       }
       case "file":
-        nodes.push(
-          <Box key={key} width="fit-content">
-            <ResourceBadge
-              fileName={filePartLabel(part)}
-              size="sm"
-              tone="neutral"
-              icon={filePartThumbnail(part)}
-              onSelect={() => openFilePart(part, linkHandler)}
-            />
-          </Box>,
-        );
+        nodes.push(<FilePartBadge key={key} part={part} images={attachedImages} linkHandler={linkHandler} />);
         break;
       case "error":
         nodes.push(
