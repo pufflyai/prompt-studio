@@ -156,6 +156,12 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
           <Button
             variant="ghost"
             size="sm"
+            maxW="full"
+            h="auto"
+            minH="8"
+            whiteSpace="normal"
+            overflowWrap="anywhere"
+            textAlign="start"
             aria-expanded={Boolean(request)}
             disabled={locked || !edit || edit.disabled}
             onClick={() => (request ? setRequest(null) : invoke(inline.id))}

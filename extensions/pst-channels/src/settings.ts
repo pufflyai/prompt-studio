@@ -43,7 +43,12 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
     return t(l10n("settings.oldHost", "Update Prompt Studio to enter Slack tokens here."));
   if (!value) return t(l10n("settings.connect", "Connect a workspace"));
   if (value.editing && !value.desired)
-    return t(l10n("settings.editing", "Disconnected while you edit. Save to reconnect."));
+    return t(
+      l10n(
+        "settings.editing",
+        "Disconnected while you edit. Save new tokens to reconnect. Removing a token alone leaves Slack disconnected.",
+      ),
+    );
   if (!value.desired) return status.stopped;
   if (value.health === "verified" && !value.inboundAppId) return t(l10n("settings.sendOnly", "Sending only"));
   return status[value.health];

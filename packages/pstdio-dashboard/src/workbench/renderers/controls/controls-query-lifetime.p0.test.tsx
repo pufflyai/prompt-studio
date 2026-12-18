@@ -270,13 +270,13 @@ test("forgetting credentials skips apply only when no other settings changed", a
     },
   });
   await mountSettings(core, Fields);
-  const remove = () =>
+  const remove = (hasCredentials = false) =>
     act(async () => {
       tree!.root.findByType(Fields).props.onDraft({
         removeOnly: true,
         save: async () => {
           writes.push("remove");
-          return { hasCredentials: false };
+          return { hasCredentials };
         },
       });
     });
@@ -284,6 +284,10 @@ test("forgetting credentials skips apply only when no other settings changed", a
   await remove();
   await act(async () => save());
   expect(writes).toEqual(["remove"]);
+  await remove(true);
+  await act(async () => save());
+  expect(settingsLeaveGuard(core).getActions()!.dirty).toBe(false);
+  expect(writes).toEqual(["remove", "remove"]);
   await act(async () => {
     tree!.root.findByType(ParamEditor).props.onChange("channel", "invalid");
   });
@@ -291,7 +295,7 @@ test("forgetting credentials skips apply only when no other settings changed", a
   await act(async () => {
     await expect(Promise.resolve(save())).rejects.toThrow("invalid settings");
   });
-  expect(writes).toEqual(["remove", "validate"]);
+  expect(writes).toEqual(["remove", "remove", "validate"]);
 });
 
 test("settings save and reset credential-only edits outside extension values", async () => {

@@ -154,7 +154,18 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
     return (
       <SettingsGroup
         title={
-          <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            maxW="full"
+            h="auto"
+            minH="8"
+            whiteSpace="normal"
+            overflowWrap="anywhere"
+            textAlign="start"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
             <Icon as={ChevronDown} transform={open ? "rotate(0deg)" : "rotate(-90deg)"} />
             {title}
           </Button>

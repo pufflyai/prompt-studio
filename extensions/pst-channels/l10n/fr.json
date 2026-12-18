@@ -95,7 +95,7 @@
   "settings.editWarning": "Slack se déconnecte pendant la modification. Les messages envoyés à l’application ne sont pas reçus tant que vous n’avez pas enregistré et que Slack ne s’est pas reconnecté.",
   "settings.editConfirm": "Déconnecter et modifier",
   "settings.cancelEdit": "Annuler la modification",
-  "settings.editing": "Déconnecté pendant la modification. Enregistrez pour vous reconnecter.",
+  "settings.editing": "Déconnecté pendant la modification. Enregistrez de nouveaux jetons pour vous reconnecter. La suppression seule ne reconnecte pas Slack.",
   "settings.tokenUnavailable": "Indisponible",
   "settings.tokenNotSet": "Non défini"
 }
