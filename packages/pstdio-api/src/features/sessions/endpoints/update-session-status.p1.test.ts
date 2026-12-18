@@ -52,26 +52,17 @@ const waitForSessionStoreRemoval = (
   sessionService: Awaited<ReturnType<typeof createTestApp>>["deps"]["sessionService"],
   sessionId: string,
 ) => {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  const originalRemove = sessionService.store.remove;
-
-  sessionService.store.remove = (removedSessionId: string) => {
-    originalRemove(removedSessionId);
-    if (removedSessionId === sessionId) {
+  const { store } = sessionService;
+  if (!store.get(sessionId)) return Promise.resolve();
+  // Observe actual removal without replacing the store's owner-checked remove operation.
+  // The test runner bounds the complete scenario, including asynchronous exit cleanup.
+  return new Promise<void>((resolve) => {
+    const stopWatching = store.watchOwner(sessionId, () => {
+      if (store.get(sessionId)) return;
+      stopWatching();
       resolve();
-    }
-  };
-
-  if (!sessionService.store.get(sessionId)) {
-    resolve();
-  }
-
-  return Promise.race([
-    promise,
-    Bun.sleep(500).then(() => {
-      throw new Error("Timed out waiting for session store cleanup");
-    }),
-  ]);
+    });
+  });
 };
 
 describe("PATCH /v1/sessions/:id/status", () => {
