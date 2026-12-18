@@ -79,7 +79,7 @@ test("Activity can load without the secure context UUID API", async () => {
   expect(await process.exited).toBe(0);
 });
 
-test("a delayed request drops expired queued input but still sends a stop", async () => {
+test.each([4900, 5200])("a request finishing at %i ms drops stale input but still sends a stop", async (finish) => {
   let now = 0;
   const release = Promise.withResolvers<void>();
   const signals: boolean[] = [];
@@ -100,7 +100,7 @@ test("a delayed request drops expired queued input but still sends a stop", asyn
   now = 1100;
   sender.input();
   reply.stop();
-  now = 5200;
+  now = finish;
   release.resolve();
   await Bun.sleep(0);
   expect(signals).toEqual([true, true, false]);

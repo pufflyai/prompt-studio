@@ -2,6 +2,7 @@ import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import type { ActivityTypingEvent } from "pstdio-api-contracts";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 
+const pulseIntervalMs = 1000;
 const typingLeaseMs = 4000;
 export const participantId = globalThis.crypto?.randomUUID?.();
 export type TypingNames = Map<string | null, string[]>;
@@ -78,7 +79,9 @@ export const typingSender = (
   const send = (active: boolean) => {
     const publish = binding.typing;
     if (!publish || !participantId) return;
-    const expires = clock() + typingLeaseMs;
+    // After one pulse interval, ongoing input can provide a fresh signal.
+    // Replaying older input could revive an indicator after the writer left.
+    const expires = clock() + pulseIntervalMs;
     void enqueue(JSON.stringify([resourceKey(resource), thread]), async () => {
       if (active && clock() >= expires) return;
       await publish(resource, { participantId, thread, active });
@@ -87,7 +90,7 @@ export const typingSender = (
   return {
     input() {
       const now = clock();
-      if (last !== undefined && now - last < 1000) return;
+      if (last !== undefined && now - last < pulseIntervalMs) return;
       last = now;
       send(true);
     },
