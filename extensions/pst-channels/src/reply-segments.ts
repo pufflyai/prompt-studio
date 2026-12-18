@@ -203,6 +203,11 @@ export const finalMessage = (receipt: SessionSubmissionReceipt, messages: Conver
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
     if (message?.role !== "assistant" || !ids.has(message.id)) continue;
+    for (let next = index + 1; next < messages.length; next++) {
+      const role = messages[next]?.role;
+      if (role === "assistant" || role === "user") break;
+      if (role === "tool") return;
+    }
     // Ignore trailing reasoning, but never fall back past a tool to earlier progress.
     if (message.parts.some((part) => part.type === "tool" || (part.type === "text" && part.text.trim())))
       return message;
@@ -220,10 +225,14 @@ export const finalSlackText = (
   for (let index = 0; index < last.parts.length; index++) {
     if (last.parts[index]?.type === "tool") afterTool = index + 1;
   }
-  const text = last.parts
-    .slice(afterTool)
-    .map((part) => (part.type === "text" ? part.text : ""))
-    .join("")
-    .trim();
-  return shorten(text, limit);
+  let text = "";
+  let previous = "";
+  for (const part of last.parts.slice(afterTool)) {
+    if (part.type === "reasoning" || part.type === "step-finish") {
+      if (text.trim()) previous = text;
+      text = "";
+    }
+    if (part.type === "text") text += part.text;
+  }
+  return shorten(text.trim() || previous.trim(), limit);
 };

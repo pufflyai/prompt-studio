@@ -156,7 +156,14 @@ function requestMessages(requestId: string, messages: ConversationMessages, ids:
     .lastIndexOf(true);
   if (start >= 0) return messages.slice(start + 1);
   if (!ids.length) return;
-  const expected = new Set(ids);
-  const owned = messages.filter((m) => m.role === "assistant" && expected.has(m.id));
-  if (owned[0]?.id === ids[0]) return owned;
+  const first = messages.findIndex((m) => m.role === "assistant" && m.id === ids[0]);
+  if (first < 0) return;
+  const prefix: ConversationMessages = [];
+  let index = 0;
+  for (const message of messages.slice(first)) {
+    if (message.role === "user") break;
+    if (message.role === "assistant" && message.id !== ids[index++]) break;
+    prefix.push(message);
+  }
+  return prefix;
 }

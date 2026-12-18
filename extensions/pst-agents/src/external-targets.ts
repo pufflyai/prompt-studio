@@ -96,9 +96,10 @@ export const externalPolicy = defineCommand({
   },
 });
 
-type ThreadTarget = { audiencePartition: string; sessionId: string; deviceId: string };
+type ThreadTarget = z.infer<typeof threadSchema>;
 const threadSchema = z.strictObject({
   audiencePartition: z.string(),
+  dedicated: z.boolean().optional(),
   sessionId: z.string(),
   deviceId: z.string(),
 });
@@ -165,7 +166,11 @@ const submit = async (
         });
     if (input.operation === "continue") {
       if (!scope.thread) throw unavailable();
-      return admit({ kind: "existing", sessionId: scope.thread.sessionId, steer: true });
+      return admit({
+        kind: "existing",
+        sessionId: scope.thread.sessionId,
+        steer: scope.thread.dedicated === true,
+      });
     }
     if (scope.thread) throw unavailable();
     if (input.alertOccurrenceId) {
@@ -258,7 +263,14 @@ const resolveExternal = async (
       {
         recordId: address,
         expectedRevision: captured.revision,
-        replace: { audiencePartition, deviceId: receipt.deviceId, sessionId: receipt.sessionId },
+        // Only a session created for this conversation can safely accept steering.
+        // Recovered and legacy associations may share a private routine session.
+        replace: {
+          audiencePartition,
+          dedicated: operation === "start" && !input.alertOccurrenceId,
+          deviceId: receipt.deviceId,
+          sessionId: receipt.sessionId,
+        },
       },
     ]).catch(async (error: unknown) => {
       if (!(error instanceof StaleRevision)) throw error;

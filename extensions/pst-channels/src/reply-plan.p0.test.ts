@@ -668,19 +668,23 @@ test("the plan never takes space from a long answer in the same message", async 
   expect(posts).toEqual([opening, long]);
 });
 
-test.each([true, false])("draft replies preserve the opening (early poll %s)", async (early) => {
+test.each([
+  { early: true, same: false },
+  { early: false, same: false },
+  { early: true, same: true },
+])("draft replies preserve the opening %o", async ({ early, same }) => {
   const { storage, state, posts, drain, finish, inbound } = await setup();
   await drain(2);
   state.messages = planned;
   if (early) await drain(2);
-  const draft = "I assigned the fix to the build team.";
+  const draft = same ? opening : "I assigned the fix to the build team.";
   const { record, value } = await readInbound(storage, inboundId(root));
   const customReplyDigest = Bun.CryptoHasher.hash("sha256", draft, "hex");
   await save(storage, record, { ...value!, customReplyDigest }, await stageDeliveryPayload(storage, draft));
   // The transcript has no final text, because the answer went through the reply command.
   finish("completed", planned);
   await drain(4);
-  expect(posts).toEqual([opening, draft]);
+  expect(posts).toEqual(same ? [opening] : [opening, draft]);
   expect((await inbound())?.status).toBe("completed");
 });
 
@@ -1494,4 +1498,55 @@ test("abandoning an uncertain plan while running does not restore working status
   await drain();
   expect(restored).toBeFalse();
   expect((await inbound())?.status).toBe("submitted");
+});
+
+test("receipt recovery never skips a missing intermediate tool or a standalone tool", () => {
+  const a: Messages[number] = { role: "assistant", id: "a", parts: [{ type: "reasoning", text: "thinking" }] };
+  const c: Messages[number] = {
+    role: "assistant",
+    id: "c",
+    parts: [
+      { type: "text", text: "Progress." },
+      { type: "tool", tool: "shell" },
+    ],
+  };
+  expect(earlyPlanText(requestId, [a, c], undefined, false, ["a", "b", "c"])).toBeUndefined();
+  expect(
+    earlyPlanText(requestId, [a, { role: "tool", id: "b", parts: [] }, c], undefined, false, ["a", "c"]),
+  ).toBeNull();
+});
+
+test.each([true, false])("Slack keeps opening and final fragments across steps (tool %s)", async (tool) => {
+  const { posts, drain, finish } = await setup();
+  await drain(2);
+  finish(
+    "completed",
+    spoken(
+      { type: "text", text: opening },
+      ...(tool
+        ? [
+            { type: "tool" as const, tool: "shell" },
+            { type: "text" as const, text: "Progress." },
+          ]
+        : []),
+      { type: "step-finish" },
+      { type: "text", text: "Do" },
+      { type: "text", text: "ne." },
+    ),
+  );
+  await drain(4);
+  expect(posts).toEqual([opening, "Done."]);
+});
+
+test.each([
+  opening,
+  `${opening} Done.`,
+])("a separate final step starting with the opening keeps its meaning (%s)", async (answer) => {
+  const { posts, drain, finish, state } = await setup();
+  await drain(2);
+  state.messages = spoken({ type: "text", text: opening }, { type: "step-finish" });
+  await drain(2);
+  finish("completed", spoken({ type: "text", text: opening }, { type: "step-finish" }, { type: "text", text: answer }));
+  await drain(4);
+  expect(posts).toEqual(answer === opening ? [opening] : [opening, answer]);
 });

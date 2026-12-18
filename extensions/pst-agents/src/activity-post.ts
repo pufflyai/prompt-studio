@@ -119,7 +119,7 @@ export async function readPosts(
 ) {
   if (!sessionId || !requestId) return;
   const { items } = await readThread(ctx, agentId, { sessionId, requestId });
-  return items.length ? items : undefined;
+  return items.length ? items.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)) : undefined;
 }
 
 async function append(ctx: ExtensionContextBase, agentId: string, request: Request, post: Post) {

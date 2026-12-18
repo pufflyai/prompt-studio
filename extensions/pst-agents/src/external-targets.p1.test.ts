@@ -630,6 +630,7 @@ test.each([
   expect((await readExternal.run(ctx, input)).target?.sessionId).toBe(receipt.sessionId);
   expect((await continueExternal.run(ctx, { ...input, eventId: "event2" })).target?.sessionId).toBe(receipt.sessionId);
   expect(f.inputs.map(({ target }) => target.kind)).toEqual(["new", "existing", "existing"]);
+  expect(f.inputs[2]?.target).toEqual({ kind: "existing", sessionId: receipt.sessionId, steer: false });
   const unknown = { ...fromAlert, threadId: "1710000000.000002", alertOccurrenceId: "f".repeat(64) };
   await expect(startExternal.run(ctx, unknown)).rejects.toMatchObject({ code: "target_unavailable" });
   expect(f.inputs).toHaveLength(3);

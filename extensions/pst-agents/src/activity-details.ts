@@ -34,7 +34,17 @@ function conversationAnswer(
     if (index === undefined) return undefined;
     indices.push(index);
   }
-  return finalAnswer(indices.sort((a, b) => b - a).map((index) => messages[index]));
+  const turn: Conversation["messages"] = [];
+  for (const index of indices.sort((a, b) => a - b)) {
+    turn.push(messages[index]);
+    // A standalone tool result belongs to the preceding assistant step.
+    for (let i = index + 1; i < messages.length; i++) {
+      const message = messages[i];
+      if (message.role === "assistant" || message.role === "user") break;
+      if (message.role === "tool") turn.push(message);
+    }
+  }
+  return finalAnswer(turn.reverse());
 }
 
 // The host appends waiting prompts to the transcript. Only a delivered prompt

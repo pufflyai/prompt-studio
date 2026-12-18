@@ -1114,12 +1114,17 @@ test("Activity posts and Slack mirrors stay on the calling request and retry onc
     postId: "post-1",
     channelName: "#eng",
     text: "Ready?",
-    createdAt: Date.now(),
+    createdAt: Date.now() + 1,
   };
   await mirrorPost.run({ ...ctx, eventId: "posted", deliveryId: "delivery" }, event);
   await mirrorPost.run({ ...ctx, eventId: "posted", deliveryId: "delivery" }, event);
+  await mirrorPost.run(
+    { ...ctx, eventId: "posted", deliveryId: "earlier" },
+    { ...event, createdAt: 1, postId: "post-0", text: "Earlier" },
+  );
   const page = await activityList.run(ctx, { agentId: agent.id });
   expect(page.items[0]?.posts).toMatchObject([
+    { text: "Earlier" },
     { text: "Checking", sentTo: { kind: "activity" } },
     { text: "Ready?", sentTo: { kind: "slack", channel: "#eng" } },
   ]);
@@ -1134,7 +1139,10 @@ test.each(["reasoning", "step-finish"] as const)("Activity separates opening fro
   expect(answer).toMatchObject({ opening: { text: "Plan." }, text: "Done." });
 });
 
-test("a tool-ending Activity turn keeps the plan without inventing a final reply", async () => {
+test.each([
+  true,
+  false,
+])("a tool-ending Activity turn keeps the plan without inventing a final reply (standalone %s)", async (standalone) => {
   const { ctx, agent, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex]);
   const run = await activitySubmit.run(ctx, { agentId: agent.id, key: "plan", prompt: "check" });
@@ -1149,11 +1157,9 @@ test("a tool-ending Activity turn keeps the plan without inventing a final reply
       {
         role: "assistant",
         id: "plan",
-        parts: [
-          { type: "text", text: "Plan." },
-          { type: "tool", tool: "shell" },
-        ],
+        parts: [{ type: "text", text: "Plan." }, ...(standalone ? [] : [{ type: "tool" as const, tool: "shell" }])],
       },
+      ...(standalone ? [{ role: "tool" as const, id: "tool", parts: [] }] : []),
     ],
   });
   expect((await activityList.run(ctx, { agentId: agent.id })).items[0]).toMatchObject({

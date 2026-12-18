@@ -22,7 +22,7 @@ import {
 } from "./plan-opening";
 import { waitingForPosts } from "./post";
 import { dispatchReply, type FinalReply, finalReplyComplete, firstReplyDelivery, replyState } from "./reply-delivery";
-import { finalMessage, finalSlackText, maxSlackReplyLength } from "./reply-segments";
+import { finalMessage, finalSlackText, maxSlackReplyLength, shorten } from "./reply-segments";
 import { maxSlackStreamLength } from "./reply-stream";
 import { type Connection, deliveryJournal, readDeliveryText, save, schemaValue } from "./store";
 import { draftReply, replyDelivery } from "./task-reply";
@@ -205,8 +205,13 @@ export const answerEarlyPlan = async (reply: FinalReply) => {
   if (!prepared) return true;
   const { messages, shown } = prepared;
   // A reply drafted with the reply command is the answer, whatever the transcript says.
-  if (event.customReplyDigest) return;
-  const { sameMessage, worked, planOnly } = await openingShape(ctx, planId, receipt, messages);
+  if (event.customReplyDigest) return settleDraft(ctx, event, planId);
+  const { sameMessage, worked, planOnly, opening, separate, continuation } = await openingShape(
+    ctx,
+    planId,
+    receipt,
+    messages,
+  );
   // Every format and retry sends the answer read from this one transcript.
   const decide = async (answer: string | undefined) =>
     !answer || !(await saveAnswerDecision(ctx.storage, record, answer)) ? true : { answer };
@@ -221,7 +226,7 @@ export const answerEarlyPlan = async (reply: FinalReply) => {
   const plan = await deliveryJournal(ctx.storage).read(planId);
   const planText = plan ? await readDeliveryText(ctx.storage, plan) : "";
   const full = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
-  if (repeatedAnswer(sameMessage, full, planText, plan)) {
+  if (repeatedAnswer(continuation, full, planText, plan)) {
     await setInboundStatus(ctx, event, "completed");
     return true;
   }
@@ -240,7 +245,7 @@ export const answerEarlyPlan = async (reply: FinalReply) => {
   // A plan Slack may show is never sent again. When the agent kept working but
   // wrote nothing past its opening, even an opening Slack showed shortened is not an answer.
   const covered = planOnly && worked ? full : planText;
-  const posted = sameMessage ? covered : undefined;
+  const posted = continuation ? covered : undefined;
   const answer = await readFinal(ctx, event, receipt, {
     limit,
     settle: async (status, diagnostic = "missing_reply") => {
@@ -253,8 +258,34 @@ export const answerEarlyPlan = async (reply: FinalReply) => {
     planIsAnswer: !worked,
     messages,
   });
-  return decide(answer);
+  return decide(completeAnswer(answer, separate ? planText : undefined, opening, limit));
 };
+function completeAnswer(answer: string | undefined, posted: string | undefined, opening: string, limit: number) {
+  // The final step no longer includes earlier steps. Preserve the tail of a shortened plan.
+  if (!answer || !posted || posted === opening || posted !== limitOpening(opening)) return answer;
+  return shorten(withoutPlan(opening, posted) + answer, limit);
+}
+
+async function settleDraft(ctx: CommandContext, event: Inbound, planId: string) {
+  const plan = await deliveryJournal(ctx.storage).read(planId);
+  if (plan?.status !== "delivered" || (await draftReply(ctx, event)) !== (await readDeliveryText(ctx.storage, plan)))
+    return;
+  await setInboundStatus(ctx, event, "completed");
+  return true as const;
+}
+
+function separateStep(parts: ConversationMessages[number]["parts"]) {
+  let text = false;
+  let boundary = false;
+  for (const part of parts) {
+    if (text && (part.type === "reasoning" || part.type === "step-finish")) boundary = true;
+    if (part.type === "text" && part.text.trim()) {
+      if (boundary) return true;
+      text = true;
+    }
+  }
+  return false;
+}
 
 const isTool = (part: { type: string }) => part.type === "tool";
 
@@ -277,11 +308,15 @@ const openingShape = async (
   const sameMessage = !!opener && final?.id === opener.id && !final.parts.some(isTool);
   // Text the opening gained after it was posted is part of the answer, not the plan.
   const opening = opener ? openingText(opener).slice(0, saved?.length) : "";
+  const separate = sameMessage && separateStep(final.parts);
   // Trailing reasoning alone cannot turn a completed answer into a plan unless we posted it early.
   return {
     sameMessage,
+    separate,
+    continuation: sameMessage && !separate,
+    opening,
     worked: !!opener && workedAfterOpening(opener, sameMessage && !saved ? [opener] : messages),
-    planOnly: sameMessage && finalSlackText(receipt, messages, Number.POSITIVE_INFINITY) === opening,
+    planOnly: sameMessage && !separate && finalSlackText(receipt, messages, Number.POSITIVE_INFINITY) === opening,
   };
 };
 
@@ -306,6 +341,7 @@ async function beforeAnswer(
       final !== "NO_SLACK_REPLY" &&
       opening !== final &&
       (event.customReplyDigest ||
+        opener.parts.some((part) => part.type === "step-finish") ||
         workedAfterOpening(opener, messages) ||
         opener.id !== finalMessage(receipt, messages)?.id)
     ) {
