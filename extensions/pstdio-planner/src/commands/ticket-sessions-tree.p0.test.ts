@@ -65,13 +65,41 @@ describe("buildSessionsSection", () => {
     expect(section?.nodes).toMatchObject([{ label: "No sessions", disabled: true }]);
   });
 
+  test("linked sessions match the session browser throughout the request lifecycle", () => {
+    for (const [status, icon, color] of [
+      ["in_progress", "loader-circle", "fg.info"],
+      ["queued", "clock-alert", "fg.info"],
+      ["awaiting_input", "circle-dot", "fg.warning"],
+      ["cancelled", "circle-stop", "fg.warning"],
+      ["failed", "circle-alert", "fg.error"],
+      ["disconnected", "circle-pause", "fg.warning"],
+      ["completed", "circle-check", "fg.success"],
+    ] as const) {
+      const item = session({ id: "run", status, last_request_started: "2026-01-01" });
+      const node = buildSessionsSection({ sessions: [], ticketId: "ticket", workspaceSessions: [item] }).nodes[0];
+      expect(node.resource).toMatchObject({ icon, iconColor: color, iconLabel: `Session status: ${status}` });
+    }
+    const empty = session({ id: "new", status: "completed", last_request_started: null, last_request_ended: null });
+    expect(
+      buildSessionsSection({ sessions: [], ticketId: "ticket", workspaceSessions: [empty] }).nodes[0].resource,
+    ).toMatchObject({ icon: "circle-dashed", iconLabel: "Session status: pending" });
+  });
+
   test("opens each session in the Sessions provider panel", () => {
     const sessions = [session({ id: "a", title: "Refine ticket: PS-1", anchors_json: [ticketAnchor("ticket-1")] })];
 
     const node = buildSessionsSection({ sessions, ticketId: "ticket-1" })?.nodes[0];
 
-    expect(node?.icon).toBe("message-circle");
-    expect(node?.resource).toEqual({ type: "session", extensionId: "pstdio", id: "a", label: "Refine ticket: PS-1" });
+    expect(node?.icon).toBe("loader-circle");
+    expect(node?.resource).toMatchObject({
+      type: "session",
+      extensionId: "pstdio",
+      id: "a",
+      label: "Refine ticket: PS-1",
+      icon: "loader-circle",
+      iconColor: "fg.info",
+      iconLabel: "Session status: in_progress",
+    });
     const target = {
       kind: "panel",
       region: "side",
