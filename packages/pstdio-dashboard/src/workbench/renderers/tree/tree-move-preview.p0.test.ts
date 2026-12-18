@@ -74,4 +74,6 @@ test("a drop on provider-ordered rows waits for the destination order and placeh
     { id: "history", nodes: [history, second] },
   ];
   expect(previewTreeMove(groups, {}, { sourceId: history.id, targetId: pinned.id, position: "after" })).toBe(groups);
+  const nested = [{ id: "history", nodes: [{ id: "workspace", label: "Workspace", children: [history, second] }] }];
+  expect(previewTreeMove(nested, {}, { sourceId: second.id, targetId: history.id, position: "before" })).toBe(nested);
 });

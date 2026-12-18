@@ -18,6 +18,7 @@ import { isNicknamePrefix, sessionNickname } from "./session-nickname";
 import { pinSession, readPinnedSessions, readSessionPins, setSessionPinned } from "./session-pins";
 
 const pinnedSessionsGroupId = "pinned-sessions";
+const historyDropId = "session-history-drop";
 
 const sessionDayLabel = (date: Date) => {
   const now = new Date();
@@ -116,11 +117,12 @@ export const browsePage = async (ctx: ExtensionContextBase, input: TreeRendererP
 };
 export const pinDroppedSession = async (ctx: ExtensionContextBase, { source, target }: TreeRendererMoveParams) => {
   const id = sessionId(source.resource);
-  if (!id || !source.canDrag || source.id === target?.id || (target && !target.canDrop)) return;
-  const targetId = sessionId(target?.resource);
-  if (target && !targetId && target.id !== pinnedSessionsGroupId && !target.id.startsWith("date:")) return;
+  if (!id || !source.canDrag || !target?.canDrop || source.id === target.id) return;
+  const targetId = sessionId(target.resource);
+  if (!targetId && target.id !== historyDropId && target.id !== pinnedSessionsGroupId && !target.id.startsWith("date:"))
+    return;
   const pins = await readSessionPins(ctx, targetId ? [{ id }, { id: targetId }] : [{ id }]);
-  const pinned = target?.id === pinnedSessionsGroupId || Boolean(targetId && pins.get(targetId));
+  const pinned = target.id === pinnedSessionsGroupId || Boolean(targetId && pins.get(targetId));
   if (pins.get(id) !== pinned) await setSessionPinned(ctx, { sessionId: id, pinned });
 };
 export const browse = async (ctx: ExtensionContextBase, input: TreeRendererQueryParams): Promise<TreeViewSection[]> => {
@@ -128,8 +130,19 @@ export const browse = async (ctx: ExtensionContextBase, input: TreeRendererQuery
   const pinned = await readPinnedSessions(ctx, workspaceId, input.filter?.trim());
   const pinnedNodes = await sessionNodes(ctx, pinned.items, workspaceId, true);
   const hasHistory = Boolean(nodes.length || nextCursor || pinnedNodes.length || pinned.nextCursor);
+  const history: TreeNode[] =
+    pinnedNodes.length && !nodes.length && !nextCursor
+      ? [
+          {
+            id: historyDropId,
+            label: l10n("sessions.pinDropTarget", "Drop a session here"),
+            tone: "muted",
+            canDrop: true,
+          },
+        ]
+      : nodes;
   let visibleNodes: TreeNode[] = hasHistory
-    ? nodes
+    ? history
     : [{ id: "empty", label: l10n("sessions.empty", "No sessions yet"), disabled: true }];
   if (workspaceId)
     visibleNodes = [
@@ -138,7 +151,7 @@ export const browse = async (ctx: ExtensionContextBase, input: TreeRendererQuery
         label: l10n("sessions.title", "Sessions"),
         collapsible: true,
         canHide: true,
-        children: nodes,
+        children: history,
         nextCursor,
         actions: [
           {

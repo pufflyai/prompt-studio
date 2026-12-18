@@ -24,7 +24,7 @@ export const previewTreeMove = (
   const target = find(roots, move.targetId);
   if (!source?.canDrag || !target?.canDrop || source === target) return sections;
   // Fixed navigation rows can accept a drop without adopting the pointer's sibling order.
-  if (move.position !== "inside" && target.canReorder === false && roots.includes(target)) return sections;
+  if (move.position !== "inside" && target.canReorder === false) return sections;
   if (find(childrenOf(source) ?? [], target.id)) return sections;
   if (move.position === "inside" && !childrenOf(target) && !target.collapsible) return sections;
   const materialize = (node: TreeNode): TreeNode => {
