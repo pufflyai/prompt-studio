@@ -13,7 +13,7 @@ export const startLocalReviewBuildCache = (root: string) => {
   const directory = join(common, "pstdio-local-review-builds", "v1", `${process.platform}-${process.arch}`);
   const statistics = { hits: 0, misses: 0, stored: 0, existing: 0 };
   try {
-    const server = createBuildCache(directory, statistics);
+    const server = createBuildCache(directory, statistics, 2 ** 30);
     return { directory, statistics, server, error: undefined };
   } catch (error) {
     // Cache availability is an optimization; a cold build remains valid.
