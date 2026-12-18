@@ -28,7 +28,7 @@ export const archiveTicketCommand = defineCommand({
   id: "archive-ticket",
   mutating: true,
   title: "Archive ticket",
-  cli: { examples: ["pstdio pstdio.planner archive-ticket --id PS-1"] },
+  cli: { examples: ["pst pstdio.planner archive-ticket --id PS-1"] },
   menus: [
     {
       slot: ticketMenuSlots.headerOverflow,
