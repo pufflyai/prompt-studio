@@ -154,9 +154,8 @@ function requestMessages(requestId: string, messages: ConversationMessages, ids:
   const start = messages
     .map((m) => m.role === "user" && (m.sender?.requestId ?? m.harnessRequestId) === requestId)
     .lastIndexOf(true);
-  if (start >= 0) return messages.slice(start + 1);
-  if (!ids.length) return;
-  const first = messages.findIndex((m) => m.role === "assistant" && m.id === ids[0]);
+  if (!ids.length) return start >= 0 ? messages.slice(start + 1) : undefined;
+  const first = start >= 0 ? start + 1 : messages.findIndex((m) => m.role === "assistant" && m.id === ids[0]);
   if (first < 0) return;
   const prefix: ConversationMessages = [];
   let index = 0;
@@ -166,4 +165,12 @@ function requestMessages(requestId: string, messages: ConversationMessages, ids:
     prefix.push(message);
   }
   return prefix;
+}
+
+// A missing assistant step is not evidence that the request ended on a tool.
+export function completedWithTool(receipt: SessionSubmissionReceipt, messages: ConversationMessages) {
+  const ids = receipt.assistantMessageIds;
+  const turn = requestMessages(receipt.requestId, messages, ids);
+  if (!turn || turn.filter((m) => m.role === "assistant").length !== ids.length) return false;
+  return turn.some((m) => m.role === "tool" || m.parts.some(isTool));
 }

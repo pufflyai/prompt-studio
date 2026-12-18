@@ -1510,6 +1510,7 @@ test("receipt recovery never skips a missing intermediate tool or a standalone t
       { type: "tool", tool: "shell" },
     ],
   };
+  expect(earlyPlanText(requestId, [prompt(requestId), a, c], undefined, false, ["a", "b", "c"])).toBeUndefined();
   expect(earlyPlanText(requestId, [a, c], undefined, false, ["a", "b", "c"])).toBeUndefined();
   expect(
     earlyPlanText(requestId, [a, { role: "tool", id: "b", parts: [] }, c], undefined, false, ["a", "c"]),
@@ -1549,4 +1550,43 @@ test.each([
   finish("completed", spoken({ type: "text", text: opening }, { type: "step-finish" }, { type: "text", text: answer }));
   await drain(4);
   expect(posts).toEqual(answer === opening ? [opening] : [opening, answer]);
+});
+
+test.each([
+  "early",
+  "completed",
+  "standalone",
+])("a tool-ending request shows its opening and stopped note (%s)", async (mode) => {
+  const { state, drain, finish, posts } = await setup();
+  await drain(2);
+  state.messages = planned;
+  if (mode === "early") await drain(2);
+  finish(
+    "completed",
+    mode === "standalone"
+      ? [
+          prompt(requestId),
+          { role: "assistant", id: "opening", parts: [{ type: "text", text: opening }] },
+          { role: "tool", id: "tool", parts: [] },
+        ]
+      : planned,
+  );
+  state.receipt = { ...state.receipt!, assistantMessageIds: ["opening"] };
+  await drain(4);
+  expect(posts).toEqual([opening, planStoppedNote]);
+});
+
+test.each([
+  true,
+  false,
+])("an oversized opening cannot hide or duplicate the final step (identical %s)", async (same) => {
+  const { state, drain, finish, posts } = await setup();
+  const long = "x".repeat(same ? 3100 : 6100);
+  const parts: Messages[number]["parts"] = [{ type: "text", text: long }, { type: "step-finish" }];
+  await drain(2);
+  state.messages = spoken(...parts);
+  await drain(2);
+  finish("completed", spoken(...parts, { type: "text", text: same ? long : "Done." }));
+  await drain(4);
+  expect(posts).toEqual([`${long.slice(0, 2999)}…`, ...(same ? [] : ["Done."])]);
 });

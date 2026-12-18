@@ -1203,7 +1203,7 @@ test.each(["completed", "disabled"])("selected session accepts only its exact re
   await acceptInbound(storage, root);
   for (let n = 0; n < 3; n++) await drain();
   expect(reactions).toEqual(["add"]);
-  expect(submitted[0]?.target).toEqual({ kind: "existing", sessionId: "chosen", steer: true });
+  expect(submitted[0]?.target).toEqual({ kind: "existing", sessionId: "chosen", steer: false });
   const caller = (requestId: string) =>
     makeCommandContext({
       storage,
@@ -1246,6 +1246,17 @@ test.each(["completed", "disabled"])("selected session accepts only its exact re
   expect(reactions).toEqual(["add", "remove"]);
   expect((await readInbound(storage, inboundId(root))).record.asset).toBeFalsy();
   await expect(answer()).rejects.toThrow();
+  for (const message of [
+    reply,
+    { ...root, eventId: "EvOther", messageTs: "1710000009.000001", threadTs: "1710000009.000001" },
+  ]) {
+    await acceptInbound(storage, message);
+    await drain();
+    await drain();
+  }
+  expect(submitted.slice(1).map((s) => s.target)).toEqual(
+    Array(2).fill({ kind: "existing", sessionId: "chosen", steer: false }),
+  );
 });
 test("mentions only ignores replies without another mention", async () => {
   const { storage } = await setup();

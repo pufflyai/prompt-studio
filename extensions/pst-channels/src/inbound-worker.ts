@@ -114,7 +114,9 @@ const getAdmission = async (
       .submit({
         key,
         precondition,
-        target: { kind: "existing", sessionId: binding.sessionId, steer: true },
+        // This session may be serving another audience. Submission cannot atomically
+        // restrict steering to a particular request, so always queue on shared sessions.
+        target: { kind: "existing", sessionId: binding.sessionId, steer: false },
         prompt,
         ...(attachments.length ? { attachments } : {}),
       })

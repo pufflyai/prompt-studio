@@ -8,10 +8,12 @@ import {
   recoverDelivery,
   sendingInterrupted,
 } from "./delivery";
+import { maxSlackMessageLength } from "./gateway-protocol";
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
 import {
   type ConversationMessages,
+  completedWithTool,
   limitOpening,
   openingMessage,
   openingText,
@@ -22,7 +24,7 @@ import {
 } from "./plan-opening";
 import { waitingForPosts } from "./post";
 import { dispatchReply, type FinalReply, finalReplyComplete, firstReplyDelivery, replyState } from "./reply-delivery";
-import { finalMessage, finalSlackText, maxSlackReplyLength, shorten } from "./reply-segments";
+import { finalMessage, finalSlackText, maxSlackReplyLength } from "./reply-segments";
 import { maxSlackStreamLength } from "./reply-stream";
 import { type Connection, deliveryJournal, readDeliveryText, save, schemaValue } from "./store";
 import { draftReply, replyDelivery } from "./task-reply";
@@ -226,7 +228,7 @@ export const answerEarlyPlan = async (reply: FinalReply) => {
   const plan = await deliveryJournal(ctx.storage).read(planId);
   const planText = plan ? await readDeliveryText(ctx.storage, plan) : "";
   const full = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
-  if (repeatedAnswer(continuation, full, planText, plan)) {
+  if (repeatedAnswer(continuation, full, opening, planText, plan)) {
     await setInboundStatus(ctx, event, "completed");
     return true;
   }
@@ -258,12 +260,14 @@ export const answerEarlyPlan = async (reply: FinalReply) => {
     planIsAnswer: !worked,
     messages,
   });
-  return decide(completeAnswer(answer, separate ? planText : undefined, opening, limit));
+  return decide(completeAnswer(answer, separate ? planText : undefined, opening));
 };
-function completeAnswer(answer: string | undefined, posted: string | undefined, opening: string, limit: number) {
+function completeAnswer(answer: string | undefined, posted: string | undefined, opening: string) {
   // The final step no longer includes earlier steps. Preserve the tail of a shortened plan.
   if (!answer || !posted || posted === opening || posted !== limitOpening(opening)) return answer;
-  return shorten(withoutPlan(opening, posted) + answer, limit);
+  const tail = withoutPlan(opening, posted);
+  // A single-message delivery must always leave space for the actual answer.
+  return tail.length + answer.length <= maxSlackMessageLength ? tail + answer : answer;
 }
 
 async function settleDraft(ctx: CommandContext, event: Inbound, planId: string) {
@@ -320,6 +324,18 @@ const openingShape = async (
   };
 };
 
+function openingIsSeparate(
+  opener: ConversationMessages[number],
+  receipt: SessionSubmissionReceipt,
+  messages: ConversationMessages,
+) {
+  return (
+    opener.parts.some((part) => part.type === "step-finish") ||
+    workedAfterOpening(opener, messages) ||
+    opener.id !== finalMessage(receipt, messages)?.id
+  );
+}
+
 async function beforeAnswer(
   { ctx, event, receipt, running, transport, authorize }: FinalReply,
   planId: string,
@@ -327,24 +343,8 @@ async function beforeAnswer(
 ) {
   let plan = await deliveryJournal(ctx.storage).read(planId);
   if (!plan) {
-    const opener = openingMessage(receipt.requestId, messages, receipt.assistantMessageIds);
-    const opening = opener && openingText(opener);
-    const final = event.customReplyDigest
-      ? await draftReply(ctx, event)
-      : finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
-    if (
-      opener &&
-      receipt.assistantMessageIds.includes(opener.id) &&
-      opening &&
-      opening !== "NO_SLACK_REPLY" &&
-      final &&
-      final !== "NO_SLACK_REPLY" &&
-      opening !== final &&
-      (event.customReplyDigest ||
-        opener.parts.some((part) => part.type === "step-finish") ||
-        workedAfterOpening(opener, messages) ||
-        opener.id !== finalMessage(receipt, messages)?.id)
-    ) {
+    const opening = await completedOpening(ctx, event, receipt, messages);
+    if (opening) {
       plan = await replyDelivery(ctx, event, planId, limitOpening(opening));
     } else if (await waitingForPosts(ctx, event)) {
       const skipped = await ctx.storage.records.read(planSkipped(ctx, planId));
@@ -360,8 +360,10 @@ async function beforeAnswer(
   return !result || replyState(result) === "waiting";
 }
 
-function repeatedAnswer(sameMessage: boolean, full: string, planText: string, plan?: Delivery) {
-  return !sameMessage && full && full === planText && plan?.status === "delivered";
+function repeatedAnswer(continuation: boolean, full: string, opening: string, planText: string, plan?: Delivery) {
+  return (
+    !continuation && full && full === opening && limitOpening(opening) === planText && plan?.status === "delivered"
+  );
 }
 
 async function prepareAnswer(reply: FinalReply, planId: string) {
@@ -375,4 +377,29 @@ async function prepareAnswer(reply: FinalReply, planId: string) {
   const shown = await settleEarlyPlan(ctx, event, receipt.requestId, running);
   if (shown === "pending" || (await waitingForPosts(ctx, event))) return;
   return { messages, shown };
+}
+
+async function completedOpening(
+  ctx: CommandContext,
+  event: Inbound,
+  receipt: SessionSubmissionReceipt,
+  messages: ConversationMessages,
+) {
+  const opener = openingMessage(receipt.requestId, messages, receipt.assistantMessageIds);
+  const opening = opener && openingText(opener);
+  const final = event.customReplyDigest
+    ? await draftReply(ctx, event)
+    : finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
+  if (
+    opener &&
+    receipt.assistantMessageIds.includes(opener.id) &&
+    opening &&
+    opening !== "NO_SLACK_REPLY" &&
+    (final || completedWithTool(receipt, messages)) &&
+    final !== "NO_SLACK_REPLY" &&
+    opening !== final &&
+    (event.customReplyDigest || openingIsSeparate(opener, receipt, messages))
+  ) {
+    return opening;
+  }
 }
