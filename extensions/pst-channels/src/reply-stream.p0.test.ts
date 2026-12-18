@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Delivery, SlackStreamAction } from "./delivery";
+import { planEarlierReplySegments } from "./reply-segments";
 import { reconcileSlackStream } from "./reply-stream";
 
 const messageId = "1710000000.123456";
@@ -47,4 +48,39 @@ test("halts before an ambiguous append and never opens a replacement stream", as
   });
   expect(actual).toBe("uncertain");
   expect(requests).toEqual(["start", "append"]);
+});
+
+// A stream started before Channels rewrote Prompt Studio links: its split and text predate the rewrite.
+const ticket = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.planner&projectId=planner";
+const path = `/projects/planner/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticket)}`;
+const upgraded = { ...input, text: `Filed [PS-7](${path}). ${"a".repeat(3_000 - 16 - path.length)}${"b".repeat(51)}` };
+const digest = (action: SlackStreamAction) => Bun.CryptoHasher.hash("sha256", JSON.stringify(action), "hex");
+
+test.each([
+  "earlier",
+  "mismatched",
+] as const)("a stream started before an upgrade finishes with its original split and text (%s)", async (staged) => {
+  const earlier = planEarlierReplySegments(upgraded.conversationId, upgraded.requestId, upgraded.text);
+  expect(earlier.map(({ text }) => text.length)).toEqual([3_000, 51]);
+  const start: SlackStreamAction = { kind: "start", recipientId: input.recipientId, text: earlier[0]!.text };
+  const attempts: SlackStreamAction[] = [];
+  const outcome = await reconcileSlackStream({
+    ...upgraded,
+    async stagedDigest(id) {
+      if (id !== earlier[0]!.id) return;
+      return staged === "earlier" ? digest(start) : digest({ ...start, text: "other" });
+    },
+    async dispatch({ action }) {
+      attempts.push(action);
+      return delivered;
+    },
+  });
+  if (staged === "mismatched") {
+    // A staged start that matches neither split is never replaced or counted as the reply.
+    expect(outcome).toBe("uncertain");
+    expect(attempts).toEqual([]);
+    return;
+  }
+  expect(outcome).toBe("delivered");
+  expect(attempts).toEqual([start, { kind: "append", messageId, text: "b".repeat(51) }, { kind: "stop", messageId }]);
 });

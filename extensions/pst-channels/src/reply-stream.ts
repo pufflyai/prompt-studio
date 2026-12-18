@@ -10,7 +10,7 @@ import {
 } from "./delivery";
 import { type InboundContext, replyJournal } from "./inbound-status";
 import type { Inbound } from "./inbound-store";
-import { planReplySegments } from "./reply-segments";
+import { planEarlierReplySegments, planReplySegments } from "./reply-segments";
 import { type Connection, readDelivery, save, schemaValue } from "./store";
 
 export const maxSlackStreamLength = 12_000;
@@ -57,6 +57,7 @@ const stageStreamOperation = async (
 };
 
 type StepReceipt = Pick<Delivery, "status" | "receipt" | "retryAt">;
+const startAction = (recipientId: string, text: string): SlackStreamAction => ({ kind: "start", recipientId, text });
 const stepState = (result: StepReceipt | undefined): StreamOutcome => {
   if (result?.status === "sending" || result?.status === "uncertain") return "uncertain";
   if (result?.status === "abandoned") return "abandoned";
@@ -70,21 +71,36 @@ export const reconcileSlackStream = async ({
   recipientId,
   text,
   dispatch,
+  stagedDigest = async () => undefined,
 }: {
   conversationId: string;
   requestId: string;
   recipientId: string;
   text: string;
   dispatch: (step: ReplyStep) => Promise<StepReceipt | undefined>;
+  /** The digest staged for a step, if any. */
+  stagedDigest?: (id: string) => Promise<string | undefined>;
 }): Promise<StreamOutcome> => {
   if (!text.trim()) return "delivered";
   // Appended segments build one Slack message, so a code block they cut stays open between them.
-  const parts = planReplySegments(conversationId, requestId, text, { continuous: true });
+  // Segment IDs follow their position, so a stream started before an upgrade keeps its earlier split
+  // and text: it was started without rewritten links, and its later segments are appended as written.
+  const plans = [
+    planReplySegments(conversationId, requestId, text, { continuous: true }),
+    planEarlierReplySegments(conversationId, requestId, text),
+  ];
+  const staged = plans[0]![0] && (await stagedDigest(plans[0]![0].id));
+  const parts = plans.find(
+    ([first]) =>
+      !first || staged === undefined || staged === digestOf(JSON.stringify(startAction(recipientId, first.text))),
+  );
+  // A staged start that matches neither split cannot resume without losing or repeating text.
+  if (!parts) return "uncertain";
   let streamId: string | null = null;
   for (const part of parts) {
     const action: SlackStreamAction = streamId
       ? { kind: "append", messageId: streamId, text: part.text }
-      : { kind: "start", recipientId, text: part.text };
+      : startAction(recipientId, part.text);
     const result = await dispatch({ id: part.id, action });
     const status = stepState(result);
     if (status !== "delivered") return status;
@@ -158,6 +174,12 @@ export const streamSlackReply = async ({
     recipientId: event.senderId,
     text,
     dispatch,
+    async stagedDigest(id) {
+      const { value } = await readDelivery(ctx.storage, id);
+      if (value) return value.payloadDigest;
+      return schemaValue<Operation>(await ctx.storage.records.read(ctx.storage.records.id(`reply-stream/${id}`)))
+        ?.digest;
+    },
   });
   return { status, waitingForDeliveryId };
 };

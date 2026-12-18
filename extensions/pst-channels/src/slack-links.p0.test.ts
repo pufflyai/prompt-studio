@@ -252,3 +252,15 @@ test("shrinking a post never splits an opening fence", () => {
     expect(parsed(messages.at(-1)!).urls).toEqual([opened]);
   }
 });
+
+test("inline code holding shorter backtick runs keeps its links as written", () => {
+  const link = `[PS-7](${page(uri(""))})`;
+  const broken = "[draft](/projects/planner/extensions/pstdio.planner/ticket)";
+  for (const span of [`\`\` a \` ${link} \`\``, `\`\`\` \`\` ${broken} \`\`\``, `\`\` \` ${broken} \` \`\``]) {
+    expect(slackLinks(span)).toBe(span);
+    // A link after the span still opens the ticket.
+    expect(slackLinks(`${span} then ${link}`)).toBe(`${span} then [PS-7](${opened})`);
+  }
+  // An unmatched backtick run is not code.
+  expect(slackLinks(`\`\` ${link}`)).toBe(`\`\` [PS-7](${opened})`);
+});

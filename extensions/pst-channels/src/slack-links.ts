@@ -37,12 +37,18 @@ export const fencedBlocks = (markdown: string) => {
   return blocks;
 };
 
-// Fenced code blocks and inline code spans, which keep their text exactly.
+// Fenced code blocks and inline code spans, which keep their text exactly. As in CommonMark, a span
+// opened by a run of backticks closes at the next run of the same length, so it may hold shorter runs.
 const codeRanges = (markdown: string) => {
   const ranges: [number, number][] = fencedBlocks(markdown).map(({ start, end }) => [start, end]);
   const inFence = (index: number) => ranges.some(([start, stop]) => index >= start && index < stop);
-  for (const span of markdown.matchAll(/(`+)[^`]*?\1(?!`)/g)) {
-    if (!inFence(span.index)) ranges.push([span.index, span.index + span[0].length]);
+  const runs = [...markdown.matchAll(/`+/g)].filter(({ index }) => !inFence(index));
+  for (let open = 0; open < runs.length; open++) {
+    const length = runs[open]![0].length;
+    const close = runs.findIndex((run, index) => index > open && run[0].length === length);
+    if (close < 0) continue;
+    ranges.push([runs[open]!.index, runs[close]!.index + length]);
+    open = close;
   }
   return ranges;
 };
