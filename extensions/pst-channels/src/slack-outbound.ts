@@ -13,7 +13,7 @@ import {
 import { slackChannelId } from "./gateway-protocol";
 import type { Reaction } from "./gateway-reactions";
 import { reactionMarkers } from "./reaction-markers";
-import { errorCode, postFailure } from "./slack-errors";
+import { errorCode, fileFailure, postFailure } from "./slack-errors";
 import { slackFileId, slackFileName } from "./slack-ingress";
 import { addEyes, removeEyes } from "./slack-reactions";
 import { SlackState } from "./slack-state";
@@ -118,8 +118,7 @@ const slackFileReader =
       if (!data) return { kind: "unavailable" };
       return "kind" in data ? data : { ...metadata, data };
     } catch (error) {
-      const failure = postFailure(error);
-      return failure.kind === "rateLimited" ? failure : { kind: "unavailable" };
+      return fileFailure(error);
     }
   };
 
