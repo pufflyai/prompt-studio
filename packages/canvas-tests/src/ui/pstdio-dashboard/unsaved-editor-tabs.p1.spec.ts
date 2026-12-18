@@ -23,16 +23,18 @@ test("unsaved edits remain accessible without clipping Close in a crowded tab", 
     expect(
       await tab.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
+        const label = element.querySelector("[data-tab-label]")!.getBoundingClientRect();
         const dot = element.querySelector("[data-tab-unsaved]")!.getBoundingClientRect();
         const close = element.querySelector("[data-tab-close]")!.getBoundingClientRect();
         return {
           width: bounds.width,
           dot: dot.width,
+          clearOfLabel: dot.left - label.right >= 4,
           separated: dot.right <= close.left,
           fits: close.right <= bounds.right,
         };
       }),
-    ).toEqual({ width: 48, dot: 6, separated: true, fits: true });
+    ).toEqual({ width: 58, dot: 6, clearOfLabel: true, separated: true, fits: true });
   }
   await page.keyboard.down("Alt");
   await expect(tabs.first().locator("[data-keyboard-tab-shortcut]")).toBeVisible();
@@ -75,16 +77,17 @@ test("unsaved edits remain accessible without clipping Close in a crowded tab", 
   expect(
     await next.evaluate((tab) => {
       const bounds = tab.getBoundingClientRect();
+      const label = tab.querySelector("[data-tab-label]")!.getBoundingClientRect();
       const [left, right, close] = Array.from(
         tab.querySelectorAll("[data-tab-activity],[data-tab-unsaved],[data-tab-close]"),
         (item) => item.getBoundingClientRect(),
       );
       return (
-        bounds.width === 48 &&
+        bounds.width === 68 &&
+        left.left - label.right >= 4 &&
+        right.left - left.right >= 4 &&
         left.width === 6 &&
         right.width === 6 &&
-        bounds.left <= left.left &&
-        left.right <= right.left &&
         right.right <= close.left &&
         close.right <= bounds.right
       );

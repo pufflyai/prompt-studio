@@ -184,7 +184,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
                 p="0"
                 borderRadius="2xs"
                 flexShrink={0}
-                me={unsaved ? "0" : "-1"}
+                me="-1"
                 opacity={active ? 1 : 0}
                 pointerEvents={active ? "auto" : "none"}
                 color="fg.muted"
