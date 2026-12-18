@@ -17,6 +17,7 @@ import {
   defaultExtensionFilters,
   type ExtensionFilters,
   isIndividualExtension,
+  listedExtensions,
   matchesExtensionSearch,
 } from "./extension-filters";
 import { ExtensionFolderDropZone, type ExtensionFolderDropZoneProps } from "./extension-folder-drop-zone";
@@ -106,7 +107,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
   const matches = (extension: ProjectExtensionInstance | MarketplaceExtension<true>) =>
     matchesExtensionSearch(extension, filters.search);
 
-  const extensions = installed.filter(isIndividualExtension);
+  const extensions = listedExtensions(installed);
   const diagnosticsByExtensionId = getDiagnosticsByExtensionId(extensions, diagnostics);
   const visible = extensions.filter(matches).sort(compareDisplayName);
   const availableMarketplace = marketplace

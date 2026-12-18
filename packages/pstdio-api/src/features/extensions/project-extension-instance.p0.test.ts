@@ -219,3 +219,11 @@ describe("toProjectExtensionInstance", () => {
     }
   });
 });
+
+test("the project change time stays independent of global source loads", () => {
+  const updated_at = "2026-12-18T00:00:00.000Z";
+  const created_at = "2026-12-10T00:00:00.000Z";
+  const result = toProjectExtensionInstance({ ...instance, updated_at, created_at }, installedSource);
+  expect(result.instanceCreatedAt).toBe(created_at);
+  expect(result.instanceUpdatedAt).toBe(updated_at);
+});
