@@ -13,12 +13,12 @@ import {
   readInbound,
   readThread,
   replyIsWaiting,
-  requestOwner,
   threadRoot,
   writeThread,
 } from "./inbound-store";
 import { sendFinal } from "./reply-delivery";
 import { answerEarlyPlan, closeEarlyPlan, planOpening, sendEarlyPlan } from "./reply-plan";
+import { requestOwner } from "./request-owner";
 import { requireSession } from "./session-target";
 import { prepareSlackFiles, removeQueuedFiles } from "./slack-files";
 import { type Connection, save } from "./store";
@@ -182,14 +182,15 @@ const advanceInbound = async (
     return setInboundStatus(ctx, event, "failed", "execution_device_unavailable");
   }
   const thread = await associateThread(ctx, event, receipt);
+  // A join the agent refused leaves the message with its own request, so drop the old owner.
+  const { joinedId: _previousOwner, ...unjoined } = event;
   const correlated = {
-    ...event,
+    ...unjoined,
     sessionId: receipt.sessionId,
     requestId: receipt.requestId,
     ...(thread.priorSessionId ? { priorSessionId: thread.priorSessionId } : {}),
   };
-  const joinedId = await requestOwner(ctx.storage, event, receipt.requestId);
-  if (joinedId) return settleJoined(ctx, { ...correlated, joinedId }, receipt, joinedId);
+  if (await correlateRequest(ctx, event, correlated, receipt)) return;
   const permit = gatewayPermit(ctx, event, localGateway);
   const allowReply = async (): Promise<DeliveryAuthorization> => {
     const allowed = await permit();
@@ -223,6 +224,31 @@ const advanceInbound = async (
   if (decided === true) return;
   return sendFinal({ ...reply, answer: decided?.answer });
 };
+/**
+ * Save which request the message belongs to before acting on it. Returns true when this pass ends
+ * here: the message joined another message's request, or its saved request had to be updated.
+ */
+const correlateRequest = async (
+  ctx: InboundContext,
+  event: Inbound,
+  correlated: Inbound,
+  receipt: SessionSubmissionReceipt,
+) => {
+  const joinedId = await requestOwner(ctx.storage, event, receipt.requestId);
+  if (joinedId) {
+    const joined = { ...correlated, joinedId };
+    // Save the join first, so a later pass still knows this message has no answer of its own.
+    if (event.status !== "submitted" || event.joinedId !== joinedId || event.requestId !== receipt.requestId)
+      await setInboundStatus(ctx, joined, "submitted");
+    else await settleJoined(ctx, joined, receipt, joinedId);
+    return true;
+  }
+  // Keep the saved request current so the reply command and owner lookups find this message.
+  if (event.status !== "submitted" || (!event.joinedId && event.requestId === receipt.requestId)) return false;
+  await setInboundStatus(ctx, correlated, "submitted");
+  return true;
+};
+
 // The message joined an earlier message's running request. That message posts the one answer, so
 // this one ends without a reply once the request and that message's reply have ended.
 const settleJoined = async (
@@ -232,7 +258,7 @@ const settleJoined = async (
   ownerId: string,
 ) => {
   const ended = receipt.status === "completed" || receipt.status === "failed" || receipt.status === "cancelled";
-  if (!ended) return event.status === "submitted" || setInboundStatus(ctx, event, "submitted");
+  if (!ended) return;
   const owner = (await readInbound(ctx.storage, ownerId)).value;
   if (owner && inboundUnfinished(owner.status)) return;
   if (receipt.status === "completed") return setInboundStatus(ctx, event, "completed");

@@ -84,7 +84,7 @@ const unfinished: StoragePredicate = {
     },
   ],
 };
-const maxPending = 100;
+export const maxPending = 100;
 export const inboxIndexes: StorageRecordIndex[] = [
   {
     name: "slack-bindings",
@@ -187,27 +187,6 @@ export const pendingInbound = (storage: ExtensionStorageApi, limit: number, conv
   });
 
 export const inboundUnfinished = (status: InboundStatus) => (tasksInProgress as InboundStatus[]).includes(status);
-
-/**
- * The earlier unfinished message in the thread that started the request this message joined. A
- * message sent while the agent works is delivered into its running request instead of a new one.
- * The owner is found once, at admission, and then kept on the message while the request matches.
- */
-export const requestOwner = async (storage: ExtensionStorageApi, event: Inbound, requestId: string) => {
-  if (event.joinedId) {
-    // The agent can refuse live input after admission. The host then queues it as its own request,
-    // and this message must post that request's answer.
-    const { value: owner } = await readInbound(storage, event.joinedId);
-    return owner?.requestId === requestId ? event.joinedId : undefined;
-  }
-  if (event.status !== "submitting") return;
-  const pending = await pendingInbound(storage, maxPending, event.conversationId);
-  for (const { fields } of pending.records) {
-    if (fields.id === event.id || typeof fields.id !== "string") return;
-    const { value } = await readInbound(storage, fields.id);
-    if (value?.requestId === requestId) return value.id;
-  }
-};
 
 export const replyIsWaiting = async (storage: ExtensionStorageApi, event: Inbound) => {
   const earlier = await storage.records.query({

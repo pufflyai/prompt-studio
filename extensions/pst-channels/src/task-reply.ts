@@ -2,6 +2,7 @@ import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/ex
 import { channelError, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
 import { allowsInbound, type Inbound, readBinding, readInbound } from "./inbound-store";
+import { ownerOf } from "./request-owner";
 import { readConnection, save, stageDelivery, stageDeliveryPayload } from "./store";
 
 export const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.generation}`;
@@ -59,20 +60,8 @@ export const reply = defineCommand({
     if (subject.kind !== "session-request" || subject.deviceId !== deviceId) throw refused();
     const { value: connection } = await readConnection(ctx.storage);
     if (!connection?.desired || connection.deviceId !== deviceId || !connection.inboundAppId) throw refused();
-    const { records } = await ctx.storage.records.query({
-      index: "slack-inbox",
-      where: {
-        all: [
-          { field: "status", op: "eq", value: "submitted" },
-          { field: "sessionId", op: "eq", value: subject.sessionId },
-          { field: "requestId", op: "eq", value: subject.requestId },
-        ],
-      },
-      fields: ["id"],
-      limit: 2,
-    });
-    if (records.length !== 1) throw refused();
-    const { record, value: event } = await readInbound(ctx.storage, String(records[0]!.fields.id));
+    // Messages that joined the request have no reply of their own; the message that started it answers.
+    const { record, value: event } = await ownerOf(ctx.storage, subject.requestId, { sessionId: subject.sessionId });
     if (
       !event ||
       event.status !== "submitted" ||
