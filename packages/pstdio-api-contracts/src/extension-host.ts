@@ -27,3 +27,7 @@ export const usesShortManifest = (raw: Record<string, unknown>) => {
   const engines = raw.engines as Record<string, unknown> | undefined;
   return engines?.pstdio === undefined && engines?.pst !== undefined;
 };
+
+// A reviewed switch can leave a published installation alongside a local checkout.
+export const isReviewedInstallName = (name: string) =>
+  /^published-[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(name);

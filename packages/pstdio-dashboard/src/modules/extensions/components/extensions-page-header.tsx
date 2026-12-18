@@ -5,7 +5,7 @@ import { useProjectExtensions } from "@/shared/extensions/use-project-extensions
 import type { WorkbenchPanelRenderInput } from "@/workbench/public/index";
 import { useWorkbenchStore } from "@/workbench/public/react";
 import { canStartExtensionUpgrade } from "./extension-actions";
-import { isIndividualExtension } from "./extension-filters";
+import { listedExtensions } from "./extension-filters";
 import { ExtensionUpgradeProgress } from "./extension-upgrade-progress";
 import { ExtensionsPanelHeader } from "./extensions-panel-header";
 import { useExtensionPanelActions } from "./use-extension-panel-actions";
@@ -18,9 +18,9 @@ export const ExtensionsPageHeader = ({ input }: { input: WorkbenchPanelRenderInp
   const inventory = useProjectExtensions(projectId);
   const changing = usePendingExtensionSourceChanges(projectId);
   const actions = useExtensionPanelActions(projectId, inventory.data?.upgradeConcurrency);
-  const upgradable = selectExtensionUpgradeCandidates(
-    inventory.data?.extensions.filter(isIndividualExtension) ?? [],
-  ).filter(({ id }) => !changing(id) && canStartExtensionUpgrade(actions.actions[id]));
+  const upgradable = selectExtensionUpgradeCandidates(listedExtensions(inventory.data?.extensions ?? [])).filter(
+    ({ id }) => !changing(id) && canStartExtensionUpgrade(actions.actions[id]),
+  );
   return (
     <ExtensionsPanelHeader
       searchId={`extension-search-${input.instance.instanceId}`}

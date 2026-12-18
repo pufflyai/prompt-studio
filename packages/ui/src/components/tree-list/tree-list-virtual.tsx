@@ -62,6 +62,7 @@ interface VirtualTreeListRowProps extends VirtualContentProps {
   index: number;
   start: number;
   measure: (element: HTMLDivElement | null) => void;
+  resize: (index: number, size: number) => void;
   padding: TreeListProps["nodeGap"];
   sectionGap: TreeListProps["sectionGap"];
   nextSectionId?: string;
@@ -110,6 +111,21 @@ class VirtualRowBody extends Component<VirtualContentProps> {
 // Compare the fields of rebuilt row descriptors before rendering the measured
 // box or drag host. Forward events through current props even when reusing the row.
 class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
+  private element: HTMLDivElement | null = null;
+  private measure = (element: HTMLDivElement | null) => {
+    this.element = element;
+    this.props.measure(element);
+  };
+
+  componentDidUpdate(previous: VirtualTreeListRowProps) {
+    // When the section gap moves to another row, its cached height is wrong until ResizeObserver runs.
+    const { row, nextSectionId, index, resize } = this.props;
+    const hadGap = previous.row.sectionId !== previous.nextSectionId;
+    if (hadGap === (row.sectionId !== nextSectionId)) return;
+    const height = this.element?.offsetHeight;
+    if (height) resize(index, height);
+  }
+
   private focus = (id: string) => this.props.onRowFocus(id);
   private navigate: NonNullable<TreeListProps["onNavigate"]> = (event) => this.props.onNavigate?.(event);
   private toggleSection = (id: string) => this.props.onToggleSection?.(id);
@@ -124,6 +140,7 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
       current.index !== next.index ||
       current.start !== next.start ||
       current.measure !== next.measure ||
+      current.resize !== next.resize ||
       current.padding !== next.padding ||
       current.sectionGap !== next.sectionGap ||
       current.nextSectionId !== next.nextSectionId ||
@@ -132,11 +149,12 @@ class VirtualTreeListRow extends Component<VirtualTreeListRowProps> {
   }
 
   render() {
-    const { index, start, measure, sortable, indicator, padding, sectionGap, nextSectionId, ...content } = this.props;
+    const { index, start, measure, resize, sortable, indicator, padding, sectionGap, nextSectionId, ...content } =
+      this.props;
     const { row, onNavigate, onSectionContextMenu, onMoveNode } = content;
     return (
       <Box
-        ref={measure}
+        ref={this.measure}
         data-index={index}
         data-tree-list-row={row.kind}
         position="absolute"
@@ -235,6 +253,7 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
           <VirtualTreeListRow
             key={virtualItem.key}
             measure={virtualizer.measureElement}
+            resize={virtualizer.resizeItem}
             index={virtualItem.index}
             start={virtualItem.start}
             padding={!nextRow || (sortable && endsSection) ? "0" : rowGap}
