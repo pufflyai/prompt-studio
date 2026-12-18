@@ -1,17 +1,59 @@
 # GitHub
 
-GitHub owns reusable pull request resources, discovery by URL, opening and fresh remote evidence. Planner owns tickets, their workspaces and Activity; agents and people set ticket progress, so a merged pull request does not move a ticket by itself.
+Link pull requests and GitHub Actions runs to tickets, sessions, or other project resources. Selecting a PR or run opens GitHub in your browser. The extension adds no sidebar item or detail page. It reads GitHub and saves relationships in Prompt Studio.
 
-In Related resources, choose Link resource and paste a GitHub PR URL. Choose Context for reference or Result for implementation evidence. A reference alone never approves or completes work. Removing a relationship leaves the remote PR unchanged.
+## Link from a ticket or session
+
+1. Open **Related resources** on the source resource. Choose **Link resource** in the actions menu.
+2. Paste a PR, Actions run, or job URL. You can also search imported resources by repository or number.
+3. Choose the matching resource and select **Link**. Use **Context** for reference or **Result** for implementation evidence.
+
+The label includes the repository and number, plus the host for GitHub Enterprise. Job and attempt URLs point to the parent run. Removing a relationship leaves the GitHub item intact. Searching or opening a URL alone creates no relationships.
+
+## Read status at a glance
+
+Linked CI runs show a green check for success, a red cross for failure, or a distinct icon for queued, running, cancelled and other states. PR labels show Draft, Open, Review required, Changes requested, Approved, Queued, Merged or Closed. Queued means the PR is in GitHub’s merge queue. Changes requested is a review decision. Closed means the PR was closed without merging.
+
+An up-right arrow marks a link that opens in your browser. Open resource views, the command palette and the link picker refresh statuses every 30 seconds while visible. Search fetches status for the matching results, including on first use. Lookups share recent display data for up to 20 seconds. If GitHub is unavailable, the ordinary PR or workflow icon still opens the link. Evidence reads always query GitHub directly.
+
+## Link a PR and its checks
+
+Replace the example ID with a resource ID from the current project. Run once per source. The role defaults to `context`.
+
+```sh
+pst pstdio.github link \
+  --url https://github.com/acme/tools/pull/12 \
+  --from '{"type":"ticket","id":"TICKET_ID","extensionId":"pstdio.planner"}' \
+  --role result --include-runs
+
+pst pstdio.github link \
+  --url https://github.com/acme/tools/actions/runs/42 \
+  --from '{"type":"session","id":"SESSION_ID","extensionId":"pstdio"}'
+```
+
+With `--include-runs`, the command reads the PR's current checks and links each distinct Actions run from the same repository to the source as context. Prompt Studio saves the PR and run links together. Rerun it to add new runs. Checks from other providers remain visible in the PR evidence. To link a run directly to a PR, use the PR as the source with `"type":"pull-request"`, `"extensionId":"pstdio.github"` and the canonical PR URL as its ID.
+
+## Setup and live evidence
+
+Install this internal extension using a host with web resource opening support. For a source checkout, run the following from the repository root. The default project composition includes both GitHub openers. Projects with custom `resourceOpeners` can copy the two `pstdio.github` entries from [the defaults](../../packages/pstdio-api/files/default-project-composition.json).
+
+```sh
+pst extensions add "$PWD/extensions/github"
+gh auth login
+pst pstdio.github list
+```
+
+Import and ordinary linking work offline. To read live data, sign in with the GitHub CLI on the machine running Prompt Studio. The list includes up to 20 open PRs and 20 recent runs from the default workspace, plus imported items. Read a PR for its branch, review decision and checks, or a run for its latest attempt, jobs and steps.
 
 ```sh
 pst pstdio.github pull-requests import --url https://github.com/acme/tools/pull/12
+pst pstdio.github ci-runs import --url https://github.com/acme/tools/actions/runs/42/job/73
 pst pstdio.github pull-requests read --ids '["https://github.com/acme/tools/pull/12"]'
-pst resources link --from '{"type":"ticket","id":"TICKET_ID","extensionId":"pstdio.planner"}' --to '{"type":"pull-request","id":"https://github.com/acme/tools/pull/12","extensionId":"pstdio.github"}' --role result
+pst pstdio.github ci-runs read --ids '["https://github.com/acme/tools/actions/runs/42"]'
 ```
 
-PR identities include host, repository and number and are scoped to the current project. Import is idempotent and does not require network access. New catalog identities emit `pull-requests.changed` after persistence so open discovery surfaces refresh. URL discovery also works before import. Opening a resource shows its repository, number and an external GitHub link; this is not a review interface.
+## Resource contract
 
-Public commands `pull-requests.import`, `pull-requests.read` (at most 100 IDs), and `pull-requests.find-merged` (at most 100 branches) are available through `commandRef.forExtension({ publisher: "pstdio", name: "github" })`. Reads return current GitHub data or an error per identity, never cached merge or CI evidence. Authenticate the GitHub CLI on the machine running the extension. Concurrent reads of a shared PR are coalesced; remote processes are capped at eight across concurrent provider commands.
-
-Planner migrates saved GitHub review links to result relationships before removing their legacy representation. It keeps non-GitHub URLs. Failed imports or relationship writes leave old links intact for a later attempt. Disabling this extension preserves generic relationships and their saved labels. Automation cannot treat missing evidence as a verified delivery.
+- A `pull-request` or `ci-run` ID is the canonical HTTPS URL. The owner resolves metadata from the host, repository and number. Importing the same ID twice emits only one creation event (`pull-requests.changed` or `ci-runs.changed`).
+- Use `commandRef.forExtension({ publisher: "pstdio", name: "github" })` for public commands. Both `read` commands accept up to 100 canonical IDs. Each result contains current evidence or an error. Concurrent requests for the same resource in a project share a read. No check results or logs are stored.
+- `pull-requests.find-merged` accepts up to 100 branches. Planner can migrate existing GitHub review links to result relationships. A link alone cannot verify delivery.

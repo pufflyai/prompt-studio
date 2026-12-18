@@ -39,6 +39,7 @@ test("reads both link directions with pagination and keeps the owner-provided ic
         calls.push(query);
         return query.cursor ? { items: [volume], nextCursor: null } : { items: [container], nextCursor: "next" };
       },
+      resolveOpenings: async () => [],
       resolveMany: async (items: ResourceRef[]) =>
         items[0] === container
           ? [
@@ -123,4 +124,27 @@ test("opens a configured page beside the workspace and preserves an explicit des
       ],
     },
   ]);
+});
+
+test("workspace links show status and mark only the effective external destinations", async () => {
+  const web = { ...volume, icon: "circle-x", iconLabel: "Failed", iconColor: "fg.error" };
+  const local = { kind: "page", page: { kind: "page", id: "preview" } };
+  const href = { kind: "href", href: "https://example.org/run/42" };
+  const ctx = {
+    resources: {
+      queryRelated: async () => ({ items: [volume, container] }),
+      resolveOpenings: async () => [
+        { resource: web, target: href },
+        { resource: container, target: local },
+      ],
+      resolveMany: async () => [{ resource: web }, { resource: container, target: href }],
+    },
+  } as unknown as ExtensionContextBase;
+  const [run, other] = await queryWorkspaceResources(ctx, workspace);
+  expect(run).toMatchObject({
+    title: "↗ Named volume · Failed",
+    icon: "circle-x",
+    resource: { iconColor: "fg.error" },
+  });
+  expect(other.title).toBe("old-label");
 });

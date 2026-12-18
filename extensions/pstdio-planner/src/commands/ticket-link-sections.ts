@@ -77,7 +77,7 @@ export const ticketRelationshipSections = (
 // Resource anchors are queried in both directions. Merge them with the ticket's
 // domain links so the same session or workspace appears once regardless of who linked it.
 export const mergeTicketLinkSections = (
-  sections: TreeViewSection[],
+  sections: (TreeViewSection & { resourceType?: string })[],
   links: CollectionBadgeItem[],
   projectId?: string,
   extensionId = "pstdio.planner",
@@ -88,8 +88,11 @@ export const mergeTicketLinkSections = (
       projectId: resource.projectId ?? projectId,
       extensionId: resource.extensionId ?? (resource.type === "ticket" ? extensionId : "pstdio"),
     });
+  const byType = new Map(
+    sections.flatMap(({ id, resourceType }) => (resourceType ? [[resourceType, id] as const] : [])),
+  );
   const groups = new Map(
-    sections.map((section) => [
+    sections.map(({ resourceType: _, ...section }) => [
       section.id,
       {
         ...section,
@@ -106,7 +109,7 @@ export const mergeTicketLinkSections = (
     const resource = item.resource;
     if (!resource || visible.has(key(resource))) continue;
     const group = ticketLinkGroup(resource);
-    const section = groups.get(group.id) ?? { ...group, collapsible: true, nodes: [] };
+    const section = groups.get(byType.get(resource.type) ?? group.id) ?? { ...group, collapsible: true, nodes: [] };
     section.nodes.push({
       id: `link:${item.id}`,
       label: item.label,
@@ -116,7 +119,7 @@ export const mergeTicketLinkSections = (
       disabled: !item.action,
       tooltip: item.tooltip,
     });
-    groups.set(group.id, section);
+    groups.set(section.id, section);
     visible.add(key(resource));
   }
   const ticketNode = groups.get("ticket")?.nodes[0];
@@ -130,24 +133,11 @@ export const mergeTicketLinkSections = (
   return [...groups.values()].filter((section) => section.nodes.length > 0 || section.nextCursor);
 };
 
-const resourceTypeLabels: Record<string, ReturnType<typeof l10n>> = {
-  ticket: l10n("navigation.tickets", "Tickets"),
-  note: l10n("navigation.notes", "Notes"),
-  report: l10n("navigation.reports", "Reports"),
-  "pull-request": l10n("navigation.pullRequests", "Pull requests"),
-  artifact: l10n("navigation.artifacts", "Artifacts"),
-};
-
-export const ticketLinkGroup = (resource: ResourceRef) => {
-  const { type } = resource;
-  if (type === "session") return { id: "sessions", label: l10n("navigation.sessions", "Sessions") };
-  if (type === "workspace") return { id: "workspaces", label: l10n("navigation.workspaces", "Workspaces") };
+export const ticketLinkGroup = ({ type }: ResourceRef) => {
   const words = type.replace(/[-_]+/g, " ");
   const label = words.charAt(0).toUpperCase() + words.slice(1);
-  return {
-    id: `resource-type:${resource.extensionId ?? "pstdio"}:${type}`,
-    label: Object.hasOwn(resourceTypeLabels, type) ? resourceTypeLabels[type] : `${label}s`,
-  };
+  const key = type.replace(/[-_]+([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  return { id: `resource-type:${type}`, label: l10n(`navigation.${key}s`, `${label}s`) };
 };
 
 export const ticketLinkTypeNodes = (sections: TreeViewSection[]): TreeNode[] =>
