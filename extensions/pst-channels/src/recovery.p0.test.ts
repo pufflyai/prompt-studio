@@ -148,7 +148,7 @@ const editable = async () => {
   const startEditing = async () => {
     const binding = (await query()).actionBindings.find((item) => item.id === "edit-connection");
     expect(binding).toMatchObject({ groupId: "connection" });
-    await editConnection.run(fixture.ctx, { revision: String(binding?.params.revision), confirmed: true });
+    await editConnection.run(fixture.ctx, { revision: String(binding?.params?.revision), confirmed: true });
   };
   return { ...fixture, cancelled, query, startEditing };
 };
@@ -202,7 +202,7 @@ test("Cancel editing reconnects with the saved tokens", async () => {
   const { ctx, storage, runs, query, startEditing } = await editable();
   await startEditing();
   const binding = (await query()).actionBindings.find((item) => item.id === "cancel-connection-edit");
-  await cancelConnectionEdit.run(ctx, { revision: String(binding?.params.revision) });
+  await cancelConnectionEdit.run(ctx, { revision: String(binding?.params?.revision) });
   expect((await readConnection(storage)).value).toMatchObject({ desired: true, health: "queued" });
   expect((await readConnection(storage)).value).not.toHaveProperty("editing");
   expect(runs).toEqual(["slack:2"]);
