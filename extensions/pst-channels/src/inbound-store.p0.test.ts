@@ -10,7 +10,7 @@ import {
   writeBinding,
   writeInbound,
 } from "./inbound-store";
-import type { SlackMessage } from "./slack-ingress";
+import { readSlackMessage, type SlackMessage } from "./slack-ingress";
 import { channelIndexes } from "./store";
 
 const indexes = [...channelIndexes, ...inboxIndexes];
@@ -221,4 +221,37 @@ test("an eligible mention retries during a Supervisor edit, while removals stay 
   await writeBinding(storage, { ...next, enabled: true });
   expect(await acceptInbound(storage, root)).toBe("persisted");
   expect((await readInbound(storage, inboundId(root))).value?.generation).toBe(2);
+});
+
+test("only authorized oversized mentions get a diagnostic, without storing or running the payload", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  const mention = (size: number) =>
+    readSlackMessage(
+      {
+        type: "event_callback",
+        team_id: root.teamId,
+        api_app_id: root.appId,
+        event_id: "Ev123",
+        authorizations: [{ team_id: root.teamId, user_id: root.botUserId, is_bot: true }],
+        event: {
+          type: "app_mention",
+          channel: root.channelId,
+          user: root.senderId,
+          ts: root.messageTs,
+          text: "x".repeat(size),
+        },
+      },
+      root,
+    )!;
+  expect(mention(12000).text).toHaveLength(12000);
+  const large = mention(12001);
+  expect(large).toBeDefined();
+  expect(await acceptInbound(storage, { ...large, senderId: "U456" })).toBe("ignored");
+  expect(await acceptInbound(storage, large)).toBe("persisted");
+  const saved = await readInbound(storage, inboundId(root));
+  expect(saved.value).toMatchObject({ status: "failed", diagnostic: "message_too_long" });
+  expect(saved.record.asset).toBeNull();
+  expect(await acceptInbound(storage, reply)).toBe("ignored");
+  expect((await pendingInbound(storage, 10)).records).toHaveLength(0);
 });

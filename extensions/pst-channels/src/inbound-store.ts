@@ -239,7 +239,7 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
   }
   const rootId = inboundId({ ...message, messageTs: message.threadTs });
   const root = await readInbound(storage, rootId);
-  if (root.value) return "accept";
+  if (root.value && !root.value.tooLong) return "accept";
   // A mention can arrive halfway through a conversation. Record only its
   // timestamp so subsequent replies can queue even before a session exists.
   const anchor = await storage.records.read(storage.records.id(`slack-mention/${rootId}`));
@@ -275,6 +275,9 @@ function sourceDisposition(binding: Binding, message: SlackMessage) {
   return allowsInbound(binding, message) ? "accept" : "ignored";
 }
 
+const inboundAsset = (storage: ExtensionStorageApi, message: SlackMessage) =>
+  message.tooLong ? null : stageDeliveryPayload(storage, message.text);
+
 export const acceptInbound = async (
   storage: ExtensionStorageApi,
   message: SlackMessage,
@@ -289,8 +292,8 @@ export const acceptInbound = async (
   const root = await outboundRoot(storage, binding, record.revision, message);
   const disposition = root ? "accept" : await threadDisposition(storage, message);
   if (disposition === "retry" || disposition === "ignored") return disposition;
-  const anchor = disposition === "accept" ? undefined : disposition;
-  const rootId = message.messageTs === message.threadTs ? id : anchor?.rootId;
+  const newMention = disposition === "accept" || message.tooLong ? undefined : disposition;
+  const rootId = message.messageTs === message.threadTs ? id : newMention?.rootId;
   const clock = await storage.records.read(storage.records.id("slack-inbox-clock"));
   const previous = schemaValue<{ schema: 1; lastAcceptedAt: number }>(clock);
   const pending = await storage.records.query({
@@ -303,8 +306,8 @@ export const acceptInbound = async (
     if (rootId) await rememberDeferredRoot(storage, rootId);
     return "retry";
   }
-  const { text, ...identity } = message;
-  const asset = await stageDeliveryPayload(storage, text);
+  const { text: _text, ...identity } = message;
+  const asset = await inboundAsset(storage, message);
   const next: Inbound = {
     ...identity,
     ...root,
@@ -312,7 +315,8 @@ export const acceptInbound = async (
     id,
     generation: binding.generation,
     conversationId: conversationId(message, binding.generation),
-    status: "queued",
+    status: message.tooLong ? "failed" : "queued",
+    ...(message.tooLong ? { diagnostic: "message_too_long" } : {}),
     createdAt: Math.max(Date.now(), (previous?.lastAcceptedAt ?? 0) + 1),
   };
   // Commit the inbox event and its order together so concurrent arrivals cannot
@@ -325,12 +329,12 @@ export const acceptInbound = async (
         expectedRevision: clock.revision,
         replace: { schema: 1, lastAcceptedAt: next.createdAt },
       },
-      ...(disposition === "accept"
+      ...(!newMention
         ? []
         : [
             {
-              recordId: disposition.anchor.recordId,
-              expectedRevision: disposition.anchor.revision,
+              recordId: newMention.anchor.recordId,
+              expectedRevision: newMention.anchor.revision,
               replace: { schema: 1, messageTs: message.messageTs },
             },
           ]),

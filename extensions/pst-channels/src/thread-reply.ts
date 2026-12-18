@@ -86,14 +86,18 @@ export const readFinal = async (
   // Leave out the plan before the limit, so the plan never takes space from the answer.
   const full = finalSlackText(receipt, transcript, Number.POSITIVE_INFINITY);
   const text = shorten(withoutPlan(full, posted), limit);
-  const quiet =
-    text === quietReply &&
+  const quiet = text === quietReply;
+  const mayStayQuiet =
+    quiet &&
+    !planShown &&
     event.messageTs !== event.threadTs &&
-    (!!event.alertOccurrenceId || !!event.sentRootId || !event.channelId.startsWith("D"));
+    (!!event.alertOccurrenceId || !!event.sentRootId || !event.channelId.startsWith("D")) &&
+    event.kind !== "app_mention" &&
+    !mentionsBot(event, await readInboundText(ctx, event));
   // An answer that is only the plan text is already in the thread. Short direct answers look like this.
   if (full && !text && planIsAnswer) await settle("completed");
   // A plan followed by no answer, or by a quiet one, promised work the thread never hears about.
-  else if (!text || (quiet && planShown)) await settle("failed", "missing_reply");
+  else if (!text || (quiet && !mayStayQuiet)) await settle("failed", "missing_reply");
   else if (quiet) await settle("completed");
   else return text;
 };

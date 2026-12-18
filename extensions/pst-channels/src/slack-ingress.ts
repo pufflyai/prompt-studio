@@ -15,6 +15,7 @@ export type SlackMessage = {
   threadTs: string;
   kind: "message" | "app_mention";
   text: string;
+  tooLong?: true;
   files?: SlackFileRef[];
   /** Names of files shared beyond the listed references. They are named, not attached. */
   extraFileNames?: string[];
@@ -142,6 +143,18 @@ export const fileFields = ({ files, extraFileNames, extraFiles }: SharedFiles) =
   ...(extraFiles ? { extraFiles } : {}),
 });
 
+const messageBody = (event: Record<string, unknown>, botUserId: string) => {
+  const read = readSlackFiles(event.files);
+  const text = event.text ?? (read?.files.length ? "" : undefined);
+  if (!read || typeof text !== "string" || (!text.trim() && !read.files.length)) return;
+  const shared = text.length <= maxInboundLength ? fitFileNames(text, read) : undefined;
+  // Preserve only the mention needed for source authorization on an oversized request.
+  const mention = `<@${botUserId}>`;
+  return shared && validInboundBody(text, shared)
+    ? { text, ...fileFields(shared) }
+    : { tooLong: true as const, text: text.includes(mention) ? mention : "[too long]" };
+};
+
 export const readSlackMessage = (body: unknown, installation: SlackInstallation): SlackMessage | undefined => {
   const payload = object(body);
   if (!payload || !authorizedInstallation(payload, installation)) return;
@@ -154,9 +167,6 @@ export const readSlackMessage = (body: unknown, installation: SlackInstallation)
   if (event.user_team != null && event.user_team !== installation.teamId) return;
   const { event_id: eventId } = payload;
   const { channel: channelId, user: senderId, ts: messageTs, type: kind } = event;
-  const read = readSlackFiles(event.files);
-  const text = event.text ?? (read?.files.length ? "" : undefined);
-  const shared = read && typeof text === "string" ? fitFileNames(text, read) : undefined;
   const threadTs = event.thread_ts ?? messageTs;
   if (
     (kind !== "message" && kind !== "app_mention") ||
@@ -170,11 +180,11 @@ export const readSlackMessage = (body: unknown, installation: SlackInstallation)
     typeof messageTs !== "string" ||
     !slackMessageId.test(messageTs) ||
     typeof threadTs !== "string" ||
-    !slackMessageId.test(threadTs) ||
-    !shared ||
-    !validInboundBody(text, shared)
+    !slackMessageId.test(threadTs)
   )
     return;
+  const content = messageBody(event, installation.botUserId);
+  if (!content) return;
   return {
     appId: installation.appId,
     botUserId: installation.botUserId,
@@ -185,8 +195,7 @@ export const readSlackMessage = (body: unknown, installation: SlackInstallation)
     messageTs,
     threadTs,
     kind,
-    text: text as string,
-    ...fileFields(shared),
+    ...content,
   };
 };
 

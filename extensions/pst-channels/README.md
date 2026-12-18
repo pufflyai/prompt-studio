@@ -79,6 +79,8 @@ Grant the bot the read scope for each conversation type it can reply to. Use `ch
 
 Replies also sent to the channel stay in their original thread. Quoting a message does not start a conversation by itself. For a new request, mention the app in a new message. Editing a previous message does not submit it again.
 
+Check Conversations for missing answers and rejected messages. Split long requests into messages of up to 12,000 characters. Very large encoded messages may need shorter parts.
+
 Channels keeps a thread’s session across restarts. Earlier Slack history is never fetched. Changing the target retires the old route. To inspect a prior session, use `pst pstdio.channels conversations list`.
 
 ### Share files
