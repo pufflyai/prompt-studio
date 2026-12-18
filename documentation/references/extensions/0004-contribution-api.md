@@ -64,9 +64,34 @@ Extension management and other available navigation remain usable. The public
 
 Each `resourceOpeners` entry binds a fully qualified resource kind to an ordinary
 page or command. An opener command reads `ctx.resource` and returns a normal page,
-panel, or compound navigation target. It can belong to another extension than the
+panel, compound target, or HTTP(S) `href`. It can belong to another extension than the
 data owner. A missing opener or unavailable target makes the operation unavailable.
 Explicit navigation targets keep their declared destination.
+
+For a linkable web resource, declare the command palette provider's `resourceKind`
+and use the same canonical URL for the item's `id` and its `href` target. This lets
+the link picker preserve the resource identity. The owner's `resolveMany` can
+return metadata and the same web target. Configure a command opener for saved
+links in the project composition. Pass `{ includeWeb: true }` as the second
+argument to `ctx.resources.resolveMany` or `ctx.resources.resolveOpenings` to
+receive web targets. Callers that omit it still receive the reference and
+metadata, with no target for a web destination.
+
+For a tree group created at query time, return `collapsible: true` and
+`defaultExpanded: true` on its section. Use a stable ID so a refresh respects
+a person's decision to collapse the group.
+
+When one paginated query supplies several groups, set `groupsAsSections: true`
+on the source section. Return one top-level node per group with a unique section
+ID, a label and its rows in `children`. Reuse that ID on subsequent pages to
+append rows. Each group uses the standard section header and inherits
+`defaultExpanded`. The source section owns the shared cursor.
+
+For changing statuses, return `icon`, `iconColor`, `iconLabel` and
+`metadata.liveStatus: true` on the resolved resource. Visible linked views
+refresh these resources every 30 seconds and when the tab becomes visible.
+Return an `indicator` with an icon, color and accessible label on web results
+to refresh their status in the command palette and link picker too.
 
 Use `ctx.resources.resolveOpenings(refs)` or the SDK client's
 `projects.resolveResourceOpenings(projectId, refs)` for bare resource links.

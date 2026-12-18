@@ -1,4 +1,5 @@
 import type { ViewFilterGroup } from "@pstdio/sdk/extensions";
+import { isNavigationHref } from "pstdio-api-contracts/collections";
 import { createElement, type ReactNode } from "react";
 import { getAttributeStringValues, getAttributeValue } from "../collection-view/collection-view-fields";
 import { filterRowsByView } from "../collection-view/collection-view-filter";
@@ -44,7 +45,7 @@ const textValue = (value: unknown) => (typeof value === "string" && value.trim()
 const isCollectionResource = (value: unknown): value is NonNullable<CollectionBadgeItem["resource"]> =>
   isRecord(value) && typeof value.type === "string" && typeof value.id === "string";
 
-const normalizeCollectionBadgeItems = (value: unknown): CollectionBadgeItem[] => {
+const normalizeCollectionBadgeItems = (value: unknown) => {
   if (!Array.isArray(value)) return [];
 
   return value.flatMap((item) => {
@@ -56,7 +57,10 @@ const normalizeCollectionBadgeItems = (value: unknown): CollectionBadgeItem[] =>
     const color = textValue(item.color);
     const tooltip = textValue(item.tooltip);
     const resource = isCollectionResource(item.resource) ? item.resource : undefined;
-    return [{ id, label, icon, color, tooltip, ...(resource ? { resource } : {}) }];
+    const action = item.action ?? item.target;
+    const external =
+      isRecord(action) && action.kind === "href" && isNavigationHref(action.href, globalThis.location?.origin);
+    return [{ id, label, icon, color, tooltip, resource, external }];
   });
 };
 
@@ -80,7 +84,10 @@ export const renderBadgeListDisplay = (
     createElement(CollectionBadge, {
       key: item.id,
       label: item.label,
-      icon: item.icon,
+      icon: item.resource?.icon ?? item.icon,
+      iconColor: textValue(item.resource?.iconColor),
+      iconLabel: textValue(item.resource?.iconLabel),
+      external: item.external,
       color: item.color,
       tooltip: item.tooltip,
       onClick:

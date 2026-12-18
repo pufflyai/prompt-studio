@@ -3,7 +3,8 @@ import { type ResourceRef, type ResourceRole, resourceKey } from "@pstdio/sdk/ex
 import { AlertMessage, ScopedDialog as Dialog, ListRow, ScrollArea } from "@pstdio/ui";
 import { useEffect, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
-import { WorkbenchIcon } from "../shared/icon";
+import { WorkbenchResourcePaletteIcon } from "../command-palette/resource-palette";
+import { externalLinkIcon, isExternalLink, WorkbenchIcon } from "../shared/icon";
 import { ResourceLinkPicker } from "./resource-link-picker";
 import { ResourceLinkProgress } from "./resource-link-progress";
 import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
@@ -14,6 +15,24 @@ interface RelatedResourcesProps {
   service: ResourceLinksService;
   onClose(): void;
 }
+
+export const groupResourceRows = (rows: RelatedResourceRow[]) => {
+  const groups = new Map<string, RelatedResourceRow[]>();
+  for (const row of rows) {
+    if (row.pending) continue;
+    const type = row.candidate.resource.type;
+    const group = groups.get(type) ?? [];
+    group.push(row);
+    groups.set(type, group);
+  }
+  return [...groups];
+};
+
+export const resourceGroupLabel = (type: string, rows: RelatedResourceRow[]) => {
+  const labels = new Set(rows.map(({ candidate }) => candidate.group));
+  const [label] = labels;
+  return labels.size === 1 && label ? label : type.replace(/[-_]+/g, " ");
+};
 
 const RelatedResourceListRow = (props: {
   row: RelatedResourceRow;
@@ -29,18 +48,24 @@ const RelatedResourceListRow = (props: {
   const pendingLabel = pending === "unconfirmed" ? translate("unconfirmed") : translate("linking");
   const state = pending ? pendingLabel : undefined;
   const availability = state ?? (candidate.open ? undefined : "Unavailable");
+  const { resource } = candidate;
+  const label = resource.label ?? resource.shorthand ?? `${resource.type}: ${resource.id}`;
+  const status = resource.iconLabel && !label.includes(resource.iconLabel) ? resource.iconLabel : undefined;
   return (
     <ListRow
-      label={
-        candidate.resource.label ??
-        candidate.resource.shorthand ??
-        `${candidate.resource.type}: ${candidate.resource.id}`
-      }
-      description={[incoming ? "Incoming" : "Outgoing", edge.target.role ?? "context", availability]
+      label={label}
+      description={[incoming ? "Incoming" : "Outgoing", edge.target.role ?? "context", status, availability]
         .filter(Boolean)
         .join(" · ")}
       tooltip={`${candidate.resource.extensionId ?? "pstdio"} · ${candidate.resource.type}: ${candidate.resource.id}`}
-      icon={<WorkbenchIcon name={candidate.resource.icon ?? "file-text"} />}
+      icon={
+        <WorkbenchResourcePaletteIcon
+          icon={candidate.resource.icon ?? "file-text"}
+          iconLabel={candidate.resource.iconLabel}
+          iconColor={candidate.resource.iconColor}
+        />
+      }
+      endContent={externalLinkIcon(candidate.target)}
       onActivate={
         candidate.open
           ? () => {
@@ -61,7 +86,7 @@ const RelatedResourceListRow = (props: {
                   {
                     id: "open",
                     label: translate("openResource"),
-                    icon: <WorkbenchIcon name="arrow-up-right" />,
+                    icon: <WorkbenchIcon name={isExternalLink(candidate.target) ? "arrow-up-right" : "arrow-right"} />,
                     disabled: !candidate.open,
                     onAction: () => void onOpen(candidate),
                   },
@@ -243,16 +268,28 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
                 </Text>
               ) : null}
               <ScrollArea maxH="80">
-                {rows
-                  .filter((row) => !row.pending)
-                  .map((row) => (
-                    <RelatedResourceListRow
-                      key={JSON.stringify([resourceKey(row.edge.source), resourceKey(row.edge.target)])}
-                      row={row}
-                      onOpen={open}
-                      onRemove={remove}
-                    />
-                  ))}
+                {groupResourceRows(rows).map(([type, group]) => (
+                  <details key={type} open>
+                    <Text
+                      as="summary"
+                      cursor="pointer"
+                      textStyle="xs"
+                      color="fg.muted"
+                      textTransform="uppercase"
+                      py="2"
+                    >
+                      {resourceGroupLabel(type, group)}
+                    </Text>
+                    {group.map((row) => (
+                      <RelatedResourceListRow
+                        key={JSON.stringify([resourceKey(row.edge.source), resourceKey(row.edge.target)])}
+                        row={row}
+                        onOpen={open}
+                        onRemove={remove}
+                      />
+                    ))}
+                  </details>
+                ))}
               </ScrollArea>
               <ResourceLinkPagination cursor={cursor} nextCursor={nextCursor} loading={loading} onChange={setCursor} />
             </>

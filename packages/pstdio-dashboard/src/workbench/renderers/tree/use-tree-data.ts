@@ -77,6 +77,17 @@ export const useTreeData = (
     read.loading,
     getWorkbenchRenderers(workbench).getTreeState(treeViewId, stateScope),
   );
+  useLayoutEffect(() => {
+    const trees = getWorkbenchRenderers(workbench);
+    if (trees.getTreeRenderer(treeViewId))
+      trees.expandSections(
+        treeViewId,
+        [...pages.header, ...pages.body, ...pages.footer]
+          .filter((section) => section.defaultExpanded)
+          .map((section) => section.id),
+        stateScope,
+      );
+  }, [workbench, treeViewId, pages.header, pages.body, pages.footer, stateScope]);
   const loadChildren = (id: string, retry = true) => {
     void pages
       .loadChildren(
@@ -108,7 +119,7 @@ export const useTreeData = (
   useEffect(() => {
     for (const id of treeState?.expandedNodeIds ?? []) loadChildren(id, false);
   });
-  useTreeResourceRefresh(workbench, pages, read.retry);
+  useTreeResourceRefresh(workbench, pages, read.retry, read.refreshInBackground, read.isReading);
   const renderer = getWorkbenchRenderers(workbench).getTreeRenderer(treeViewId);
   const movement = useTreeMovement({
     workbench,

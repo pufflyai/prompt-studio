@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TreeNode, TreeRendererState, WorkbenchCore } from "../../model";
 import { getRendererReadCache } from "../../model/registries/views/renderer-read-registry";
 import { getTreePageOwner, type PagedTreeData, type TreePageIdentity } from "./tree-page-owner";
+import { treeSections } from "./tree-pages";
 import { previewTreeResources } from "./tree-resource-preview";
 import type { LoadedTreeData } from "./tree-view-load";
 
@@ -62,7 +63,9 @@ export const useTreePages = (
     if (!loading && current?.key === key) void current.owner?.revalidate(visiblePageKeys(visible, state));
   }, [current, key, loading, visible, state]);
   return {
-    ...visible,
+    header: treeSections(visible.header),
+    body: treeSections(visible.body),
+    footer: treeSections(visible.footer),
     loadChildren: (id: string, load: (node: TreeNode, signal: AbortSignal) => Promise<TreeNode[]>, retry?: boolean) =>
       current?.key === key ? (current.owner?.loadChildren(id, load, retry) ?? Promise.resolve()) : Promise.resolve(),
   };
