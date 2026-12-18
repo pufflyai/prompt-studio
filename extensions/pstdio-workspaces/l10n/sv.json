@@ -1,4 +1,5 @@
 {
+  "relatedResources.type": "Resurstyp",
   "page.create": "Skapa arbetsyta",
   "page.workspaces": "Arbetsytor",
   "action.create": "Skapa arbetsyta",

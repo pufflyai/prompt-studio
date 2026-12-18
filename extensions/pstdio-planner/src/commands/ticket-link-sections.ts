@@ -146,6 +146,7 @@ export const ticketLinkTypeNodes = (sections: TreeViewSection[]): TreeNode[] =>
     .map((section) => ({
       id: section.id,
       label: section.label ?? "",
-      collapsible: false,
+      collapsible: true,
+      defaultExpanded: true,
       children: section.nodes,
     }));

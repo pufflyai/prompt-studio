@@ -4,7 +4,6 @@ import { evidenceReader, githubJson, requireKnownHost } from "./github-process";
 import { type GithubIdentity, parsePullRequest, pullRequestResource } from "./identity";
 
 export { parsePullRequest, pullRequestResource };
-export type PullRequestIdentity = GithubIdentity;
 
 export interface Check {
   name?: string;

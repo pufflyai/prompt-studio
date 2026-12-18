@@ -148,3 +148,35 @@ test("workspace links show status and mark only the effective external destinati
   });
   expect(other.title).toBe("old-label");
 });
+
+test("workspace links use a collapsible list group per distinct resource type", async () => {
+  const items = [container, volume, { ...container, type: "build-result", id: "run" }];
+  const ctx = {
+    resources: {
+      queryRelated: async () => ({ items, nextCursor: null }),
+      resolveOpenings: async () => [],
+      resolveMany: async () => [],
+    },
+  } as unknown as ExtensionContextBase;
+  const result = await relatedResourcesView.body.query(ctx, {
+    filter: { conjunction: "and", rules: [] },
+    sorts: [],
+    settings: { columnGrouping: "resourceType", displayProperties: ["owner"] },
+    renderer: { rendererId: "links", resource: workspace },
+  });
+  expect(relatedResourcesView.body.defaultSettings?.columnGrouping).toBe("resourceType");
+  expect(result.rows.map((row) => row.attributes.resourceType)).toEqual(items.map((item) => item.type));
+  expect(result.attributes).toContainEqual(
+    expect.objectContaining({
+      id: "resourceType",
+      groupable: true,
+      type: {
+        kind: "enum",
+        options: [
+          { value: container.type, label: "Isolated preview resources" },
+          { value: "build-result", label: "Build results" },
+        ],
+      },
+    }),
+  );
+});

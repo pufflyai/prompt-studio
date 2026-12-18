@@ -1,9 +1,9 @@
 import {
   type ExtensionContextBase,
+  type LinkedResourceResolution,
   l10n,
   type RendererContext,
   type ResourceRef,
-  type ResourceResolution,
   resourceKey,
   type TreeViewSection,
 } from "@pstdio/sdk/extensions";
@@ -12,17 +12,25 @@ import { resourceLinkTarget } from "./resource-link-target";
 const sectionFor = (type: string): TreeViewSection => {
   const words = type.replace(/[-_]+/g, " ");
   const label = words.charAt(0).toUpperCase() + words.slice(1);
-  return { id: `resource-type:${type}`, label: l10n(`links.${type}s`, `${label}s`), collapsible: false, nodes: [] };
+  return {
+    id: `resource-type:${type}`,
+    label: l10n(`links.${type}s`, `${label}s`),
+    collapsible: true,
+    defaultExpanded: true,
+    nodes: [],
+  };
 };
 
 const resolveLinks = async (resources: ExtensionContextBase["resources"], refs: ResourceRef[]) => {
-  const resolved = new Map<string, ResourceResolution>();
+  const resolved = new Map<string, LinkedResourceResolution>();
   for (let offset = 0; offset < refs.length; offset += 100) {
     const batch = refs.slice(offset, offset + 100);
-    for (const item of await resources.resolveMany(batch)) resolved.set(resourceKey(item.resource), item);
+    for (const item of await resources.resolveOpenings(batch, { includeWeb: true }))
+      resolved.set(resourceKey(item.resource), item);
     const missing = batch.filter((ref) => !resolved.get(resourceKey(ref))?.target);
     if (missing.length)
-      for (const item of await resources.resolveOpenings(missing)) resolved.set(resourceKey(item.resource), item);
+      for (const item of await resources.resolveMany(missing, { includeWeb: true }))
+        resolved.set(resourceKey(item.resource), item);
   }
   return resolved;
 };

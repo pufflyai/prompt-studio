@@ -74,7 +74,7 @@ test("session links group by type across directions and providers, including unf
   ]);
   for (const section of sections) {
     expect(section.id).toBe(`resource-type:${section.nodes[0].resource?.type}`);
-    expect(section.collapsible).toBe(false);
+    expect(section).toMatchObject({ collapsible: true, defaultExpanded: true });
   }
   expect(new Set(sections.map((s) => JSON.stringify(s.label))).size).toBe(5);
 });
@@ -97,4 +97,19 @@ test("links keep saved labels when a provider only offers a configured opener or
     { label: "Design", disabled: false },
     { label: "Unavailable design", disabled: true },
   ]);
+});
+
+test("links keep all steps of a configured opener ahead of the owner's destination", async () => {
+  const ctx = makeCommandContext({ storage: createMemoryStorage(), params: {} });
+  const source = { type: "session", extensionId: "pstdio", id: "s", projectId: ctx.projectId };
+  const item = { type: "build", id: "d", extensionId: "tools", projectId: ctx.projectId };
+  await ctx.resources.addAnchors(source, [item]);
+  const page = { kind: "page", page: { kind: "page", extensionId: "tools", id: "board" } } as const;
+  const detail = { ...page, resource: item, page: { ...page.page, id: "detail" } };
+  ctx.resources.resolveMany = async () => [{ resource: item, target: detail }];
+  ctx.resources.resolveOpenings = async () => [
+    { resource: item, target: { kind: "compound", targets: [page, detail] } },
+  ];
+  const [section] = await listSessionLinks(ctx, { renderer: { rendererId: "links", resource: source } });
+  expect(section.nodes[0].target).toMatchObject({ kind: "compound", targets: [page, { ...detail, region: "side" }] });
 });

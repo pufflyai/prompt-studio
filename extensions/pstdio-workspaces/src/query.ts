@@ -101,7 +101,7 @@ export const queryWorkspaces = async (ctx: ExtensionContextBase) => {
   const refs = [...new Map(links.map((link) => [resourceKey(link.target), link.target])).values()];
   const related: Awaited<ReturnType<typeof ctx.resources.resolveOpenings>> = [];
   for (let index = 0; index < refs.length; index += 100)
-    related.push(...(await ctx.resources.resolveOpenings(refs.slice(index, index + 100))));
+    related.push(...(await ctx.resources.resolveOpenings(refs.slice(index, index + 100), { includeWeb: true })));
   const rows: ResourceListRendererRow[] = workspaces.map((workspace) => {
     const device = workspace.device?.id ?? local.deviceId;
     return {

@@ -3,7 +3,12 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { loadTicketLinkedResources } from "../data/ticket-linked-resources";
 import type { Ticket } from "../data/types";
 import { sessionRecord } from "./session-record.fixture";
-import { mergeTicketLinkSections, ticketLinkGroup, ticketRelationshipSections } from "./ticket-link-sections";
+import {
+  mergeTicketLinkSections,
+  ticketLinkGroup,
+  ticketLinkTypeNodes,
+  ticketRelationshipSections,
+} from "./ticket-link-sections";
 
 const ticket = (id: string, extra: Partial<Ticket> = {}): Ticket => ({
   id,
@@ -122,6 +127,8 @@ test("linked resources are grouped by their type without a catch-all section", (
   ].map((resource) => ({ id: resource.type, label: resource.type, resource: { ...resource, id: resource.type } }));
   const sections = mergeTicketLinkSections([], links);
   expect(sections).toHaveLength(3);
+  for (const group of ticketLinkTypeNodes(sections))
+    expect(group).toMatchObject({ collapsible: true, defaultExpanded: true });
   expect(sections.map(({ label }) => typeof label === "object" && label !== null && "$l10n" in label)).toEqual([
     true,
     true,

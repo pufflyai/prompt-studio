@@ -35,10 +35,10 @@ With `--include-runs`, the command reads the PR's current checks and links each 
 
 ## Setup and live evidence
 
-Install this internal extension using a host with web resource opening support. For a source checkout, run the following from the repository root. The default project composition includes both GitHub openers. Projects with custom `resourceOpeners` can copy the two `pstdio.github` entries from [the defaults](../../packages/pstdio-api/files/default-project-composition.json).
+GitHub is an optional extension. Install it from PSX in your project on a host with extension API 0.6.7 or later. The default project composition includes both GitHub openers. Projects with custom `resourceOpeners` can copy the two `pstdio.github` entries from [the defaults](../../packages/pstdio-api/files/default-project-composition.json).
 
 ```sh
-pst extensions add "$PWD/extensions/github"
+pst extensions add pstdio.github
 gh auth login
 pst pstdio.github list
 ```

@@ -39,11 +39,12 @@ export const queryWorkspaceResources = async (ctx: ExtensionContextBase, workspa
       limit: 100,
       cursor,
     });
-    const configured = await ctx.resources.resolveOpenings(items);
+    const configured = await ctx.resources.resolveOpenings(items, { includeWeb: true });
     const latest = new Map(configured.map((item) => [resourceKey(item.resource), item]));
     const fallback = items.filter((item) => !latest.get(resourceKey(item))?.target);
     if (fallback.length)
-      for (const item of await ctx.resources.resolveMany(fallback)) latest.set(resourceKey(item.resource), item);
+      for (const item of await ctx.resources.resolveMany(fallback, { includeWeb: true }))
+        latest.set(resourceKey(item.resource), item);
     for (const related of items) {
       const resolved = latest.get(resourceKey(related));
       const resource = { ...related, ...resolved?.resource };
@@ -52,7 +53,7 @@ export const queryWorkspaceResources = async (ctx: ExtensionContextBase, workspa
         title: relatedTitle(resource, resolved?.target),
         icon: resource.icon ?? "link",
         resource,
-        attributes: { owner: resource.extensionId },
+        attributes: { owner: resource.extensionId, resourceType: resource.type },
       });
     }
     cursor = nextCursor ?? undefined;
@@ -69,17 +70,30 @@ export const relatedResourcesView = defineView({
     refreshEvents: [viewDataEvents.resourceAnchorsChanged, viewDataEvents.resourcesChanged],
     hideToolbar: true,
     async query(ctx, { renderer }) {
+      const rows = await queryWorkspaceResources(ctx, renderer.resource);
+      const types = new Set(rows.flatMap(({ resource }) => (resource ? [resource.type] : [])));
+      const options = [...types].map((value) => {
+        const words = value.replace(/[-_]+/g, " ");
+        return { value, label: `${words.charAt(0).toUpperCase()}${words.slice(1)}s` };
+      });
       return {
-        rows: await queryWorkspaceResources(ctx, renderer.resource),
+        rows,
         attributes: [
+          {
+            id: "resourceType",
+            label: l10n("relatedResources.type", "Resource type"),
+            groupable: true,
+            type: { kind: "enum", options },
+          },
           { id: "owner", label: l10n("relatedResources.owner", "Owner"), displayable: true, type: { kind: "string" } },
         ],
       };
     },
     async onRowActivate(ctx, { row }) {
       if (!row.resource) return;
-      const [configured] = await ctx.resources.resolveOpenings([row.resource]);
-      const target = configured?.target ?? (await ctx.resources.resolveMany([row.resource]))[0]?.target;
+      const [configured] = await ctx.resources.resolveOpenings([row.resource], { includeWeb: true });
+      const target =
+        configured?.target ?? (await ctx.resources.resolveMany([row.resource], { includeWeb: true }))[0]?.target;
       if (!target) throw new Error("This related resource is unavailable.");
       if (target.kind === "compound") {
         // The Side tray has one unpinned preview. Retain the results of a multi-resource opener.
@@ -90,6 +104,6 @@ export const relatedResourcesView = defineView({
         ctx.navigation.open(target.kind === "page" || target.kind === "panel" ? previewTarget(target) : target);
       }
     },
-    defaultSettings: { displayProperties: ["owner"], showChildren: false },
+    defaultSettings: { columnGrouping: "resourceType", displayProperties: ["owner"], showChildren: false },
   },
 });
