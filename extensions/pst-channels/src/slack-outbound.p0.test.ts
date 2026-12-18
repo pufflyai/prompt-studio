@@ -180,7 +180,12 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
       });
       permitted = true;
       expect(await client.stream!({ target, action: start, authorize })).toEqual({ kind: "accessDenied" });
+      const independent = { target: sourceTarget, text: "direct update", independent: true, authorize };
+      expect(await client.post(independent)).toEqual({ kind: "accessDenied" });
       expect(calls).toHaveLength(beforeRevocation);
+      // A write-only installation cannot look up the audience. A lookup here would revoke permission.
+      permitted = true;
+      expect(await client.post(independent)).toEqual({ kind: "delivered", messageId });
       onAudienceLookup = () => {};
       permitted = true;
       expect(await client.stream!({ target, action: start, authorize })).toEqual({ kind: "delivered", messageId });

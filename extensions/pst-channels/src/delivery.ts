@@ -67,6 +67,7 @@ export interface DeliveryTransport {
   post(input: {
     target: SlackTarget;
     text: string;
+    independent?: boolean;
     authorize?: () => Promise<DeliveryAuthorization>;
   }): Promise<PostResult>;
   stream?(input: {
@@ -159,12 +160,12 @@ const attemptDelivery = async ({
 
   let outcome: PostResult;
   try {
-    const authorizeWrite = () => authorize(sending);
-    outcome = await transport.post(
-      sending.target.threadTs || sending.sourceRevision
-        ? { target: sending.target, text, authorize: authorizeWrite }
-        : { target: sending.target, text },
-    );
+    outcome = await transport.post({
+      target: sending.target,
+      text,
+      independent: !sending.target.threadTs && !sending.sourceRevision,
+      authorize: () => authorize(sending),
+    });
   } catch {
     // A transport exception may occur after Slack accepted the post. Never retry it automatically.
     outcome = { kind: "uncertain" };

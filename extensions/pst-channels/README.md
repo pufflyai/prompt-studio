@@ -1,6 +1,6 @@
 # Channels for Prompt Studio
 
-Channels sets up one Slack connection per Prompt Studio project. The selected device runs it from the project folder, whether or not the project syncs with Cloud. It verifies the installed bot against the configured Slack workspace, gives destinations readable aliases, and provides a journal for final-message delivery. Verified project tasks can post to saved destinations.
+Channels sets up one Slack connection per Prompt Studio project. The selected device runs it from the project folder, whether or not the project syncs with Cloud. It verifies the installed bot against the configured Slack workspace, gives destinations readable aliases, and provides a journal for final-message delivery. Verified project tasks can post to saved destinations outside Supervisor channels.
 
 ## Install
 
@@ -30,6 +30,10 @@ pst pstdio.channels connections stop
 All configuration and inspection commands use the `pst pstdio.channels` namespace. Use `--help` for their input and expected revision fields. Pass a list result’s `nextCursor` as `--cursor` to continue browsing.
 
 ## Supervisor alerts
+
+Channels reserves automated posts in a Supervisor channel for its routine alerts. Direct task sends and tests to that channel are blocked across all aliases, including during a target change. Owners can still test the connection. For other automated messages, use a separate channel. For an incoming request, answer in its thread.
+
+If `pst pstdio.channels status` shows `supervisorAlerts: off` with Supervisor already selected, edit the source and save it again. Keep the allowed users and response mode. Verify the status becomes `active`. Check the next alert receipt before assuming delivery. If delivery fails, record the problem in Activity and avoid asking another session to resend it.
 
 Save a Slack source with **Supervisor** as its target. An enabled routine can send one message per run to its Supervisor’s default Slack source. If the default doesn’t match, Channels uses the only matching source. When several sources match and none is the default, the message stays in Activity. Use `pst pstdio.channels deliveries list` to check delivery.
 

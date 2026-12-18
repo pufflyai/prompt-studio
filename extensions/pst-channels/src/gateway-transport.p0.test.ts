@@ -39,7 +39,7 @@ test("returns only the receipt correlated to the current send", async () => {
     kind: "delivered",
     messageId: "1710000000.123456",
   });
-  expect(posts).toEqual([{ target, text: "Synthetic delivery" }]);
+  expect(posts).toEqual([{ target, text: "Synthetic delivery", independent: false }]);
   expect(writes).toHaveLength(1);
 });
 
