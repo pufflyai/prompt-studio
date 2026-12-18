@@ -90,12 +90,13 @@ visual-change:
             packages/pstdio-dashboard/public/**,packages/ui/public/font/**,design/prompt-studio-design-system.pen,\
             {extensions,.pstdio/extensions}/*/{src/**/*.{tsx,jsx,css,scss,less,html},\
             **/{webview,webviews,components,pages,views,ui,themes,styles}/**/*.{ts,js,tsx,jsx,html,css,scss,less,json},\
-            src/**/{,*-}{view,views,theme,style,styles,webview,webviews,pages}.{js,ts},src/**/themes.{js,ts},icons/**,stories/**/*.tsx}}"
-          - "!**/{test,tests,__tests__,testing,test-helpers,test-utils,test-support,*-fixtures,e2e,fixtures,fixture,__fixtures__,helpers,docs,documentation,references,server,backend}/**"
+            src/**/{,*-}{view,views,menu,toolbar,action-bar,theme,style,styles,webview,webviews,pages}.{js,ts},src/**/themes.{js,ts},icons/**,stories/**/*.tsx}}"
+          - "!**/{test,tests,__tests__,testing,test-helpers,test-utils,test-support,*-fixtures,e2e,mock,mocks,__mocks__,fixtures,fixture,__fixtures__,helpers,docs,documentation,references,server,backend}/**"
           - "!**/*.{test,spec,server,helper,helpers,fixture,fixtures,d}.*"
           - "!**/{test,testing,spec,server,helper,helpers,utils,fixture,fixtures}.*"
           - "!**/*{test-fixture,test-support,test-helpers,test-utils,-fixture,-helper,-server}*"
           - "!**/utils/**/*.{js,ts}"
+          - "!{extensions,.pstdio/extensions}/*/**/{webview,webviews,components,pages,views,ui}/**/{model,*-model,types,*-api,use-*,activity-links,ticket-properties-values,period}.{ts,js}"
           - "!**/story-{runs,data,samples}.*"
           - "!**/*.{md,mdx}"
   # Declarative SDK views and embedded UI outside the usual naming conventions.
@@ -106,12 +107,13 @@ visual-change:
           - extensions/pstdio-{agent-quotas,artifacts,base-themes,cloud,home,notes,onboarding,performance,planner,session-browser,skill-browser,terminal,workspaces}/extension.ts
           - .pstdio/extensions/extension-lab/src/{apps/marmalade/marmalade-action-bar,definition,examples/scribble,examples/zipline,scribble-tree}.ts
           - .pstdio/extensions/pstdio-decision-book/src/{navigation,resources}.ts
-          - extensions/canvas/src/{frame-themes,frames/assets,navigation}.ts
-          - extensions/cloud-control/src/{deployed-directory,deployed-machine,deployed-workbench,native-tables,workbench}.ts
+          - extensions/canvas/src/{controller/runtime,frame-themes,frames/assets,navigation,navigation-tree}.ts
+          - extensions/cloud-control/src/{deployed-directory,deployed-machine,deployed-workbench,lab-navigation,native-tables,workbench}.ts
           - extensions/pst-agents/src/{agent-directory,editors,run-review}.ts
           - extensions/pst-channels/src/settings.ts
           - extensions/pstdio-notes/src/tree.ts
           - extensions/pstdio-planner/src/ui-contributions.ts
-          - extensions/pstdio-skill-browser/src/browser.ts
+          - extensions/pstdio-planner/src/commands/ticket-{files,sessions,sub-tickets,workspaces}-tree.ts
+          - extensions/pstdio-skill-browser/src/{browser,skill-navigation}.ts
           - extensions/pstdio-terminal/src/terminal.ts
-          - extensions/pstdio-workspaces/src/{files,related-resources,sidebar}.ts
+          - extensions/pstdio-workspaces/src/{files,related-resources,sidebar,workspace-sessions}.ts
