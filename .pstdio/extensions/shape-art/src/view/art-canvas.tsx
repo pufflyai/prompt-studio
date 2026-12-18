@@ -6,41 +6,63 @@ import { renderPiece } from "../art/render";
 interface ArtCanvasProps {
   recipe: Recipe;
   label: string;
+  thumbnail?: boolean;
 }
 
-// Preview at a capped resolution so edits stay responsive; export repaints at full size.
-const PREVIEW_PIXELS = 1400 * 800;
+// Yield to input and paint between thumbnails. Unmounted galleries cancel their pending paints.
+const queue = new Set<() => void>();
+let scheduled = false;
+const next = () => {
+  const paint = queue.values().next().value;
+  if (!paint) {
+    scheduled = false;
+    return;
+  }
+  queue.delete(paint);
+  requestAnimationFrame(next);
+  paint();
+};
 
-export const ArtCanvas = (props: ArtCanvasProps) => {
-  const { recipe, label } = props;
+export const ArtCanvas = ({ recipe, label, thumbnail }: ArtCanvasProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [painting, setPainting] = useState(false);
-
+  const [painting, setPainting] = useState(true);
+  const key = JSON.stringify(recipe);
   useEffect(() => {
+    const current: Recipe = JSON.parse(key);
     setPainting(true);
-    // Let the spinner paint before the synchronous render blocks the thread.
-    const timer = setTimeout(() => {
-      const scale = Math.min(1, Math.sqrt(PREVIEW_PIXELS / (recipe.width * recipe.height)));
-      const { width, height, pixels } = renderPiece(recipe, scale);
+    const paint = () => {
       const canvas = canvasRef.current;
-      if (canvas) {
-        canvas.width = width;
-        canvas.height = height;
-        canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0);
-      }
+      if (!canvas) return;
+      const limit = thumbnail ? 240 * 150 : 1400 * 800;
+      const scale = Math.min(1, Math.sqrt(limit / (current.width * current.height)));
+      const { width, height, pixels } = renderPiece(current, scale);
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0);
       setPainting(false);
-    }, 30);
-    return () => clearTimeout(timer);
-  }, [recipe]);
+    };
+    if (!thumbnail) {
+      const timer = setTimeout(paint, 50);
+      return () => clearTimeout(timer);
+    }
+    queue.add(paint);
+    if (!scheduled) {
+      scheduled = true;
+      requestAnimationFrame(next);
+    }
+    return () => {
+      queue.delete(paint);
+    };
+  }, [key, thumbnail]);
 
   return (
-    <Box position="relative" flex="1" minH="0" minW="0">
-      <Box position="absolute" inset="0" display="flex" alignItems="center" justifyContent="center" p="lg">
-        <Box asChild maxW="full" maxH="full" borderRadius="md" boxShadow="md">
+    <Box position="relative" w="full" h="full" minH="0" minW="0">
+      <Box position="absolute" inset="0" display="flex" alignItems="center" justifyContent="center">
+        <Box asChild w="full" h="full" objectFit="contain" opacity={painting ? 0.4 : 1}>
           <canvas ref={canvasRef} aria-label={label} />
         </Box>
       </Box>
-      {painting ? <Spinner position="absolute" top="md" right="md" size="sm" color="fg.muted" /> : null}
+      {painting ? <Spinner position="absolute" top="sm" right="sm" size="sm" color="fg.muted" /> : null}
     </Box>
   );
 };
