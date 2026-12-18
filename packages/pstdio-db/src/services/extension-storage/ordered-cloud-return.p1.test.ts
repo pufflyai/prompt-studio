@@ -6,7 +6,8 @@ import type { Json } from "pstdio-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
 import { storage_ordered_operations as operations, projects } from "../../db/schemas.pg";
 import { createDocumentStorageDBService } from "./document-storage";
-import { orderedReturnLimits, readOrderedReturnState } from "./ordered-return";
+import { withOrderedOwner } from "./ordered-journal";
+import { orderedReturnLimits, readOrderedReturnState, setOrderedReturnState } from "./ordered-return";
 import { orderedOwnerWhere } from "./ordered-sql";
 import { createRelay } from "./record-stream-relay.fixture";
 
@@ -96,7 +97,7 @@ const devices = async () => {
     await desktop.sync.synchronize();
     await laptop.sync.synchronize();
   };
-  return { laptop, desktop, sync, projectId };
+  return { laptop, desktop, sync, projectId, owner };
 };
 
 const seeded = async (tickets: Record<string, Json>) => {
@@ -150,16 +151,11 @@ test("signing out keeps every edit, folds unsent saves and keeps one pending sav
   expect(await laptop.pending()).toBe(0);
 });
 
-test("repeated status reads reuse the unsent-save summary until a pending save changes", async () => {
-  const { laptop } = await seeded({ "PS-1": { title: "Seed" }, "PS-3": { title: "Three" } });
-  await laptop.service.cloudReturn.signOut();
-  await laptop.save("PS-1", { set: { "/title": "Edited offline" } });
-  await laptop.save("PS-3", { set: { "/assignee": "Ben" } });
-  const first = await laptop.status();
+const countPendingPages = (db: Awaited<ReturnType<typeof createDb>>["db"]) => {
   // Count reads that load whole pending saves, as paging the backlog does.
   let pageReads = 0;
-  const transaction = laptop.db.transaction.bind(laptop.db);
-  laptop.db.transaction = ((run: Parameters<typeof transaction>[0], ...rest: unknown[]) =>
+  const transaction = db.transaction.bind(db);
+  db.transaction = ((run: Parameters<typeof transaction>[0], ...rest: unknown[]) =>
     transaction(
       (tx) => {
         const select = tx.select.bind(tx);
@@ -177,12 +173,58 @@ test("repeated status reads reuse the unsent-save summary until a pending save c
       },
       ...(rest as []),
     )) as typeof transaction;
+  return () => pageReads;
+};
+
+test("status forgets pending saves when their owner leaves return review", async () => {
+  const { laptop, owner, projectId } = await seeded({ "PS-1": { title: "Seed" } });
+  await laptop.service.cloudReturn.signOut();
+  await laptop.save("PS-1", { set: { "/title": "Edited offline" } });
+  const first = await laptop.status();
+  const mark = (state: "held" | "signed-out" | null) =>
+    withOrderedOwner(laptop.db, owner, (_journal, tx) => setOrderedReturnState(tx, owner, state));
+  await mark("held");
+  await laptop.service.cloudReturn.apply(projectId);
+  // Re-enter before upload with exactly the same pending rows.
+  await mark("signed-out");
+  const pages = countPendingPages(laptop.db);
   expect(await laptop.status()).toEqual(first);
-  expect(pageReads).toBe(0);
+  expect(pages()).toBeGreaterThan(0);
+
+  await mark(null);
+  expect((await laptop.status()).changed.total).toBe(0);
+  await mark("signed-out");
+  const before = pages();
+  expect(await laptop.status()).toEqual(first);
+  expect(pages()).toBeGreaterThan(before);
+});
+
+test("cached status counts every pending record beyond the listed slice", async () => {
+  const { laptop } = await seeded({ "PS-1": { title: "Seed" } });
+  await laptop.service.cloudReturn.signOut();
+  await laptop.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: Array.from({ length: 51 }, (_, i) => ({ recordId: `new-${i}`, replace: { title: "New" } })),
+  });
+  const first = await laptop.status();
+  expect(first.changed.total).toBe(51);
+  expect(first.changed.records).toHaveLength(50);
+  expect(await laptop.status()).toEqual(first);
+});
+
+test("repeated status reads reuse the unsent-save summary until a pending save changes", async () => {
+  const { laptop } = await seeded({ "PS-1": { title: "Seed" }, "PS-3": { title: "Three" } });
+  await laptop.service.cloudReturn.signOut();
+  await laptop.save("PS-1", { set: { "/title": "Edited offline" } });
+  await laptop.save("PS-3", { set: { "/assignee": "Ben" } });
+  const first = await laptop.status();
+  const pageReads = countPendingPages(laptop.db);
+  expect(await laptop.status()).toEqual(first);
+  expect(pageReads()).toBe(0);
   // A later save folds into a new pending save, so the next read sees it.
   await laptop.save("PS-1", { set: { "/status": "Done" } });
   const next = await laptop.status();
-  expect(pageReads).toBeGreaterThan(0);
+  expect(pageReads()).toBeGreaterThan(0);
   expect(next.changed.records.find((record) => record.recordId === "PS-1")?.fields).toEqual(["/status", "/title"]);
 });
 

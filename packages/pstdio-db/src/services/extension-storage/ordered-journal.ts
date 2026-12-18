@@ -207,16 +207,15 @@ export const createOrderedJournal = (tx: Transaction, owner: StorageOwner, settl
       return rows.map((row) => local(row)!);
     },
     /**
-     * Identifies the pending saves without reading their payloads. A pending envelope is never
-     * rewritten in place: queuing, restoring, settling and dropping each add or remove a pending row
-     * or give it a new sequence, so equal versions have equal pending saves.
+     * Include the verified content fingerprint as well as queue position so replacing a save
+     * invalidates its summary without reading the envelope.
      */
     async pendingVersion() {
       const [row] = await tx
         .select({
           version: sql<
             string | null
-          >`md5(string_agg(${operations.operation_id} || ':' || ${operations.local_sequence}, ',' ORDER BY ${operations.local_sequence}))`,
+          >`md5(string_agg(${operations.fingerprint} || ':' || ${operations.local_sequence}, ',' ORDER BY ${operations.local_sequence}))`,
         })
         .from(operations)
         .where(pendingWhere());

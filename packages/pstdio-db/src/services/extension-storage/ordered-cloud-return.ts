@@ -100,10 +100,19 @@ export const createOrderedCloudReturn = (
 ) => {
   const run = <T>(owner: StorageOwner, action: Parameters<typeof withOrderedOwner<T>>[2]) =>
     withOrderedOwner(db, owner, action);
-  // Every local save asks for its project's status again. Folding the whole unsent backlog each time
-  // made a busy project's saves cost more the longer it was away, so each owner's summary is kept
-  // until its pending saves change.
-  const summaries = new Map<string, { version: string; summary: OrderedReturnSummary }>();
+  // Keep only the listed slice and totals. Drop owners on apply/discard or when status no
+  // longer sees their return marker. Evict the least recently read project after 32 projects
+  // so deleted projects that never request status again cannot accumulate.
+  type Summary = { version: string; total: number } & OrderedReturnSummary;
+  const summaries = new Map<string, Map<string, Summary>>();
+  const projectSummaries = (projectId: string, active: Set<string>) => {
+    const entries = summaries.get(projectId) ?? new Map<string, Summary>();
+    summaries.delete(projectId);
+    for (const id of entries.keys()) if (!active.has(id)) entries.delete(id);
+    if (active.size) summaries.set(projectId, entries);
+    if (summaries.size > 32) summaries.delete(summaries.keys().next().value!);
+    return entries;
+  };
   const each = async (
     rows: { workbenchId: string; extensionId: string }[],
     action: (owner: StorageOwner) => Promise<boolean>,
@@ -111,7 +120,10 @@ export const createOrderedCloudReturn = (
     const failures: unknown[] = [];
     for (const owner of rows) {
       try {
-        if (await action(owner)) deps.changed(owner);
+        if (await action(owner)) {
+          summaries.get(owner.workbenchId)?.delete(owner.extensionId);
+          deps.changed(owner);
+        }
       } catch (error) {
         // One owner never keeps the rest of the device signed in.
         failures.push(error);
@@ -186,21 +198,22 @@ export const createOrderedCloudReturn = (
     async status(projectId: string): Promise<CloudReturnStatus> {
       assertStorageProjectAdmitted(db, projectId);
       const rows = (await withStates(db, await joinedOwners(db, [projectId]))).filter((row) => row.state);
+      const entries = projectSummaries(projectId, new Set(rows.map((row) => row.extensionId)));
       const changed: CloudReturnStatus["changed"] = { total: 0, deletions: 0, records: [] };
       for (const row of rows) {
         const owner = { workbenchId: row.workbenchId, extensionId: row.extensionId };
         // Admission finishes conversion before this read-only status is available.
         const summary = await db.transaction(async (tx) => {
           const journal = createOrderedJournal(tx, owner);
-          const key = JSON.stringify([owner.workbenchId, owner.extensionId]);
           const version = await journal.pendingVersion();
-          const cached = summaries.get(key);
-          if (cached?.version === version) return cached.summary;
-          const next = await orderedReturnSummary(journal);
-          summaries.set(key, { version, summary: next });
+          const cached = entries.get(owner.extensionId);
+          if (cached?.version === version) return cached;
+          const { records, deletions } = await orderedReturnSummary(journal);
+          const next = { version, total: records.length, deletions, records: records.slice(0, listed) };
+          entries.set(owner.extensionId, next);
           return next;
         });
-        changed.total += summary.records.length;
+        changed.total += summary.total;
         changed.deletions += summary.deletions;
         for (const record of summary.records.slice(0, listed - changed.records.length))
           changed.records.push({
