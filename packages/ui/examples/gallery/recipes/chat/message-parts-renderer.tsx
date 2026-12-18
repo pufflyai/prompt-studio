@@ -25,14 +25,15 @@ const assistantMessageWithHiddenTokenUsage: SessionMessage = {
     { type: "token_usage", inputTokens: 12840, outputTokens: 912, cacheReadTokens: 6400 },
   ],
 };
-const sampleImageDataUrl =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=";
+const sampleImageDataUrl = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><rect width="480" height="270" fill="#e8eef7"/><rect x="40" y="105" width="120" height="60" rx="8" fill="#4a6fa5"/><rect x="320" y="105" width="120" height="60" rx="8" fill="#6b8f71"/><path d="M160 135h160" stroke="#333" stroke-width="3"/></svg>',
+)}`;
 const userMessageWithAttachments: SessionMessage = {
   id: "user-with-attachments",
   role: "user",
   parts: [
     { type: "text", text: "What do you see in these?" },
-    { type: "file", fileId: "img-1", filename: "diagram.png", mediaType: "image/png", url: sampleImageDataUrl },
+    { type: "file", fileId: "img-1", filename: "diagram.svg", mediaType: "image/svg+xml", url: sampleImageDataUrl },
     { type: "file", fileId: "doc-1", filename: "notes.txt", mediaType: "text/plain", url: "/files/notes.txt" },
   ],
 };

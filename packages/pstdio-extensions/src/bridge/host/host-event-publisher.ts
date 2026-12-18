@@ -8,6 +8,7 @@ import type { HostEventMessage } from "../contract";
 export interface HostEventPublisher {
   emit(message: HostEventMessage): void;
   bind(sink: (message: HostEventMessage) => void, isFrameCurrent?: () => boolean): void;
+  isConnected(): boolean;
   captureConnection(): () => boolean;
   onDisconnect(listener: () => void): () => void;
   /** Drop the current sink and return to buffering until the next bind. */
@@ -31,6 +32,7 @@ export const createHostEventPublisher = (): HostEventPublisher => {
       isFrameCurrent = isCurrent;
       while (pending.length > 0) next(pending.shift() as HostEventMessage);
     },
+    isConnected: () => sink !== null && isFrameCurrent?.() !== false,
     captureConnection() {
       const connected = revision;
       const isCurrent = isFrameCurrent;
