@@ -27,7 +27,7 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
     stopped: t(l10n("settings.off", "Off")),
     queued: t(l10n("settings.connecting", "Connecting…")),
     starting: t(l10n("settings.connecting", "Connecting…")),
-    verified: t(l10n("settings.connected", "Connected")),
+    verified: `✓ ${t(l10n("settings.connected", "Connected"))}`,
     credential_unavailable: t(
       l10n("settings.credentialUnavailable", "Disconnect Slack and save. Check the tokens before reconnecting."),
     ),
@@ -88,7 +88,21 @@ const form = defineView({
       const enabled = editing || (value?.desired ?? true);
       const locked = Boolean(value?.desired || value?.runId);
       // Sources cannot change while the tokens are being edited.
-      const sources = editing ? null : await sourceSettings(ctx, value, t).catch(() => null);
+      const sources = editing
+        ? null
+        : await sourceSettings(ctx, value, t).catch(() => ({
+            groups: [
+              {
+                id: "sources",
+                title: t(l10n("sources.title", "Sources")),
+                description: t(
+                  l10n("sources.unavailable", "Could not load sources. Reopen Slack settings to try again."),
+                ),
+                params: [],
+              },
+            ],
+            actionBindings: [],
+          }));
       const connectionActions = [];
       if (value && locked && !editing) connectionActions.push("edit-connection");
       if (value && editing && !locked) connectionActions.push("cancel-connection-edit");
@@ -112,18 +126,26 @@ const form = defineView({
             id: "connection",
             title: value?.teamName ?? t(l10n("sources.workspace", "Workspace")),
             description: connectionSummary(t, value, input?.supportsCredentialFields),
-            params: value
-              ? [
-                  {
-                    id: "enabled",
-                    type: "boolean",
-                    name: t(l10n("settings.enabled", "Connect to Slack")),
-                    defaultValue: enabled,
-                  },
-                  ...(locked ? savedTokens(t, value) : []),
-                ]
-              : [],
+            collapsible: locked,
+            defaultCollapsed: true,
+            params: value && locked ? savedTokens(t, value) : [],
           },
+          ...(value
+            ? [
+                {
+                  id: "connect",
+                  title: "",
+                  params: [
+                    {
+                      id: "enabled",
+                      type: "boolean" as const,
+                      name: t(l10n("settings.enabled", "Connect")),
+                      defaultValue: enabled,
+                    },
+                  ],
+                },
+              ]
+            : []),
           ...(sources?.groups ?? []),
         ],
         values: { revision: record.revision, enabled },

@@ -227,7 +227,13 @@ test("one Slack connection has independent sources with one target each, includi
   expect(allowsInbound(b, { ...event, teamId: "T999" })).toBe(false);
   expect(allowsInbound({ ...b!, allowEveryone: false }, event)).toBe(false);
   const form = await channelSettings.body.query(ctx);
-  expect(form.groups?.map((g) => g.id)).toEqual(["connection", "C123", "C456"]);
+  expect(form.groups?.map((g) => g.id)).toEqual(["connection", "connect", "sources", "C123", "C456"]);
+  expect(form.actionBindings.find((a) => a.id === "add-source")?.groupId).toBe("sources");
+  expect(form.groups?.slice(2)).toMatchObject([
+    { id: "sources", params: [] },
+    { id: "C123", collapsible: true, defaultCollapsed: true, params: [] },
+    { id: "C456", collapsible: true, defaultCollapsed: true, params: [] },
+  ]);
   const edit = await action(ctx, "edit-source", "C123");
   expect(edit).toMatchObject({ allow: "U123", respond: "threads", harness });
   await expect(saveSource.run(ctx, first)).rejects.toThrow("already");
@@ -249,7 +255,7 @@ test("one Slack connection has independent sources with one target each, includi
     supervisorAlerts: "off",
   });
   const updated = await channelSettings.body.query(ctx);
-  expect(updated.groups?.map((g) => g.id)).toEqual(["connection", "C456"]);
+  expect(updated.groups?.map((g) => g.id)).toEqual(["connection", "connect", "sources", "C456"]);
   expect((await readBinding(storage, "C456")).value).toEqual(secondSource);
   expect((await readBinding(storage, "C123")).value?.enabled).toBe(false);
   await expect(removeSource.run(ctx, remove)).rejects.toThrow("changed");

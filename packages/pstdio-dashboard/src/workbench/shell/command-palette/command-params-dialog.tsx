@@ -1,4 +1,4 @@
-import { Button, CloseButton, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, CloseButton, HStack, Input, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import {
   ActionErrorSlot,
   AlertMessage,
@@ -43,6 +43,8 @@ export interface CommandParamsRequest {
 export type { CommandParamFieldProps, CommandParamFieldRenderer } from "./command-param-field";
 
 interface CommandParamsDialogProps {
+  inline?: boolean;
+  disabled?: boolean;
   workbench?: WorkbenchCore;
   request: CommandParamsRequest | null;
   renderParamField?: CommandParamFieldRenderer;
@@ -139,7 +141,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     return invalid;
   };
   const run = async () => {
-    if (submitting || unresolved) return;
+    if (props.disabled || submitting || unresolved) return;
     const invalid = validationErrors();
     setFieldErrors(invalid);
     if (Object.keys(invalid).length > 0) return;
@@ -191,10 +193,108 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
   };
 
   const isValid =
+    !props.disabled &&
     (!titleParam || String(values[titleParam] ?? "").trim().length > 0) &&
     !unresolved &&
     Object.keys(validationErrors()).length === 0 &&
     entries.every((entry) => !entry.required || isFilled(entry, values[entry.key]));
+
+  const fieldsDisabled = submitting || Boolean(props.disabled);
+  const FieldContainer = props.inline ? Stack : Fragment;
+  const fields = (
+    <>
+      {entries.map((entry) => {
+        const state = options.states[entry.key];
+        const dynamic = entry.options && !Array.isArray(entry.options);
+        const fullWidth = props.inline || entry.key === titleParam;
+        const fieldProps = {
+          fullWidth,
+          changeDelay: fullWidth ? 0 : undefined,
+          entry: dynamic ? { ...entry, options: state?.options ?? [] } : entry,
+          value: values[entry.key],
+          disabled: fieldsDisabled || Boolean(dynamic && state?.status !== "ready"),
+          onChange: (value: CommandParamValue) => setValue(entry.key, value),
+          onUpdateValue: (update: (current: CommandParamValue) => CommandParamValue) =>
+            setValues((current) => ({ ...current, [entry.key]: update(current[entry.key]) })),
+          onValidationChange: (error: string | undefined) =>
+            setCustomFieldErrors((current) =>
+              current[entry.key] === error ? current : { ...current, [entry.key]: error },
+            ),
+        };
+        const custom = renderParamField?.({ ...fieldProps, context: request?.context });
+        return (
+          <FieldContainer key={entry.key}>
+            {entry.key === titleParam && entry.type === "text" ? (
+              <Stack px="sm" py="2xs">
+                <Input
+                  aria-label={entry.label ?? translate("name")}
+                  placeholder={entry.label ?? translate("name")}
+                  value={String(values[entry.key] ?? "")}
+                  disabled={fieldProps.disabled}
+                  aria-invalid={Boolean(fieldErrors[entry.key])}
+                  onFocus={(event) => event.target.select()}
+                  onChange={(event) => setValue(entry.key, event.target.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" &&
+                      !event.defaultPrevented &&
+                      !event.nativeEvent.isComposing &&
+                      isValid &&
+                      !submitting
+                    ) {
+                      event.preventDefault();
+                      void run();
+                    }
+                  }}
+                />
+              </Stack>
+            ) : (
+              (custom ?? <CommandParamField {...fieldProps} />)
+            )}
+            {dynamic ? <CommandOptionStatus state={state} onRetry={() => options.retry(entry.key)} /> : null}
+            {fieldErrors[entry.key] ? (
+              <Text role="alert" px="sm" textStyle="paragraph/XS/regular" color="fg.error">
+                {fieldErrors[entry.key]}
+              </Text>
+            ) : null}
+          </FieldContainer>
+        );
+      })}
+    </>
+  );
+  const buttons = (
+    <>
+      {unresolved ? <UnresolvedSubmission submission={unresolved} onClose={close} onDiscard={close} /> : null}
+      {error ? (
+        <ActionErrorSlot edge="above">
+          <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
+        </ActionErrorSlot>
+      ) : null}
+      <HStack gap="2">
+        <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
+          {translate("cancel")}
+        </Button>
+        <Button size="sm" variant="primary" disabled={!isValid} loading={submitting} onClick={() => void run()}>
+          {request.submitLabel ?? (titleParam ? translate("save") : translate("run"))}
+        </Button>
+      </HStack>
+    </>
+  );
+  if (props.inline)
+    return (
+      <Stack gap="md" borderTopWidth="1px" borderColor="border.subtle" pt="sm">
+        <SimpleGrid
+          columns={2}
+          gap="sm"
+          css={{ "@container settings (max-width: 27rem)": { gridTemplateColumns: "minmax(0, 1fr)" } }}
+        >
+          {fields}
+        </SimpleGrid>
+        <HStack justify="end" position="relative">
+          {buttons}
+        </HStack>
+      </Stack>
+    );
 
   return (
     <Dialog.Root
@@ -235,82 +335,10 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
             <ScrollArea h="full" contentProps={{ px: "sm", py: "md" }}>
               {/* Fields carry the param editor's own row padding, so the form is a
                   flush stack of rows rather than rows spaced twice over. */}
-              <Stack gap="0">
-                {entries.map((entry) => {
-                  const state = options.states[entry.key];
-                  const dynamic = entry.options && !Array.isArray(entry.options);
-                  const fieldProps = {
-                    fullWidth: entry.key === titleParam,
-                    changeDelay: entry.key === titleParam ? 0 : undefined,
-                    entry: dynamic ? { ...entry, options: state?.options ?? [] } : entry,
-                    value: values[entry.key],
-                    disabled: submitting || Boolean(dynamic && state?.status !== "ready"),
-                    onChange: (value: CommandParamValue) => setValue(entry.key, value),
-                    onUpdateValue: (update: (current: CommandParamValue) => CommandParamValue) =>
-                      setValues((current) => ({ ...current, [entry.key]: update(current[entry.key]) })),
-                    onValidationChange: (error: string | undefined) =>
-                      setCustomFieldErrors((current) =>
-                        current[entry.key] === error ? current : { ...current, [entry.key]: error },
-                      ),
-                  };
-                  const custom = renderParamField?.({ ...fieldProps, context: request?.context });
-                  return (
-                    <Fragment key={entry.key}>
-                      {entry.key === titleParam && entry.type === "text" ? (
-                        <Stack px="sm" py="2xs">
-                          <Input
-                            aria-label={entry.label ?? translate("name")}
-                            placeholder={entry.label ?? translate("name")}
-                            value={String(values[entry.key] ?? "")}
-                            disabled={fieldProps.disabled}
-                            aria-invalid={Boolean(fieldErrors[entry.key])}
-                            onFocus={(event) => event.target.select()}
-                            onChange={(event) => setValue(entry.key, event.target.value)}
-                            onKeyDown={(event) => {
-                              if (
-                                event.key === "Enter" &&
-                                !event.defaultPrevented &&
-                                !event.nativeEvent.isComposing &&
-                                isValid &&
-                                !submitting
-                              ) {
-                                event.preventDefault();
-                                void run();
-                              }
-                            }}
-                          />
-                        </Stack>
-                      ) : (
-                        (custom ?? <CommandParamField {...fieldProps} />)
-                      )}
-                      {dynamic ? <CommandOptionStatus state={state} onRetry={() => options.retry(entry.key)} /> : null}
-                      {fieldErrors[entry.key] ? (
-                        <Text role="alert" px="sm" textStyle="paragraph/XS/regular" color="fg.error">
-                          {fieldErrors[entry.key]}
-                        </Text>
-                      ) : null}
-                    </Fragment>
-                  );
-                })}
-              </Stack>
+              <Stack gap="0">{fields}</Stack>
             </ScrollArea>
           </Dialog.Body>
-          <Dialog.Footer position="relative">
-            {unresolved ? <UnresolvedSubmission submission={unresolved} onClose={close} onDiscard={close} /> : null}
-            {error ? (
-              <ActionErrorSlot edge="above">
-                <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
-              </ActionErrorSlot>
-            ) : null}
-            <HStack gap="2">
-              <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
-                {translate("cancel")}
-              </Button>
-              <Button size="sm" variant="primary" disabled={!isValid} loading={submitting} onClick={() => void run()}>
-                {request.submitLabel ?? (titleParam ? translate("save") : translate("run"))}
-              </Button>
-            </HStack>
-          </Dialog.Footer>
+          <Dialog.Footer position="relative">{buttons}</Dialog.Footer>
         </Dialog.Content>
       </Dialog.Positioner>
     </Dialog.Root>

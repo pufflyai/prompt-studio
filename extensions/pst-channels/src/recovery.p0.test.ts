@@ -126,7 +126,6 @@ test("connect once with credentials, then configure channels separately", async 
   await writeConnection(storage, queued.record, { ...queued.value!, health: "verified" });
   expect((await form.query(ctx)).actionBindings.map((item) => item.id)).toEqual(["edit-connection", "add-source"]);
   expect(active.groups?.[0]?.params).toMatchObject([
-    { id: "enabled" },
     { id: "botToken", type: "readOnly", value: "••••••••" },
     { id: "appToken", type: "readOnly", value: "••••••••" },
   ]);
@@ -168,9 +167,9 @@ test("Edit connection warns, disconnects and unlocks the tokens until saving rec
   });
   const editing = await query();
   expect(editing.credentialFields?.CHANNELS_SLACK_BOT_TOKEN).toBe("Slack bot token");
-  expect(editing.groups?.map((group) => group.id)).toEqual(["connection"]);
+  expect(editing.groups?.map((group) => group.id)).toEqual(["connection", "connect"]);
   expect(editing.groups?.[0]?.description).toContain("Save to reconnect");
-  expect(editing.groups?.[0]?.params.map((param) => param.id)).toEqual(["enabled"]);
+  expect(editing.groups?.[1]?.params.map((param) => param.id)).toEqual(["enabled"]);
   expect(editing.values).toMatchObject({ enabled: true });
   expect(editing.actionBindings.map((item) => item.id)).toEqual(["cancel-connection-edit"]);
   const values = editing.values ?? {};
@@ -180,6 +179,14 @@ test("Edit connection warns, disconnects and unlocks the tokens until saving rec
   expect(saved).toMatchObject({ desired: true, inboundAppId: "A456", teamName: "Acme" });
   expect(saved).not.toHaveProperty("editing");
   expect(runs).toEqual(["slack:2"]);
+});
+
+test("starting Slack outside settings ends a connection edit", async () => {
+  const { ctx, storage, query, startEditing } = await editable();
+  await startEditing();
+  await connectionCommands.start.run(ctx, {});
+  expect((await readConnection(storage)).value).not.toHaveProperty("editing");
+  expect((await query()).actionBindings.map((item) => item.id)).toContain("edit-connection");
 });
 
 test("Cancel editing reconnects with the saved tokens", async () => {
@@ -221,7 +228,6 @@ test("a verified bot connection without an app token shows it is sending only, w
   const host = await channelSettings.body.query(ctx, { renderer, supportsCredentialFields: true });
   expect(host.actionBindings.map((item) => item.id)).toEqual(["edit-connection"]);
   expect(host.groups?.[0]?.params).toMatchObject([
-    { id: "enabled" },
     { id: "botToken", value: "••••••••" },
     { id: "appToken", value: "Not set" },
   ]);
@@ -495,7 +501,7 @@ test("Settings uses the French bundle for connection status, controls and creden
   const group = form.groups?.[0];
   expect(group?.description).toBeTruthy();
   expect(group?.description).toBe(french["settings.credentialUnavailable"]);
-  expect(group?.params[0]?.name).toBe(french["settings.enabled"]);
+  expect(form.groups?.[1]?.params[0]?.name).toBe(french["settings.enabled"]);
   expect(form.credentialFields).toBeUndefined();
 });
 
@@ -518,10 +524,10 @@ test("Slack lists only active sources for the current installation", async () =>
     agentTarget: { agentId: "project-agent", revision: "r1" },
   };
   await writeBinding(storage, { ...binding, appId: "A999" });
-  expect((await form.query(ctx)).groups).toHaveLength(1);
+  expect((await form.query(ctx)).groups?.map((group) => group.id)).toEqual(["connection", "connect", "sources"]);
   await writeBinding(storage, binding);
   const result = await form.query(ctx);
-  expect(result.groups?.[1]).toMatchObject({ id: "C123", title: "C123", description: "Supervisor" });
+  expect(result.groups?.[3]).toMatchObject({ id: "C123", title: "Channel C123", defaultCollapsed: true });
   expect(result.actionBindings.find((action) => action.id === "edit-source")?.params).toMatchObject({
     allow: "U123",
     target: "supervisor/project-agent",
@@ -596,11 +602,7 @@ test("first-time Slack setup distinguishes bot verification, the default binding
   expect(await status()).toMatchObject({ defaultReplies: "no_default", supervisorAlerts: "off" });
   await channelCommands.createDestination.run(ctx, { alias: "default", channelId: "C123" });
   expect(await status()).toMatchObject({ defaultReplies: "needs_binding" });
-  expect((await form.query(ctx)).groups?.[0]?.params.map((item) => item.id)).toEqual([
-    "enabled",
-    "botToken",
-    "appToken",
-  ]);
+  expect((await form.query(ctx)).groups?.[0]?.params.map((item) => item.id)).toEqual(["botToken", "appToken"]);
   const binding = {
     schema: 1 as const,
     generation: 1,
@@ -637,6 +639,8 @@ test("unreadable setup records leave the connection status and disconnect contro
     supervisorAlerts: "unavailable",
   });
   const form = await channelSettings.body.query(ctx);
-  expect(form.groups?.[0]?.params.map((item) => item.id)).toEqual(["enabled", "botToken", "appToken"]);
-  expect(form.groups?.[0]?.params[0]).toMatchObject({ id: "enabled", defaultValue: true });
+  expect(form.groups?.[0]?.params.map((item) => item.id)).toEqual(["botToken", "appToken"]);
+  expect(form.groups?.[1]?.params[0]).toMatchObject({ id: "enabled", defaultValue: true });
+  expect(form.groups?.[2]).toMatchObject({ id: "sources", description: expect.any(String) });
+  expect(form.actionBindings.map((item) => item.id)).toEqual(["edit-connection"]);
 });

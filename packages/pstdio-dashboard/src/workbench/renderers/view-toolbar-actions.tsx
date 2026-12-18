@@ -1,5 +1,5 @@
-import { Button, HStack, IconButton, Separator } from "@chakra-ui/react";
-import { ActionErrorSlot, AlertMessage, ResourceActionMenu } from "@pstdio/ui";
+import { Box, Button, HStack, IconButton, Separator } from "@chakra-ui/react";
+import { ActionErrorSlot, AlertMessage, ResourceActionMenu, SettingsGroup } from "@pstdio/ui";
 import { type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { WorkbenchCommandExecutionContext, WorkbenchCore } from "../model";
 import type { ViewToolbarAction } from "../model/registries/renderers/view-toolbar-action";
@@ -13,7 +13,7 @@ import { TreeParamsDialog } from "./tree/tree-params-dialog";
 interface ViewToolbarActionsProps {
   workbench: WorkbenchCore;
   actions?: ViewToolbarAction[];
-  settings?: { menuLabel: string; disabled: boolean };
+  settings?: { menuLabel: string; disabled: boolean; group?: boolean; inline?: { title: string; id: string } };
   context?: WorkbenchCommandExecutionContext;
   renderParamField?: CommandParamFieldRenderer;
 }
@@ -39,6 +39,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
     const draft = guard.getActions();
     return Boolean(props.settings && (draft?.dirty || draft?.saving));
   });
+  const inline = props.settings?.inline;
   const locked = Boolean(props.settings?.disabled || savingOrDirty);
   const [request, setRequest] = useState<TreeActionParamsRequest | null>(null);
   const [error, setError] = useState<string>();
@@ -56,12 +57,12 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
   // the current actions in case a refresh locked the form or removed the item.
   const available = useRef<typeof items>([]);
   useLayoutEffect(() => {
-    if (locked) setRequest(null);
+    if (locked && !inline) setRequest(null);
     available.current = locked ? [] : items;
     return () => {
       available.current = [];
     };
-  }, [items, locked]);
+  }, [items, locked, inline]);
   const invoke = (id: string) => {
     const item = available.current.find((action) => action.id === id);
     if (!item || item.disabled) return;
@@ -71,6 +72,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
   const alert = error ? (
     <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
   ) : null;
+  const edit = items.find((item) => item.id === inline?.id);
   const secondary = new Set(settingsActions(actions, props.settings));
   const menu = items
     .filter((item) => secondary.has(item.id))
@@ -83,26 +85,40 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
       isDisabled: locked || item.disabled,
       icon: item.icon as ReactNode,
     }));
-  return (
+  const toolbar = (
     <>
       <HStack gap="xs" position="relative" wrap={props.settings ? "wrap" : undefined}>
         {!props.settings && items.length > 0 ? <Separator orientation="vertical" height="{spacing.lg}" /> : null}
         {items
-          .filter((item) => !secondary.has(item.id))
-          .map((item) => (
-            <Button
-              key={item.id}
-              size="xs"
-              variant={
-                actions?.find((action) => action.id === item.id)?.presentation === "primary" ? "primary" : "outline"
-              }
-              disabled={locked || item.disabled}
-              onClick={() => invoke(item.id)}
-            >
-              {item.icon as ReactNode}
-              {item.label}
-            </Button>
-          ))}
+          .filter((item) => !secondary.has(item.id) && item !== edit)
+          .map((item) =>
+            props.settings?.group && item.icon && actions?.find((action) => action.id === item.id)?.icon ? (
+              <IconButton
+                key={item.id}
+                aria-label={item.label}
+                title={item.label}
+                size="xs"
+                variant="outline"
+                disabled={locked || item.disabled}
+                onClick={() => invoke(item.id)}
+              >
+                {item.icon as ReactNode}
+              </IconButton>
+            ) : (
+              <Button
+                key={item.id}
+                size="xs"
+                variant={
+                  actions?.find((action) => action.id === item.id)?.presentation === "primary" ? "primary" : "outline"
+                }
+                disabled={locked || item.disabled}
+                onClick={() => invoke(item.id)}
+              >
+                {item.icon as ReactNode}
+                {item.label}
+              </Button>
+            ),
+          )}
         {props.settings && menu.length > 0 && (
           <ResourceActionMenu actions={menu}>
             <IconButton aria-label={props.settings.menuLabel} size="xs" variant="outline" disabled={locked}>
@@ -113,12 +129,45 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
         {alert && !props.settings ? <ActionErrorSlot edge="below">{alert}</ActionErrorSlot> : null}
       </HStack>
       {props.settings ? alert : null}
-      <TreeParamsDialog
-        workbench={workbench}
-        request={locked ? null : request}
-        renderParamField={renderParamField}
-        onClose={() => setRequest(null)}
-      />
     </>
+  );
+  const form = (
+    <TreeParamsDialog
+      inline={Boolean(inline)}
+      disabled={locked || Boolean(inline && (!edit || edit.disabled))}
+      workbench={workbench}
+      request={locked && !inline ? null : request}
+      renderParamField={renderParamField}
+      onClose={() => setRequest(null)}
+    />
+  );
+  if (!inline)
+    return (
+      <>
+        {toolbar}
+        {form}
+      </>
+    );
+  return (
+    <Box borderTopWidth="1px" borderColor="border.subtle" pt="sm">
+      <SettingsGroup
+        headingAs="h3"
+        title={
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={Boolean(request)}
+            disabled={locked || !edit || edit.disabled}
+            onClick={() => (request ? setRequest(null) : invoke(inline.id))}
+          >
+            <WorkbenchIcon name={request ? "ChevronDown" : "ChevronRight"} size={14} />
+            {inline.title}
+          </Button>
+        }
+        actions={toolbar}
+      >
+        {form}
+      </SettingsGroup>
+    </Box>
   );
 };

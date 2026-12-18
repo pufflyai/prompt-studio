@@ -450,3 +450,63 @@ test("a settings command remains available when the panel has no editable fields
   expect(connect).toBeDefined();
   expect(connect?.props.disabled).toBeFalsy();
 });
+
+test("an expandable settings action edits the bound row inline and cancels without submitting", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  const runs: unknown[] = [];
+  getWorkbenchRenderers(core).registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    toolbarActions: [
+      {
+        id: "edit",
+        label: "Edit",
+        params: { name: { type: "text", label: "Name" } },
+        submitLabel: "Apply",
+        run: (args) => {
+          runs.push(args);
+        },
+      },
+      { id: "remove", label: "Remove", icon: "Trash2", run: () => undefined },
+    ],
+    executeQuery: () => ({
+      groups: ["first", "second"].map((id) => ({
+        id,
+        title: id,
+        params: [],
+        collapsible: true,
+        defaultCollapsed: true,
+      })),
+      actionBindings: ["first", "second"].flatMap((groupId) => [
+        { id: "edit", groupId, params: { name: groupId } },
+        { id: "remove", groupId, params: {} },
+      ]),
+    }),
+  });
+  await mountSettings(core, () => null);
+  const button = (label: string) => tree!.root.findAllByType("button").find((b) => b.children.includes(label))!;
+  expect(tree!.root.findAllByType("button").filter((b) => b.props["aria-label"] === "Remove")).toHaveLength(2);
+  await act(async () => button("second").props.onClick());
+  expect(button("first").props["aria-expanded"]).toBe(false);
+  expect(button("second").props["aria-expanded"]).toBe(true);
+  expect(tree!.root.findAllByProps({ role: "dialog" })).toHaveLength(0);
+  await act(async () => button("Cancel").props.onClick());
+  expect(runs).toEqual([]);
+  await act(async () => button("first").props.onClick());
+  let unlock = () => {};
+  await act(async () => {
+    unlock = settingsLeaveGuard(core).register({
+      title: "Other setting",
+      dirty: true,
+      save: () => {},
+      reset: () => {},
+    });
+  });
+  expect(button("first").props["aria-expanded"]).toBe(true);
+  expect(button("Apply").props.disabled).toBeTruthy();
+  await act(async () => unlock());
+  await act(async () => button("Apply").props.onClick());
+  expect(runs).toEqual([{ name: "first" }]);
+});

@@ -11,9 +11,14 @@ export const credentialPlacement = ({
   groups,
 }: {
   params?: unknown[];
-  groups?: { id: string; collapsible?: boolean }[];
+  groups?: { id: string; collapsible?: boolean; params?: unknown[] }[];
 }) => {
-  if (!params?.length && groups?.length === 1 && groups[0]?.collapsible) return `group/${groups[0].id}`;
+  if (
+    !params?.length &&
+    groups?.[0] &&
+    ((groups.length === 1 && groups[0].collapsible) || (groups[0].params?.length === 0 && !groups[0].collapsible))
+  )
+    return `group/${groups[0].id}`;
   return params?.length || groups?.length ? "footer" : "standalone";
 };
 
@@ -38,6 +43,7 @@ const actionRow = (
   disabled: boolean,
   bindings?: ControlsQueryResult["actionBindings"],
   groupId?: string,
+  inlineTitle?: string,
 ) => {
   const { contribution } = props;
   const declared = uniqueToolbarActions(contribution.toolbarActions);
@@ -48,6 +54,8 @@ const actionRow = (
       if (!action) return [];
       return [{ ...action, args: { ...(typeof action.args === "object" ? action.args : {}), ...binding.params } }];
     }) ?? declared;
+  const forms = actions?.filter((action) => action.params && Object.keys(action.params).length);
+  if (inlineTitle && forms?.length !== 1) return null;
   const toolbar = actions?.length ? (
     <ViewToolbarActions
       workbench={props.workbench}
@@ -59,6 +67,8 @@ const actionRow = (
           ? {
               menuLabel: workbenchText("actionsFor", { name: contribution.title }),
               disabled,
+              group: Boolean(groupId),
+              inline: inlineTitle && forms?.[0] ? { title: inlineTitle, id: forms[0].id } : undefined,
             }
           : undefined
       }
@@ -81,14 +91,28 @@ export const controlsExtras = (
   layout: Pick<ControlsQueryResult, "actionBindings"> & Parameters<typeof credentialPlacement>[0],
 ) => {
   const { actionBindings } = layout;
-  const grouped = credentialPlacement(layout).startsWith("group/");
+  const placement = credentialPlacement(layout);
+  const grouped = placement.startsWith("group/");
+  const groupForm = (group: InputGroup) => {
+    // An empty collapsed group can use its single parameterized action as its content.
+    if (
+      !settingsPage ||
+      !group.collapsible ||
+      !group.defaultCollapsed ||
+      group.params.length ||
+      !actionBindings ||
+      placement === `group/${group.id}`
+    )
+      return null;
+    return actionRow(props, null, true, disabled, actionBindings, group.id, group.title);
+  };
   const footer = actionRow(props, credentials, settingsPage, disabled, actionBindings);
   const groupActions = ({ id }: { id: string }) =>
     actionBindings && actionRow(props, null, settingsPage, disabled, actionBindings, id);
   const groupFooter = ({ id }: { id: string }) => {
     // Settings pages show a group's actions at the end of its heading.
     const actions = settingsPage ? null : groupActions({ id });
-    const extras = grouped ? footer : null;
+    const extras = placement === `group/${id}` ? footer : null;
     return actions || extras ? (
       <Box p="sm">
         {actions}
@@ -96,5 +120,10 @@ export const controlsExtras = (
       </Box>
     ) : null;
   };
-  return { extras: grouped ? null : footer, groupFooter, groupActions: settingsPage ? groupActions : undefined };
+  return {
+    groupForm,
+    extras: grouped ? null : footer,
+    groupFooter,
+    groupActions: settingsPage ? groupActions : undefined,
+  };
 };

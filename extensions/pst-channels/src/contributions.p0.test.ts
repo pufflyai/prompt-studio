@@ -22,15 +22,20 @@ test("Channels has one project settings form with Slack setup actions and no sta
       expect.objectContaining({ extensionId: "pstdio.channels", id: "changed" }),
     ]),
     toolbarActions: [
-      { id: "edit-connection" },
+      { id: "edit-connection", icon: "Pencil" },
       { id: "cancel-connection-edit" },
-      { id: "add-source", input: { target: { metadata: { confirmOnSubmit: true } } }, submitLabel: expect.any(String) },
+      {
+        id: "add-source",
+        icon: "Plus",
+        input: { target: { metadata: { confirmOnSubmit: true } } },
+        submitLabel: expect.any(String),
+      },
       {
         id: "edit-source",
         input: { target: { metadata: { confirmOnSubmit: true } } },
         submitLabel: expect.any(String),
       },
-      { id: "remove-source" },
+      { id: "remove-source", icon: "Trash2" },
     ],
   });
   expect(JSON.stringify(view?.body)).not.toContain("secondary");

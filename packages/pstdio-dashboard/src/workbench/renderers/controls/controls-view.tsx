@@ -320,6 +320,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
 
 interface ControlsContentProps {
   extras?: ReactNode;
+  groupForm: (group: InputGroup) => ReactNode;
   groupFooter: (group: InputGroup) => ReactNode;
   groupActions?: (group: InputGroup) => ReactNode;
   state: ControlsViewState;
@@ -342,6 +343,7 @@ const ControlsContent = (props: ControlsContentProps) => {
           fullWidth={!settingsPage}
           params={state.params}
           groups={state.groups}
+          renderGroupForm={props.groupForm}
           renderGroupFooter={props.groupFooter}
           renderGroupActions={props.groupActions}
           defaultValues={state.values}

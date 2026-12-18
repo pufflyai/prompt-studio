@@ -1,6 +1,6 @@
 import { Stack } from "@chakra-ui/react";
 import type { HarnessControl } from "@pstdio/sdk/extensions";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { InputGroup, Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorSection } from "./param-editor-section";
 import { useParamEditorValues } from "./param-editor-values";
@@ -17,6 +17,8 @@ export interface ParamEditorProps {
   renderGroupFooter?: (group: InputGroup) => ReactNode;
   /** Settings variant only: host actions at the end of a group’s heading. */
   renderGroupActions?: (group: InputGroup) => ReactNode;
+  /** Replace a section with a host-managed inline form. */
+  renderGroupForm?: (group: InputGroup) => ReactNode;
   /** Text and number notification delay in milliseconds. Use 0 for forms that stage edits before saving. */
   changeDelay?: number;
   readOnly?: boolean;
@@ -37,8 +39,27 @@ export const ParamEditor = (props: ParamEditorProps) => {
   } = props;
   const { values, onChange: handleChange } = useParamEditorValues(params, groups, defaultValues, onChange);
 
+  // Untitled rows continue the previous heading. Keep adjacent action groups together.
+  const compact = variant === "settings" && groups.some((group) => !group.title);
+  const spacing = compact ? "sm" : "2xl";
   return (
-    <Stack flex="1" minW="0" maxW="full" gap={variant === "settings" ? "2xl" : "0"}>
+    <Stack
+      flex="1"
+      minW="0"
+      maxW="full"
+      gap={variant === "settings" ? spacing : "0"}
+      css={
+        compact
+          ? {
+              "& > [data-settings-group]:not(:first-child)[aria-labelledby]": {
+                borderTopWidth: "1px",
+                borderColor: "border.subtle",
+                pt: "md",
+              },
+            }
+          : undefined
+      }
+    >
       {params.length > 0 ? (
         <ParamEditorSection
           params={params}
@@ -54,25 +75,28 @@ export const ParamEditor = (props: ParamEditorProps) => {
         />
       ) : null}
       {groups.map((group, index) => (
-        <ParamEditorSection
-          key={group.id}
-          footer={props.renderGroupFooter?.(group)}
-          actions={props.renderGroupActions?.(group)}
-          title={group.title}
-          description={group.description}
-          params={group.params}
-          defaultValues={values}
-          onChange={handleChange}
-          onOpenResource={onOpenResource}
-          renderHarnessControl={props.renderHarnessControl}
-          changeDelay={props.changeDelay}
-          readOnly={readOnly}
-          fullWidth={fullWidth}
-          variant={variant}
-          collapsible={group.collapsible}
-          defaultCollapsed={group.defaultCollapsed}
-          isFirst={params.length === 0 && index === 0}
-        />
+        <Fragment key={group.id}>
+          {props.renderGroupForm?.(group) ?? (
+            <ParamEditorSection
+              footer={props.renderGroupFooter?.(group)}
+              actions={props.renderGroupActions?.(group)}
+              title={group.title}
+              description={group.description}
+              params={group.params}
+              defaultValues={values}
+              onChange={handleChange}
+              onOpenResource={onOpenResource}
+              renderHarnessControl={props.renderHarnessControl}
+              changeDelay={props.changeDelay}
+              readOnly={readOnly}
+              fullWidth={fullWidth}
+              variant={variant}
+              collapsible={group.collapsible}
+              defaultCollapsed={group.defaultCollapsed}
+              isFirst={params.length === 0 && index === 0}
+            />
+          )}
+        </Fragment>
       ))}
     </Stack>
   );

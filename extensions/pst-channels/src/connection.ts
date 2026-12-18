@@ -117,8 +117,9 @@ export const startConnection = async (ctx: ExtensionContextBase, expectedRevisio
     throw new Error("Wait for the previous connection process to finish stopping.");
   }
   const generation = value.generation + 1;
+  const { editing: _editing, ...saved } = value;
   const next: Connection = {
-    ...value,
+    ...saved,
     desired: true,
     health: "queued",
     generation,
