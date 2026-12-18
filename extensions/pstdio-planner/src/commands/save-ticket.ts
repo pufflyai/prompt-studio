@@ -69,7 +69,7 @@ export const saveTicketCommand = defineCommand({
   mutating: true,
   title: "Save draft ticket",
   cli: {
-    examples: ["pst pstdio.planner save-ticket --id PS-1 --status 'In Progress'"],
+    examples: ["pstdio pstdio.planner save-ticket --id PS-1 --status 'In Progress'"],
   },
   params: {
     id: params.text({ required: true }),

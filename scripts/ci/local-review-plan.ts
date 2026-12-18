@@ -157,7 +157,7 @@ export const createLocalReviewPlan = ({
         command: ["bun", "x", "--no-install", "biome", "check", "--no-errors-on-unmatched", ...code],
       },
     );
-  if (code.some((file) => /^packages\/(sdk|ui|pst-api-contracts)\//.test(file)))
+  if (code.some((file) => /^packages\/(sdk|ui|pstdio-api-contracts)\//.test(file)))
     staticChecks.push(
       { id: "sdk-reference", cwd: ".", command: ["bun", "run", "--cwd", "scripts", "verify:sdk-reference"] },
       { id: "extension-api-version", cwd: ".", command: ["bun", "run", "verify:extension-api-version"] },

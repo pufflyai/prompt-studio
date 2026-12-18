@@ -36,7 +36,7 @@ const getDistinctPorts = async () => {
 
 const runDashboardBuild = () =>
   new Promise<void>((resolve, reject) => {
-    const child = spawn(process.execPath, ["run", "--cwd", "../../packages/pst-dashboard", "build"], {
+    const child = spawn(process.execPath, ["run", "--cwd", "../../packages/pstdio-dashboard", "build"], {
       env: process.env,
       stdio: "inherit",
     });

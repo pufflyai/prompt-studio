@@ -204,7 +204,7 @@ A session in `disconnected` can accept a follow-up. When the provider session re
 ### Structure
 
 ```
-packages/pst-api/src/
+packages/pstdio-api/src/
   startup/
     index.ts              ← runStartupTasks(deps) — single entry point
   features/

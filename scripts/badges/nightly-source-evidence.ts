@@ -77,7 +77,7 @@ const sourceSelections = (documents: Map<string, Evidence>) => {
       files.some((file) => file.outcome !== "success" || file.report !== "present" || !file.cases?.complete)
     )
       throw new Error(`Invalid nightly source selection: ${path}`);
-    selections.push({ ...evidence, selectedFiles: selected.map((file) => `packages/pst-api/${file}`) });
+    selections.push({ ...evidence, selectedFiles: selected.map((file) => `packages/pstdio-api/${file}`) });
   }
   return selections;
 };
@@ -135,13 +135,13 @@ export const readNightlySourceProducer = (root: string, producer: string, revisi
     ([path, evidence]) =>
       basename(path) === "cases.json" && evidence.lane !== "quarantine" && evidence.priority !== "P3",
   );
-  const singleDatabase = records.length === 1 && records[0]![1].packageDir === "packages/pst-db";
+  const singleDatabase = records.length === 1 && records[0]![1].packageDir === "packages/pstdio-db";
   if (!selections.length && !singleDatabase) throw new Error(`Missing nightly source selection: ${producer}`);
   const reports: CoverageReport[] = [];
   const reportedFiles = new Set<string>();
   for (const [path, evidence] of records) {
     requireSourceEvidence(evidence, revision, path);
-    if (evidence.packageDir === "packages/pst-api") requireApiSelection(documents, path, revision);
+    if (evidence.packageDir === "packages/pstdio-api") requireApiSelection(documents, path, revision);
     for (const file of evidence.reportedFiles ?? []) reportedFiles.add(file);
     if (evidence.outcome === "unselected") continue;
     if (!evidence.coverage || evidence.coverage.sourceRoot !== "repository")

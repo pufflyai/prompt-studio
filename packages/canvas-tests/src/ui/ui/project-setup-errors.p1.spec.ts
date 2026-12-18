@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("a setup retry failure reappears after dismissing the previous error", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pst-dashboard/src/shared/projects/project-setup-status.canvas.tsx#RetryFailure",
+    "packages/pstdio-dashboard/src/shared/projects/project-setup-status.canvas.tsx#RetryFailure",
   );
   const alert = preview.getByRole("alert");
   await expect(alert).toContainText("The folder could not be prepared.");

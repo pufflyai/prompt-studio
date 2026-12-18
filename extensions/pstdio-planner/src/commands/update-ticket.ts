@@ -25,7 +25,7 @@ export const updateTicketCommand = defineCommand({
   mutating: true,
   title: "Update ticket",
   cli: {
-    examples: ["pst pstdio.planner update-ticket --id PS-1 --status 'In Progress' --tags High --tags Bug"],
+    examples: ["pstdio pstdio.planner update-ticket --id PS-1 --status 'In Progress' --tags High --tags Bug"],
   },
   params: {
     id: params.text({ required: true }),

@@ -19,7 +19,7 @@ export {};
 
 await run([
   "bun",
-  "packages/pst-dashboard/scripts/build-workbench-browser-fixtures.ts",
+  "packages/pstdio-dashboard/scripts/build-workbench-browser-fixtures.ts",
   "canvas",
   "__test-tmp__/canvas-verification/dist/compiled",
 ]);

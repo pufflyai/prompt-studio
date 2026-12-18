@@ -1,6 +1,6 @@
 import path from "node:path";
 
-const prefix = "packages/pst-sync/src/";
+const prefix = "packages/pstdio-sync/src/";
 const dependencies: Record<string, readonly string[]> = {
   shared: [],
   text: ["shared"],

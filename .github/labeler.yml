@@ -6,34 +6,34 @@ sdk:
   - changed-files:
       - any-glob-to-any-file:
           - packages/sdk/**
-          - packages/pst-api-contracts/**
+          - packages/pstdio-api-contracts/**
 database:
   - changed-files:
       - any-glob-to-any-file:
-          - packages/pst-db/**
+          - packages/pstdio-db/**
           - packages/pst-storage/**
           - services/account-manager/**
 extension-runtime:
   - changed-files:
       - any-glob-to-any-file:
-          - packages/pst-extensions/**
+          - packages/pstdio-extensions/**
           - packages/pst-api-runtime-host/**
-          - packages/pst-api/src/features/extensions/**
+          - packages/pstdio-api/src/features/extensions/**
 security:
   - changed-files:
       - any-glob-to-any-file:
           - services/account-manager/**
-          - packages/pst-api/src/features/runtime/runtime-auth.ts
-          - packages/pst-api/src/features/extensions/connection-secret-store.ts
-          - packages/pst-api/src/features/extensions/extension-webview-access.ts
-          - packages/pst-api/src/app-routing.ts
+          - packages/pstdio-api/src/features/runtime/runtime-auth.ts
+          - packages/pstdio-api/src/features/extensions/connection-secret-store.ts
+          - packages/pstdio-api/src/features/extensions/extension-webview-access.ts
+          - packages/pstdio-api/src/app-routing.ts
           - clients/desktop/src/security/**
           - clients/desktop/src/preload.ts
 sync:
   - changed-files:
       - any-glob-to-any-file:
-          - packages/pst-api/src/features/sync/**
-          - packages/pst-api/src/services/sync-service.ts
+          - packages/pstdio-api/src/features/sync/**
+          - packages/pstdio-api/src/services/sync-service.ts
           - packages/sdk/src/client/sync.ts
 # Packaging, publishing and release validation. CI-only changes get `ci` instead.
 release:
@@ -64,7 +64,7 @@ ci:
 dashboard-ui:
   - changed-files:
       - all-globs-to-any-file:
-          - "{packages/pst-dashboard,packages/ui}/src/**"
+          - "{packages/pstdio-dashboard,packages/ui}/src/**"
           - "!**/*.test.*"
           - "!**/*.fixture.*"
           - "!**/*.fixtures.*"
@@ -77,8 +77,8 @@ dashboard-ui:
           - "!**/__fixtures__/**"
   - changed-files:
       - any-glob-to-any-file:
-          - packages/pst-dashboard/index.html
-          - packages/pst-dashboard/public/**
+          - packages/pstdio-dashboard/index.html
+          - packages/pstdio-dashboard/public/**
           - packages/ui/public/font/**
           - design/prompt-studio-design-system.pen
 
@@ -86,8 +86,8 @@ dashboard-ui:
 visual-change:
   - changed-files:
       - all-globs-to-any-file:
-          - "{packages/pst-dashboard/src/**,packages/ui/src/**,packages/pst-dashboard/index.html,\
-            packages/pst-dashboard/public/**,packages/ui/public/font/**,design/prompt-studio-design-system.pen,\
+          - "{packages/pstdio-dashboard/src/**,packages/ui/src/**,packages/pstdio-dashboard/index.html,\
+            packages/pstdio-dashboard/public/**,packages/ui/public/font/**,design/prompt-studio-design-system.pen,\
             {extensions,.pstdio/extensions}/*/{src/**/*.{tsx,jsx,css,scss,less,html},\
             **/{webview,webviews,components,pages,views,ui,themes,styles}/**/*.{ts,js,tsx,jsx,html,css,scss,less,json},\
             src/**/{,*-}{view,views,menu,toolbar,action-bar,theme,style,styles,webview,webviews,pages}.{js,ts},src/**/themes.{js,ts},icons/**,assets/**/*.{svg,png,ico,webp,jpg,jpeg},stories/**/*.tsx}}"

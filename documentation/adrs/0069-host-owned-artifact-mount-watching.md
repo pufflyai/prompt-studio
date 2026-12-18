@@ -19,7 +19,7 @@ This is the intended design, not a temporary workaround.
 3. The host emits one event per mount through the existing event dispatcher. The SDK helper `artifactChanged(mount)` names it. Its resolved id is `artifact.changed:<extension-id>.artifact.<mount-id>`, so hooks, native `refreshEvents`, and webview `events.subscribe` all match it.
 4. The event reports only changes made outside the mount API. Mount writes, updates, and deletes are recorded in an in-memory write ledger, and the watcher drops their echoes. A hook can therefore write into the mount it watches without triggering itself.
 5. A burst ends 200 ms after its last change. While changes continue, a mount reports at most once per second.
-6. Platform watch logic lives in one shared directory-tree watcher, `packages/pst-extensions/src/fs-watch/directory-tree-watcher.ts`. The extension source watcher and the mount watcher both use it.
+6. Platform watch logic lives in one shared directory-tree watcher, `packages/pstdio-extensions/src/fs-watch/directory-tree-watcher.ts`. The extension source watcher and the mount watcher both use it.
 
 ## Contract details
 
@@ -56,8 +56,8 @@ This is the intended design, not a temporary workaround.
 
 ## Verification
 
-- `packages/pst-extensions/src/fs-watch/directory-tree-watcher.p0.test.ts`: new folder registration, entries written before a handle starts, folders removed and created again, a folder replaced by a file, symlink skip, folder limit, close. The per-folder tests also run on Linux.
-- `packages/pst-api/src/features/extensions/artifact-mount-watch/*.test.ts`: one event per burst, echo drop for mount writes and deletes, the once-per-second limit, the 200-path and folder limits, a removed mount folder, hooks that write into their own mount, reconcile on a moved default workspace and a disabled extension, and a dispose that waits for running reconciles and hooks.
+- `packages/pstdio-extensions/src/fs-watch/directory-tree-watcher.p0.test.ts`: new folder registration, entries written before a handle starts, folders removed and created again, a folder replaced by a file, symlink skip, folder limit, close. The per-folder tests also run on Linux.
+- `packages/pstdio-api/src/features/extensions/artifact-mount-watch/*.test.ts`: one event per burst, echo drop for mount writes and deletes, the once-per-second limit, the 200-path and folder limits, a removed mount folder, hooks that write into their own mount, reconcile on a moved default workspace and a disabled extension, and a dispose that waits for running reconciles and hooks.
 - `packages/sdk/src/extensions/webview-events.p0.test.ts`: `artifactChanged(mount)` resolves to `artifact.changed:<extension-id>.artifact.<mount>`.
 - The existing source watcher tests stay green on the shared tree watcher.
 - `packages/e2e/src/ui/artifact-mount-watch.p2.spec.ts`: an open webview refreshes after a direct file edit, and a mount write through a command does not refresh it.

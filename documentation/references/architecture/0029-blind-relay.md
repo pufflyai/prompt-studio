@@ -13,7 +13,7 @@ legacy test coverage until PS-824 removes it.
 
 ## Protocol
 
-The protocol lives in `packages/pst-sync-contracts/src/protocol/` and is part of the package's main export. It uses Zod and the package's shared
+The protocol lives in `packages/pstdio-sync-contracts/src/protocol/` and is part of the package's main export. It uses Zod and the package's shared
 identity and SHA-256 schemas.
 
 | Message | Fields |
@@ -70,7 +70,7 @@ records the key model and its known limit.
   from `GET /v1/workbenches/:id/keys` with the device credential. It returns one sync space each.
   The document transport calls it on every synchronization pass, including after access renewal,
   so remaining devices pick up a rotation.
-- `sealUpdate`, `sealState`, `sealBlob` and `sealLive` in `packages/pst-sync/src/encryption/`
+- `sealUpdate`, `sealState`, `sealBlob` and `sealLive` in `packages/pstdio-sync/src/encryption/`
   build the relay envelopes. The matching `open*` functions read them back and throw
   `UnreadableSyncData` when the device lacks the key or the bytes were changed or moved.
 - Sealed bytes name their key generation. New data uses the newest generation. Removing a device

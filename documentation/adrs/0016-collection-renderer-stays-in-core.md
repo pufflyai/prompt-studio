@@ -99,6 +99,6 @@ error, and the three `workbench.status.can-*` action ids.
 
 - 2026-10-06 (PS-505): the context said "the dashboard uses it for workspaces", and the rejected
   move cited the workspace board. The Workspaces module uses the data table renderer
-  (`packages/pst-dashboard/src/modules/workspaces/module.tsx`), so the planner is the only
+  (`packages/pstdio-dashboard/src/modules/workspaces/module.tsx`), so the planner is the only
   shipped kanban user. The remaining reason to keep the renderer in core is the collection model it
   shares with the data table. PS-521 proposes what stays in core.

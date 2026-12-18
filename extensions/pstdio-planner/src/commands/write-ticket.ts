@@ -22,7 +22,7 @@ export const writeTicketCommand = defineCommand({
   mutating: true,
   title: "Write draft ticket",
   cli: {
-    examples: ["pst pstdio.planner write-ticket --title 'Fix login' --status TODO --tags High"],
+    examples: ["pstdio pstdio.planner write-ticket --title 'Fix login' --status TODO --tags High"],
   },
   params: {
     title: params.text({ required: true }),

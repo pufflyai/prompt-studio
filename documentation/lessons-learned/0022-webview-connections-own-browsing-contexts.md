@@ -26,5 +26,5 @@
 - [Bridge regression](../../packages/e2e/src/ui/extension-webview-bridge.p1.spec.ts):
   removing the project left 24 host listeners with no iframes before the fix; the
   same scenario returns to its empty-dashboard baseline afterward.
-- [Connection ownership](../../packages/pst-extensions/src/bridge/host/frame-connection-lifetime.ts)
+- [Connection ownership](../../packages/pstdio-extensions/src/bridge/host/frame-connection-lifetime.ts)
   preserves live contexts through effect cleanup and rejects late connections.

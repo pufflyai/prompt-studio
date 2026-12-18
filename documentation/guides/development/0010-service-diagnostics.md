@@ -56,7 +56,7 @@ Use synthetic fixtures only:
 ```sh
 bun run --cwd services/telemetry test
 bun run --cwd services/account-manager test:integration src/renewal-failures.p1.integration.ts src/manager-http.p1.integration.ts
-cd packages/pst-sync-contracts
+cd packages/pstdio-sync-contracts
 bun scripts/isolated.ts ../../services/relay/src/transport/telemetry.p1.integration.ts
 ```
 

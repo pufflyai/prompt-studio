@@ -6,7 +6,7 @@ Status: Accepted and implemented. The dashboard delegates `clipboard-write` only
 
 ## Context at proposal time
 
-Extension views run in sandboxed iframes. The dashboard previously gave each iframe `allow="fullscreen"` and a sandbox of `allow-scripts allow-forms allow-popups` (`packages/pst-dashboard/src/shared/extensions/components/extension-webview-surfaces.tsx:47-64`). The browser only lets an iframe call `navigator.clipboard.writeText` when the parent delegates `clipboard-write` through the `allow` attribute. Extension views therefore could not offer a working Copy button.
+Extension views run in sandboxed iframes. The dashboard previously gave each iframe `allow="fullscreen"` and a sandbox of `allow-scripts allow-forms allow-popups` (`packages/pstdio-dashboard/src/shared/extensions/components/extension-webview-surfaces.tsx:47-64`). The browser only lets an iframe call `navigator.clipboard.writeText` when the parent delegates `clipboard-write` through the `allow` attribute. Extension views therefore could not offer a working Copy button.
 
 Copying text is a basic need for many tools: drafts, commands, ids, links. The social radar extension (PS-415) depends on it, and so will reports, notes and any tool that produces text for another app. An extension cannot fix this itself, because the iframe attributes belong to the host. Under mission rule 1 this belongs in the platform.
 
@@ -20,7 +20,7 @@ Copying text is a basic need for many tools: drafts, commands, ids, links. The s
 
 Choose option 3.
 
-- It follows the existing capability model (`packages/pst-api-contracts/src/extension-kernel/types/webview-capabilities.ts`). The grant is visible in the manifest and can be reviewed like any other.
+- It follows the existing capability model (`packages/pstdio-api-contracts/src/extension-kernel/types/webview-capabilities.ts`). The grant is visible in the manifest and can be reviewed like any other.
 - The write happens inside the iframe that the user clicked, so the browser's own focus and user-activation checks still apply.
 - Only write is granted. Reading the clipboard stays blocked.
 

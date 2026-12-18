@@ -8,7 +8,7 @@ import { getFreePort } from "./start-api";
 import { TEST_TIMEOUT } from "./timeouts";
 
 // Create git repos inside the monorepo tree so resolveApiRoot can walk up
-// and find packages/pst-api for auto-start.
+// and find packages/pstdio-api for auto-start.
 const TEST_TMP = join(import.meta.dirname, "__test-tmp__");
 
 const createLocalGitRepo = () => {

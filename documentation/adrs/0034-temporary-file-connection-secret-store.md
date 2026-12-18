@@ -18,7 +18,7 @@ The desktop half of this limitation no longer holds. The pinned Bun release has 
 
 ## Temporary workaround
 
-The local host uses a file-backed secret store under its private storage root (`<storage>/extension-connection-secrets/<ref>.secret`). It writes one credential per opaque reference with owner-only permissions where the operating system supports them. The database stores only the opaque reference. The API accepts an injected secret-store implementation so a production host can replace the file store. Today only the test app injects one (`packages/pst-api/src/test-utils/create-test-app.ts`); every other host falls back to the file store in `packages/pst-api/src/app-extension-services.ts`.
+The local host uses a file-backed secret store under its private storage root (`<storage>/extension-connection-secrets/<ref>.secret`). It writes one credential per opaque reference with owner-only permissions where the operating system supports them. The database stores only the opaque reference. The API accepts an injected secret-store implementation so a production host can replace the file store. Today only the test app injects one (`packages/pstdio-api/src/test-utils/create-test-app.ts`); every other host falls back to the file store in `packages/pstdio-api/src/app-extension-services.ts`.
 
 ## Limitations
 

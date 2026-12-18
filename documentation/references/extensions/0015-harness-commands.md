@@ -24,7 +24,7 @@ A mode can declare `confirmation: { id, title, actionId, cancelLabel?, model? }`
 
 The returned `execution` is `control` or `exclusive`. Controls can run during an existing turn and return a completed outcome. Exclusive operations reserve the existing host execution slot before invocation. They return either a completed outcome or a started `HarnessSession`. Acknowledgement is not completion: `session.done` must follow the native terminal event. Stop and the supplied abort signal must also cover startup. Invocation receives the host conversation sink and the same approval and question channels as prompts. Use the sink for native replies and errors, and keep using the channels after returning a started session. Idle controls read and extend saved history. During a turn, the host waits for accepted controls before saving and closing the conversation. Stopping the owner aborts controls and rejects pending channel requests. Providers must honor the supplied abort signal. Run parameter patches use the existing session settings owner.
 
-The input provides the session and native IDs, current model and parameters, and resolved local or remote workspace. `ctx.projectId` selects the project scope. Keep provider protocols and parsing inside extensions. See the [source contract](../../../packages/pst-api-contracts/src/harness-commands.ts).
+The input provides the session and native IDs, current model and parameters, and resolved local or remote workspace. `ctx.projectId` selects the project scope. Keep provider protocols and parsing inside extensions. See the [source contract](../../../packages/pstdio-api-contracts/src/harness-commands.ts).
 
 ## Client tools
 

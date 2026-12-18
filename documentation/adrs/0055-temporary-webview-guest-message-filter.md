@@ -16,7 +16,7 @@ Any frame that can reach the webview window can therefore connect to it. This in
 
 ## Decision
 
-Until rimless checks the sender, the guest bootstrap (`packages/pst-extensions/src/bridge/guest/bootstrap.ts`) adds a capture-phase `message` listener before it connects. The listener drops every message whose `action` starts with `RIMLESS/` unless `event.source === window.parent`. It stops the event before rimless sees it. Other messages, such as an extension's own messages to its nested frames, pass through unchanged.
+Until rimless checks the sender, the guest bootstrap (`packages/pstdio-extensions/src/bridge/guest/bootstrap.ts`) adds a capture-phase `message` listener before it connects. The listener drops every message whose `action` starts with `RIMLESS/` unless `event.source === window.parent`. It stops the event before rimless sees it. Other messages, such as an extension's own messages to its nested frames, pass through unchanged.
 
 The check uses window identity, not origin. The guest frame has an opaque origin and no trusted copy of the host origin, and only the host page can post a message whose `source` is the guest's parent window.
 

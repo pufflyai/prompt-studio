@@ -19,5 +19,5 @@
 
 ## 4. Evidence
 
-- [Source watcher](../../packages/pst-extensions/src/authoring/extension-source-watcher.ts)
-- [Directory-tree watcher](../../packages/pst-extensions/src/fs-watch/directory-tree-watcher.ts)
+- [Source watcher](../../packages/pstdio-extensions/src/authoring/extension-source-watcher.ts)
+- [Directory-tree watcher](../../packages/pstdio-extensions/src/fs-watch/directory-tree-watcher.ts)

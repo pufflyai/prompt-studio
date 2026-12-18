@@ -61,7 +61,7 @@ try {
           ? ["--cpu-prof", `--cpu-prof-dir=${process.env.SYNC_CPU_PROFILE_DIR}`, `--cpu-prof-name=${role}.cpuprofile`]
           : []),
         "--conditions=source",
-        join(import.meta.dir, "../../../pst-api/src/services/personal-history/sync-cpu-worker.diagnostic.ts"),
+        join(import.meta.dir, "../../../pstdio-api/src/services/personal-history/sync-cpu-worker.diagnostic.ts"),
         role,
         manager.url.origin,
         deployment.origin,

@@ -36,7 +36,7 @@ export const releasedApiBaselines = async (root: string) => {
   for (const tag of tags.stdout.trim().split("\n")) {
     const sdk = tag.slice("pstdio@".length);
     if (!/^pstdio@\d+\.\d+\.\d+(-nightly\.\d+)?$/.test(tag) || !published.has(sdk) || known.has(sdk)) continue;
-    const source = git(["show", `${tag}:packages/pst-api-contracts/src/extension-kernel/types/extension.ts`]);
+    const source = git(["show", `${tag}:packages/pstdio-api-contracts/src/extension-kernel/types/extension.ts`]);
     const api = /export const EXTENSION_API_VERSION = "(\d+\.\d+\.\d+)"/.exec(source.stdout)?.[1];
     if (api) {
       releases.push({ sdk, api });

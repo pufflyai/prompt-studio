@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 
-const dashboardSrc = "packages/pst-dashboard/src/";
+const dashboardSrc = "packages/pstdio-dashboard/src/";
 const testSupport = /\.(?:p\d\.test|(?:test-)?fixture)\.(?:[cm]?ts|tsx)$/;
 
 const resolveDashboardImport = (file: string, specifier: string) => {

@@ -32,7 +32,7 @@ an extension cannot manufacture an acceptance checkpoint.
 ### IDs, positions and migration identity
 
 These additive APIs are on `main` and ship in the release after 0.44.0.
-The [storage declarations](../../../packages/pst-api-contracts/src/extension-kernel/types/storage.ts)
+The [storage declarations](../../../packages/pstdio-api-contracts/src/extension-kernel/types/storage.ts)
 define their exact types.
 
 | Method | Result |
@@ -65,7 +65,7 @@ to one item. See [Create records and arrange items](../../guides/sdk/0003-storag
 
 ### Records
 
-The [public declarations](../../../packages/pst-api-contracts/src/extension-kernel/types/storage-records.ts)
+The [public declarations](../../../packages/pstdio-api-contracts/src/extension-kernel/types/storage-records.ts)
 define the exact types exported by `@pstdio/sdk/extensions`.
 
 | Method | Result |

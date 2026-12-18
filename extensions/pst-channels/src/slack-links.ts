@@ -54,7 +54,7 @@ const codeRanges = (markdown: string) => {
 };
 
 // A rewritten link, which opens the desktop app.
-const slackLink = /\[((?:\\.|`[^`\n]*`|[^\]\\\n])*)\]\(pst(?:dio)?:\/\/extension-resource\/[^)\s]+\)/g;
+const slackLink = /\[((?:\\.|`[^`\n]*`|[^\]\\\n])*)\]\(pst:\/\/extension-resource\/[^)\s]+\)/g;
 
 const linkSpans = (markdown: string, pattern: RegExp) => {
   const code = codeRanges(markdown);
@@ -84,7 +84,7 @@ const resourceLink = (path: string) => {
     const projectId = decode(url.pathname.split("/")[2] ?? "");
     const resources = url.searchParams.getAll("resource");
     if (!projectId || resources.length !== 1) return;
-    const match = /^pst(?:dio)?:\/\/extension-resource\/([^/?#]+)\/([^/?#]+)(?:\?([^#]*))?$/i.exec(resources[0]!);
+    const match = /^pst:\/\/extension-resource\/([^/?#]+)\/([^/?#]+)(?:\?([^#]*))?$/i.exec(resources[0]!);
     if (!match) return;
     const [type, id] = [decode(match[1]!), decode(match[2]!)];
     const params = new URLSearchParams(match[3] ?? "");

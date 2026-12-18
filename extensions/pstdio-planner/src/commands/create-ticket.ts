@@ -34,7 +34,7 @@ export const createTicketCommand = defineCommand({
   title: "Create ticket",
   palette: [{ group: "Tickets", icon: TICKET_RESOURCE_ICON }],
   cli: {
-    examples: ["pst pstdio.planner create-ticket --content '# Title' --status TODO --tags High"],
+    examples: ["pstdio pstdio.planner create-ticket --content '# Title' --status TODO --tags High"],
   },
   params: {
     title: params.text(),

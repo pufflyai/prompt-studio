@@ -6,7 +6,7 @@ const resolveWorkspaceDashboardDist = (startDir: string) => {
   let current = resolve(startDir);
 
   while (true) {
-    const candidate = join(current, "packages", "pst-dashboard", "dist");
+    const candidate = join(current, "packages", "pstdio-dashboard", "dist");
     if (existsSync(join(candidate, "index.html"))) {
       return candidate;
     }

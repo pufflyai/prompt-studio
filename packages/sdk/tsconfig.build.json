@@ -10,16 +10,16 @@
     "stableTypeOrdering": true,
     "paths": {
       "@/*": ["./src/*"],
-      "pst-api-contracts": ["../pst-api-contracts/src/index.ts"],
-      "pst-api-contracts/*": ["../pst-api-contracts/src/*"],
-      "pst-sync-contracts": ["../pst-sync-contracts/src/index.ts"]
+      "pst-api-contracts": ["../pstdio-api-contracts/src/index.ts"],
+      "pst-api-contracts/*": ["../pstdio-api-contracts/src/*"],
+      "pst-sync-contracts": ["../pstdio-sync-contracts/src/index.ts"]
     }
   },
-  "include": ["src", "../pst-api-contracts/src", "../pst-sync-contracts/src/*.ts"],
+  "include": ["src", "../pstdio-api-contracts/src", "../pstdio-sync-contracts/src/*.ts"],
   "exclude": [
     "**/*.test.ts",
     "**/*.typecheck.ts",
-    "../pst-api-contracts/src/**/*.test.ts",
-    "../pst-sync-contracts/src/**/*.test.ts"
+    "../pstdio-api-contracts/src/**/*.test.ts",
+    "../pstdio-sync-contracts/src/**/*.test.ts"
   ]
 }

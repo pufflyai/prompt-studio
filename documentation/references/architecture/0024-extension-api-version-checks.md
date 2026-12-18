@@ -17,7 +17,7 @@ A PR that changes the API compares the current value with `R`. If the version al
 Find `R` with:
 
 ```sh
-git show "$(git describe --tags --match 'pstdio@*' --abbrev=0):packages/pst-api-contracts/src/extension-kernel/types/extension.ts" | grep EXTENSION_API_VERSION
+git show "$(git describe --tags --match 'pstdio@*' --abbrev=0):packages/pstdio-api-contracts/src/extension-kernel/types/extension.ts" | grep EXTENSION_API_VERSION
 ```
 
 ## Checks

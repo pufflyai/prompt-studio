@@ -42,7 +42,7 @@ Synced records include `device: { ownerId, id, name }`. They stay separate from 
 
 A project-key document holds shared workspace/session pointers. Each pointer contains only the resource type, opaque ID, owner ID, device ID, and device name. Shared resource anchors receive that device information without private labels, paths, or conversation content. Other project members cannot open the personal record or decrypt its transcript.
 
-Implementation: [personal history](../../../packages/pst-api/src/services/personal-history/service.ts), [publication](../../../packages/pst-api/src/services/relay/personal.ts), and [log receiver](../../../packages/pst-api/src/services/personal-history/log-receiver.ts).
+Implementation: [personal history](../../../packages/pstdio-api/src/services/personal-history/service.ts), [publication](../../../packages/pstdio-api/src/services/relay/personal.ts), and [log receiver](../../../packages/pstdio-api/src/services/personal-history/log-receiver.ts).
 
 ## Core concepts
 
@@ -143,7 +143,7 @@ Archive and delete close only the affected session's saved views and selection. 
 
 A queued prompt is durable accepted work. Queue claims and status transitions must preserve run identity across retries. Queue position distinguishes identical prompts; session ID is not the queue's primary key.
 
-The [session response schema](../../../packages/pst-api-contracts/src/sessions.ts) defines returned fields. Workspace information comes from workspace records and `sessions.workspace_id`. The public `workspace_sessions` sync rows are projections of that reference, with the session ID as their link ID. Planner ticket data remains extension-owned. See the [queue schema](../../../packages/pst-db/src/db/schemas/session-queue-entries.ts).
+The [session response schema](../../../packages/pstdio-api-contracts/src/sessions.ts) defines returned fields. Workspace information comes from workspace records and `sessions.workspace_id`. The public `workspace_sessions` sync rows are projections of that reference, with the session ID as their link ID. Planner ticket data remains extension-owned. See the [queue schema](../../../packages/pstdio-db/src/db/schemas/session-queue-entries.ts).
 
 ## Session lifecycle
 

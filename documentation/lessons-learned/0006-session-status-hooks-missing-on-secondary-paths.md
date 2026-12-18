@@ -17,5 +17,5 @@
 
 ## 4. Evidence
 
-- [Session service](../../packages/pst-api/src/services/session-service.ts)
+- [Session service](../../packages/pstdio-api/src/services/session-service.ts)
 - [Session status lifecycle](../references/architecture/0019-session-status-lifecycle.md)

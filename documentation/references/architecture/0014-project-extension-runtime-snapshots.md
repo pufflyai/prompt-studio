@@ -4,7 +4,7 @@ One catalog is the source of loaded extension runtime state for each project. It
 
 ## Snapshot contents
 
-The [snapshot contract](../../../packages/pst-api/src/features/extensions/project-extension-runtime-snapshot.ts) contains:
+The [snapshot contract](../../../packages/pstdio-api/src/features/extensions/project-extension-runtime-snapshot.ts) contains:
 
 - A process-wide monotonic publication `generation`.
 - The selected project's identity.
@@ -16,7 +16,7 @@ Catalog-owned levels are frozen after publication. Nested loader and database re
 
 ## Source and project caches
 
-The [source cache](../../../packages/pst-api/src/features/extensions/project-extension-runtime-sources.ts) shares one import promise per canonical source path/version. Canonicalization handles the same installed source reached through a symlink or a watcher path.
+The [source cache](../../../packages/pstdio-api/src/features/extensions/project-extension-runtime-sources.ts) shares one import promise per canonical source path/version. Canonicalization handles the same installed source reached through a symlink or a watcher path.
 
 The accepted immutable revision supplies that version on a warm read. A background inspection does not replace it. Explicit adoption changes the accepted identity, including asset-only changes, before invalidating the project snapshot. Prepared candidates used for resource-prefix validation share their import with later activation without publishing them early.
 
@@ -24,7 +24,7 @@ The project catalog resolves enablement/settings and normalizes those sources in
 
 Project command execution, metadata, settings, templates, scheduler, and harness consumers read this catalog. A project harness registry keys its cache by snapshot identity. Host-wide harness discovery is a separate scope.
 
-[Runtime preparation](../../../packages/pst-api/src/features/extensions/project-runtime-preparation.ts) resolves sources and migrations before the catalog installs indexes and publishes the generation. The read of a published snapshot is side-effect-free. When it cannot serve a current generation, callers join readiness to prepare one. The explicit project-open step still sends its notification once per project after setup. An early lookup can prepare a generation without sending that notification.
+[Runtime preparation](../../../packages/pstdio-api/src/features/extensions/project-runtime-preparation.ts) resolves sources and migrations before the catalog installs indexes and publishes the generation. The read of a published snapshot is side-effect-free. When it cannot serve a current generation, callers join readiness to prepare one. The explicit project-open step still sends its notification once per project after setup. An early lookup can prepare a generation without sending that notification.
 
 ## Invalidation reasons
 
@@ -54,4 +54,4 @@ Atomic install replacement briefly removes a source directory. While the source 
 
 Validate stable snapshot identity under repeated reads, shared imports under concurrent reads, targeted invalidation, in-flight stale-load rejection, webview builds that keep the in-flight load, source replacement, broken packages, disable/uninstall, and project separation. Check command execution and metadata from the same snapshot.
 
-See the [requirements · RB 6.A.1](../../requirement-book/book.json) and the catalog tests beside [the runtime implementation](../../../packages/pst-api/src/features/extensions).
+See the [requirements · RB 6.A.1](../../requirement-book/book.json) and the catalog tests beside [the runtime implementation](../../../packages/pstdio-api/src/features/extensions).

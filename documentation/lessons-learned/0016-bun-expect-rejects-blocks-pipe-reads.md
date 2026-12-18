@@ -28,4 +28,4 @@ expect(error).toMatchObject({ message: "Steer rejected" });
 - [Testing isolation guidance](../guides/development/0002-testing.md#isolation)
 - [Question rejection tests](../../extensions/harness-codex/src/async-question-session.p0.test.ts)
 - [RPC EOF regression](../../extensions/harness-codex/src/app-server-rpc.p0.test.ts)
-- [Resource-prefix rejection and cleanup](../../packages/pst-api/src/features/extensions/command-environment/resource-prefix-scenarios.p1.test.ts)
+- [Resource-prefix rejection and cleanup](../../packages/pstdio-api/src/features/extensions/command-environment/resource-prefix-scenarios.p1.test.ts)

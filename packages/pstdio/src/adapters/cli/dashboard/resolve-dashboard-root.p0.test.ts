@@ -6,7 +6,7 @@ import { resolveDashboardRoot } from "./resolve-dashboard-root";
 
 test("finds dashboard dist in workspace", () => {
   const base = mkdtempSync(join(tmpdir(), "dash-ws-"));
-  const dashDist = join(base, "packages", "pst-dashboard", "dist");
+  const dashDist = join(base, "packages", "pstdio-dashboard", "dist");
   mkdirSync(dashDist, { recursive: true });
   writeFileSync(join(dashDist, "index.html"), "<html></html>");
 
@@ -32,7 +32,7 @@ test("finds bundled dashboard dist relative to CLI entry", () => {
 test("finds dashboard dist relative to source CLI entry when cwd is outside the repo", () => {
   const base = mkdtempSync(join(tmpdir(), "dash-source-cli-"));
   const outsideBase = mkdtempSync(join(tmpdir(), "dash-source-cli-outside-"));
-  const dashDist = join(base, "packages", "pst-dashboard", "dist");
+  const dashDist = join(base, "packages", "pstdio-dashboard", "dist");
   const cliEntry = join(base, "packages", "pstdio", "src", "index.ts");
   const startDir = join(outsideBase, "cwd");
 

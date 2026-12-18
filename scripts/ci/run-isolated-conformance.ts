@@ -54,7 +54,7 @@ const config = {
     },
     tester: {
       image: "oven/bun:1.4.4",
-      working_dir: "/repo/packages/pst-sync-contracts",
+      working_dir: "/repo/packages/pstdio-sync-contracts",
       volumes: [`${root}:/repo:ro`, ...(reports ? [`${reports}:/evidence`] : [])],
       environment: {
         SYNC_TEST_DATABASE_URL: "postgres://test:isolated-test-only@database:5432/conformance",
@@ -99,13 +99,13 @@ function conformanceReport(reports: string, index: number, file: string) {
   const native = junitCases(xml).map((entry) => {
     const normalized = entry.file.startsWith("/repo/")
       ? entry.file.slice("/repo/".length)
-      : relative(root, resolve(root, "packages/pst-sync-contracts", entry.file)).replaceAll("\\", "/");
+      : relative(root, resolve(root, "packages/pstdio-sync-contracts", entry.file)).replaceAll("\\", "/");
     return { ...entry, file: normalized, id: `${normalized}${entry.id.slice(entry.file.length)}` };
   });
   if (!native.length || native.some((entry) => entry.file !== expected))
     throw new Error(`Missing or unexpected conformance cases: ${file}`);
   if (process.env.E2E_TEST_LANE === "quarantine") {
-    const result = verifyQuarantineReport(xml, registered, "/repo", "/repo/packages/pst-sync-contracts");
+    const result = verifyQuarantineReport(xml, registered, "/repo", "/repo/packages/pstdio-sync-contracts");
     if (status.exitCode !== 0 && result.failures === 0)
       throw new Error(`Conformance failed outside registered cases: ${file}`);
   } else {

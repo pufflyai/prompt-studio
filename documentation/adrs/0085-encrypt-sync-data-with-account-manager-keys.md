@@ -44,7 +44,7 @@ Phase 1 has one user per account, so the personal key belongs to the account. Te
 
 ### Clients seal at the transport boundary
 
-`packages/pst-sync/src/encryption/` turns keys into a sync space and seals every relay payload.
+`packages/pstdio-sync/src/encryption/` turns keys into a sync space and seals every relay payload.
 
 - HKDF-SHA-256 derives an AES-GCM-256 key from each generation's secret.
 - Sealed bytes are: format version (1 byte), key generation (4 bytes), a random 12-byte nonce, then

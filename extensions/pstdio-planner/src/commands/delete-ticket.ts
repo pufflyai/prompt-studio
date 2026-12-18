@@ -56,7 +56,7 @@ export const deleteTicketCommand = defineCommand({
   mutating: true,
   resourceMutation: { kind: "remove", resourceType: "ticket", idParam: "id" },
   title: "Delete ticket",
-  cli: { examples: ["pst pstdio.planner delete-ticket --id PS-1"] },
+  cli: { examples: ["pstdio pstdio.planner delete-ticket --id PS-1"] },
   menus: [
     {
       slot: ticketMenuSlots.headerOverflow,

@@ -18,7 +18,7 @@ export default defineExtension({
     }),
     defineSkill({
       id: "create-pstdio-extension",
-      title: "Create a pst extension",
+      title: "Create a pstdio extension",
       source: packageAsset("./skills/create-pstdio-extension", import.meta.url),
     }),
     defineSkill({

@@ -42,7 +42,7 @@ const claudeToolInvocations: ToolPart[] = [
     state: {
       input: {
         command:
-          "bun add mustache --cwd packages/pst-api && bun run --cwd packages/pst-api test && bun run --cwd packages/pst-api typecheck",
+          "bun add mustache --cwd packages/pstdio-api && bun run --cwd packages/pstdio-api test && bun run --cwd packages/pstdio-api typecheck",
       },
       output: {
         stdout:

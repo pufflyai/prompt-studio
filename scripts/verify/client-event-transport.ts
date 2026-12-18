@@ -7,8 +7,8 @@ const owners = new Set([
 ]);
 const clientOwners = new Set([
   "packages/sdk/src/client/client.ts",
-  "packages/pst-dashboard/src/lib/api.ts",
-  "packages/pst-dashboard/src/lib/sync/sync-client.ts",
+  "packages/pstdio-dashboard/src/lib/api.ts",
+  "packages/pstdio-dashboard/src/lib/sync/sync-client.ts",
 ]);
 const assets = new Set(["packages/sdk/src/client/assets.ts", "packages/sdk/src/client/asset-source.ts"]);
 const importsTransport = (node: ts.Node, file: string) => {
@@ -41,7 +41,7 @@ const createsConnection = (node: ts.Node, file: string) => {
 
 /** Enforce known event-creation entry points; the browser budget also checks unknown endpoints. */
 export const clientEventTransportViolations = (file: string, source: string) => {
-  if (!/^(?:packages\/(?:sdk|ui|pst-dashboard)\/src\/|extensions\/[^/]+\/src\/)/.test(file)) return [];
+  if (!/^(?:packages\/(?:sdk|ui|pstdio-dashboard)\/src\/|extensions\/[^/]+\/src\/)/.test(file)) return [];
   if (
     /\.(?:p\d\.(?:test|spec)|test-utils|test-helpers|test-fixture|canvas)\.[cm]?[jt]sx?$/.test(file) ||
     /\/(?:mocks|__tests__)\//.test(file)

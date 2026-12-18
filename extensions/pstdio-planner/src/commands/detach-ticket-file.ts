@@ -14,7 +14,7 @@ export const detachTicketFileCliCommand = defineCommand({
   id: "detach-ticket-file",
   title: "Detach ticket file",
   cli: {
-    examples: ["pst pstdio.planner detach-ticket-file --id PS-1 --file diagram.png"],
+    examples: ["pstdio pstdio.planner detach-ticket-file --id PS-1 --file diagram.png"],
   },
   mutating: true,
   params: {

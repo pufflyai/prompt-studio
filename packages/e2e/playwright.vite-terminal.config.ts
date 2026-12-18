@@ -67,7 +67,7 @@ export default defineConfig({
       },
     },
     {
-      command: `bun run --cwd ../../packages/pst-dashboard dev -- --host ${devUrl.hostname} --port ${devUrl.port} --strictPort`,
+      command: `bun run --cwd ../../packages/pstdio-dashboard dev -- --host ${devUrl.hostname} --port ${devUrl.port} --strictPort`,
       url: viteOrigins.dev,
       reuseExistingServer: false,
       timeout: 30_000,
@@ -79,7 +79,7 @@ export default defineConfig({
       },
     },
     {
-      command: `bun run --cwd ../../packages/pst-dashboard preview -- --host ${previewUrl.hostname} --port ${previewUrl.port} --strictPort`,
+      command: `bun run --cwd ../../packages/pstdio-dashboard preview -- --host ${previewUrl.hostname} --port ${previewUrl.port} --strictPort`,
       url: viteOrigins.preview,
       reuseExistingServer: false,
       timeout: 30_000,
