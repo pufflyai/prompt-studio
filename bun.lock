@@ -943,7 +943,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pst-diagnostics": {
+    "packages/pstdio-diagnostics": {
       "name": "pstdio-diagnostics",
       "dependencies": {
         "pstdio-api-contracts": "workspace:*",
@@ -1046,7 +1046,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pst-wt": {
+    "packages/pstdio-wt": {
       "name": "pstdio-wt",
       "dependencies": {
         "pstdio-file-types": "workspace:*",
@@ -4570,7 +4570,7 @@
 
     "pstdio-db": ["pstdio-db@workspace:packages/pstdio-db"],
 
-    "pstdio-diagnostics": ["pstdio-diagnostics@workspace:packages/pst-diagnostics"],
+    "pstdio-diagnostics": ["pstdio-diagnostics@workspace:packages/pstdio-diagnostics"],
 
     "pstdio-extensions": ["pstdio-extensions@workspace:packages/pstdio-extensions"],
 
@@ -4602,7 +4602,7 @@
 
     "pstdio-theme": ["pstdio-theme@workspace:packages/pstdio-theme"],
 
-    "pstdio-wt": ["pstdio-wt@workspace:packages/pst-wt"],
+    "pstdio-wt": ["pstdio-wt@workspace:packages/pstdio-wt"],
 
     "pump": ["pump@3.0.4", "", { "dependencies": { "end-of-stream": "^1.1.0", "once": "^1.3.1" } }, "sha512-VS7sjc6KR7e1ukRFhQSY5LM2uBWAUPiOPa/A3mkKmiMwSmRFUITt0xuj+/lesgnCv+dPIEYlkzrcyXgquIHMcA=="],
 

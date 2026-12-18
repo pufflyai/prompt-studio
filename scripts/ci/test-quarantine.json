@@ -1,7 +1,7 @@
 [
   {
     "runner": "playwright-component",
-    "file": "packages/canvas-tests/src/ui/pstdio-dashboard/panel-drag-open.p1.spec.ts",
+    "file": "packages/canvas-tests/src/ui/pst-dashboard/panel-drag-open.p1.spec.ts",
     "name": "reopen the navigation, side, and bottom panels from their closed dividers",
     "platforms": ["darwin"],
     "arch": "arm64",
