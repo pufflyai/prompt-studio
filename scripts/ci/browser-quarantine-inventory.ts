@@ -5,7 +5,7 @@ import type { PlannedRun, TestPlan } from "./test-plan";
 import { matchesPlatform, quarantineRegistry, quarantineRunnerForTest } from "./test-quarantine";
 
 export const needsBrowserQuarantineInventory = (run: PlannedRun) =>
-  ["app", "component"].includes(run.runner) && run.lane === "stable" && run.quarantineIds.length > 0;
+  ["app", "component", "desktop"].includes(run.runner) && run.lane === "stable" && run.quarantineIds.length > 0;
 
 export const discoverBrowserQuarantineInventory = async (
   root: string,
@@ -29,6 +29,7 @@ export const discoverBrowserQuarantineInventory = async (
           "playwright",
           "test",
           ...run.files.map((file) => relative(run.cwd, file)),
+          ...(run.runner === "desktop" ? ["--config", "playwright.packaged.config.ts"] : []),
           ...(run.smoke ? ["--config", "playwright.smoke.config.ts"] : []),
           "--list",
           "--grep=.*",
