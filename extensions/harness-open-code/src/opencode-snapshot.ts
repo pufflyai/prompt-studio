@@ -1,4 +1,5 @@
 import type { SessionMessageInfo } from "@opencode/client";
+import { DELIVERY_ID_METADATA } from "./opencode-steering";
 import type { OpencodeSessionMessage } from "./opencode-types";
 
 // Keep native transport details at this boundary. Polling and history share this snapshot format.
@@ -69,6 +70,11 @@ const convertMessage = (message: Exclude<SessionMessageInfo, { type: "idle" }>) 
       return {
         info: {
           ...info,
+          // Steered input keeps the host's delivery identity so the host can confirm and recover it.
+          // OpenCode's own endpoints, such as fork, still need its native ID.
+          ...(typeof message.metadata?.[DELIVERY_ID_METADATA] === "string"
+            ? { id: message.metadata[DELIVERY_ID_METADATA], nativeId: info.id }
+            : {}),
           role: "user",
           harnessRequestId:
             typeof message.metadata?.pstdioRequestId === "string" ? message.metadata.pstdioRequestId : undefined,

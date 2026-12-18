@@ -5,6 +5,7 @@ export const toHarnessSession = (input: {
   abortController: AbortController;
   abortSession: () => Promise<void>;
   done: Promise<HarnessExit>;
+  steer?: HarnessSession["steer"];
 }): HarnessSession => {
   const { agentSessionId, abortController, abortSession, done } = input;
   // Aborting the controller stops the poll loop; the server-side abort is best-effort.
@@ -32,6 +33,7 @@ export const toHarnessSession = (input: {
       },
     ),
     stop,
+    steer: input.steer,
     timeoutStrategy: "provider",
   };
 };
