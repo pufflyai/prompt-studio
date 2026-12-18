@@ -25,7 +25,7 @@ This:
 pst extensions add <name>
 ```
 
-Looks up `<name>` in the built-in extension catalog (`packages/pst-api/files/extension-catalog.json`), fetches that folder from `https://github.com/pufflyai/prompt-studio` at the release tag that matches the running host, and installs it to the package's declared scope. A name that is not in the catalog fails. Install those extensions from a local folder.
+Installs the selected extension into the scope declared by its package. You can also install extensions from a local folder.
 
 ### Flags
 
@@ -99,7 +99,7 @@ The other catalog entries, such as `planner`, `notes`, and `artifacts`, are list
 Default extensions use user scope. Subsequent project creates skip existing installs. The Docker stack keeps
 those installs in its isolated `PSTDIO_HOME`. Stopping it with `--down` removes the stack's test data.
 
-The config shape (lives in `pst-api`):
+The default extension configuration uses this shape.
 
 ```ts
 type DefaultExtensionEntry =
