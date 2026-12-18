@@ -135,7 +135,7 @@ export const normalizeExtensionSources = (
   }
 
   normalizeTemplateParamIdentities(runtime);
-  validateParamOptions(runtime);
+  validateParamOptions(runtime, options.isolatedSource);
   validateSettingOptions(runtime);
   validateCompositionRelationships(runtime);
   validateResourcePrefixes(runtime);
