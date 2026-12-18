@@ -4,16 +4,13 @@ import path from "node:path";
 import { changedApiEntries, normalizeReport } from "./api-report";
 import { readApiEntries, runApiCommand, withReleaseSource } from "./api-report-source";
 import { checkExtensionApiReleaseStep } from "./extension-api-release-step";
+import { extensionApiFile, extensionApiSourceAt } from "./extension-api-source";
 
 const ROOT = path.resolve(import.meta.dir, "../..");
-const VERSION_FILE = "packages/pst-api-contracts/src/extension-kernel/types/extension.ts";
 
 const versionAt = (root: string, ref: string) => {
-  for (const file of [VERSION_FILE, "packages/pstdio-api-contracts/src/extension-kernel/types/extension.ts"]) {
-    const source = spawnSync("git", ["show", `${ref}:${file}`], { cwd: root, encoding: "utf8" });
-    if (source.status === 0) return readVersion(source.stdout);
-  }
-  return null;
+  const source = extensionApiSourceAt(root, ref);
+  return source === null ? null : readVersion(source);
 };
 
 const readVersion = (source: string) => {
@@ -74,7 +71,7 @@ export const verifyApiReport = (root = ROOT) => {
   const tag = runApiCommand(root, ["git", "describe", "--tags", "--match", "pstdio@*", "--abbrev=0", "HEAD"]);
   const released = versionAt(root, tag);
   if (!released) throw new Error(`Could not find extension API declaration at ${tag}.`);
-  const current = readVersion(readFileSync(path.join(root, VERSION_FILE), "utf8"));
+  const current = readVersion(readFileSync(path.join(root, extensionApiFile), "utf8"));
   const releasedReports = withReleaseSource(root, tag, (source) => buildReport(source, path.join(output, "released")));
   const proposedReports = buildReport(root, path.join(output, "proposed"));
   const changed = changedApiEntries(releasedReports, proposedReports);
