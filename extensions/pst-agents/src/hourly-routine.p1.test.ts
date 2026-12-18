@@ -6,7 +6,7 @@ import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
 import { cancelUpcoming, configureRoutine, createRoutine, pauseRoutine } from "./routines";
 import { saveRecords } from "./storage";
-import { projectStatusCheck } from "./supervisor-defaults";
+import { projectStatusCheck, supervisorInstructions } from "./supervisor-defaults";
 
 test("legacy hourly checks advance one hour on the boundary and across a date change", () => {
   expect(nextOccurrence("00:00", "UTC", new Date("2026-12-31T23:00:00Z"), "hourly")).toBe("2027-01-01T00:00:00.000Z");
@@ -110,10 +110,26 @@ test("returning to hourly checks keeps the first due time after a cancellation",
   ).toBe(3600000);
 });
 
-test("project checks require verified Markdown links in both update audiences", () => {
-  const guidance = projectStatusCheck.prompt
-    .split("\n")
-    .find((line) => /activity/i.test(line) && /channel/i.test(line) && /Markdown links/i.test(line));
-  for (const resource of [/ticket/i, /pull request/i, /CI run/i, /session/i, /preview/i])
-    expect(guidance).toMatch(resource);
-});
+for (const [source, prompt] of [
+  ["project check", projectStatusCheck.prompt],
+  ["Supervisor", supervisorInstructions],
+] as const) {
+  const guidance = prompt
+    .split("\n\n")
+    .find((section) => /"activity"/i.test(section) && /Slack.*"channel"/i.test(section));
+
+  test(`${source} requires descriptive links for every resource in Activity and Slack updates`, () => {
+    expect(guidance).toMatch(/verified clickable Markdown link/i);
+    for (const resource of [/ticket/i, /pull request/i, /CI run/i, /session/i, /preview/i])
+      expect(guidance).toMatch(resource);
+    expect(guidance).toMatch(/link text.*plain words/i);
+  });
+
+  test(`${source} breaks progress into named work items instead of a paragraph of references`, () => {
+    expect(guidance).toMatch(/one direct (?:lead )?sentence/i);
+    expect(guidance).toMatch(/short bullets.*one work item (?:each|per bullet)/i);
+    expect(guidance).toMatch(/name (?:each|every) work item in plain words/i);
+    expect(guidance).toMatch(/never.*bare ticket IDs.*PR numbers.*unexplained shorthand/i);
+    expect(guidance).toMatch(/never.*dense paragraph/i);
+  });
+}

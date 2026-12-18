@@ -3,4 +3,4 @@
 "agents": patch
 ---
 
-Answer Slack thread replies to task updates in Supervisor and request verified links in Slack and Activity updates.
+Answer Slack thread replies to task updates in Supervisor and guide Supervisor to write short Slack and Activity updates with one bullet per work item and descriptive links.
