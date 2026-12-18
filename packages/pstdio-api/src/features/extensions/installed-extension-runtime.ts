@@ -12,7 +12,7 @@ import { syncInstalledExtensionsForProjects } from "./default-extensions";
 import { createEnabledWebviewSourceInspection } from "./enabled-webview-source-inspection";
 import { runExtensionPreparation } from "./extension-preparation";
 import { createExtensionRootWatcher } from "./extension-root-watcher";
-import type { LoadedExtensionSnapshot } from "./extension-runtime";
+import { hashExtensionSourceAsync, type LoadedExtensionSnapshot } from "./extension-runtime";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";
 import { createExtensionWatchProcess } from "./extension-watch-process";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
@@ -200,7 +200,9 @@ export const createInstalledExtensionRuntime = (input: {
   const provisionWhenSourceChanged = async (sourcePath: string) => {
     // The root watcher handles a removed folder.
     if (!existsSync(sourcePath)) return;
-    const { sourceHash, restored } = await input.extensionService.reconcileRestoredSource(sourcePath);
+    // Background preparation can wait for enablement, which also needs source ownership.
+    const sourceHash = await hashExtensionSourceAsync(sourcePath);
+    const restored = await input.extensionService.reconcileRestoredSource(sourcePath, sourceHash);
     if (restored) input.eventBus?.emit("installed_extension_sources", "set", restored);
     if (provisionedSourceHashes.get(sourcePath) !== sourceHash) {
       await input.provisionWorkspacesUsingSource(sourcePath);

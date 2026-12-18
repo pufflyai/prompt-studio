@@ -21,7 +21,7 @@ import { existsSync } from "node:fs";
 import { dirname, relative } from "node:path";
 import { pstdioExtensionsRoot, withRequestedPreparation } from "pstdio-extensions";
 import { settlePreparedInstall } from "../features/extensions/extension-install-transaction";
-import { hashExtensionSourceAsync, type LoadedExtensionSnapshot } from "../features/extensions/extension-runtime";
+import type { LoadedExtensionSnapshot } from "../features/extensions/extension-runtime";
 import { activatePublishedExtensions } from "./activate-published-extension";
 import { createExtensionChoicePolicy } from "./extension-choice-policy";
 import { serializeExtensionChoices } from "./extension-choice-service";
@@ -243,17 +243,12 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
         (await deps.extensionInstancesService.list({ installed_extension_id: sourceId, scope_type: "project" })).map(
           ({ scope_id }) => scope_id,
         ),
-      reconcileRestoredSource: async (sourcePath: string) => {
-        // Preparation can wait for an enable operation that needs source ownership.
-        // Never hold that ownership while sampling the watcher's background hash.
-        const sourceHash = await hashExtensionSourceAsync(sourcePath);
-        const restored = await mutateSource(sourcePath, async () => {
+      reconcileRestoredSource: (sourcePath: string, sourceHash: string) =>
+        mutateSource(sourcePath, async () => {
           const sources = deps.installedExtensionSourcesService;
           const observed = await sources.getBySourcePath(sourcePath);
           return observed && reconcileRestoredSource(sources, observed, sourceHash);
-        });
-        return { sourceHash, restored };
-      },
+        }),
       reloadInstalledSourceBySourcePath: (sourcePath: string) =>
         reloadInstalledSourceBySourcePathImpl(reloadDeps, sourcePath),
       removeProjectExtensionInstance,
