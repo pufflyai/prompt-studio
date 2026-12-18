@@ -28,7 +28,7 @@ export const discoverBrowserQuarantineInventory = async (
           "--no-install",
           "playwright",
           "test",
-          ...run.files.map((file) => relative(run.cwd, file)),
+          ...run.files.map((file) => relative(run.cwd, file).replaceAll("\\", "/")),
           ...(run.runner === "desktop" ? ["--config", "playwright.packaged.config.ts"] : []),
           ...(run.smoke ? ["--config", "playwright.smoke.config.ts"] : []),
           "--list",
