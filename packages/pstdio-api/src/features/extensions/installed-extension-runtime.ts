@@ -314,11 +314,11 @@ const checkHealth = async (input: Parameters<typeof createInstalledExtensionRunt
     .map((id) => input.projectRuntimeCatalog.readPublishedSnapshot(id))
     .filter((snapshot) => snapshot?.enabledSources.some((source) => source.installedSource.id === row.id));
   // The candidate may have already sampled health while waiting to publish.
-  const loading = projects.some((id) => input.projectRuntimeCatalog.isSourceLoading(id, sourcePath));
-  if (!loading && !affected.length) return;
+  const loading = projects.flatMap((id) => input.projectRuntimeCatalog.loadingHealth(id, sourcePath));
+  if (!loading.length && !affected.length) return;
   const issue = await installedSourceIssue(sourcePath);
   if (
-    !loading &&
+    loading.every((sample) => sample.message === issue?.message) &&
     affected.every(
       (snapshot) =>
         snapshot?.runtime.diagnostics.find((d) => d.metadata?.liveSourcePath === sourcePath)?.message ===

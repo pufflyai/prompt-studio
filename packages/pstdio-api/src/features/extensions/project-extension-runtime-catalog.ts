@@ -221,7 +221,8 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     );
 
     try {
-      const loaded = await prepareProjectRuntime(deps, sources, projectId, (enabled) => {
+      state.sampledHealth.clear();
+      const loaded = await prepareProjectRuntime(deps, sources, projectId, state.sampledHealth, (enabled) => {
         state.knownSourcePaths = new Set(
           enabled.map((source) => canonicalSourcePath(source.installedSource.source_path)),
         );
@@ -322,9 +323,9 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     get: ensureReady,
     catalogWaitMs: () => catalogWaitMs(states),
     ensureReady,
-    isSourceLoading: (projectId: string, path: string) => {
+    loadingHealth: (projectId: string, path: string) => {
       const state = states.get(projectId);
-      return Boolean(state?.loading && state.knownSourcePaths.has(canonicalSourcePath(path)));
+      return state?.loading && state.sampledHealth.has(path) ? [{ message: state.sampledHealth.get(path) }] : [];
     },
     readPublishedSnapshot: (projectId: string) => readReadyRuntimeSnapshot(states.get(projectId)),
     getSourcesRuntime: sources.loadRuntime,

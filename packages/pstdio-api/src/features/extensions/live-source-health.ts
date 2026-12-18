@@ -10,16 +10,26 @@ const readRequirements = async (path: string) => {
     (name) => !Object.hasOwn(manifest.optionalDependencies ?? {}, name) && /^(?:@[\w.-]+\/)?[\w-][\w.-]*$/.test(name),
   );
 };
-const requirements = new Map<string, { fingerprint: string; names: Promise<string[]> }>();
+const requirements = new Map<string, { fingerprint: string; names: Promise<string[]>; resolved?: string[] }>();
 
 // node_modules is outside the source fingerprint. Check presence independently,
 // including workspace packages installed in an ancestor directory.
-const installed = (path: string, name: string) => {
+export function* dependencyManifests(path: string, name: string) {
   for (let dir = path; ; dir = dirname(dir)) {
-    if (existsSync(join(dir, "node_modules", name, "package.json"))) return true;
-    if (dirname(dir) === dir) return false;
+    yield join(dir, "node_modules", name, "package.json");
+    if (dirname(dir) === dir) return;
   }
+}
+const installed = (path: string, name: string) => {
+  for (const manifest of dependencyManifests(path, name)) if (existsSync(manifest)) return true;
+  return false;
 };
+const observers = new Set<(path: string, names: string[]) => void>();
+export const observeRequirements = (listener: (path: string, names: string[]) => void) => {
+  observers.add(listener);
+  return () => observers.delete(listener);
+};
+export const knownRequirements = (path: string) => requirements.get(path)?.resolved;
 
 export const liveSourceHealth = async (path: string) => {
   const manifest = join(path, "package.json");
@@ -39,7 +49,12 @@ export const liveSourceHealth = async (path: string) => {
       requirements.set(path, cached);
       if (requirements.size > 1000) requirements.delete(requirements.keys().next().value!);
     }
-    const missing = (await cached.names).filter((name) => !installed(path, name));
+    const names = await cached.names;
+    if (requirements.get(path) === cached && !cached.resolved) {
+      cached.resolved = names;
+      for (const observe of observers) observe(path, names);
+    }
+    const missing = names.filter((name) => !installed(path, name));
     if (missing.length)
       return {
         code: "extension_import_failed",

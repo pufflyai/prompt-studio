@@ -16,17 +16,20 @@ test("reports a broken live source behind an accepted revision before navigation
   process.env.PSTDIO_HOME = root;
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   const project = folderProjectInput({ name: "Health" });
-  const repo = realpathSync(project.initial_workspace.params.path);
+  const workspace = realpathSync(project.initial_workspace.params.path);
+  const repo = join(workspace, "packages", "example");
+  await mkdir(repo, { recursive: true });
+  project.initial_workspace.params.path = repo;
   const lab = join(repo, ".pstdio/extensions/lab");
   const home = join(repo, ".pstdio/extensions/demo-home");
   writeExtension(lab, "lab");
   writeExtension(home, "demo-home");
-  const dep = join(lab, "node_modules/demo-dep");
+  const dep = join(lab, "node_modules/@demo/demo-dep");
   const install = async (target = dep) => {
     await mkdir(target, { recursive: true });
     await writeFile(
       join(target, "package.json"),
-      JSON.stringify({ name: "demo-dep", main: "index.js", version: "1.0.0" }),
+      JSON.stringify({ name: "@demo/demo-dep", main: "index.js", version: "1.0.0" }),
     );
     await writeFile(join(target, "index.js"), "export default {}");
   };
@@ -34,9 +37,9 @@ test("reports a broken live source behind an accepted revision before navigation
   const manifest = join(lab, "package.json");
   await writeFile(
     manifest,
-    JSON.stringify({ ...JSON.parse(await readFile(manifest, "utf8")), dependencies: { "demo-dep": "1.0.0" } }),
+    JSON.stringify({ ...JSON.parse(await readFile(manifest, "utf8")), dependencies: { "@demo/demo-dep": "1.0.0" } }),
   );
-  await writeFile(join(lab, "extension.ts"), 'import definition from "demo-dep"; export default definition;');
+  await writeFile(join(lab, "extension.ts"), 'import definition from "@demo/demo-dep"; export default definition;');
   let handle: Awaited<ReturnType<typeof createTestApp>> | undefined;
   try {
     handle = await createTestApp({ databasePath: ":memory:", storageRoot: join(root, "storage") });
@@ -71,19 +74,29 @@ test("reports a broken live source behind an accepted revision before navigation
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const invalidated = Promise.withResolvers<void>();
+    let loads = 0;
     const installIndexes = deps.extensionStorageService.installIndexes;
     deps.extensionStorageService.installIndexes = async (...args) => {
+      loads++;
       await installIndexes(...args);
       entered.resolve();
       await release.promise;
     };
     catalog.invalidate({ projectId: id, reason: "runtime_refresh" });
     const pending = snapshot();
+    let changes = 0;
     const unsubscribe = catalog.subscribeInvalidation((event) => {
-      if (event.sourcePath === lab && event.reason === "source_changed") invalidated.resolve();
+      if (event.sourcePath === lab && event.reason === "source_changed") {
+        changes++;
+        invalidated.resolve();
+      }
     });
     try {
       await entered.promise;
+      await mkdir(join(repo, "node_modules", "unrelated"), { recursive: true });
+      await Bun.sleep(400);
+      expect(loads).toBe(1);
+      expect(changes).toBe(0);
       await rm(dep, { recursive: true });
       expect(await Promise.race([invalidated.promise.then(() => true), Bun.sleep(5000).then(() => false)])).toBe(true);
     } finally {
@@ -99,12 +112,12 @@ test("reports a broken live source behind an accepted revision before navigation
     expect((await health()).map((row) => row.status)).toEqual(["loaded", "loaded"]);
     const issues = (await ui()).diagnostics;
     expect(issues).toHaveLength(2);
-    expect(issues.find((d) => d.extensionId === "pstdio.lab")?.message).toContain("demo-dep");
+    expect(issues.find((d) => d.extensionId === "pstdio.lab")?.message).toContain("@demo/demo-dep");
     expect(issues.find((d) => d.extensionId === "pstdio.demo-home")?.message).toContain("package.json");
     const reads = spyOn(fs, "readFile");
     try {
       await health();
-      expect((await installedSourceIssue(lab))?.message).toContain("demo-dep");
+      expect((await installedSourceIssue(lab))?.message).toContain("@demo/demo-dep");
       await ui();
       expect(reads.mock.calls.filter(([file]) => file === manifest)).toHaveLength(0);
     } finally {
@@ -112,11 +125,15 @@ test("reports a broken live source behind an accepted revision before navigation
     }
     const report = await check();
     const directory = report.roots[0]!.check.diagnostics;
-    expect(directory.some((d) => d.message.includes("demo-dep"))).toBe(true);
+    expect(directory.some((d) => d.message.includes("@demo/demo-dep"))).toBe(true);
     expect(directory.some((d) => d.code === "extension_manifest_not_found")).toBe(true);
     expect(report.installed).toHaveLength(2);
-    expect(report.installed.find((d) => d.extensionId === "pstdio.lab")?.message).toContain("demo-dep");
-    const hoisted = join(repo, "node_modules/demo-dep");
+    expect(report.installed.find((d) => d.extensionId === "pstdio.lab")?.message).toContain("@demo/demo-dep");
+    const hoisted = join(workspace, "node_modules/@demo/demo-dep");
+    const broken = await snapshot();
+    await mkdir(hoisted, { recursive: true });
+    await Bun.sleep(400);
+    expect(await snapshot()).toBe(broken);
     await install(hoisted);
     await waitForIssues(1);
     await rm(hoisted, { recursive: true });

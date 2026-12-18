@@ -23,6 +23,7 @@ export const prepareProjectRuntime = async (
   deps: PreparationDeps,
   sources: ReturnType<typeof createExtensionSourceCache>,
   projectId: string,
+  sampledHealth: Map<string, string | undefined>,
   onEnabledSources: (sources: EnabledExtensionSource[]) => void,
 ) => {
   const project = await deps.projectService.get(projectId);
@@ -63,6 +64,7 @@ export const prepareProjectRuntime = async (
       )
         return;
       const issue = await liveSourceHealth(path);
+      sampledHealth.set(path, issue?.message);
       if (issue)
         return {
           ...issue,
