@@ -1,4 +1,4 @@
-import type { SessionImportJob, SessionImportSource } from "pstdio-api-contracts";
+import type { SessionImportJob, SessionImportSource } from "pst-api-contracts";
 import { importHistoricalSession, type SessionImportDeps } from "./import-session";
 import { importRowError, parseImportRow, type SessionImportRow } from "./inspect-row";
 import { createSessionImportJobStore } from "./job-store";

@@ -12,7 +12,7 @@ import type {
   WebviewArtifactFile,
   WorkbenchExtensionAutomationRecord,
   WorkbenchExtensionMetadata,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { projectExtensionPath } from "./extension-controls";
 import type { RequestFn } from "./request";
 

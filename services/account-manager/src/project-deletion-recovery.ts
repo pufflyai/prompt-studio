@@ -1,5 +1,5 @@
 import { and, asc, eq, exists, sql } from "drizzle-orm";
-import { canonicalJson, identitySchema, projectDeletionStatusSchema } from "pstdio-sync-contracts";
+import { canonicalJson, identitySchema, projectDeletionStatusSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import type { ManagerTransaction } from "./database";
 import { projectDeletions, spaceKeys, workbenches } from "./schema";

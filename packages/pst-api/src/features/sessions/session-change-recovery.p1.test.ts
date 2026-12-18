@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { HarnessExit, SessionMessage } from "pstdio-api-contracts";
+import type { HarnessExit, SessionMessage } from "pst-api-contracts";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { createTestHarnessRecord, createTestHarnessRegistry, testHarnessId } from "../harnesses/test-harness-registry";
 import { initializeConversation } from "./initialize-conversation";

@@ -1,6 +1,6 @@
 import { and, inArray } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId, type OrderedRecord, projectOrderedOperation } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId, type OrderedRecord, projectOrderedOperation } from "pst-sync/records";
 import type { OrderedJournal } from "../../services/extension-storage/ordered-journal";
 import {
   markOrderedNumberProjectionCurrent,

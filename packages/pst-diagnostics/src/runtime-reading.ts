@@ -1,4 +1,4 @@
-import { performanceRuntimeReadingSchema } from "pstdio-api-contracts/performance-diagnostics";
+import { performanceRuntimeReadingSchema } from "pst-api-contracts/performance-diagnostics";
 
 /** Only numeric, named metrics leave the runtime response. Bound bytes before parsing. */
 export const readRuntimeDiagnostics = async (response: Response) => {

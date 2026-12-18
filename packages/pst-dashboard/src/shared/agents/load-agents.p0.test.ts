@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createClient } from "@pstdio/sdk/client";
-import type { AgentDetails } from "pstdio-api-contracts";
+import type { AgentDetails } from "pst-api-contracts";
 import { loadAgents } from "./load-agents";
 
 test("agent discovery includes an installed harness after the first API page", async () => {

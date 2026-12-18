@@ -3,7 +3,7 @@ import {
   preparedRevisionState,
   readAcceptedRevision,
   withBackgroundPreparation,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import {
   createWebviewUsage,
   hasAcceptedWebviews,

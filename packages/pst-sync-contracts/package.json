@@ -1,5 +1,5 @@
 {
-  "name": "pstdio-sync-contracts",
+  "name": "pst-sync-contracts",
   "private": true,
   "type": "module",
   "exports": {
@@ -7,7 +7,7 @@
   },
   "sideEffects": false,
   "scripts": {
-    "test": "bun ../../scripts/test.ts --scope pstdio-sync-contracts",
+    "test": "bun ../../scripts/test.ts --scope pst-sync-contracts",
     "typecheck": "bun check",
     "lint": "bun run typecheck && biome check ."
   },

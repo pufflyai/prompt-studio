@@ -1,5 +1,5 @@
 import type { WebviewHostProps } from "@pstdio/sdk/extensions";
-import { type HostCapabilityRegistry, validateWebviewCapabilityDeclarations } from "pstdio-extensions/bridge/contract";
+import { type HostCapabilityRegistry, validateWebviewCapabilityDeclarations } from "pst-extensions/bridge/contract";
 
 /** Init props obey the same manifest permissions as RPCs, including supported declaration versions. */
 export const authorizedWebviewQuerySeeds = (input: {

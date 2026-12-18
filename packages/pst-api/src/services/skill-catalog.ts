@@ -1,5 +1,5 @@
-import type { Skill } from "pstdio-api-contracts";
-import { remapPackageAssets } from "pstdio-extensions";
+import type { Skill } from "pst-api-contracts";
+import { remapPackageAssets } from "pst-extensions";
 import {
   type ProjectExtensionRuntimeSnapshot,
   resolveEnabledSourceForRecord,

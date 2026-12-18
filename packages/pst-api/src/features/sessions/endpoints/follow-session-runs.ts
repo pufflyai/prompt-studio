@@ -1,4 +1,4 @@
-import type { SessionMessage } from "pstdio-api-contracts";
+import type { SessionMessage } from "pst-api-contracts";
 import type { SessionsRouteDeps } from "../deps";
 import type { SessionConversation } from "../session-conversation";
 import type { ActiveSession } from "../session-store";

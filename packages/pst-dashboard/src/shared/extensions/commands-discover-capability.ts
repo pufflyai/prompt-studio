@@ -1,6 +1,6 @@
 import type { LocalizableString } from "@pstdio/sdk/api";
 import type { PstdioClient } from "@pstdio/sdk/client";
-import type { WebviewHostCapabilityParams, WebviewHostCapabilityResults } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewHostCapabilityParams, WebviewHostCapabilityResults } from "pst-api-contracts/extension-kernel";
 import i18n from "@/i18n";
 import { getApiClient } from "@/lib/api";
 

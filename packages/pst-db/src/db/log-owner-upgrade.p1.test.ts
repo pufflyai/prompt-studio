@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import type { LogDelivery } from "pstdio-sync/logs";
+import type { LogDelivery } from "pst-sync/logs";
 import { encodeLogValue } from "../services/extension-storage/ordered-log-sql";
 import { createOrderedLogStore } from "../services/extension-storage/ordered-log-store";
 import { createDb } from "./connection.pglite";

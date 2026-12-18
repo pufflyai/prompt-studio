@@ -1,4 +1,4 @@
-import { canonicalJson, type Json } from "pstdio-sync-contracts";
+import { canonicalJson, type Json } from "pst-sync-contracts";
 import type { SyncSpace } from "./space";
 
 /** Sealed data that this device cannot open: a missing key generation, another space, or changed bytes. */

@@ -1,4 +1,4 @@
-import { readUpdateChannel, type UpdateChannel, updateChannelAvailable, writeUpdateChannel } from "pstdio-paths";
+import { readUpdateChannel, type UpdateChannel, updateChannelAvailable, writeUpdateChannel } from "pst-paths";
 
 interface DesktopUpdateChannelInput {
   path: string;

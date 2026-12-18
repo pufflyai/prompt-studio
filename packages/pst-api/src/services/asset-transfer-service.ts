@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { type AssetOwner, type AssetReference, assetOwnerSchema, assetReferenceSchema } from "pstdio-api-contracts";
-import type { createAssetTransfersDBService } from "pstdio-db";
-import { AssetIntegrityError, type createAssetBytesStorage } from "pstdio-storage";
+import { type AssetOwner, type AssetReference, assetOwnerSchema, assetReferenceSchema } from "pst-api-contracts";
+import type { createAssetTransfersDBService } from "pst-db";
+import { AssetIntegrityError, type createAssetBytesStorage } from "pst-storage";
 import { createAssetCollection } from "./asset-collection";
 import { AssetTransferError } from "./asset-transfer-errors";
 import { createAssetTransferOperations } from "./asset-transfer-operations";

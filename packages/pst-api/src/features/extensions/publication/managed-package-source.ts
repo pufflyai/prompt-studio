@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import { AccountRequestError } from "../../../services/account/account-errors";
 import type { ExtensionsRouteDeps } from "../deps";
 import { packExtension } from "./package";

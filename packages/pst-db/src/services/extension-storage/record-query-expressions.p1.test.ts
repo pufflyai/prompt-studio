@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
-import { evaluateStorageExpression, type StorageExpression, type StorageRecordIndex } from "pstdio-sync-contracts";
+import { evaluateStorageExpression, type StorageExpression, type StorageRecordIndex } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 

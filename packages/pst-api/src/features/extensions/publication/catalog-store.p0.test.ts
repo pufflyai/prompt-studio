@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { createMemoryDocumentStore } from "pstdio-sync";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createDocumentStorage } from "pstdio-sync/records";
-import { createDocumentSync, type DocumentRelay } from "pstdio-sync/relay";
-import type { Asset, StoredUpdate } from "pstdio-sync-contracts";
+import { createMemoryDocumentStore } from "pst-sync";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createDocumentStorage } from "pst-sync/records";
+import { createDocumentSync, type DocumentRelay } from "pst-sync/relay";
+import type { Asset, StoredUpdate } from "pst-sync-contracts";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { createPublicationCatalog } from "./catalog-store";
 

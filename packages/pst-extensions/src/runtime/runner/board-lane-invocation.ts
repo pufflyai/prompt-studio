@@ -5,7 +5,7 @@ import {
   kanbanLanePageMatchesQuery,
   kanbanLanePageSchema,
   kanbanLaneQuerySchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { ExtensionRuntime, RuntimeCommandRecord } from "../../types/runtime";
 import { validateCommandParams } from "./validate-params";
 

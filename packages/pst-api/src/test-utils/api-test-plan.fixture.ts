@@ -1,4 +1,4 @@
-import { shardTestFiles } from "pstdio-scripts/testing";
+import { shardTestFiles } from "pst-scripts/testing";
 
 interface PlanOptions {
   files?: string[];

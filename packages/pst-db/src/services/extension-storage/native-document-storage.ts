@@ -1,4 +1,4 @@
-import { isEmptyDocument, NativeSourcePendingError, type StorageOwner } from "pstdio-sync";
+import { isEmptyDocument, NativeSourcePendingError, type StorageOwner } from "pst-sync";
 import {
   createTextDocumentStorage,
   mergeTextDocuments,
@@ -7,7 +7,7 @@ import {
   saveTextDocument,
   seedTextDocument,
   validateTextEditorState,
-} from "pstdio-sync/text";
+} from "pst-sync/text";
 import * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import type { DocumentTransactions } from "./document-transactions";

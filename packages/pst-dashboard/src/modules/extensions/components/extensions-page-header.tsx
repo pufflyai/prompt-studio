@@ -1,4 +1,4 @@
-import { selectExtensionUpgradeCandidates } from "pstdio-api-contracts/extension-host";
+import { selectExtensionUpgradeCandidates } from "pst-api-contracts/extension-host";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import { usePendingExtensionSourceChanges } from "@/shared/extensions/use-extension-mutation";
 import { useProjectExtensions } from "@/shared/extensions/use-project-extensions";

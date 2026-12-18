@@ -10,7 +10,7 @@ import {
   ParamEditorLabel,
   resolveHarnessParamDefaults,
 } from "@pstdio/ui/param-editor";
-import { findAgentModel, resolveAgentModelParams } from "pstdio-api-contracts/agent-model-params";
+import { findAgentModel, resolveAgentModelParams } from "pst-api-contracts/agent-model-params";
 import { type ReactNode, useEffect } from "react";
 import { resolveSynchronizedModel } from "@/shared/agents/agent-model-selection";
 import { useHarnessParamPresentation } from "@/shared/agents/harness-param-presentation";

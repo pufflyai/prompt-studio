@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { SessionImportJob, SessionImportPreview } from "pstdio-api-contracts";
+import type { SessionImportJob, SessionImportPreview } from "pst-api-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 
 const roots: string[] = [];
@@ -143,7 +143,7 @@ test.each([
       if ((failure === "sessions" && event.table === "sessions") || (failure === "checkpoint" && checkpoint))
         throw new Error("Import notification subscriber failed");
     });
-    const transcript = structuredClone(messages) as import("pstdio-api-contracts").SessionMessage[];
+    const transcript = structuredClone(messages) as import("pst-api-contracts").SessionMessage[];
     transcript[0]!.parts.push({
       type: "file",
       fileId: "photo",
@@ -165,7 +165,7 @@ test.each([
     expect(job.imported).toBe(failure === "none" ? 1 : 0);
     const [session] = await handle.deps.sessionService.list(project.id);
     const result = await handle.app.request(`/v1/sessions/${session!.id}/conversation`);
-    const copied = ((await result.json()) as { messages: import("pstdio-api-contracts").SessionMessage[] }).messages;
+    const copied = ((await result.json()) as { messages: import("pst-api-contracts").SessionMessage[] }).messages;
     const file = copied[0]!.parts.find((part) => part.type === "file")!;
     expect(file.fileId).not.toBe("photo");
     expect(file.url).toContain(`/projects/${project.id}/session-attachments/`);

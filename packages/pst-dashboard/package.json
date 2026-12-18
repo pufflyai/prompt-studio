@@ -1,5 +1,5 @@
 {
-  "name": "pstdio-dashboard",
+  "name": "pst-dashboard",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "prebuild": "bun run typegen:tokens",
     "typecheck": "bun check -b",
     "lint": "bun run typecheck && biome check . && bun scripts/check-module-isolation.ts",
-    "test": "bun ../../scripts/test.ts --scope pstdio-dashboard",
+    "test": "bun ../../scripts/test.ts --scope pst-dashboard",
     "test:coverage": "bun ../../scripts/ci/run-bun-tests.ts --conditions production --coverage --tsconfig-override tsconfig.app.json",
     "preview": "vite preview",
     "typegen:tokens": "chakra typegen ../ui/src/theme/theme.ts",
@@ -29,9 +29,9 @@
     "i18next": "^26.3.4",
     "i18next-browser-languagedetector": "^8.2.0",
     "lucide-react": "^0.557.0",
-    "pstdio-api-contracts": "workspace:*",
-    "pstdio-extensions": "workspace:*",
-    "pstdio-sync": "workspace:*",
+    "pst-api-contracts": "workspace:*",
+    "pst-extensions": "workspace:*",
+    "pst-sync": "workspace:*",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-i18next": "^16.5.4",

@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { type WorkspaceProviderDescriptor, workspaceProviderDescriptorSchema } from "pstdio-api-contracts";
+import { type WorkspaceProviderDescriptor, workspaceProviderDescriptorSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";
 import { listWorkspaceProviders } from "../workspace-provider-catalog";

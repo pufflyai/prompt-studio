@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pst-api-contracts/extension-kernel";
 
 const ROOT = path.resolve(import.meta.dir, "../..");
 

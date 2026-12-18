@@ -1,4 +1,4 @@
-import { assetSchema, fingerprint } from "pstdio-sync-contracts";
+import { assetSchema, fingerprint } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { type SyncSpace, sealUpdate } from "../encryption";
 import { recordTypeName } from "../records";

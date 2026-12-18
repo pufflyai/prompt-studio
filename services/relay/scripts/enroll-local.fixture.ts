@@ -1,4 +1,4 @@
-import { createAccountManager } from "pstdio-account-manager";
+import { createAccountManager } from "pst-account-manager";
 
 const input = (await new Response(Bun.stdin.stream()).json()) as {
   deviceId: string;

@@ -1,7 +1,7 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { NavigationTarget as ExtensionNavigationTarget } from "@pstdio/sdk/extensions";
 import { contributionRefId } from "@pstdio/sdk/extensions";
-import { text } from "pstdio-extensions/workbench";
+import { text } from "pst-extensions/workbench";
 import { createElement } from "react";
 import type {
   Disposable,

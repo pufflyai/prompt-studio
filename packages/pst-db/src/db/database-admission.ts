@@ -1,6 +1,6 @@
 import { AsyncResource } from "node:async_hooks";
 import type { PGlite } from "@electric-sql/pglite";
-import { currentRuntimeOperationOrigin, finishRuntimeOperation, startRuntimeOperation } from "pstdio-diagnostics";
+import { currentRuntimeOperationOrigin, finishRuntimeOperation, startRuntimeOperation } from "pst-diagnostics";
 
 // PGlite settles its queued statements back to back in microtasks. Without a macrotask turn, a burst
 // of extension writes keeps health probes, cancellation and every other request waiting until it ends.

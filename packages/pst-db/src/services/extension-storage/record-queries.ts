@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   aggregateOptions,
   encodeQueryCursor,
@@ -8,8 +8,8 @@ import {
   validateComputedConditions,
   validatePredicate,
   validateRelatedQueryFields,
-} from "pstdio-sync/records";
-import type { Json, StorageRecordIndex, StorageRecordQueries, StorageRecordQuery } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import type { Json, StorageRecordIndex, StorageRecordQueries, StorageRecordQuery } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { type records as current, owners as projections } from "../../db/schemas.pg";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";

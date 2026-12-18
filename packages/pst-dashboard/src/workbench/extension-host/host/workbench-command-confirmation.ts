@@ -1,5 +1,5 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { text } from "pstdio-extensions/workbench";
+import { text } from "pst-extensions/workbench";
 import type { WorkbenchExtensionCommandContext } from "./workbench-extension-command";
 
 export const runCommandConfirmation = async (

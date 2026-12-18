@@ -20,13 +20,13 @@ import type {
   RestoreProjectInput,
   RestoreProjectResult,
   UpdateProjectInput,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type {
   ExtensionWorkspace,
   LinkedResourceResolution,
   ResourceRef,
   ResourceResolution,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import type { Project, Workspace } from "../resources";
 import { pageQuery } from "./page-query";
 import type { RequestFn } from "./request";

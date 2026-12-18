@@ -1,4 +1,4 @@
-import type { Json } from "pstdio-sync-contracts";
+import type { Json } from "pst-sync-contracts";
 
 export const projectionStringTag = "\u0001s";
 export const projectionBytesTag = "\u0001b";

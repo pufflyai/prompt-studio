@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chatRendererActionSchema } from "pstdio-api-contracts";
+import { chatRendererActionSchema } from "pst-api-contracts";
 import { createChatSession } from "../../extension-host/contributions/chat-session";
 import { runNativeChatAction } from "./native-chat-action";
 import {

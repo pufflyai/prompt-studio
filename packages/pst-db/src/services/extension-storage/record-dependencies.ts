@@ -1,4 +1,4 @@
-import type { AssetStore, StorageObserver } from "pstdio-sync";
+import type { AssetStore, StorageObserver } from "pst-sync";
 import type { createProjectionStatistics } from "./projection-statistics";
 import type { NumberChange } from "./resource-number-repair";
 import type { StorageDiagnostics } from "./storage-diagnostics";

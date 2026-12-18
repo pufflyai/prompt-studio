@@ -1,6 +1,6 @@
 import { defaultPageResourceCodec, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { markdownLiteralRanges } from "@pstdio/ui";
-import { parseResourceLink } from "pstdio-api-contracts";
+import { parseResourceLink } from "pst-api-contracts";
 import type { ResourceLinksService } from "./resource-links-types";
 
 // Activity exports emphasis around a pick and escapes a line-start hash.

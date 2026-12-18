@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { WorkspaceProvisionPayload } from "pstdio-api-contracts/extension-kernel";
+import type { WorkspaceProvisionPayload } from "pst-api-contracts/extension-kernel";
 import { createWorkspaceMaintenance } from "../../services/workspace-maintenance";
 import {
   type ProvisionCoordinatorDeps,

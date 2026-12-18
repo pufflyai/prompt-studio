@@ -3,14 +3,14 @@ import {
   canonicalExtensionId,
   canonicalInstallName,
   matchesExtensionInstallName,
-} from "pstdio-api-contracts/extension-host";
-import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
+} from "pst-api-contracts/extension-host";
+import type { createInstalledExtensionSourcesDBService } from "pst-db";
 import {
   acceptPreparedRevision,
   preparedRevisionState,
   primeAcceptedExtensionBackend,
   readAcceptedRevision,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import {
   activatePreparedInstall,
   assertPreparedInstallOwned,

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { liveProtocolVersion } from "pstdio-sync-contracts";
+import { liveProtocolVersion } from "pst-sync-contracts";
 import { createLiveConnection } from "./live";
 
 // A raw TCP peer can go silent the way a dropped network path does: it never answers a closing handshake.

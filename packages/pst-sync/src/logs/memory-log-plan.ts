@@ -1,4 +1,4 @@
-import type { StorageLogEntry, StorageLogRead } from "pstdio-sync-contracts";
+import type { StorageLogEntry, StorageLogRead } from "pst-sync-contracts";
 import { decodeLogCursor, encodeLogCursor, logBatchEnd, logPageLimit } from "./log-cursor";
 import type { LogReadPlan } from "./log-types";
 

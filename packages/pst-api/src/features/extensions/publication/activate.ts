@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises";
-import { canonicalJson } from "pstdio-sync-contracts";
+import { canonicalJson } from "pst-sync-contracts";
 import { scheduleProjectWorkspaceProvisioning } from "../../workspaces/provision-coordinator";
 import type { ExtensionsRouteDeps } from "../deps";
 import { effectivePublicationSet, type PublicationEntry, publicationRemovalPlans } from "./effective-set";

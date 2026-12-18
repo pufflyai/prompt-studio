@@ -1,4 +1,4 @@
-import type { AgentInfo } from "pstdio-api-contracts";
+import type { AgentInfo } from "pst-api-contracts";
 import { instanceIcon } from "../extensions/project-extension-instance";
 import { resolveHarnessName, toAvailabilityInfo } from "../harnesses/harness-registry-service";
 import type { AgentsRouteDeps } from "./deps";

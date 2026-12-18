@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import type { StorageObserver } from "pstdio-sync";
-import { publishedExtensionsId } from "pstdio-sync-contracts";
+import type { StorageObserver } from "pst-sync";
+import { publishedExtensionsId } from "pst-sync-contracts";
 import { createDb } from "../../db/connection.pglite";
 import { projects, recovery_point_owners, recovery_points, owners as storageOwners } from "../../db/schemas.pg";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";

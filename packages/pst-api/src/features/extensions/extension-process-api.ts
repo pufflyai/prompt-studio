@@ -1,13 +1,13 @@
 import { createServer } from "node:net";
-import type { ProcessRunInput } from "pstdio-api-contracts/extension-kernel";
+import type { ProcessRunInput } from "pst-api-contracts/extension-kernel";
 import {
   type CommandRunnerEnvironment,
   createExtensionProcessEnvironment,
   createProcessOwner,
   type InvocationScope,
   type ProcessOwner,
-} from "pstdio-extensions";
-import { redactSensitiveText } from "pstdio-logging";
+} from "pst-extensions";
+import { redactSensitiveText } from "pst-logging";
 import { apiLogger } from "../../lib/logger";
 import { startProcessChild, watchLease } from "./extension-process-lifetime";
 import { createProcessSpawn } from "./extension-process-spawn";

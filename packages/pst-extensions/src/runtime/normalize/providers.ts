@@ -1,5 +1,5 @@
 import type { DeclaredExtensionConnection, HarnessProvider, WorkspaceTypeProvider } from "@pstdio/sdk/extensions";
-import { readExtensionConnectionOrigin } from "pstdio-api-contracts/extension-host";
+import { readExtensionConnectionOrigin } from "pst-api-contracts/extension-host";
 import type {
   NormalizedExtension,
   RuntimeConnectionRecord,

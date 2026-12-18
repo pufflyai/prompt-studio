@@ -1,4 +1,4 @@
-import type { ProjectReturnAction, ProjectSyncStatus } from "pstdio-api-contracts";
+import type { ProjectReturnAction, ProjectSyncStatus } from "pst-api-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import { AccountRequestError } from "./native-account";

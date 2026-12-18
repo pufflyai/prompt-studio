@@ -1,8 +1,8 @@
 import { extname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { PackageAssetDescriptor } from "pstdio-api-contracts/extension-kernel";
-import { isWindowsDeviceName } from "pstdio-extensions";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { PackageAssetDescriptor } from "pst-api-contracts/extension-kernel";
+import { isWindowsDeviceName } from "pst-extensions";
 import type { LoadedExtension } from "./extension-runtime";
 
 type WebviewContributionRecord = {

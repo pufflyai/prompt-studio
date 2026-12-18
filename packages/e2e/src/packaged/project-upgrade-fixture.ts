@@ -4,8 +4,8 @@ import { readdir, readFile, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect } from "@playwright/test";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { createRegistryClient } from "pstdio-extensions/distribution";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { createRegistryClient } from "pst-extensions/distribution";
 import {
   bakedExtensionReleaseRef,
   candidateExtensionApiFile,
@@ -15,7 +15,7 @@ import {
   type StackApi,
   writeLargeProjectFiles,
   writeSessionExport,
-} from "pstdio-scripts/testing";
+} from "pst-scripts/testing";
 import { folderProjectInput } from "../helpers/folder-project";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 

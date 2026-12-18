@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { resourceKey } from "pstdio-api-contracts/extension-kernel";
-import { createDb, createExtensionStorageDBService, createProjectsDBService } from "pstdio-db";
-import { canonicalJson, type Json } from "pstdio-sync-contracts";
+import { resourceKey } from "pst-api-contracts/extension-kernel";
+import { createDb, createExtensionStorageDBService, createProjectsDBService } from "pst-db";
+import { canonicalJson, type Json } from "pst-sync-contracts";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createResourceActivityStore } from "./resource-activity-store";
 
@@ -68,8 +68,8 @@ test("resource discussions persist independently, paginate and resolve without r
 });
 
 test("offline peers cannot rewrite a referenced implementation by reusing its retry key", async () => {
-  const { createSyncSpace } = await import("pstdio-sync/encryption");
-  const { createRecordStreamSync } = await import("pstdio-sync/relay");
+  const { createSyncSpace } = await import("pst-sync/encryption");
+  const { createRecordStreamSync } = await import("pst-sync/relay");
   const { numberRelayFixture } = await import("../../services/relay/resource-number-sync.fixture");
   const databases = await Promise.all([createDb({ path: ":memory:" }), createDb({ path: ":memory:" })]);
   try {

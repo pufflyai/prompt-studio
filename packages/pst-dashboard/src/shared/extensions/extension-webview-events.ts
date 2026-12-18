@@ -1,7 +1,7 @@
 import { accountEvents, type WebviewExtensionEvent } from "@pstdio/sdk/extensions";
-import { EXTENSION_EVENTS_SCOPE } from "pstdio-api-contracts";
-import { canonicalExtensionId, historicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import { EXTENSION_EVENTS_SCOPE } from "pst-api-contracts";
+import { canonicalExtensionId, historicalExtensionId } from "pst-api-contracts/extension-host";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import { subscribeToExtensionEventFeed, subscribeToExtensionEventReset } from "./extension-webview-broadcast";
 
 export const subscribeWebviewExtensionEvents = (host: HostEventPublisher, projectId: string | undefined) => {

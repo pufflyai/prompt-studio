@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, shell } from "electron";
-import { createLogger, resolveDefaultLogPath } from "pstdio-logging";
-import { applyRuntimeEnvironment, resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
+import { createLogger, resolveDefaultLogPath } from "pst-logging";
+import { applyRuntimeEnvironment, resolvePstRuntimeDescriptorPath } from "pst-paths";
 import { createMacOSCliSetup } from "./cli/macos-cli-setup";
 import { runWindowsInstallerEvent, windowsInstallerEvent } from "./cli/windows-installer";
 import { formatDesktopDiagnostics } from "./diagnostics/diagnostics";
@@ -39,7 +39,7 @@ import { DesktopWorkbenchStateStore } from "./windows/workbench-state-store";
 applyRuntimeEnvironment(process.env);
 const logger = createLogger({ component: "desktop", level: "info", service: "pstdio-desktop", sync: true });
 observeDesktopFailures(logger);
-const descriptorPath = resolvePstdioRuntimeDescriptorPath();
+const descriptorPath = resolvePstRuntimeDescriptorPath();
 const externalRuntime = process.env.PSTDIO_DESKTOP_EXTERNAL_RUNTIME === "1";
 const projectTabs = new DesktopProjectTabsStore(join(app.getPath("userData"), "project-tabs.json"));
 const workbenchState = new DesktopWorkbenchStateStore(join(app.getPath("userData"), "workbench-state.json"));

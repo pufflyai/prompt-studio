@@ -1,5 +1,5 @@
-import type { ExtensionLoggerApi, JsonObject, Localizable } from "pstdio-api-contracts/extension-kernel";
-import { createCommandRunner, type RuntimeScheduleRecord } from "pstdio-extensions";
+import type { ExtensionLoggerApi, JsonObject, Localizable } from "pst-api-contracts/extension-kernel";
+import { createCommandRunner, type RuntimeScheduleRecord } from "pst-extensions";
 import { createCommandEnvironment } from "../command-environment";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createExtensionLogger, logCommandFailure } from "../extension-logger";

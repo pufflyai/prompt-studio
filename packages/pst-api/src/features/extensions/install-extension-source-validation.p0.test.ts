@@ -7,11 +7,11 @@ import { installExtensionSource } from "./install-extension-source";
 import { makeExtension, writeManifest } from "./install-extension-source-test-fixtures";
 
 let root: string;
-let pstdioHome: string;
+let pstHome: string;
 
 beforeEach(() => {
   root = join(tmpdir(), `pstdio-extension-validation-test-${crypto.randomUUID()}`);
-  pstdioHome = join(root, "home");
+  pstHome = join(root, "home");
   mkdirSync(root, { recursive: true });
 });
 
@@ -26,11 +26,11 @@ describe("installExtensionSource API version gate", () => {
     writeManifest(source, { engines: { pstdio: "^99.0.0" }, packageManager: "bun@1.3.13" });
     const runCommand = mock(async () => ({ exitCode: 0, stderr: "", stdout: "" }));
 
-    await expectRejection(installExtensionSource({ source, env: { PSTDIO_HOME: pstdioHome }, runCommand })).toThrow(
+    await expectRejection(installExtensionSource({ source, env: { PSTDIO_HOME: pstHome }, runCommand })).toThrow(
       "^99.0.0",
     );
 
-    expect(existsSync(join(pstdioHome, "extensions", "source-extension"))).toBe(false);
+    expect(existsSync(join(pstHome, "extensions", "source-extension"))).toBe(false);
     expect(runCommand).not.toHaveBeenCalled();
   });
 
@@ -45,7 +45,7 @@ describe("installExtensionSource API version gate", () => {
 
     const result = await installExtensionSource({
       allowUnsupportedApiVersion: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       skipInstall: true,
       source,
     });
@@ -58,7 +58,7 @@ describe("installExtensionSource API version gate", () => {
     expect(result.check.diagnostics).toEqual([
       expect.objectContaining({ code: "extension_manifest_unsupported_api_version" }),
     ]);
-    expect(existsSync(join(pstdioHome, "extensions", "old-planner", "package.json"))).toBe(true);
+    expect(existsSync(join(pstHome, "extensions", "old-planner", "package.json"))).toBe(true);
   });
 });
 
@@ -72,20 +72,20 @@ describe("installExtensionSource dependency reinstall", () => {
       return { exitCode: 0, stderr: "", stdout: "" };
     });
 
-    await installExtensionSource({ source, env: { PSTDIO_HOME: pstdioHome }, homedir: () => "/unused", runCommand });
+    await installExtensionSource({ source, env: { PSTDIO_HOME: pstHome }, homedir: () => "/unused", runCommand });
     expect(runCommand).toHaveBeenCalledTimes(1);
-    rmSync(join(pstdioHome, "extensions", "source-extension", "node_modules"), { recursive: true, force: true });
+    rmSync(join(pstHome, "extensions", "source-extension", "node_modules"), { recursive: true, force: true });
 
     await installExtensionSource({
       source,
       existsOk: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
       runCommand,
     });
 
     expect(runCommand).toHaveBeenCalledTimes(2);
-    expect(existsSync(join(pstdioHome, "extensions", "source-extension", "node_modules"))).toBe(true);
+    expect(existsSync(join(pstHome, "extensions", "source-extension", "node_modules"))).toBe(true);
   });
 
   test("reuses an existing install and skips dep install when node_modules already exists", async () => {
@@ -97,13 +97,13 @@ describe("installExtensionSource dependency reinstall", () => {
       return { exitCode: 0, stderr: "", stdout: "" };
     });
 
-    await installExtensionSource({ source, env: { PSTDIO_HOME: pstdioHome }, homedir: () => "/unused", runCommand });
+    await installExtensionSource({ source, env: { PSTDIO_HOME: pstHome }, homedir: () => "/unused", runCommand });
     expect(runCommand).toHaveBeenCalledTimes(1);
 
     await installExtensionSource({
       source,
       existsOk: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
       runCommand,
     });
@@ -128,20 +128,20 @@ describe("installExtensionSource package scripts", () => {
     await expectRejection(
       installExtensionSource({
         source,
-        env: { HOME: root, PATH: process.env.PATH, PSTDIO_HOME: pstdioHome },
+        env: { HOME: root, PATH: process.env.PATH, PSTDIO_HOME: pstHome },
         homedir: () => root,
       }),
     ).toThrow("Extension validation failed");
 
     expect(existsSync(marker)).toBe(false);
-    expect(existsSync(join(pstdioHome, "extensions", "dropped-extension"))).toBe(false);
+    expect(existsSync(join(pstHome, "extensions", "dropped-extension"))).toBe(false);
   });
 });
 
 test("an upgrade preserves the installed files when its resolved version is older", async () => {
   const source = join(root, "source");
   const options = {
-    env: { PSTDIO_HOME: pstdioHome },
+    env: { PSTDIO_HOME: pstHome },
     skipInstall: true,
     runCommand: mock(async () => ({ exitCode: 0, stdout: "", stderr: "" })),
   };

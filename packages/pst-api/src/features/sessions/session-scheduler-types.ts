@@ -1,10 +1,5 @@
-import type {
-  HarnessAttachment,
-  HarnessParams,
-  SessionAttachmentRef,
-  SessionMessageSender,
-} from "pstdio-api-contracts";
-import type { ResourceRef } from "pstdio-db";
+import type { HarnessAttachment, HarnessParams, SessionAttachmentRef, SessionMessageSender } from "pst-api-contracts";
+import type { ResourceRef } from "pst-db";
 import type { SessionsRouteDeps } from "./deps";
 import type { ExistingSession } from "./session-scheduler-internals";
 export type CreateSessionInput = {

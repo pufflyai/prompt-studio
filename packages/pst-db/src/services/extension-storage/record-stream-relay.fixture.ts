@@ -1,5 +1,5 @@
-import { DocumentBlobsMissing } from "pstdio-sync/relay";
-import type { Asset, ReadResult, StateEnvelope, StateInfo, StoredUpdate, UpdateEnvelope } from "pstdio-sync-contracts";
+import { DocumentBlobsMissing } from "pst-sync/relay";
+import type { Asset, ReadResult, StateEnvelope, StateInfo, StoredUpdate, UpdateEnvelope } from "pst-sync-contracts";
 
 const decode = (payload: string) => Uint8Array.from(Buffer.from(payload, "base64"));
 

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { sql } from "drizzle-orm";
-import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
+import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import { projects } from "../schemas.pg";
 import { createDbInWorker, waitForDatabaseWorkersIdle } from "./open";
 

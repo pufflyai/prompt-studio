@@ -1,5 +1,5 @@
-import type { ExtensionFileIconThemeRecord, ExtensionThemeRecord } from "pstdio-api-contracts";
-import type { ExtensionRuntime } from "pstdio-extensions";
+import type { ExtensionFileIconThemeRecord, ExtensionThemeRecord } from "pst-api-contracts";
+import type { ExtensionRuntime } from "pst-extensions";
 
 const localizedString = (value: unknown) => {
   if (typeof value === "string") return value;

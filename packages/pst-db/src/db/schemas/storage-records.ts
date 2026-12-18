@@ -1,6 +1,6 @@
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
-import type { NativeRecordSources } from "pstdio-sync/records";
-import type { Json, StorageRecord } from "pstdio-sync-contracts";
+import type { NativeRecordSources } from "pst-sync/records";
+import type { Json, StorageRecord } from "pst-sync-contracts";
 import { owners } from "./owners";
 import { bytea } from "./types";
 
@@ -18,7 +18,7 @@ export const records = pgTable(
     deleted: boolean("deleted").notNull(),
     value: jsonb("value").$type<StorageRecord["value"]>(),
     query_values: jsonb("query_values")
-      .$type<Record<string, Record<string, import("pstdio-sync-contracts").Json>>>()
+      .$type<Record<string, Record<string, import("pst-sync-contracts").Json>>>()
       .notNull()
       .default({}),
     asset: jsonb("asset").$type<StorageRecord["asset"]>(),

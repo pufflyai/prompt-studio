@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { StorageRecord } from "pstdio-sync-contracts";
+import type { StorageRecord } from "pst-sync-contracts";
 import { recoveryEdits } from "./recovery-edits";
 
 const live = (recordId: string, value: StorageRecord["value"], extra: Partial<StorageRecord> = {}): StorageRecord => ({
@@ -82,7 +82,7 @@ test("restore edits never split an emoji in shared text", () => {
 });
 
 test("a queued ordinary recovery replacement retains its original observation when a sibling changes", async () => {
-  const { compileOrderedGroup, applyOrderedOperation, orderedProjection } = await import("pstdio-sync/records");
+  const { compileOrderedGroup, applyOrderedOperation, orderedProjection } = await import("pst-sync/records");
   const initial = await compileOrderedGroup(
     { operationId: "seed", edits: [{ recordId: "note", replace: { title: "Before", sibling: "old" } }] },
     new Map(),

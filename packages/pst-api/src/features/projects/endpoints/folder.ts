@@ -1,8 +1,8 @@
 import { realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
-import { chooseProjectFolderInputSchema, projectFolderSchema } from "pstdio-api-contracts";
-import { expandHomePath } from "pstdio-paths";
+import { chooseProjectFolderInputSchema, projectFolderSchema } from "pst-api-contracts";
+import { expandHomePath } from "pst-paths";
 import type { AppRouteHandler } from "../../../types";
 import { workspaceResponseSchema } from "../../workspaces/dto";
 import { toExtensionWorkspace } from "../../workspaces/extension-workspace";

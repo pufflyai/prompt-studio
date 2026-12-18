@@ -3,7 +3,7 @@ import {
   resolveEventReferenceId,
   type WebviewEditingCommandResult,
   type WebviewEditingSource,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import {
   assertEditingCommandOwner,
   type CommandEditingOpen,

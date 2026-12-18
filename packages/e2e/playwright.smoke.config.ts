@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { browserSmokeTestMatch } from "pstdio-scripts/testing";
+import { browserSmokeTestMatch } from "pst-scripts/testing";
 import config from "./playwright.config";
 import { e2eExtensions } from "./src/default-extensions";
 

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdir, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createExtensionStorageDBService } from "pstdio-db";
+import { createExtensionStorageDBService } from "pst-db";
 import { PublicationUpdateRequiredError } from "../../features/extensions/publication/types";
 import { artifactFilesFixture } from "./artifact-files.fixture";
 import { createSharedArtifactMount } from "./artifact-mount";

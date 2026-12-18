@@ -1,5 +1,5 @@
 import { asc, eq } from "drizzle-orm";
-import { canonicalJson, identitySchema, managedPackageDescriptorSchema } from "pstdio-sync-contracts";
+import { canonicalJson, identitySchema, managedPackageDescriptorSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import type { ManagerTransaction } from "./database";
 import { teamExtensionPolicies, teamManagedPackages } from "./team-managed-schema";

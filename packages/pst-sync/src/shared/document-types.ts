@@ -1,4 +1,4 @@
-import type { StorageRecordQueries } from "pstdio-sync-contracts";
+import type { StorageRecordQueries } from "pst-sync-contracts";
 import * as Y from "yjs";
 import type { DocumentHistory } from "./document-history";
 import type { StorageObserver, StorageOwner } from "./types";

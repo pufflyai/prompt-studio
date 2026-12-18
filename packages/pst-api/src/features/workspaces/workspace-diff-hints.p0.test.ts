@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { WatchDirectory } from "pstdio-extensions";
-import { git } from "pstdio-wt";
+import type { WatchDirectory } from "pst-extensions";
+import { git } from "pst-wt";
 import { watchWorkspaceDiffFiles } from "./workspace-diff-filesystem";
 
 const fixture = async () => {

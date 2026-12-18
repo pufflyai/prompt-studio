@@ -1,5 +1,5 @@
-import { type NativeDocumentSelection, type NativePresenceLive, nativePresenceLimits } from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
+import { type NativeDocumentSelection, type NativePresenceLive, nativePresenceLimits } from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
 import { createNativePresence, NativePresenceError } from "./presence";
 
 interface Address {

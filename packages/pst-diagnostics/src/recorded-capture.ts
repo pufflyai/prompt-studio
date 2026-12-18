@@ -2,7 +2,7 @@ import type {
   PerformanceCapture,
   PerformanceCaptureSample,
   PerformanceRecordingExport,
-} from "pstdio-api-contracts/performance-diagnostics";
+} from "pst-api-contracts/performance-diagnostics";
 
 /** Saved history supplies startup samples that have left the bounded live window. */
 export const restoreRecordedCapture = (recording: PerformanceRecordingExport, live: PerformanceCapture) => {

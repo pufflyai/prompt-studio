@@ -1,4 +1,4 @@
-import type { ProjectSyncStatus } from "pstdio-api-contracts";
+import type { ProjectSyncStatus } from "pst-api-contracts";
 import { sumDocumentProgress } from "./document-progress";
 
 interface OwnerSyncStatus {

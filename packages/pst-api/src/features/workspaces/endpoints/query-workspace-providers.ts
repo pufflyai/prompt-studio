@@ -3,7 +3,7 @@ import {
   pageQuerySchema,
   type WorkspaceProviderDescriptor,
   workspaceProviderDescriptorSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { catalogPage } from "../../../services/catalog-page";
 import type { AppRouteHandler } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";

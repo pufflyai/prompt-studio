@@ -1,4 +1,4 @@
-import type { WorkspaceCapabilities } from "pstdio-api-contracts/extension-kernel";
+import type { WorkspaceCapabilities } from "pst-api-contracts/extension-kernel";
 
 export const rootProviderId = "pstdio.root";
 export const worktreeProviderId = "pstdio.worktree";

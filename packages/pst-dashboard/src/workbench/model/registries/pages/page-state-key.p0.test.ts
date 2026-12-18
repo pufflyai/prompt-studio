@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { defaultPageResourceCodec } from "pstdio-api-contracts";
+import { defaultPageResourceCodec } from "pst-api-contracts";
 import type { WorkbenchPageContribution } from "./page-registry-types";
 import { ownsStaticPageInstance, pageStateKey, staticPageInstanceKey } from "./page-state-key";
 

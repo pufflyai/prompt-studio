@@ -1,4 +1,4 @@
-import { expandHomePath, isPackagedRuntime, resolvePstdioDbPath, resolvePstdioStoragePath } from "pstdio-paths";
+import { expandHomePath, isPackagedRuntime, resolvePstDbPath, resolvePstStoragePath } from "pst-paths";
 
 export const DEFAULT_REGISTRY_REF = "psx:https://base.prompt.studio/psx";
 const DEFAULT_EVENT_BUFFER_SIZE = 1000;
@@ -68,10 +68,10 @@ export const resolveAppConfig = (input: ResolveAppConfigInput): AppConfig => {
   return {
     ...(input.env.PSTDIO_ACCOUNT_FILE ? { accountFile: input.env.PSTDIO_ACCOUNT_FILE } : {}),
     database: {
-      path: resolvePath(input.env.PSTDIO_DB_PATH, resolvePstdioDbPath({ env: input.env }), home),
+      path: resolvePath(input.env.PSTDIO_DB_PATH, resolvePstDbPath({ env: input.env }), home),
     },
     storage: {
-      root: resolvePath(input.env.PSTDIO_STORAGE_PATH, resolvePstdioStoragePath({ env: input.env }), home),
+      root: resolvePath(input.env.PSTDIO_STORAGE_PATH, resolvePstStoragePath({ env: input.env }), home),
     },
     sync: { eventBufferSize: resolveEventBufferSize(input.env.PSTDIO_EVENT_BUS_BUFFER_SIZE) },
     automation: {

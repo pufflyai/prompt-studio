@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import type { ProjectExtensionInstance } from "pstdio-api-contracts";
-import { gitSourceSchema } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { getExtensionApiVersionError, readExtensionIcon } from "pstdio-extensions";
-import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
-import { resolvePstdioHome } from "pstdio-paths";
+import type { ProjectExtensionInstance } from "pst-api-contracts";
+import { gitSourceSchema } from "pst-api-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { getExtensionApiVersionError, readExtensionIcon } from "pst-extensions";
+import { parseRegistrySourceRef } from "pst-extensions/distribution";
+import { resolvePstHome } from "pst-paths";
 import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { parseLinkedFolderRef } from "./linked-folder-source";
 import { requestedNames } from "./process-environment/credential-scope";
@@ -84,7 +84,7 @@ export const compatibilityError = (
 // global installs as repo-local.
 export const sourceScope = (sourcePath: string) => {
   const parent = dirname(resolve(sourcePath));
-  if (parent === join(resolvePstdioHome({ env: process.env }), "extensions")) return "global" as const;
+  if (parent === join(resolvePstHome({ env: process.env }), "extensions")) return "global" as const;
   return basename(parent) === "extensions" && basename(dirname(parent)) === ".pstdio"
     ? ("repo" as const)
     : ("global" as const);

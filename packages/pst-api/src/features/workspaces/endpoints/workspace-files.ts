@@ -1,4 +1,4 @@
-import { createWorkspaceFilesMount, WorkspaceFileAccessError } from "pstdio-extensions";
+import { createWorkspaceFilesMount, WorkspaceFileAccessError } from "pst-extensions";
 import type { AppRouteHandler } from "../../../types";
 import type { WorkspacesRouteDeps } from "../deps";
 import { remoteWorkspaceAction } from "../remote-workspace-action";

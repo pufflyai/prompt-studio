@@ -1,4 +1,4 @@
-import type { WebviewKeyboardShortcut, WebviewKeyboardShortcutRequest } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewKeyboardShortcut, WebviewKeyboardShortcutRequest } from "pst-api-contracts/extension-kernel";
 
 export interface WebviewKeyboardRelayHost {
   shortcuts(): readonly WebviewKeyboardShortcut[];

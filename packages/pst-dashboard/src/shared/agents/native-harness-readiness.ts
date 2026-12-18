@@ -1,4 +1,4 @@
-import type { AgentInfo, HarnessAuthentication } from "pstdio-api-contracts";
+import type { AgentInfo, HarnessAuthentication } from "pst-api-contracts";
 
 /** Local account discovery must settle before the host dispatches ordinary chat work. */
 export const nativeHarnessReady = (input: {

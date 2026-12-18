@@ -8,7 +8,7 @@ import {
   installExtensionSource,
   isLocalExtensionSource,
   RepoScopedExtensionNeedsProjectFolderError,
-  resolvePstdioHome,
+  resolvePstHome,
 } from "./install-extension-source";
 import { makeExtension, writeManifest } from "./install-extension-source-test-fixtures";
 
@@ -16,11 +16,11 @@ import { makeExtension, writeManifest } from "./install-extension-source-test-fi
 const ownedCopyInstallArgs = ["install", "--frozen-lockfile", "--ignore-scripts", "--production"];
 
 let root: string;
-let pstdioHome: string;
+let pstHome: string;
 
 beforeEach(() => {
   root = join(tmpdir(), `pstdio-extension-install-test-${crypto.randomUUID()}`);
-  pstdioHome = join(root, "home");
+  pstHome = join(root, "home");
   mkdirSync(root, { recursive: true });
 });
 
@@ -28,15 +28,15 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe("resolvePstdioHome", () => {
+describe("resolvePstHome", () => {
   test("uses PSTDIO_HOME when set", () => {
-    expect(resolvePstdioHome({ env: { PSTDIO_HOME: join(root, "custom") }, homedir: () => "/home/user" })).toBe(
+    expect(resolvePstHome({ env: { PSTDIO_HOME: join(root, "custom") }, homedir: () => "/home/user" })).toBe(
       join(root, "custom"),
     );
   });
 
   test("falls back to ~/.pstdio", () => {
-    const resolved = resolvePstdioHome({ env: {}, homedir: () => "/home/user" }).replaceAll("\\", "/");
+    const resolved = resolvePstHome({ env: {}, homedir: () => "/home/user" }).replaceAll("\\", "/");
     expect(resolved.endsWith("/home/user/.pstdio")).toBe(true);
   });
 });
@@ -51,7 +51,7 @@ describe("isLocalExtensionSource", () => {
 
 describe("installExtensionSource scope", () => {
   test("a renamed first-party upgrade retains its existing installed source directory", async () => {
-    const existing = join(pstdioHome, "extensions", "pstdio-notes");
+    const existing = join(pstHome, "extensions", "pstdio-notes");
     makeExtension(existing, { namespace: "pstdio-notes", publisher: "pstdio" });
     const source = join(root, "new-notes");
     makeExtension(source, { namespace: "notes", publisher: "pstdio" });
@@ -59,10 +59,10 @@ describe("installExtensionSource scope", () => {
       source,
       installName: "notes",
       force: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
     });
     expect(installed.targetPath).toBe(existing);
-    expect(existsSync(join(pstdioHome, "extensions", "notes"))).toBe(false);
+    expect(existsSync(join(pstHome, "extensions", "notes"))).toBe(false);
   });
   test("keeps a full install identity while allocating a portable device-name folder", async () => {
     const source = join(root, "source");
@@ -71,11 +71,11 @@ describe("installExtensionSource scope", () => {
       source,
       installName: "con.notes",
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
     expect(result.installName).toBe("con.notes");
-    expect(result.targetPath).toBe(join(pstdioHome, "extensions", "_con.notes"));
+    expect(result.targetPath).toBe(join(pstHome, "extensions", "_con.notes"));
     expect(result.metadata.id).toBe("con.notes");
   });
   test("copies a repo-scoped extension into the project folder extension root", async () => {
@@ -87,14 +87,14 @@ describe("installExtensionSource scope", () => {
       source,
       repoPath,
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
 
     expect(result.targetPath).toBe(join(repoPath, ".pstdio", "extensions", "repo-extension"));
     expect(result.metadata.pstdio?.scope).toBe("repo");
     expect(existsSync(join(repoPath, ".pstdio", "extensions", "repo-extension", "extension.ts"))).toBe(true);
-    expect(existsSync(join(pstdioHome, "extensions", "repo-extension", "extension.ts"))).toBe(false);
+    expect(existsSync(join(pstHome, "extensions", "repo-extension", "extension.ts"))).toBe(false);
   });
 
   test("rejects repo-scoped installs without a project folder", async () => {
@@ -105,12 +105,12 @@ describe("installExtensionSource scope", () => {
       installExtensionSource({
         source,
         skipInstall: true,
-        env: { PSTDIO_HOME: pstdioHome },
+        env: { PSTDIO_HOME: pstHome },
         homedir: () => "/unused",
       }),
     ).toBeInstanceOf(RepoScopedExtensionNeedsProjectFolderError);
 
-    expect(existsSync(join(pstdioHome, "extensions", "repo-extension", "extension.ts"))).toBe(false);
+    expect(existsSync(join(pstHome, "extensions", "repo-extension", "extension.ts"))).toBe(false);
   });
 });
 
@@ -129,7 +129,7 @@ describe("installExtensionSource", () => {
     const result = await installExtensionSource({
       source,
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
 
@@ -140,10 +140,10 @@ describe("installExtensionSource", () => {
       displayName: "Test Extension",
       version: "1.2.3",
     });
-    expect(existsSync(join(pstdioHome, "extensions", "source-extension", "extension.ts"))).toBe(true);
-    expect(existsSync(join(pstdioHome, "extensions", "source-extension", ".git", "HEAD"))).toBe(true);
-    expect(existsSync(join(pstdioHome, "extensions", "source-extension", "node_modules"))).toBe(false);
-    expect(existsSync(join(pstdioHome, "extensions", "source-extension", "dist"))).toBe(false);
+    expect(existsSync(join(pstHome, "extensions", "source-extension", "extension.ts"))).toBe(true);
+    expect(existsSync(join(pstHome, "extensions", "source-extension", ".git", "HEAD"))).toBe(true);
+    expect(existsSync(join(pstHome, "extensions", "source-extension", "node_modules"))).toBe(false);
+    expect(existsSync(join(pstHome, "extensions", "source-extension", "dist"))).toBe(false);
     expect(result.check.errorCount).toBe(0);
   });
 
@@ -156,17 +156,17 @@ describe("installExtensionSource", () => {
     await installExtensionSource({
       source,
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
 
-    expect(existsSync(join(pstdioHome, "extensions", "source-extension", "dist", "bundle.js"))).toBe(true);
+    expect(existsSync(join(pstHome, "extensions", "source-extension", "dist", "bundle.js"))).toBe(true);
   });
 
   test("throws ExtensionAlreadyInstalledError when the target exists without force or existsOk", async () => {
     const source = join(root, "source-extension");
     makeExtension(source);
-    const target = join(pstdioHome, "extensions", "source-extension");
+    const target = join(pstHome, "extensions", "source-extension");
     mkdirSync(target, { recursive: true });
     writeFileSync(join(target, "extension.ts"), "export default {};");
 
@@ -174,7 +174,7 @@ describe("installExtensionSource", () => {
       installExtensionSource({
         source,
         skipInstall: true,
-        env: { PSTDIO_HOME: pstdioHome },
+        env: { PSTDIO_HOME: pstHome },
         homedir: () => "/unused",
       }),
     ).toBeInstanceOf(ExtensionAlreadyInstalledError);
@@ -187,18 +187,18 @@ describe("installExtensionSource", () => {
     await installExtensionSource({
       source,
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
 
-    const target = join(pstdioHome, "extensions", "source-extension");
+    const target = join(pstHome, "extensions", "source-extension");
     writeFileSync(join(target, "user-edit.txt"), "preserve");
 
     const result = await installExtensionSource({
       source,
       existsOk: true,
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
 
@@ -222,14 +222,14 @@ describe("installExtensionSource", () => {
         NPM_CONFIG_REGISTRY: "https://registry.example.com",
         NODE_EXTRA_CA_CERTS: "/certs/company.pem",
         PSTDIO_API_TOKEN: "runtime-secret",
-        PSTDIO_HOME: pstdioHome,
+        PSTDIO_HOME: pstHome,
       },
       homedir: () => "/unused",
       runCommand,
     });
 
     expect(runCommand).toHaveBeenCalledWith("bun", ownedCopyInstallArgs, {
-      cwd: expect.stringContaining(join(pstdioHome, ".extension-install-")),
+      cwd: expect.stringContaining(join(pstHome, ".extension-install-")),
       env: {
         PATH: "/bin",
         HTTPS_PROXY: "https://proxy.example.com",
@@ -247,7 +247,7 @@ describe("installExtensionSource", () => {
 
     await installExtensionSource({
       source,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
       isPackagedRuntime: () => true,
       processExecPath: "/Applications/Prompt Studio.app/pstdio",
@@ -255,10 +255,10 @@ describe("installExtensionSource", () => {
     });
 
     expect(runCommand).toHaveBeenCalledWith("/Applications/Prompt Studio.app/pstdio", ownedCopyInstallArgs, {
-      cwd: expect.stringContaining(join(pstdioHome, ".extension-install-")),
+      cwd: expect.stringContaining(join(pstHome, ".extension-install-")),
       env: expect.objectContaining({
         BUN_BE_BUN: "1",
-        BUN_INSTALL_CACHE_DIR: join(pstdioHome, "cache", "extension-bun-install"),
+        BUN_INSTALL_CACHE_DIR: join(pstHome, "cache", "extension-bun-install"),
       }),
     });
   });
@@ -271,7 +271,7 @@ describe("installExtensionSource", () => {
       source: "pstdio-planner",
       installName: "planner-dev",
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
       prepareNamedSource: async () => ({
         path: namedSource,
@@ -282,7 +282,7 @@ describe("installExtensionSource", () => {
     expect(result.installName).toBe("planner-dev");
     expect(result.source.kind).toBe("named");
     expect(result.metadata.name).toBe("planner");
-    expect(existsSync(join(pstdioHome, "extensions", "planner-dev", "extension.ts"))).toBe(true);
+    expect(existsSync(join(pstHome, "extensions", "planner-dev", "extension.ts"))).toBe(true);
   });
 
   test("rejects an unknown extension name before cloning", async () => {
@@ -291,13 +291,13 @@ describe("installExtensionSource", () => {
         source: "missing-extension",
         hostReleaseRef: "pstdio@0.27.0",
         skipInstall: true,
-        env: { PSTDIO_HOME: pstdioHome },
+        env: { PSTDIO_HOME: pstHome },
       }),
     ).toThrow("full PSX ID");
   });
 
   test("validates a source that already occupies its install directory without touching it", async () => {
-    const source = join(pstdioHome, "extensions", "in-place");
+    const source = join(pstHome, "extensions", "in-place");
     makeExtension(source);
     writeFileSync(join(source, "work-in-progress.txt"), "keep");
 
@@ -305,7 +305,7 @@ describe("installExtensionSource", () => {
       source,
       force: true,
       skipInstall: true,
-      env: { PSTDIO_HOME: pstdioHome },
+      env: { PSTDIO_HOME: pstHome },
       homedir: () => "/unused",
     });
 
@@ -317,7 +317,7 @@ describe("installExtensionSource", () => {
   });
 
   test("refuses to copy an extension into a directory nested in itself", async () => {
-    const source = join(pstdioHome, "extensions", "self-copy", "inner");
+    const source = join(pstHome, "extensions", "self-copy", "inner");
     makeExtension(source);
 
     await expectRejection(
@@ -326,7 +326,7 @@ describe("installExtensionSource", () => {
         installName: "self-copy",
         force: true,
         skipInstall: true,
-        env: { PSTDIO_HOME: pstdioHome },
+        env: { PSTDIO_HOME: pstHome },
         homedir: () => "/unused",
       }),
     ).toThrow("Refusing to copy an extension into itself");

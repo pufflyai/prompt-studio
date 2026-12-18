@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { defaultPageResourceCodec, serializeWorkbenchPageUrl } from "pstdio-api-contracts";
+import { defaultPageResourceCodec, serializeWorkbenchPageUrl } from "pst-api-contracts";
 import type { Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 import { findProjectRoot, readConfig } from "@/features/config/config";

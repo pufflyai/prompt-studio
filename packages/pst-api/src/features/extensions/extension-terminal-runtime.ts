@@ -6,8 +6,8 @@ import type {
   TerminalEvent,
   TerminalSessionHandle,
   TerminalSessionRequest,
-} from "pstdio-api-contracts/extension-kernel";
-import { createExtensionProcessEnvironment } from "pstdio-extensions";
+} from "pst-api-contracts/extension-kernel";
+import { createExtensionProcessEnvironment } from "pst-extensions";
 import { exitedWithin, signalProcessTree } from "./process-group";
 import { terminalExitSignal } from "./terminal-exit-signal";
 import { readTerminalForeground } from "./terminal-foreground";

@@ -1,6 +1,6 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { GroupCommit } from "pstdio-sync/records";
-import type { StorageRecord, TeamExtensionPolicy } from "pstdio-sync-contracts";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import type { GroupCommit } from "pst-sync/records";
+import type { StorageRecord, TeamExtensionPolicy } from "pst-sync-contracts";
 import { AlwaysEnabledExtensionError } from "../always-on-extensions";
 import type { CatalogRecords } from "./catalog-store";
 import { publicationRemovalSchema } from "./types";

@@ -1,5 +1,5 @@
 import { integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
-import type { AssetReference } from "pstdio-api-contracts";
+import type { AssetReference } from "pst-api-contracts";
 import { isoTimestamp } from "./iso-timestamp";
 import { owners } from "./owners";
 

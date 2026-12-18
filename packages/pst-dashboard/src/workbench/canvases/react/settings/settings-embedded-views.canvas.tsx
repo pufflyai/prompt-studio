@@ -1,6 +1,6 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import { useEffect, useState } from "react";
 import { getBridgeWebviewHostEventPublisher } from "../../../extension-host/bridge/bridge-webview-renderer";
 import { createWorkbench } from "../../../model/index";

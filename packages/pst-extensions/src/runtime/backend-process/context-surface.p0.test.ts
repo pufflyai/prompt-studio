@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ExtensionAccountApi, ExtensionStorageApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionAccountApi, ExtensionStorageApi } from "pst-api-contracts/extension-kernel";
 import { makeRunner } from "../runner/runner.test-fixture";
 import { extensionContextSurface } from "./context-surface";
 import { uncoveredContextFunctions } from "./context-surface-coverage";

@@ -3,9 +3,9 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createStorageMigration } from "pstdio-api-contracts";
-import { EXTENSION_API_VERSION, type ExtensionContextBase } from "pstdio-api-contracts/extension-kernel";
-import { closeBackendWorkers, prepareExtensionRevision, uncoveredContextFunctions } from "pstdio-extensions";
+import { createStorageMigration } from "pst-api-contracts";
+import { EXTENSION_API_VERSION, type ExtensionContextBase } from "pst-api-contracts/extension-kernel";
+import { closeBackendWorkers, prepareExtensionRevision, uncoveredContextFunctions } from "pst-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { validatePreparedInstall } from "./extension-install-candidate";
 

@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import type { AssetOwner, AssetReference } from "pstdio-api-contracts";
+import type { AssetOwner, AssetReference } from "pst-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { assetTransfers } from "../../db/schemas.pg";
 import {

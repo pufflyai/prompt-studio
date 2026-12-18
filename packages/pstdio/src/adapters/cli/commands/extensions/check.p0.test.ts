@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "@pstdio/sdk/extensions";
-import { checkExtensions } from "pstdio-extensions";
+import { checkExtensions } from "pst-extensions";
 import { createHandler } from "./check";
 
 const sources: string[] = [];

@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { type OrderedAdmission, verifyOrderedAdmission } from "pstdio-sync/records";
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { type OrderedAdmission, verifyOrderedAdmission } from "pst-sync/records";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import { operations } from "../../db/schemas.pg";
 import { encodeOrderedJson, type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 

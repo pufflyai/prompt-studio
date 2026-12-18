@@ -4,7 +4,7 @@ import type {
   BackendCpuProfile,
   BackendCpuReading,
   BackendDiagnosticSummary,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { createCheckpointWriter } from "./checkpoint-writer";
 import { frequentFunctions } from "./functions";
 import { diagnosticsError, post, wait, withProfiler } from "./inspector";

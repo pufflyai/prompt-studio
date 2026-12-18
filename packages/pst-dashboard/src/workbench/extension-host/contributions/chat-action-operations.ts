@@ -5,7 +5,7 @@ import type {
   ResourceRef,
   ScopedQueryClient,
 } from "@pstdio/sdk/extensions";
-import { chatRendererActionResultSchema, chatRendererActionSchema } from "pstdio-api-contracts";
+import { chatRendererActionResultSchema, chatRendererActionSchema } from "pst-api-contracts";
 import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
 import type { OperationPreview } from "../../model/registries/mutations/operation-types";
 import {

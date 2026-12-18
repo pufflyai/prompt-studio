@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { isPgliteCheckpointFailure, pgliteRecoverySteps } from "pstdio-api/runtime";
-import { createLogger, resolveDefaultLogPath } from "pstdio-logging";
-import { resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
+import { isPgliteCheckpointFailure, pgliteRecoverySteps } from "pst-api/runtime";
+import { createLogger, resolveDefaultLogPath } from "pst-logging";
+import { resolvePstRuntimeDescriptorPath } from "pst-paths";
 import { runApi as defaultRunApi, shouldAutoStartApi } from "@/adapters/cli/dashboard/api";
 import {
   isHealthy as defaultIsHealthy,
@@ -113,7 +113,7 @@ const matchesConfiguredRuntime = (apiUrl: string, runtimeOrigin: string) => {
 };
 
 const publishConfiguredRuntimeToken = async (apiUrl: string, deps: EnsureApiDeps) => {
-  const descriptorPath = (deps.resolveDescriptorPath ?? resolvePstdioRuntimeDescriptorPath)();
+  const descriptorPath = (deps.resolveDescriptorPath ?? resolvePstRuntimeDescriptorPath)();
   const discovery = await (deps.discoverRuntime ?? defaultDiscoverRuntime)(descriptorPath);
   if (discovery.state !== "healthy" || !matchesConfiguredRuntime(apiUrl, discovery.descriptor.origin)) return;
   process.env.PSTDIO_API_TOKEN = discovery.descriptor.token;
@@ -193,7 +193,7 @@ const unsafeRuntimeError = (reason: Extract<RuntimeDiscovery, { state: "unsafe" 
 };
 
 const ensureDescriptorRuntime = async (deps: EnsureApiDeps) => {
-  const descriptorPath = (deps.resolveDescriptorPath ?? resolvePstdioRuntimeDescriptorPath)();
+  const descriptorPath = (deps.resolveDescriptorPath ?? resolvePstRuntimeDescriptorPath)();
   const discover = deps.discoverRuntime ?? defaultDiscoverRuntime;
   const sleep = deps.sleep ?? Bun.sleep;
   const initial = await discover(descriptorPath);

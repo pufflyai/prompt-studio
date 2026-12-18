@@ -1,4 +1,4 @@
-import { deriveDocumentNamingKey, type SpaceKey, spaceKeySchema, syncDocumentId } from "pstdio-sync-contracts";
+import { deriveDocumentNamingKey, type SpaceKey, spaceKeySchema, syncDocumentId } from "pst-sync-contracts";
 import { decodeBytes, encodeBytes } from "../shared";
 
 const encoder = new TextEncoder();

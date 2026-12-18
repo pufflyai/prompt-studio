@@ -1,11 +1,11 @@
 import {
   readUpdateChannel,
-  resolvePstdioUpdateChannelPath,
+  resolvePstUpdateChannelPath,
   UPDATE_CHANNELS,
   type UpdateChannel,
   updateChannelAvailable,
   writeUpdateChannel,
-} from "pstdio-paths";
+} from "pst-paths";
 import type { Argv } from "yargs";
 
 export const command = "update-channel [channel]";
@@ -25,7 +25,7 @@ type Deps = {
 };
 
 const defaultDeps: Deps = {
-  resolvePath: () => resolvePstdioUpdateChannelPath(),
+  resolvePath: () => resolvePstUpdateChannelPath(),
   platform: process.platform,
   log: console.log,
 };

@@ -1,6 +1,6 @@
 import { and, desc, gt, inArray, lt, type SQL, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId } from "pst-sync/records";
 import { createOrderedJournal } from "../services/extension-storage/ordered-journal";
 import { settleLocalOrderedSaves } from "../services/extension-storage/ordered-local-settlement";
 import { indexInitialCanonicalNumbers } from "../services/extension-storage/ordered-number-canonical";

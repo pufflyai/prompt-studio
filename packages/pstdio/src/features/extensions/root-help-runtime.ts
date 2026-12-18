@@ -1,4 +1,4 @@
-import { resolvePstdioRuntimeDescriptorPath as defaultResolveDescriptorPath } from "pstdio-paths";
+import { resolvePstRuntimeDescriptorPath as defaultResolveDescriptorPath } from "pst-paths";
 import { resolveApiUrl as defaultResolveConfiguredApiUrl } from "../api-url";
 import { discoverRuntime as defaultDiscoverRuntime, type RuntimeDiscovery } from "../runtime/runtime-descriptor";
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { classifyWebviewEntry, collectExtensionWebviews, safeWebviewId } from "./extension-webviews";
 
 test("allocates portable webview cache paths for Windows device publishers", () => {

@@ -1,4 +1,4 @@
-import { getFileExtension, imagePreviewExtensions, isImagePreviewPath } from "pstdio-file-types";
+import { getFileExtension, imagePreviewExtensions, isImagePreviewPath } from "pst-file-types";
 
 export const LARGE_DIFF_LINE_THRESHOLD = 1000;
 

@@ -1,4 +1,4 @@
-import { decodeRecordFrame } from "pstdio-sync/relay";
+import { decodeRecordFrame } from "pst-sync/relay";
 import type * as Y from "yjs";
 import { legacyPendingPaths } from "./ordered-legacy-paths";
 

@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { createClient } from "@pstdio/sdk/client";
 import { createTextEditingClient } from "@pstdio/sdk/extensions";
-import type { WorkbenchExtensionMetadata } from "pstdio-api-contracts";
+import type { WorkbenchExtensionMetadata } from "pst-api-contracts";
 import { showSidenavEntry } from "../ui/helpers/sidenav-navigation";
 
 export const verifyPackagedNoteHeadings = async (page: Page, origin: string, projectId: string, token: string) => {

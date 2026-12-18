@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { sql, storage_ordered_operations } from "pstdio-db";
+import { sql, storage_ordered_operations } from "pst-db";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { artifactFilesFixture } from "./artifact-files.fixture";
 import { withStorageObservation } from "./storage-observation";

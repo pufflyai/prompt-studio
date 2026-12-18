@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDb, createFilesDBService, createProjectsDBService } from "pstdio-db";
-import { createAssetBytesStorage, createFilesStorageService, readableFilePath } from "pstdio-storage";
+import { createDb, createFilesDBService, createProjectsDBService } from "pst-db";
+import { createAssetBytesStorage, createFilesStorageService, readableFilePath } from "pst-storage";
 import { EventBus } from "../features/sync/event-bus";
 import { createFileService } from "./file-service";
 

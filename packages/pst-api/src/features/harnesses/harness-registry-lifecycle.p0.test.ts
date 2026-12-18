@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { HarnessContext } from "pstdio-api-contracts/extension-kernel";
-import { createHarnessRegistry } from "pstdio-api-runtime-host";
+import type { HarnessContext } from "pst-api-contracts/extension-kernel";
+import { createHarnessRegistry } from "pst-api-runtime-host";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createHarnessRegistryLifecycle } from "./harness-registry-lifecycle";
 import { createTestHarnessRecord } from "./test-harness-registry";

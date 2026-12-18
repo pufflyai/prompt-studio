@@ -1,6 +1,6 @@
-import type { StorageOwner } from "pstdio-sync";
-import { applyOrderedNativeOperation, type OrderedAdmission } from "pstdio-sync/records";
-import type { createOrderedReceiptIndex, OrderedIndexReference } from "pstdio-sync/relay";
+import type { StorageOwner } from "pst-sync";
+import { applyOrderedNativeOperation, type OrderedAdmission } from "pst-sync/records";
+import type { createOrderedReceiptIndex, OrderedIndexReference } from "pst-sync/relay";
 import type { OrderedJournal } from "./ordered-journal";
 import { admissionDecisions } from "./ordered-rebase";
 import { createOrderedReceiptResolver } from "./ordered-receipts-resolver";

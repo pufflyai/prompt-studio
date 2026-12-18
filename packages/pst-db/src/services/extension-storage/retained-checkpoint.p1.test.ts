@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createRecordStreamSync } from "pstdio-sync/relay";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createRecordStreamSync } from "pst-sync/relay";
 import { compactOrderedTombstones } from "./compact-tombstones";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";

@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 
 /** Storage commits affect progress; preview-only patches do not wake durable synchronization. */

@@ -126,7 +126,7 @@ export const createScopeCleanup = () => {
     running.scope = undefined;
     const closing = scope.close().finally(() => scopeCleanups.delete(closing));
     scopeCleanups.add(closing);
-    void closing.catch((err) => console.warn("[pstdio-extensions] Invocation cleanup failed", err));
+    void closing.catch((err) => console.warn("[pst-extensions] Invocation cleanup failed", err));
   };
   return { closeScope, scopeCleanups };
 };

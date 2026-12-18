@@ -1,10 +1,10 @@
-import { boardDefaultSyncRow, boardViewSyncRow } from "pstdio-api-contracts";
+import { boardDefaultSyncRow, boardViewSyncRow } from "pst-api-contracts";
 import type {
   createExtensionInstancesDBService,
   createExtensionStorageDBService,
   createExtensionUserDataDBService,
   createInstalledExtensionSourcesDBService,
-} from "pstdio-db";
+} from "pst-db";
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
 import type { EventBus } from "../features/sync/event-bus";
 import type { createAssetTransferService } from "./asset-transfer-service";

@@ -1,5 +1,5 @@
-import type { NativeTextTarget } from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
+import type { NativeTextTarget } from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { createNativeFileCopy } from "./file-copy";
 import type { loadNativeMarkdownFile, saveNativeMarkdownFile } from "./file-source";

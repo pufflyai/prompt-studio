@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
-import type { TerminalWebSocketServerMessage } from "pstdio-api-contracts";
+import type { TerminalWebSocketServerMessage } from "pst-api-contracts";
 import { logTestPhase } from "../scripts/log-test-phase";
 import { runTestCommand } from "../scripts/run-test-command";
 import { earlySmokeExit, runSmokeCommand } from "./extension-smoke-command";

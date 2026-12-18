@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createDocumentSync, createRecordStreamSync } from "pstdio-sync/relay";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createDocumentSync, createRecordStreamSync } from "pst-sync/relay";
 import { createDb } from "../../db/connection.pglite";
 import { projects } from "../../db/schemas.pg";
 import { createDocumentStorageDBService, type StorageChange } from "./document-storage";

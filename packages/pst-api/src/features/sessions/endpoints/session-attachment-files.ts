@@ -3,7 +3,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import {
   sessionAttachmentSchema as legacySessionAttachmentSchema,
   sessionAttachmentDetailsSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { SessionAttachmentUploadError, uploadSessionAttachment } from "../session-attachment-upload";

@@ -4,7 +4,7 @@ import {
   type LiveServerMessage,
   liveClientMessageSchema,
   liveProtocolVersion,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import type { RelayLimits } from "../limits";
 import type { DocumentChange } from "../storage/documents";
 import { relayDeviceKey } from "./authorization";

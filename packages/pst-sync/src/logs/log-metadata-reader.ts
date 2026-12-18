@@ -1,4 +1,4 @@
-import type { StorageLogEntry, StoredUpdate } from "pstdio-sync-contracts";
+import type { StorageLogEntry, StoredUpdate } from "pst-sync-contracts";
 import { type decodeLogCursor, encodeLogCursor, logBatchEnd } from "./log-cursor";
 import { createLogPageIndex, type LogIndexedMetadata } from "./log-page-index";
 import { readLogRelayPage } from "./log-relay-page";

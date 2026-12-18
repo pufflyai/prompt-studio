@@ -1,4 +1,4 @@
-import { startPreparationWorker } from "pstdio-extensions/preparation-server";
+import { startPreparationWorker } from "pst-extensions/preparation-server";
 
 startPreparationWorker(async (task, input, signal) => {
   const value = input as { name: string; url?: string };

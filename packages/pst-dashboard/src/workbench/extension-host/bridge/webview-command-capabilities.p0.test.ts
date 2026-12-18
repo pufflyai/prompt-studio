@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench } from "../../model";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";

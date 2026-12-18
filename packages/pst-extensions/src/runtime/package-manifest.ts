@@ -5,7 +5,7 @@ import {
   EXTENSION_API_VERSION,
   parseExtensionApiDeclaration,
   supportsExtensionApiVersion,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { ID_SEGMENT_PATTERN } from "../contract-identity";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import { createDiagnostic } from "./diagnostics";

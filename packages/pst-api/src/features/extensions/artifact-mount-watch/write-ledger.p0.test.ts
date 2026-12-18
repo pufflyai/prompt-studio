@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync }
 import * as fsPromises from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { createArtifactMount, readArtifactFileState, resolveArtifactMountRoot } from "pstdio-extensions";
+import { createArtifactMount, readArtifactFileState, resolveArtifactMountRoot } from "pst-extensions";
 import { createArtifactMountWriteLedger } from "./write-ledger";
 
 const roots: string[] = [];

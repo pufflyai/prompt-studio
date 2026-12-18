@@ -1,1 +1,1 @@
-export type { Settings, UpdateSettingsInput } from "pstdio-api-contracts";
+export type { Settings, UpdateSettingsInput } from "pst-api-contracts";

@@ -5,7 +5,7 @@ import {
   type ExtensionUpgradeReview,
   type ProjectExtensionInstance,
   staleExtensionUpgradeReviewDetailsSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";

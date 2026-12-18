@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ExtensionUpgradeReview } from "pstdio-api-contracts";
+import type { ExtensionUpgradeReview } from "pst-api-contracts";
 import { findUpgradeAgentProposal, importUpgradeAgentProposal } from "./import-upgrade-agent-proposal";
 
 const review = {

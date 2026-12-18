@@ -1,5 +1,5 @@
 import { bigint, bigserial, boolean, foreignKey, index, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
-import type { Asset } from "pstdio-sync-contracts";
+import type { Asset } from "pst-sync-contracts";
 import { projects } from "./schemas/projects";
 import { bytea } from "./schemas/types";
 

@@ -7,7 +7,7 @@ import {
   nativeDocumentSnapshotSchema,
   nativePresenceSnapshotSchema,
   type NativeDocumentSnapshot as SnapshotWire,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { watchNativeDocument } from "./native-document-stream";
 import type { RequestFn } from "./request";
 import type { createSessionStreamTransport } from "./session-stream";

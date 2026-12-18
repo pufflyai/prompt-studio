@@ -1,4 +1,4 @@
-import type { CommandContext, ExtensionStorageApi } from "pstdio-api-contracts/extension-kernel";
+import type { CommandContext, ExtensionStorageApi } from "pst-api-contracts/extension-kernel";
 import { createCommandContextDefaults } from "./command-context-defaults";
 import { connectMemoryQueryResources } from "./memory-query-resources";
 import { createMemoryResourceLinks } from "./memory-resource-links";

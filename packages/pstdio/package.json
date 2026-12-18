@@ -26,7 +26,7 @@
     },
     "implicitDependencies": [
       "@pstdio/ui",
-      "pstdio-dashboard"
+      "pst-dashboard"
     ]
   },
   "scripts": {
@@ -66,12 +66,12 @@
     "@types/yargs": "^17.0.35",
     "fflate": "0.8.3",
     "playwright-core": "1.60.0",
-    "pstdio-api": "workspace:*",
-    "pstdio-api-contracts": "workspace:*",
-    "pstdio-diagnostics": "workspace:*",
-    "pstdio-extensions": "workspace:*",
-    "pstdio-logging": "workspace:*",
-    "pstdio-paths": "workspace:*",
+    "pst-api": "workspace:*",
+    "pst-api-contracts": "workspace:*",
+    "pst-diagnostics": "workspace:*",
+    "pst-extensions": "workspace:*",
+    "pst-logging": "workspace:*",
+    "pst-paths": "workspace:*",
     "typescript": "6.0.2"
   }
 }

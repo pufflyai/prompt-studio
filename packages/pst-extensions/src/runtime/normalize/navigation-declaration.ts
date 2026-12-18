@@ -6,7 +6,7 @@ import {
   localizableStringSchema,
   pageParamValueSchema,
   serializableJsonObjectSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { z } from "zod";
 
 export const localRefSchema = <Kind extends string>(kind: Kind) =>

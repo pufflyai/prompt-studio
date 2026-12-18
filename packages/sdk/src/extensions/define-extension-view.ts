@@ -9,7 +9,7 @@
  * can push updates into.
  */
 
-import type { WebviewHostProps } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewHostProps } from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 import { createWebviewFilesClient, type WebviewFilesClient } from "./webview-files-client";
 

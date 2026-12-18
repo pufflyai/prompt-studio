@@ -1,6 +1,6 @@
-import type { StorageOwner } from "pstdio-sync";
-import { type OrderedRecord, parseJsonPointer, prepareOrderedOperation } from "pstdio-sync/records";
-import { fingerprint } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { type OrderedRecord, parseJsonPointer, prepareOrderedOperation } from "pst-sync/records";
+import { fingerprint } from "pst-sync-contracts";
 import type { OrderedJournal } from "../../services/extension-storage/ordered-journal";
 import { queueOrderedNativeOperation } from "../../services/extension-storage/ordered-native-queue";
 import type { OrderedTransaction } from "../../services/extension-storage/ordered-sql";

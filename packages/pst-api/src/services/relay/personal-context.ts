@@ -1,7 +1,7 @@
 import { hostname } from "node:os";
-import { openLive, type SyncSpace } from "pstdio-sync/encryption";
-import type { DocumentRelay } from "pstdio-sync/relay";
-import type { LiveServerMessage } from "pstdio-sync-contracts";
+import { openLive, type SyncSpace } from "pst-sync/encryption";
+import type { DocumentRelay } from "pst-sync/relay";
+import type { LiveServerMessage } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { capturePersonalHistory, captureSessionChanges } from "../personal-history/capture";
 import { createLiveReceiver, personalLiveTopic } from "../personal-history/live-messages";

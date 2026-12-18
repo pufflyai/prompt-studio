@@ -4,7 +4,7 @@ import {
   type StoragePredicate,
   type StorageRecord,
   type StorageRecordIndex,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { type QueryIdentities, recordQueryIdentity } from "./memory-query-identities";
 import { compareQueryValues } from "./record-query";
 import { indexedRecordMatches, indexedRecordValue } from "./record-query-collection";

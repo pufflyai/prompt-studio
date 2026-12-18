@@ -1,4 +1,4 @@
-import type { ProcessEvent, ProcessHandle } from "pstdio-api-contracts/extension-kernel";
+import type { ProcessEvent, ProcessHandle } from "pst-api-contracts/extension-kernel";
 
 const REDACTED = new TextEncoder().encode("[Redacted]");
 

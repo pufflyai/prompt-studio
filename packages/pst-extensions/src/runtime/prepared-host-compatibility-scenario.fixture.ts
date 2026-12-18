@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, statSync, utimesSync, writeFileSy
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import type { PreparedHostObservation } from "./prepared-host.fixture";
 
 const roots: string[] = [];

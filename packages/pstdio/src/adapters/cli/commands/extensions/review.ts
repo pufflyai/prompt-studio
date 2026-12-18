@@ -1,4 +1,4 @@
-import { type ExtensionUpgradeReviewRequest, extensionUpgradeReviewRequestSchema } from "pstdio-api-contracts";
+import { type ExtensionUpgradeReviewRequest, extensionUpgradeReviewRequestSchema } from "pst-api-contracts";
 import type { Arguments, Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 import { selectProjectExtensions } from "@/features/extensions/project-extension-selectors";

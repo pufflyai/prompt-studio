@@ -1,4 +1,4 @@
-import type { ExtensionsCheckResponse } from "pstdio-api-contracts";
+import type { ExtensionsCheckResponse } from "pst-api-contracts";
 import { formatExtensionsCheck } from "./extension-runtime";
 
 export class RepoScopedExtensionNeedsProjectFolderError extends Error {

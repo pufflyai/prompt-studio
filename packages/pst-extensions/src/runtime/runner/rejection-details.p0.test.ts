@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { CommandFailureDetails } from "pstdio-api-contracts/extension-kernel";
+import type { CommandFailureDetails } from "pst-api-contracts/extension-kernel";
 import { makeRunner } from "./runner.test-fixture";
 
 for (const host of [false, true]) {

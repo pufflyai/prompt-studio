@@ -1,6 +1,6 @@
 import { type ResourceRef, type WebviewHostProps, workbenchCommands } from "@pstdio/sdk/extensions";
-import type { WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewCommandQueryRequest } from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import type { RuntimeCollections } from "@/lib/sync/collections";
 import {

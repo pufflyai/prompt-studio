@@ -12,8 +12,8 @@ Remove vitest from the monorepo. Use `bun test` as the single test runner for al
 
 The monorepo used two test frameworks:
 
-- **bun test** — 7 packages (pstdio, pstdio-api, pstdio-db, pstdio-wt, pstdio-storage, pstdio-agents, landing-page)
-- **vitest** — 2 packages (ui, pstdio-dashboard)
+- **bun test** — 7 packages (pstdio, pst-api, pst-db, pst-wt, pst-storage, pstdio-agents, landing-page)
+- **vitest** — 2 packages (ui, pst-dashboard)
 
 The vitest usage was minimal:
 

@@ -1,4 +1,4 @@
-import type { createSessionQueueEntriesDBService } from "pstdio-db";
+import type { createSessionQueueEntriesDBService } from "pst-db";
 
 type Queue = ReturnType<typeof createSessionQueueEntriesDBService>;
 

@@ -1,6 +1,6 @@
 import type { CommandExecuteRequest } from "@pstdio/sdk/api";
 import { getCommandValue, type ResourceRef, type WebviewHostProps, workbenchCommands } from "@pstdio/sdk/extensions";
-import type { WebviewCommandQueryDefinition } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewCommandQueryDefinition } from "pst-api-contracts/extension-kernel";
 import { getRuntimeApiClient } from "@/lib/api";
 import {
   dashboardQueryAuthority,

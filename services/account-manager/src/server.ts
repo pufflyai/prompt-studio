@@ -1,4 +1,4 @@
-import { createServiceMonitoring, createServiceTelemetry, type ServiceFailure } from "pstdio-service-telemetry";
+import { createServiceMonitoring, createServiceTelemetry, type ServiceFailure } from "pst-service-telemetry";
 import { managedPackageObjectsFromEnvironment } from "./managed-package-objects";
 import { createManagerAuthentication } from "./manager-authentication";
 import { createManagerHandler } from "./manager-http";

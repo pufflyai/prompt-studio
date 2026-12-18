@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import { boardDefaultSyncRow, boardViewSyncRow } from "pstdio-api-contracts";
-import { board_views, createBoardViewsDBService, type DbClient } from "pstdio-db";
+import { boardDefaultSyncRow, boardViewSyncRow } from "pst-api-contracts";
+import { board_views, createBoardViewsDBService, type DbClient } from "pst-db";
 import type { EventBus } from "../sync/event-bus";
 
 /** Runtime identity recovery must update clients that already hold the old scope. */

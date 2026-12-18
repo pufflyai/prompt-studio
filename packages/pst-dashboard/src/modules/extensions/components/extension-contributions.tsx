@@ -15,7 +15,7 @@ import {
   Sparkles,
   Terminal,
 } from "lucide-react";
-import { contributionPreviewRows, type PublicContributionRows } from "pstdio-api-contracts";
+import { contributionPreviewRows, type PublicContributionRows } from "pst-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type ExtensionStringResolver, resolveLocalizableString } from "@/shared/extensions/extension-localization";

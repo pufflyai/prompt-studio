@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { orderedNativeAddress } from "./ordered-native-source";
 import { ensureOrderedOwner } from "./ordered-owner";

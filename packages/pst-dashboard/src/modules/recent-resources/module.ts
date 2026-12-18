@@ -7,7 +7,7 @@ import {
   resourceKey,
   workbenchCommands,
 } from "@pstdio/sdk/extensions";
-import { resolveEventReferenceId, viewDataEvents } from "pstdio-api-contracts/extension-kernel";
+import { resolveEventReferenceId, viewDataEvents } from "pst-api-contracts/extension-kernel";
 import { getApiClient } from "@/lib/api";
 import { executeExtensionCommandValue } from "@/shared/extensions/api";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";

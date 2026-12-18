@@ -1,5 +1,5 @@
-import { subscribePreparationEvents, withBackgroundPreparation } from "pstdio-extensions";
-import { withPreparationContinuation } from "pstdio-extensions/preparation-client";
+import { subscribePreparationEvents, withBackgroundPreparation } from "pst-extensions";
+import { withPreparationContinuation } from "pst-extensions/preparation-client";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { CreateExtensionRootWatcherInput } from "./extension-root-watcher";
 import type { ExtensionWatchProcess } from "./extension-watch-process";

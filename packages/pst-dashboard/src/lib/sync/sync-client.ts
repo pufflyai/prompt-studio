@@ -1,7 +1,7 @@
 import { createClient, parseSyncDeleteEvent as parseSdkSyncDeleteEvent, type SyncWriter } from "@pstdio/sdk/client";
 import type { ResourceAnchorChangeEvent, ResourceRemovedEvent } from "@pstdio/sdk/extensions";
-import { desktopSignalTable } from "pstdio-api-contracts";
-import { queryChangeEnvelopeSchema } from "pstdio-api-contracts/extension-kernel";
+import { desktopSignalTable } from "pst-api-contracts";
+import { queryChangeEnvelopeSchema } from "pst-api-contracts/extension-kernel";
 import { apiClientOptions } from "@/lib/api";
 import {
   projectCompositionChangedEventId,

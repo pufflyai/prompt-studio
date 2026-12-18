@@ -1,6 +1,6 @@
-import type { PageQuery } from "pstdio-api-contracts";
+import type { PageQuery } from "pst-api-contracts";
 
-export type { PageQuery } from "pstdio-api-contracts";
+export type { PageQuery } from "pst-api-contracts";
 
 export const pageLimit = (input: PageQuery) =>
   Number.isFinite(input.limit) ? Math.max(1, Math.min(200, Math.trunc(input.limit!))) : 50;

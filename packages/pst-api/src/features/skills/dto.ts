@@ -6,7 +6,7 @@ import {
   skillWithContentDetailsSchema,
   skillWithContentSchema,
   updateSkillInputSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 export const skillResponseSchema = skillSchema.extend(skillDetailsSchema.shape);
 export const skillWithContentResponseSchema = skillWithContentSchema.extend(skillWithContentDetailsSchema.shape);

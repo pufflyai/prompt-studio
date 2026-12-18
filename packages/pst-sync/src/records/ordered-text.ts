@@ -1,4 +1,4 @@
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { decodeBytes, encodeBytes } from "../shared";
 import { readTextDocumentSeed, saveTextDocument, seedTextDocument, textDocumentKeys } from "../text";

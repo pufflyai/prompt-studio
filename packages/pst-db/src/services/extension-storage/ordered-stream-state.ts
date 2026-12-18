@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { RecordStreamCursor } from "pstdio-sync/relay";
+import type { StorageOwner } from "pst-sync";
+import type { RecordStreamCursor } from "pst-sync/relay";
 import { operations, owners } from "../../db/schemas.pg";
 import { receiptRoots } from "./ordered-receipts-state";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";

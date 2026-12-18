@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Asset } from "pstdio-sync-contracts";
+import type { Asset } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { createSyncSpace, openBlob } from "../encryption/index";
 import { createMemoryDocumentStore } from "../shared/memory-document-store";

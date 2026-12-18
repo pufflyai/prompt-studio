@@ -1,6 +1,6 @@
 import { useUiScope } from "@pstdio/ui";
-import { parseWebviewCapabilityDeclaration, WEBVIEW_HOST_CAPABILITY_VERSION } from "pstdio-extensions/bridge/contract";
-import { createWebviewDiagnostics, type ExtensionFrameProps } from "pstdio-extensions/bridge/host";
+import { parseWebviewCapabilityDeclaration, WEBVIEW_HOST_CAPABILITY_VERSION } from "pst-extensions/bridge/contract";
+import { createWebviewDiagnostics, type ExtensionFrameProps } from "pst-extensions/bridge/host";
 import { useContext, useState } from "react";
 import type { WorkbenchCore } from "../../model";
 import { viewerBindingKey } from "../../model/controllers/resource-viewers/viewer-captures";

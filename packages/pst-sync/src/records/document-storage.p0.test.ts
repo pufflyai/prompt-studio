@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Json } from "pstdio-sync-contracts";
+import type { Json } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { memoryDocumentState } from "../shared/document-types";
 import { createDocumentStorage } from "./document-storage";

@@ -362,7 +362,7 @@ method. Deprecate it first, then remove it in the next breaking release.
 adapter; the separate extension terminal bridge is deprecated with the typed webview cleanup.
 
 Host routing, event resolution, capability tables and artifact mount normalization belong to
-`pstdio-api-contracts`. Hosts import them there. Their old `/extensions` exports are deprecated
+`pst-api-contracts`. Hosts import them there. Their old `/extensions` exports are deprecated
 aliases through 0.44. Keyboard forwarding is a private guest operation; an extension cannot
 declare it or invoke it through the public typed capability union.
 

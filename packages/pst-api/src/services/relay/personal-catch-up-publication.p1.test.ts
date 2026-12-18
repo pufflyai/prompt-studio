@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createLiveConnection, type LiveConnection } from "pstdio-sync/relay";
+import { createLiveConnection, type LiveConnection } from "pst-sync/relay";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { inertSessionChannelHooks } from "../../features/sessions/session-store.test-utils";
 import { createTestApp } from "../../test-utils/create-test-app";

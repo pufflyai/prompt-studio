@@ -2,7 +2,7 @@ import { HStack, Stack, Text } from "@chakra-ui/react";
 import type { DeviceLogin } from "@pstdio/sdk/client";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { Laptop, Monitor } from "lucide-react";
-import type { ProjectSyncState } from "pstdio-api-contracts";
+import type { ProjectSyncState } from "pst-api-contracts";
 import { useTranslation } from "react-i18next";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { useAccountDevices } from "@/shared/extensions/account-queries";

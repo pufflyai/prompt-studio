@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { EXTENSION_API_VERSION, SDK_VERSION } from "@pstdio/sdk/extensions";
-import { checkExtensions, formatCheckReport, readPackageManifestMetadata } from "pstdio-extensions";
-import { formatExtensionsCheck } from "pstdio-extensions/authoring";
+import { checkExtensions, formatCheckReport, readPackageManifestMetadata } from "pst-extensions";
+import { formatExtensionsCheck } from "pst-extensions/authoring";
 import type { Arguments, Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 import { resolveApiUrl } from "@/features/api-url";

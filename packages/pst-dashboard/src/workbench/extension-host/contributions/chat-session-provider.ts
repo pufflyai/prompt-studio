@@ -5,7 +5,7 @@ import {
   type ResourceRef,
   resourceKey,
 } from "@pstdio/sdk/extensions";
-import { chatDraftSchema } from "pstdio-api-contracts";
+import { chatDraftSchema } from "pst-api-contracts";
 import type { WorkbenchPanelRenderInput } from "../../model";
 import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
 import type { OperationRecovery } from "../../model/registries/mutations/operation-types";

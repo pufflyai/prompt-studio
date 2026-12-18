@@ -1,4 +1,4 @@
-import { drainLogWrites } from "pstdio-logging";
+import { drainLogWrites } from "pst-logging";
 import { apiWebSocket, assertListenHostAllowed, closeBeforeFatalExit, createApp, resolveAppConfig } from "./app";
 import { disableExtensionPreparationTimeout } from "./features/extensions/extension-request-timeout";
 import { apiLogger } from "./lib/logger";

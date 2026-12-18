@@ -1,5 +1,5 @@
 import { and, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_personal_history as rows } from "../../db/schemas.pg";
 import { logStreamKey } from "./ordered-log-sql";

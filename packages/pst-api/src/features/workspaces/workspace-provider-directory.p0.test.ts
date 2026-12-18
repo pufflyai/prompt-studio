@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInvocationScope } from "pstdio-extensions";
+import { createInvocationScope } from "pst-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import type { WorkspacesRouteDeps } from "./deps";
 import {

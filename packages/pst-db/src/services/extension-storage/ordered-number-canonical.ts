@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId, type OrderedOperation, type OrderedRecord } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId, type OrderedOperation, type OrderedRecord } from "pst-sync/records";
 import { resource_numbers as numbers } from "../../db/schemas.pg";
 import { jsonBatches } from "./json-batches";
 import type { OrderedJournal } from "./ordered-journal";

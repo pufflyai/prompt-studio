@@ -1,5 +1,5 @@
-import type { WebviewCommandQuerySnapshot } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewCommandQuerySnapshot } from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import { runQueryCallbacks } from "./webview-query-cleanup";
 import type { WebviewQuerySource } from "./webview-query-source";
 

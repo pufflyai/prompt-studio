@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { serviceAddress } from "pstdio-sync/relay";
-import { identitySchema } from "pstdio-sync-contracts";
+import { serviceAddress } from "pst-sync/relay";
+import { identitySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { readPrivateFile, serializeNativeWrite, writePrivateFile } from "./private-file";
 

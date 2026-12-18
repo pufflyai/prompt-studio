@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
-import type { ArtifactFileProjection } from "pstdio-api-contracts";
-import { canonicalOwner } from "pstdio-api-contracts/extension-host";
-import type { StorageOwner } from "pstdio-sync";
+import type { ArtifactFileProjection } from "pst-api-contracts";
+import { canonicalOwner } from "pst-api-contracts/extension-host";
+import type { StorageOwner } from "pst-sync";
 import { assertArtifactProjectionAdmitted } from "../../db/artifact-projection-admission";
 import type { DbClient } from "../../db/connection.pglite";
 import { file_projections as projections } from "../../db/schemas/file-projections";

@@ -1,4 +1,4 @@
-import { fingerprint } from "pstdio-sync-contracts";
+import { fingerprint } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { documentAuthorId, encodeBytes } from "../shared";
 import { saveTextDocument } from "./text-document-edits";

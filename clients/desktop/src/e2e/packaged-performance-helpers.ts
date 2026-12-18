@@ -1,7 +1,7 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
-import type { PerformanceSnapshot } from "pstdio-api-contracts/performance-diagnostics";
+import type { PerformanceSnapshot } from "pst-api-contracts/performance-diagnostics";
 import { createPackagedHome, launchPackagedApp } from "./packaged-app-helpers";
 import { createPackagedProject, openPackagedProject } from "./packaged-project-helpers";
 
@@ -17,7 +17,7 @@ const benchmarkExtension = (installName: string, fallback: string) => ({
   ...(preparedSources[installName] ? {} : { skipInstall: true }),
 });
 
-export type { PerformanceSnapshot } from "pstdio-api-contracts/performance-diagnostics";
+export type { PerformanceSnapshot } from "pst-api-contracts/performance-diagnostics";
 
 type MonitoringBridge = {
   promptStudioDesktop: { getPerformanceSnapshot: () => Promise<PerformanceSnapshot | null> };

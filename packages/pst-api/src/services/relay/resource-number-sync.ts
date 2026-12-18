@@ -1,7 +1,7 @@
-import { createMemoryDocumentStore, type StorageOwner } from "pstdio-sync";
-import type { SyncSpace } from "pstdio-sync/encryption";
-import { coreOwnerId, resourceNumbersDocumentId } from "pstdio-sync/records";
-import { createDocumentSync, createRecordStreamSync, type DocumentRelay, type SyncFailure } from "pstdio-sync/relay";
+import { createMemoryDocumentStore, type StorageOwner } from "pst-sync";
+import type { SyncSpace } from "pst-sync/encryption";
+import { coreOwnerId, resourceNumbersDocumentId } from "pst-sync/records";
+import { createDocumentSync, createRecordStreamSync, type DocumentRelay, type SyncFailure } from "pst-sync/relay";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 
 /** A new stream first imports the old relay source, including when every older device is offline. */

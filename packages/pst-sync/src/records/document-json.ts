@@ -1,4 +1,4 @@
-import type { Json } from "pstdio-sync-contracts";
+import type { Json } from "pst-sync-contracts";
 
 // Unicode mode treats a valid surrogate pair as one code point outside this range.
 const wellFormedText = (value: string) => value.replace(/[\uD800-\uDFFF]/gu, "\uFFFD");

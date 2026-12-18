@@ -1,6 +1,6 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
-import type { ResourceIdentity } from "pstdio-api-contracts/extension-kernel";
-import { coreOwnerId } from "pstdio-sync/records";
+import type { ResourceIdentity } from "pst-api-contracts/extension-kernel";
+import { coreOwnerId } from "pst-sync/records";
 import type { DbClient } from "../db/connection.pglite";
 import { resource_numbers as aliases, resource_numbers as identities, owners as recordOwners } from "../db/schemas.pg";
 import { assertStorageOwnerAdmitted } from "../db/storage-admission";

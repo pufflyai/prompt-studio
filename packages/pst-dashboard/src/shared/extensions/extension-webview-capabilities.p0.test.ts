@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { WEBVIEW_HOST_CAPABILITIES } from "pstdio-api-contracts/extension-kernel";
+import { WEBVIEW_HOST_CAPABILITIES } from "pst-api-contracts/extension-kernel";
 import { createExtensionWebviewHostCapabilities } from "@/workbench/public/extensions";
 import { createWorkbench } from "@/workbench/public/index";
 import { createDashboardExtensionWebviewAdapters } from "./extension-webview-capabilities";

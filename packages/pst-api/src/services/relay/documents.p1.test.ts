@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
-import { createDb, createExtensionStorageDBService, projects } from "pstdio-db";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { syncBlobReferencesFeature, syncRoute } from "pstdio-sync-contracts";
+import { createDb, createExtensionStorageDBService, projects } from "pst-db";
+import { createSyncSpace } from "pst-sync/encryption";
+import { syncBlobReferencesFeature, syncRoute } from "pst-sync-contracts";
 import { createWorkspaceContextFixture } from "../../features/extensions/workspace-context.test-fixture";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { createExtensionDocumentSync } from "./documents";

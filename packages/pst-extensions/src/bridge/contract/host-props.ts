@@ -1,4 +1,4 @@
-import type { WebviewHostProps } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewHostProps } from "pst-api-contracts/extension-kernel";
 
 export const createWebviewHostProps = (props: Partial<WebviewHostProps> & Record<string, unknown> = {}) => {
   const locale = props.locale ?? "en";

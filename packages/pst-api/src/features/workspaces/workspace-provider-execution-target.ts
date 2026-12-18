@@ -1,5 +1,5 @@
-import type { ExtensionWorkspace } from "pstdio-api-contracts/extension-kernel";
-import { git } from "pstdio-wt";
+import type { ExtensionWorkspace } from "pst-api-contracts/extension-kernel";
+import { git } from "pst-wt";
 import type { WorkspacesRouteDeps } from "./deps";
 
 type WorkspaceLocation = Pick<ExtensionWorkspace, "root_path" | "execution_kind">;

@@ -1,6 +1,6 @@
 import { relative, resolve, sep } from "node:path";
-import { createDirectoryTreeWatcher, type WatchDirectory } from "pstdio-extensions";
-import { git } from "pstdio-wt";
+import { createDirectoryTreeWatcher, type WatchDirectory } from "pst-extensions";
+import { git } from "pst-wt";
 
 const ignored = (path: string) => {
   const first = path.split(sep)[0];

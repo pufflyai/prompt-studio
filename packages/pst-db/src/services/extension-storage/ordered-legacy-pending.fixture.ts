@@ -1,6 +1,6 @@
 import { afterEach } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createDocumentSync, createRecordStreamSync } from "pstdio-sync/relay";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createDocumentSync, createRecordStreamSync } from "pst-sync/relay";
 import { convertLegacyOwner } from "../../db/legacy-record-conversion";
 import { openReleasedNativeText } from "../../db/legacy-records/native-text.fixture";
 import { createRecordStreamStore } from "../../db/legacy-records/record-stream-store";

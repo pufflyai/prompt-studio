@@ -1,4 +1,4 @@
-import type { WorkspaceProviderRef, WorkspaceProviderResult } from "pstdio-api-contracts/extension-kernel";
+import type { WorkspaceProviderRef, WorkspaceProviderResult } from "pst-api-contracts/extension-kernel";
 import type { WorkspacesRouteDeps } from "./deps";
 import { isBuiltInProviderId, remoteReadOnlyCapabilities } from "./workspace-provider-identity";
 import { operationSettlementPatch, providerError, resultError } from "./workspace-provider-projection";

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench } from "../../model";
 import { harness, navigate, openFile } from "../../model/controllers/composition/placement-lifecycle-test-support";
 import { createWorkbenchWebviewHostCapabilities } from "./webview-host-capabilities";

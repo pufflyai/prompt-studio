@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
-import type { StorageRecordIndex } from "pstdio-sync-contracts";
+import type { StorageRecordIndex } from "pst-sync-contracts";
 import { owners as recordOwners, records } from "../../db/schemas.pg";
 import { migrateExtensionIdentities } from "../extension-identity-migration";
 import { seedDocumentHistory } from "./document-history.fixture";

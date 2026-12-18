@@ -1,4 +1,4 @@
-import { fingerprint, type StorageRecord } from "pstdio-sync-contracts";
+import { fingerprint, type StorageRecord } from "pst-sync-contracts";
 import type * as Y from "yjs";
 import { readValue } from "./document-values";
 import { readNativeRecordSources } from "./native-record-source";

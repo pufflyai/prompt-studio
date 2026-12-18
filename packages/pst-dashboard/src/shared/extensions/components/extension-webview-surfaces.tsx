@@ -1,8 +1,8 @@
 import { Box, Center, Stack, Text } from "@chakra-ui/react";
 import type { LocalizableString } from "@pstdio/sdk/api";
 import { ErrorBoundary } from "@pstdio/ui";
-import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
-import { ExtensionFrame, type ExtensionFrameProps, extensionIframeAllow } from "pstdio-extensions/bridge/host";
+import { sizesToContentHeight } from "pst-extensions/bridge/contract";
+import { ExtensionFrame, type ExtensionFrameProps, extensionIframeAllow } from "pst-extensions/bridge/host";
 import { type Ref, useEffect, useState } from "react";
 import { buildApiUrl } from "@/lib/api";
 import { reportClientError } from "@/lib/client-errors";

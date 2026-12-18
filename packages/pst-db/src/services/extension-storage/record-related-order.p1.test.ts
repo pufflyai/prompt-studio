@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { RecordEdit } from "pstdio-sync-contracts";
+import type { RecordEdit } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 

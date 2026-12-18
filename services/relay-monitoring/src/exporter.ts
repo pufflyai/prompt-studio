@@ -1,4 +1,4 @@
-import type { createMetricRegistry } from "pstdio-service-telemetry";
+import type { createMetricRegistry } from "pst-service-telemetry";
 
 /** One bounded OTLP batch. Failures retain the previous timestamps; they never hold the service open. */
 export const exportMetrics = async (

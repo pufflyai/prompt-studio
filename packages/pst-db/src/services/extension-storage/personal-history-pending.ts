@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import { storage_log_entries as entries, owners } from "../../db/schemas.pg";
 import { logWhere } from "./ordered-log-sql";
 import type { PersonalIndexAccepted, PersonalIndexDelta } from "./personal-history-index";

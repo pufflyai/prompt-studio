@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
 import { type ExtensionContextBase, type NavigationTarget, sessionBrowserId } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { loadExtensionSources, markHostContext, normalizeExtensionSources } from "pstdio-extensions";
-import { createWorkbenchExtensionMetadata } from "pstdio-extensions/workbench";
+import { loadExtensionSources, markHostContext, normalizeExtensionSources } from "pst-extensions";
+import { createWorkbenchExtensionMetadata } from "pst-extensions/workbench";
 import { buildDashboardWorkbenchWhenExpression } from "@/shared/extensions/workbench-extension-contributions";
 import { registerWorkbenchExtensionContributions } from "@/workbench/public/extensions";
 import type { WorkbenchCore } from "@/workbench/public/index";

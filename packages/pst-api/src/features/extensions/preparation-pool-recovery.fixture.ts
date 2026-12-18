@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { startPreparationWorker } from "pstdio-extensions/preparation-server";
+import { startPreparationWorker } from "pst-extensions/preparation-server";
 import { recoverPreparedInstalls, retainPreparedInstall } from "./extension-install-transaction";
 import { recoverPreparationStages, trackPreparationStage } from "./preparation-stages";
 

@@ -1,5 +1,5 @@
-import type { NativeTextTarget } from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
+import type { NativeTextTarget } from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
 import type { NativeSourceAccess, resolveNativeTextAccess } from "./source-access";
 import { NativeDocumentSourceError } from "./source-error";
 

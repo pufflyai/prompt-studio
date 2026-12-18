@@ -1,6 +1,6 @@
-import type { LiveConnection, RelayAccess } from "pstdio-sync/relay";
-import { createDocumentRelayConnection } from "pstdio-sync/relay";
-import { canonicalJson } from "pstdio-sync-contracts";
+import type { LiveConnection, RelayAccess } from "pst-sync/relay";
+import { createDocumentRelayConnection } from "pst-sync/relay";
+import { canonicalJson } from "pst-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { openPublishedCatalog, publishedOwner } from "../../features/extensions/publication/catalog";
 import { createExtensionDocumentSync } from "./documents";

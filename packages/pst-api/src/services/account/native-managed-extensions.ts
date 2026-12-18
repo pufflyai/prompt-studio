@@ -4,7 +4,7 @@ import {
   managedPackageDescriptorSchema,
   type TeamMembershipWrite,
   teamExtensionPolicySchema,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { z } from "zod";
 import { AccountRequestError } from "./account-errors";
 import { managedPackageRequest, readManagedPackageBytes, readManagedProjectGrant } from "./managed-package-client";

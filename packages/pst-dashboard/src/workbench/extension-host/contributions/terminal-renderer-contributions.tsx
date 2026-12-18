@@ -1,6 +1,6 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { contributionRefId } from "@pstdio/sdk/extensions";
-import { text } from "pstdio-extensions/workbench";
+import { text } from "pst-extensions/workbench";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { watchClosedTerminalPlacements } from "../../shell/terminal/watch-terminal-placements";

@@ -1,5 +1,5 @@
 import { contributionRefId } from "@pstdio/sdk/extensions";
-import { isValidLocalContributionId, localContributionIdGrammar } from "pstdio-api-contracts/extension-kernel";
+import { isValidLocalContributionId, localContributionIdGrammar } from "pst-api-contracts/extension-kernel";
 import type { ExtensionDiagnostic, ExtensionRuntime } from "../types/runtime";
 import { createDiagnostic } from "./diagnostics";
 import { hasAbsentOptionalNavigationOwner, hasAbsentOptionalNavigationView } from "./optional-navigation-reference";

@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAssetTransfersDBService, createDb, createProjectsDBService } from "pstdio-db";
-import { createAssetBytesStorage } from "pstdio-storage";
+import { createAssetTransfersDBService, createDb, createProjectsDBService } from "pst-db";
+import { createAssetBytesStorage } from "pst-storage";
 import { createAssetTransferService } from "./asset-transfer-service";
 
 const bytes = (value: string) => new Blob([value]).stream();

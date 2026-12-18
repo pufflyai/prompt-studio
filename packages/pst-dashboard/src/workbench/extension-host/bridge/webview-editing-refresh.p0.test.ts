@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import type { WebviewEditingSnapshot } from "pstdio-api-contracts/extension-kernel";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewEditingSnapshot } from "pst-api-contracts/extension-kernel";
+import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench } from "../../model";
 import { createWorkbenchWebviewHostCapabilities } from "./webview-host-capabilities";
 

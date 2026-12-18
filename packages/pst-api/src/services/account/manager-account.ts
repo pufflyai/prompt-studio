@@ -1,4 +1,4 @@
-import { accountScopedPath, identitySchema, projectDeletionStatusSchema } from "pstdio-sync-contracts";
+import { accountScopedPath, identitySchema, projectDeletionStatusSchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { apiLogger } from "../../lib/logger";
 import { ManagerRequestDenied, managerRequest } from "./manager-client";

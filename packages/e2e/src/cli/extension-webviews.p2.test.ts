@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { WorkbenchExtensionMetadata } from "pstdio-api-contracts";
+import type { WorkbenchExtensionMetadata } from "pst-api-contracts";
 import { hostFixtureSources } from "../fixtures/host-fixtures";
 import { preparePackagedExtensionSource } from "../packaged/packaged-extension-source";
 import { cleanupDirs, createGitRepo, runPstdio } from "./helpers";

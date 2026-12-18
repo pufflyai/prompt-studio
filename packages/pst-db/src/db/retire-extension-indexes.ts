@@ -1,6 +1,6 @@
 import { and, eq, ne, sql } from "drizzle-orm";
-import { resourceActivityOwnerId } from "pstdio-api-contracts";
-import type { Json, StorageRecordIndex } from "pstdio-sync-contracts";
+import { resourceActivityOwnerId } from "pst-api-contracts";
+import type { Json, StorageRecordIndex } from "pst-sync-contracts";
 import { dropRecordIndexObjects, queryDefinitionName } from "../services/extension-storage/record-index-lifecycle";
 import { recordIndexRows, saveRecordIndexRow } from "../services/extension-storage/record-index-rows";
 import { decodeProjectionValue } from "../services/extension-storage/record-projection-codec";

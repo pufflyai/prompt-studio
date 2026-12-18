@@ -1,5 +1,5 @@
-import { type StorageOwner, StorageRevisionChangedError } from "pstdio-sync";
-import { editResourceDocument } from "pstdio-sync/records";
+import { type StorageOwner, StorageRevisionChangedError } from "pst-sync";
+import { editResourceDocument } from "pst-sync/records";
 import {
   assertStorageLimits,
   fingerprint,
@@ -7,7 +7,7 @@ import {
   type StorageConflictInspection,
   type StorageGroup,
   type StorageSaveOutcome,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 import { createCommitQueue } from "../../services/extension-storage/commit-queue";
 import { dataMigrationContext } from "../../services/extension-storage/data-migration-context";
 import { readDocumentRetry, rememberDocumentRetry } from "../../services/extension-storage/document-retries";

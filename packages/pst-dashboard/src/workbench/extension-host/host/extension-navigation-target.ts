@@ -1,6 +1,6 @@
 import { type NavigationTarget as ExtensionNavigationTarget, isNavigationTarget } from "@pstdio/sdk/extensions";
-import { qualifyNavigationTarget } from "pstdio-api-contracts";
-import { canonicalNavigationOwners } from "pstdio-extensions/workbench";
+import { qualifyNavigationTarget } from "pst-api-contracts";
+import { canonicalNavigationOwners } from "pst-extensions/workbench";
 import type { NavigationTarget, NavigationTargetCommand, WorkbenchPanelRegion } from "../../model";
 
 export interface ToWorkbenchNavigationTargetInput {

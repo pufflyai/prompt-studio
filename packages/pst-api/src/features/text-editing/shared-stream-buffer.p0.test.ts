@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { TextEditingEvent } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingEvent } from "pst-api-contracts/extension-kernel";
 import type { SessionEventSink } from "../sessions/session-stream-connections";
 import { streamTextEditingEvents } from "./shared-stream";
 

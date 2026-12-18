@@ -8,10 +8,10 @@ import {
   defineView,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import type { LoadedExtensionSource } from "pstdio-extensions";
-import { normalizeExtensionSources } from "pstdio-extensions";
-import { createWorkbenchExtensionMetadata } from "pstdio-extensions/workbench";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import type { LoadedExtensionSource } from "pst-extensions";
+import { normalizeExtensionSources } from "pst-extensions";
+import { createWorkbenchExtensionMetadata } from "pst-extensions/workbench";
 import { createWorkbench } from "../../model";
 import { registerWorkbenchExtensionContributions } from "./workbench-extension-host";
 

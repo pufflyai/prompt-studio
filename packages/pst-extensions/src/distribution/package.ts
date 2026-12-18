@@ -3,7 +3,7 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { zipSync } from "fflate";
-import { parseExtensionApiDeclaration } from "pstdio-api-contracts/extension-kernel";
+import { parseExtensionApiDeclaration } from "pst-api-contracts/extension-kernel";
 import { extensionStorageDirectory } from "../artifacts/extension-storage-path";
 import { createExtensionIgnoreMatcher } from "../authoring/extension-ignore";
 import { MAX_EXTENSION_ICON_BYTES } from "../runtime/extension-icon";

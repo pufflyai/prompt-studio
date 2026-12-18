@@ -1,4 +1,4 @@
-import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
+import type { createInstalledExtensionSourcesDBService } from "pst-db";
 import type { ExtensionInstallations } from "../../services/extension-installations";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createExtensionUpgradeService } from "../../services/extension-upgrade-service";

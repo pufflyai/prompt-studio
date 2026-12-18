@@ -1,7 +1,7 @@
-import { type ExtensionCatalog, ExtensionRegistryError } from "pstdio-extensions/distribution";
+import { type ExtensionCatalog, ExtensionRegistryError } from "pst-extensions/distribution";
 import type { ExtensionRelease } from "../../app-config";
 
-export type { ExtensionCatalog, ExtensionCatalogEntry } from "pstdio-extensions/distribution";
+export type { ExtensionCatalog, ExtensionCatalogEntry } from "pst-extensions/distribution";
 
 export const requireExtensionRegistry = (release: ExtensionRelease | null) => {
   const selector = [

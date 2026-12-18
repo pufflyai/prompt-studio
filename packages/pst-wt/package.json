@@ -1,5 +1,5 @@
 {
-  "name": "pstdio-wt",
+  "name": "pst-wt",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
@@ -10,11 +10,11 @@
     "typecheck": "bun check",
     "lint": "bun run typecheck && biome check .",
     "format": "biome check --write .",
-    "test": "bun ../../scripts/test.ts --scope pstdio-wt",
+    "test": "bun ../../scripts/test.ts --scope pst-wt",
     "test:coverage": "bun ../../scripts/ci/run-bun-tests.ts --timeout 30000 --coverage"
   },
   "dependencies": {
-    "pstdio-file-types": "workspace:*"
+    "pst-file-types": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

@@ -1,6 +1,6 @@
 # Live channel
 
-The project owns one `createLiveConnection` (`pstdio-sync/relay`), shared by document owners,
+The project owns one `createLiveConnection` (`pst-sync/relay`), shared by document owners,
 stream readers and procedure handlers. See [ADR 0130](../../adrs/0130-route-live-traffic-by-topic-and-device.md).
 The durable [HTTP sync protocol](0029-blind-relay.md) remains version 1.
 

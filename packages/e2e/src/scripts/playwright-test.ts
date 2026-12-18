@@ -1,6 +1,6 @@
 import { relative, resolve } from "node:path";
 import { test as base } from "@playwright/test";
-import { matchesPlatform, quarantineRegistry } from "pstdio-scripts/testing";
+import { matchesPlatform, quarantineRegistry } from "pst-scripts/testing";
 import { stopPendingTestProcesses } from "./pending-test-processes";
 
 export * from "@playwright/test";

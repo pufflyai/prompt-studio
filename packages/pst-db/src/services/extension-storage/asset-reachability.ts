@@ -1,6 +1,6 @@
 import { and, eq, gt } from "drizzle-orm";
-import { type AssetReference, assetReferenceSchema } from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
+import { type AssetReference, assetReferenceSchema } from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import { assetTransfers, owners, storage_current_records, storage_ordered_operations } from "../../db/schemas.pg";
 import { type AssetProof, dropAssetProof, findAssetProof, storeAssetProof } from "./asset-collection-proof";

@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import type { createNativeFileProjector } from "./file-projection";
 import type { createNativeRoomSnapshot, Room } from "./room-snapshot";
 import { initializeNativeRoomSource, joinNativeRoomSource, type NativeRoomOpenInput } from "./room-source";

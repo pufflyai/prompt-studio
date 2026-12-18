@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { TextEditingRequest } from "pstdio-api-contracts/extension-kernel";
-import { readTextDocumentSeed, seedTextDocument } from "pstdio-sync/text";
+import type { TextEditingRequest } from "pst-api-contracts/extension-kernel";
+import { readTextDocumentSeed, seedTextDocument } from "pst-sync/text";
 import * as Y from "yjs";
 import type { GuestHost } from "./guest-host";
 import { createTextEditingClient } from "./text-editing-client";

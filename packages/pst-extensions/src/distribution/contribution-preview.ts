@@ -1,4 +1,4 @@
-import { publicContributionRowsSchema } from "pstdio-api-contracts";
+import { publicContributionRowsSchema } from "pst-api-contracts";
 import { z } from "zod";
 
 export const MAX_CONTRIBUTION_PREVIEW_BYTES = 256 * 1024;

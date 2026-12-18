@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, max } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import { type RecordFrame, type RecordStreamCursor, type RecordStreamStore, recordFrameLimit } from "pstdio-sync/relay";
-import type { Asset } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { type RecordFrame, type RecordStreamCursor, type RecordStreamStore, recordFrameLimit } from "pst-sync/relay";
+import type { Asset } from "pst-sync-contracts";
 import { lockRecordOwner, saveRecordChanges } from "../../services/extension-storage/record-changes";
 import {
   createRecordStreamReferences,

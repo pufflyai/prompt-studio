@@ -1,9 +1,9 @@
 import { constants } from "node:fs";
 import { lstat, mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { HarnessStateApi } from "pstdio-api-contracts/extension-kernel";
-import { extensionStorageDirectory } from "pstdio-extensions";
-import { type PstdioPathsEnv, resolvePstdioStatePath } from "pstdio-paths";
+import type { HarnessStateApi } from "pst-api-contracts/extension-kernel";
+import { extensionStorageDirectory } from "pst-extensions";
+import { type PstPathsEnv, resolvePstStatePath } from "pst-paths";
 
 const writes = new Map<string, Promise<void>>();
 
@@ -71,8 +71,8 @@ const enqueue = (path: string, action: () => Promise<void>) => {
   });
 };
 
-export const createHarnessStateApi = (extensionId: string, options: { env?: PstdioPathsEnv } = {}): HarnessStateApi => {
-  const path = join(resolvePstdioStatePath({ env: options.env }), `${extensionStorageDirectory(extensionId)}.json`);
+export const createHarnessStateApi = (extensionId: string, options: { env?: PstPathsEnv } = {}): HarnessStateApi => {
+  const path = join(resolvePstStatePath({ env: options.env }), `${extensionStorageDirectory(extensionId)}.json`);
   return {
     get: async (key) => (await readValues(path))[key] as never,
     set: (key, value) =>

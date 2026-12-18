@@ -1,5 +1,5 @@
 import type { ExtensionCommandRecord } from "@pstdio/sdk/api";
-import { historicalCliPaths } from "pstdio-api-contracts/extension-host";
+import { historicalCliPaths } from "pst-api-contracts/extension-host";
 
 export const isHistoricalCliAlias = (command: ExtensionCommandRecord, path: string) => {
   if (!command.cliPath?.startsWith(`${command.extensionId} `) || !command.cliAliases?.includes(path)) return false;

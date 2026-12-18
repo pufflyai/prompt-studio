@@ -1,5 +1,5 @@
 import type { RouteConfig } from "@hono/zod-openapi";
-import type { DeviceCommand } from "pstdio-api-contracts";
+import type { DeviceCommand } from "pst-api-contracts";
 import { deviceCommandResponse } from "../account/device-command-response";
 import type { SessionsRouteDeps } from "./deps";
 

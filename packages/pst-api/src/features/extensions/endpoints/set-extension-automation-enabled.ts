@@ -2,7 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import {
   setExtensionAutomationEnabledRequestSchema,
   workbenchExtensionAutomationRecordSchema,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import type { ProjectExtensionLifecycleRouteDeps } from "../project-extension-lifecycle";
 

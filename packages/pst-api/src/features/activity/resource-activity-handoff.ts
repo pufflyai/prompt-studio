@@ -1,6 +1,6 @@
-import { parseResourceLink, type ResourceActivityEntry } from "pstdio-api-contracts";
-import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
-import { resourceKey } from "pstdio-api-contracts/extension-kernel";
+import { parseResourceLink, type ResourceActivityEntry } from "pst-api-contracts";
+import type { ResourceRef } from "pst-api-contracts/extension-kernel";
+import { resourceKey } from "pst-api-contracts/extension-kernel";
 import { apiLogger } from "../../lib/logger";
 import { serializeFiles } from "../../services/shared-files/file-state";
 import { createResourceLinksApi } from "../extensions/command-environment/resource-links";

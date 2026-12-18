@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ExtensionOAuthStatusResponse } from "pstdio-api-contracts";
+import type { ExtensionOAuthStatusResponse } from "pst-api-contracts";
 import { deleteSecret } from "../extension-connection-cleanup";
 import {
   type ConnectionKey,

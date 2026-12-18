@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { adoptWorkspacesTool, combinedWorkspacesSource } from "./adopt-workspaces-tool";
 import { installDefaultExtensions, registerInstalledExtensionSources } from "./default-extensions";

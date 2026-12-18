@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { type StorageOwner, StorageRevisionChangedError } from "pstdio-sync";
-import type { StorageGroup } from "pstdio-sync-contracts";
+import { type StorageOwner, StorageRevisionChangedError } from "pst-sync";
+import type { StorageGroup } from "pst-sync-contracts";
 
 const observations = new AsyncLocalStorage<{
   versions: Record<string, string>;

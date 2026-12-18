@@ -6,9 +6,9 @@ import {
   createDb,
   createExtensionStorageDBService,
   createProjectsDBService,
-} from "pstdio-db";
-import { createAssetBytesStorage } from "pstdio-storage";
-import { storageRecordId } from "pstdio-sync/records";
+} from "pst-db";
+import { createAssetBytesStorage } from "pst-storage";
+import { storageRecordId } from "pst-sync/records";
 import { createRecordAssets } from "../../features/extensions/command-environment/record-assets";
 import { createTestLocalAccount } from "../../test-utils/create-test-local-account";
 import { createAssetTransferService } from "../asset-transfer-service";

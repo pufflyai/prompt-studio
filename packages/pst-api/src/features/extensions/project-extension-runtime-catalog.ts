@@ -1,4 +1,4 @@
-import { type loadExtensionSources, normalizeExtensionSources } from "pstdio-extensions";
+import { type loadExtensionSources, normalizeExtensionSources } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createProjectService } from "../../services/project-service";
@@ -67,7 +67,7 @@ export type ProjectExtensionRuntimeCatalog = ReturnType<typeof createProjectExte
 
 type CandidateExtensionSource = LoadableExtensionSource & {
   extension_id: string;
-  preparedRevision?: import("pstdio-extensions").PreparedExtensionRevision;
+  preparedRevision?: import("pst-extensions").PreparedExtensionRevision;
 };
 
 const logLoadFailure = (context: LoadContext, error: unknown) => {

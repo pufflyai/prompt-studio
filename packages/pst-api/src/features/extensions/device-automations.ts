@@ -1,5 +1,5 @@
-import { historicalContributionId } from "pstdio-api-contracts/extension-host";
-import { canonicalRuntimeId } from "pstdio-extensions";
+import { historicalContributionId } from "pst-api-contracts/extension-host";
+import { canonicalRuntimeId } from "pst-extensions";
 import { z } from "zod";
 import type { ExtensionsRouteDeps } from "./deps";
 import { instanceIdsByExtensionId, isAutomationEnabled } from "./extension-automations";

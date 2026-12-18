@@ -3,7 +3,7 @@ import {
   canonicalExtensionId,
   type ExtensionIdentityRename,
   extensionIdentityRenames,
-} from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts/extension-host";
 import type { DbClient } from "../db/connection.pglite";
 import * as s from "../db/schemas.pg";
 import { unadmittedExtensionProjects, unadmittedStorageOwners } from "../db/storage-admission";

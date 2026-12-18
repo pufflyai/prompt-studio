@@ -2,7 +2,7 @@ import { Button, Text } from "@chakra-ui/react";
 import { SettingsGroup } from "@pstdio/ui";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
 import { normalizeHotkey, parseHotkey } from "@tanstack/hotkeys";
-import { isShortcutInputKey, withNamedKeyCase } from "pstdio-api-contracts";
+import { isShortcutInputKey, withNamedKeyCase } from "pst-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getKeybindingSteps, type WorkbenchCore } from "@/workbench/public/index";

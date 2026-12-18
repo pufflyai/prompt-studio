@@ -1,4 +1,4 @@
-import { type SessionMessage, sessionMessageSchema } from "pstdio-api-contracts";
+import { type SessionMessage, sessionMessageSchema } from "pst-api-contracts";
 
 // The position preserves conversation order; the message ID identifies later corrections.
 export type LogEntry = { i: number; m: string };

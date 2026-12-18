@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import type { GrantExtensionProcessEnvironmentInput } from "pstdio-api-contracts";
-import { parseProcessEnvironmentDeclaration, readAcceptedRevision } from "pstdio-extensions";
-import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
+import type { GrantExtensionProcessEnvironmentInput } from "pst-api-contracts";
+import { parseProcessEnvironmentDeclaration, readAcceptedRevision } from "pst-extensions";
+import { parseRegistrySourceRef } from "pst-extensions/distribution";
 import type { ProcessEnvironmentGrant } from "./grant-file";
 import type { ProcessEnvironmentSource } from "./permissions";
 

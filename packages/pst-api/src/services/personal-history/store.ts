@@ -1,5 +1,5 @@
-import type { DocumentStore } from "pstdio-sync";
-import { canonicalJson, type Json } from "pstdio-sync-contracts";
+import type { DocumentStore } from "pst-sync";
+import { canonicalJson, type Json } from "pst-sync-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { createPersonalIndexLog } from "./index-log";
 import type { SessionLogFiles } from "./log-files";

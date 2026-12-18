@@ -1,6 +1,6 @@
-import type { StorageOwner } from "pstdio-sync";
-import { type OrderedRecord, orderedBody } from "pstdio-sync/records";
-import { fingerprint } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import { type OrderedRecord, orderedBody } from "pst-sync/records";
+import { fingerprint } from "pst-sync-contracts";
 import type { NativeProjectedRecord } from "./native-record-projection";
 import {
   type OrderedFieldMarker,

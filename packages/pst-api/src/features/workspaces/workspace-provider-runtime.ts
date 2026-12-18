@@ -2,15 +2,15 @@ import type {
   ExtensionContextBase,
   ParamObjectSchema,
   WorkspaceTypeProvider,
-} from "pstdio-api-contracts/extension-kernel";
-import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
+} from "pst-api-contracts/extension-kernel";
+import { withRuntimeOperationOrigin } from "pst-diagnostics";
 import {
   createCommandRunner,
   createInvocationScope,
   type ExtensionRuntime,
   type InvocationScope,
   normalizeParamOptions,
-} from "pstdio-extensions";
+} from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import { createCommandEnvironment } from "../extensions/command-environment";
 import { logCommandFailure } from "../extensions/extension-logger";

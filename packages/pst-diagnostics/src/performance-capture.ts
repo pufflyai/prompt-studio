@@ -3,7 +3,7 @@ import type {
   PerformanceCapture,
   PerformanceCaptureSample,
   PerformanceProcessSample,
-} from "pstdio-api-contracts/performance-diagnostics";
+} from "pst-api-contracts/performance-diagnostics";
 import { measureBackendResponse, type PerformanceBackend } from "./backend-response";
 
 export type KernelProcessReading = Pick<

@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import type { RuntimeActivitySummary } from "pstdio-api/runtime";
-import { createLogger } from "pstdio-logging";
+import type { RuntimeActivitySummary } from "pst-api/runtime";
+import { createLogger } from "pst-logging";
 import { isRuntimePidAlive } from "./process-liveness";
 import { type RuntimeDescriptor, readRuntimeDescriptor } from "./runtime-descriptor";
 

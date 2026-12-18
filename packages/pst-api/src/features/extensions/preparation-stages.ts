@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { threadId } from "node:worker_threads";
-import { currentFileMutationWorker, isFileMutationOwnerAlive, resolvePstdioHome } from "pstdio-paths";
+import { currentFileMutationWorker, isFileMutationOwnerAlive, resolvePstHome } from "pst-paths";
 
 import { readPreparationRecord } from "./preparation-record";
 
@@ -11,7 +11,7 @@ interface Stage {
   threadId: number;
   paths: string[];
 }
-const stageRoot = () => join(resolvePstdioHome(), "cache", "extension-stages");
+const stageRoot = () => join(resolvePstHome(), "cache", "extension-stages");
 export const trackPreparationStage = (paths: string[], id: string = crypto.randomUUID()) => {
   const root = stageRoot();
   mkdirSync(root, { recursive: true });

@@ -1,6 +1,6 @@
 import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
-import { diffEditingState, type WebviewEditingSessionParams } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import { diffEditingState, type WebviewEditingSessionParams } from "pst-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import type { WorkbenchCore } from "../../model";
 import { createCommandEditingDocument } from "./command-editing-document";
 import {

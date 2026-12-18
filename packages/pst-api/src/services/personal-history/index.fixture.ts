@@ -1,7 +1,7 @@
-import type { PersonalIndexDelta } from "pstdio-db";
-import type { StorageOwner } from "pstdio-sync";
-import { createMemoryLogStore, type LogDirectoryEntry } from "pstdio-sync/logs";
-import type { Json, StorageLogDefinition } from "pstdio-sync-contracts";
+import type { PersonalIndexDelta } from "pst-db";
+import type { StorageOwner } from "pst-sync";
+import { createMemoryLogStore, type LogDirectoryEntry } from "pst-sync/logs";
+import type { Json, StorageLogDefinition } from "pst-sync-contracts";
 import { memoryHistoryQueries } from "./query-index.fixture";
 import type { PersonalHistoryInput } from "./store";
 

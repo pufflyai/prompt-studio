@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { type DesktopSignal, desktopLabel, desktopProofInput } from "pstdio-api-contracts";
+import { type DesktopSignal, desktopLabel, desktopProofInput } from "pst-api-contracts";
 
 export interface AlertRuntime {
   origin: string;

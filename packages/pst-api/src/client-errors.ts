@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
-import { clipClientErrorText } from "pstdio-extensions/bridge/contract";
-import { redactSensitiveText } from "pstdio-logging";
+import { clipClientErrorText } from "pst-extensions/bridge/contract";
+import { redactSensitiveText } from "pst-logging";
 import { z } from "zod";
 import { bearerTokenFrom } from "./features/automation/automation-policy";
 import { apiLogger } from "./lib/logger";

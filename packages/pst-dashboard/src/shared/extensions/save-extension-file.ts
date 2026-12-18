@@ -1,4 +1,4 @@
-import type { WebviewFilesDownloadParams, WebviewFilesSaveResult } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewFilesDownloadParams, WebviewFilesSaveResult } from "pst-api-contracts/extension-kernel";
 import { downloadExtensionFile } from "./download-extension-file";
 
 interface DesktopFileBridge {

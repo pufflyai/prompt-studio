@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { HostCapabilityRegistry } from "pstdio-extensions/bridge/contract";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { HostCapabilityRegistry } from "pst-extensions/bridge/contract";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench, type WorkbenchPanelInstance } from "../../model";
 import { releaseViewerHosts } from "../../model/controllers/resource-viewers/viewer-host-continuity";
 import { BRIDGE_WEBVIEW_RENDERER_ID, createBridgeWebviewRenderer } from "./bridge-webview-renderer";

@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
-import { createDocumentRelayConnection, createLiveConnection } from "pstdio-sync/relay";
+import { createSyncSpace } from "pst-sync/encryption";
+import { createDocumentRelayConnection, createLiveConnection } from "pst-sync/relay";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { createNativeSessionPresence } from "../native-documents/session-presence";
 import { createNativeDocumentChannel } from "./native-document-channel";

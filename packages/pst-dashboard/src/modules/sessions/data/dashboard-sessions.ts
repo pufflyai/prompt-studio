@@ -1,4 +1,4 @@
-import type { HarnessParams, Session } from "pstdio-api-contracts";
+import type { HarnessParams, Session } from "pst-api-contracts";
 import { getCollection, getIndexedRows, getRuntimeCollections, type SyncedRow } from "@/lib/sync/collections";
 import { createDashboardSessionResource } from "@/shared/app/resources";
 import { type DashboardRows, isDashboardProjectRow, isVisibleDashboardRow } from "@/shared/sync/dashboard-rows";

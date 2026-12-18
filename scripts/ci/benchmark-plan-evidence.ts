@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { scenarioEvidence } from "pstdio-benchmarks/writer";
+import { scenarioEvidence } from "pst-benchmarks/writer";
 import type { PlannedRun, TestPlan } from "./test-plan";
 export const benchmarkPlanEvidence = (directory: string, run: PlannedRun, plan: TestPlan, executionId: string) => {
   const id = run.benchmarkSuite!;

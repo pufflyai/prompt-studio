@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { sql } from "drizzle-orm";
-import { requestedRecordIndex } from "pstdio-sync/records";
-import type { StorageRecordIndex, StorageRecordQuery } from "pstdio-sync-contracts";
+import { requestedRecordIndex } from "pst-sync/records";
+import type { StorageRecordIndex, StorageRecordQuery } from "pst-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 import { defineRecordIndexes } from "./record-index-definition";

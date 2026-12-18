@@ -1,4 +1,4 @@
-import { pstdioExtensionsRoot } from "./discovery";
+import { pstExtensionsRoot } from "./discovery";
 import { type LoadExtensionSourcesOptions, loadExtensionSources } from "./loader";
 import { normalizeExtensionSources } from "./normalize";
 
@@ -19,7 +19,7 @@ export const loadExtensionRuntime = async (input: LoadExtensionRuntimeInput = {}
 
   const roots = [...(input.extensionRoots ?? [])];
   if (includeUserRoot) {
-    roots.push({ path: pstdioExtensionsRoot(), sourceKind: "local_path" });
+    roots.push({ path: pstExtensionsRoot(), sourceKind: "local_path" });
   }
 
   const loaded = await loadExtensionSources({

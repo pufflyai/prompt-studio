@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import type { CreateAutomationRunInput, IssueAutomationTokenInput } from "pstdio-api-contracts";
-import { canonicalRuntimeId } from "pstdio-extensions";
+import type { CreateAutomationRunInput, IssueAutomationTokenInput } from "pst-api-contracts";
+import { canonicalRuntimeId } from "pst-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { createProjectWork } from "../../services/project-work";
 import { executeProjectExtensionCommand } from "../extensions/execute-project-extension-command";

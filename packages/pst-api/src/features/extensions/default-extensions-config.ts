@@ -1,4 +1,4 @@
-import { starterExtensionIds } from "pstdio-extensions/distribution";
+import { starterExtensionIds } from "pst-extensions/distribution";
 
 export type DefaultExtensionEntry =
   | string

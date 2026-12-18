@@ -1,5 +1,5 @@
-import type { CommandExecuteBody } from "pstdio-api-contracts";
-import { canonicalRuntimeId } from "pstdio-extensions";
+import type { CommandExecuteBody } from "pst-api-contracts";
+import { canonicalRuntimeId } from "pst-extensions";
 import { ProjectNotFoundError } from "../../services/extension-service";
 import type { SessionEventSink } from "../sessions/session-stream-connections";
 import type { ExtensionsRouteDeps } from "./deps";
@@ -8,7 +8,7 @@ import { executeProjectExtensionCommand } from "./execute-project-extension-comm
 export const prepareCommandSubscription = async (
   deps: ExtensionsRouteDeps,
   command: { project_id: string; command_id: string; body: CommandExecuteBody },
-  authority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority,
+  authority?: import("pst-api-contracts/extension-kernel").InvocationAuthority,
   leaseSignal?: AbortSignal,
 ) => {
   const { project_id: projectId, body } = command;

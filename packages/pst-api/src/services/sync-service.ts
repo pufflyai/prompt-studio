@@ -1,4 +1,4 @@
-import type { DbClient } from "pstdio-db";
+import type { DbClient } from "pst-db";
 import { collectCascadeDeletes } from "../features/sync/cascade-deletes";
 import { getFullState } from "../features/sync/get-full-state";
 

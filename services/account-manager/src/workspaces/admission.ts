@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { createLogger } from "pstdio-logging";
+import { createLogger } from "pst-logging";
 import { z } from "zod";
 
 export const workspacePolicyConfig = z.strictObject({

@@ -1,11 +1,11 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
 import type {
   ExtensionResourcesApi,
   LinkedResourceResolution,
   ResourceRef,
   ResourceResolution,
-} from "pstdio-api-contracts/extension-kernel";
-import { createReadBoundary, resourceChangeProviders } from "pstdio-extensions";
+} from "pst-api-contracts/extension-kernel";
+import { createReadBoundary, resourceChangeProviders } from "pst-extensions";
 import { issueReceipt } from "../../activity/change-receipt";
 import { admitChangeResource } from "../../activity/change-resource";
 import { seenOwnerId } from "../../activity/resource-seen";

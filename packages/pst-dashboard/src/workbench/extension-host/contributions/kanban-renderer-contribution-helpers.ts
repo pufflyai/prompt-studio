@@ -5,7 +5,7 @@ import type {
   NavigationTarget as WireNavigationTarget,
 } from "@pstdio/sdk/extensions";
 import { deriveMarkdownTitle } from "@pstdio/sdk/extensions";
-import type { WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
+import type { WorkbenchExtensionKanbanRendererRecord } from "pst-api-contracts";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import type { KanbanRendererCreateField, KanbanRendererCreateFieldType, ResourceRef } from "../../model";
 import { createWorkbenchStore } from "../../model/shared/store/workbench-store";

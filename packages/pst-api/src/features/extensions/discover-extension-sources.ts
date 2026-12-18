@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { discoverExtensionPackages, isPreparationHost } from "pstdio-extensions";
+import { discoverExtensionPackages, isPreparationHost } from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 
 export const listExtensionSourcesInWorker = (input: { root: string }) => ({

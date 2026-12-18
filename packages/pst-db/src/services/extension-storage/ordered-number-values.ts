@@ -1,5 +1,5 @@
-import { type OrderedOperation, type OrderedRecord, orderedBody } from "pstdio-sync/records";
-import type { Json } from "pstdio-sync-contracts";
+import { type OrderedOperation, type OrderedRecord, orderedBody } from "pst-sync/records";
+import type { Json } from "pst-sync-contracts";
 import { numberOwner } from "./number-owner";
 import { isNumberRecord, type NumberRecord, numberIndexString } from "./resource-number-records";
 

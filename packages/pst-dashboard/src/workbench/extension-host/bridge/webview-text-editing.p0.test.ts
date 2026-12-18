@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
 import { createClient } from "@pstdio/sdk/client";
 import type { PageParams } from "@pstdio/sdk/extensions";
-import type { TextEditingEvent, TextEditingOpened, TextEditingRequest } from "pstdio-api-contracts/extension-kernel";
-import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { TextEditingEvent, TextEditingOpened, TextEditingRequest } from "pst-api-contracts/extension-kernel";
+import { createHostCapabilityGate } from "pst-extensions/bridge/contract";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { harness, navigate, openFile } from "../../model/controllers/composition/placement-lifecycle-test-support";
 import { createWorkbenchWebviewHostCapabilities } from "./webview-host-capabilities";
 

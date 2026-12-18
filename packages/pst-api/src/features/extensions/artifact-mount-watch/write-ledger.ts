@@ -1,5 +1,5 @@
 import { dirname, sep } from "node:path";
-import { type ArtifactMountWriteObserver, readArtifactFileState } from "pstdio-extensions";
+import { type ArtifactMountWriteObserver, readArtifactFileState } from "pst-extensions";
 import {
   advanceParentWrite,
   createDirectoryEchoCheck,

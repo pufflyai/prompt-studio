@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { expandHomePath, resolvePstdioDbPath } from "pstdio-paths";
+import { expandHomePath, resolvePstDbPath } from "pst-paths";
 
 export const resolveDbPath = (dbPath?: string) => {
-  return expandHomePath(dbPath ?? process.env.PSTDIO_DB_PATH ?? resolvePstdioDbPath());
+  return expandHomePath(dbPath ?? process.env.PSTDIO_DB_PATH ?? resolvePstDbPath());
 };
 
 export const canonicalDbPath = (dbPath: string) => {

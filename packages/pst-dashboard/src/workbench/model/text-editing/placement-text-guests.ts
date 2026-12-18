@@ -1,7 +1,7 @@
 import type { TextEditingConnection, TextEditingConnectionInput, TextEditingTransportClient } from "@pstdio/sdk/client";
 import type { TextEditingEvent, TextEditingRequest } from "@pstdio/sdk/extensions";
-import { createNativeDocumentKey } from "pstdio-api-contracts";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createNativeDocumentKey } from "pst-api-contracts";
+import type { HostEventPublisher } from "pst-extensions/bridge/host";
 import { workbenchText } from "@/workbench/model/shared/localization";
 import { registerPlacementCloseGuard } from "../controllers/composition/placement-close-guards";
 import type { PlacementViewerInvocation } from "../controllers/resource-viewers/viewer-captures";

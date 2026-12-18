@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { sessionCreateResponseSchema } from "pstdio-api-contracts";
+import { sessionCreateResponseSchema } from "pst-api-contracts";
 import type { AppRouteHandler } from "../../../types";
 import { ProjectFolderMissingError } from "../../projects/project-folder-missing";
 import type { SessionsRouteDeps } from "../deps";

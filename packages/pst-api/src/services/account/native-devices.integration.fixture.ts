@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TeamAccount } from "pstdio-api-contracts";
+import type { TeamAccount } from "pst-api-contracts";
 import { call, devices, login, type Status, token } from "./native-device-sign-in.fixture";
 import { createAccountHostFixture } from "./native-host.fixture";
 

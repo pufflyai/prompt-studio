@@ -1,4 +1,4 @@
-import type { LiveServerMessage } from "pstdio-sync-contracts";
+import type { LiveServerMessage } from "pst-sync-contracts";
 import { trackDocumentRetry } from "./document-retry";
 import { createLiveConnection, type LiveConnection, type LiveTopic, type SubscribeDocument } from "./live";
 

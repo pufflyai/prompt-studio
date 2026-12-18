@@ -1,4 +1,4 @@
-import type { ParamObjectSchema, TextSourceDefinition } from "pstdio-api-contracts/extension-kernel";
+import type { ParamObjectSchema, TextSourceDefinition } from "pst-api-contracts/extension-kernel";
 
 /** Separate a text source's domain persistence from its editor presentation. */
 export const defineTextSource = <const Schema extends ParamObjectSchema>(

@@ -3,7 +3,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { apiLogger } from "../../../lib/logger";
 import { cloudMembershipUnverified } from "../../../services/account/account-status";
 import type { AppRouteHandler } from "../../../types";
-import { resolvePstdioHome } from "../../extensions/install-extension-source";
+import { resolvePstHome } from "../../extensions/install-extension-source";
 import { removeProjectAfterProvisioning } from "../../workspaces/provision-coordinator";
 import { cleanupProjectArtifacts, revokeProjectEnvironment } from "../cleanup-project";
 import type { ProjectsRouteDeps } from "../deps";
@@ -86,7 +86,7 @@ const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: s
   // stay installed, watched and rebuilt for every later project in this runtime. A project in the
   // home folder shares that folder with the user's installed extensions, which it does not own.
   const folderExtensions = folder ? join(folder, ".pstdio", "extensions") : null;
-  if (folderExtensions && folderExtensions !== join(resolvePstdioHome({ env: process.env }), "extensions")) {
+  if (folderExtensions && folderExtensions !== join(resolvePstHome({ env: process.env }), "extensions")) {
     try {
       await deps.extensionService.removeUnusedFolderSources(folderExtensions);
     } catch (error) {

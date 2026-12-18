@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { workspaceProviderDescriptorSchema } from "pstdio-api-contracts";
+import { workspaceProviderDescriptorSchema } from "pst-api-contracts";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import type { WorkspacesRouteDeps } from "./deps";
 import { listWorkspaceProviders } from "./workspace-provider-catalog";

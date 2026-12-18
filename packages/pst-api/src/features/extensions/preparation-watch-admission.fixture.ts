@@ -1,4 +1,4 @@
-import { publishPreparationEvent, startPreparationWorker } from "pstdio-extensions/preparation-server";
+import { publishPreparationEvent, startPreparationWorker } from "pst-extensions/preparation-server";
 
 let sequence = 0;
 startPreparationWorker(async (task, data, signal) => {

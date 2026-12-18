@@ -8,7 +8,7 @@ import {
 } from "../../harnesses/test-harness-registry";
 
 test("cancelling a turn rejects active control questions and releases the owner", async () => {
-  const turnDone = Promise.withResolvers<import("pstdio-api-contracts").HarnessExit>();
+  const turnDone = Promise.withResolvers<import("pst-api-contracts").HarnessExit>();
   const asking = Promise.withResolvers<void>();
   const app = await createTestApp({
     harnessRegistry: createTestHarnessRegistry([

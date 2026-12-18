@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createFileMount } from "pstdio-extensions";
+import { createFileMount } from "pst-extensions";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createObservedFileMount } from "./observed-file-mount";
 import { withStorageObservation } from "./storage-observation";

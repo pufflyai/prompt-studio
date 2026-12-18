@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { Worker } from "node:worker_threads";
-import { withBackgroundPreparation } from "pstdio-extensions";
-import { createPreparationClient } from "pstdio-extensions/preparation-client";
+import { withBackgroundPreparation } from "pst-extensions";
+import { createPreparationClient } from "pst-extensions/preparation-client";
 import { createPreparationWatchRefresh } from "./preparation-watch-refresh";
 
 const clients: ReturnType<typeof createPreparationClient>[] = [];

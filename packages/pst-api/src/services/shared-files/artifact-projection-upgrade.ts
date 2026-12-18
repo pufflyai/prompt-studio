@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
-import { artifactFileProjectionSchema } from "pstdio-api-contracts";
-import type { createExtensionStorageDBService } from "pstdio-db";
-import type { StorageOwner } from "pstdio-sync";
+import { artifactFileProjectionSchema } from "pst-api-contracts";
+import type { createExtensionStorageDBService } from "pst-db";
+import type { StorageOwner } from "pst-sync";
 import { apiLogger } from "../../lib/logger";
 import { artifactProjectionKey, projectionAddress } from "./file-state";
 

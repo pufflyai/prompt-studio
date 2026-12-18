@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { RuntimeHost } from "pstdio-api/runtime";
+import type { RuntimeHost } from "pst-api/runtime";
 
 import { createServeApp } from "./serve-app";
 

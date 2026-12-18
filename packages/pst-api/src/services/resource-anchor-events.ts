@@ -1,5 +1,5 @@
-import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
-import { legacyResourceOwner } from "pstdio-db";
+import type { ResourceAnchor, ResourceRef } from "pst-api-contracts/extension-kernel";
+import { legacyResourceOwner } from "pst-db";
 import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";
 

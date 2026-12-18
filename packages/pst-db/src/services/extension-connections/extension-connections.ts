@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import type { ExtensionConnectionSignInScope } from "pstdio-api-contracts";
+import type { ExtensionConnectionSignInScope } from "pst-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import type { ExtensionConnectionCheck } from "../../db/schemas/credentials";
 import { preferences } from "../../db/schemas/preferences";

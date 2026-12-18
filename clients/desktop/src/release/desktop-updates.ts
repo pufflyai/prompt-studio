@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { app, autoUpdater, dialog, shell } from "electron";
-import type { createLogger } from "pstdio-logging";
-import { resolvePstdioUpdateChannelPath } from "pstdio-paths";
+import type { createLogger } from "pst-logging";
+import { resolvePstUpdateChannelPath } from "pst-paths";
 import { createDesktopUpdateChannel } from "./desktop-update-channel";
 import { DesktopUpdateManager } from "./desktop-update-manager";
 import { createDesktopUpdateNotifications } from "./desktop-update-notifications";
@@ -21,7 +21,7 @@ export const createDesktopUpdates = (logger: ReturnType<typeof createLogger>, on
   });
   // The file lives in the Prompt Studio home so `pst update-channel` can change it too.
   const updateChannel = createDesktopUpdateChannel({
-    path: resolvePstdioUpdateChannelPath(),
+    path: resolvePstUpdateChannelPath(),
     platform: process.platform,
     packaged: app.isPackaged,
   });

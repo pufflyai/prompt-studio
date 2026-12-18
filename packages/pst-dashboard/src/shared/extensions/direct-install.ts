@@ -1,4 +1,4 @@
-import type { GitHubInspection, InstallTarget } from "pstdio-api-contracts";
+import type { GitHubInspection, InstallTarget } from "pst-api-contracts";
 import { z } from "zod";
 import { getApiClient } from "@/lib/api";
 import { readDroppedFolder } from "./read-dropped-folder";

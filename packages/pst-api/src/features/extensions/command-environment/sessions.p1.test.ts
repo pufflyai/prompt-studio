@@ -76,7 +76,7 @@ test("session readers expose harness and usage through an explicit public mappin
   ).toThrow();
 });
 
-import type { HarnessStartInput } from "pstdio-api-contracts";
+import type { HarnessStartInput } from "pst-api-contracts";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "../../harnesses/test-harness-registry";
 import {
   cleanupSessionAttachmentTestRoots,

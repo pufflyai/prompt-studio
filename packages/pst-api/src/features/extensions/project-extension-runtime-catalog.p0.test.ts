@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { loadExtensionSources } from "pstdio-extensions";
+import type { loadExtensionSources } from "pst-extensions";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { runWithSelectedRuntimeSnapshot } from "./project-runtime-execution";
 

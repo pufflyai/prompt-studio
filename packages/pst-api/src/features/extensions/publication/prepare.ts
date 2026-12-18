@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { isPreparationHost } from "pstdio-extensions";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { isPreparationHost } from "pst-extensions";
 import { runExtensionPreparation } from "../extension-preparation";
 import { checkExtensionSource } from "../extension-runtime";
 import { installDependencies } from "../install-extension-dependencies";

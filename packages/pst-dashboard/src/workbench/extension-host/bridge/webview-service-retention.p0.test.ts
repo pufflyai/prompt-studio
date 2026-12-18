@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import type { WebviewAccountQuery } from "pstdio-api-contracts/extension-kernel";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import type { WebviewAccountQuery } from "pst-api-contracts/extension-kernel";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { createWorkbench } from "../../model";
 import { registerWorkbenchRequiredWork } from "../../model/workbench-required-work";
 import { createWebviewServiceQueryAdapter } from "./webview-service-queries";

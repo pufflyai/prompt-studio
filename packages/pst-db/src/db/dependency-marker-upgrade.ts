@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import { readFileDocumentState } from "../services/extension-storage/document-file-persistence";
 import { documentFilesFor, trackDocumentFiles } from "../services/extension-storage/document-files";
 import { decodeOrderedJson, type OrderedTransaction } from "../services/extension-storage/ordered-sql";

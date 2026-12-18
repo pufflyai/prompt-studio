@@ -1,5 +1,5 @@
 import { dirname } from "node:path";
-import { readAcceptedRevision } from "pstdio-extensions";
+import { readAcceptedRevision } from "pst-extensions";
 import { matchingReleaseRevision } from "./accepted-webview-output";
 import { addDiagnostic, hasBlockingErrors } from "./extension-diagnostics";
 import { runExtensionPreparation } from "./extension-preparation";

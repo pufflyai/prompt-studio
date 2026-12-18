@@ -1,4 +1,4 @@
-import { isPreparationHost } from "pstdio-extensions";
+import { isPreparationHost } from "pst-extensions";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { LoadedExtension } from "./extension-runtime";
 import { classifyWebviewEntry, collectExtensionWebviews, resolveWebviewSourceEntry } from "./extension-webviews";

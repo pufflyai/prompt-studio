@@ -1,4 +1,4 @@
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+import { fingerprint, type Json } from "pst-sync-contracts";
 
 /** Observed values without retaining old text, arrays or scalar content. */
 export type ObservedJson = { kind: "object"; fields: Record<string, ObservedJson> } | { kind: "value"; digest: string };

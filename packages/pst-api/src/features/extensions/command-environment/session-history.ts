@@ -1,11 +1,11 @@
 import { stat } from "node:fs/promises";
-import { sessionMessageSchema } from "pstdio-api-contracts";
+import { sessionMessageSchema } from "pst-api-contracts";
 import type {
   SessionHistoryApi,
   SessionHistoryHit,
   SessionHistoryPage,
   SessionHistoryQuery,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { z } from "zod";
 import { readCheckpointPage } from "../../sessions/checkpoint-page";
 import {

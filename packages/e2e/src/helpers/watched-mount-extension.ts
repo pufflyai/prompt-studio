@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { installBuiltSdk } from "./installed-sdk";
 
 /** An extension whose webview lists the files of a watched artifact mount, using the in-repo SDK. */

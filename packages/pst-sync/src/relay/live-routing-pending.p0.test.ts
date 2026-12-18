@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { LiveClientMessage } from "pstdio-sync-contracts";
+import type { LiveClientMessage } from "pst-sync-contracts";
 import { documentConnectionFixture } from "./document-connection.test-fixture";
 import { createLiveControls } from "./live-controls";
 

@@ -5,7 +5,7 @@ import {
   parseResourceLink,
   parseWorkbenchPageUrl,
   serializeWorkbenchPageUrl,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { getApiClient } from "@/lib/api";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { getProjectExtensionMetadata } from "@/shared/extensions/api";

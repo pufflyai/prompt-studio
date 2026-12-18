@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createTextEditingClient, type GuestHost } from "@pstdio/sdk/extensions";
-import type { TextEditingRequest } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingRequest } from "pst-api-contracts/extension-kernel";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { editorView, selected, textEditingFixture } from "./text-editing.test-fixture";
 

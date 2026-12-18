@@ -3,11 +3,11 @@ import {
   type NativePresenceLive,
   nativePresenceLimits,
   nativePresenceLiveSchema,
-} from "pstdio-api-contracts";
-import type { StorageOwner } from "pstdio-sync";
-import { createPresenceHub, type PresenceAddress, type PresenceChange, PresenceError } from "pstdio-sync/presence";
+} from "pst-api-contracts";
+import type { StorageOwner } from "pst-sync";
+import { createPresenceHub, type PresenceAddress, type PresenceChange, PresenceError } from "pst-sync/presence";
 
-export { PresenceError as NativePresenceError } from "pstdio-sync/presence";
+export { PresenceError as NativePresenceError } from "pst-sync/presence";
 
 interface Address {
   owner: StorageOwner;

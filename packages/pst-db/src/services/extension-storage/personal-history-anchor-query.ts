@@ -1,6 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
-import type { ResourceRef } from "pstdio-api-contracts/extension-kernel";
-import type { StorageOwner } from "pstdio-sync";
+import type { ResourceRef } from "pst-api-contracts/extension-kernel";
+import type { StorageOwner } from "pst-sync";
 import { legacyResourceOwner } from "../legacy-resource-links";
 import { workspaceAnchorCondition } from "../sessions/workspace-anchor-query";
 import { storageOwnerKey } from "./storage-owner-key";

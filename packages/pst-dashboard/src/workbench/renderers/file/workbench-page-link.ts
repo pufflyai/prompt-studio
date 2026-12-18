@@ -1,4 +1,4 @@
-import { defaultPageResourceCodec, parseWorkbenchPageUrl } from "pstdio-api-contracts";
+import { defaultPageResourceCodec, parseWorkbenchPageUrl } from "pst-api-contracts";
 import type { WorkbenchCore } from "../../model";
 import { withHistoricalPageRoutes } from "../../model/controllers/page-location/page-url-resolver";
 import { contextualResourceRef } from "../../model/shared/contributions/resource-identity";

@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { boardViewSchema, pageQuerySchema } from "pstdio-api-contracts";
+import { boardViewSchema, pageQuerySchema } from "pst-api-contracts";
 export const queryBoardViewsRoute = createRoute({
   method: "get",
   path: "/projects/{projectId}/boards/{boardId}/views/query",

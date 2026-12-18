@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import { type StorageExpression, storageExpressionInfo } from "pstdio-sync-contracts";
+import { type StorageExpression, storageExpressionInfo } from "pst-sync-contracts";
 import {
   expressionArray,
   expressionBlankPattern,

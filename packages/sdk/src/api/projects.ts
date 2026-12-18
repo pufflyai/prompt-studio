@@ -4,4 +4,4 @@ export type {
   ProjectCompositionInput,
   ResourceOpener,
   UpdateProjectInput,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";

@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { readFile } from "node:fs/promises";
-import type { AccountStatus } from "pstdio-api-contracts";
+import type { AccountStatus } from "pst-api-contracts";
 import type { createAccountHostFixture } from "./native-host.fixture";
 
 export type Host = Awaited<ReturnType<typeof createAccountHostFixture>>;

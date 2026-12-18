@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { HarnessAttachment } from "pstdio-api-contracts";
+import type { HarnessAttachment } from "pst-api-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "../../harnesses/test-harness-registry";

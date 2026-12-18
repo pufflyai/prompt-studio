@@ -1,5 +1,5 @@
-import type { StorageOwner } from "pstdio-sync";
-import { coreOwnerId, type OrderedOperation } from "pstdio-sync/records";
+import type { StorageOwner } from "pst-sync";
+import { coreOwnerId, type OrderedOperation } from "pst-sync/records";
 import { createOrderedJournal } from "./ordered-journal";
 import { repairCanonicalNumbers } from "./ordered-number-canonical";
 import { OrderedNumberLimitError } from "./ordered-number-limits";

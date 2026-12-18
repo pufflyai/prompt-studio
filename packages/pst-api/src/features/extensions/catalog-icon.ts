@@ -1,4 +1,4 @@
-import { MAX_EXTENSION_ICON_BYTES } from "pstdio-extensions";
+import { MAX_EXTENSION_ICON_BYTES } from "pst-extensions";
 import type { ExtensionCatalogEntry } from "./extension-catalog";
 
 /** Catalog icons are public display metadata, never host filesystem paths. */

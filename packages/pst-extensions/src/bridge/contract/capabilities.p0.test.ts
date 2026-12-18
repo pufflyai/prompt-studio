@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import * as contractTypes from "pstdio-api-contracts/extension-kernel";
+import * as contractTypes from "pst-api-contracts/extension-kernel";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import {
   ALWAYS_AVAILABLE_WEBVIEW_CAPABILITIES,
@@ -30,7 +30,7 @@ test("native resource action registration requires its explicit capability", asy
 
 // The contracts package repeats these lists as the public type source. A mismatch
 // type-checks fine and only fails at runtime, so assert they stay identical.
-describe("capability list sync with pstdio-api-contracts", () => {
+describe("capability list sync with pst-api-contracts", () => {
   test("matches the contract package lists", () => {
     expect(WEBVIEW_DECLARABLE_CAPABILITIES).toEqual(contractTypes.WEBVIEW_DECLARABLE_CAPABILITIES);
     expect(WEBVIEW_SCOPED_DECLARABLE_CAPABILITIES).toEqual(contractTypes.WEBVIEW_SCOPED_DECLARABLE_CAPABILITIES);

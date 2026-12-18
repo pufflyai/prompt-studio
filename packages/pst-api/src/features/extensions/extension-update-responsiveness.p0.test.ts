@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
 import { installExtensionSource, removePathBestEffort } from "./install-extension-source";
 import { makeExtension } from "./install-extension-source-test-fixtures";
 import { promotePreparedSource } from "./promote-extension-source";

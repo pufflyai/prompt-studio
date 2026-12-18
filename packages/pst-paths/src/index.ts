@@ -1,19 +1,19 @@
 import { homedir as osHomedir } from "node:os";
 import { join, resolve } from "node:path";
 
-export type PstdioPathsEnv = Record<string, string | undefined> & {
+export type PstPathsEnv = Record<string, string | undefined> & {
   HOME?: string | undefined;
   PST_HOME?: string | undefined;
   PSTDIO_HOME?: string | undefined;
 };
 
-type ResolvePstdioHomeInput = {
-  env?: PstdioPathsEnv;
+type ResolvePstHomeInput = {
+  env?: PstPathsEnv;
   homedir?: () => string;
   homedirPath?: string;
 };
 
-const resolveUserHome = (input: ResolvePstdioHomeInput = {}) => {
+const resolveUserHome = (input: ResolvePstHomeInput = {}) => {
   const envHome = input.env?.HOME?.trim();
   if (envHome) return envHome;
 
@@ -37,7 +37,7 @@ export const relativeEmbeddedFileName = (value: string, directory: string) => {
   return start === -1 ? undefined : name.slice(start + marker.length);
 };
 
-export const resolvePstdioHome = (input: ResolvePstdioHomeInput = {}) => {
+export const resolvePstHome = (input: ResolvePstHomeInput = {}) => {
   const env = input.env ?? process.env;
   const homePath = resolveUserHome({ ...input, env });
   const configured = (env.PSTDIO_HOME ?? env.PST_HOME)?.trim();
@@ -45,19 +45,18 @@ export const resolvePstdioHome = (input: ResolvePstdioHomeInput = {}) => {
   return resolve(expandHomePath(configured || join(homePath, ".pstdio"), homePath));
 };
 
-export const resolvePstdioDbPath = (input: ResolvePstdioHomeInput = {}) => join(resolvePstdioHome(input), "pstdio.db");
+export const resolvePstDbPath = (input: ResolvePstHomeInput = {}) => join(resolvePstHome(input), "pstdio.db");
 
-export const resolvePstdioLogPath = (input: ResolvePstdioHomeInput = {}) =>
-  join(resolvePstdioHome(input), "logs.jsonl");
+export const resolvePstLogPath = (input: ResolvePstHomeInput = {}) => join(resolvePstHome(input), "logs.jsonl");
 
-export const resolvePstdioRuntimeDescriptorPath = (input: ResolvePstdioHomeInput = {}) =>
-  join(resolvePstdioHome(input), "runtime.json");
+export const resolvePstRuntimeDescriptorPath = (input: ResolvePstHomeInput = {}) =>
+  join(resolvePstHome(input), "runtime.json");
 
 export { readPerformanceEndpointDescriptor } from "./performance-endpoint";
 
 // This private descriptor exists only while desktop monitoring is enabled.
-export const resolvePstdioPerformanceEndpoint = (input: ResolvePstdioHomeInput = {}) =>
-  join(resolvePstdioHome(input), "performance", "endpoint.json");
+export const resolvePstPerformanceEndpoint = (input: ResolvePstHomeInput = {}) =>
+  join(resolvePstHome(input), "performance", "endpoint.json");
 
 export {
   isUpdateChannel,
@@ -68,16 +67,14 @@ export {
   writeUpdateChannel,
 } from "./update-channel";
 
-export const resolvePstdioUpdateChannelPath = (input: ResolvePstdioHomeInput = {}) =>
-  join(resolvePstdioHome(input), "desktop", "update-channel.json");
+export const resolvePstUpdateChannelPath = (input: ResolvePstHomeInput = {}) =>
+  join(resolvePstHome(input), "desktop", "update-channel.json");
 
-export const resolvePstdioStatePath = (input: ResolvePstdioHomeInput = {}) => join(resolvePstdioHome(input), "state");
+export const resolvePstStatePath = (input: ResolvePstHomeInput = {}) => join(resolvePstHome(input), "state");
 
-export const resolvePstdioStoragePath = (input: ResolvePstdioHomeInput = {}) =>
-  join(resolvePstdioHome(input), "storage");
+export const resolvePstStoragePath = (input: ResolvePstHomeInput = {}) => join(resolvePstHome(input), "storage");
 
-export const resolvePstdioWorkspacesPath = (input: ResolvePstdioHomeInput = {}) =>
-  join(resolvePstdioHome(input), "workspaces");
+export const resolvePstWorkspacesPath = (input: ResolvePstHomeInput = {}) => join(resolvePstHome(input), "workspaces");
 
 // True when running inside a Bun `--compile`d standalone binary (embedded files present).
 export const isPackagedRuntime = () => {

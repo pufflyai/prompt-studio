@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { resolvePstdioStatePath } from "pstdio-paths";
-import type { SyncFailure } from "pstdio-sync/relay";
+import { resolvePstStatePath } from "pst-paths";
+import type { SyncFailure } from "pst-sync/relay";
 import { apiLogger } from "../../lib/logger";
 
 export const createSyncQuarantine =
@@ -10,7 +10,7 @@ export const createSyncQuarantine =
     const key = createHash("sha256")
       .update(JSON.stringify([scope, failure.kind, failure.id]))
       .digest("hex");
-    const directory = join(resolvePstdioStatePath(), "sync-quarantine");
+    const directory = join(resolvePstStatePath(), "sync-quarantine");
     const path = join(directory, `${key}.json`);
     const temporary = `${path}.${crypto.randomUUID()}.tmp`;
     await mkdir(directory, { recursive: true });

@@ -1,4 +1,4 @@
-import { createServiceMonitoring, createServiceTelemetry, type ServiceFailure } from "pstdio-service-telemetry";
+import { createServiceMonitoring, createServiceTelemetry, type ServiceFailure } from "pst-service-telemetry";
 import { createRelayRuntime } from "./runtime";
 import { readConfig, startRelay } from "./service";
 

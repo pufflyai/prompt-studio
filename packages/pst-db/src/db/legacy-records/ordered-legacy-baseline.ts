@@ -1,11 +1,11 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   applyJsonChanges,
   type OrderedOperation,
   type OrderedRecord,
   parseJsonPointer,
   readOrderedPath,
-} from "pstdio-sync/records";
+} from "pst-sync/records";
 import type { OrderedJournal } from "../../services/extension-storage/ordered-journal";
 import { indexInitialCanonicalNumbers } from "../../services/extension-storage/ordered-number-canonical";
 import type { OrderedTransaction } from "../../services/extension-storage/ordered-sql";

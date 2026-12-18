@@ -3,8 +3,8 @@ import {
   extensionUpgradeReviewRequestSchema,
   extensionUpgradeReviewResponseSchema,
   staleExtensionUpgradeReviewDetailsSchema,
-} from "pstdio-api-contracts";
-import { extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts";
+import { extensionUpgradeNeedsReviewCode } from "pst-api-contracts/extension-host";
 import { ExtensionUpgradeUnavailableError } from "../../../services/extension-upgrade-unavailable-error";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";

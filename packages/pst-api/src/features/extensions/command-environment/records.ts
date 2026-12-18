@@ -1,6 +1,6 @@
-import { resolveCollectionIndexes } from "pstdio-api-contracts";
-import type { ExtensionRecordsApi } from "pstdio-api-contracts/extension-kernel";
-import { createReadBoundary } from "pstdio-extensions";
+import { resolveCollectionIndexes } from "pst-api-contracts";
+import type { ExtensionRecordsApi } from "pst-api-contracts/extension-kernel";
+import { createReadBoundary } from "pst-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createRecordAssets } from "./record-assets";
 

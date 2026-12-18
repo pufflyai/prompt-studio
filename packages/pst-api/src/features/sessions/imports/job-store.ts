@@ -1,6 +1,6 @@
 import { appendFile, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type SessionImportError, type SessionImportJob, sessionImportJobSchema } from "pstdio-api-contracts";
+import { type SessionImportError, type SessionImportJob, sessionImportJobSchema } from "pst-api-contracts";
 import { z } from "zod";
 import { SessionImportError as ImportError, jsonLines } from "./source";
 

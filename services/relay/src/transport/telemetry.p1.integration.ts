@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { Client } from "pg";
-import { createServiceTelemetry } from "pstdio-service-telemetry";
-import { syncPath, syncProtocolHeader, syncProtocolVersion } from "pstdio-sync-contracts";
+import { createServiceTelemetry } from "pst-service-telemetry";
+import { syncPath, syncProtocolHeader, syncProtocolVersion } from "pst-sync-contracts";
 import { startRelay } from "../service";
 import { createTransportFixture } from "./integration-fixture";
 

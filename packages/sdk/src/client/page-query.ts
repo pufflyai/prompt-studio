@@ -1,4 +1,4 @@
-import type { PageQuery } from "pstdio-api-contracts";
+import type { PageQuery } from "pst-api-contracts";
 export const pageQuery = (input: PageQuery = {}) => {
   const params = new URLSearchParams();
   if (input.cursor !== undefined) params.set("cursor", input.cursor);

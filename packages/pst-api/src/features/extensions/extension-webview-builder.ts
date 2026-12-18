@@ -1,8 +1,8 @@
 import { rmSync } from "node:fs";
 import { dirname } from "node:path";
-import { isPreparationHost } from "pstdio-extensions";
-import { preparationBuildConcurrency, withPreparationBuildCommand } from "pstdio-extensions/preparation-command";
-import { isPackagedRuntime } from "pstdio-paths";
+import { isPreparationHost } from "pst-extensions";
+import { preparationBuildConcurrency, withPreparationBuildCommand } from "pst-extensions/preparation-command";
+import { isPackagedRuntime } from "pst-paths";
 import { runExtensionPreparation } from "./extension-preparation";
 import { deferWebviewEquationStyles } from "./extension-webview-equation-styles";
 import { emitWebviewFonts } from "./extension-webview-fonts";

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createWebviewClient, type GuestHost } from "@pstdio/sdk/extensions";
-import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createHostEventPublisher } from "pst-extensions/bridge/host";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { dashboardQueryAuthority, getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";

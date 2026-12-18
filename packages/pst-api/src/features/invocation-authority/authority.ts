@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { InvocationAuthority, InvocationSubject } from "pstdio-api-contracts/extension-kernel";
+import type { InvocationAuthority, InvocationSubject } from "pst-api-contracts/extension-kernel";
 
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");

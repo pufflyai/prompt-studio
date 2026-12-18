@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, isNull, lte } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
-import type { LogDelivery } from "pstdio-sync/logs";
-import type { StorageLogEntry } from "pstdio-sync-contracts";
+import type { StorageOwner } from "pst-sync";
+import type { LogDelivery } from "pst-sync/logs";
+import type { StorageLogEntry } from "pst-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_log_entries as entries, storage_log_streams as streams } from "../../db/schemas.pg";
 import { decodeLogPayload, logCutoff, logWhere, type OrderedLogAddress } from "./ordered-log-sql";

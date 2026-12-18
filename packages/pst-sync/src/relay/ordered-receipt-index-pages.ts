@@ -1,4 +1,4 @@
-import { canonicalJson, fingerprint, fingerprintSchema, type Json } from "pstdio-sync-contracts";
+import { canonicalJson, fingerprint, fingerprintSchema, type Json } from "pst-sync-contracts";
 import { type OrderedIndexReference, readOrderedIndexReference } from "./ordered-receipt-index-blobs";
 import type { OrderedReceipt } from "./ordered-stream-entry";
 

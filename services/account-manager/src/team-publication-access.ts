@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { deriveDocumentNamingKey, publicationDocumentNames, syncDocumentId } from "pstdio-sync-contracts";
+import { deriveDocumentNamingKey, publicationDocumentNames, syncDocumentId } from "pst-sync-contracts";
 import type { ManagerTransaction } from "./database";
 import { findDeviceAccess } from "./devices";
 import { admitsManagedHost } from "./managed-host-admission";

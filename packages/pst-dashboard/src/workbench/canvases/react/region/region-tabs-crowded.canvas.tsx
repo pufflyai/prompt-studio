@@ -2,8 +2,8 @@ import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { PageRef } from "@pstdio/sdk/extensions";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
-import runtimeScript from "pstdio-extensions/bridge/webview-runtime.bundle.js?raw";
-import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
+import runtimeScript from "pst-extensions/bridge/webview-runtime.bundle.js?raw";
+import { renderInlineExtensionRuntimeHtml } from "pst-extensions/bridge/webview-runtime-html";
 import { useEffect, useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import {

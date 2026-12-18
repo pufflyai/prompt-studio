@@ -1,4 +1,4 @@
-import type { Json, StorageRecord, StorageRecordIndex } from "pstdio-sync-contracts";
+import type { Json, StorageRecord, StorageRecordIndex } from "pst-sync-contracts";
 
 // Physical addresses have the same encoded item-ID suffix in both namespaces.
 export const indexedRecordValue = (

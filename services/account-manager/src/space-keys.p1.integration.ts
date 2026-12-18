@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { SQL } from "bun";
-import { type SpaceKeys, spaceKeysPath, spaceKeysSchema } from "pstdio-sync-contracts";
+import { type SpaceKeys, spaceKeysPath, spaceKeysSchema } from "pst-sync-contracts";
 import { connectDevice, createAuthorityFixture, deviceProfile, provisionAccount } from "./authority.fixture";
 import * as implementation from "./index";
 import { createAuthenticationFixture } from "./manager-authentication.fixture";

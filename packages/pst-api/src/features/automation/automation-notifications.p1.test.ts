@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createAutomationDBService, createDb, createProjectsDBService } from "pstdio-db";
+import { createAutomationDBService, createDb, createProjectsDBService } from "pst-db";
 import { createAutomationRunExecutor } from "./automation-execution";
 
 test("notification lookup failures cannot prevent durable command execution", async () => {

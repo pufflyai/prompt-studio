@@ -1,4 +1,4 @@
-import { type Asset, assetSchema, syncIdSchema } from "pstdio-sync-contracts";
+import { type Asset, assetSchema, syncIdSchema } from "pst-sync-contracts";
 import * as Y from "yjs";
 import { openBlob, sealBlob } from "../encryption";
 import type { AssetStore } from "../shared";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { applyOrderedOperation, type OrderedRecord } from "pstdio-sync/records";
+import { applyOrderedOperation, type OrderedRecord } from "pst-sync/records";
 import { compileOrderedGroup } from "./ordered-record-compiler";
 
 test("restoring just a record value retains its saved asset and independent shared channel", async () => {
@@ -42,7 +42,7 @@ test("a bound file cannot acquire a second asset authority through an ordinary r
 });
 
 test("a late save of retired text refuses its atomic group instead of wedging a fresh field history", async () => {
-  const { applyBoundedOrderedOperation } = await import("pstdio-sync/records");
+  const { applyBoundedOrderedOperation } = await import("pst-sync/records");
   const declarations = [{ prefix: "card", fields: ["/description"] }];
   const views = new Map<string, OrderedRecord>();
   const apply = async (group: Parameters<typeof compileOrderedGroup>[0]) => {
@@ -71,7 +71,7 @@ test("a late save of retired text refuses its atomic group instead of wedging a 
 });
 
 test("a complete retired empty-genesis text source cannot join a readded field with identical bytes", async () => {
-  const { applyBoundedOrderedOperation, prepareOrderedOperation } = await import("pstdio-sync/records");
+  const { applyBoundedOrderedOperation, prepareOrderedOperation } = await import("pst-sync/records");
   const Y = await import("yjs");
   const declarations = [{ prefix: "card", fields: ["/description"] }];
   const views = new Map<string, OrderedRecord>();

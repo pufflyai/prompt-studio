@@ -1,14 +1,14 @@
 import { and, gt } from "drizzle-orm";
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import {
   type OrderedEdit,
   type OrderedRecord,
   parseJsonPointer,
   prepareOrderedOperation,
   readOrderedPath,
-} from "pstdio-sync/records";
-import type { createOrderedReceiptIndex, OrderedIndexReference } from "pstdio-sync/relay";
-import { fingerprint, type Json } from "pstdio-sync-contracts";
+} from "pst-sync/records";
+import type { createOrderedReceiptIndex, OrderedIndexReference } from "pst-sync/relay";
+import { fingerprint, type Json } from "pst-sync-contracts";
 import { storage_ordered_records as canonical } from "../../db/schemas.pg";
 import type { OrderedJournal } from "./ordered-journal";
 import { canonicalRecordPredicate } from "./ordered-record-row";

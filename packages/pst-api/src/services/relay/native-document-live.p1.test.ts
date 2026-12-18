@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
-import { createSyncSpace, openLive, sealLive } from "pstdio-sync/encryption";
-import type { SpaceKey } from "pstdio-sync-contracts";
+import { createSyncSpace, openLive, sealLive } from "pst-sync/encryption";
+import type { SpaceKey } from "pst-sync-contracts";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createNativeSessionPresence } from "../native-documents/session-presence";
 import { createNativeDocumentLive, nativePresenceTopic } from "./native-document-live";

@@ -1,4 +1,4 @@
-import { createPerformanceRecording, type PerformanceBackend, PerformanceCaptureCollector } from "pstdio-diagnostics";
+import { createPerformanceRecording, type PerformanceBackend, PerformanceCaptureCollector } from "pst-diagnostics";
 import { createProcessObserver } from "./process-observer";
 
 export const createDesktopCapture = async (input: {

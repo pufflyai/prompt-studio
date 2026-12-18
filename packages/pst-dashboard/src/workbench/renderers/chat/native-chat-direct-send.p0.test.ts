@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ChatRendererSnapshot } from "@pstdio/sdk/extensions";
-import type { QueuedSteeringResult } from "pstdio-api-contracts";
+import type { QueuedSteeringResult } from "pst-api-contracts";
 import { createChatSession } from "../../extension-host/contributions/chat-session";
 import { nativeChatComposerAvailability } from "./native-chat-composer";
 import { nativeChatSendHandlers } from "./native-chat-direct-send";

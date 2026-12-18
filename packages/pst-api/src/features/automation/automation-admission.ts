@@ -1,5 +1,5 @@
-import type { CreateAutomationRunInput } from "pstdio-api-contracts";
-import { canonicalRuntimeId, contributionAliases, validateCommandParams } from "pstdio-extensions";
+import type { CreateAutomationRunInput } from "pst-api-contracts";
+import { canonicalRuntimeId, contributionAliases, validateCommandParams } from "pst-extensions";
 import {
   type AutomationPolicyDeps,
   AutomationRequestError,

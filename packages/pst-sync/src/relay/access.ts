@@ -1,4 +1,4 @@
-import { managedExtensionHostHeader, type managedExtensionHostVersion } from "pstdio-sync-contracts";
+import { managedExtensionHostHeader, type managedExtensionHostVersion } from "pst-sync-contracts";
 import { fetchWithBackoff, serviceAddress, serviceUrl } from "./http";
 import { fetchWithInactivity } from "./inactivity-response";
 

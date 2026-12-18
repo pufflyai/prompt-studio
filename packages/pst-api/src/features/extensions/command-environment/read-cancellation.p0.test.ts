@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts";
-import { createCommandRunner, normalizeExtensionSources } from "pstdio-extensions";
+import { EXTENSION_API_VERSION } from "pst-api-contracts";
+import { createCommandRunner, normalizeExtensionSources } from "pst-extensions";
 import { createTestCommandEnvironment } from "../../../test-utils/create-test-command-environment";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { createResourcesApi } from "./resources";

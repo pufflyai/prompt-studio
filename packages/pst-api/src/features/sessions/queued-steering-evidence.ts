@@ -1,4 +1,4 @@
-import type { SessionAttachmentRef, SessionMessage } from "pstdio-api-contracts";
+import type { SessionAttachmentRef, SessionMessage } from "pst-api-contracts";
 
 export const hasQueuedSteeringEvidence = (
   messages: SessionMessage[],

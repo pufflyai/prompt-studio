@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { JsonObject, WorkspaceProviderResult } from "pstdio-api-contracts/extension-kernel";
+import type { JsonObject, WorkspaceProviderResult } from "pst-api-contracts/extension-kernel";
 import { createWorkspaceMaintenance } from "../../services/workspace-maintenance";
 import { makeWorkspace, remoteWorkspaceCapabilities } from "./workspace-provider.test-fixture";
 import type { WorkspaceRecord } from "./workspace-provider-projection";

@@ -1,6 +1,6 @@
 import { type SQLWrapper, sql } from "drizzle-orm";
-import type { NativeRecordSources, OrderedRecord } from "pstdio-sync/records";
-import type { Json, StorageRecord } from "pstdio-sync-contracts";
+import type { NativeRecordSources, OrderedRecord } from "pst-sync/records";
+import type { Json, StorageRecord } from "pst-sync-contracts";
 import { decodeOrderedJson, encodeOrderedJson } from "./ordered-sql";
 import { decodeProjectionValue, encodeProjectionValue } from "./record-projection-codec";
 

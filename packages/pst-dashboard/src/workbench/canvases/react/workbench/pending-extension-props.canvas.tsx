@@ -1,8 +1,8 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createHostEventPublisher, ExtensionFrame } from "pstdio-extensions/bridge/host";
-import runtimeScript from "pstdio-extensions/bridge/webview-runtime.bundle.js?raw";
-import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
+import { createHostEventPublisher, ExtensionFrame } from "pst-extensions/bridge/host";
+import runtimeScript from "pst-extensions/bridge/webview-runtime.bundle.js?raw";
+import { renderInlineExtensionRuntimeHtml } from "pst-extensions/bridge/webview-runtime-html";
 import { useEffect, useState } from "react";
 
 const runtimeUrl = URL.createObjectURL(

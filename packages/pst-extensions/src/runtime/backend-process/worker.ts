@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { ProcessHandle } from "pstdio-api-contracts/extension-kernel";
+import type { ProcessHandle } from "pst-api-contracts/extension-kernel";
 import { readCommandRejection } from "../runner/command-rejection";
 import { createPendingCalls } from "./pending-calls";
 import {

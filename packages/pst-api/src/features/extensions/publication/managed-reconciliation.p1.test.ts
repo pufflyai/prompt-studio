@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TeamExtensionPolicy } from "pstdio-sync-contracts";
+import type { TeamExtensionPolicy } from "pst-sync-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { createTestExtensionSource } from "../test-utils/create-test-extension-source";
 import { activatePublishedSet } from "./activate";

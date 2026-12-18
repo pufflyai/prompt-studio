@@ -1,5 +1,5 @@
-import type { LiveConnection } from "pstdio-sync/relay";
-import { createDocumentRelayConnection } from "pstdio-sync/relay";
+import type { LiveConnection } from "pst-sync/relay";
+import { createDocumentRelayConnection } from "pst-sync/relay";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { createExtensionDocumentSync } from "./documents";
 import type { RelayWorkbench } from "./runtime";

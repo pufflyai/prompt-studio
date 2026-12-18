@@ -7,7 +7,7 @@ import {
   extensionDataTableRendererRecordSchema,
   extensionKanbanRendererRecordSchema,
   kanbanBuiltInViews,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import {
   type DataTableRendererQueryParams,
   type KanbanRendererQueryParams,
@@ -15,9 +15,9 @@ import {
   resolveDataTableFieldKind,
   VIEW_FILTER_CONDITIONS,
   type ViewFieldKind,
-} from "pstdio-api-contracts/extension-kernel";
-import { canonicalRuntimeId } from "pstdio-extensions";
-import { createWorkbenchExtensionMetadata, text } from "pstdio-extensions/workbench";
+} from "pst-api-contracts/extension-kernel";
+import { canonicalRuntimeId } from "pst-extensions";
+import { createWorkbenchExtensionMetadata, text } from "pst-extensions/workbench";
 import type { RouteDeps } from "../deps";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { executeProjectExtensionCommand } from "../extensions/execute-project-extension-command";

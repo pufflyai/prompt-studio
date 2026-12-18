@@ -1,4 +1,4 @@
-import { fingerprint, type Json, type StorageLogEntry } from "pstdio-sync-contracts";
+import { fingerprint, type Json, type StorageLogEntry } from "pst-sync-contracts";
 import { type OrderedIndexReference, readOrderedIndexReference } from "../relay";
 
 export interface LogWireEntry {

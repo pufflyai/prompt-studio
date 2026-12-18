@@ -15,8 +15,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { acquireFileMutationLock } from "pstdio-paths";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { acquireFileMutationLock } from "pst-paths";
 import { extensionLoadKey, loadExtensionPackage } from "./loader";
 import { stopExtensionPreparation } from "./preparation-client";
 import { prepareRevision } from "./prepare-revision";

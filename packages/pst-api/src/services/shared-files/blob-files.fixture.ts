@@ -4,8 +4,8 @@ import {
   createExtensionInstancesDBService,
   createFilesDBService,
   createInstalledExtensionSourcesDBService,
-} from "pstdio-db";
-import { createFilesStorageService } from "pstdio-storage";
+} from "pst-db";
+import { createFilesStorageService } from "pst-storage";
 import { EventBus } from "../../features/sync/event-bus";
 import { createExtensionFileService } from "../extension-file-service";
 import { createFileService } from "../file-service";

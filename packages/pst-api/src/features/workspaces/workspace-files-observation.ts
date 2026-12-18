@@ -1,5 +1,5 @@
 import { relative, sep } from "node:path";
-import { createDirectoryTreeWatcher, type WatchDirectory } from "pstdio-extensions";
+import { createDirectoryTreeWatcher, type WatchDirectory } from "pst-extensions";
 import { watchWorkspaceDiffFiles } from "./workspace-diff-filesystem";
 import { hasGitDiscoveryContext } from "./workspace-git-discovery";
 

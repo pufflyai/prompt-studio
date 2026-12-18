@@ -1,6 +1,6 @@
-import { createNativeSourceKey } from "pstdio-api-contracts";
-import { NativeSourcePendingError, NativeSourceRetiredError, type StorageOwner } from "pstdio-sync";
-import { hasEarlierRecordLifetime, recordLifetime } from "pstdio-sync/records";
+import { createNativeSourceKey } from "pst-api-contracts";
+import { NativeSourcePendingError, NativeSourceRetiredError, type StorageOwner } from "pst-sync";
+import { hasEarlierRecordLifetime, recordLifetime } from "pst-sync/records";
 import * as Y from "yjs";
 import {
   loadResourceDocuments,

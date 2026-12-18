@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readAcceptedRevision } from "pstdio-extensions";
+import { readAcceptedRevision } from "pst-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { writeExtension } from "./default-extensions-test-fixtures";
 

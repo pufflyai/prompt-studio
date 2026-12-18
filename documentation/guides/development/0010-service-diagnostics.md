@@ -1,6 +1,6 @@
 # Service diagnostics
 
-Manager and relay diagnostics use the existing selected EU PostHog project. The private `pstdio-service-telemetry` workspace owns the shared adapter under `services/telemetry/`. It is separate from browser analytics and is not included in the local host or CLI.
+Manager and relay diagnostics use the existing selected EU PostHog project. The private `pst-service-telemetry` workspace owns the shared adapter under `services/telemetry/`. It is separate from browser analytics and is not included in the local host or CLI.
 
 ## Configuration
 

@@ -1,5 +1,5 @@
 import type { NavigationTargetPage, PageLocation } from "@pstdio/sdk/extensions";
-import { pageResourceStorageKey } from "pstdio-api-contracts";
+import { pageResourceStorageKey } from "pst-api-contracts";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
 import { createWorkbenchEvent } from "../../shared/workbench-event";
 import { eligibleDefaultPage } from "./default-page";

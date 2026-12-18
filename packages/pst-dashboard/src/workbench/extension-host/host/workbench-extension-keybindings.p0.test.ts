@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { ExtensionKeybindingRecord } from "pstdio-api-contracts";
+import type { ExtensionKeybindingRecord } from "pst-api-contracts";
 import { createWorkbench } from "../../model";
 import {
   registerWorkbenchExtensionKeybindings,

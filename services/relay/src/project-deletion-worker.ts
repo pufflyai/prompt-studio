@@ -3,7 +3,7 @@ import {
   type ProjectDeletionJob,
   projectDeletionJobsSchema,
   projectDeletionServicePath,
-} from "pstdio-sync-contracts";
+} from "pst-sync-contracts";
 
 interface WorkerConfig {
   managerUrl: string;

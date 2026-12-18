@@ -1,5 +1,5 @@
 import type { RouteConfig } from "@hono/zod-openapi";
-import type { CreateSessionInput } from "pstdio-api-contracts";
+import type { CreateSessionInput } from "pst-api-contracts";
 import { deviceCommandResponse, remoteCreationDevice } from "../account/device-command-response";
 import type { SessionsRouteDeps } from "./deps";
 

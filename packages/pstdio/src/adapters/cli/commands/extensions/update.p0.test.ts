@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import type { ProjectExtensionInstance, UpgradeProjectExtensionResponse } from "@pstdio/sdk/api";
 import { PstdioApiError } from "@pstdio/sdk/client";
-import { extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
+import { extensionUpgradeNeedsReviewCode } from "pst-api-contracts/extension-host";
 import type { Arguments } from "yargs";
 import { createHandler, type ExtensionsUpdateArgs } from "./update";
 

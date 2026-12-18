@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { createNativeDocumentKey } from "pstdio-api-contracts";
-import { saveTextDocument, seedTextDocument } from "pstdio-sync/text";
+import { createNativeDocumentKey } from "pst-api-contracts";
+import { saveTextDocument, seedTextDocument } from "pst-sync/text";
 import * as Y from "yjs";
 import { documents } from "../../db/schemas.pg";
 import { readFileDocumentHead } from "./document-file-persistence";

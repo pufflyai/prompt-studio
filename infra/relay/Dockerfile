@@ -8,20 +8,20 @@ COPY services/relay/package.json ./services/relay/package.json
 COPY services/relay-monitoring/package.json ./services/relay-monitoring/package.json
 COPY services/account-manager/package.json ./services/account-manager/package.json
 COPY packages/pst-sync/package.json ./packages/pst-sync/package.json
-COPY packages/pstdio-logging/package.json ./packages/pstdio-logging/package.json
+COPY packages/pst-logging/package.json ./packages/pst-logging/package.json
 COPY packages/pst-paths/package.json ./packages/pst-paths/package.json
 COPY packages/pst-sync-contracts/package.json ./packages/pst-sync-contracts/package.json
 # The relay benchmark's writer is a development dependency; the production install skips it but needs its manifest.
 COPY packages/benchmarks/package.json ./packages/benchmarks/package.json
 COPY packages/storage-scale-fixture/package.json ./packages/storage-scale-fixture/package.json
-RUN bun install --frozen-lockfile --production --filter pstdio-relay --filter pstdio-relay-monitoring
+RUN bun install --frozen-lockfile --production --filter pst-relay --filter pst-relay-monitoring
 COPY services/relay/src ./services/relay/src
 COPY services/relay-monitoring/src ./services/relay-monitoring/src
 COPY services/relay/scripts ./services/relay/scripts
 COPY services/account-manager/src ./services/account-manager/src
 COPY services/telemetry/src ./services/telemetry/src
 COPY packages/pst-sync/src ./packages/pst-sync/src
-COPY packages/pstdio-logging/src ./packages/pstdio-logging/src
+COPY packages/pst-logging/src ./packages/pst-logging/src
 COPY packages/pst-paths/src ./packages/pst-paths/src
 COPY packages/pst-sync-contracts/src ./packages/pst-sync-contracts/src
 COPY services/account-manager/scripts/database-migration.ts ./services/relay/database-migration.ts

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { defaultPageResourceCodec } from "pstdio-api-contracts/extension-kernel";
+import { defaultPageResourceCodec } from "pst-api-contracts/extension-kernel";
 import { createWorkbench } from "../../model";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
 import { type BoardCreationIntent, runCreateOperation } from "./workbench-create-operation";

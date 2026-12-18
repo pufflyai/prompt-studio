@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jsonSchema } from "pstdio-sync-contracts";
+import { jsonSchema } from "pst-sync-contracts";
 import { AccountRequestError, nativeAccountFile } from "../../services/account/native-account";
 import { createNativeStore } from "../../services/account/native-store";
 import { createPersonalHistoryStore } from "../../services/personal-history/store";

@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { type InspectGitHub, type InstallTarget, inspectGitHubSchema, installTargetSchema } from "pstdio-api-contracts";
-import { expandHomePath } from "pstdio-paths";
+import { type InspectGitHub, type InstallTarget, inspectGitHubSchema, installTargetSchema } from "pst-api-contracts";
+import { expandHomePath } from "pst-paths";
 import type { apiClient } from "@/features/api-client";
 import type { localExtensionSourceRequest } from "@/features/extensions/local-source-request";
 import { isLocalExtensionSource } from "@/features/extensions/upload-source";

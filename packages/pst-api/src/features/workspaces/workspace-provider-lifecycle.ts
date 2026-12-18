@@ -2,7 +2,7 @@ import type {
   ExtensionContextBase,
   WorkspaceProviderRef,
   WorkspaceProviderResult,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { cancelWorkspaceSessions } from "./cancel-workspace-sessions";
 import type { WorkspacesRouteDeps } from "./deps";
 import { removeInactiveWorkspaceProviderDirectory } from "./workspace-provider-directory";
