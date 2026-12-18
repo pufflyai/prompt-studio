@@ -3,12 +3,14 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { zipSync } from "fflate";
+import { usesShortManifest } from "pst-api-contracts/extension-host";
 import { parseExtensionApiDeclaration } from "pst-api-contracts/extension-kernel";
 import { extensionStorageDirectory } from "../artifacts/extension-storage-path";
 import { createExtensionIgnoreMatcher } from "../authoring/extension-ignore";
 import { MAX_EXTENSION_ICON_BYTES } from "../runtime/extension-icon";
 import { readExtensionPack } from "../runtime/extension-pack";
 import { manifestFields } from "../runtime/manifest-fields";
+import { validateMetadata } from "../runtime/package-manifest";
 import { extractFiles } from "./extract-files";
 import { createPackageArchive } from "./package-archive";
 
@@ -30,8 +32,13 @@ const safePath = (path: string) =>
 
 export const packageMetadata = (raw: Record<string, unknown>) => {
   const { name, publisher, version, main } = raw;
-  const { engine, error } = manifestFields(raw);
+  const { engine, error, key, metadata } = manifestFields(raw);
   if (error) throw new Error(error);
+  if (usesShortManifest(raw)) {
+    const diagnostics: Parameters<typeof validateMetadata>[0] = [];
+    if (validateMetadata(diagnostics, "package.json", metadata, key, false) === null)
+      throw new Error(diagnostics[0]?.message ?? "Invalid extension metadata");
+  }
   if (
     typeof name !== "string" ||
     !segment.test(name) ||

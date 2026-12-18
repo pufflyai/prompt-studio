@@ -21,11 +21,13 @@ const packageLayout = resolvePackagedLayout(desktopRoot, process.platform, proce
 const packagedEnvironment = (home: string) => {
   const env = Object.fromEntries(
     Object.entries({
-      ...process.env,
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PST_/i.test(key))),
       APPDATA: join(home, "app-data"),
       HOME: home,
       LOCALAPPDATA: join(home, "local-app-data"),
       PSTDIO_HOME: home,
+      PSTDIO_DB_PATH: join(home, "pstdio.db"),
+      PSTDIO_STORAGE_PATH: join(home, "storage"),
       PSTDIO_LOG_PATH: join(home, "logs.jsonl"),
       USERPROFILE: home,
       XDG_CONFIG_HOME: join(home, "config"),

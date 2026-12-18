@@ -32,6 +32,7 @@ export const serveWebServer = {
   env: {
     PSTDIO_DISABLE_EMBED_MANIFEST: "1",
     PSTDIO_DB_PATH: ":memory:",
+    PSTDIO_STORAGE_PATH: join(homePath, "storage"),
     PSTDIO_EVENT_BUS_BUFFER_SIZE: "5",
     PSTDIO_HOME: homePath,
     PSTDIO_LOG_PATH: join(repoRoot, "packages/e2e/test-results/ui-runtime", `${e2eRunId}.jsonl`),

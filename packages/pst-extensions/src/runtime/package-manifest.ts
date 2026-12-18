@@ -95,7 +95,7 @@ const validateSemver = (diagnostics: ExtensionDiagnostic[], packagePath: string,
   return false;
 };
 
-const validateMetadata = (
+export const validateMetadata = (
   diagnostics: ExtensionDiagnostic[],
   packagePath: string,
   value: unknown,
