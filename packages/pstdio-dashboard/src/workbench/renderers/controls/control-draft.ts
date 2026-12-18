@@ -75,12 +75,23 @@ export const reconcileControls = (
 ) => {
   const readOnly = Boolean(result.readOnly);
   // A partial refresh must not unmount a staged form. Keep it until reset or recovery.
-  if (
-    previous.groups.some(
-      (group) => dirtyGroups.has(group.id) && !result.actionBindings?.some((binding) => binding.groupId === group.id),
-    )
-  ) {
-    return { ...previous, readOnly: true };
+  for (const id of dirtyGroups) {
+    if (!previous.groups.some((group) => group.id === id)) continue;
+    const next = result.groups?.find((group) => group.id === id);
+    const lostAction = previous.actionBindings?.some(
+      (action) =>
+        action.groupId === id &&
+        !result.actionBindings?.some((binding) => binding.groupId === id && binding.id === action.id),
+    );
+    if (
+      !next?.collapsible ||
+      !next.defaultCollapsed ||
+      next.params.length ||
+      credentialPlacement(result) === `group/${id}` ||
+      lostAction
+    ) {
+      return { ...previous, readOnly: true };
+    }
   }
   // Changing parents would discard the host's uncontrolled password inputs.
   const layout =

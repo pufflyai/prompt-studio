@@ -467,6 +467,7 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
   cores.push(core);
   const runs: unknown[] = [];
   let rows = ["first", "second"];
+  let retiring = false;
   let version = "";
   const refresh = () => act(async () => getWorkbenchRenderers(core).refreshControlsRenderer("settings"));
   getWorkbenchRenderers(core).registerControlsRenderer({
@@ -489,11 +490,11 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
         id,
         title: id,
         params: [],
-        collapsible: true,
+        collapsible: !retiring,
         defaultCollapsed: true,
       })),
       actionBindings: rows.flatMap((groupId) => [
-        { id: "edit", groupId, params: { name: groupId + version } },
+        ...(retiring ? [] : [{ id: "edit", groupId, params: { name: groupId + version } }]),
         { id: "remove", groupId, params: {} },
       ]),
     }),
@@ -526,6 +527,11 @@ test("expanded rows share settings save and reset, including collapsed drafts", 
   await act(async () => button("second").props.onClick());
   await act(async () => button("first").props.onClick());
   await act(async () => fields()[0]!.props.onChange("updated first"));
+  retiring = true;
+  await refresh();
+  expect(actions().dirty).toBe(true);
+  expect(fields()[0]!.props.value).toBe("updated first");
+  retiring = false;
   rows = [];
   await refresh();
   expect(actions().dirty).toBe(true);
