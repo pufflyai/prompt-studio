@@ -100,6 +100,12 @@ test("Activity shows channel messages without Slack instructions and keeps unans
     ],
   });
   const { items } = await activitySessions.run(ctx, { agentId: agent.id });
+  expect(items[0].target).toMatchObject({
+    kind: "page",
+    region: "side",
+    open: "preview",
+    resource: { type: "session", id: session.id, projectId: ctx.projectId },
+  });
   const turns = mergeActivity([], items);
   expect(turns.map((turn) => [turn.markdown, turn.answer?.text])).toEqual([
     ["Release status?", "Ready"],

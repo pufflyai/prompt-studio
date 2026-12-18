@@ -2,7 +2,6 @@ import {
   type CommandContext,
   defineCommand,
   params,
-  sessionBrowser,
   type splitHistoryTurns,
   submittedPrompt,
 } from "@pstdio/sdk/extensions";
@@ -10,6 +9,7 @@ import { z } from "zod";
 import { activityConversation, conversationTurns, finalAnswer, readTurnReceipt } from "./activity-details";
 import { ownedAgent } from "./commands";
 import { runIndex } from "./indexes";
+import { activitySessionTarget } from "./navigation";
 import { agentRef } from "./profiles";
 import { withFreshCursor } from "./query-cursor";
 import { activityExcerpt } from "./routine-reply";
@@ -195,18 +195,7 @@ export const activitySessions = defineCommand({
           sessionId: session.id,
           turns: turns ?? [],
           unavailable: !turns,
-          target: {
-            kind: "page" as const,
-            page: sessionBrowser.pages.session,
-            resource: {
-              type: "session",
-              id: session.id,
-              extensionId: "pstdio",
-              projectId: ctx.projectId,
-              label: session.title,
-              device: session.device,
-            },
-          },
+          target: activitySessionTarget(ctx, session),
         };
       }),
     );
