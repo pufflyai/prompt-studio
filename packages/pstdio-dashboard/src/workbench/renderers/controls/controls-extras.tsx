@@ -83,8 +83,11 @@ export const controlsExtras = (
   const { actionBindings } = layout;
   const grouped = credentialPlacement(layout).startsWith("group/");
   const footer = actionRow(props, credentials, settingsPage, disabled, actionBindings);
+  const groupActions = ({ id }: { id: string }) =>
+    actionBindings && actionRow(props, null, settingsPage, disabled, actionBindings, id);
   const groupFooter = ({ id }: { id: string }) => {
-    const actions = actionBindings && actionRow(props, null, settingsPage, disabled, actionBindings, id);
+    // Settings pages show a group's actions at the end of its heading.
+    const actions = settingsPage ? null : groupActions({ id });
     const extras = grouped ? footer : null;
     return actions || extras ? (
       <Box p="sm">
@@ -93,5 +96,5 @@ export const controlsExtras = (
       </Box>
     ) : null;
   };
-  return { extras: grouped ? null : footer, groupFooter };
+  return { extras: grouped ? null : footer, groupFooter, groupActions: settingsPage ? groupActions : undefined };
 };

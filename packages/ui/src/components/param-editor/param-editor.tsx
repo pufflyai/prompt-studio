@@ -15,6 +15,8 @@ export interface ParamEditorProps {
   renderHarnessControl?: (param: HarnessControl) => ReactNode;
   /** Host content below a group’s controls, inside its collapsible section. */
   renderGroupFooter?: (group: InputGroup) => ReactNode;
+  /** Settings variant only: host actions at the end of a group’s heading. */
+  renderGroupActions?: (group: InputGroup) => ReactNode;
   /** Text and number notification delay in milliseconds. Use 0 for forms that stage edits before saving. */
   changeDelay?: number;
   readOnly?: boolean;
@@ -55,6 +57,7 @@ export const ParamEditor = (props: ParamEditorProps) => {
         <ParamEditorSection
           key={group.id}
           footer={props.renderGroupFooter?.(group)}
+          actions={props.renderGroupActions?.(group)}
           title={group.title}
           description={group.description}
           params={group.params}

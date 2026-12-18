@@ -321,6 +321,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
 interface ControlsContentProps {
   extras?: ReactNode;
   groupFooter: (group: InputGroup) => ReactNode;
+  groupActions?: (group: InputGroup) => ReactNode;
   state: ControlsViewState;
   contribution: RegisteredControlsRendererContribution;
   readOnly: boolean;
@@ -342,6 +343,7 @@ const ControlsContent = (props: ControlsContentProps) => {
           params={state.params}
           groups={state.groups}
           renderGroupFooter={props.groupFooter}
+          renderGroupActions={props.groupActions}
           defaultValues={state.values}
           readOnly={readOnly}
           onChange={onChange}

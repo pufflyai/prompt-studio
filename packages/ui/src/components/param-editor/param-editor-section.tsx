@@ -8,6 +8,8 @@ import { ParamEditorRow } from "./param-editor-row";
 
 interface ParamEditorSectionProps {
   footer?: ReactNode;
+  /** Settings variant only: group actions at the end of the heading. */
+  actions?: ReactNode;
   title?: string;
   description?: string;
   params: Param[];
@@ -145,7 +147,7 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
     );
     if (!canCollapse)
       return (
-        <SettingsGroup title={title} description={description}>
+        <SettingsGroup title={title} description={description} actions={props.actions}>
           {body}
         </SettingsGroup>
       );
@@ -158,6 +160,7 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
           </Button>
         }
         description={description}
+        actions={props.actions}
       >
         <Collapsible.Root open={open}>
           <Collapsible.Content>{body}</Collapsible.Content>
