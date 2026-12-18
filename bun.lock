@@ -277,7 +277,7 @@
     },
     "extensions/github": {
       "name": "github",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@pstdio/sdk": "0.53.0-preview.sha-34fda5aabfeaaaec7a11eec123e88dfdcd547d9d",
       },
@@ -542,7 +542,7 @@
     },
     "extensions/pstdio-planner": {
       "name": "planner",
-      "version": "0.51.0",
+      "version": "0.52.0",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -567,7 +567,7 @@
     },
     "extensions/pstdio-session-browser": {
       "name": "session-browser",
-      "version": "0.6.5",
+      "version": "0.6.6",
       "dependencies": {
         "@pstdio/sdk": "0.53.0-preview.sha-34fda5aabfeaaaec7a11eec123e88dfdcd547d9d",
         "@tanstack/react-query": "^5.90.21",
@@ -630,7 +630,7 @@
     },
     "extensions/pstdio-workspaces": {
       "name": "workspaces",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
