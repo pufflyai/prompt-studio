@@ -19,7 +19,16 @@ export const retroThemes = [
 /** A sans-serif interface with serif display and document typefaces and its own link color. */
 export const documentSerifTheme = bundledTheme("document-serif", "Document serif", "light", {
   colors: { "textLink.foreground": "#8A3FFC" },
-  pstdio: { uiCore: { displayFontFamily: ["Georgia", "serif"], documentFontFamily: ["Georgia", "serif"] } },
+  pstdio: {
+    uiCore: {
+      displayFontFamily: ["Georgia", "serif"],
+      documentFontFamily: ["Georgia", "serif"],
+      documentFontSize: 16,
+      documentLineHeight: 1.75,
+      documentH2Size: 22,
+      documentHeadingWeight: 600,
+    },
+  },
 });
 
 /**

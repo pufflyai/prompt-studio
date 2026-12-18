@@ -50,6 +50,37 @@ describe("themeGeometryTokens", () => {
     expect(documentOnly).toEqual({ "fonts.document": serif });
   });
 
+  test("document sizes use pixels while line height and heading weight stay unitless", () => {
+    expect(
+      themeGeometryTokens(
+        tokensFor({
+          documentFontSize: 16,
+          documentLineHeight: 1.75,
+          documentHeadingWeight: 600,
+          documentH1Size: 28,
+          documentH2Size: 22,
+          documentH3Size: 18,
+        }),
+      ),
+    ).toEqual({
+      "pstdio.document-font-size": "16px",
+      "pstdio.document-line-height": "1.75",
+      "pstdio.document-heading-weight": "600",
+      "pstdio.document-h1-size": "28px",
+      "pstdio.document-h2-size": "22px",
+      "pstdio.document-h3-size": "18px",
+    });
+    expect(themeGeometryTokens(tokensFor({}))).toEqual({});
+    expect(
+      themeGeometryTokens({
+        "uiCore.documentFontSize": "0",
+        "uiCore.documentH2Size": "-22",
+        "uiCore.documentLineHeight": "1.75em",
+        "uiCore.documentHeadingWeight": "1001",
+      }),
+    ).toEqual({});
+  });
+
   test("invalid display and document typefaces are ignored", () => {
     const out = themeGeometryTokens(
       tokensFor({ displayFontFamily: ["Georgia; color: red"], documentFontFamily: [] } as UiCoreGeometry),
