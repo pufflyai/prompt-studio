@@ -51,6 +51,15 @@ A `pstdio.uiCore` section in the theme file sets typefaces. Each one is a font s
 | `displayFontFamily` | Large display text, such as hero titles. |
 | `documentFontFamily` | Document text, such as notes and other rich text. Defaults to the interface typeface. |
 
+Set document sizes in the same `pstdio.uiCore` section. Use positive numbers without units. The editor ignores invalid settings and keeps the defaults for any you omit.
+
+| Setting | Effect |
+| --- | --- |
+| `documentFontSize` | Body text size in pixels. Defaults to the medium size (14px). |
+| `documentLineHeight` | Line height as a multiple of the body text size. Defaults to 1.71. |
+| `documentH1Size`, `documentH2Size`, `documentH3Size` | Size in pixels for each heading level. Each keeps its existing size unless set. |
+| `documentHeadingWeight` | Weight for all three levels, from 1 to 1000. Defaults to medium. |
+
 Links in document text use the VS Code `textLink.foreground` color. Without it they stay blue. `fg.link` in `pstdio.colors` overrides it.
 
 ```json
@@ -59,13 +68,17 @@ Links in document text use the VS Code `textLink.foreground` color. Without it t
   "pstdio": {
     "uiCore": {
       "fontFamily": ["Inter", "sans-serif"],
-      "documentFontFamily": ["Georgia", "serif"]
+      "documentFontFamily": ["Georgia", "serif"],
+      "documentFontSize": 16,
+      "documentLineHeight": 1.75,
+      "documentH2Size": 22,
+      "documentHeadingWeight": 600
     }
   }
 }
 ```
 
-Tools built with `@pstdio/ui` read these as the `fonts.display`, `fonts.document` and `colors.fg.link` tokens.
+Tools built with `@pstdio/ui` read the typefaces and link color as the `fonts.display`, `fonts.document` and `colors.fg.link` tokens.
 
 A theme extension does not add its own shortcut. All themes share Alt+Shift+T. A mode can name a theme as its `defaultTheme`.
 

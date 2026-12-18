@@ -1,6 +1,16 @@
 import { defineTextStyles } from "@chakra-ui/react";
 
 export const textStyles = defineTextStyles({
+  "document/body": {
+    value: {
+      fontFamily: "document",
+      fontSize:
+        "calc(var(--chakra-pstdio-document-font-size, var(--chakra-font-sizes-md)) * var(--rich-text-font-scale, 1))",
+      fontWeight: "400",
+      lineHeight: "var(--chakra-pstdio-document-line-height, 171%)",
+      letterSpacing: "0.14px",
+    },
+  },
   "chat/body": {
     value: {
       fontFamily: "body",
