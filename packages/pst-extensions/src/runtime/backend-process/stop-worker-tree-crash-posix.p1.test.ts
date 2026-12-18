@@ -8,6 +8,14 @@ import { backendWorkerCommand } from "./pool";
 import { HANDLER_MARKER } from "./protocol";
 import { type BackendWorker, startBackendWorker } from "./supervisor";
 
+// A killed process stays a zombie until its new parent reaps it. A zombie has stopped, but
+// `kill(pid, 0)` still finds it on macOS, so give the reaper a moment before checking.
+const stillAlive = async (pid: number) => {
+  const until = performance.now() + 1_000;
+  while (isProcessAlive(pid) && performance.now() < until) await Bun.sleep(10);
+  return isProcessAlive(pid);
+};
+
 const deadline = async <T>(operation: Promise<T>, message: string) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -119,8 +127,8 @@ test
       await deadline(worker.exited, "Worker cleanup did not settle");
       const pid = Number(await readFile(marker, "utf8"));
       expect(pid).toBeGreaterThan(0);
-      expect(isProcessAlive(pid)).toBe(false);
-      if (observed) expect(isProcessAlive(await waitForPid(launcherMarker))).toBe(false);
+      expect(await stillAlive(pid)).toBe(false);
+      if (observed) expect(await stillAlive(await waitForPid(launcherMarker))).toBe(false);
       expect(isProcessAlive(peer.pid)).toBe(true);
     } finally {
       try {
