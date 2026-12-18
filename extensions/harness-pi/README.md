@@ -30,7 +30,7 @@ Pi runs in the session's workspace. Text, reasoning, tool results and token usag
 
 Continuing a conversation resumes the same native Pi session. History stays in Pi's own session store, including when `PI_CODING_AGENT_DIR` selects another agent directory. Stopping a turn or disabling the extension terminates its running Pi processes. A host restart cannot reconnect to a running process; saved conversations can be resumed.
 
-Pi runs its configured tools with the access granted to the Pi process. This harness does not provide tool approval dialogs, interactive Pi extension dialogs, live steering, native slash commands beyond the host account commands, or session forking. Configure Pi itself for the tools and resources you want it to load.
+Pi runs its configured tools with the access granted to the Pi process. Messages sent while Pi is working reach the running turn: Pi reads them after its current tool calls, before its next model call. This harness does not provide tool approval dialogs, interactive Pi extension dialogs (they are declined), or native slash commands beyond the host account commands. Configure Pi itself for the tools and resources you want it to load.
 
 Project skills are copied to `.pi/skills` before workspace sessions start. `pst agents setup` installs them into the current project too.
 
@@ -42,4 +42,4 @@ See [Pi's documentation](https://github.com/earendil-works/pi/tree/main/packages
 
 Run `pst harness-pi quotas` to inspect quota support. Pi's native API does not expose remaining account allowance, so this command returns `unsupported`. Use the connected provider's usage dashboard for its limits.
 
-*Updated at: 2026-11-10*
+*Updated at: 2026-12-17*

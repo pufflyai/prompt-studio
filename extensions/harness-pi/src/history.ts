@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import type { HarnessRecoveryInput, SessionMessage } from "@pstdio/sdk/extensions";
+import { submittedPrompt } from "@pstdio/sdk/extensions";
 import { normalizePiMessages, type PiMessage } from "./messages";
 
 interface PiEntry {
@@ -52,4 +54,23 @@ export const readPiHistory = async (path: string) => {
     leaf = entry.parentId ?? undefined;
   }
   return normalizePiMessages(branch.reverse());
+};
+
+const positional = /^pi-\d+$/;
+
+// Pi cannot store a host id on input. Steered input keeps the delivery id the host saved, matched by
+// prompt text in order, so recovery still finds the delivery. Prompts keep their positional ids.
+export const withSteeredIdentities = (input: HarnessRecoveryInput) => {
+  const known = new Map<string, SessionMessage[]>();
+  for (const message of input.knownMessages) {
+    if (message.role !== "user") continue;
+    const key = submittedPrompt(message);
+    known.set(key, [...(known.get(key) ?? []), message]);
+  }
+  const nativeMessages = input.nativeMessages.map((message) => {
+    if (message.role !== "user") return message;
+    const match = known.get(submittedPrompt(message))?.shift();
+    return match && !positional.test(match.id) && positional.test(message.id) ? { ...message, id: match.id } : message;
+  });
+  return { ...input, nativeMessages };
 };

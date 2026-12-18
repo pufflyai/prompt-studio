@@ -47,6 +47,14 @@ The final `any-glob-to-any-file` list in [the mapping](../../../.github/labeler.
 
 Check the actual diff for visual effects outside these paths. The workflow classifies filenames and size. It cannot verify human review or demo evidence.
 
+## Breaking changes
+
+Apply `breaking` (orange `F97316`) manually under [004.1.15](../../guidance/0004-ci.md#1-finishing-a-pull-request) when existing consumers must adapt. Examples include removing a public API, making an optional SDK argument required, renaming a CLI flag without an alias, or changing the meaning of a documented response field. A compatible addition or an internal refactor alone does not qualify.
+
+Check the diff against the supported contract. In the PR’s **Downsides** section, name the affected callers, what stops working, and the migration path. For example, [#3044](https://github.com/pufflyai/prompt-studio/pull/3044) removes API calls and moves clients to paginated queries.
+
+The workflow preserves this label because filenames and line counts cannot establish compatibility. Remove it if the PR restores compatibility. Existing review requirements and release holds still apply.
+
 ## Other labels
 
 The PR author owns `waiting-for-release`. Add it to an extension PR that uses SDK or UI changes that are merged but not yet published to npm. Name the SDK or UI PR it waits for in the description. The `published_extensions` CI job fails on such a PR until the next release, so do not merge it. After the release, raise the extension's `@pstdio/sdk` or `@pstdio/ui` range to the published version, rerun CI, and remove the label once `published_extensions` passes. The workflow never manages this label.
@@ -85,7 +93,7 @@ The labeler includes additions and deletions using GitHub's `filename`. For a re
 
 ## Maintain and rerun
 
-Repository maintainers own the mappings. When a sensitive boundary moves, update `.github/labeler.yml`. Keep manual consequence labels out of that file. Create new repository labels before merging a mapping and update this guide when their meaning changes. Area labels and the manual `benchmark` label use amber (`D4A72C`). Other manual consequence labels such as `waiting-for-release` use red (`B60205`).
+Repository maintainers own the mappings. When a sensitive boundary moves, update `.github/labeler.yml`. Keep manual consequence labels out of that file. Create new repository labels before merging a mapping and update this guide when their meaning changes. Area labels and the manual `benchmark` label use amber (`D4A72C`). The manual `breaking` label uses orange (`F97316`) and `waiting-for-release` uses red (`B60205`).
 
 After the policy reaches `main`, repeat this dispatch for each open PR targeting `main`, replacing 123 with its number. Check both review labels and the status on the current head.
 
