@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { usesShortManifest } from "pst-api-contracts/extension-host";
 import {
   EXTENSION_API_VERSION,
   parseExtensionApiDeclaration,
@@ -99,6 +100,7 @@ const validateMetadata = (
   packagePath: string,
   value: unknown,
   key: string,
+  legacy: boolean,
 ): PackageManifest["pstdio"] | null => {
   if (value === undefined) return undefined;
   if (!isStringRecord(value)) {
@@ -163,7 +165,9 @@ const validateMetadata = (
   // Every backend runs in its worker. `backendRuntime` chose that before it became the only
   // runtime, so packages that still carry it load unchanged.
   const processEnvironment =
-    value.processEnvironment === undefined ? undefined : parseProcessEnvironmentDeclaration(value.processEnvironment);
+    value.processEnvironment === undefined
+      ? undefined
+      : parseProcessEnvironmentDeclaration(value.processEnvironment, { legacy });
   if (processEnvironment?.error) {
     diagnostics.push(
       createDiagnostic({
@@ -294,7 +298,7 @@ export const readPackageManifestMetadata = (
     );
     return { manifest: null, entryPath: null, diagnostics };
   }
-  const pstdio = validateMetadata(diagnostics, packagePath, metadata, key);
+  const pstdio = validateMetadata(diagnostics, packagePath, metadata, key, !usesShortManifest(raw));
 
   const hasName = requireField(diagnostics, packagePath, "name", name);
   const hasVersion = requireField(diagnostics, packagePath, "version", version);

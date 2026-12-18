@@ -1,5 +1,7 @@
 ---
 "pstdio": minor
+"@pstdio/sdk": patch
+"@pstdio/ui": patch
 "planner": patch
 "skills": patch
 "session-browser": patch

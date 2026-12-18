@@ -335,6 +335,8 @@ definition than the stored one is refused with `backend_unavailable`, and the ne
 extension reads the entry again. Extensions without handlers, such as theme or template
 packages, never start a worker after that first read.
 
+The host also reserves `PST_API_TOKEN`, `PST_AUTOMATION_TOKEN` and `PST_INVOCATION_TOKEN`. They cannot supply host credentials. Older manifests that list them still load, but the worker and child processes cannot read these host values. New manifests using `engines.pst` must omit them.
+
 The worker's `process.env` is the host's environment without Prompt Studio's credentials and the
 registry credentials: `PSTDIO_` names containing `TOKEN`, `SECRET`, `KEY`, `PASSWORD` or
 `CREDENTIAL` (such as `PSTDIO_API_TOKEN`), anything starting with `NPM_CONFIG_`, `NPM_TOKEN`,

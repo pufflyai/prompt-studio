@@ -9,7 +9,7 @@ import type { ProcessEnvironmentSource } from "./permissions";
 export const requestedNames = (source: ProcessEnvironmentSource) => {
   const declared = (source.manifest_json as { pstdio?: { processEnvironment?: unknown } } | null)?.pstdio
     ?.processEnvironment;
-  return declared === undefined ? [] : (parseProcessEnvironmentDeclaration(declared).names ?? []);
+  return declared === undefined ? [] : (parseProcessEnvironmentDeclaration(declared, { legacy: true }).names ?? []);
 };
 
 // Reloading edited files may keep the database's registry ref. Only an accepted

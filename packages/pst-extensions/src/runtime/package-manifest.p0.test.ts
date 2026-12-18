@@ -354,6 +354,9 @@ test("an extension can opt into pst metadata without changing its publisher, sco
   expect(read({ engines: { pst: range }, pst: { scope: "invalid" } }).diagnostics[0]?.message).toContain("pst.scope");
   const legacy = { engines: { pstdio: range, pst: "unrelated" }, pstdio: { scope: "user" }, pst };
   expect(read(legacy).manifest?.pstdio).toEqual({ scope: "user" });
+  const previous = { processEnvironment: ["PST_API_TOKEN", "NOTES_PATH"] };
+  expect(read({ ...legacy, pstdio: previous }).manifest?.pstdio?.processEnvironment).toEqual(["NOTES_PATH"]);
+  expect(read({ engines: { pst: range }, pst: previous }).manifest).toBeNull();
   expect(read({ engines: { pst: range }, pst, pstdio: { scope: "user" } }).manifest).toBeNull();
   expect(read({ engines: { pst: range }, pst: { processEnvironment: ["PSTDIO_API_TOKEN"] } }).manifest).toBeNull();
 });
