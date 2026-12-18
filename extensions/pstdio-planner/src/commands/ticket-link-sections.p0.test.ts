@@ -128,7 +128,7 @@ test("linked resources are grouped by their type without a catch-all section", (
   const sections = mergeTicketLinkSections([], links);
   expect(sections).toHaveLength(3);
   for (const group of ticketLinkTypeNodes(sections))
-    expect(group).toMatchObject({ collapsible: true, defaultExpanded: true });
+    expect(group.collapsible).toBe(true);
   expect(sections.map(({ label }) => typeof label === "object" && label !== null && "$l10n" in label)).toEqual([
     true,
     true,

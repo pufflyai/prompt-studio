@@ -69,7 +69,12 @@ test("PRs use actual queue membership, review decisions and final states in a si
     return { exitCode: 0, stdout: JSON.stringify({ data: { repository } }), stderr: "" };
   };
   const items = await resolvePrs.run(ctx, { resources });
-  expect(items[0]?.resource.label).toBe("#10 · Queued · acme/items");
+  expect(items[0]?.resource).toMatchObject({
+    label: "#10 · Queued · acme/items",
+    icon: "clock",
+    iconColor: "fg.warning",
+    iconLabel: "Queued",
+  });
   expect(items.map((x) => x.resource.label?.split(" · ")[1])).toEqual([
     "Queued",
     "Changes requested",

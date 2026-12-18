@@ -17,11 +17,13 @@ interface Run {
 }
 
 const indicator = (label: string, icon: string, color: string) => ({ label, icon, color });
+const queued = () => indicator("Queued", "clock", "fg.warning");
+
 export const prIndicator = (pr: Partial<PullRequest>) => {
   if (pr.state === "MERGED") return indicator("Merged", "git-merge", "purple.fg");
   if (pr.state === "CLOSED") return indicator("Closed", "git-pull-request-closed", "fg.error");
   if (pr.isDraft) return indicator("Draft", "git-pull-request-draft", "fg.muted");
-  if (pr.isInMergeQueue) return indicator("Queued", "list-ordered", "fg.info");
+  if (pr.isInMergeQueue) return queued();
   if (pr.reviewDecision === "CHANGES_REQUESTED")
     return indicator("Changes requested", "message-square-warning", "fg.error");
   if (pr.reviewDecision === "APPROVED") return indicator("Approved", "git-pull-request-arrow", "fg.success");
@@ -56,7 +58,7 @@ export const runIndicator = (run: Partial<Run>) => {
     case "queued":
     case "requested":
     case "pending":
-      return indicator("Queued", "clock", "fg.warning");
+      return queued();
   }
 };
 
