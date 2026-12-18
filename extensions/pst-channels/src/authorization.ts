@@ -110,6 +110,7 @@ export const admitAuthorizedDelivery = async (
   const text = typeof input.text === "string" ? input.text : await input.text();
   if (!text.trim() || text.length > maxSlackMessageLength)
     throw channelError("invalid_delivery", "Enter a Slack message with at most 3,000 characters.");
+  const replySourceRevision = sourceRevision ?? (await readBinding(storage, destination.channelId)).record.revision;
   const scope = deliveryScope(projectId, deviceId, subject);
   const id = `send-${digest([scope, input.destination, input.key])}`;
   return stageDelivery(
@@ -125,7 +126,7 @@ export const admitAuthorizedDelivery = async (
       },
       grantId: scope,
       grantRevision: record.revision,
-      ...(sourceRevision ? { sourceRevision } : {}),
+      ...(sourceRevision ? { sourceRevision } : { replySourceRevision }),
       grantSubject: subject,
       status: "queued",
       attempts: 0,

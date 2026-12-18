@@ -1,5 +1,5 @@
 import type { ExtensionStorageApi, StoragePredicate, StorageRecord, StorageRecordIndex } from "@pstdio/sdk/extensions";
-import { alertOccurrence } from "./alert-thread";
+import { outboundRoot } from "./alert-thread";
 import type { IngressDisposition, SlackMessage } from "./slack-ingress";
 import { queueChanged, save, schemaValue, stageDeliveryPayload } from "./store";
 import type { ThreadConversation } from "./thread-conversation";
@@ -52,6 +52,7 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   createdAt: number;
   diagnostic?: string;
   alertOccurrenceId?: string;
+  sentRootId?: string;
   customReplyDigest?: string;
   waitingForDeliveryId?: string;
   sessionId?: string;
@@ -281,12 +282,12 @@ export const acceptInbound = async (
   const id = inboundId(message);
   const existing = await readInbound(storage, id);
   if (existing.value) return "persisted";
-  const { value: binding } = await readBinding(storage, message.channelId);
+  const { value: binding, record } = await readBinding(storage, message.channelId);
   if (!binding) return "ignored";
   const decision = sourceDisposition(binding, message);
   if (decision !== "accept") return decision;
-  const alertOccurrenceId = await alertOccurrence(storage, binding, message);
-  const disposition = alertOccurrenceId ? "accept" : await threadDisposition(storage, message);
+  const root = await outboundRoot(storage, binding, record.revision, message);
+  const disposition = root ? "accept" : await threadDisposition(storage, message);
   if (disposition === "retry" || disposition === "ignored") return disposition;
   const anchor = disposition === "accept" ? undefined : disposition;
   const rootId = message.messageTs === message.threadTs ? id : anchor?.rootId;
@@ -306,7 +307,7 @@ export const acceptInbound = async (
   const asset = await stageDeliveryPayload(storage, text);
   const next: Inbound = {
     ...identity,
-    ...(alertOccurrenceId ? { alertOccurrenceId } : {}),
+    ...root,
     schema: 1,
     id,
     generation: binding.generation,

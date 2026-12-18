@@ -650,3 +650,57 @@ test("an older task-created alias cannot receive project messages until the owne
   await channelCommands.editDestination.run(ctx, { alias: "legacy", audience: option!.id, channelId: "C456" });
   expect((await send()).target.channelId).toBe("C456");
 });
+
+test("allowed replies to a helper send start Supervisor with the update on a legacy source", async () => {
+  const { storage, ctx } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  const current = { ...connection.value!, inboundAppId: "A123" };
+  await writeConnection(storage, connection.record, current);
+  const legacy = { ...source, agentTarget: { ...source.agentTarget, revision: "legacy" } };
+  await writeBinding(storage, legacy);
+  expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "off" });
+  const reply = {
+    teamId: source.teamId,
+    appId: source.appId,
+    channelId: source.channelId,
+    senderId: "U123",
+    botUserId: "U222",
+    eventId: "Ev123",
+    threadTs: "1710000000.000001",
+    messageTs: "1710000001.000001",
+    kind: "message" as const,
+    text: "Which check failed?",
+  };
+  const text = "The release is blocked by a failed check.";
+  const send = await admitAuthorizedDelivery(storage, encoded, { destination: "daily", key: "progress", text });
+  expect(await acceptInbound(storage, reply)).toBe("ignored");
+  await deliveryJournal(storage).save(send, { ...send, status: "delivered", receipt: reply.threadTs, revision: 2 });
+  expect(await acceptInbound(storage, { ...reply, senderId: "U456" })).toBe("ignored");
+  await writeBinding(storage, { ...legacy, channelId: "C456" });
+  expect(await acceptInbound(storage, { ...reply, channelId: "C456" })).toBe("ignored");
+  expect(await acceptInbound(storage, reply)).toBe("persisted");
+  const calls: unknown[] = [];
+  ctx.commands.execute = (async (command, args) => {
+    if (command.id === "external-start") calls.push(args.params);
+    return { ok: true, status: "success", value: { contractVersion: 1, status: "queued", target: null } };
+  }) as typeof ctx.commands.execute;
+  const drain = () => drainInbound(ctx, current, { post: async () => ({ kind: "rejected" }) }, async () => true);
+  await drain();
+  await drain();
+  expect(calls).toEqual([expect.objectContaining({ threadId: reply.threadTs, prompt: expect.stringContaining(text) })]);
+  expect(calls[0]).toMatchObject({ prompt: expect.stringContaining(reply.text) });
+  expect(calls[0]).not.toHaveProperty("alertOccurrenceId");
+
+  const later = { ...reply, messageTs: "1710000002.000001" };
+  await writeBinding(storage, { ...legacy, generation: 2 });
+  expect(await acceptInbound(storage, later)).toBe("ignored");
+
+  // A pre-upgrade independent destination recorded only the Slack connection and channel.
+  const { record, value } = await readDelivery(storage, send.id);
+  const { replySourceRevision: _revision, ...old } = value!;
+  await save(storage, record, old);
+  expect(await acceptInbound(storage, later)).toBe("persisted");
+  await writeBinding(storage, { ...source, generation: 3 });
+  expect(await acceptInbound(storage, { ...later, messageTs: "1710000003.000001" })).toBe("ignored");
+});

@@ -18,6 +18,8 @@ export type Delivery = {
   grantId: string;
   grantRevision?: string;
   sourceRevision?: string;
+  /** Independent destinations can keep sending after their inbound source changes. */
+  replySourceRevision?: string;
   alertSource?: string;
   grantSubject?: GrantSubject;
   workerId?: string;

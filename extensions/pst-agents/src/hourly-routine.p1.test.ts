@@ -109,3 +109,11 @@ test("returning to hourly checks keeps the first due time after a cancellation",
       Date.parse(nextDueAt),
   ).toBe(3600000);
 });
+
+test("project checks require verified Markdown links in both update audiences", () => {
+  const guidance = projectStatusCheck.prompt
+    .split("\n")
+    .find((line) => /activity/i.test(line) && /channel/i.test(line) && /Markdown links/i.test(line));
+  for (const resource of [/ticket/i, /pull request/i, /CI run/i, /session/i, /preview/i])
+    expect(guidance).toMatch(resource);
+});
