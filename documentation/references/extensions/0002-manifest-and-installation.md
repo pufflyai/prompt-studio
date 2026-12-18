@@ -503,6 +503,13 @@ two copies of the same extension apart.
 
 [API versioning](0014-api-versioning.md) defines the change levels, the one-step-per-release rule, and how APIs are deprecated and removed. When a release breaks the API, update your extension's code, then add a caret range for the new API version to `engines.pstdio`. When a release only adds APIs or fixes behavior, your existing range keeps working.
 
+## Recovering an extension page
+
+If a local webview entry or manifest disappears, the workbench can serve the verified page from the
+accepted revision. The error stays visible in Extensions. Restore the missing files or upgrade to a
+corrected source. A compile error in an existing entry still opens the error page. Fix the source
+and use **Reload**. Repairing one view leaves other views' errors in place.
+
 ## Source Layout
 
 ```txt

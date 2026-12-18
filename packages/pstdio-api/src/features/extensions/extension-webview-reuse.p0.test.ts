@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { historicalContributionId } from "pstdio-api-contracts/extension-host";
 import * as extensions from "pstdio-extensions";
 import { acceptPreparedRevision, prepareExtensionRevision } from "pstdio-extensions";
+import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
 import type { ProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import {
   createApp,
@@ -13,6 +14,8 @@ import {
   webviewScope,
   writeExtension,
 } from "./test-utils/webview-asset-app";
+import { writeExtension as writeViews } from "./test-utils/webview-build-fixture";
+import { updateWebviewFailure, webviewFailures } from "./webview-failures";
 
 const fixture = () => {
   const root = mkdtempSync(join(tmpdir(), "webview-entry-reuse-"));
@@ -28,7 +31,7 @@ const fixture = () => {
       id: "installed-lab",
       install_name: "extension-lab",
       source_path: sourcePath,
-      last_error_json: undefined as unknown,
+      last_error_json: null as Record<string, unknown> | null,
     },
   ];
   let catalog!: ProjectExtensionRuntimeCatalog;
@@ -89,7 +92,7 @@ test("cached asset declarations observe adopted removals and source identity con
     expect((await f.app.request(`${webviewBasePath}/assets/module.js`)).status).toBe(200);
     f.rows[0]!.last_error_json = { code: "extension_identity_conflict" };
     expect((await f.app.request(`${webviewBasePath}/assets/chunk-0.js`)).status).toBe(404);
-    f.rows[0]!.last_error_json = undefined;
+    f.rows[0]!.last_error_json = null;
     expect((await f.app.request(`${webviewBasePath}/assets/chunk-0.js`)).status).toBe(200);
     writeFileSync(join(f.sourcePath, "extension.ts"), "export default { views: [] };\n");
     await acceptPreparedRevision(f.sourcePath, await prepareExtensionRevision(f.sourcePath));
@@ -122,3 +125,69 @@ test("asset lookup retains declared aliases for historically renamed owners", as
     rmSync(f.root, { recursive: true, force: true });
   }
 });
+
+for (const scenario of ["single", "sibling", "late removal"] as const)
+  test(`serves the accepted webview artifact when the live entry is removed (${scenario})`, async () => {
+    const f = fixture();
+    const id = webviewScope.webviewId;
+    const sibling = "pstdio.lab.view.other";
+    const row = f.rows[0]!;
+    const entry = join(f.sourcePath, "src/main.tsx");
+    const errors: unknown[] = [];
+    let removeDuringReport = scenario === "late removal";
+    const manager = createExtensionWebviewBuildManager({
+      listInstalledSources: async () => [{ ...row, updated_at: "now" }],
+      webviewCacheRoot: join(f.root, "cache"),
+      onError: (error) => errors.push(error),
+      reportBuildFailure: async (_, webviewId, cause) => {
+        row.last_error_json = updateWebviewFailure(row.last_error_json, webviewId, {
+          code: "extension_webview_build_failed",
+          webviewId,
+          message: String(cause),
+        });
+        return "reported";
+      },
+      reportBuildSuccess: async (_, viewId) => {
+        if (removeDuringReport) {
+          removeDuringReport = false;
+          await Bun.sleep(0);
+          rmSync(entry);
+        }
+        row.last_error_json = updateWebviewFailure(row.last_error_json, viewId);
+        return "reported";
+      },
+    });
+    const read = async () => (await f.app.request(`${webviewBasePath}/assets/module.js`)).text();
+    try {
+      if (scenario !== "single") writeViews(f.sourcePath, { labPage: "src/main.tsx", other: "src/other.tsx" });
+      const revision = await prepareExtensionRevision(f.sourcePath);
+      const distDir = join(f.root, "prepared");
+      mkdirSync(distDir);
+      await Bun.write(join(distDir, "module.js"), "export default 'accepted';");
+      revision.webviews = { [id]: { id: "fixture", distDir } };
+      if (scenario !== "single") revision.webviews[sibling] = { id: "sibling", distDir };
+      await acceptPreparedRevision(f.sourcePath, revision);
+      if (!removeDuringReport) rmSync(entry);
+      writeFileSync(join(f.sourcePath, "extension.ts"), "export default {};");
+      await manager.refresh(f.sourcePath);
+      expect(errors).toEqual([]);
+      expect(webviewFailures(row.last_error_json).map((item) => item.webviewId)).toEqual([id]);
+      expect(await read()).toContain("'accepted'");
+      expect(row.last_error_json?.message).toContain("main.tsx");
+      if (scenario !== "single") return;
+      writeFileSync(entry, "export const broken = ;");
+      await manager.refresh(f.sourcePath);
+      expect(await read()).toContain("throw new Error");
+      expect(row.last_error_json?.message).not.toContain("Missing extension webview source files");
+      rmSync(join(f.sourcePath, "package.json"));
+      await manager.refresh(f.sourcePath);
+      expect(row.last_error_json?.message).toContain("package.json");
+      expect(await read()).toContain("'accepted'");
+      rmSync(distDir, { recursive: true });
+      expect(await read()).toContain("package.json");
+      expect(errors).toEqual([]);
+    } finally {
+      manager.dispose();
+      rmSync(f.root, { recursive: true, force: true });
+    }
+  });

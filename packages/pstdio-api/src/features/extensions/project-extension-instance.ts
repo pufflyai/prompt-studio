@@ -10,6 +10,7 @@ import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { parseLinkedFolderRef } from "./linked-folder-source";
 import { requestedNames } from "./process-environment/credential-scope";
 import { currentPackDetails } from "./retired-extensions";
+import { webviewFailures } from "./webview-failures";
 
 // Uninstall can retain the database row to restore user data on reinstall.
 export const hasInstalledSource = (record: { installedSource: { source_path: string } }) =>
@@ -95,6 +96,18 @@ export const nameFromSource = (installedSource: InstalledSourceLike) => {
   return optionalString(manifest.name) ?? installedSource.install_name;
 };
 
+// Both the installed check and dashboard render one message for a failed
+// instance. Keep the individual records intact for asset requests and repair.
+const instanceError = (source: InstalledSourceLike) => {
+  const error = source.last_error_json as Record<string, unknown> | null;
+  const views = webviewFailures(error);
+  if (!error || !views.length) return error ?? null;
+  const causes = views.map((view) => `${view.webviewId} (${source.source_path}): ${view.message}`);
+  if (error.code !== "extension_webview_build_failed" && typeof error.message === "string")
+    causes.unshift(error.message);
+  return { ...error, message: causes.join("\n") };
+};
+
 /**
  * `diskSourceHash` is the hash of the folder as it is on disk right now. It differs from the
  * source's stored hash exactly when new source is waiting to be adopted. Callers that have not
@@ -131,7 +144,7 @@ export const toProjectExtensionInstance = (
     instanceUpdatedAt: instance.updated_at,
     instanceCreatedAt: instance.created_at,
     lastLoadedAt: installedSource.last_loaded_at,
-    lastError: incompatible ?? ((installedSource.last_error_json ?? null) as Record<string, unknown> | null),
+    lastError: incompatible ?? instanceError(installedSource),
     enabled: instance.enabled,
     config: (instance.config_json ?? {}) as Record<string, unknown>,
     canUpgrade: options.canUpgrade === true,

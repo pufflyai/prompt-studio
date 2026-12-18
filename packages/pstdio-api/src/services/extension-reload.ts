@@ -17,6 +17,7 @@ import {
   hashExtensionSourceAsync,
   type LoadedExtensionSnapshot,
 } from "../features/extensions/extension-runtime";
+import { updateWebviewFailure, webviewFailures } from "../features/extensions/webview-failures";
 import type { createExtensionSourceMutations } from "./extension-source-mutations";
 
 type JsonRecord = Record<string, unknown>;
@@ -184,7 +185,7 @@ export const reportWebviewBuildFailure = async (
     expectedSource.updatedAt,
     {
       status: "error",
-      last_error_json: currentErrorJson,
+      last_error_json: updateWebviewFailure(existing.last_error_json, webviewId, currentErrorJson),
     },
   );
   if (!updated) return { status: "source-changed" as const };
@@ -205,20 +206,14 @@ export const reportWebviewBuildSuccess = async (
   if (existing.source_hash !== (expectedSource.sourceHash ?? null)) return { status: "source-changed" as const };
 
   const currentError = existing.last_error_json;
-  const shouldClear =
-    currentError &&
-    typeof currentError === "object" &&
-    "code" in currentError &&
-    currentError.code === "extension_webview_build_failed" &&
-    "webviewId" in currentError &&
-    currentError.webviewId === webviewId;
-
+  const shouldClear = webviewFailures(currentError).some((item) => item.webviewId === webviewId);
+  const remaining = updateWebviewFailure(currentError, webviewId);
   const updated = await deps.installedExtensionSourcesService.updateLoadStateIfUnchanged(
     existing.id,
     expectedSource.updatedAt,
     {
       loaded_revision: crypto.randomUUID(),
-      ...(shouldClear ? { status: "loaded" as const, last_error_json: null } : {}),
+      ...(shouldClear && { status: remaining ? ("error" as const) : ("loaded" as const), last_error_json: remaining }),
     },
   );
   if (!updated) return { status: "source-changed" as const };

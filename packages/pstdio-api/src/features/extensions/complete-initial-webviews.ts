@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
   acceptPreparedRevision,
   createPreparationScope,
@@ -9,7 +11,7 @@ import type { LoadedExtensionSnapshot } from "./extension-runtime";
 import type { createBuildReporters } from "./extension-webview-build-reporters";
 import {
   expectedWebviewBuildSource,
-  failedWebviewId,
+  failedWebviewIds,
   type InstalledSourceWithManifest,
 } from "./extension-webview-build-runner";
 import { type CheckOwner, joinPreparationDependencies } from "./pending-webview-checks";
@@ -34,6 +36,10 @@ const complete = async (input: InitialWebviewInput) => {
   const retained = previous.webviews !== undefined;
   const reportFailure = async (error: unknown) => {
     input.signal.throwIfAborted();
+    // A batch error cannot identify the broken view. Use guarded individual
+    // builds so a removed entry does not mark its siblings as broken.
+    if (retained && Object.keys(previous.webviews!).length > 1 && existsSync(join(row.source_path, "package.json")))
+      return false;
     if (retained)
       await reportViews(
         input,
@@ -58,8 +64,8 @@ const complete = async (input: InitialWebviewInput) => {
     return reportFailure(error);
   }
   const unchanged = retained && preparedRevisionState(previous) === preparedRevisionState(loaded.preparedRevision);
-  const recoveringView = failedWebviewId(row);
-  if (unchanged && !recoveringView) {
+  const recoveringViews = failedWebviewIds(row);
+  if (unchanged && !recoveringViews.length) {
     const current = await input.loadCurrent();
     input.signal.throwIfAborted();
     if (!isSameSource(input, current)) return retained;
@@ -69,7 +75,7 @@ const complete = async (input: InitialWebviewInput) => {
     !(await reportViews(
       input,
       Object.entries(loaded.preparedRevision.webviews!)
-        .filter(([id]) => !unchanged || id === recoveringView)
+        .filter(([id]) => !unchanged || recoveringViews.includes(id))
         .map(([id, artifact]) => [id, { status: "success", artifact }]),
     ))
   )
