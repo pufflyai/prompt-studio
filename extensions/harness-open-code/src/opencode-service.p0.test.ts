@@ -180,6 +180,36 @@ test("fork copies the native session without submitting a prompt", async () => {
   }
 });
 
+test("fork before a steered message uses OpenCode's own message ID", async () => {
+  let copiedBody: unknown;
+  const server = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      if (request.method === "GET") {
+        const response = await nativeMessagesResponse([
+          { info: { id: "answer", role: "assistant" }, parts: [{ type: "text", text: "First" }] },
+          { info: { id: "msg_steered", role: "user" }, parts: [{ type: "text", text: "Also this" }] },
+        ]).json();
+        response.data[1].metadata.pstdioDeliveryId = "delivery-1";
+        return Response.json(response);
+      }
+      copiedBody = await request.json();
+      return Response.json({ data: { id: "forked" } });
+    },
+  });
+  const service = createOpencodeService({
+    startServer: async () => ({ running: true, url: server.url.origin, dispose: async () => {} }),
+    serverStore: { read: async () => null, write: async () => {}, clear: async () => {} },
+  });
+  try {
+    expect(await service.forkSession("original", "/project", undefined, "answer")).toBe("forked");
+    expect(copiedBody).toEqual({ before: "msg_steered" });
+  } finally {
+    await service.dispose();
+    server.stop(true);
+  }
+});
+
 test("the harness server store persists through host state", async () => {
   const values = new Map<string, unknown>();
   const store = createHarnessServerStore({

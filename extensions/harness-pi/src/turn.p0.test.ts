@@ -9,16 +9,31 @@ test("a long Pi turn publishes only changes, including an earlier tool result an
   const root = await mkdtemp(join(tmpdir(), "pi-incremental-"));
   try {
     const script = join(root, "provider.ts");
+    await Bun.write(join(root, "file.txt"), "x");
     await Bun.write(
       script,
       `
       const emit = value => console.log(JSON.stringify(value));
       const message = message => { emit({type:"message_start",message}); emit({type:"message_end",message}); };
-      emit({type:"session",id:"native"});
-      message({role:"user",content:"Native prompt"});
-      message({role:"assistant",content:[{type:"toolCall",id:"call",name:"read",arguments:{path:"file"}}]});
-      for (let index=0; index<500; index++) message({role:"assistant",content:"message "+index});
-      message({role:"toolResult",toolCallId:"call",content:"done"});
+      let pending = "";
+      for await (const chunk of Bun.stdin.stream()) {
+        pending += new TextDecoder().decode(chunk);
+        const lines = pending.split("\\n");
+        pending = lines.pop();
+        for (const line of lines) {
+          const command = JSON.parse(line);
+          if (command.type === "get_state")
+            emit({type:"response",id:command.id,command:"get_state",success:true,data:{sessionId:"native",isStreaming:false,isCompacting:false}});
+          if (command.type !== "prompt") continue;
+          emit({type:"response",id:command.id,command:"prompt",success:true});
+          emit({type:"agent_start"});
+          message({role:"user",content:"Native prompt"});
+          message({role:"assistant",content:[{type:"toolCall",id:"call",name:"read",arguments:{path:"file"}}]});
+          for (let index=0; index<500; index++) message({role:"assistant",content:"message "+index});
+          message({role:"toolResult",toolCallId:"call",content:"done"});
+          emit({type:"agent_end",messages:[]});
+        }
+      }
     `,
     );
     const messages: SessionMessage[] = [];
