@@ -39,6 +39,10 @@ For a custom routine, ask Supervisor to return only a JSON object such as `{"act
 
 To answer an alert in its original Supervisor session, set up the destination as a Slack source targeting that Supervisor before the alert is sent. Choose **Mentions and follow-ups** to answer in the thread without mentioning the bot. With **Mentions only**, mention the bot in your reply. Allowed users still apply. A sending-only destination cannot receive replies.
 
+Allowed users can also reply to confirmed task messages in a channel bound to Supervisor. The request includes the original message and starts a separate thread conversation, even when routine alerts are off. The source’s mention settings still apply.
+
+Older messages sent to an independently saved destination may lack a source revision. Channels accepts those replies only if an earlier inbound message confirms that the same legacy project Supervisor source was already in use when the update was queued. Without that evidence, mention the app to start a request. New sends record the source revision and need no earlier conversation.
+
 New alerts with a confirmed Slack timestamp link back to the routine session. Each reply includes the original alert so Supervisor can tell which question you answered. Several alerts can share a session when a routine reuses it. Changing the source retires that link. Update both Supervisor and Channels for this feature.
 
 ## Delivery and recovery
