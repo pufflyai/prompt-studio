@@ -8,6 +8,7 @@ export const workbenchExtensionConnectionRecordSchema = z.object({
   label: localizableStringSchema,
   authType: z.enum(["bearer", "header", "oauth"]),
   supportsCheck: z.boolean(),
+  setupUrl: z.url().optional(),
   baseUrl: z.url().optional(),
   scope: z.enum(["project", "global"]).optional(),
 });
@@ -84,5 +85,8 @@ export const extensionOAuthStatusSchema = z.discriminatedUnion("status", [
   }),
 ]);
 export type ExtensionOAuthStatusResponse = z.infer<typeof extensionOAuthStatusSchema>;
-export const startExtensionOAuthResponseSchema = z.object({ authorizationUrl: z.url() });
+export const startExtensionOAuthResponseSchema = z.object({
+  authorizationUrl: z.url(),
+  userCode: z.string().optional(),
+});
 export type StartExtensionOAuthResponse = z.infer<typeof startExtensionOAuthResponseSchema>;

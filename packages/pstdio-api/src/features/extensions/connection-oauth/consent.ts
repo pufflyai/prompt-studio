@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { ConnectionKey } from "../extension-connection-service-types";
 import { ConnectionInputError } from "../extension-connection-transport";
+import { type DeviceChallenge, startDevice } from "./device";
 import type { OAuthGrantScope } from "./grants";
 import {
   discoverProvider,
@@ -27,6 +28,7 @@ interface Pending {
   redirectUri: string;
   expiresAt: number;
   provider?: OAuthProvider;
+  device?: DeviceChallenge;
 }
 
 export const createOAuthConsent = (deps: {
@@ -80,6 +82,12 @@ export const createOAuthConsent = (deps: {
     try {
       const provider = await discoverProvider(fetchFn, target, redirectUri);
       await assertFlow(flow);
+      if ("flow" in target.auth && target.auth.flow === "device") {
+        const { challenge, prompt } = await startDevice(fetchFn, provider, target.auth.scopes, now);
+        await assertFlow(flow);
+        pending.set(slot, { ...flow, provider, device: challenge, expiresAt: challenge.expiresAt });
+        return prompt;
+      }
       const params = new URL(provider.authorizationEndpoint);
       for (const [name, value] of Object.entries({
         client_id: provider.client.clientId,
@@ -114,6 +122,26 @@ export const createOAuthConsent = (deps: {
     failed.set(flow.slot, { key: flow.key, expiresAt: now() + FLOW_TTL_MS });
   };
 
+  const store = async (flow: Pending, provider: OAuthProvider, tokens: OAuthTokens) => {
+    try {
+      await save(flow, provider, tokens, () => assertFlow(flow));
+    } catch (error) {
+      await revokeTokens(fetchFn, provider, tokens).catch(() => undefined);
+      throw error;
+    }
+  };
+
+  const poll = async (flow: Pending, device: DeviceChallenge, provider: OAuthProvider) => {
+    try {
+      await assertFlow(flow);
+      const tokens = await device.read();
+      if (!tokens) return;
+      await store(flow, provider, tokens);
+      finish(flow, "connected");
+    } catch {
+      finish(flow, "failed");
+    }
+  };
   const accept = async (callback: {
     state: string;
     redirectUri: string;
@@ -147,12 +175,7 @@ export const createOAuthConsent = (deps: {
         now,
       );
       if (!tokens) throw new ConnectionInputError("The provider rejected the authorization code.");
-      try {
-        await save(flow, provider, tokens, () => assertFlow(flow));
-      } catch (error) {
-        await revokeTokens(fetchFn, provider, tokens).catch(() => undefined);
-        throw error;
-      }
+      await store(flow, provider, tokens);
     } catch (error) {
       finish(flow, "failed");
       throw error;
@@ -172,8 +195,14 @@ export const createOAuthConsent = (deps: {
     if (flow) removePending(flow);
     failed.delete(slot);
   };
-  const status = (slot: string) => {
+  const status = async (slot: string) => {
     expire();
+    const flow = pending.get(slot);
+    if (flow?.device && flow.provider && now() >= flow.device.nextPoll) {
+      // A settings tab and a command can check the same grant concurrently.
+      flow.device.nextPoll = Number.POSITIVE_INFINITY;
+      await poll(flow, flow.device, flow.provider);
+    }
     if (pending.has(slot)) return "authorizing";
     if (failed.has(slot)) return "failed";
   };

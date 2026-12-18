@@ -7,6 +7,8 @@ const scopeSchema = z.array(z.string().regex(/^[\x21\x23-\x5B\x5D-\x7E]+$/));
 const restSchema = z.object({
   type: z.literal("oauth"),
   baseUrl: z.url(),
+  setupUrl: z.url().optional(),
+  flow: z.literal("device").optional(),
   authorizationEndpoint: z.url(),
   issuer: z.url().optional(),
   tokenEndpoint: z.url(),
@@ -92,7 +94,7 @@ export interface OAuthTokens {
   scopes: string[];
 }
 
-const providerRequest = async (fetchFn: typeof fetch, endpoint: URL | string, init?: RequestInit) => {
+export const providerRequest = async (fetchFn: typeof fetch, endpoint: URL | string, init?: RequestInit) => {
   try {
     return await fetchFn(endpoint, { ...init, redirect: "error", signal: AbortSignal.timeout(10_000) });
   } catch {
@@ -100,7 +102,7 @@ const providerRequest = async (fetchFn: typeof fetch, endpoint: URL | string, in
   }
 };
 
-const providerJson = async (response: Response) => {
+export const providerJson = async (response: Response) => {
   try {
     return JSON.parse(new TextDecoder().decode(await readBoundedBody(response.body))) as unknown;
   } catch {
@@ -180,11 +182,33 @@ const readIssuer = async (
   return { issuer, trustedOrigin, info: document.data };
 };
 
+const validateDeviceOrigins = (
+  auth: z.infer<typeof restSchema>,
+  authorizationEndpoint: URL,
+  issuer: URL,
+  endpoint: URL,
+) => {
+  if (auth.flow === "device") {
+    // A third-party declaration must not forward a device grant to an arbitrary resource server.
+    const apiOrigin = new URL(authorizationEndpoint.origin);
+    if (apiOrigin.protocol === "https:" && !apiOrigin.port) apiOrigin.hostname = `api.${apiOrigin.hostname}`;
+    if (
+      (endpoint.origin !== authorizationEndpoint.origin && endpoint.origin !== apiOrigin.origin) ||
+      issuer.origin !== authorizationEndpoint.origin ||
+      [auth.tokenEndpoint, auth.revocationEndpoint, auth.setupUrl].some(
+        (url) => url && oauthUrl(url, authorizationEndpoint).origin !== authorizationEndpoint.origin,
+      )
+    )
+      throw new ConnectionInputError("Device sign-in requires the provider origin and its own API.");
+  }
+};
+
 export const discoverProvider = async (fetchFn: typeof fetch, target: OAuthTarget, redirectUri: string) => {
   const { auth, endpoint } = target;
   if ("baseUrl" in auth) {
     const authorizationEndpoint = oauthUrl(auth.authorizationEndpoint, endpoint);
     const issuer = auth.issuer ? oauthUrl(auth.issuer, authorizationEndpoint) : new URL(authorizationEndpoint.origin);
+    validateDeviceOrigins(auth, authorizationEndpoint, issuer, endpoint);
     if (issuer.search) throw new ConnectionInputError("The connection declares an invalid OAuth issuer.");
     return {
       issuer: issuer.href,
@@ -277,8 +301,24 @@ export const exchangeTokens = async (
   if (provider.resource) form.set("resource", provider.resource);
   const response = await providerRequest(fetchFn, provider.tokenEndpoint, formRequest(provider, form));
   const body = await providerJson(response);
+  return readTokens(provider, form, fallbackScopes, now, response, body);
+};
+
+export const readTokens = (
+  provider: OAuthProvider,
+  form: URLSearchParams,
+  fallbackScopes: string[],
+  now: () => number,
+  response: Response,
+  body: unknown,
+) => {
   const rejected = z.object({ error: z.enum(["invalid_grant", "invalid_client", "unauthorized_client"]) });
   if ((response.status === 400 || response.status === 401) && rejected.safeParse(body).success) return null;
+  if (
+    form.get("grant_type") === "refresh_token" &&
+    z.object({ error: z.enum(["bad_refresh_token", "invalid_grant", "expired_token"]) }).safeParse(body).success
+  )
+    return null;
   const parsed = tokenSchema.safeParse(response.ok ? body : null);
   if (!parsed.success) throw new ConnectionInputError("The OAuth provider did not return a usable token.");
   const token = parsed.data;
@@ -289,6 +329,7 @@ export const exchangeTokens = async (
     form.get("refresh_token"),
     form.get("code"),
     form.get("code_verifier"),
+    form.get("device_code"),
   ];
   const scopes = scopeSchema.safeParse(
     token.scope === undefined ? fallbackScopes : token.scope.split(/ +/).filter(Boolean),

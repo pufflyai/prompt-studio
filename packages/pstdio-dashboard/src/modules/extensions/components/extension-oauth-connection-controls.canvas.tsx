@@ -10,6 +10,7 @@ export default {
 
 export const BrowserSignIn = () => {
   const [status, setStatus] = useState<ExtensionOAuthStatus["status"]>("disconnected");
+  const [device, setDevice] = useState(true);
   return (
     <>
       <label>
@@ -21,8 +22,13 @@ export const BrowserSignIn = () => {
           <option value="reconnect_required">Reconnect required</option>
         </select>
       </label>
+      <label>
+        <input type="checkbox" checked={device} onChange={(event) => setDevice(event.target.checked)} /> Device code
+      </label>
       <ExtensionOAuthConnectionControls
-        label="Upsales"
+        setupUrl={device ? "https://github.com/apps/prompt-studio-connect/installations/new" : undefined}
+        label={device ? "GitHub" : "Upsales"}
+        userCode={device ? "ABCD-EFGH" : undefined}
         status={status}
         authorizationUrl={status === "authorizing" ? "#browser-sign-in" : undefined}
         onConnect={() => setStatus("authorizing")}

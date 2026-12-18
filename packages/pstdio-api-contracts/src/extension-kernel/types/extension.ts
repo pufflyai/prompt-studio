@@ -42,7 +42,7 @@ import type {
 /** Current host extension API version. `engines.pstdio` declares caret ranges, such as `^0.1.0`. */
 // Stays on 0.x until the API is settled, so a breaking change moves the minor. The version moves at
 // most one step per release; the manifest reference has the change levels.
-export const EXTENSION_API_VERSION = "0.6.7";
+export const EXTENSION_API_VERSION = "0.6.8";
 
 type SchemaParams<TSchema extends ParamObjectSchema | undefined> = TSchema extends ParamObjectSchema
   ? ParamsOf<TSchema>
@@ -307,6 +307,10 @@ export interface ExtensionConnectionContribution extends ContributionDefinition<
 export interface RestOAuthConnectionAuth {
   type: "oauth";
   baseUrl: string;
+  /** With device flow, authorizationEndpoint issues the device and user codes. */
+  flow?: "device";
+  /** Optional provider page for granting access to selected resources. */
+  setupUrl?: string;
   authorizationEndpoint: string;
   issuer?: string;
   tokenEndpoint: string;

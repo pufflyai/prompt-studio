@@ -250,6 +250,8 @@ export const authenticatedHeaders = (
   const headers = new Headers(request.headers);
   if ("baseUrl" in contribution && contribution.baseUrl !== undefined) {
     fixedConnectionOrigin(contribution);
+  }
+  if (contribution.auth.type === "oauth" || ("baseUrl" in contribution && contribution.baseUrl !== undefined)) {
     // The URL supplies the request authority. Headers must not override it.
     for (const header of AUTHORITY_HEADERS) headers.delete(header);
   }
