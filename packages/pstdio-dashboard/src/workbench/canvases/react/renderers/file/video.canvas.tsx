@@ -1,0 +1,82 @@
+import { Box, Button, Flex, Spinner } from "@chakra-ui/react";
+import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useEffect, useState } from "react";
+import { VideoPreview } from "../../../../renderers/file/video-preview";
+import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-provider";
+
+// Record a local sample so the controls work offline without a committed movie.
+const VideoExample = () => {
+  const [sample, setSample] = useState<string>();
+  const [mode, setMode] = useState("Recording");
+  useEffect(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 360;
+    const context = canvas.getContext("2d")!;
+    const stream = canvas.captureStream(24);
+    const recorder = new MediaRecorder(stream);
+    let url: string | undefined;
+    recorder.ondataavailable = ({ data }) => {
+      url = URL.createObjectURL(data);
+      setSample(url);
+    };
+    recorder.start();
+    let frame = 0;
+    const timer = setInterval(() => {
+      context.fillStyle = "#182640";
+      context.fillRect(0, 0, 640, 360);
+      context.fillStyle = "#87ddcb";
+      context.beginPath();
+      context.arc(80 + frame * 10, 180, 40, 0, Math.PI * 2);
+      context.fill();
+      if (++frame === 49) {
+        clearInterval(timer);
+        recorder.stop();
+        for (const track of stream.getTracks()) track.stop();
+      }
+    }, 42);
+    return () => {
+      clearInterval(timer);
+      recorder.ondataavailable = null;
+      for (const track of stream.getTracks()) track.stop();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, []);
+  return (
+    <Flex direction="column" gap="md" h="480px" p="md">
+      <Flex gap="sm">
+        {["Recording", "Seeking · 240 MB", "Unplayable"].map((label) => (
+          <Button key={label} size="sm" variant={mode === label ? "solid" : "outline"} onClick={() => setMode(label)}>
+            {label}
+          </Button>
+        ))}
+      </Flex>
+      <Box flex="1" minH="0">
+        {sample ? (
+          <VideoPreview
+            key={mode}
+            title="demo.mp4"
+            src={mode === "Unplayable" ? undefined : sample}
+            seeking={mode.startsWith("Seeking")}
+          />
+        ) : (
+          <Spinner />
+        )}
+      </Box>
+    </Flex>
+  );
+};
+
+const meta = {
+  title: "Product/Workbench/File editor/Video",
+  component: VideoExample,
+  decorators: [
+    (Story) => (
+      <WorkbenchThemeProvider>
+        <Story />
+      </WorkbenchThemeProvider>
+    ),
+  ],
+} satisfies CanvasMeta<typeof VideoExample>;
+export default meta;
+export const Video: CanvasFrame<typeof meta> = { id: "pstdio-workbench-file-editor-video--video" };

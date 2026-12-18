@@ -407,6 +407,8 @@
   "conversationActionFailed": "L’action dans la conversation a échoué",
   "checkSessionsBeforeStarting": "Consultez les sessions avant de réessayer.",
   "checkLastMessageBeforeSending": "Vérifiez votre dernier message avant de le renvoyer.",
+  "videoLoop": "En boucle",
+  "videoUnavailable": "Impossible de lire cette vidéo. Le fichier est peut-être endommagé ou son format non pris en charge.",
   "imagePreviewUnavailable": "L’aperçu de cette image est indisponible.",
   "conversationReadOnly": "Cette conversation est en lecture seule.",
   "startSessionWithMessage": "Envoyez un message pour démarrer cette session.",

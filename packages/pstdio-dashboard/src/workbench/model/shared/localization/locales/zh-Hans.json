@@ -407,6 +407,8 @@
   "conversationActionFailed": "会话操作失败",
   "checkSessionsBeforeStarting": "重新启动前请检查“会话”。",
   "checkLastMessageBeforeSending": "重新发送前请检查上一条消息。",
+  "videoLoop": "循环播放",
+  "videoUnavailable": "无法播放此视频。文件可能已损坏或格式不受支持。",
   "imagePreviewUnavailable": "无法预览此图片。",
   "conversationReadOnly": "此会话为只读。",
   "startSessionWithMessage": "发送消息以开始此会话。",

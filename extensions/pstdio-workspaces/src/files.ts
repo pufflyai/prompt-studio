@@ -252,6 +252,9 @@ export const fileView = defineView({
         return {
           emptyState: { title: "Select a file", description: "Choose a file from the tree or use Search files." },
         };
+      // The host streams workspace video directly. Keep bytes out of the command result.
+      if (/\.mp4$/i.test(path))
+        return { fileName: path.split("/").at(-1), filePath: path, mimeType: "video/mp4", editable: false };
       const file = await ctx.workspaces.readFile(workspace.id, path);
       return {
         fileName: file.file_name,

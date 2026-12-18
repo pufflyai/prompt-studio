@@ -407,6 +407,8 @@
   "conversationActionFailed": "No se pudo completar la acción en la conversación",
   "checkSessionsBeforeStarting": "Revisa Sesiones antes de volver a empezar.",
   "checkLastMessageBeforeSending": "Revisa tu último mensaje antes de volver a enviarlo.",
+  "videoLoop": "Repetir",
+  "videoUnavailable": "No se puede reproducir este vídeo. El archivo puede estar dañado o su formato no es compatible.",
   "imagePreviewUnavailable": "No hay vista previa para esta imagen.",
   "conversationReadOnly": "Esta conversación es de solo lectura.",
   "startSessionWithMessage": "Envía un mensaje para iniciar esta sesión.",

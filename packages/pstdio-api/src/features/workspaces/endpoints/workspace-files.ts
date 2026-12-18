@@ -43,7 +43,7 @@ const resolveWorkspaceMount = async (deps: WorkspacesRouteDeps, id: string, acce
   return { root: context.root, mount: createWorkspaceFilesMount(context.root), workspace: context.workspace };
 };
 
-const mapFileError = (error: unknown) => {
+export const mapFileError = (error: unknown) => {
   if (error instanceof WorkspaceFileAccessError) {
     if (error.code === "already-exists") throw error;
     if (error.code === "too-large") return { message: error.message, status: 413 as const };

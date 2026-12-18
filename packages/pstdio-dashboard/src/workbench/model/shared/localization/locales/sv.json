@@ -407,6 +407,8 @@
   "conversationActionFailed": "Det gick inte att utföra åtgärden i konversationen",
   "checkSessionsBeforeStarting": "Kontrollera Sessioner innan du startar igen.",
   "checkLastMessageBeforeSending": "Kontrollera ditt senaste meddelande innan du skickar igen.",
+  "videoLoop": "Upprepa",
+  "videoUnavailable": "Videon kan inte spelas upp. Filen kan vara skadad eller ha ett format som inte stöds.",
   "imagePreviewUnavailable": "Det går inte att förhandsvisa den här bilden.",
   "conversationReadOnly": "Den här konversationen är skrivskyddad.",
   "startSessionWithMessage": "Skicka ett meddelande för att starta sessionen.",

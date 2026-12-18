@@ -52,6 +52,7 @@ import {
   listWorkspaceFilesHandler,
   listWorkspaceFilesRoute,
 } from "../../features/workspaces/endpoints/workspace-files";
+import { readDeviceMedia } from "../../features/workspaces/endpoints/workspace-media";
 import type { AppBindings } from "../../types";
 import type { RelayDeps } from "./deps";
 import { executeWithDeviceAttachments } from "./device-command-attachments";
@@ -62,8 +63,9 @@ const requestFor = (command: DeviceCommand) => {
   if (command.type === "workspace.create") return { path: "/workspaces", method: "POST", body: command.input };
   const id = encodeURIComponent(command.id);
   switch (command.type) {
+    case "workspace.readMedia":
     case "workbench.context":
-      throw new Error("Workbench reads are dispatched directly.");
+      throw new Error("These reads are dispatched directly.");
     case "session.queuedMessages":
       return { path: `/sessions/${id}/queued-messages`, method: "GET" };
     case "session.queuedFollowUps":
@@ -181,6 +183,7 @@ export const createDeviceCommandExecutor = (deps: RelayDeps, projectId: string) 
     if (!(await inScope(command)))
       return { status: 404, body: { error: "Resource not found on this device in this project" } };
     context.signal.throwIfAborted();
+    if (command.type === "workspace.readMedia") return jsonSchema.parse(await readDeviceMedia(deps, command));
     return jsonSchema.parse(
       await executeWithDeviceAttachments(deps, projectId, command, async () => {
         context.signal.throwIfAborted();
