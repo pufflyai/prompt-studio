@@ -8,6 +8,7 @@ import {
   maxSlackFileBytes,
   type PostResult,
   type SlackFileResult,
+  type SlackTarget,
   slackMessageId,
 } from "./delivery";
 import { slackChannelId } from "./gateway-protocol";
@@ -214,8 +215,13 @@ export const openSlackOutbound = async ({
       return failure.kind === "uncertain" ? { kind: "rateLimited", retryAfterMs: 0 } : failure;
     }
   };
-  const checkWrite = async (channel: string, authorize?: () => Promise<DeliveryAuthorization>) => {
-    const unavailable = await checkThread(channel);
+  const checkWrite = async (
+    target: SlackTarget,
+    authorize?: () => Promise<DeliveryAuthorization>,
+    independent = false,
+  ) => {
+    // Independent destinations need only chat:write. Always recheck local permission.
+    const unavailable = independent && !target.threadTs ? undefined : await checkThread(target.channelId);
     if (unavailable || !authorize) return unavailable;
     const permission = await authorize().catch(() => "pending" as const);
     if (permission === "pending") return { kind: "authorizationPending" } as const;
@@ -280,7 +286,7 @@ export const openSlackOutbound = async ({
       if (target.teamId !== teamId || !slackChannelId.test(channel) || !threadTs || !slackMessageId.test(threadTs))
         return { kind: "rejected" };
       if (target.botUserId !== auth.user_id) return { kind: "accessDenied" };
-      const unavailable = await checkWrite(channel, authorize);
+      const unavailable = await checkWrite(target, authorize);
       if (unavailable) return unavailable;
       try {
         if (action.kind === "start") {
@@ -303,7 +309,7 @@ export const openSlackOutbound = async ({
         return postFailure(error);
       }
     },
-    async post({ target, text, authorize }): Promise<PostResult> {
+    async post({ target, text, authorize, independent }): Promise<PostResult> {
       if (
         target.teamId !== teamId ||
         !slackChannelId.test(target.channelId) ||
@@ -315,7 +321,7 @@ export const openSlackOutbound = async ({
       }
       if (target.threadTs || authorize) {
         if (target.threadTs && target.botUserId !== auth.user_id) return { kind: "accessDenied" };
-        const unavailable = await checkWrite(target.channelId, authorize);
+        const unavailable = await checkWrite(target, authorize, independent);
         if (unavailable) return unavailable;
       }
       try {

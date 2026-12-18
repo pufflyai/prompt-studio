@@ -806,3 +806,28 @@ test("Supervisor destinations stop queued direct sends and retries during source
   await writeBinding(storage, { ...source, enabled: false });
   expect(await allowed()).toBe(true);
 });
+
+test("a Supervisor reservation after dispatch confirmation stops an independent Slack post", async () => {
+  const { storage, admit } = await setup();
+  const queued = await admit();
+  expect(queued.sourceRevision).toBeUndefined();
+  expect(queued.target.threadTs).toBeUndefined();
+  let posts = 0;
+  const result = await dispatchDelivery({
+    id: queued.id,
+    journal: deliveryJournal(storage),
+    loadText: async () => "original text",
+    authorize: (delivery) => deliveryAllowed(storage, delivery, encoded.projectId, encoded.deviceId),
+    transport: {
+      async post({ authorize }) {
+        await writeBinding(storage, source);
+        if (authorize && !(await authorize())) return { kind: "accessDenied" };
+        posts++;
+        return { kind: "delivered", messageId: "1710000000.000001" };
+      },
+    },
+  });
+  expect((await readBinding(storage, source.channelId)).value).toEqual(source);
+  expect(posts).toBe(0);
+  expect(result).toMatchObject({ status: "failed", error: "access_denied", receipt: null });
+});
