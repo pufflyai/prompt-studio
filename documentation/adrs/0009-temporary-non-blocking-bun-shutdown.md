@@ -10,13 +10,13 @@ Runtime shutdown should await `server.stop(true)`, then close the application an
 
 ## External limitation
 
-Bun can leave the promise returned by `server.stop(true)` pending while Firefox holds the dashboard sync stream open. Prompt Studio cannot complete or cancel that Bun-owned promise. Awaiting it blocks application cleanup, leaves the runtime descriptor behind, and prevents `pstdio close` from finishing.
+Bun can leave the promise returned by `server.stop(true)` pending while Firefox holds the dashboard sync stream open. Prompt Studio cannot complete or cancel that Bun-owned promise. Awaiting it blocks application cleanup, leaves the runtime descriptor behind, and prevents `pst close` from finishing.
 
 ## Decision
 
 Start `server.stop(true)` without awaiting its promise. Continue by closing the application, removing the runtime descriptor, and exiting the owning process. Process exit closes any sockets that Bun has not finished closing.
 
-The shutdown unit test uses a server whose stop promise never resolves. The CLI browser test keeps the dashboard sync stream open in Firefox while `pstdio close` completes.
+The shutdown unit test uses a server whose stop promise never resolves. The CLI browser test keeps the dashboard sync stream open in Firefox while `pst close` completes.
 
 ## Trade-offs
 
