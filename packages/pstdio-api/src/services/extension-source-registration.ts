@@ -17,7 +17,7 @@ import {
   settlePreparedInstall,
 } from "../features/extensions/extension-install-transaction";
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
-import { failedWebviewId } from "../features/extensions/extension-webview-build-runner";
+import { failedWebviewIds } from "../features/extensions/extension-webview-build-runner";
 import { publishedExtensionsId } from "../features/extensions/publication/types";
 import type { RegisterInstalledSourceInput } from "./extension-service";
 
@@ -154,7 +154,7 @@ const shouldKeepRegistration = (
   input.sourceHash &&
   (existing.source_hash !== input.sourceHash ||
     // Reading accepted metadata does not validate the failed webview.
-    failedWebviewId(existing) !== undefined ||
+    failedWebviewIds(existing).length > 0 ||
     (existing.status === "loaded" && existing.version !== null));
 
 const registerRow = async (

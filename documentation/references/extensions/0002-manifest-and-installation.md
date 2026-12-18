@@ -219,8 +219,9 @@ Packaged hosts include verified PSX packages for Home, Sessions, Onboarding and 
   A webview request also rebuilds a bundle whose published module is missing, for example after its
   cache folder was removed. A webview request does not retry a failed build until the build's inputs
   change. Reload, a new install, or a change in the extension's folder builds it again.
-  Reload waits for the current result even when a watcher started the build. A failed current build
-  shows its error instead of the previous bundle. A result for a removed or replaced view is discarded.
+  Reload waits for the current result even when a watcher started the build. A compile error in an
+  existing entry shows the error page. If the entry or manifest is missing, the workbench can serve
+  the [verified accepted page](#recovering-an-extension-page). A result for a removed or replaced view is discarded.
 - Skill files are read from the installed folder. Editing a folder that ships skills or a
   `workspace.provision` hook re-provisions the workspaces of every project that runs it, so agent
   skill folders such as `.agents/skills` match the edit. A write that leaves the folder's content
@@ -503,6 +504,13 @@ two copies of the same extension apart.
 
 [API versioning](0014-api-versioning.md) defines the change levels, the one-step-per-release rule, and how APIs are deprecated and removed. When a release breaks the API, update your extension's code, then add a caret range for the new API version to `engines.pstdio`. When a release only adds APIs or fixes behavior, your existing range keeps working.
 
+## Recovering an extension page
+
+If a local webview entry or manifest disappears, the workbench can serve the verified page from the
+accepted revision. The error stays visible in Extensions. Restore the missing files or upgrade to a
+corrected source. A compile error in an existing entry still opens the error page. Fix the source
+and use **Reload**. Repairing one view leaves other views' errors in place.
+
 ## Source Layout
 
 ```txt
@@ -710,4 +718,4 @@ Agents and clients use the same API: `GET` and `POST
 `kind: "rollback"` with `extensionId`, package `revision` and `expectedRevision`;
 or `kind: "enabled"` with `extensionId`, `enabled` and `expectedRevision`.
 
-*Updated at: 2026-12-15*
+*Updated at: 2026-12-18*

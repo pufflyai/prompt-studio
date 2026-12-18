@@ -35,7 +35,7 @@ export const createInstalledExtensionRuntime = (input: {
   createRootWatcher?: typeof createExtensionRootWatcher;
   createSourceWatcher?: typeof createExtensionSourceWatcher;
   createWebviewBuildManager?: typeof createExtensionWebviewBuildManager;
-  eventBus?: Pick<EventBus, "subscribe">;
+  eventBus?: Pick<EventBus, "subscribe" | "emit">;
   extensionService: ReturnType<typeof createExtensionService>;
   harnessRegistry: HarnessRegistryService;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
@@ -200,7 +200,10 @@ export const createInstalledExtensionRuntime = (input: {
   const provisionWhenSourceChanged = async (sourcePath: string) => {
     // The root watcher handles a removed folder.
     if (!existsSync(sourcePath)) return;
+    // Background preparation can wait for enablement, which also needs source ownership.
     const sourceHash = await hashExtensionSourceAsync(sourcePath);
+    const restored = await input.extensionService.reconcileRestoredSource(sourcePath, sourceHash);
+    if (restored) input.eventBus?.emit("installed_extension_sources", "set", restored);
     if (provisionedSourceHashes.get(sourcePath) !== sourceHash) {
       await input.provisionWorkspacesUsingSource(sourcePath);
       provisionedSourceHashes.set(sourcePath, sourceHash);
