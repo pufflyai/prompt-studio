@@ -33,14 +33,16 @@ The [visual-change globs](../../../.github/labeler.yml) match the core paths des
 Each matching file must also pass these exclusions, including core files. A test alongside a visual change does not suppress the label.
 
 ```text
-!**/{test,tests,__tests__,testing,test-helpers,test-utils,test-support,*-fixtures,e2e,fixtures,fixture,__fixtures__,helpers,utils,docs,documentation,references,server,backend}/**
+!**/{test,tests,__tests__,testing,test-helpers,test-utils,test-support,*-fixtures,e2e,fixtures,fixture,__fixtures__,helpers,docs,documentation,references,server,backend}/**
 !**/*.{test,spec,server,helper,helpers,fixture,fixtures,d}.*
 !**/{test,testing,spec,server,helper,helpers,utils,fixture,fixtures}.*
 !**/*{test-fixture,test-support,test-helpers,test-utils,-fixture,-helper,-server}*
+!**/utils/**/*.{js,ts}
+!**/story-{runs,data,samples}.*
 !**/*.{md,mdx}
 ```
 
-The final `any-glob-to-any-file` list in [the mapping](../../../.github/labeler.yml#L99) names the remaining declarative view modules and embedded Canvas assets by path. Update that list when moving a view or adding one outside these naming conventions. Find candidates with `git grep -lE 'define(View|Page)\(' -- 'extensions/*/src/*.ts' '.pstdio/extensions/*/src/*.ts'`.
+The final `any-glob-to-any-file` list in [the mapping](../../../.github/labeler.yml#L101) names extension entry points with UI contributions, other declarative view modules and embedded Canvas assets by path. Shared JSX components under `utils` count as UI. Update that list when moving a view or adding one outside these naming conventions. Find candidates with `git grep -lE 'define(View|Page)\(' -- 'extensions/*/src/*.ts' '.pstdio/extensions/*/src/*.ts'`.
 
 Check the actual diff for visual effects outside these paths. The workflow classifies filenames and size. It cannot verify human review or demo evidence.
 
