@@ -408,6 +408,8 @@
   "conversationActionFailed": "会話の操作に失敗しました",
   "checkSessionsBeforeStarting": "開始し直す前にセッションを確認してください。",
   "checkLastMessageBeforeSending": "再送信する前に、最後のメッセージを確認してください。",
+  "videoLoop": "ループ再生",
+  "videoUnavailable": "動画を再生できません。",
   "imagePreviewUnavailable": "この画像はプレビューできません。",
   "conversationReadOnly": "この会話は読み取り専用です。",
   "startSessionWithMessage": "メッセージを送信して、このセッションを開始します。",

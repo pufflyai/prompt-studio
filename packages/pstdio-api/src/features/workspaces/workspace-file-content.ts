@@ -57,13 +57,32 @@ export const toApiEntry = (entry: WorkspaceMountEntry) => ({
   ...(entry.modifiedAt ? { modified_at: entry.modifiedAt } : {}),
 });
 
+export const openWorkspaceVideo = async (mount: ReturnType<typeof createWorkspaceFilesMount>, path: string) => {
+  const entry = await mount.resolveEntryPath(path);
+  if (entry.type !== "file") throw new UnsupportedWorkspaceFileError(`Expected a video file: ${path}`);
+  return Bun.file(entry.absolutePath);
+};
+
 export const readWorkspaceFile = async (
   workspace: { id: string },
   mount: ReturnType<typeof createWorkspaceFilesMount>,
   path: string,
 ) => {
-  const file = await mount.readFile(path, MAX_FILE_BYTES);
   const fileName = fileNameOf(path);
+  if (/\.mp4$/i.test(fileName)) {
+    const video = await openWorkspaceVideo(mount, path);
+    // Keep the binary preview contract. Only images include an inline data URL.
+    return {
+      workspace_id: workspace.id,
+      path,
+      file_name: fileName,
+      mime_type: "video/mp4",
+      size: video.size,
+      encoding: "base64" as const,
+      editable: false,
+    };
+  }
+  const file = await mount.readFile(path, MAX_FILE_BYTES);
   const mimeType = mimeTypeOf(fileName);
   if (isImageMimeType(mimeType)) {
     const base64 = Buffer.from(file.bytes).toString("base64");

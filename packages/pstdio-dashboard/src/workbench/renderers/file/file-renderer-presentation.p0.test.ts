@@ -46,3 +46,12 @@ describe("resolveFileRendererPresentation", () => {
     ).toEqual({ kind: "empty", isEditable: false });
   });
 });
+
+test("MP4 previews are read-only even when the workspace requests Monaco", () => {
+  for (const file of [{ fileName: "Demo.MP4" }, { mimeType: "video/mp4" }]) {
+    expect(resolveFileRendererPresentation({ ...file, textRenderer: "monaco" }, true)).toEqual({
+      kind: "video",
+      isEditable: false,
+    });
+  }
+});

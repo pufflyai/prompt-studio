@@ -25,6 +25,7 @@ export interface RegisterWorkbenchExtensionFileRenderersInput {
   workbench: WorkbenchModuleContext;
   nativeDocuments?: NativeDocumentsClient;
   textEditing?: TextEditingTransportClient;
+  openWorkspaceMedia?: NonNullable<FileRendererContent["workspaceMedia"]>["open"];
   createDocumentImageFiles?(owner: {
     projectId: string;
     extensionId: string;
@@ -160,7 +161,16 @@ const registerFileRenderer = (input: RegisterWorkbenchExtensionFileRenderersInpu
                   resourceId: resource.id,
                 })
               : undefined;
-          return attachFileStorageVersions({ ...content, imageFiles }, result);
+          const workspaceMedia =
+            input.openWorkspaceMedia &&
+            resource?.type === "workspace" &&
+            resource.extensionId === "pstdio" &&
+            resource.projectId === input.projectId &&
+            content.filePath &&
+            content.filePath === resource.metadata?.workspaceFilePath
+              ? { id: resource.id, open: input.openWorkspaceMedia }
+              : undefined;
+          return attachFileStorageVersions({ ...content, imageFiles, workspaceMedia }, result);
         },
         save: record.saveHandlerId
           ? async (resource, content, origin, loaded, signal) => {

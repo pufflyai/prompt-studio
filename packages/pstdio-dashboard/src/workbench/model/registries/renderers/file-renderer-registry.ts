@@ -23,6 +23,7 @@ export interface FileRendererContent extends TextFilePresentation {
   mimeType?: string;
   content?: string;
   dataUrl?: string;
+  workspaceMedia?: { id: string; open: (id: string, path: string, signal: AbortSignal) => Promise<string> };
   // Shown by the editor when the content is empty (editable text only).
   placeholder?: string;
   /** Override contribution-level save support for one loaded file. */
