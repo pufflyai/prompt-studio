@@ -73,7 +73,7 @@ const reportStartupError = (error: Error) => {
       event: "serve.startup.error",
       err: error,
     },
-    "pstdio serve failed to start",
+    "pst serve failed to start",
   );
 };
 
@@ -160,7 +160,7 @@ const publishBoundRuntime = (input: {
 };
 
 const logServeUrls = (host: string, baseUrl: string, log: ServeAppDeps["log"]) => {
-  log(`pstdio serve: ${baseUrl}\n`);
+  log(`pst serve: ${baseUrl}\n`);
   log(`  Dashboard: ${baseUrl}\n`);
   log(`  API:       ${baseUrl}/v1\n`);
   if (host === "0.0.0.0" || host === "::") {
@@ -250,7 +250,7 @@ export const createServeApp = (overrides: Partial<ServeAppDeps> = {}) => {
       });
 
       const boundPort = server.port || port;
-      if (!boundPort) throw new Error("pstdio serve did not report its bound port");
+      if (!boundPort) throw new Error("pst serve did not report its bound port");
       const baseUrl = runtimeHost ? `http://127.0.0.1:${boundPort}` : `http://${host}:${boundPort}`;
       const publishRuntime = () => {
         if (runtime) publishBoundRuntime({ baseUrl, log: deps.log, runtime });

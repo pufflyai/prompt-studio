@@ -40,7 +40,7 @@ const writeExtension = (root: string) => {
   return root;
 };
 
-describe("pstdio extensions add with a relative source", () => {
+describe("pst extensions add with a relative source", () => {
   test(
     "installs the current folder from inside a linked project",
     () => {

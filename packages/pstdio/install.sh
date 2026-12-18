@@ -44,22 +44,19 @@ detect_platform() {
 }
 
 download() {
-  URL="$1"
-  DEST="$2"
-
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "$URL" -o "$DEST"
+    curl -fsSL "$1" -o "$2"
   elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$DEST" "$URL"
+    wget -qO "$2" "$1"
   else
-    echo "Error: curl or wget is required to download pstdio." >&2
+    echo "Error: curl or wget is required to download pst." >&2
     exit 1
   fi
 }
 
 verify_checksum() {
   ASSET="$1"
-  DEST="$2"
+  CHECKED_FILE="$2"
   CHECKSUMS_URL="${RELEASE_URL}/checksums.sha256"
   CHECKSUMS_FILE=$(mktemp)
 
@@ -78,9 +75,9 @@ verify_checksum() {
   fi
 
   if command -v sha256sum >/dev/null 2>&1; then
-    ACTUAL=$(sha256sum "$DEST" | awk '{print $1}')
+    ACTUAL=$(sha256sum "$CHECKED_FILE" | awk '{print $1}')
   elif command -v shasum >/dev/null 2>&1; then
-    ACTUAL=$(shasum -a 256 "$DEST" | awk '{print $1}')
+    ACTUAL=$(shasum -a 256 "$CHECKED_FILE" | awk '{print $1}')
   else
     echo "Warning: sha256sum/shasum not found, skipping checksum verification." >&2
     return 0
@@ -90,7 +87,7 @@ verify_checksum() {
     echo "Error: Checksum mismatch for $ASSET" >&2
     echo "  Expected: $EXPECTED" >&2
     echo "  Actual:   $ACTUAL" >&2
-    rm -f "$DEST"
+    rm -f "$CHECKED_FILE"
     exit 1
   fi
 
@@ -111,24 +108,41 @@ fi
 
 DEST="${INSTALL_DIR}/${BIN_NAME}"
 
-echo "Downloading pstdio for ${PLATFORM}..."
-download "$URL" "$DEST"
-verify_checksum "$ASSET" "$DEST"
-chmod +x "$DEST"
+# Retain the published asset name and the original command for existing scripts.
+if [ -L "$DEST" ] || { [ -e "$DEST" ] && [ ! -f "$DEST" ]; }; then
+  echo "Refusing to replace $DEST. Check the existing installation first." >&2
+  exit 1
+fi
 
-echo "Installed pstdio to ${DEST}"
+echo "Downloading pst for ${PLATFORM}..."
+STAGED=$(mktemp "${INSTALL_DIR}/.pst-install.XXXXXX")
+trap 'rm -f "$STAGED"' EXIT
+download "$URL" "$STAGED"
+verify_checksum "$ASSET" "$STAGED"
+chmod 755 "$STAGED"
+mv -f "$STAGED" "$DEST"
+
+COMMAND="${INSTALL_DIR}/pst"
+if [ ! -e "$COMMAND" ] && [ ! -L "$COMMAND" ] && ! command -v pst >/dev/null 2>&1; then
+  ln -s "$BIN_NAME" "$COMMAND"
+fi
+if [ ! "$COMMAND" -ef "$DEST" ]; then
+  echo "An existing pst command was left in place. Use $DEST to run Prompt Studio." >&2
+  COMMAND="$DEST"
+fi
+echo "Installed Prompt Studio CLI at $COMMAND"
 
 # Verify the binary works
 if "$DEST" --version >/dev/null 2>&1; then
-  echo "pstdio $("$DEST" --version) is ready."
+  echo "$COMMAND $("$DEST" --version) is ready."
 else
-  echo "Warning: pstdio installed but --version check failed." >&2
+  echo "Warning: Prompt Studio CLI installed but --version check failed." >&2
 fi
 
 # Remind about PATH if using ~/.local/bin
 if [ "$INSTALL_DIR" = "${HOME}/.local/bin" ]; then
   case ":${PATH}:" in
     *":${INSTALL_DIR}:"*) ;;
-    *) echo "Add ${INSTALL_DIR} to your PATH to use pstdio globally." ;;
+    *) echo "Add ${INSTALL_DIR} to your PATH to use the CLI globally." ;;
   esac
 fi

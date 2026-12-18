@@ -4,7 +4,7 @@ import { requestRuntimeShutdown, waitForRuntimeExit } from "@/features/runtime/r
 import { discoverRuntime } from "@/features/runtime/runtime-descriptor";
 
 export const command = "close";
-export const describe = "Gracefully stop the shared pstdio runtime";
+export const describe = "Gracefully stop the shared pst runtime";
 
 export const builder = (yargs: Argv) =>
   yargs.option("force", {

@@ -10,7 +10,7 @@ export const workspaceExtensions = (root: string) => {
     const path = join(directory, entry.name, "package.json");
     if (!entry.isDirectory() || !existsSync(path)) return [];
     const manifest = JSON.parse(readFileSync(path, "utf8"));
-    if (!manifest.publisher || !manifest.engines?.pstdio) return [];
+    if (!manifest.publisher || !(manifest.engines?.pstdio ?? manifest.engines?.pst)) return [];
     return [
       { id: `${manifest.publisher}.${manifest.name}`, name: String(manifest.name), dir: `extensions/${entry.name}` },
     ];

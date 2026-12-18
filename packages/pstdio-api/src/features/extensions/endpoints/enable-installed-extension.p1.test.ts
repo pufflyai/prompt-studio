@@ -101,7 +101,7 @@ describe("POST /v1/projects/:projectId/extensions/installed/:installName/enable"
     expect(instance?.installedSource.source_path).toBe(ownCopy);
   });
 
-  test("rejects a source installed under a different pstdio home", async () => {
+  test("rejects a source installed under a different pst home", async () => {
     const project = await createProject("Foreign Home Rejected");
 
     const foreignHome = join(tempRoot, "other-home");
@@ -112,7 +112,7 @@ describe("POST /v1/projects/:projectId/extensions/installed/:installName/enable"
       root: foreignHome,
       version: "1.0.0",
     });
-    // Mark the other directory as a pstdio home.
+    // Mark the other directory as a pst home.
     mkdirSync(join(foreignHome, "pstdio.db"), { recursive: true });
 
     const res = await enableLab(project.id, foreignCopy);
@@ -122,7 +122,7 @@ describe("POST /v1/projects/:projectId/extensions/installed/:installName/enable"
     expect(body.error).toContain("PSTDIO_HOME");
   });
 
-  test("still enables arbitrary local sources outside any pstdio home", async () => {
+  test("still enables arbitrary local sources outside any pst home", async () => {
     const project = await createProject("Plain Local Source");
 
     const sourcePath = join(tempRoot, "elsewhere", "lab");

@@ -17,7 +17,7 @@ const run = (args: string) => runPstdio(args, process.cwd(), { PSTDIO_API_URL: a
 
 const runSafe = (args: string) => runPstdioSafe(args, process.cwd(), { PSTDIO_API_URL: api.url });
 
-describe("pstdio projects delete", () => {
+describe("pst projects delete", () => {
   test(
     "deletes an existing project",
     async () => {

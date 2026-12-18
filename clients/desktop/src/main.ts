@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, shell } from "electron";
 import { createLogger, resolveDefaultLogPath } from "pstdio-logging";
-import { resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
+import { applyRuntimeEnvironment, resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
 import { createMacOSCliSetup } from "./cli/macos-cli-setup";
 import { runWindowsInstallerEvent, windowsInstallerEvent } from "./cli/windows-installer";
 import { formatDesktopDiagnostics } from "./diagnostics/diagnostics";
@@ -36,6 +36,7 @@ import { connectResourceLinks } from "./windows/resource-links";
 import { DesktopWindowController, type WorkbenchLoadFailure } from "./windows/window-controller";
 import { DesktopWorkbenchStateStore } from "./windows/workbench-state-store";
 
+applyRuntimeEnvironment(process.env);
 const logger = createLogger({ component: "desktop", level: "info", service: "pstdio-desktop", sync: true });
 observeDesktopFailures(logger);
 const descriptorPath = resolvePstdioRuntimeDescriptorPath();

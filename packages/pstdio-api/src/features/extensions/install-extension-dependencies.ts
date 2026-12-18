@@ -96,7 +96,7 @@ export const shouldInstallDependencies = (targetPath: string) => {
 };
 
 // Prompt Studio installs extension dependencies with bun only: a packaged build runs the bundled bun
-// (the compiled pstdio binary), and from-source runs bun on PATH. Extensions never choose a package
+// (the compiled pst binary), and from-source runs bun on PATH. Extensions never choose a package
 // manager — bun installs npm-published packages fine and reuses the warm bun cache.
 //
 // Installing never runs package code. `--ignore-scripts` skips lifecycle scripts of the package and

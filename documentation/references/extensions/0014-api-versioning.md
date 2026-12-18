@@ -248,7 +248,7 @@ From the release after 0.43.x, the check output names what it checked:
 
 | Check | Text output | `--json` |
 | --- | --- | --- |
-| `pst extensions check <path>` | `Checked: source folder <path>`, then `This pst: extension API <version> (pst <version>, SDK <version>)` and `Manifest engines.pstdio: <range>`. When the range rejects this `pst`'s API version, a last line explains what to do. | `target: { kind: "source", path }`, `versions: { cli, extensionApi, sdk, manifestRange }`, and the result in `check`. |
+| `pst extensions check <path>` | `Checked: source folder <path>`, then `This pst: extension API <version> (pst <version>, SDK <version>)` and `Manifest extension API range: <range>`. When the range rejects this `pst`'s API version, a last line explains what to do. | `target: { kind: "source", path }`, `versions: { cli, extensionApi, sdk, manifestRange }`, and the result in `check`. |
 | `pst extensions check` with no path | `Checked: extensions installed on the host at <URL> for project <id>`, then the `This pst` line and one section per scope. | `target: { kind: "installed", projectId, host }`, `versions: { cli, extensionApi, sdk }`, and one result per checked folder in `checks`, each with its `scope` (`user` or `repo`). |
 
 In 0.43.x, the installed check prints `CLI`, `Extension API`, `SDK`, and `Dashboard (bundled)` lines, which all describe the `pst` you ran. The source check prints only the result in text mode. Its `--json` has `versions` with a `dashboard` field, and the result in `check`. Installed `--json` has no `target`, and its `checks` entries have no `scope`.

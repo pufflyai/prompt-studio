@@ -76,7 +76,7 @@ export const compatibilityError = (
     : null;
 };
 
-// User-global sources live directly in `<pstdio home>/extensions`. The home folder is usually
+// User-global sources live directly in `<pst home>/extensions`. The home folder is usually
 // named `.pstdio` itself, so the repo pattern `<repo>/.pstdio/extensions/` alone would misread
 // global installs as repo-local.
 const sourceScope = (sourcePath: string) => {

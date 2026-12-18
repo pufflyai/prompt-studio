@@ -15,7 +15,7 @@ afterAll(async () => {
 
 const run = (args: string) => runPstdio(args, process.cwd(), { PSTDIO_API_URL: api.url });
 
-describe("pstdio projects list", () => {
+describe("pst projects list", () => {
   test(
     "shows empty message when no projects exist",
     () => {

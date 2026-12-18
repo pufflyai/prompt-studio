@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 
 export type PstdioPathsEnv = Record<string, string | undefined> & {
   HOME?: string | undefined;
+  PST_HOME?: string | undefined;
   PSTDIO_HOME?: string | undefined;
 };
 
@@ -39,7 +40,7 @@ export const relativeEmbeddedFileName = (value: string, directory: string) => {
 export const resolvePstdioHome = (input: ResolvePstdioHomeInput = {}) => {
   const env = input.env ?? process.env;
   const homePath = resolveUserHome({ ...input, env });
-  const configured = env.PSTDIO_HOME?.trim();
+  const configured = (env.PSTDIO_HOME ?? env.PST_HOME)?.trim();
 
   return resolve(expandHomePath(configured || join(homePath, ".pstdio"), homePath));
 };
@@ -95,3 +96,5 @@ export {
   registerFileMutationWorker,
 } from "./file-mutation-worker";
 export { isProcessAlive, isProcessGroupAlive } from "./process-liveness";
+
+export { applyRuntimeEnvironment } from "./runtime-environment";

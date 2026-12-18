@@ -115,7 +115,7 @@ describe("extensions check", () => {
     await expect(createHandler(deps)({ source } as never)).rejects.toThrow("error(s)");
     const output = deps.log.mock.calls[0]![0];
     expect(output).toContain(`Checked: source folder ${source}`);
-    expect(output).toContain("Manifest engines.pstdio: ^99.0.0");
+    expect(output).toContain("Manifest extension API range: ^99.0.0");
     expect(output).toContain(`this pst provides ${EXTENSION_API_VERSION}`);
     expect(output).not.toContain("this host");
   });

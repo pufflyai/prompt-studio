@@ -29,7 +29,7 @@ const createInitializedRepo = (name: string) => {
   return repo;
 };
 
-describe("pstdio pstdio.planner archive-ticket", () => {
+describe("pst pstdio.planner archive-ticket", () => {
   test(
     "archived ticket is hidden by default and included with --archived flag",
     () => {
@@ -91,7 +91,7 @@ describe("pstdio pstdio.planner archive-ticket", () => {
   );
 });
 
-describe("pstdio pstdio.planner unarchive-ticket", () => {
+describe("pst pstdio.planner unarchive-ticket", () => {
   test(
     "returns an archived ticket to the default list",
     () => {

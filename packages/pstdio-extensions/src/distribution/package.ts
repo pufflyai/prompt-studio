@@ -8,6 +8,7 @@ import { extensionStorageDirectory } from "../artifacts/extension-storage-path";
 import { createExtensionIgnoreMatcher } from "../authoring/extension-ignore";
 import { MAX_EXTENSION_ICON_BYTES } from "../runtime/extension-icon";
 import { readExtensionPack } from "../runtime/extension-pack";
+import { manifestFields } from "../runtime/manifest-fields";
 import { extractFiles } from "./extract-files";
 import { createPackageArchive } from "./package-archive";
 
@@ -29,7 +30,7 @@ const safePath = (path: string) =>
 
 export const packageMetadata = (raw: Record<string, unknown>) => {
   const { name, publisher, version, main } = raw;
-  const engines = raw.engines as { pstdio?: unknown } | undefined;
+  const { engine, conflict } = manifestFields(raw);
   if (
     typeof name !== "string" ||
     !segment.test(name) ||
@@ -39,10 +40,11 @@ export const packageMetadata = (raw: Record<string, unknown>) => {
     !packageVersion.test(version) ||
     typeof main !== "string" ||
     !safePath(main.replace(/^\.\//, "")) ||
-    typeof engines?.pstdio !== "string" ||
-    !parseExtensionApiDeclaration(engines.pstdio)
+    conflict ||
+    typeof engine !== "string" ||
+    !parseExtensionApiDeclaration(engine)
   ) {
-    throw new Error("Invalid extension package identity, version, entry point or engines.pstdio");
+    throw new Error("Invalid extension package identity, version, entry point or extension manifest");
   }
   const id = `${publisher}.${name}`;
   const extensionPack = readExtensionPack(raw.extensionPack, id);
@@ -52,7 +54,7 @@ export const packageMetadata = (raw: Record<string, unknown>) => {
     publisher,
     version,
     main,
-    enginesPstdio: engines.pstdio,
+    enginesPstdio: engine,
     ...(extensionPack ? { extensionPack } : {}),
   };
 };

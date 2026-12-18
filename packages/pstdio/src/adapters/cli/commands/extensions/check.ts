@@ -63,7 +63,7 @@ const checkSource = async (deps: Deps, argv: Arguments<ExtensionsCheckArgs>, sou
       : [
           `Checked: source folder ${path} (not installed, so no host took part)`,
           toolLine,
-          `Manifest engines.pstdio: ${manifestRange ?? "not declared"}`,
+          `Manifest extension API range: ${manifestRange ?? "not declared"}`,
           "",
           formatCheckReport(check),
         ].join("\n"),
@@ -87,7 +87,7 @@ const checkInstalled = async (deps: Deps, argv: Arguments<ExtensionsCheckArgs>) 
       ? JSON.stringify({ target, versions: toolVersions, checks }, null, 2)
       : [
           `Checked: extensions installed on the host at ${target.host} for project ${projectId}`,
-          `${toolLine}. The host checks engines.pstdio with its own extension API version.`,
+          `${toolLine}. The host checks the declared extension API range with its own extension API version.`,
           ...checks.map((check) => `\n${check.scope} extensions\n${formatExtensionsCheck(check)}`),
         ].join("\n"),
   );

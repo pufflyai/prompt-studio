@@ -239,7 +239,7 @@ describe("installExtensionSource", () => {
     });
   });
 
-  test("uses the compiled pstdio binary as Bun in packaged runtime", async () => {
+  test("uses the compiled pst binary as Bun in packaged runtime", async () => {
     const source = join(root, "source-extension");
     makeExtension(source);
     writeManifest(source, { packageManager: "bun@1.3.13" });

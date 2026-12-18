@@ -371,11 +371,11 @@ test("packaged CLI exposes Cloud project copy and deletion commands", () => {
     ["deletion-status"],
     ["list", "--cloud"],
   ] as const) {
-    expect(help.stdout).toContain(`pstdio projects ${command}`);
+    expect(help.stdout).toContain(`pst projects ${command}`);
     const subcommand = spawnSync(PACKAGED_BINARY_PATH, ["projects", command, "--help"], { encoding: "utf8" });
     expect(subcommand.status).toBe(0);
     expect(subcommand.stdout.split("\n")[0]).toBe(
-      command === "list" ? "pstdio projects list" : `pstdio projects ${command} <project-id>`,
+      command === "list" ? "pst projects list" : `pst projects ${command} <project-id>`,
     );
     if (flag) expect(subcommand.stdout).toContain(flag);
   }
@@ -385,8 +385,8 @@ test("packaged CLI includes automation and machine authentication", () => {
   const result = spawnSync(PACKAGED_BINARY_PATH, ["--help"], { encoding: "utf8" });
 
   expect(result.status).toBe(0);
-  expect(result.stdout).toContain("pstdio automation [command]");
-  expect(result.stdout).toContain("pstdio auth [command]");
+  expect(result.stdout).toContain("pst automation [command]");
+  expect(result.stdout).toContain("pst auth [command]");
 
   // Reads only this device's desktop app, so an empty home starts no runtime.
   const home = mkdtempSync(join(tmpdir(), "packaged-performance-"));

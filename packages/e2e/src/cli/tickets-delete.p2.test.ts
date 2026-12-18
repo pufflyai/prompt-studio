@@ -29,7 +29,7 @@ const createInitializedRepo = (name: string) => {
   return repo;
 };
 
-describe("pstdio pstdio.planner delete-ticket", () => {
+describe("pst pstdio.planner delete-ticket", () => {
   test(
     "deleted ticket no longer appears in list",
     () => {
