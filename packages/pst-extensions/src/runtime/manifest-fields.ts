@@ -1,11 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
+import { usesShortManifest } from "pst-api-contracts/extension-host";
 import { parseExtensionApiDeclaration } from "pst-api-contracts/extension-kernel";
 
 // An existing engines.pstdio declaration always selects the original contract.
 // Older extensions could already have unrelated fields named pst.
 export const manifestFields = (raw: Record<string, unknown>) => {
-  const engines = raw.engines as Record<string, unknown> | undefined;
-  if (engines?.pstdio !== undefined || engines?.pst === undefined)
+  const engines = (raw.engines ?? {}) as Record<string, unknown>;
+  if (!usesShortManifest(raw))
     return { engine: engines?.pstdio, metadata: raw.pstdio, key: "pstdio" as const, error: undefined };
 
   const conflict = raw.pstdio !== undefined && raw.pst !== undefined && !isDeepStrictEqual(raw.pst, raw.pstdio);

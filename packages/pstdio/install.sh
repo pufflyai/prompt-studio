@@ -114,6 +114,16 @@ if [ -L "$DEST" ] || { [ -e "$DEST" ] && [ ! -f "$DEST" ]; }; then
   exit 1
 fi
 
+# Previous standalone downloads predate install receipts. Check for both
+# embedded runtime strings without running an unknown program from PATH.
+if [ -f "$DEST" ] && ! {
+  LC_ALL=C grep -aFq 'PSTDIO_DISABLE_EMBED_MANIFEST' "$DEST" &&
+  LC_ALL=C grep -aFq 'pstdio serve:' "$DEST"
+}; then
+  echo "Refusing to overwrite an unrecognized command at $DEST." >&2
+  exit 1
+fi
+
 echo "Downloading pst for ${PLATFORM}..."
 STAGED=$(mktemp "${INSTALL_DIR}/.pst-install.XXXXXX")
 trap 'rm -f "$STAGED"' EXIT

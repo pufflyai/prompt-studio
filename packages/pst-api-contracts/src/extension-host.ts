@@ -21,3 +21,9 @@ export type ExtensionReloadTarget = { extensionId: string; instanceId?: string }
 // A published alternative requires a separate decision to switch sources.
 export const selectExtensionUpgradeCandidates = <T extends { canUpgrade: boolean }>(extensions: T[]) =>
   extensions.filter(({ canUpgrade }) => canUpgrade);
+
+// A legacy manifest can already use unrelated pst keys. Only engines.pst alone opts in.
+export const usesShortManifest = (raw: Record<string, unknown>) => {
+  const engines = raw.engines as Record<string, unknown> | undefined;
+  return engines?.pstdio === undefined && engines?.pst !== undefined;
+};

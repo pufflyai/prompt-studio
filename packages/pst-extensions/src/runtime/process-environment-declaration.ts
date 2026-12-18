@@ -13,13 +13,15 @@ export const isReservedProcessEnvironmentName = (name: string) => {
 };
 
 /** Validates `pstdio.processEnvironment`: unique, exact variable names outside the reserved set. */
-export const parseProcessEnvironmentDeclaration = (value: unknown) => {
+export const parseProcessEnvironmentDeclaration = (value: unknown, options?: { legacy?: boolean }) => {
   if (!Array.isArray(value)) return { error: "pstdio.processEnvironment must be an array of variable names" };
   const names: string[] = [];
   for (const name of value) {
     if (typeof name !== "string" || !NAME_PATTERN.test(name))
       return { error: `pstdio.processEnvironment entry ${JSON.stringify(name)} must be an exact variable name` };
     if (names.includes(name)) return { error: `pstdio.processEnvironment lists ${name} more than once` };
+    // Keep an installed legacy extension usable without honoring a newly reserved grant.
+    if (options?.legacy && reservedRuntimeTokens.includes(name.toUpperCase())) continue;
     if (isReservedProcessEnvironmentName(name))
       return { error: `pstdio.processEnvironment cannot request ${name}: the name is reserved for Prompt Studio` };
     names.push(name);
