@@ -123,6 +123,16 @@ finished its refresh assertions and awaited application shutdown, then failed
 synchronous temporary-directory removal with `EPERM`. Application shutdown already
 awaits startup background tasks. The fixture still propagates exhausted cleanup.
 
+The [Windows ARM64 consumer check](https://github.com/pufflyai/prompt-studio/actions/runs/50390250545/job/155475360537)
+finished the public package assertions and then Bun's synchronous removal returned
+`EFAULT` on the temporary installation. The log does not identify a specific file
+or handle. On Windows the verifier runs the existing Node asynchronous removal
+policy once, passes the owned path as a literal argument and waits for completion.
+A failed cleanup still fails verification. The compiled Pi fixture uses the same
+asynchronous removal options after [Windows returned EBUSY](https://github.com/pufflyai/prompt-studio/actions/runs/50390250545/job/155475357989)
+on the directory containing its executable. Keep both fixture checks in native
+qualification before restoring synchronous removal.
+
 ## Removal
 
 Recheck the upstream implementation when the CI Node version changes. Once both

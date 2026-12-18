@@ -39,7 +39,8 @@ jobs:
   installed_cli:
     name: ${{ matrix.harness.extension }} (${{ matrix.version }}${{ matrix.harness.os && ', Windows' || '' }})
     runs-on: ${{ matrix.harness.os || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    # Checkout, Node setup and the CLI install share this job with the functional test.
+    timeout-minutes: 20
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
