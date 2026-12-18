@@ -74,6 +74,30 @@
         "extensionId": "pstdio.notes",
         "id": "notes.resolve-opening"
       }
+    },
+    {
+      "resourceKind": {
+        "kind": "resource-kind",
+        "extensionId": "pstdio.github",
+        "id": "pull-request"
+      },
+      "opener": {
+        "kind": "command",
+        "extensionId": "pstdio.github",
+        "id": "resolve-opening"
+      }
+    },
+    {
+      "resourceKind": {
+        "kind": "resource-kind",
+        "extensionId": "pstdio.github",
+        "id": "ci-run"
+      },
+      "opener": {
+        "kind": "command",
+        "extensionId": "pstdio.github",
+        "id": "resolve-opening"
+      }
     }
   ]
 }

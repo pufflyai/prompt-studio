@@ -1,4 +1,5 @@
 {
+  "relatedResources.type": "リソースの種類",
   "page.create": "ワークスペースを作成",
   "page.workspaces": "ワークスペース",
   "action.create": "ワークスペースを作成",
