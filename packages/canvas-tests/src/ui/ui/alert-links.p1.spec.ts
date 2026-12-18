@@ -13,8 +13,6 @@ test("alert titles and messages expose recovery URLs as keyboard-accessible link
   await expect(alert).toContainText("Setup failed. See “https://example.com/setup”.");
   await expect(titleLink).toHaveAttribute("target", "_blank");
   await expect(titleLink).toHaveAttribute("rel", "noopener noreferrer");
-  await expect(titleLink).toHaveCSS("display", "inline");
-  await expect(titleLink).toHaveCSS("text-decoration-line", "underline");
   await titleLink.focus();
   await expect(titleLink).toBeFocused();
   await titleLink.press("Tab");

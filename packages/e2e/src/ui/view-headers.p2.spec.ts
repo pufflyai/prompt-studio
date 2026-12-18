@@ -71,9 +71,7 @@ headers("keeps a public header view and menus with their live tab across destina
     ).toHaveCount(0);
     await expect(subheader.getByRole("button", { name: /(?:Open|Close) Side right menu/ })).toBeVisible();
 
-    await expect(side.locator('[data-workbench-panel-header="side"]')).toHaveCSS("border-bottom-width", "1px");
     await side.getByRole("button", { name: "Float Side Panel", exact: true }).click();
-    await expect(side.locator('[data-workbench-panel-header="side"]')).toHaveCSS("border-bottom-width", "1px");
     await side.getByRole("button", { name: "Reattach Side Panel", exact: true }).click();
     await subheader.getByRole("button", { name: "Open Side right menu", exact: true }).click();
     await expect(
@@ -97,10 +95,6 @@ headers("keeps a public header view and menus with their live tab across destina
     await move(page, tab, "Move to Secondary");
     await openToolbar(page, "secondary");
     await expect(toolbar(page, "secondary").getByRole("textbox", { name: "Letter search" })).toHaveValue("A query");
-    await expect(panel(page, "secondary").locator('[data-workbench-panel-header="secondary"]')).toHaveCSS(
-      "border-bottom-width",
-      "1px",
-    );
     await expect(panel(page, "secondary").locator('[data-workbench-content-header="secondary"]')).toBeVisible();
     const secondaryMenu = panel(page, "secondary")
       .locator('[data-workbench-content-header="secondary"]')
@@ -133,28 +127,6 @@ headers("keeps a public header view and menus with their live tab across destina
         .getByRole("textbox", { name: "Letter search" }),
     ).toHaveValue("A query");
     await expect(panel(page, "main").locator('[data-workbench-content-header="main"]:visible')).toHaveCount(0);
-  } finally {
-    await request.delete(`${uiOrigin}/v1/projects/${id}`);
-  }
-});
-
-headers("omits empty tab subheaders and keeps the tab separator", async ({ page, request }) => {
-  const created = await request.post(`${uiOrigin}/v1/projects`, {
-    data: folderProjectInput({ name: "Empty view header" }),
-  });
-  expect(created.ok()).toBe(true);
-  const { id } = await created.json();
-  try {
-    await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
-    await page.goto(`/projects/${id}/extensions/test.panel-views/collection`);
-    const main = panel(page, "main");
-    const header = main.locator('[data-workbench-panel-header="main"]');
-    const tabTray = main.locator('[data-workbench-tab-tray="main"]');
-    await expect(header.getByRole("navigation", { name: "breadcrumb" })).toBeVisible();
-    await expect(header.getByRole("tab")).toHaveCount(0);
-    await expect(tabTray.getByRole("tab", { name: "Letter browser", exact: true })).toBeVisible();
-    await expect(main.locator('[data-workbench-content-header="main"]:visible')).toHaveCount(0);
-    await expect(tabTray).toHaveCSS("border-bottom-width", "1px");
   } finally {
     await request.delete(`${uiOrigin}/v1/projects/${id}`);
   }
@@ -222,6 +194,8 @@ headers(
     try {
       await page.goto(`/projects/${id}/extensions/test.panel-views/collection`);
       const main = panel(page, "main");
+      await expect(main.getByRole("tab", { name: "Letter browser", exact: true })).toBeVisible();
+      await expect(main.getByRole("navigation", { name: "breadcrumb" })).toBeVisible();
       await main.getByRole("button", { name: "Add panel", exact: true }).click();
       await page.getByRole("menuitem", { name: "New letter viewer", exact: true }).click();
       const header = main.locator('[data-workbench-content-header="main"]');

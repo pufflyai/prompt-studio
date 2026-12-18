@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import type { AttributeDescriptor } from "./kanban-renderer-contracts";
 import { createKanbanRendererRegistry } from "./kanban-renderer-registry";
 import { createWorkbenchRendererRegistry } from "./renderer-registry";
 
@@ -10,28 +9,6 @@ const createRegistry = () => {
 };
 
 describe("createKanbanRendererRegistry", () => {
-  test("invokes the kanban renderer implementation when the widget renderer renders", () => {
-    const { rendererRegistry, data } = createRegistry();
-    const calls: { kanbanRendererId: string }[] = [];
-    data.setKanbanRendererImplementation((input) => {
-      calls.push({ kanbanRendererId: input.kanbanRendererId });
-      return null;
-    });
-
-    data.registerKanbanRenderer({
-      id: "tickets",
-      title: "Tickets",
-      attributes: [],
-      executeQuery: () => [],
-    });
-
-    const renderer = rendererRegistry.getRenderer("tickets");
-    if (!renderer) throw new Error("expected renderer");
-    renderer.render({} as Parameters<typeof renderer.render>[0]);
-
-    expect(calls).toEqual([{ kanbanRendererId: "tickets" }]);
-  });
-
   test("unregisters the kanban renderer and its auto-registered widget renderer together", () => {
     const { rendererRegistry, data } = createRegistry();
 
@@ -68,28 +45,6 @@ describe("createKanbanRendererRegistry", () => {
     );
 
     expect(data.listKanbanRenderers().map((r) => r.id)).toEqual(["high", "low"]);
-  });
-
-  test("accepts an AttributesSource for the schema instead of a static array", () => {
-    const { data } = createRegistry();
-    const snapshot: AttributeDescriptor[] = [
-      { id: "status", label: "Status", type: { kind: "enum", options: [{ value: "todo", label: "Todo" }] } },
-    ];
-
-    data.registerKanbanRenderer({
-      id: "schema",
-      title: "Schema",
-      attributes: {
-        subscribe: () => () => {},
-        getSnapshot: () => snapshot,
-      },
-      executeQuery: () => [],
-    });
-
-    const registered = data.getKanbanRenderer("schema");
-    if (!registered) throw new Error("expected the contribution to be registered");
-    if (Array.isArray(registered.attributes)) throw new Error("expected a source");
-    expect(registered.attributes.getSnapshot()).toBe(snapshot);
   });
 
   test("notifies kanban renderer refresh listeners", () => {

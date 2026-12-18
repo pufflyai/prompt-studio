@@ -148,36 +148,21 @@ describe("getWorktreeDiff", () => {
     expect(diff.files[0].newContent).toBe("");
   });
 
-  test("includes uncommitted staged and unstaged changes", async () => {
+  test("counts staged and untracked additions together", async () => {
     const wtPath = join(repo.dir, "wt-diff-dirty");
     await createWorktree({ repoRoot: repo.dir, branch: "task/dirty", path: wtPath });
-
     await Bun.write(join(wtPath, "staged.txt"), "staged\n");
     await git(wtPath, ["add", "staged.txt"]);
-    await Bun.write(join(wtPath, "unstaged.txt"), "unstaged\n");
+    await Bun.write(join(wtPath, "untracked.txt"), "first line\nsecond line\n");
 
     const diff = await getWorktreeDiff({ worktreePath: wtPath, base: "main" });
-
-    const filePaths = diff.files.map((f) => f.filePath).sort();
-    expect(filePaths).toContain("staged.txt");
-    expect(filePaths).toContain("unstaged.txt");
-  });
-
-  test("counts additions for untracked files", async () => {
-    const wtPath = join(repo.dir, "wt-diff-untracked");
-    await createWorktree({ repoRoot: repo.dir, branch: "task/untracked", path: wtPath });
-
-    await Bun.write(join(wtPath, "new-file.txt"), "first line\nsecond line\n");
-
-    const diff = await getWorktreeDiff({ worktreePath: wtPath, base: "main" });
-
-    expect(diff.files.length).toBe(1);
-    expect(diff.files[0].filePath).toBe("new-file.txt");
-    expect(diff.files[0].change).toBe("added");
-    expect(diff.files[0].additions).toBe(2);
-    expect(diff.files[0].deletions).toBe(0);
-    expect(diff.totals.additions).toBe(2);
-    expect(diff.totals.deletions).toBe(0);
+    expect(diff.files).toContainEqual(
+      expect.objectContaining({ filePath: "staged.txt", change: "added", additions: 1 }),
+    );
+    expect(diff.files).toContainEqual(
+      expect.objectContaining({ filePath: "untracked.txt", change: "added", additions: 2, deletions: 0 }),
+    );
+    expect(diff.totals).toMatchObject({ file_count: 2, additions: 3, deletions: 0 });
   });
 
   test("detects renamed file", async () => {

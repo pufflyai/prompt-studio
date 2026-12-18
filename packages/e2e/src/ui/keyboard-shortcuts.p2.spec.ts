@@ -221,7 +221,6 @@ test("lists every registered keyboard shortcut", async ({ page, request }, testI
   }
   await testInfo.attach("shortcut-inventory", { body: await dialog.innerText(), contentType: "text/plain" });
   await dialog.getByRole("group", { name: "Go to shortcut destination", exact: true }).scrollIntoViewIfNeeded();
-  await testInfo.attach("shortcut-reference", { body: await page.screenshot(), contentType: "image/png" });
   await expect(dialog.getByRole("heading", { name: "Shortcut reference", exact: true })).toBeVisible();
   await expect(dialog.getByRole("group", { name: "Go to shortcut destination", exact: true })).toContainText(/J/i);
   for (const enabled of [false, true]) {

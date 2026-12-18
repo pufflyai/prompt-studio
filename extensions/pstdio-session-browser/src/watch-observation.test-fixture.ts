@@ -2,6 +2,9 @@ import type { ChatRendererStreamEvent, CommandContext, SessionMetadataChange } f
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { nativeSubmissionIndex } from "./native-submission";
 
+// Let pending stream writes finish even when the recovery timer uses a fake clock.
+export const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
+
 export const createWatchObservationFixture = () => {
   const controller = new AbortController();
   const connected = Promise.withResolvers<void>();
@@ -132,7 +135,7 @@ export const createWatchObservationFixture = () => {
   return {
     ctx,
     controller,
-    connected: Promise.all([connected.promise, presented.promise]).then(() => Bun.sleep(0)),
+    connected: Promise.all([connected.promise, presented.promise]).then(nextTurn),
     counts,
     session,
     state,
