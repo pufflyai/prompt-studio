@@ -12,6 +12,11 @@
 !.pstdio/extensions/extension-lab/README.md
 !.pstdio/extensions/extension-lab/docs/
 !.pstdio/extensions/extension-lab/docs/**
+!.pstdio/extensions/extension-lab/examples/shared-contracts/consumer.ts
+!.pstdio/extensions/extension-lab/examples/shared-contracts/contract.ts
+!.pstdio/extensions/extension-lab/examples/shared-contracts/provider.ts
+!.pstdio/extensions/extension-lab/examples/shared-contracts/results.ts
+!.pstdio/extensions/extension-lab/examples/shared-contracts/setup.ts
 !.pstdio/extensions/extension-lab/src/
 !.pstdio/extensions/extension-lab/src/**
 !.pstdio/extensions/extension-lab/assets/
