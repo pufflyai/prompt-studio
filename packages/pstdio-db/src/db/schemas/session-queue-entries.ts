@@ -13,7 +13,12 @@ export const session_queue_entries = pgTable(
       .notNull()
       .references(() => sessions.id, { onDelete: "cascade" }),
     model: text("model"),
-    steering_delivery_json: jsonb("steering_delivery_json").$type<{ id: string; runStartedAt: string }>(),
+    // requestPosition: the request a live-delivered submission joined; it owns the message's replies.
+    steering_delivery_json: jsonb("steering_delivery_json").$type<{
+      id: string;
+      runStartedAt: string;
+      requestPosition?: number;
+    }>(),
     revision: text("revision").notNull(),
     prompt: text("prompt").notNull(),
     sender_json: jsonb("sender_json").$type<SessionMessageSender & { afterTurn?: number; runStartedAt?: string }>(),

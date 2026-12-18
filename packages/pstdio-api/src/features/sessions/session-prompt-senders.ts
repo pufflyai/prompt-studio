@@ -34,7 +34,12 @@ export const createPromptSenders = () => {
       deliveryId?: string,
       afterTurn?: number,
     ) => {
-      if (!sender || (sender.requestId && messages.some((message) => message.sender?.requestId === sender.requestId)))
+      // A delivery ID names exactly one message, so a live-delivered submission can join a request
+      // that already has its first message. Text matches must not reattribute a replayed prompt.
+      if (
+        !sender ||
+        (!deliveryId && sender.requestId && messages.some((message) => message.sender?.requestId === sender.requestId))
+      )
         return () => {};
       const entry = {
         prompt: prompt.trim(),

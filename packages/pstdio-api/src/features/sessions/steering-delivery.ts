@@ -7,7 +7,7 @@ import { publishSessionContent } from "./session-content-publications";
 import { persistSessionMessages } from "./session-messages";
 import { withSchedulingLock } from "./session-scheduler-internals";
 import type { ActiveSession } from "./session-store";
-import { submittedMessageSender } from "./submitted-message-identity";
+import { deliveryRequestPosition, submittedMessageSender } from "./submitted-message-identity";
 import type { WorkbenchSender } from "./workbench-context";
 
 export type SteeringQueueEntry = NonNullable<
@@ -125,7 +125,7 @@ export const deliverSteering = async (
     const conversation = await owner.conversationReady;
     const sender = submittedMessageSender({
       sessionId,
-      submittedQueuePosition: entry.queue_position,
+      submittedQueuePosition: deliveryRequestPosition(entry),
       sender: entry.sender_json ?? undefined,
     });
     const cancelAttribution = conversation.attributePrompt(entry.prompt, sender, deliveryId);
