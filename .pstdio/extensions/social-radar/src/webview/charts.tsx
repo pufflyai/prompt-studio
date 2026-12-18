@@ -103,14 +103,17 @@ export const SentimentBar = (props: SentimentBarProps) => {
   const definition = defineChart(
     {
       marks: [
-        barX(rows, {
-          x: "count",
-          y: "row",
-          z: "sentiment",
-          fill: (row) => chartColor(sentimentTokens[row.sentiment]),
-          layout: stack({ order: rows.map(({ sentiment }) => sentiment) }),
-          radius: { end: 2, stack: "outer" },
-        }),
+        barX(
+          rows.filter(({ count }) => count > 0),
+          {
+            x: "count",
+            y: "row",
+            z: "sentiment",
+            fill: (row) => chartColor(sentimentTokens[row.sentiment]),
+            layout: stack({ order: rows.map(({ sentiment }) => sentiment) }),
+            radius: { end: 2, stack: "outer" },
+          },
+        ),
       ],
       scales: {
         x: { scale: scaleLinear().domain([0, Math.max(1, total)]), axis: false },
