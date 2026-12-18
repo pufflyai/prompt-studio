@@ -13,6 +13,7 @@ import {
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
 import { fingerprintUpgradeWorkingTree } from "../features/extensions/extension-upgrade-working-tree";
 import { installExtensionSource, toExtensionEnableInput } from "../features/extensions/install-extension-source";
+import { syncInstalledExtensionsForProject } from "../features/extensions/installed-extension-sync";
 import { publicExtensionVisibility } from "../features/extensions/project-extension-instance";
 import { createTestHarnessRegistry } from "../features/harnesses/test-harness-registry";
 import { createTestApp } from "../test-utils/create-test-app";
@@ -604,6 +605,13 @@ test("reuses verified published copies and protects edits and other projects whe
     sourcePath: active.source_path,
   });
   expect(failure.status).toBe("reported");
+  // A folder scan in another project can finish between the failed build and the switch.
+  await syncInstalledExtensionsForProject({ extensionService: service, projectId: secondary, env: f.options.env });
+  expect(await published()).toMatchObject({
+    id: active.id,
+    status: "error",
+    last_error_json: { code: "extension_webview_build_failed", webviewId: "example.view" },
+  });
   expect((await switchBack()).id).not.toBe(active.id);
   expect((await readAcceptedRevision(bundled.targetPath))?.id).toBe(accepted!.id);
   expect(await readFile(localNote, "utf8")).toBe("local only");
