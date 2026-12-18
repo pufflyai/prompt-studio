@@ -96,9 +96,10 @@ export const externalPolicy = defineCommand({
   },
 });
 
-type ThreadTarget = { audiencePartition: string; sessionId: string; deviceId: string };
+type ThreadTarget = z.infer<typeof threadSchema>;
 const threadSchema = z.strictObject({
   audiencePartition: z.string(),
+  dedicated: z.boolean().optional(),
   sessionId: z.string(),
   deviceId: z.string(),
 });
@@ -165,12 +166,17 @@ const submit = async (
         });
     if (input.operation === "continue") {
       if (!scope.thread) throw unavailable();
-      return admit({ kind: "existing", sessionId: scope.thread.sessionId, steer: true });
+      return admit({
+        kind: "existing",
+        sessionId: scope.thread.sessionId,
+        steer: scope.thread.dedicated === true,
+      });
     }
     if (scope.thread) throw unavailable();
     if (input.alertOccurrenceId) {
       const sessionId = await alertSession(ctx, agent.id, input.alertOccurrenceId, agent.deviceId);
-      return admit({ kind: "existing", sessionId, steer: true });
+      // Keep the routine's private answer separate from the incoming Slack question.
+      return admit({ kind: "existing", sessionId });
     }
     await requireExecutionWorkspace(ctx, agent);
     // A new thread starts from the instructions and memory of the agent record that guards admission.
@@ -257,7 +263,14 @@ const resolveExternal = async (
       {
         recordId: address,
         expectedRevision: captured.revision,
-        replace: { audiencePartition, deviceId: receipt.deviceId, sessionId: receipt.sessionId },
+        // Only a session created for this conversation can safely accept steering.
+        // Recovered and legacy associations may share a private routine session.
+        replace: {
+          audiencePartition,
+          dedicated: operation === "start" && !input.alertOccurrenceId,
+          deviceId: receipt.deviceId,
+          sessionId: receipt.sessionId,
+        },
       },
     ]).catch(async (error: unknown) => {
       if (!(error instanceof StaleRevision)) throw error;

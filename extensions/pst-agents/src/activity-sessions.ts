@@ -8,13 +8,15 @@ import {
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { activityConversation, conversationTurns, finalAnswer, readTurnReceipt } from "./activity-details";
+import { readPosts } from "./activity-post";
 import { ownedAgent } from "./commands";
 import { runIndex } from "./indexes";
 import { agentRef } from "./profiles";
 import { withFreshCursor } from "./query-cursor";
-import { activityExcerpt } from "./routine-reply";
+import { activityExcerpt, openingOf } from "./routine-reply";
 import { loadRun, runKind } from "./runs";
 import { hash } from "./storage";
+import { planOpening } from "./supervisor-defaults";
 
 type Session = Awaited<ReturnType<CommandContext["sessions"]["query"]>>["items"][number];
 
@@ -97,7 +99,16 @@ function matchSubmission(runs: Awaited<ReturnType<typeof sessionRuns>>) {
         .filter((part) => part.type === "text")
         .map((part) => part.text)
         .join("\n");
-      const digests = await Promise.all([...new Set([raw, submittedPrompt(user)])].map(hash));
+      const digests = await Promise.all(
+        [
+          ...new Set([
+            raw,
+            submittedPrompt(user),
+            raw.replace(planOpening, ""),
+            submittedPrompt(user).replace(planOpening, ""),
+          ]),
+        ].map(hash),
+      );
       run = runs.find(
         (item) => (!requestId || !item.requestId) && !seen.has(item.id) && digests.includes(String(item.promptHash)),
       );
@@ -113,8 +124,9 @@ function directMessage(turn: Turn, status: string) {
   const prompt = submittedPrompt(user) || files.join(", ");
   if (!prompt) return;
   const content = messageContent(prompt);
-  const answer = status === "completed" ? finalAnswer(messages.reverse()) : null;
+  const answer = status === "completed" ? finalAnswer([...messages].reverse()) : null;
   return {
+    opening: answer ? answer.opening : openingOf(messages),
     actor: content.actor,
     markdown: activityExcerpt(content.markdown, 65536).text,
     status,
@@ -147,6 +159,7 @@ async function linkedTurns(ctx: CommandContext, agentId: string, session: Sessio
       id: startsSession ? threadId : JSON.stringify([session.id, user.id]),
       threadId,
       ...message,
+      posts: await readPosts(ctx, agentId, session.id, user.sender?.requestId ?? user.harnessRequestId),
       createdAt,
       actions: [],
       startsSession,

@@ -9,6 +9,7 @@ import {
   readTurnReceipt,
   taskText,
 } from "./activity-details";
+import { readPosts } from "./activity-post";
 import { activitySessions } from "./activity-sessions";
 import { showAgentState } from "./agent-state";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
@@ -99,8 +100,8 @@ export const activityList = defineCommand({
         const { receipt, status, sessionId, session, needsResolution } = await readActivityTurn(ctx, run, readSession);
         // Reviews from the removed memory proposals feature stay hidden.
         const isLearning = run.triggerKind === "learning";
-        const isRoutine = run.triggerKind === "routine";
-        const isAutomated = isRoutine || run.triggerKind === "scheduled";
+
+        const isAutomated = automated(run);
         const task = isAutomated ? "" : await taskText(ctx, saved, Boolean(session));
         const [answer, actions] =
           sessionId && !isLearning
@@ -118,6 +119,8 @@ export const activityList = defineCommand({
           markdown: task,
           attachments: run.attachments,
           status,
+          posts: await readPosts(ctx, agent.id, sessionId, receipt?.requestId ?? run.requestId),
+          opening: run.opening ?? (await readAnswer.readOpening(receipt, session, answer)),
           answer: answer ?? null,
           answerPending: answer === undefined,
           sessionId,
@@ -295,3 +298,7 @@ export const uiCommandMap = {
   "open-settings": openSettings,
   "open-configuration": openConfiguration,
 };
+
+function automated(run: AgentRun) {
+  return run.triggerKind === "routine" || run.triggerKind === "scheduled";
+}

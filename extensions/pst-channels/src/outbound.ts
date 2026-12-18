@@ -3,6 +3,8 @@ import { deliveryAllowed } from "./authorization";
 import { type Delivery, type DeliveryTransport, dispatchDelivery, sendingInterrupted } from "./delivery";
 import type { InboundContext } from "./inbound-status";
 import { drainInbound } from "./inbound-worker";
+import { postAllowed } from "./post";
+import { recoverMirrors } from "./post-mirror";
 import {
   type Connection,
   channelsChanged,
@@ -14,7 +16,7 @@ import {
   reconcileInterruptedDeliveries,
   waitForQueue,
 } from "./store";
-import { alertAllowed } from "./supervisor-alerts";
+import { legacyAlertAllowed } from "./supervisor-alerts";
 
 const lookupPending = async (ctx: CommandContext, status: "queued" | "failed") =>
   ctx.storage.records.query({
@@ -66,8 +68,9 @@ export const outboundWorker = async (
       !(await localGateway())
     )
       return false;
-    const allowed = delivery.id.startsWith("alert-")
-      ? await alertAllowed(ctx, delivery)
+    if (delivery.id.startsWith("alert-")) return legacyAlertAllowed(ctx, delivery);
+    const allowed = delivery.id.startsWith("post-")
+      ? await postAllowed(ctx, delivery)
       : await deliveryAllowed(ctx.storage, delivery, ctx.projectId, running.deviceId);
     return !signal.aborted && allowed;
   };
@@ -75,8 +78,14 @@ export const outboundWorker = async (
   // Poll every half second while there is work. With nothing pending, back off to five seconds so
   // an idle connection does not keep the backend busy; work queued in this process wakes it early.
   let pause = busyPause;
+  let mirrorCursor: string | undefined;
+  let nextMirror = 0;
   while (await localGateway()) {
     const version = queueVersion();
+    if (Date.now() >= nextMirror) {
+      mirrorCursor = await recoverMirrors(ctx, mirrorCursor).catch(() => undefined);
+      nextMirror = Date.now() + idlePause;
+    }
     // A delivery this worker left sending, such as one whose result failed to save after Slack
     // accepted it, becomes uncertain without posting again. Other runs' records stay with the supervisor.
     const attemptInProgress = async (workerId: string, delivery: Delivery) =>

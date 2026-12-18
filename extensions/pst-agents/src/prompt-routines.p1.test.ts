@@ -6,6 +6,7 @@ import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { loadRoutine, occurrenceKey, routineKey } from "./routine-store";
 import { configureRoutine, createRoutine, dispatchOccurrence } from "./routines";
 import { readMarkdown, saveRecords, stageMarkdown } from "./storage";
+import { planOpening } from "./supervisor-defaults";
 
 const task = "  Review this e\u0301xample.\r\n  Keep these bytes.\t\n";
 async function fixture() {
@@ -24,7 +25,7 @@ test("a routine needs only its prompt and schedule, submits exact bytes and neve
   const routine = await createRoutine(f.ctx, { agentId: f.agent.id, time: "09:00", timezone: "UTC", prompt: task });
   const occurrence = await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T09:00:00.000Z", { manual: true });
   expect(occurrence.status).toBe("submitted");
-  expect(f.inputs[0]?.prompt).toBe(task);
+  expect(f.inputs[0]?.prompt).toBe(planOpening + task);
   expect(f.processes()).toBe(0);
   const { record } = await loadRoutine(f.ctx, routine.id);
   expect(JSON.parse(await readMarkdown(f.ctx.storage, record.asset))).toEqual({ prompt: task });
@@ -70,7 +71,7 @@ for (const status of ["checking", "ready"] as const) {
       },
     ]);
     expect((await executeOccurrence(f.ctx, id)).status).toBe("submitted");
-    expect(f.inputs[0]?.prompt).toBe(task);
+    expect(f.inputs[0]?.prompt).toBe(planOpening + task);
     expect(f.processes()).toBe(0);
     expect(await readMarkdown(f.ctx.storage, asset)).toBe(frozen);
     expect((await loadRoutine(f.ctx, id)).routine).toMatchObject({
@@ -105,7 +106,7 @@ test("configuration saves a fresh prompt revision without modifying an older fro
     prompt: nextTask,
   });
   await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T10:00:00.000Z", { manual: true });
-  expect(f.inputs[0]?.prompt).toBe(nextTask);
+  expect(f.inputs[0]?.prompt).toBe(planOpening + nextTask);
   expect(f.processes()).toBe(0);
 });
 
@@ -123,7 +124,7 @@ test("the public create and flat configure commands accept Markdown prompt and s
   expect(updated.name).toBe("Routine");
   expect(updated.overlap).toBe("skip");
   await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T10:00:00.000Z", { manual: true });
-  expect(f.inputs[0]?.prompt).toBe(nextTask);
+  expect(f.inputs[0]?.prompt).toBe(planOpening + nextTask);
   expect(f.processes()).toBe(0);
 });
 

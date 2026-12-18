@@ -12,7 +12,7 @@ export const restoredActivity = (params: Record<string, unknown>) => ({
   thread: typeof params.thread === "string" ? params.thread : undefined,
   reply: typeof params.reply === "string" ? params.reply : undefined,
   // An answer can load after its prompt; Back waits for the part the link was in.
-  part: params.part === "prompt" ? ("prompt" as const) : ("answer" as const),
+  part: typeof params.part === "string" ? params.part : "answer",
 });
 
 /**

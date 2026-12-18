@@ -668,19 +668,23 @@ test("the plan never takes space from a long answer in the same message", async 
   expect(posts).toEqual([opening, long]);
 });
 
-test("a reply drafted with the reply command posts below the plan instead of a stopped note", async () => {
+test.each([
+  { early: true, same: false },
+  { early: false, same: false },
+  { early: true, same: true },
+])("draft replies preserve the opening %o", async ({ early, same }) => {
   const { storage, state, posts, drain, finish, inbound } = await setup();
   await drain(2);
   state.messages = planned;
-  await drain(2);
-  const draft = "I assigned the fix to the build team.";
+  if (early) await drain(2);
+  const draft = same ? opening : "I assigned the fix to the build team.";
   const { record, value } = await readInbound(storage, inboundId(root));
   const customReplyDigest = Bun.CryptoHasher.hash("sha256", draft, "hex");
   await save(storage, record, { ...value!, customReplyDigest }, await stageDeliveryPayload(storage, draft));
   // The transcript has no final text, because the answer went through the reply command.
   finish("completed", planned);
   await drain(4);
-  expect(posts).toEqual([opening, draft]);
+  expect(posts).toEqual(same ? [opening] : [opening, draft]);
   expect((await inbound())?.status).toBe("completed");
 });
 
@@ -704,7 +708,7 @@ test("a stopped note Slack refuses leaves a visible problem instead of a plain f
   expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "plan_note_failed" });
 });
 
-test("a plan that has not reached Slack when the run completes is withdrawn", async () => {
+test("a retryable plan is delivered before the final answer even after completion", async () => {
   const { storage, state, posts, transport, drain, finish, inbound } = await setup();
   await drain(2);
   state.messages = planned;
@@ -715,11 +719,24 @@ test("a plan that has not reached Slack when the run completes is withdrawn", as
   transport.post = post;
   finish("completed");
   await drain(4);
-  expect(posts).toEqual(["The build is green again."]);
-  expect((await inbound())?.status).toBe("completed");
-  // The outbound retry loop skips a withdrawn plan, so it can never arrive after the answer.
+  expect(posts).toEqual([]);
   const plan = await deliveryJournal(storage).read(planStepIds((await inbound())!, requestId).plan);
-  expect(plan).toMatchObject({ status: "abandoned", error: "superseded" });
+  try {
+    setSystemTime(plan!.retryAt! + 1);
+    await drain(4);
+    expect(posts).toEqual([opening, "The build is green again."]);
+    expect((await inbound())?.status).toBe("completed");
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("receipt IDs recover the opening without user request metadata", async () => {
+  const { posts, drain, finish } = await setup();
+  await drain(2);
+  finish("completed", answered.slice(1));
+  await drain(4);
+  expect(posts).toEqual([opening, "The build is green again."]);
 });
 
 // Fails the next save that marks a delivery delivered, after Slack accepted its post.
@@ -1481,4 +1498,95 @@ test("abandoning an uncertain plan while running does not restore working status
   await drain();
   expect(restored).toBeFalse();
   expect((await inbound())?.status).toBe("submitted");
+});
+
+test("receipt recovery never skips a missing intermediate tool or a standalone tool", () => {
+  const a: Messages[number] = { role: "assistant", id: "a", parts: [{ type: "reasoning", text: "thinking" }] };
+  const c: Messages[number] = {
+    role: "assistant",
+    id: "c",
+    parts: [
+      { type: "text", text: "Progress." },
+      { type: "tool", tool: "shell" },
+    ],
+  };
+  expect(earlyPlanText(requestId, [prompt(requestId), a, c], undefined, false, ["a", "b", "c"])).toBeUndefined();
+  expect(earlyPlanText(requestId, [a, c], undefined, false, ["a", "b", "c"])).toBeUndefined();
+  expect(
+    earlyPlanText(requestId, [a, { role: "tool", id: "b", parts: [] }, c], undefined, false, ["a", "c"]),
+  ).toBeNull();
+});
+
+test.each([true, false])("Slack keeps opening and final fragments across steps (tool %s)", async (tool) => {
+  const { posts, drain, finish } = await setup();
+  await drain(2);
+  finish(
+    "completed",
+    spoken(
+      { type: "text", text: opening },
+      ...(tool
+        ? [
+            { type: "tool" as const, tool: "shell" },
+            { type: "text" as const, text: "Progress." },
+          ]
+        : []),
+      { type: "step-finish" },
+      { type: "text", text: "Do" },
+      { type: "text", text: "ne." },
+    ),
+  );
+  await drain(4);
+  expect(posts).toEqual([opening, "Done."]);
+});
+
+test.each([
+  opening,
+  `${opening} Done.`,
+])("a separate final step starting with the opening keeps its meaning (%s)", async (answer) => {
+  const { posts, drain, finish, state } = await setup();
+  await drain(2);
+  state.messages = spoken({ type: "text", text: opening }, { type: "step-finish" });
+  await drain(2);
+  finish("completed", spoken({ type: "text", text: opening }, { type: "step-finish" }, { type: "text", text: answer }));
+  await drain(4);
+  expect(posts).toEqual(answer === opening ? [opening] : [opening, answer]);
+});
+
+test.each([
+  "early",
+  "completed",
+  "standalone",
+])("a tool-ending request shows its opening and stopped note (%s)", async (mode) => {
+  const { state, drain, finish, posts } = await setup();
+  await drain(2);
+  state.messages = planned;
+  if (mode === "early") await drain(2);
+  finish(
+    "completed",
+    mode === "standalone"
+      ? [
+          prompt(requestId),
+          { role: "assistant", id: "opening", parts: [{ type: "text", text: opening }] },
+          { role: "tool", id: "tool", parts: [] },
+        ]
+      : planned,
+  );
+  state.receipt = { ...state.receipt!, assistantMessageIds: ["opening"] };
+  await drain(4);
+  expect(posts).toEqual([opening, planStoppedNote]);
+});
+
+test.each([
+  true,
+  false,
+])("an oversized opening cannot hide or duplicate the final step (identical %s)", async (same) => {
+  const { state, drain, finish, posts } = await setup();
+  const long = "x".repeat(same ? 3100 : 6100);
+  const parts: Messages[number]["parts"] = [{ type: "text", text: long }, { type: "step-finish" }];
+  await drain(2);
+  state.messages = spoken(...parts);
+  await drain(2);
+  finish("completed", spoken(...parts, { type: "text", text: same ? long : "Done." }));
+  await drain(4);
+  expect(posts).toEqual([`${long.slice(0, 2999)}…`, ...(same ? [] : ["Done."])]);
 });

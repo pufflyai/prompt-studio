@@ -12,6 +12,7 @@ export type Binding = {
   appId: string;
   channelId: string;
   senderIds: string[];
+  postTargets?: string[];
   allowEveryone?: boolean;
   channelName?: string;
   workspaceId: string;
@@ -52,6 +53,7 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   createdAt: number;
   diagnostic?: string;
   alertOccurrenceId?: string;
+  alertDeliveryId?: string;
   customReplyDigest?: string;
   waitingForDeliveryId?: string;
   sessionId?: string;
@@ -285,8 +287,8 @@ export const acceptInbound = async (
   if (!binding) return "ignored";
   const decision = sourceDisposition(binding, message);
   if (decision !== "accept") return decision;
-  const alertOccurrenceId = await alertOccurrence(storage, binding, message);
-  const disposition = alertOccurrenceId ? "accept" : await threadDisposition(storage, message);
+  const alert = await alertOccurrence(storage, binding, message);
+  const disposition = alert ? "accept" : await threadDisposition(storage, message);
   if (disposition === "retry" || disposition === "ignored") return disposition;
   const anchor = disposition === "accept" ? undefined : disposition;
   const rootId = message.messageTs === message.threadTs ? id : anchor?.rootId;
@@ -306,7 +308,7 @@ export const acceptInbound = async (
   const asset = await stageDeliveryPayload(storage, text);
   const next: Inbound = {
     ...identity,
-    ...(alertOccurrenceId ? { alertOccurrenceId } : {}),
+    ...alert,
     schema: 1,
     id,
     generation: binding.generation,

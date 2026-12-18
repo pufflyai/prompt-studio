@@ -1,6 +1,7 @@
 import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import type { Binding } from "./inbound-store";
 import type { SlackMessage } from "./slack-ingress";
+import { readDelivery } from "./store";
 
 // A saved alert can only start a conversation through the same Supervisor source.
 export function alertSource(binding: Binding) {
@@ -30,5 +31,9 @@ export async function alertOccurrence(storage: ExtensionStorageApi, binding: Bin
     limit: 2,
   });
   const id = records[0]?.fields.id;
-  if (records.length === 1 && typeof id === "string" && /^alert-[a-f0-9]{64}$/.test(id)) return id.slice(6);
+  if (records.length !== 1 || typeof id !== "string") return;
+  if (/^alert-[a-f0-9]{64}$/.test(id)) return { alertOccurrenceId: id.slice(6) };
+  const delivery = (await readDelivery(storage, id)).value;
+  if (delivery?.post?.occurrenceId && delivery.target.channelId === binding.channelId)
+    return { alertOccurrenceId: delivery.post.occurrenceId, alertDeliveryId: id };
 }

@@ -7,7 +7,7 @@ import {
 import { currentSource } from "./bindings";
 import { type Binding, readBinding } from "./inbound-store";
 import { type Connection, readDestination } from "./store";
-import { channelInput, removeSource, saveSource, sourceInput, sourceSnapshot } from "./target-options";
+import { channelInput, postTargets, removeSource, saveSource, sourceInput, sourceSnapshot } from "./target-options";
 
 export const settingsActions = [
   {
@@ -21,7 +21,7 @@ export const settingsActions = [
     id: "edit-source",
     label: l10n("sources.edit", "Edit source"),
     command: saveSource.ref,
-    input: sourceInput,
+    input: { ...sourceInput, postTargets },
     submitLabel: "Save changes",
   },
   { id: "remove-source", label: removeSource.title, command: removeSource.ref },
@@ -123,6 +123,7 @@ export const sourceSettings = async (ctx: ExtensionContextBase, connection: Conn
         params: {
           ...base,
           editing: true,
+          postTargets: source.postTargets ?? [],
           allow: senderIds.join(", "),
           respond: source.mentionsOnly ? "mentions" : "threads",
           target,

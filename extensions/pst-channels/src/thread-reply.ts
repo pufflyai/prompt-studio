@@ -37,7 +37,9 @@ export const slackRequest = async (ctx: CommandContext, event: Inbound, files: I
   const message = decoded.trim() ? decoded : "(No message text.)";
   // A routine session can contain several alerts. Identify the one this thread is answering.
   if (event.alertOccurrenceId) {
-    const alert = await readDeliveryText(ctx.storage, { id: `alert-${event.alertOccurrenceId}` });
+    const alert = await readDeliveryText(ctx.storage, {
+      id: event.alertDeliveryId ?? `alert-${event.alertOccurrenceId}`,
+    });
     opening += `This Slack thread is about your earlier alert. Answer decisions and requests in plain text for this thread. Keep private Activity details out of Slack. For unrelated discussion, output only ${quietReply}.\nOriginal alert:\n${alert}\n\n`;
   }
   const budget = maxRequestPromptLength - opening.length - threadPrompt(event, message).length;

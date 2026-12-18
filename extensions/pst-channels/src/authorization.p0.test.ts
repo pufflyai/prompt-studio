@@ -306,37 +306,38 @@ async function alertFixture() {
   let revision = "approved";
   let profile = "source:current";
   let enabled = true;
+  function lookup(id: string) {
+    if (id === "posting-run")
+      return {
+        agentId: "project-agent",
+        runId: "current",
+        routineId: "routine",
+        routineRevision: revision,
+        occurrenceId: "a".repeat(64),
+      };
+    if (id === "external-policy") return { agentId: "project-agent", revision: profile, contractVersion: 1, enabled };
+    return {
+      id: "routine",
+      agentId: "project-agent",
+      revision,
+      deviceId: owner.deviceId,
+      enabled: true,
+      agentEnabled: true,
+    };
+  }
   ctx.commands.execute = (async (ref) => ({
     ok: true,
     status: "success",
-    value:
-      ref.id === "external-policy"
-        ? { agentId: "project-agent", revision: profile, contractVersion: 1, enabled }
-        : {
-            id: "routine",
-            agentId: "project-agent",
-            revision,
-            deviceId: owner.deviceId,
-            enabled: true,
-            agentEnabled: true,
-          },
+    value: lookup(ref.id),
   })) as typeof ctx.commands.execute;
-  const commands = await import("./supervisor-alerts");
+  const commands = await import("./post");
   const input = {
     occurrenceId: "a".repeat(64),
     routineId: "routine",
     routineRevision: "approved",
     message: "Release blocked. Approve the rollback?",
   };
-  const worker = {
-    ...encoded,
-    subject: {
-      kind: "automation" as const,
-      deviceId: owner.deviceId,
-      commandRef: "pstdio.agents.command.routines.dispatch-batch",
-      runId: "worker",
-    },
-  };
+  const worker = encoded;
   const automated = { ...ctx, invocation: { ...ctx.invocation, authority: worker } };
   const human = { ...ctx, invocation: { ...ctx.invocation, authority: owner } };
   return {
@@ -376,36 +377,37 @@ test("Supervisor alerts follow the only matching source or default, and fence qu
   await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const connection = await readConnection(storage);
   await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
-  const send = () => commands.queueAlert.run(automated, input);
-  await expect(commands.queueAlert.run(human, input)).rejects.toThrow();
-  expect(await send()).toMatchObject({ queued: false });
+  const send = () => commands.post.run(automated, input);
+  await expect(commands.post.run(human, input)).rejects.toThrow();
+  await expect(send()).rejects.toMatchObject({ code: "channel_unavailable" });
   await writeBinding(storage, { ...source, agentTarget: { ...source.agentTarget, agentId: "other" } });
-  expect(await send()).toMatchObject({ queued: false });
+  await expect(send()).rejects.toMatchObject({ code: "channel_unavailable" });
   await writeBinding(storage, { ...source, agentTarget: { ...source.agentTarget, revision: "legacy" } });
-  expect(await send()).toMatchObject({ queued: false });
+  await expect(send()).rejects.toMatchObject({ code: "channel_unavailable" });
   await writeBinding(storage, source);
   await writeBinding(storage, { ...source, channelId: "C456" });
-  expect(await send()).toMatchObject({ queued: false });
+  await expect(send()).rejects.toMatchObject({ code: "channel_unavailable" });
   await writeDestination(storage, (await readDestination(storage, "default")).record, {
     schema: 1,
     alias: "default",
     channelId: "C123",
     teamId: "T123",
   });
-  expect(await commands.queueAlert.run(automated, { ...input, routineRevision: "old" })).toMatchObject({
-    queued: false,
+  await expect(commands.post.run(automated, { ...input, target: "leadership" })).rejects.toMatchObject({
+    code: "target_not_allowed",
   });
-  expect(await send()).toMatchObject({ queued: true });
+  const result = await send();
+  expect(result.status).toBe("queued");
   await send();
   expect((await listDeliveries(storage)).records).toHaveLength(1);
-  const queued = (await deliveryJournal(storage).read(`alert-${input.occurrenceId}`))!;
+  const queued = (await deliveryJournal(storage).read(result.id))!;
   expect(queued.target.channelId).toBe("C123");
-  expect(await commands.alertAllowed(ctx, queued)).toBe(true);
+  expect(await commands.postAllowed(ctx, queued)).toBe(true);
   const dispatched = await dispatchDelivery({
     id: queued.id,
     journal: deliveryJournal(storage),
     loadText: async () => "project alert",
-    authorize: (delivery) => commands.alertAllowed(ctx, delivery),
+    authorize: (delivery) => commands.postAllowed(ctx, delivery),
     transport: {
       post: async ({ authorize }) =>
         (await authorize?.()) ? { kind: "delivered", messageId: "1234567890.123456" } : { kind: "accessDenied" },
@@ -414,18 +416,15 @@ test("Supervisor alerts follow the only matching source or default, and fence qu
   expect(dispatched?.status).toBe("delivered");
   setEnabled(false);
   expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "paused" });
-  expect(await commands.alertAllowed(ctx, queued)).toBe(false);
+  expect(await commands.postAllowed(ctx, queued)).toBe(false);
   setEnabled(true);
   changeProfile("source:recreated");
   expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "stale" });
-  expect(await commands.alertAllowed(ctx, queued)).toBe(false);
-  expect(await send()).toMatchObject({ queued: false });
+  expect(await commands.postAllowed(ctx, queued)).toBe(false);
+  await expect(send()).rejects.toMatchObject({ code: "channel_unavailable" });
   changeProfile("source:current");
   changeRevision("new");
-  expect(await commands.alertAllowed(ctx, queued)).toBe(false);
-  expect(
-    await commands.queueAlert.run(automated, { ...input, occurrenceId: "b".repeat(64), routineRevision: "new" }),
-  ).toMatchObject({ queued: true });
+  expect(await commands.postAllowed(ctx, queued)).toBe(false);
   changeRevision("approved");
   await writeBinding(storage, {
     ...source,
@@ -434,14 +433,11 @@ test("Supervisor alerts follow the only matching source or default, and fence qu
     pendingRetirement: { previous: source, enableAfterRetirement: true },
   });
   expect(await status.run(ctx, {})).toMatchObject({ supervisorAlerts: "pending" });
-  expect(await commands.queueAlert.run(automated, { ...input, occurrenceId: "c".repeat(64) })).toMatchObject({
-    queued: false,
-    retry: true,
-  });
+  await expect(send()).rejects.toThrow();
   await writeBinding(storage, { ...source, generation: 2 });
-  expect(await commands.alertAllowed(ctx, queued)).toBe(false);
+  expect(await commands.postAllowed(ctx, queued)).toBe(false);
   await writeBinding(storage, { ...source, generation: 3, enabled: false });
-  expect(await commands.alertAllowed(ctx, queued)).toBe(false);
+  expect(await commands.postAllowed(ctx, queued)).toBe(false);
 });
 test("only a confirmed alert from the same Supervisor source links replies to its occurrence", async () => {
   const { ctx, commands, automated, input, storage } = await alertFixture();
@@ -453,11 +449,11 @@ test("only a confirmed alert from the same Supervisor source links replies to it
   automated.commands.execute = async () => {
     throw new Error("temporarily unavailable");
   };
-  expect(await commands.queueAlert.run(automated, input)).toMatchObject({ queued: false, retry: true });
+  await expect(commands.post.run(automated, input)).rejects.toThrow();
   expect((await listDeliveries(storage)).records).toHaveLength(0);
   automated.commands.execute = lookup;
-  await commands.queueAlert.run(automated, input);
-  const queued = await deliveryJournal(storage).read(`alert-${input.occurrenceId}`);
+  const result = await commands.post.run(automated, input);
+  const queued = await deliveryJournal(storage).read(result.id);
   const followup = {
     teamId: "T123",
     channelId: "C123",
@@ -649,4 +645,60 @@ test("an older task-created alias cannot receive project messages until the owne
   const [option] = await channelCommands.destinationAudience.run(ctx, { alias: "legacy" });
   await channelCommands.editDestination.run(ctx, { alias: "legacy", audience: option!.id, channelId: "C456" });
   expect((await send()).target.channelId).toBe("C456");
+});
+
+test("a saved alias works only while approved for the source and still pointing at the same audience", async () => {
+  const { storage, ctx, commands, automated } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
+  await writeBinding(storage, { ...source, postTargets: ["leadership"] });
+  const dest = {
+    schema: 1 as const,
+    teamId: source.teamId,
+    channelId: "C456",
+    alias: "leadership",
+    channelName: "leads",
+    fromSource: false,
+  };
+  await writeDestination(storage, (await readDestination(storage, dest.alias)).record, dest);
+  const input = { target: dest.alias, message: "Ready?", key: "k" };
+  const result = await commands.post.run(automated, input);
+  expect(result.target).toEqual({ alias: "leadership", channelName: "#leads", threadTs: null });
+  const delivery = (await deliveryJournal(storage).read(result.id))!;
+  expect(await commands.postAllowed(ctx, delivery)).toBe(true);
+  await writeDestination(storage, (await readDestination(storage, dest.alias)).record, { ...dest, channelId: "C789" });
+  expect(await commands.postAllowed(ctx, delivery)).toBe(false);
+  const next = await commands.post.run(automated, { ...input, key: "k2" });
+  await writeBinding(storage, { ...source, generation: 2 });
+  expect(await commands.postAllowed(ctx, (await deliveryJournal(storage).read(next.id))!)).toBe(false);
+  await expect(commands.post.run(automated, input)).rejects.toMatchObject({ code: "target_not_allowed" });
+});
+
+test("a failed Activity hook retries from the saved Slack post after restart without requeueing", async () => {
+  const { storage, automated, commands } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
+  await writeBinding(storage, source);
+  const attempts: unknown[] = [];
+  automated.events.emit = async (ref, payload) => {
+    if (typeof ref === "string" || ref.id !== "posted") return { delivered: 0 };
+    attempts.push(payload);
+    if (attempts.length === 1)
+      return {
+        delivered: 0,
+        diagnostics: [
+          { extensionId: "pstdio.agents", severity: "warning", message: "Storage busy", code: "hook_failed" },
+        ],
+      };
+    return { delivered: 1 };
+  };
+  await commands.post.run(automated, { message: "Review?" });
+  const { recoverMirrors } = await import("./post-mirror");
+  await recoverMirrors({ ...automated });
+  await recoverMirrors({ ...automated });
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toEqual(attempts[0]);
+  expect((await listDeliveries(storage)).records).toHaveLength(1);
 });

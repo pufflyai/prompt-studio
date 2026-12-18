@@ -8,21 +8,26 @@ import {
   recoverDelivery,
   sendingInterrupted,
 } from "./delivery";
+import { maxSlackMessageLength } from "./gateway-protocol";
 import { setInboundStatus } from "./inbound-status";
 import type { Binding, Inbound } from "./inbound-store";
 import {
   type ConversationMessages,
+  completedWithTool,
   limitOpening,
   openingMessage,
   openingText,
+  planSkipped,
+  planStepIds,
   readOpening,
   workedAfterOpening,
 } from "./plan-opening";
+import { waitingForPosts } from "./post";
 import { dispatchReply, type FinalReply, finalReplyComplete, firstReplyDelivery, replyState } from "./reply-delivery";
 import { finalMessage, finalSlackText, maxSlackReplyLength } from "./reply-segments";
 import { maxSlackStreamLength } from "./reply-stream";
 import { type Connection, deliveryJournal, readDeliveryText, save, schemaValue } from "./store";
-import { replyDelivery } from "./task-reply";
+import { draftReply, replyDelivery } from "./task-reply";
 import { readFinal, withoutPlan } from "./thread-reply";
 
 export const planOpening =
@@ -30,12 +35,7 @@ export const planOpening =
 export const planStoppedNote =
   "_This request stopped before it finished. Some steps in the plan above may not have been done. Check the session before repeating work._";
 
-const digestOf = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
-export const planStepIds = (event: Inbound, requestId: string) => ({
-  plan: digestOf([event.conversationId, requestId, "plan"]),
-  stoppedNote: digestOf([event.conversationId, requestId, "plan-stopped-note"]),
-});
-
+export { planStepIds } from "./plan-opening";
 /** Requests that may post an opening plan before they finish. */
 export const planStatuses = new Set<SessionSubmissionReceipt["status"]>(["running", "awaiting-input"]);
 
@@ -70,7 +70,6 @@ export const planMayBeVisible = (plan: Delivery) => {
   );
 };
 
-const planSkipped = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-skipped/${id}`);
 // The message the plan came from, so a later transcript without request metadata still finds it.
 const planMessage = (ctx: CommandContext, id: string) => ctx.storage.records.id(`reply-plan-message/${id}`);
 
@@ -88,7 +87,9 @@ export const sendEarlyPlan = async (
   const authorize = async (): Promise<DeliveryAuthorization> => {
     const allowed = await permit();
     if (allowed !== true) return allowed;
-    const current = await resolveAgentRequest(ctx, event, binding, "read");
+    const current = binding.agentTarget
+      ? await resolveAgentRequest(ctx, event, binding, "read")
+      : await ctx.sessions.submissions.get({ key: receipt.key });
     if (!current) return "pending";
     return current.requestId === receipt.requestId && planStatuses.has(current.status) ? permit() : false;
   };
@@ -108,7 +109,7 @@ export const sendEarlyPlan = async (
       return;
     }
     if (!text || (await authorize()) !== true) return;
-    const opener = openingMessage(receipt.requestId, started);
+    const opener = openingMessage(receipt.requestId, started, receipt.assistantMessageIds);
     if (opener)
       // The opening can grow after it settled. Only the text posted here counts as the plan.
       await save(ctx.storage, await ctx.storage.records.read(planMessage(ctx, id)), {
@@ -186,7 +187,8 @@ export const closeEarlyPlan = async (
  * answer gets a stopped note instead. Returns true when the event is handled or must wait, or else
  * the answer to send, without the plan Slack already shows.
  */
-export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport, authorize }: FinalReply) => {
+export const answerEarlyPlan = async (reply: FinalReply) => {
+  const { ctx, event, receipt, running, transport, authorize } = reply;
   const planId = planStepIds(event, receipt.requestId).plan;
   // An empty answer means the request was found to end without one. Retries keep that outcome.
   const { record, decided } = await readAnswerDecision(ctx.storage, event, receipt.requestId);
@@ -201,12 +203,17 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
   }
   // An answer journaled without a decision began before any plan could show.
   if (await firstReplyDelivery(ctx, event, receipt.requestId)) return;
-  const shown = await settleEarlyPlan(ctx, event, receipt.requestId, running);
-  if (shown === "pending") return true;
+  const prepared = await prepareAnswer(reply, planId);
+  if (!prepared) return true;
+  const { messages, shown } = prepared;
   // A reply drafted with the reply command is the answer, whatever the transcript says.
-  if (event.customReplyDigest) return;
-  const { messages } = await ctx.sessions.getConversation(receipt.sessionId);
-  const { sameMessage, worked, planOnly } = await openingShape(ctx, planId, receipt, messages);
+  if (event.customReplyDigest) return settleDraft(ctx, event, planId);
+  const { sameMessage, worked, planOnly, opening, separate, continuation } = await openingShape(
+    ctx,
+    planId,
+    receipt,
+    messages,
+  );
   // Every format and retry sends the answer read from this one transcript.
   const decide = async (answer: string | undefined) =>
     !answer || !(await saveAnswerDecision(ctx.storage, record, answer)) ? true : { answer };
@@ -221,6 +228,10 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
   const plan = await deliveryJournal(ctx.storage).read(planId);
   const planText = plan ? await readDeliveryText(ctx.storage, plan) : "";
   const full = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
+  if (repeatedAnswer(continuation, full, opening, planText, plan)) {
+    await setInboundStatus(ctx, event, "completed");
+    return true;
+  }
   if (sameMessage && full && !worked && !withoutPlan(full, planText) && plan?.status === "uncertain") {
     // The plan may or may not be in Slack, and it is the whole answer. Wait until someone confirms or
     // abandons it. An answer with more text posts that text without the plan.
@@ -236,7 +247,7 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
   // A plan Slack may show is never sent again. When the agent kept working but
   // wrote nothing past its opening, even an opening Slack showed shortened is not an answer.
   const covered = planOnly && worked ? full : planText;
-  const posted = sameMessage ? covered : undefined;
+  const posted = continuation ? covered : undefined;
   const answer = await readFinal(ctx, event, receipt, {
     limit,
     settle: async (status, diagnostic = "missing_reply") => {
@@ -249,8 +260,36 @@ export const answerEarlyPlan = async ({ ctx, event, receipt, running, transport,
     planIsAnswer: !worked,
     messages,
   });
-  return decide(answer);
+  return decide(completeAnswer(answer, separate ? planText : undefined, opening));
 };
+function completeAnswer(answer: string | undefined, posted: string | undefined, opening: string) {
+  // The final step no longer includes earlier steps. Preserve the tail of a shortened plan.
+  if (!answer || !posted || posted === opening || posted !== limitOpening(opening)) return answer;
+  const tail = withoutPlan(opening, posted);
+  // A single-message delivery must always leave space for the actual answer.
+  return tail.length + answer.length <= maxSlackMessageLength ? tail + answer : answer;
+}
+
+async function settleDraft(ctx: CommandContext, event: Inbound, planId: string) {
+  const plan = await deliveryJournal(ctx.storage).read(planId);
+  if (plan?.status !== "delivered" || (await draftReply(ctx, event)) !== (await readDeliveryText(ctx.storage, plan)))
+    return;
+  await setInboundStatus(ctx, event, "completed");
+  return true as const;
+}
+
+function separateStep(parts: ConversationMessages[number]["parts"]) {
+  let text = false;
+  let boundary = false;
+  for (const part of parts) {
+    if (text && (part.type === "reasoning" || part.type === "step-finish")) boundary = true;
+    if (part.type === "text" && part.text.trim()) {
+      if (boundary) return true;
+      text = true;
+    }
+  }
+  return false;
+}
 
 const isTool = (part: { type: string }) => part.type === "tool";
 
@@ -267,14 +306,100 @@ const openingShape = async (
     await ctx.storage.records.read(planMessage(ctx, planId)),
   );
   const opener =
-    messages.find((message) => message.id === saved?.messageId) ?? openingMessage(receipt.requestId, messages);
+    messages.find((message) => message.id === saved?.messageId) ??
+    openingMessage(receipt.requestId, messages, receipt.assistantMessageIds);
   const final = finalMessage(receipt, messages);
   const sameMessage = !!opener && final?.id === opener.id && !final.parts.some(isTool);
   // Text the opening gained after it was posted is part of the answer, not the plan.
   const opening = opener ? openingText(opener).slice(0, saved?.length) : "";
+  const separate = sameMessage && separateStep(final.parts);
+  // Trailing reasoning alone cannot turn a completed answer into a plan unless we posted it early.
   return {
     sameMessage,
-    worked: !!opener && workedAfterOpening(opener, messages),
-    planOnly: sameMessage && finalSlackText(receipt, messages, Number.POSITIVE_INFINITY) === opening,
+    separate,
+    continuation: sameMessage && !separate,
+    opening,
+    worked: !!opener && workedAfterOpening(opener, sameMessage && !saved ? [opener] : messages),
+    planOnly: sameMessage && !separate && finalSlackText(receipt, messages, Number.POSITIVE_INFINITY) === opening,
   };
 };
+
+function openingIsSeparate(
+  opener: ConversationMessages[number],
+  receipt: SessionSubmissionReceipt,
+  messages: ConversationMessages,
+) {
+  return (
+    opener.parts.some((part) => part.type === "step-finish") ||
+    workedAfterOpening(opener, messages) ||
+    opener.id !== finalMessage(receipt, messages)?.id
+  );
+}
+
+async function beforeAnswer(
+  { ctx, event, receipt, running, transport, authorize }: FinalReply,
+  planId: string,
+  messages: ConversationMessages,
+) {
+  let plan = await deliveryJournal(ctx.storage).read(planId);
+  if (!plan) {
+    const opening = await completedOpening(ctx, event, receipt, messages);
+    if (opening) {
+      plan = await replyDelivery(ctx, event, planId, limitOpening(opening));
+    } else if (await waitingForPosts(ctx, event)) {
+      const skipped = await ctx.storage.records.read(planSkipped(ctx, planId));
+      if (!schemaValue(skipped)) await save(ctx.storage, skipped, { schema: 1 });
+    }
+  }
+  if (!plan || replyState(plan) !== "waiting") return;
+  if (!event.customReplyDigest) {
+    const shape = await openingShape(ctx, planId, receipt, messages);
+    if (shape.planOnly && shape.worked) return;
+  }
+  const result = await dispatchReply({ ...ctx, clearReaction: undefined }, event, plan, running, transport, authorize);
+  return !result || replyState(result) === "waiting";
+}
+
+function repeatedAnswer(continuation: boolean, full: string, opening: string, planText: string, plan?: Delivery) {
+  return (
+    !continuation && full && full === opening && limitOpening(opening) === planText && plan?.status === "delivered"
+  );
+}
+
+async function prepareAnswer(reply: FinalReply, planId: string) {
+  const { ctx, event, receipt, running } = reply;
+  const conversation = await ctx.sessions.getConversation(receipt.sessionId).catch((error) => {
+    if (!event.customReplyDigest) throw error;
+    return { messages: [] };
+  });
+  const { messages } = conversation;
+  if (await beforeAnswer(reply, planId, messages)) return;
+  const shown = await settleEarlyPlan(ctx, event, receipt.requestId, running);
+  if (shown === "pending" || (await waitingForPosts(ctx, event))) return;
+  return { messages, shown };
+}
+
+async function completedOpening(
+  ctx: CommandContext,
+  event: Inbound,
+  receipt: SessionSubmissionReceipt,
+  messages: ConversationMessages,
+) {
+  const opener = openingMessage(receipt.requestId, messages, receipt.assistantMessageIds);
+  const opening = opener && openingText(opener);
+  const final = event.customReplyDigest
+    ? await draftReply(ctx, event)
+    : finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
+  if (
+    opener &&
+    receipt.assistantMessageIds.includes(opener.id) &&
+    opening &&
+    opening !== "NO_SLACK_REPLY" &&
+    (final || completedWithTool(receipt, messages)) &&
+    final !== "NO_SLACK_REPLY" &&
+    opening !== final &&
+    (event.customReplyDigest || openingIsSeparate(opener, receipt, messages))
+  ) {
+    return opening;
+  }
+}
