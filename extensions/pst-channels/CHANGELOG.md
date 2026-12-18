@@ -1,5 +1,13 @@
 # channels
 
+## 0.5.1
+
+_2026-12-18_
+
+### Patch Changes
+
+- 25908a0: Slack replies turn Prompt Studio ticket links into `pst://` links that open the desktop app at the ticket, instead of relative links Slack cannot open.
+
 ## 0.5.0
 
 _2026-12-17_
