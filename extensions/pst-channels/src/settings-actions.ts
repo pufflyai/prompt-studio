@@ -5,11 +5,14 @@ import {
   type ViewToolbarAction,
 } from "@pstdio/sdk/extensions";
 import { currentSource } from "./bindings";
+import { cancelConnectionEdit, editConnection } from "./connection-edit";
 import { type Binding, readBinding } from "./inbound-store";
 import { type Connection, readDestination } from "./store";
 import { channelInput, removeSource, saveSource, sourceInput, sourceSnapshot } from "./target-options";
 
 export const settingsActions = [
+  { id: "edit-connection", label: editConnection.title, command: editConnection.ref },
+  { id: "cancel-connection-edit", label: cancelConnectionEdit.title, command: cancelConnectionEdit.ref },
   {
     id: "add-source",
     label: l10n("sources.add", "Add source"),

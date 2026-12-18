@@ -10,14 +10,13 @@ import {
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
 import french from "../l10n/fr.json" with { type: "json" };
-import { changeSlackWorkspace, newSlackConnection, onAssignedDevice, startConnection, stop } from "./connection";
+import { newSlackConnection, onAssignedDevice } from "./connection";
+import { connect, disconnect, stale } from "./connection-edit";
 import { slackTokenVariable } from "./gateway-protocol";
-
 import { settingsActions, sourceSettings } from "./settings-actions";
 import { readConnectionStatus } from "./setup-status";
 import { slackAppTokenVariable } from "./slack-ingress";
-import { discoverSlack, type SlackDetails } from "./slack-setup";
-import { type Connection, channelsChanged, type Health, readConnection, writeConnection } from "./store";
+import { type Connection, channelsChanged, type Health, readConnection } from "./store";
 
 const labels = (locale?: string) => {
   const bundle: Record<string, string> = /^fr(?:-|$)/i.test(locale ?? "") ? french : {};
@@ -43,20 +42,30 @@ const connectionSummary = (t: ReturnType<typeof labels>, value?: Connection, sup
   if (!supportsCredentials && (!value || value.health === "credential_unavailable"))
     return t(l10n("settings.oldHost", "Update Prompt Studio to enter Slack tokens here."));
   if (!value) return t(l10n("settings.connect", "Connect a workspace"));
+  if (value.editing && !value.desired)
+    return t(l10n("settings.editing", "Disconnected while you edit. Save to reconnect."));
   if (!value.desired) return status.stopped;
   if (value.health === "verified" && !value.inboundAppId) return t(l10n("settings.sendOnly", "Sending only"));
   return status[value.health];
 };
 
-const stale = "Slack settings changed. Reopen Slack and try again.";
-const workspaceDetails = (connection: Connection, details: SlackDetails): Connection => {
-  const { inboundAppId: _app, teamName: _name, ...base } = connection;
-  return {
-    ...base,
-    ...(details.appId ? { inboundAppId: details.appId } : {}),
-    ...(details.teamName ? { teamName: details.teamName } : {}),
-  };
-};
+const hiddenSecret = "••••••••";
+// Saved tokens stay visible, masked and read-only, while Slack is connected.
+const savedTokens = (t: ReturnType<typeof labels>, value: Connection) => [
+  {
+    type: "readOnly" as const,
+    id: "botToken",
+    name: t(l10n("settings.botToken", "Slack bot token")),
+    value:
+      value.health === "credential_unavailable" ? t(l10n("settings.tokenUnavailable", "Unavailable")) : hiddenSecret,
+  },
+  {
+    type: "readOnly" as const,
+    id: "appToken",
+    name: t(l10n("settings.appToken", "App token (to receive messages)")),
+    value: value.inboundAppId ? hiddenSecret : t(l10n("settings.tokenNotSet", "Not set")),
+  },
+];
 
 type SettingsResult = ControlsQueryResult & {
   credentialFields?: Record<string, string>;
@@ -75,9 +84,19 @@ const form = defineView({
     ): Promise<SettingsResult> {
       const { record, value } = await readConnectionStatus(ctx);
       const t = labels(input?.locale);
-      const enabled = value?.desired ?? true;
+      const editing = Boolean(value?.editing);
+      const enabled = editing || (value?.desired ?? true);
       const locked = Boolean(value?.desired || value?.runId);
-      const sources = await sourceSettings(ctx, value, t).catch(() => null);
+      // Sources cannot change while the tokens are being edited.
+      const sources = editing ? null : await sourceSettings(ctx, value, t).catch(() => null);
+      const connectionActions = [];
+      if (value && locked && !editing) connectionActions.push("edit-connection");
+      if (value && editing && !locked) connectionActions.push("cancel-connection-edit");
+      const connectionAction = connectionActions.map((id) => ({
+        id,
+        groupId: "connection",
+        params: { revision: record.revision },
+      }));
       return {
         ...(input?.supportsCredentialFields && !locked
           ? {
@@ -87,7 +106,7 @@ const form = defineView({
               },
             }
           : {}),
-        actionBindings: sources?.actionBindings ?? [],
+        actionBindings: [...connectionAction, ...(sources?.actionBindings ?? [])],
         groups: [
           {
             id: "connection",
@@ -101,6 +120,7 @@ const form = defineView({
                     name: t(l10n("settings.enabled", "Connect to Slack")),
                     defaultValue: enabled,
                   },
+                  ...(locked ? savedTokens(t, value) : []),
                 ]
               : [],
           },
@@ -113,33 +133,14 @@ const form = defineView({
       const { record, value } = await readConnection(ctx.storage);
       if (record.revision !== values.revision) throw new Error(stale);
       const enabled = !value || values.enabled === true;
-      if (!enabled && !validateOnly) {
-        if (value?.desired || value?.runId) await stop(ctx, record.revision);
-        return;
-      }
+      if (!enabled && !validateOnly) return disconnect(ctx, record.revision);
       if (value) await onAssignedDevice(ctx, value);
       if (validateOnly) {
-        if (value?.desired || value?.runId)
-          throw new Error("Clear the token fields, turn Slack off and save. Then reconnect with the new tokens.");
+        if (value?.desired || value?.runId) throw new Error("Choose Edit connection to change the Slack tokens.");
         if (!value) await newSlackConnection(ctx, "");
         return;
       }
-      if (value?.desired) return;
-      if (value?.runId) throw new Error("Wait for Slack to disconnect before reconnecting.");
-      const details = await discoverSlack(ctx, "");
-      const base = value ? changeSlackWorkspace(value, details.teamId) : await newSlackConnection(ctx, details.teamId);
-      const next = workspaceDetails(base, details);
-      if (!(await writeConnection(ctx.storage, record, next))) throw new Error(stale);
-      await ctx.events.emit(channelsChanged, { section: "connections" });
-      const current = await readConnection(ctx.storage);
-      if (
-        current.value?.teamId !== next.teamId ||
-        current.value.inboundAppId !== next.inboundAppId ||
-        current.value.generation !== next.generation ||
-        current.value.desired
-      )
-        throw new Error(stale);
-      await startConnection(ctx, current.record.revision);
+      await connect(ctx, record.revision);
     },
   },
 });

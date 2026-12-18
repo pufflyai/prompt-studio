@@ -33,6 +33,8 @@ export type Connection = {
   deliveryGeneration?: number;
   health: Health;
   runId: string | null;
+  /** Disconnected so the owner can change tokens. Saving settings reconnects. */
+  editing?: true;
 };
 
 export const connectionDeliveryGeneration = (connection: Connection) =>

@@ -90,5 +90,13 @@
   "destinations.alias": "Alias de destination",
   "destinations.aliasHelp": "Utilisez des minuscules, des chiffres et des traits d’union.",
   "destinations.channel": "Identifiant du canal Slack",
-  "destinations.channelHelp": "Choisissez le canal Slack ou le message direct. Vérifiez qui peut le lire avant d’enregistrer."
+  "destinations.channelHelp": "Choisissez le canal Slack ou le message direct. Vérifiez qui peut le lire avant d’enregistrer.",
+  "settings.editConnection": "Modifier la connexion",
+  "settings.editConfirmed": "Confirmé",
+  "settings.editWarning": "Slack se déconnecte pendant la modification. Les messages envoyés à l’application ne sont pas reçus tant que vous n’avez pas enregistré et que Slack ne s’est pas reconnecté.",
+  "settings.editConfirm": "Déconnecter et modifier",
+  "settings.cancelEdit": "Annuler la modification",
+  "settings.editing": "Déconnecté pendant la modification. Enregistrez pour vous reconnecter.",
+  "settings.tokenUnavailable": "Indisponible",
+  "settings.tokenNotSet": "Non défini"
 }

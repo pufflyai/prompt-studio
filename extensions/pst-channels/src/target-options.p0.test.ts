@@ -138,7 +138,7 @@ test("losing the Slack connection blocks an open Add source form and direct bind
         harnessId: harness.harnessId,
       }),
     ).rejects.toThrow("Connect Slack before adding a source.");
-    expect((await channelSettings.body.query(ctx)).actionBindings).toEqual([]);
+    expect((await channelSettings.body.query(ctx)).actionBindings.map((item) => item.id)).not.toContain("add-source");
     expect((await readBinding(storage, "C123")).value).toBeUndefined();
   }
 });
@@ -148,7 +148,7 @@ test("a missing gateway blocks additions even if its last reported health was ve
   const draft = { ...(await action(ctx)), channel: "C123", target: "new", harness, respond: "mentions" };
   ctx.automation.get = async () => undefined;
   expect(await connectionCommands.status.run(ctx, {})).toMatchObject({ health: "offline" });
-  expect((await channelSettings.body.query(ctx)).actionBindings).toEqual([]);
+  expect((await channelSettings.body.query(ctx)).actionBindings.map((item) => item.id)).not.toContain("add-source");
   await expect(saveSource.run(ctx, draft)).rejects.toThrow("Connect Slack before adding a source.");
 });
 
