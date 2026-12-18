@@ -81,3 +81,18 @@ dashboard-ui:
           - packages/pstdio-dashboard/public/**
           - packages/ui/public/font/**
           - design/prompt-studio-design-system.pen
+
+# Match a source and all exclusions on the same file. The policy script owns large-change.
+visual-change:
+  - changed-files:
+      - all-globs-to-any-file:
+          - "{packages/pstdio-dashboard/src/**,packages/ui/src/**,packages/pstdio-dashboard/index.html,\
+            packages/pstdio-dashboard/public/**,packages/ui/public/font/**,design/prompt-studio-design-system.pen,\
+            {extensions,.pstdio/extensions}/*/{src/**/*.{tsx,jsx,css,scss,less,html},\
+            **/{webview,webviews,components,pages,views,ui,themes,styles}/**/*.{ts,js,tsx,jsx,html,css,scss,less,json},\
+            src/**/*{theme,themes,style,styles,webview,webviews,pages}.{js,ts},icons/**,stories/**/*.tsx}}"
+          - "!**/{test,tests,__tests__,testing,test-helpers,test-utils,test-support,test-fixtures,e2e,fixtures,fixture,__fixtures__,helpers,utils,docs,documentation,references,server,backend}/**"
+          - "!**/*.{test,spec,server,helper,helpers,fixture,fixtures,d}.*"
+          - "!**/{test,spec,server,helpers,utils,fixtures}.*"
+          - "!**/*{test-fixture,test-support,test-helpers,test-utils,-fixture,-helper,-server}*"
+          - "!**/*.{md,mdx}"

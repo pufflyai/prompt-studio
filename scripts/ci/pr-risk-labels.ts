@@ -3,6 +3,7 @@ export interface PullRequest {
   user: { login: string };
   head: { sha: string; ref: string; repo: { full_name: string } | null };
   base: { sha: string; ref: string; repo: { full_name: string } };
+  additions: number;
   changed_files: number;
   labels: Array<{ name: string }>;
 }
@@ -19,6 +20,7 @@ export interface PullRequestFile {
 }
 
 interface PolicyApi {
+  setLargeChange: (enabled: boolean) => Promise<unknown>;
   readPull: () => Promise<PullRequest>;
   publish: (sha: string, status: Status) => Promise<unknown>;
   readChangedFiles: () => Promise<PullRequestFile[]>;
@@ -105,17 +107,29 @@ export async function prepare(api: PolicyApi) {
   const pull = await api.readPull();
   if (pull.state !== "open") return;
   const snapshot = snapshotOf(pull);
-  await api.publish(snapshot.head, { state: "pending", description: "Synchronizing PR area labels" });
+  await api.publish(snapshot.head, { state: "pending", description: "Synchronizing PR labels" });
   try {
     // GitHub's files API stops at 3,000. A partial diff cannot prove separation.
     if (pull.changed_files > 3000) throw new Error("The PR exceeds GitHub's 3,000-file classification limit");
-    // Leave room for all nine managed labels without the labeler's truncation.
-    if (pull.labels.length > 91) throw new Error("Remove labels to leave room for the nine area labels");
+    // Leave room for nine areas and two human-review labels without the labeler's truncation.
+    if (pull.labels.length > 89) throw new Error("Remove labels to leave room for all eleven managed labels");
     return snapshot;
   } catch (error) {
     await api.publish(snapshot.head, { state: "error", description: String(error).slice(0, 140) });
     throw error;
   }
+}
+
+function verifyClassification(pull: PullRequest, snapshot: Snapshot, labels: Set<string>) {
+  if (pull.labels.length >= 100) throw new Error("GitHub's label limit was reached; remove labels and rerun");
+  if (pull.state !== "open" || !sameValue(snapshotOf(pull), snapshot))
+    throw new Error("PR head or base changed during classification; rerun the workflow");
+  const current = new Set(pull.labels.map(({ name }) => name));
+  for (const label of ["sdk", "extensions", "visual-change"]) {
+    if (labels.has(label) !== current.has(label))
+      throw new Error("PR labels changed during classification; rerun the workflow");
+  }
+  return current;
 }
 
 export async function finish(
@@ -129,25 +143,17 @@ export async function finish(
     if (outcome !== "success") throw new Error("Label synchronization failed; rerun the workflow");
     if (synchronizedLabels === undefined) throw new Error("Labeler skipped classification; rerun the workflow");
     const current = await api.readPull();
-    if (current.labels.length >= 100) throw new Error("GitHub's label limit was reached; remove labels and rerun");
-    const next = snapshotOf(current);
-    if (
-      current.state !== "open" ||
-      next.head !== snapshot.head ||
-      next.base !== snapshot.base ||
-      next.baseRef !== snapshot.baseRef
-    ) {
-      throw new Error("PR head or base changed during classification; rerun the workflow");
-    }
     const labels = new Set(synchronizedLabels.split(","));
-    const currentLabels = new Set(current.labels.map((label) => label.name));
-    for (const label of ["sdk", "extensions"]) {
-      if (labels.has(label) !== currentLabels.has(label)) {
-        throw new Error("Area labels changed during classification; rerun the workflow");
-      }
-    }
+    const currentLabels = verifyClassification(current, snapshot, labels);
+    if (!Number.isSafeInteger(current.additions) || current.additions < 0)
+      throw new Error("Missing or invalid PR additions");
+    const large = current.additions >= 8000;
+    const sizeChanged = large !== currentLabels.has("large-change");
+    if (sizeChanged) await api.setLargeChange(large);
+
     status = { state: "success", description: "SDK and extension changes are separate" };
-    if (labels.has("sdk") && labels.has("extensions")) {
+    const mixed = labels.has("sdk") && labels.has("extensions");
+    if (mixed) {
       if (await isReleaseMetadata(api, current)) {
         status = {
           state: "success",
@@ -156,9 +162,10 @@ export async function finish(
       } else {
         status = { state: "failure", description: "Split SDK and extension changes into separate PRs" };
       }
-      const latest = await api.readPull();
-      if (latest.state !== "open" || !sameValue(snapshotOf(latest), snapshot))
-        throw new Error("PR head or base changed during classification; rerun the workflow");
+    }
+    if (sizeChanged || mixed) {
+      const latest = verifyClassification(await api.readPull(), snapshot, labels);
+      if (latest.has("large-change") !== large) throw new Error("PR size label changed during classification");
     }
   } catch (error) {
     status = { state: "error", description: String(error).slice(0, 140) };
@@ -179,9 +186,9 @@ interface ApiOptions {
 export function createApi(options: ApiOptions) {
   const { apiUrl, repository, token, pullNumber, runUrl } = options;
   if (!Number.isSafeInteger(pullNumber) || pullNumber <= 0) throw new Error("A positive PR number is required");
-  async function request(path: string, body?: object) {
+  async function request(path: string, body?: object, method = body ? "POST" : "GET") {
     const response = await fetch(`${apiUrl}/repos/${repository}/${path}`, {
-      method: body ? "POST" : "GET",
+      method,
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/vnd.github+json",
@@ -194,6 +201,10 @@ export function createApi(options: ApiOptions) {
     return response.json();
   }
   return {
+    setLargeChange: (enabled: boolean) =>
+      enabled
+        ? request(`issues/${pullNumber}/labels`, { labels: ["large-change"] })
+        : request(`issues/${pullNumber}/labels/large-change`, undefined, "DELETE"),
     readPull: async () => (await request(`pulls/${pullNumber}`)) as PullRequest,
     readMergeBase: async (base: string, head: string) => {
       const comparison = await request(`compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);

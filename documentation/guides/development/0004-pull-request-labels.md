@@ -1,6 +1,6 @@
-# Pull request area labels
+# Pull request labels
 
-The `PR area labels` workflow marks changes that need focused review. Labels describe areas, not severity. A PR without an area label can still need careful review.
+The `PR area labels` workflow marks changes that need focused review. Nine amber labels identify areas. Two additional labels flag required human review. A PR without an area label can still need careful review.
 
 | Automatic label | Review focus |
 | --- | --- |
@@ -15,6 +15,34 @@ The `PR area labels` workflow marks changes that need focused review. Labels des
 | `dashboard-ui` | Core UI and dashboard chrome: compare with the live Canvas design and [design rules](../../guidance/0002-design.md) |
 
 `.github/labeler.yml` is the executable mapping source. Whole-package rules include tests and documentation. `dashboard-ui` is the exception: it covers the sources of the dashboard, the workbench and `@pstdio/ui`, the dashboard's `index.html` and `public/` assets, the icon font and the design system file, but not test files or test fixtures, support, utilities and helpers. Stories, story fixtures and locale strings count. Extension views are not core UI: the `extensions` label tracks them. Several labels can match one file. The security paths identify known boundaries and do not detect every security change.
+
+## Human review before merge
+
+Under [004.1.14](../../guidance/0004-ci.md#1-finishing-a-pull-request), either automatic label requires human review before merge. A PR can have both. Other PRs need green CI and the independent review for agent changes. The separate [benchmark rule](#benchmark-review-and-merge) still requires human review and merge.
+
+- **`large-change`** (purple `6F42C1`). The [trusted script](../../../scripts/ci/pr-risk-labels.ts) adds it when GitHub reports at least 8,000 PR additions and removes it below that threshold. Count every added line without subtracting deletions. Work can start without size approval.
+- **`visual-change`** (teal `006B75`). Provide a runnable demo in the PR or a screenshot for a small static fix. A screenshot cannot replace a required integration demo under 004.1.12.
+
+The [visual-change globs](../../../.github/labeler.yml) match the core paths described above and the following paths under each of `{extensions,.pstdio/extensions}/*/`:
+
+- `src/**/*.{tsx,jsx,css,scss,less,html}`
+- `**/{webview,webviews,components,pages,views,ui,themes,styles}/**/*.{ts,js,tsx,jsx,html,css,scss,less,json}`
+- `src/**/*{theme,themes,style,styles,webview,webviews,pages}.{js,ts}`
+- `icons/**` and `stories/**/*.tsx`
+
+Each matching file must also pass these exclusions, including core files. A test alongside a visual change does not suppress the label.
+
+```text
+!**/{test,tests,__tests__,testing,test-helpers,test-utils,test-support,test-fixtures,e2e,fixtures,fixture,__fixtures__,helpers,utils,docs,documentation,references,server,backend}/**
+!**/*.{test,spec,server,helper,helpers,fixture,fixtures,d}.*
+!**/{test,spec,server,helpers,utils,fixtures}.*
+!**/*{test-fixture,test-support,test-helpers,test-utils,-fixture,-helper,-server}*
+!**/*.{md,mdx}
+```
+
+Check the actual diff for visual effects outside these paths. The workflow classifies filenames and size. It cannot verify human review or demo evidence.
+
+## Other labels
 
 The PR author owns `waiting-for-release`. Add it to an extension PR that uses SDK or UI changes that are merged but not yet published to npm. Name the SDK or UI PR it waits for in the description. The `published_extensions` CI job fails on such a PR until the next release, so do not merge it. After the release, raise the extension's `@pstdio/sdk` or `@pstdio/ui` range to the published version, rerun CI, and remove the label once `published_extensions` passes. The workflow never manages this label.
 
@@ -38,7 +66,7 @@ For open PRs, the workflow publishes pending before classification, then success
 
 Runs that find the PR closed before classification do not change labels or publish commit statuses. A status belongs to a commit SHA and may also gate an open PR. Reopening a PR starts fresh classification. A run that starts while open and observes closure during classification still reports a changed-snapshot error on its captured head.
 
-The pinned labeler has GitHub API limits: the files endpoint returns at most 3,000 files and a PR holds at most 100 labels. The policy reports an error for a diff over 3,000 files, fewer than nine free label slots before classification, or a full label list afterward. It never treats a partial classification as success. Remove unnecessary labels or split the diff, then rerun.
+The pinned labeler has GitHub API limits: the files endpoint returns at most 3,000 files and a PR holds at most 100 labels. The policy reports an error for a diff over 3,000 files, fewer than eleven free label slots before classification, or a full label list afterward. It never treats a partial classification as success. Remove unnecessary labels or split the diff, then rerun.
 
 ## Trusted execution
 
@@ -52,7 +80,7 @@ The labeler includes additions and deletions using GitHub's `filename`. For a re
 
 Repository maintainers own the mappings. When a sensitive boundary moves, update `.github/labeler.yml`. Keep manual consequence labels out of that file. Create new repository labels before merging a mapping and update this guide when their meaning changes. Area labels use amber (`D4A72C`); manual consequence labels use red (`B60205`).
 
-After merging rule changes, backfill open PRs with:
+After the policy reaches `main`, repeat this dispatch for each open PR targeting `main`, replacing 123 with its number. Check both review labels and the status on the current head.
 
 ```bash
 gh workflow run pr-risk-labels.yml --ref main -f pr-number=123
@@ -71,7 +99,8 @@ After changing the policy, verify it on disposable PRs:
 1. Check SDK plus database, SDK plus extensions, either alone, neither, overlapping security/runtime paths, and manual consequence labels.
 2. Revert SDK changes and verify stale labels disappear. Delete a managed label and verify reclassification restores it.
 3. Check forks, base changes, additions, deletions, and renames across mapped areas.
-4. Verify mixed-PR blocking before making the context required. Preserve existing rules and bypass settings.
+4. Check 7,999 and 8,000 additions in both directions. Check a core view, an extension view, a test-only diff and a PR matching both review labels.
+5. Verify mixed-PR blocking before making the context required. Preserve existing rules and bypass settings.
 
 A failing workflow alone does not enforce separation. Current whole-package mappings also flag documentation-only README changes in both areas; they do not distinguish public API changes from link repairs.
 
