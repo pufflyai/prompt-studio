@@ -402,7 +402,7 @@ test("prefetches source and runtime without installing, then reuses the exact ve
   expect(await readFile(join(upgraded.source_path, "extension.ts"), "utf8")).toContain('return "0.45.2"');
 });
 
-test("switches one project to a separate published provider and preserves the local folder and its other users", async () => {
+const switchFixture = async () => {
   const f = await fixture();
   const { installed } = await f.first();
   await f.publish("0.45.2");
@@ -440,8 +440,6 @@ test("switches one project to a separate published provider and preserves the lo
     expect(response.status).toBe(201);
     return ((await response.json()) as { id: string }).id;
   };
-  const primary = await create("primary");
-  const secondary = await create("secondary");
   const service = handle.deps.extensionService;
   const register = async (projectId: string) =>
     service.enableInstalledSourceForProject({
@@ -453,6 +451,13 @@ test("switches one project to a separate published provider and preserves the lo
       sourceRef: null,
       preparedRevision: undefined,
     });
+  return { f, service, create, register, post, localNote, handle };
+};
+
+test("switches one project to a separate published provider and preserves the local folder and its other users", async () => {
+  const { service, create, register, post, localNote, handle } = await switchFixture();
+  const primary = await create("primary");
+  const secondary = await create("secondary");
   const local = await register(primary);
   const other = await register(secondary);
   const reviewPath = `/v1/projects/${primary}/extensions/${local.instance.id}/upgrade-review`;
@@ -519,7 +524,13 @@ test("switches one project to a separate published provider and preserves the lo
   expect((await service.getProjectExtensionInstance(primary, local.instance.id))?.instance.enabled).toBe(false);
   expect((await service.getProjectExtensionInstance(secondary, other.instance.id))?.instance.enabled).toBe(true);
   expect(await readFile(localNote, "utf8")).toBe("edited during review");
+});
 
+test("reuses verified published copies and protects edits and other projects when switching back", async () => {
+  const { f, service, create, register, post, localNote } = await switchFixture();
+  const primary = await create("primary");
+  const local = await register(primary);
+  const reviewPath = `/v1/projects/${primary}/extensions/${local.instance.id}/upgrade-review`;
   const published = async () => {
     const records = await service.listProjectExtensionInstances(primary);
     return records.find(({ instance }) => instance.enabled)!.installedSource;
@@ -527,12 +538,19 @@ test("switches one project to a separate published provider and preserves the lo
   const switchBack = async () => {
     await service.setProjectExtensionEnabled(local.instance.id, true);
     const begin = await post(reviewPath, { action: "begin" });
-    const { review: next } = (await begin.json()) as { review: typeof review };
-    const result = await post(reviewPath, { ...usePublished, id: next.id, revision: next.revision });
+    const { review: next } = (await begin.json()) as { review: { id: string; revision: string } };
+    const result = await post(reviewPath, {
+      action: "apply",
+      usePublished: true,
+      resolutions: [],
+      id: next.id,
+      revision: next.revision,
+    });
     expect(await result.json()).toMatchObject({ upgrade: { changed: true, extension: { enabled: true } } });
     return published();
   };
-  const first = await published();
+  // Discovery attaches global folders to every project. Keep the in-place upgrade private.
+  const first = await switchBack();
   const folders = () => readdir(join(f.options.env.PSTDIO_HOME, "extensions"));
   const initial = await folders();
   expect((await switchBack()).id).toBe(first.id);
@@ -547,6 +565,7 @@ test("switches one project to a separate published provider and preserves the lo
   expect(replacement.id).not.toBe(first.id);
   expect(await readFile(note, "utf8")).toBe("keep this edit");
   expect((await switchBack()).id).toBe(replacement.id);
+  const secondary = await create("secondary");
   const shared = await service.attachRegisteredSourceForProject({
     projectId: secondary,
     installedSourceId: replacement.id,
@@ -587,7 +606,7 @@ test("switches one project to a separate published provider and preserves the lo
   expect(failure.status).toBe("reported");
   expect((await switchBack()).id).not.toBe(active.id);
   expect((await readAcceptedRevision(bundled.targetPath))?.id).toBe(accepted!.id);
-  expect(await readFile(localNote, "utf8")).toBe("edited during review");
+  expect(await readFile(localNote, "utf8")).toBe("local only");
 }, 30_000);
 
 test("refreshing a review reclaims superseded snapshots after concurrent reads", async () => {
