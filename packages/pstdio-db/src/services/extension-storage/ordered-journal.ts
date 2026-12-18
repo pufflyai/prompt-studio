@@ -206,6 +206,22 @@ export const createOrderedJournal = (tx: Transaction, owner: StorageOwner, settl
         .limit(options.limit ?? 100);
       return rows.map((row) => local(row)!);
     },
+    /**
+     * Identifies the pending saves without reading their payloads. A pending envelope is never
+     * rewritten in place: queuing, restoring, settling and dropping each add or remove a pending row
+     * or give it a new sequence, so equal versions have equal pending saves.
+     */
+    async pendingVersion() {
+      const [row] = await tx
+        .select({
+          version: sql<
+            string | null
+          >`md5(string_agg(${operations.operation_id} || ':' || ${operations.local_sequence}, ',' ORDER BY ${operations.local_sequence}))`,
+        })
+        .from(operations)
+        .where(pendingWhere());
+      return row?.version ?? "";
+    },
     async pendingFor(recordIds: string[], options: { after?: number; limit?: number } = {}) {
       if (!recordIds.length) return [];
       // Local settlement retires every touch. Probe the smaller pending-operation index

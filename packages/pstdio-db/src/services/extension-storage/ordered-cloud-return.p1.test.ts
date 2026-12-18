@@ -150,6 +150,42 @@ test("signing out keeps every edit, folds unsent saves and keeps one pending sav
   expect(await laptop.pending()).toBe(0);
 });
 
+test("repeated status reads reuse the unsent-save summary until a pending save changes", async () => {
+  const { laptop } = await seeded({ "PS-1": { title: "Seed" }, "PS-3": { title: "Three" } });
+  await laptop.service.cloudReturn.signOut();
+  await laptop.save("PS-1", { set: { "/title": "Edited offline" } });
+  await laptop.save("PS-3", { set: { "/assignee": "Ben" } });
+  const first = await laptop.status();
+  // Count reads that load whole pending saves, as paging the backlog does.
+  let pageReads = 0;
+  const transaction = laptop.db.transaction.bind(laptop.db);
+  laptop.db.transaction = ((run: Parameters<typeof transaction>[0], ...rest: unknown[]) =>
+    transaction(
+      (tx) => {
+        const select = tx.select.bind(tx);
+        tx.select = ((...fields: Parameters<typeof select>) => {
+          const query = select(...fields);
+          if (fields.length) return query;
+          const from = query.from.bind(query);
+          query.from = ((table: Parameters<typeof from>[0]) => {
+            if (table === operations) pageReads += 1;
+            return from(table);
+          }) as typeof from;
+          return query;
+        }) as typeof select;
+        return run(tx);
+      },
+      ...(rest as []),
+    )) as typeof transaction;
+  expect(await laptop.status()).toEqual(first);
+  expect(pageReads).toBe(0);
+  // A later save folds into a new pending save, so the next read sees it.
+  await laptop.save("PS-1", { set: { "/status": "Done" } });
+  const next = await laptop.status();
+  expect(pageReads).toBeGreaterThan(0);
+  expect(next.changed.records.find((record) => record.recordId === "PS-1")?.fields).toEqual(["/status", "/title"]);
+});
+
 test("the same field changed on both devices keeps the in-sync value and tells the returning device", async () => {
   const { laptop, desktop, sync } = await seeded({ "PS-2": { title: "Export", assignee: "Ann" } });
   await laptop.service.cloudReturn.signOut();

@@ -24,6 +24,7 @@ import {
 import {
   discardOrderedReturn,
   type OrderedReplacedNotice,
+  type OrderedReturnSummary,
   orderedReplacedPrefix,
   orderedReturnSummary,
 } from "./ordered-return-review";
@@ -99,6 +100,10 @@ export const createOrderedCloudReturn = (
 ) => {
   const run = <T>(owner: StorageOwner, action: Parameters<typeof withOrderedOwner<T>>[2]) =>
     withOrderedOwner(db, owner, action);
+  // Every local save asks for its project's status again. Folding the whole unsent backlog each time
+  // made a busy project's saves cost more the longer it was away, so each owner's summary is kept
+  // until its pending saves change.
+  const summaries = new Map<string, { version: string; summary: OrderedReturnSummary }>();
   const each = async (
     rows: { workbenchId: string; extensionId: string }[],
     action: (owner: StorageOwner) => Promise<boolean>,
@@ -185,7 +190,16 @@ export const createOrderedCloudReturn = (
       for (const row of rows) {
         const owner = { workbenchId: row.workbenchId, extensionId: row.extensionId };
         // Admission finishes conversion before this read-only status is available.
-        const summary = await db.transaction((tx) => orderedReturnSummary(createOrderedJournal(tx, owner)));
+        const summary = await db.transaction(async (tx) => {
+          const journal = createOrderedJournal(tx, owner);
+          const key = JSON.stringify([owner.workbenchId, owner.extensionId]);
+          const version = await journal.pendingVersion();
+          const cached = summaries.get(key);
+          if (cached?.version === version) return cached.summary;
+          const next = await orderedReturnSummary(journal);
+          summaries.set(key, { version, summary: next });
+          return next;
+        });
         changed.total += summary.records.length;
         changed.deletions += summary.deletions;
         for (const record of summary.records.slice(0, listed - changed.records.length))
