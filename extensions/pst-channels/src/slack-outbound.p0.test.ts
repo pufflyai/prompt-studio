@@ -539,6 +539,7 @@ test.each([
   }
 });
 
+// The transient retry and two absence checks wait 1 s, 1 s and 2 s before the final removal.
 test("a lost add response survives restart, transient removal failure and a late Slack write", async () => {
   let visible = false;
   const calls: string[] = [];
@@ -595,7 +596,7 @@ test("a lost add response survives restart, transient removal failure and a late
     await server.stop(true);
     rmSync(stateRoot, { recursive: true, force: true });
   }
-});
+}, 15_000);
 
 test("terminal cleanup respects a long rate limit and survives repeated errors", async () => {
   let attempts = 0;
