@@ -147,8 +147,10 @@ export const readSlackMessage = (body: unknown, installation: SlackInstallation)
   if (!payload || !authorizedInstallation(payload, installation)) return;
   const event = object(payload.event);
   if (!event || event.bot_id != null || event.bot_profile != null) return;
-  // Uploads arrive as file_share messages. Edits, deletions and other subtypes stay ignored.
-  if (event.subtype != null && event.subtype !== "file_share") return;
+  // Broadcast replies carry a copy of the root. Only process the reply itself.
+  if (event.subtype === "thread_broadcast") {
+    if (!event.thread_ts || event.thread_ts === event.ts) return;
+  } else if (event.subtype != null && event.subtype !== "file_share") return;
   if (event.user_team != null && event.user_team !== installation.teamId) return;
   const { event_id: eventId } = payload;
   const { channel: channelId, user: senderId, ts: messageTs, type: kind } = event;

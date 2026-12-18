@@ -1,5 +1,5 @@
 import { ErrorCode } from "@slack/web-api";
-import type { PostResult } from "./delivery";
+import type { PostResult, SlackFileResult } from "./delivery";
 
 const definitiveRejection = new Set([
   "channel_not_found",
@@ -44,4 +44,11 @@ export const postFailure = (error: unknown): PostResult => {
     return { kind: "rejected" };
   }
   return { kind: "uncertain" };
+};
+
+export const fileFailure = (error: unknown): SlackFileResult => {
+  if (errorCode(error) === ErrorCode.PlatformError && platformError(error) === "missing_scope")
+    return { kind: "unavailable", reason: "missing_scope" };
+  const failure = postFailure(error);
+  return failure.kind === "rateLimited" ? failure : { kind: "unavailable" };
 };

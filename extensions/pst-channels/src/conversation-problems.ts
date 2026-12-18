@@ -60,6 +60,10 @@ const messages = {
     "conversations.deliveryRateLimited",
     "Slack limited how many replies could be sent. Check the Slack thread.",
   ),
+  files_scope: l10n(
+    "conversations.filesScope",
+    "Slack denied file access. Ask the app owner to grant files:read and reinstall the Slack app, then share the files again.",
+  ),
   files_unavailable: l10n(
     "conversations.filesUnavailable",
     "Some Slack files were not attached. The request names each one and the reason. Check the file types and sizes, and that the Slack app has the files:read scope.",

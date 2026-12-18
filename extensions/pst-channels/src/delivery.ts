@@ -58,7 +58,7 @@ export const maxSlackFileBytes = 25 * 1024 * 1024;
 /** Metadata comes from Slack's files.info. `data` is present only after a requested download. */
 export type SlackFileResult =
   | { kind: "file"; name: string; mimeType: string | null; size: number; data?: Uint8Array }
-  | { kind: "unavailable" }
+  | { kind: "unavailable"; reason?: "missing_scope" }
   | { kind: "rateLimited"; retryAfterMs: number }
   | { kind: "retry" };
 

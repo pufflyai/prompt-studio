@@ -85,6 +85,7 @@
   "sources.model": "Fournisseur et modèle",
   "sources.link": "Collez le lien ou l’identifiant du canal. Invitez l’application Slack dans ce canal.",
   "sources.channel": "Canal Slack",
+  "conversations.filesScope": "Slack a refusé l’accès aux fichiers. Demandez au propriétaire de l’application d’accorder la portée files:read et de réinstaller l’application Slack, puis partagez à nouveau les fichiers.",
   "conversations.filesUnavailable": "Certains fichiers Slack n’ont pas été joints. La demande indique chaque fichier et la raison. Vérifiez les types et les tailles des fichiers, ainsi que la portée files:read de l’application Slack.",
   "settings.alertsPaused": "Supervisor est désactivé. Activez-le pour reprendre les alertes des routines.",
   "settings.alertsPending": "Les alertes de Supervisor reprendront après la mise à jour de la source.",

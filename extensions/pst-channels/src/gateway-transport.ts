@@ -20,7 +20,8 @@ import {
 import { slackFileId, slackFileName } from "./slack-ingress";
 
 type FileMetadata = Extract<SlackFileResult, { kind: "file" }>;
-type GatewayResult = PostResult | { kind: "audienceConfirmed" } | FileMetadata | { kind: "unavailable" };
+type FileResult = Extract<SlackFileResult, { kind: "file" | "unavailable" }>;
+type GatewayResult = PostResult | { kind: "audienceConfirmed" } | FileResult;
 type GatewayReceipt = GatewayAddress & { version: 1; kind: "receipt"; correlationId: string; result: GatewayResult };
 type GatewayFileChunk = GatewayAddress & { version: 1; kind: "fileChunk"; correlationId: string; data: string };
 type GatewayOperation =
@@ -77,6 +78,8 @@ const resultFromFrame = (value: unknown): GatewayResult | undefined => {
     case "uncertain":
       return uncertain;
     case "unavailable":
+      if ("reason" in value && value.reason === "missing_scope")
+        return { kind: "unavailable", reason: "missing_scope" };
       return unavailable;
     case "file":
       return fileFromFrame(value);
