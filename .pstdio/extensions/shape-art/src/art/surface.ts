@@ -1,16 +1,12 @@
+import { palettes } from "./palettes";
 import type { Random } from "./random";
 import { createTexture, pixelNoise, TEXTURE_SIZE } from "./raster";
 import type { Recipe } from "./recipe";
-import { shapeColors } from "./shapes";
 
 export type Color = [number, number, number];
 
 export const hex = (value: string) =>
   [1, 3, 5].map((start) => Number.parseInt(value.slice(start, start + 2), 16) / 255) as Color;
-
-export const palette = [...new Set(Object.values(shapeColors))].map(hex);
-// Background washes stay blue and pink on both paper and ink sheets.
-const glowPalette = palette.filter(([, green, blue]) => blue >= green);
 
 // Optical density lets paper washes glaze like real watercolor: overlapping pigments multiply.
 const density = (color: Color) => color.map((channel) => -Math.log(Math.max(channel, 0.02))) as Color;
@@ -59,6 +55,8 @@ export const createSurface = (recipe: Recipe, scale: number, random: Random) => 
   }
 
   // Smooth glows behind the shapes give the grainy background gradient.
+  const palette = [...new Set(Object.values(palettes[recipe.palette]))].map(hex);
+  const glowPalette = recipe.palette === "studio" ? palette.filter(([, green, blue]) => blue >= green) : palette;
   const glows = Array.from({ length: Math.round(recipe.gradient * 4) }, () => ({
     x: random.range(0, width),
     y: random.range(0, height),
@@ -91,7 +89,7 @@ export const createSurface = (recipe: Recipe, scale: number, random: Random) => 
     return { width, height, pixels };
   };
 
-  return { width, height, scale, mottle, fibers, textureAt, deposit, finish };
+  return { width, height, scale, palette, mottle, fibers, textureAt, deposit, finish };
 };
 
 export type Surface = ReturnType<typeof createSurface>;

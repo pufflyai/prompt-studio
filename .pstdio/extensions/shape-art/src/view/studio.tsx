@@ -1,16 +1,22 @@
-import { Button, Flex, Spinner, Text } from "@chakra-ui/react";
+import { Box, Button, Flex, Spinner, Text } from "@chakra-ui/react";
 import { createWebviewClient, type GuestHost } from "@pstdio/sdk/extensions";
 import { AlertMessage, Header } from "@pstdio/ui";
 import { useEffect, useState } from "react";
+import type { commands } from "../commands";
 import { studioChanged } from "../events";
 import type { studioCommands } from "../studio-commands";
 import type { StudioDraft } from "../studio-state";
 import { ArtCanvas } from "./art-canvas";
+import { Explore, newSeed } from "./explore";
+import { Pair } from "./pair";
+import { title } from "./recipe-controls";
 
 export const Studio = (props: { host: GuestHost }) => {
   const { host } = props;
-  const client = createWebviewClient<typeof studioCommands>(host);
+  const client = createWebviewClient<typeof studioCommands & typeof commands>(host);
   const [draft, setDraft] = useState<StudioDraft>();
+  const [mode, setMode] = useState<"art" | "explore" | "pair">("art");
+  const [notice, setNotice] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -38,6 +44,7 @@ export const Studio = (props: { host: GuestHost }) => {
   }, [host]);
   const run = async (operation: () => Promise<unknown>) => {
     setBusy(true);
+    setNotice(undefined);
     setError(undefined);
     try {
       await operation();
@@ -47,40 +54,104 @@ export const Studio = (props: { host: GuestHost }) => {
       setBusy(false);
     }
   };
+  const close = () => {
+    setMode("art");
+    setError(undefined);
+  };
+  const change = (controlId: string, value: string) =>
+    void run(async () => {
+      await client.commands["studio.set"]({ controlId, value });
+      close();
+    });
+  const edit = mode === "art";
   return (
     <Flex direction="column" h="full" minH="0" minW="0" bg="bg.subtle" color="fg">
-      <Header flexShrink="0" px="sm" gap="xs">
-        <Text textStyle="label/M/medium" flex="1" truncate>
+      <Header flexShrink="0" px="sm" gap="xs" flexWrap="wrap" h="auto" py="xs">
+        <Text textStyle="label/M/medium" flex="1" minW="6rem" truncate>
           {draft?.id}
         </Text>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy || !draft}
-          onClick={() =>
-            void run(() =>
-              client.commands["studio.set"]({ controlId: "seed", value: Math.random().toString(36).slice(2, 8) }),
-            )
-          }
-        >
-          New seed
-        </Button>
-        {draft?.selected !== "new" && draft ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => void run(() => client.commands["studio.delete"]())}
-          >
-            Delete
-          </Button>
-        ) : null}
-        <Button size="sm" disabled={busy || !draft} onClick={() => void run(() => client.commands["studio.save"]())}>
-          Save
-        </Button>
+        {edit ? (
+          <Flex wrap="wrap" gap="xs" align="center">
+            <Button size="xs" variant="outline" disabled={busy || !draft} onClick={() => setMode("explore")}>
+              Explore
+            </Button>
+            <Button size="xs" variant="ghost" disabled={busy || !draft} onClick={() => change("seed", newSeed())}>
+              New seed
+            </Button>
+            <Button size="xs" variant="ghost" disabled={busy || !draft} onClick={() => setMode("pair")}>
+              Export pair
+            </Button>
+            {draft && draft.selected !== "new" ? (
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void run(() => client.commands["studio.delete"]())}
+              >
+                Delete
+              </Button>
+            ) : null}
+            <Button
+              size="xs"
+              variant="solid"
+              disabled={busy || !draft}
+              onClick={() =>
+                void run(async () => {
+                  const saved = await client.commands["studio.save"]();
+                  setNotice(`Saved ${saved.imagePath}`);
+                })
+              }
+            >
+              Save
+            </Button>
+          </Flex>
+        ) : (
+          <Text textStyle="label/S/medium">{mode === "explore" ? "Explore" : "Export pair"}</Text>
+        )}
       </Header>
       {error ? <AlertMessage status="error">{error}</AlertMessage> : null}
-      {draft ? <ArtCanvas recipe={draft.recipe} label={draft.id} /> : <Spinner size="sm" />}
+      {!draft && !error && <Spinner size="sm" />}
+      {draft && edit && (
+        <>
+          <Box flex="1" minH="0" p="lg">
+            <ArtCanvas recipe={draft.recipe} label={draft.id} />
+          </Box>
+          <Flex
+            wrap="wrap"
+            align="center"
+            justify="space-between"
+            gap="xs"
+            px="md"
+            py="sm"
+            bg="bg"
+            borderTopWidth="1px"
+          >
+            <Text textStyle="label/S/regular" color="fg.muted">
+              {draft.recipe.width} × {draft.recipe.height} · {title(draft.recipe.layout)} ·{" "}
+              {title(draft.recipe.palette)}
+            </Text>
+            <Text role="status" textStyle="label/S/regular" overflowWrap="anywhere">
+              {busy ? "Working…" : notice}
+            </Text>
+          </Flex>
+        </>
+      )}
+      {draft && mode === "explore" && <Explore recipe={draft.recipe} busy={busy} onChoose={change} onClose={close} />}
+      {draft && mode === "pair" && (
+        <Pair
+          key={draft.id}
+          draft={draft}
+          busy={busy}
+          onClose={close}
+          onExport={(id) =>
+            void run(async () => {
+              await client.commands["piece.pair"]({ id, recipe: draft.recipe });
+              setNotice(`Saved ${id} and ${id}-light in design/art`);
+              close();
+            })
+          }
+        />
+      )}
     </Flex>
   );
 };

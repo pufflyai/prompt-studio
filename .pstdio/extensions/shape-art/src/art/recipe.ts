@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { paletteNames } from "./palettes";
 import { shapeKinds } from "./shapes";
 
-export const layouts = ["scatter", "shelf", "solo"] as const;
+export const originalLayouts = ["scatter", "shelf", "solo"] as const;
+export const layouts = [...originalLayouts, "horizon", "orbit", "wave", "quilt", "bloom", "arch"] as const;
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a #RRGGBB color");
 
@@ -16,6 +18,7 @@ export const recipeSchema = z.object({
   seed: z.string().min(1).default("prompt-studio"),
   width: z.number().int().min(64).max(4096).default(1600),
   height: z.number().int().min(64).max(4096).default(900),
+  palette: z.enum(paletteNames).default("studio"),
   layout: z.enum(layouts).default("scatter"),
   kinds: z
     .array(z.enum(shapeKinds))

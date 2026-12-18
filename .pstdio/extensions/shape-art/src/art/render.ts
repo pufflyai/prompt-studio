@@ -1,9 +1,10 @@
 import { layoutPlacements } from "./layout";
+import { palettes } from "./palettes";
 import { createRandom, type Random } from "./random";
 import { blur, fillPolygon, TEXTURE_SIZE } from "./raster";
 import type { Recipe } from "./recipe";
-import { type Point, resample, shapeColors, shapeContours } from "./shapes";
-import { type Color, createSurface, hex, palette, type Surface } from "./surface";
+import { type Point, resample, shapeContours } from "./shapes";
+import { type Color, createSurface, hex, type Surface } from "./surface";
 import { createWash } from "./watercolor";
 
 interface Stroke {
@@ -76,8 +77,8 @@ export const renderPiece = (recipe: Recipe, scale = 1) => {
     const cos = Math.cos(placement.rotation);
     const sin = Math.sin(placement.rotation);
     const center = { x: placement.x * scale, y: placement.y * scale };
-    const from = hex(shapeColors[placement.kind]);
-    const accent = random.pick(palette.filter((candidate) => candidate !== from));
+    const from = hex(palettes[recipe.palette][placement.kind]);
+    const accent = random.pick(surface.palette);
     const angle = random.range(0, Math.PI * 2);
     paint(surface, recipe, random, {
       contours: shapeContours(placement.kind).map((contour) =>

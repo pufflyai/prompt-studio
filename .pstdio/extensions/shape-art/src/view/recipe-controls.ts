@@ -1,17 +1,28 @@
 import type { ControlGroup, ControlValue } from "@pstdio/sdk/extensions";
+import { paletteNames } from "../art/palettes";
 import { backgroundPresets, layouts, type Recipe } from "../art/recipe";
 import { type ShapeKind, shapeKinds } from "../art/shapes";
 
-const title = (value: string) => value[0].toUpperCase() + value.slice(1);
+export const title = (value: string) => value[0].toUpperCase() + value.slice(1);
 type Preset = keyof typeof backgroundPresets;
 
 // The preset is read from the colors, so the recipe keeps one source of truth.
-const matchingPreset = (recipe: Recipe) =>
+export const matchingPreset = (recipe: Recipe) =>
   (Object.keys(backgroundPresets) as Preset[]).find(
     (preset) =>
       backgroundPresets[preset].backgroundTop.toLowerCase() === recipe.backgroundTop.toLowerCase() &&
       backgroundPresets[preset].backgroundBottom.toLowerCase() === recipe.backgroundBottom.toLowerCase(),
   ) ?? "custom";
+
+const formats = {
+  banner: { width: 1600, height: 400 },
+  landscape: { width: 1600, height: 900 },
+  square: { width: 1080, height: 1080 },
+  portrait: { width: 1080, height: 1350 },
+};
+export const matchingFormat = (recipe: Recipe) =>
+  Object.entries(formats).find(([, size]) => size.width === recipe.width && size.height === recipe.height)?.[0] ??
+  "custom";
 
 const unit = (id: keyof Recipe, name: string, value: number, description: string) => ({
   id,
@@ -32,7 +43,7 @@ export const recipeGroups = (recipe: Recipe): ControlGroup[] => [
       {
         id: "layout",
         name: "Layout",
-        type: "segmented",
+        type: "selection",
         defaultValue: recipe.layout,
         options: layouts.map((layout) => ({ id: layout, name: title(layout) })),
       },
@@ -83,6 +94,13 @@ export const recipeGroups = (recipe: Recipe): ControlGroup[] => [
     title: "Paint",
     params: [
       {
+        id: "palette",
+        name: "Palette",
+        type: "selection",
+        defaultValue: recipe.palette,
+        options: paletteNames.map((id) => ({ id, name: title(id) })),
+      },
+      {
         id: "preset",
         name: "Background",
         type: "segmented",
@@ -117,8 +135,15 @@ export const recipeGroups = (recipe: Recipe): ControlGroup[] => [
     id: "canvas",
     title: "Canvas",
     params: [
-      { id: "width", name: "Width", type: "number", defaultValue: recipe.width, step: 1 },
-      { id: "height", name: "Height", type: "number", defaultValue: recipe.height, step: 1 },
+      {
+        id: "format",
+        name: "Size",
+        type: "selection",
+        defaultValue: matchingFormat(recipe),
+        options: [...Object.keys(formats), "custom"].map((id) => ({ id, name: title(id) })),
+      },
+      { id: "width", name: "Width", type: "number", defaultValue: recipe.width, min: 64, max: 4096, step: 1 },
+      { id: "height", name: "Height", type: "number", defaultValue: recipe.height, min: 64, max: 4096, step: 1 },
     ],
   },
 ];
@@ -129,6 +154,8 @@ export const applyChange = (recipe: Recipe, id: string, value: ControlValue): Re
     const kinds = (Array.isArray(value) ? value : [value]) as ShapeKind[];
     return kinds.length > 0 ? { ...recipe, kinds } : recipe;
   }
+  if (id === "format")
+    return Object.hasOwn(formats, String(value)) ? { ...recipe, ...formats[value as keyof typeof formats] } : recipe;
   if (id === "preset")
     return String(value) in backgroundPresets ? { ...recipe, ...backgroundPresets[value as Preset] } : recipe;
   // The color picker may append an alpha channel; the sheet is always opaque.
