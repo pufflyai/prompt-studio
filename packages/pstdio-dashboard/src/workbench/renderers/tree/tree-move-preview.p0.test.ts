@@ -65,3 +65,13 @@ test("preserves loaded descendants when moving a folder and rejects cycles", () 
     sections,
   );
 });
+
+test("a drop on provider-ordered rows waits for the destination order and placeholder replacement", () => {
+  const pinned = { id: "drop", label: "Drop here", canDrop: true, canReorder: false };
+  const history = { ...first, canReorder: false };
+  const groups = [
+    { id: "pins", nodes: [pinned] },
+    { id: "history", nodes: [history, second] },
+  ];
+  expect(previewTreeMove(groups, {}, { sourceId: history.id, targetId: pinned.id, position: "after" })).toBe(groups);
+});

@@ -61,6 +61,7 @@ const sessionNodes = async (
       nodes.push({
         id: `date:${date}`,
         label: sessionDayLabel(activityDate),
+        canDrop: true,
         disabled: true,
       });
     }
@@ -71,8 +72,8 @@ const sessionNodes = async (
       icon: resource.icon,
       iconColor: resource.iconColor,
       resource,
-      canDrag: !pinned,
-      canDrop: pinned,
+      canDrag: true,
+      canDrop: true,
       contextMenuActions: [
         {
           id: "pin",
@@ -115,9 +116,12 @@ export const browsePage = async (ctx: ExtensionContextBase, input: TreeRendererP
 };
 export const pinDroppedSession = async (ctx: ExtensionContextBase, { source, target }: TreeRendererMoveParams) => {
   const id = sessionId(source.resource);
-  if (!id || !source.canDrag || !target?.canDrop || source.id === target.id) return;
-  if (target.id !== pinnedSessionsGroupId && !sessionId(target.resource)) return;
-  await setSessionPinned(ctx, { sessionId: id, pinned: true });
+  if (!id || !source.canDrag || source.id === target?.id || (target && !target.canDrop)) return;
+  const targetId = sessionId(target?.resource);
+  if (target && !targetId && target.id !== pinnedSessionsGroupId && !target.id.startsWith("date:")) return;
+  const pins = await readSessionPins(ctx, targetId ? [{ id }, { id: targetId }] : [{ id }]);
+  const pinned = target?.id === pinnedSessionsGroupId || Boolean(targetId && pins.get(targetId));
+  if (pins.get(id) !== pinned) await setSessionPinned(ctx, { sessionId: id, pinned });
 };
 export const browse = async (ctx: ExtensionContextBase, input: TreeRendererQueryParams): Promise<TreeViewSection[]> => {
   const { nodes, workspaceId, nextCursor } = await queryPage(ctx, input);
