@@ -1,5 +1,5 @@
 import { layoutPlacements } from "./layout";
-import { palettes } from "./palettes";
+import { inkStyles } from "./palettes";
 import { createRandom, type Random } from "./random";
 import { blur, fillPolygon, TEXTURE_SIZE } from "./raster";
 import type { Recipe } from "./recipe";
@@ -72,12 +72,13 @@ export const renderPiece = (recipe: Recipe, scale = 1) => {
   const placements = layoutPlacements(recipe, random);
   const surface = createSurface(recipe, scale, random);
 
+  const { drift } = inkStyles[recipe.inkStyle];
   for (const placement of placements) {
     const size = placement.size * scale;
     const cos = Math.cos(placement.rotation);
     const sin = Math.sin(placement.rotation);
     const center = { x: placement.x * scale, y: placement.y * scale };
-    const from = hex(palettes[recipe.palette][placement.kind]);
+    const from = hex(surface.colors[placement.kind]);
     const accent = random.pick(surface.palette);
     const angle = random.range(0, Math.PI * 2);
     paint(surface, recipe, random, {
@@ -89,7 +90,7 @@ export const renderPiece = (recipe: Recipe, scale = 1) => {
       ),
       size,
       from,
-      to: from.map((channel, index) => channel + (accent[index] - channel) * recipe.gradient * 0.85) as Color,
+      to: from.map((channel, index) => channel + (accent[index] - channel) * recipe.gradient * drift) as Color,
       center,
       direction: { x: Math.cos(angle), y: Math.sin(angle) },
       fade: recipe.gradient * 0.5,

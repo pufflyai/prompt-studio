@@ -44,15 +44,16 @@ This writes the ink piece and its `-light` paper companion, each with a JSON rec
 | `count` | `9` | Number of shapes (1 to 40). `solo` ignores it |
 | `scale` | `1` | 0.2 to 3. Multiplies every shape's size. A smaller shelf fits more shapes |
 | `offsetX`, `offsetY` | `0`, `0` | -1 to 1. Moves the whole composition by a fraction of the canvas width and height. Negative `offsetY` lifts the shelf |
-| `backgroundTop`, `backgroundBottom` | `#F7F2E8`, `#EAE1D1` | `#RRGGBB` colors of the vertical background gradient. Light backgrounds glaze pigment like watercolor; dark ones (for example `#0A0C10` to `#141A28`) take opaque paint |
+| `inkStyle` | `classic` | Preserves the original pigments for saved recipes. The Ink preset sets `vivid` for brighter pigments and a softer glow |
+| `backgroundTop`, `backgroundBottom` | `#F7F2E8`, `#EAE1D1` | `#RRGGBB` colors of the vertical background gradient. Light backgrounds glaze pigment like watercolor; dark sheets such as Ink (`#080D20` to `#191C40`) take opaque paint |
 | `bleed` | `0.4` | 0 to 1. How far pigment wanders past the outline |
 | `layers` | `36` | 4 to 80. More layers give softer edges |
 | `texture` | `0.6` | 0 to 1. Blotchy pigment and paper granulation |
 | `gradient` | `0.5` | 0 to 1. Color drift inside shapes and background glow |
 | `grain` | `0.4` | 0 to 1. Film grain over the image |
 
-The Studio palette comes from the landing page illustration tokens, so a shape's color always matches its meaning.
+Studio on paper uses the landing page illustration colors. Each palette has six distinct colors on ink. Select **Paint → Background → Ink** to try these colors on an older piece. Use **Paper** to return to the original pigments.
 
 Use the PNG as a source image. The landing page optimizes images imported through Astro assets.
 
-For a blog post, keep the same composition and seed in both variants. Save the light recipe as `<id>-light` with paper colors (`#F7F2E8` to `#EAE1D1`) and the dark recipe as `<id>` with ink colors (`#0A0C10` to `#141A28`). Both remain opaque. The landing page chooses the image for its active theme; only the newest post shows artwork in the blog list.
+For a blog post, use `piece pair` to save the same composition and seed on both sheets. The ink piece uses `<id>` and the paper piece uses `<id>-light`. Both remain opaque. The landing page chooses the image for its active theme. Only the newest post shows artwork in the blog list.

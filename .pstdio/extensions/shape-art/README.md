@@ -10,7 +10,7 @@ Art settings use a native Prompt Studio controls view in the preview's attached 
 
 1. Set **Size** to **Banner** for a 1600 × 400 image. You can also choose landscape, square or portrait, or enter custom dimensions.
 2. Open **Explore → Layouts**. Choose **Horizon** for a sun and layered hills, **Orbit** for a central shape with satellites or **Wave** for a flowing line. **Quilt** repeats tiles, **Bloom** arranges petals and **Arch** mirrors a curve. The original **Scatter**, **Shelf** and **Solo** layouts are still available.
-3. Open **Explore → Palettes** to compare six color sets on the same composition. **Studio** keeps the original colors. In **Variations**, **Shuffle** offers six new seeds at a time. Choosing a tile updates just that setting. **Cancel** leaves the draft unchanged.
+3. Open **Explore → Palettes** to compare six color sets on the same composition. **Studio** on paper keeps the original colors. In **Variations**, **Shuffle** offers six new seeds at a time. Choosing a tile updates just that setting. **Cancel** leaves the draft unchanged.
 4. Choose **Export pair** to compare paper and ink. Enter a new file name and choose **Save pair**. The ink piece uses that name and the paper version adds `-light`. Each gets a JSON recipe and a full-size PNG. The command checks all four paths before writing. A failed write can leave a partial pair. Check the files before retrying.
 
 ## Commands
@@ -24,7 +24,7 @@ pst pstdio.shape-art piece generate --id blog-banner --background ink --width 16
 pst pstdio.shape-art piece generate --id tide --layout wave --palette lagoon --seed seaside
 pst pstdio.shape-art piece pair --id sunrise --recipe '{"width":1600,"height":400,"layout":"horizon","seed":"dawn"}'
 pst pstdio.shape-art piece read --id <id>
-pst pstdio.shape-art piece save --id <id> --recipe '{"layout":"shelf","backgroundTop":"#0A0C10","backgroundBottom":"#141A28"}'
+pst pstdio.shape-art piece save --id <id> --recipe '{"layout":"shelf","inkStyle":"vivid","backgroundTop":"#080D20","backgroundBottom":"#191C40"}'
 pst pstdio.shape-art piece render --id <id>
 pst pstdio.shape-art piece delete --id <id>
 ```
@@ -33,7 +33,9 @@ The bundled skill documents every recipe field.
 
 `piece generate` randomizes the layout, shape selection, count, placement, and paint settings. It saves both the complete recipe and PNG. `--background` accepts `paper` (default) or `ink`; dimensions default to 1600×900 and must be whole pixels from 64 to 4096. For a 4:1 banner, use `--width 1600 --height 400`.
 
-The Studio palette uses blue and pink background glows. Other palettes tint the background with their own colors. Allow all six shape kinds in future blog banners, including the yellow command and orange automation shapes. Keep each post’s own seed and composition.
+Choose **Paint → Background → Ink** for a midnight blue to indigo sheet. Each palette has six brighter ink colors and a softer background glow. **Paper** returns to the original pigments. Custom colors keep the pigments of the last preset. Older ink recipes open as **Custom** and repaint exactly as saved. Select **Ink** to try the new colors on the same composition.
+
+The Studio palette on paper uses blue and pink background glows. Other palettes tint the background with their own colors. Allow all six shape kinds in future blog banners, including the yellow command and orange automation shapes. Keep each post’s own seed and composition.
 
 Omit the layout to keep the original generator and its seeded choices. An explicit layout enables all six shapes. Each call without a seed gets a new random seed. Pass `--seed <text>` to reproduce the same generated recipe with the same dimensions and background. To repaint an edited recipe, use `piece render` instead. An existing piece id is replaced, just as with `piece save`.
 
@@ -55,4 +57,4 @@ pst extensions check .
 pst extensions test .
 ```
 
-For a blog post, keep the same composition and seed in both variants. Save the light recipe as `<id>-light` with paper colors (`#F7F2E8` to `#EAE1D1`) and the dark recipe as `<id>` with ink colors (`#0A0C10` to `#141A28`). Both remain opaque. The landing page chooses the image for its active theme; only the newest post shows artwork in the blog list.
+For a blog post, use `piece pair` to save the same composition and seed on both sheets. The ink piece uses `<id>` and the paper piece uses `<id>-light`. Both remain opaque. The landing page chooses the image for its active theme. Only the newest post shows artwork in the blog list.

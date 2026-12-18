@@ -6,10 +6,11 @@ import { type ShapeKind, shapeKinds } from "../art/shapes";
 export const title = (value: string) => value[0].toUpperCase() + value.slice(1);
 type Preset = keyof typeof backgroundPresets;
 
-// The preset is read from the colors, so the recipe keeps one source of truth.
+// A custom sheet can have the same background colors as a preset but different pigments.
 export const matchingPreset = (recipe: Recipe) =>
   (Object.keys(backgroundPresets) as Preset[]).find(
     (preset) =>
+      backgroundPresets[preset].inkStyle === recipe.inkStyle &&
       backgroundPresets[preset].backgroundTop.toLowerCase() === recipe.backgroundTop.toLowerCase() &&
       backgroundPresets[preset].backgroundBottom.toLowerCase() === recipe.backgroundBottom.toLowerCase(),
   ) ?? "custom";

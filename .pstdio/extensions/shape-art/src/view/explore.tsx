@@ -1,6 +1,6 @@
 import { Box, Button, Flex, Grid, Text } from "@chakra-ui/react";
 import { useState } from "react";
-import { paletteNames, palettes } from "../art/palettes";
+import { paletteNames, pigmentColors } from "../art/palettes";
 import { layouts, type Recipe } from "../art/recipe";
 import { ArtCanvas } from "./art-canvas";
 import { title } from "./recipe-controls";
@@ -85,7 +85,7 @@ export const Explore = ({ recipe, busy, onChoose, onClose }: ExploreProps) => {
                   <Text textStyle="label/S/medium">{label}</Text>
                   {mode === "palette" && (
                     <Flex gap="2xs" aria-hidden="true">
-                      {Object.entries(palettes[option.palette]).map(([kind, color]) => (
+                      {Object.entries(pigmentColors(option)).map(([kind, color]) => (
                         <Box key={kind} w="2.5" h="2.5" rounded="full" bg={color} />
                       ))}
                     </Flex>

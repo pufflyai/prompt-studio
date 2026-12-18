@@ -9,15 +9,17 @@ const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a #RRGGBB color");
 
 /** Ready-made sheets. Light sheets glaze pigment like watercolor; dark sheets take opaque paint. */
 export const backgroundPresets = {
-  paper: { backgroundTop: "#F7F2E8", backgroundBottom: "#EAE1D1" },
-  ink: { backgroundTop: "#0A0C10", backgroundBottom: "#141A28" },
-};
+  paper: { inkStyle: "classic", backgroundTop: "#F7F2E8", backgroundBottom: "#EAE1D1" },
+  ink: { inkStyle: "vivid", backgroundTop: "#080D20", backgroundBottom: "#191C40" },
+} as const;
 
 /** Everything needed to paint a piece again. Missing fields take the defaults. */
 export const recipeSchema = z.object({
   seed: z.string().min(1).default("prompt-studio"),
   width: z.number().int().min(64).max(4096).default(1600),
   height: z.number().int().min(64).max(4096).default(900),
+  // Stored recipes without this field retain their original colors.
+  inkStyle: z.enum(["classic", "vivid"]).default("classic"),
   palette: z.enum(paletteNames).default("studio"),
   layout: z.enum(layouts).default("scatter"),
   kinds: z
