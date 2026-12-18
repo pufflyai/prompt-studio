@@ -34,7 +34,19 @@ test("dropping onto Pinned persists the first pin and dropping onto a pinned row
   expect((await readSessionPins(ctx, sessions)).get("first")).toBe(false);
 
   await view.onMove(ctx, { renderer, source: first, target: group, position: "inside" });
-  const pinned = (await view.body(ctx, { renderer })).find((section) => section.id === "pinned")!.nodes;
+  const afterPin = await view.body(ctx, { renderer });
+  const pinned = afterPin.find((section) => section.id === "pinned")!.nodes;
+  const recent = afterPin.find((section) => section.id === "sessions")!.nodes.find((node) => node.resource)!;
+  expect(pinned[0].canDrag).toBe(true);
+  expect(recent.canDrop).toBe(true);
+  await view.onMove(ctx, { renderer, source: pinned[0], position: "inside" });
+  expect((await readSessionPins(ctx, sessions)).get("first")).toBe(true);
+  await view.onMove(ctx, { renderer, source: pinned[0], target: recent, position: "before" });
+  expect((await view.body(ctx, { renderer }))[1].nodes.filter((node) => node.resource).map((node) => node.id)).toEqual([
+    "first",
+    "second",
+  ]);
+  await view.onMove(ctx, { renderer, source: first, target: group, position: "inside" });
   expect(pinned).toMatchObject([{ id: "first", canDrop: true }]);
   await view.onMove(ctx, { renderer, source: second, target: pinned[0], position: "after" });
   await view.onMove(ctx, { renderer, source: pinned[0], target: group, position: "inside" });
@@ -43,7 +55,11 @@ test("dropping onto Pinned persists the first pin and dropping onto a pinned row
     "first",
     "second",
   ]);
-  expect(sections.find((section) => section.id === "sessions")?.nodes.filter((node) => node.resource)).toHaveLength(0);
+  const emptyHistory = sections.find((section) => section.id === "sessions")!.nodes;
+  expect(emptyHistory.filter((node) => node.resource)).toHaveLength(0);
+  expect(emptyHistory[0]?.canDrop).toBe(true);
+  await view.onMove(ctx, { renderer, source: pinned[0], target: emptyHistory[0], position: "inside" });
+  expect((await readSessionPins(ctx, sessions)).get("first")).toBe(false);
 });
 
 test("a pinned older session appears above recent results and can be unpinned", async () => {

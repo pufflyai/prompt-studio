@@ -23,7 +23,7 @@ export const sessionPinsIndex: StorageRecordIndex = {
 const recordValue = (value: unknown) =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 const pinKey = (storage: ExtensionStorageApi, id: string) => storage.records.id(`pin:${id}`);
-export const readSessionPins = async (ctx: ExtensionContextBase, sessions: ExtensionSession[]) => {
+export const readSessionPins = async (ctx: ExtensionContextBase, sessions: Pick<ExtensionSession, "id">[]) => {
   const storage = ctx.storage.scope({ type: "project" });
   const records = await storage.records.readMany(sessions.map((session) => pinKey(storage, session.id)));
   const byId = new Map(records.map((record) => [record.recordId, record]));
