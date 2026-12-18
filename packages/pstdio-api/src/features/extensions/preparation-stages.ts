@@ -23,10 +23,6 @@ export const trackPreparationStage = (paths: string[], id: string = crypto.rando
   };
   save();
   return {
-    add: (path: string) => {
-      stage.paths.push(path);
-      save();
-    },
     release: () => rmSync(record, { force: true }),
     handoff: () => {
       stage.threadId = 0;

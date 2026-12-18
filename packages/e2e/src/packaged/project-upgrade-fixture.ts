@@ -115,7 +115,8 @@ export const availableProjectToolVersions = async (
   if (!candidate) return undefined;
   // Resolve the five first-party IDs directly against the release registry.
   // This keeps the expected versions independent of the upgraded host's inventory.
-  const registry = createRegistryClient(bakedExtensionReleaseRef().slice("psx:".length));
+  // Match release packaging and catalog verification for cold PSX requests.
+  const registry = createRegistryClient(bakedExtensionReleaseRef().slice("psx:".length), 60_000);
   const versions = new Map<string, string>();
   for (const id of candidate.versions.keys()) {
     const release = await registry.latest(id, candidate.apiVersion);

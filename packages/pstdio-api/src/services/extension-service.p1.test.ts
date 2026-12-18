@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -542,6 +542,54 @@ describe("extensionService", () => {
         }),
       }),
     ]);
+  });
+});
+
+describe("extensionService project listing", () => {
+  test("lists a project's extensions with one source read instead of one per extension", async () => {
+    const project = await projectService.create({ name: "Extension Project" });
+    const other = await projectService.create({ name: "Other Project" });
+    for (const name of ["alpha", "beta", "gamma"]) {
+      await service.enableInstalledSourceForProject({
+        projectId: project.id,
+        installName: name,
+        extensionId: `pstdio.${name}`,
+        name,
+        displayName: name,
+        sourceKind: "local_path",
+        sourcePath: `/extensions/${name}`,
+        manifest: {},
+      });
+    }
+    await service.enableInstalledSourceForProject({
+      projectId: other.id,
+      installName: "delta",
+      extensionId: "pstdio.delta",
+      name: "delta",
+      displayName: "delta",
+      sourceKind: "local_path",
+      sourcePath: "/extensions/delta",
+      manifest: {},
+    });
+    const expected = await Promise.all(
+      (await extensionInstancesService.list({ scope_type: "project", scope_id: project.id })).map(async (instance) => [
+        instance.id,
+        (await installedExtensionSourcesService.get(instance.installed_extension_id))?.extension_id,
+      ]),
+    );
+    const get = spyOn(installedExtensionSourcesService, "get");
+    const list = spyOn(installedExtensionSourcesService, "list");
+    try {
+      const records = await service.listProjectExtensionInstances(project.id);
+      expect(records.map(({ instance, installedSource }) => [instance.id, installedSource.extension_id])).toEqual(
+        expected,
+      );
+      expect(get).not.toHaveBeenCalled();
+      expect(list).toHaveBeenCalledTimes(1);
+    } finally {
+      get.mockRestore();
+      list.mockRestore();
+    }
   });
 });
 

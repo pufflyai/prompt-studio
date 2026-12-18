@@ -1,7 +1,7 @@
 import type { ExtensionStorageApi, StoragePredicate, StorageRecord, StorageRecordIndex } from "@pstdio/sdk/extensions";
 import { alertOccurrence } from "./alert-thread";
 import type { IngressDisposition, SlackMessage } from "./slack-ingress";
-import { save, schemaValue, stageDeliveryPayload } from "./store";
+import { queueChanged, save, schemaValue, stageDeliveryPayload } from "./store";
 import type { ThreadConversation } from "./thread-conversation";
 
 export type Binding = {
@@ -56,6 +56,8 @@ export type Inbound = Omit<SlackMessage, "text" | "botUserId"> & {
   waitingForDeliveryId?: string;
   sessionId?: string;
   requestId?: string;
+  /** The earlier message whose running request this message joined. That message posts the answer. */
+  joinedId?: string;
   priorSessionId?: string;
   attachments?: InboundFile[];
   /** Slack asked to slow down while this file was read. */
@@ -82,7 +84,7 @@ const unfinished: StoragePredicate = {
     },
   ],
 };
-const maxPending = 100;
+export const maxPending = 100;
 export const inboxIndexes: StorageRecordIndex[] = [
   {
     name: "slack-bindings",
@@ -183,6 +185,8 @@ export const pendingInbound = (storage: ExtensionStorageApi, limit: number, conv
     limit,
     cursor,
   });
+
+export const inboundUnfinished = (status: InboundStatus) => (tasksInProgress as InboundStatus[]).includes(status);
 
 export const replyIsWaiting = async (storage: ExtensionStorageApi, event: Inbound) => {
   const earlier = await storage.records.query({
@@ -332,7 +336,10 @@ export const acceptInbound = async (
       { recordId: existing.record.recordId, expectedRevision: existing.record.revision, replace: next, asset },
     ],
   });
-  if (outcome.state !== "refused" && outcome.state !== "needs-attention") return "persisted";
+  if (outcome.state !== "refused" && outcome.state !== "needs-attention") {
+    queueChanged();
+    return "persisted";
+  }
   if ((await readInbound(storage, id)).value) return "persisted";
   if (rootId) await rememberDeferredRoot(storage, rootId);
   return "retry";
