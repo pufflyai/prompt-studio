@@ -1,5 +1,39 @@
 # @pstdio/sdk
 
+## 0.53.0
+
+_2026-12-18_
+
+### Minor Changes
+
+- d967aa9: Save collapsible swimlanes by a single-select field in each board view and move cards between lanes, columns and groups.
+- 8fb9bec: Install extensions from GitHub or a folder, review replacements before installing, and use PSX for catalogue discovery and updates. SDK clients must request registry origins to browse PSX. Replace catalogue `ref` requests with a GitHub URL and reviewed commit.
+- d967aa9: Let companion extensions add a compact lane to a native board.
+- a4d5ba5: Let extensions discover and call enabled commands that share a typed contract, and refresh webview results when providers change.
+- 72cce3d: Let extension editors show unsaved changes on their own workbench tabs.
+
+### Patch Changes
+
+- 283072c: Type # in chat or Activity to find a project resource and link it to the conversation when you send.
+
+  Group resources by type and press Enter to select before sending. The # menu uses the same rows as resource search. Click a badge in the chat input to open the selected resource or read the skill instructions before sending. Chat keeps angle-bracket placeholders visible.
+
+  Show up to 20 recent results per resource type in the palette and composer. Search by title or shorthand to find older items. Selected references stay with saved chat drafts. Activity handoffs include references from earlier replies and allow retrying failed links. Slash commands include project skills and available sign-in actions. Resource providers can return a continuation cursor.
+
+- e1c89ee: Let extensions group settings in submenus under Project or Workbench, attach prefilled commands to individual groups and show model controls only when needed. Keep credential fields inside the settings form.
+- 1a3f27f: Open Prompt Studio links to other projects from chat and extension views. Extension views can pass `/projects/…` dashboard paths and `pst://` resource links to `client.navigation.open({ kind: "href" })`; the app switches to the linked project and Back returns to the source.
+- 355a010: Desktop notifications start on and silent for questions, approvals and completed or failed agent sessions. Choose Never in notification settings to turn them off. Allow individual extensions to request alerts for their own resources with `ctx.notifications.desktop`.
+- 607cc29: Expose the local device identity to extensions without reading workspace limits.
+- 2999efe: Keep error causes and source locations in rotating local logs and export a redacted diagnostics ZIP from the CLI or desktop.
+- 8cbfa56: Open installed extensions without waiting for the online marketplace.
+- 17aa2b7: Open `pst://` resource links from chat or another app. The desktop app switches to the linked project, even when starting up.
+- 34fda5a: Allow extensions to link web resources to tickets, sessions and other resources and open them directly in the browser. Show status icons and an up-right arrow for external links. Refresh live statuses in visible views, the link picker and the command palette. Show resources on a single line in the command palette.
+  Group saved links by resource type and support collapsible groups that start open and remember their state after refresh.
+  Match linked session icons to the current session status across resource views.
+- 02bd682: Reuse unchanged published installations when switching back from a checkout and group older copies in Extensions and Upgrade All.
+- ab162a5: Manage scheduled tasks in Settings → Project → Automations. Appearance no longer has a global related-resource switch. Project deletion actions now use danger alerts. Use the same settings rows, visible descriptions and labeled controls across app and extension preferences. Open extension preferences in Settings from the new Configure button and let custom editors declare which fields they handle.
+- 05b9913: Manage each extension’s environment access in **Settings → Project → Environment access**. Extensions can bind a maintenance schedule to the device saved in a project record with `deviceRecordKey`, so it keeps running when Cloud sync status is unavailable.
+
 ## 0.52.0
 
 _2026-12-15_
