@@ -251,6 +251,34 @@ test("status evicts the least recently read project after 32 projects", async ()
   expect(reads()).toBeGreaterThan(0);
 });
 
+test("a save refreshes only its owner and a recreated owner starts with no cached edits", async () => {
+  const { laptop, projectId } = await seeded({ "PS-1": { title: "Seed" } });
+  const other = { workbenchId: projectId, extensionId: "example.other" };
+  const join = async () => {
+    await laptop.db.insert(owners).values({ project_id: projectId, extension_id: other.extensionId, joined: true });
+    await laptop.service.cloudReturn.signOut();
+  };
+  await join();
+  await laptop.save("PS-1", { set: { "/title": "Changed" } });
+  await laptop.service.open({ owner: other }).records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId: "other", replace: { title: "Offline" } }],
+  });
+  const reads = countOperationReads(laptop.db);
+  expect((await laptop.status()).changed.total).toBe(2);
+  const both = reads();
+  await laptop.save("PS-1", { set: { "/status": "Ready" } });
+  const before = reads();
+  const updated = await laptop.status();
+  expect(updated.changed.total).toBe(2);
+  expect(reads() - before).toBeGreaterThan(0);
+  expect(reads() - before).toBeLessThan(both);
+
+  await laptop.db.delete(owners).where(orderedOwnerWhere(owners, other));
+  await join();
+  expect((await laptop.status()).changed.records.map((record) => record.recordId)).toEqual(["PS-1"]);
+});
+
 test("cached status counts every pending record beyond the listed slice", async () => {
   const { laptop } = await seeded({ "PS-1": { title: "Seed" } });
   await laptop.service.cloudReturn.signOut();
