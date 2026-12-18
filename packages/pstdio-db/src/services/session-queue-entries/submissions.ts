@@ -53,11 +53,12 @@ const assertSubmissionPrecondition = async (tx: OrderedTransaction, input: Submi
     throw new SessionSubmissionPreconditionError();
 };
 
-const insertSubmission = async (
+export const insertSubmission = async (
   tx: OrderedTransaction,
   input: SubmissionAdmission,
   sessionId: string,
   position: number,
+  status?: "running",
 ) => {
   await assertSubmissionPrecondition(tx, input);
   const { precondition: _guard, preconditions: _guards, ...scope } = input;
@@ -65,6 +66,7 @@ const insertSubmission = async (
     ...scope,
     session_id: sessionId,
     queue_position: position,
+    ...(status ? { status } : {}),
     created_at: new Date().toISOString(),
   });
 };

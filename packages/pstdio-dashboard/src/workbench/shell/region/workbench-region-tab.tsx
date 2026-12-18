@@ -27,6 +27,21 @@ const TabIcon = (props: { indicator?: import("../../model").WorkbenchTabSnapshot
   return icon ? <WorkbenchIcon name={icon} size={12} flexShrink={0} color="fg.muted" /> : null;
 };
 
+// Shown before Close on active and inactive tabs; the tab's accessible description names it.
+const UnsavedChangesDot = (props: { id: string; label: string }) => (
+  <Box
+    as="span"
+    id={props.id}
+    role="img"
+    aria-label={props.label}
+    data-tab-unsaved
+    boxSize="1.5"
+    bg="fg.warning"
+    borderRadius="full"
+    flexShrink="0"
+  />
+);
+
 const RegionTabTooltip = (props: {
   label: string;
   detail?: string;
@@ -54,6 +69,29 @@ const RegionTabTooltip = (props: {
   );
 };
 
+const tabIconName = ({ workbench, placement }: WorkbenchRegionTabProps, icon?: string) => {
+  const widget = workbench.layout.getWidget(placement.contributionId);
+  return (
+    placement.resource?.icon ??
+    icon ??
+    resolveTabIconName(
+      placement,
+      widget,
+      placement.resource
+        ? workbench.resources.getKind(placement.resource.type, placement.resource.extensionId)?.icon
+        : undefined,
+    )
+  );
+};
+
+const tabDescription = (labelId: string, activity: boolean, unsaved: boolean) => {
+  return (
+    [activity ? `${labelId}-activity` : undefined, unsaved ? `${labelId}-unsaved` : undefined]
+      .filter(Boolean)
+      .join(" ") || undefined
+  );
+};
+
 export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement, activeWidgetId, disabled = false, sortable = false } = props;
@@ -64,18 +102,10 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
   const label = snapshot.label ?? placement.resource?.label ?? placement.title ?? placement.contributionId;
   const labelId = `workbench-tab-label-${placement.widgetId}`;
   const labelRef = useRef<HTMLSpanElement>(null);
-  const widget = workbench.layout.getWidget(placement.contributionId);
-  const icon =
-    placement.resource?.icon ??
-    snapshot.icon ??
-    resolveTabIconName(
-      placement,
-      widget,
-      placement.resource
-        ? workbench.resources.getKind(placement.resource.type, placement.resource.extensionId)?.icon
-        : undefined,
-    );
+  const icon = tabIconName(props, snapshot.icon);
   const active = placement.widgetId === activeWidgetId;
+  const { unsaved } = snapshot;
+  const describedBy = tabDescription(labelId, !!placement.resource, unsaved);
   return (
     <>
       <Box
@@ -85,6 +115,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
         }}
         position="relative"
         data-workbench-tab={placement.widgetId}
+        css={{ "&:has([data-keyboard-tab-shortcut])": { minWidth: "min-content" } }}
         minW={placement.closable ? "tab-min" : undefined}
         flex={placement.closable ? "1 1 0" : "0 0 auto"}
         maxW="fit-content"
@@ -95,7 +126,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
             id={triggerId}
             value={placement.widgetId}
             aria-labelledby={labelId}
-            aria-describedby={placement.resource ? `${labelId}-activity` : undefined}
+            aria-describedby={describedBy}
             disabled={disabled}
             aria-haspopup="menu"
             aria-expanded={behavior.menu.api.open}
@@ -139,6 +170,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
             {placement.resource ? (
               <ActivityDot id={`${labelId}-activity`} workbench={workbench} resource={placement.resource} />
             ) : null}
+            {unsaved ? <UnsavedChangesDot id={`${labelId}-unsaved`} label={translate("unsavedChanges")} /> : null}
             {placement.closable ? (
               <CloseButton
                 as="span"

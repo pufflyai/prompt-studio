@@ -119,7 +119,10 @@ export const createExtensionInstancesDBService = (db: DbClient) => {
       .update(project_extensions)
       .set({
         enabled: sql`case when ${project_extensions.extension_ref} = ${key.extensionRef} then true else false end`,
-        updated_at: new Date().toISOString(),
+        // Keep all siblings in the atomic claim, but preserve the last change
+        // time of providers that were already inactive.
+        updated_at: sql`case when ${project_extensions.enabled} or ${project_extensions.extension_ref} = ${key.extensionRef}
+          then ${new Date().toISOString()} else ${project_extensions.updated_at} end`,
       })
       .where(
         and(

@@ -52,10 +52,21 @@ export const startPiProcess = (args: string[], options: PiProcessOptions = {}) =
   child.stdin.on("error", () => {});
   let closed = false;
   const exited = new Promise<{ code: number | null; signal: string | null }>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("close", (code, signal) => {
+    const settle = (code: number | null, signal: string | null) => {
+      clearInterval(timer);
       closed = true;
       resolve({ code, signal });
+    };
+    child.once("close", settle);
+    // Bun can record a child's exit without emitting exit or close while its input pipe is still open,
+    // until other work wakes the event loop. Read the recorded exit too.
+    const timer = setInterval(() => {
+      if (!closed && (child.exitCode !== null || child.signalCode !== null)) settle(child.exitCode, child.signalCode);
+    }, 100);
+    timer.unref();
+    child.once("error", (error) => {
+      clearInterval(timer);
+      reject(error);
     });
   });
   void exited.catch(() => {});

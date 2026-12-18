@@ -143,7 +143,17 @@ export interface SessionSubmissionInput {
   key: string;
   target:
     | { kind: "new"; title: string; workspaceId: string; harness: ExtensionHarnessInput; anchors?: ResourceAnchor[] }
-    | { kind: "existing"; sessionId: string; expectedRun?: SessionRunSnapshot };
+    | {
+        kind: "existing";
+        sessionId: string;
+        expectedRun?: SessionRunSnapshot;
+        /**
+         * Deliver into the session's running request when its harness accepts live input, instead of
+         * queueing a new turn. The receipt then reports that request: its `requestId`, status and
+         * reply. Otherwise the prompt is queued as usual. Ignored with `expectedRun`.
+         */
+        steer?: boolean;
+      };
   /** Compare this extension's saved record revision in the admission transaction before enqueueing. */
   precondition?: { recordId: string; revision: string };
   /** Compare 1–32 more records from this extension in the same admission transaction.

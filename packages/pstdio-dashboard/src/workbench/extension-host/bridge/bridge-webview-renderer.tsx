@@ -9,6 +9,7 @@ import type {
   WorkbenchPanelRenderInput,
   WorkbenchRendererRegistration,
 } from "../../model";
+import { captureViewerHost } from "../../model/controllers/resource-viewers/viewer-host-continuity";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { watchClosedTerminalPlacements } from "../../shell/terminal/watch-terminal-placements";
 import { BridgeWebviewFrame } from "./bridge-webview-frame";
@@ -98,7 +99,9 @@ export const getBridgeWebviewHostEventPublisher = (
     owners = new Map();
     hostEventPublishersByWorkbench.set(workbench.layout.store, owners);
   }
-  const key = JSON.stringify([projectId, instance.instanceId, renderedViewId]);
+  // A transfer can replace the widget ID without disconnecting the mounted frame.
+  const host = captureViewerHost(workbench, instance.instanceId);
+  const key = JSON.stringify([projectId, host.key, renderedViewId]);
   const retained = owners.get(key);
   if (retained) return retained.hostEvents;
   const hostEvents = createHostEventPublisher();
@@ -113,10 +116,12 @@ export const getBridgeWebviewHostEventPublisher = (
     watch.dispose();
   };
   const watch = watchClosedTerminalPlacements(workbench, viewId, undefined, projectId, {
-    instanceId: instance.instanceId,
+    get instanceId() {
+      return host.widgetId;
+    },
     captureStop: () => captureWebviewTerminalOwnerStop(hostEvents),
     closePlacement(closedId) {
-      if (closedId === instance.instanceId) dispose();
+      if (closedId === host.widgetId) dispose();
     },
   });
   owners.set(key, { hostEvents, projectId, viewId: renderedViewId, dispose });

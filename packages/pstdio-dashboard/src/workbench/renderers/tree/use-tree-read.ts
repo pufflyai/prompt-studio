@@ -43,12 +43,20 @@ export const useTreeRead = (
   );
   const mode = useOptionalWorkbenchStore(enabled ? workbench.modes.store : undefined, (state) => state.activeModeId);
   const location = useOptionalWorkbenchStore(enabled ? workbench.pages.store : undefined, (state) => state.location);
+  // A composed navigation tree can already be showing a level before Main opens its first child.
+  const navigationLocation = useOptionalWorkbenchStore(
+    enabled && getWorkbenchRenderers(workbench).getTreeRenderer(treeViewId)?.getGroupScope
+      ? workbench.pages.store
+      : undefined,
+    (state) => state.navigationLocation,
+  );
   const project = useOptionalWorkbenchStore(enabled ? workbench.pages.store : undefined, (state) => state.projectId);
   const getPageOwner = () =>
     enabled
       ? JSON.stringify(
           resolveNavigationLevels({
             location,
+            navigationLocation,
             pages: Object.values(workbench.pages.store.getState().pages),
             navigationTrees: workbench.navigationTrees,
           }).map(({ owner, location }) => [owner, resourceKey(location.resource)]),

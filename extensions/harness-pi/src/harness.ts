@@ -2,7 +2,7 @@ import type { AgentModel, HarnessContext, HarnessProvider, HarnessStartInput } f
 import { l10n, params, reconcileMessageHistory } from "@pstdio/sdk/extensions";
 import { getPiAuthentication, runPiAccountWorker } from "./authentication";
 import { detectPi, requirePiCommand } from "./detection";
-import { readPiHistory } from "./history";
+import { readPiHistory, withSteeredIdentities } from "./history";
 import { type PiProcessOptions, piRequest, piRequests } from "./process";
 import { startPiTurn } from "./turn";
 
@@ -106,7 +106,7 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
         if (typeof data.sessionFile !== "string") throw new Error("Pi did not return its session history file.");
         return readPiHistory(data.sessionFile);
       }),
-    recoverMessages: (_ctx, input) => reconcileMessageHistory(input),
+    recoverMessages: (_ctx, input) => reconcileMessageHistory(withSteeredIdentities(input)),
     dispose: async (ctx) => {
       await Promise.all(
         [...operations].filter(([, projectId]) => projectId === ctx.projectId).map(([operation]) => operation.stop()),

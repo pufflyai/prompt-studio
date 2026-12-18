@@ -49,6 +49,36 @@ afterEach(async () => {
 });
 
 describe("extensionInstancesService", () => {
+  test("switching to a checkout preserves the change time of inactive published copies", async () => {
+    const extensionId = "pstdio.core-templates";
+    const attach = async (name: string) => {
+      const source = await sourcesSvc.register({
+        install_name: name,
+        extension_id: extensionId,
+        display_name: "Core Templates",
+        source_kind: "registry",
+        source_path: `/extensions/${name}`,
+      });
+      return svc.create({
+        installed_extension_id: source.id,
+        scope_type: "project",
+        scope_id: projectId,
+        enabled: false,
+      });
+    };
+    const checkout = await svc.create({
+      installed_extension_id: installedId,
+      scope_type: "project",
+      scope_id: projectId,
+    });
+    const reused = await attach("reused");
+    const inactive = await attach("inactive");
+    await svc.claimProjectExtensionProvider({ projectId, extensionId, instanceId: reused.id });
+    await svc.claimProjectExtensionProvider({ projectId, extensionId, instanceId: checkout.id });
+    expect((await svc.get(inactive.id))?.updated_at).toBe(inactive.updated_at);
+    expect((await svc.get(reused.id))?.enabled).toBe(false);
+  });
+
   test("adopts an extracted default after discovery and preserves later disable and uninstall choices", async () => {
     const discovered = await svc.create({
       installed_extension_id: installedId,
