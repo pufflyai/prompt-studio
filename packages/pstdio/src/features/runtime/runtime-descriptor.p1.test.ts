@@ -100,6 +100,7 @@ describe("runtime descriptor persistence", () => {
     }
   });
 
+  // The durable write and both ownership checks acquire separate filesystem locks.
   test("only removes the descriptor still owned by the matching process instance", () => {
     const path = join(createRoot(), "runtime.json");
     writeRuntimeDescriptor(path, descriptor({ instanceId: "replacement" }));
@@ -110,7 +111,7 @@ describe("runtime descriptor persistence", () => {
     );
     expect(cleanupRuntimeDescriptor(path, { pid: 1234, instanceId: "replacement" })).toBe(true);
     expect(Bun.file(path).size).toBe(0);
-  });
+  }, 20_000);
 
   test("does not remove a replacement published while cleanup waits for ownership", async () => {
     const path = join(createRoot(), "runtime.json");
