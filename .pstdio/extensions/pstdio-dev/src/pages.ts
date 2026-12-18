@@ -9,6 +9,7 @@ import {
   workbenchModes,
   workbenchSlots,
 } from "@pstdio/sdk/extensions";
+import { hasFeatureFlags } from "./feature-flags/definitions";
 import { insightsPage, sessionsTable } from "./insights/view";
 
 const flags = defineView({
@@ -27,14 +28,16 @@ const flagControls = defineView({
     capabilities: ["commands.execute"],
   },
 });
-export const statusBarItems = [
-  defineStatusBarItem({
-    id: "feature-flags",
-    view: flags.ref,
-    popover: flagControls.ref,
-    slot: workbenchSlots.statusBarTrailing,
-  }),
-];
+export const statusBarItems = hasFeatureFlags
+  ? [
+      defineStatusBarItem({
+        id: "feature-flags",
+        view: flags.ref,
+        popover: flagControls.ref,
+        slot: workbenchSlots.statusBarTrailing,
+      }),
+    ]
+  : [];
 
 const trends = defineView({
   id: "trends",
