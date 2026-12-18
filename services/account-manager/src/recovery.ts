@@ -5,6 +5,7 @@ import { z } from "zod";
 import { session, verification } from "./auth-schema";
 import { ownerSchema } from "./contracts";
 import type { ManagerDatabase, ManagerTransaction } from "./database";
+import { resetPreviewAccess } from "./preview-keys";
 import {
   captureProjectDeletionReceipts,
   deletionReceiptSchema,
@@ -309,6 +310,7 @@ export const restoreManager = async (db: ManagerDatabase, requestId: string, inp
       accounts,
       snapshot.accounts.map((account) => ({ ...account, state: "disabled" as const })),
     );
+    await resetPreviewAccess(transaction);
     await insertBatches(transaction, teams, newTeams);
     await restoreManagedPackages(transaction, snapshot, newTeamIds);
     await insertBatches(

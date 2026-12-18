@@ -28,6 +28,7 @@ import {
   removeWorkbenchInTransaction,
   rotateRemovedDeviceKeys,
 } from "./devices";
+import { requestPreviewKeyRevocation } from "./preview-keys";
 import { captureManager, restoreManager } from "./recovery";
 import { executeRequest } from "./requests";
 import { accounts, devices } from "./schema";
@@ -118,6 +119,7 @@ export const createAccountManager = (databaseUrl: string) => {
           .where(eq(accounts.id, intent.accountId))
           .returning({ id: accounts.id });
         if (!rows.length) throw new Error("Unknown account");
+        await requestPreviewKeyRevocation(transaction, { accountId: intent.accountId });
         return { accountId: intent.accountId };
       });
     },
@@ -126,6 +128,7 @@ export const createAccountManager = (databaseUrl: string) => {
       await executeRequest(connection.db, intent, "reconcile", intent, async (transaction) => {
         const [account] = await transaction.select().from(accounts).where(eq(accounts.id, intent.accountId));
         if (!account) throw new Error("Unknown account");
+        await requestPreviewKeyRevocation(transaction, { accountId: intent.accountId });
         if (account.ownerIssuer === null) {
           if (intent.owner) throw new Error("Team ownership is managed by its members");
           await transaction.update(accounts).set({ state: intent.state }).where(eq(accounts.id, intent.accountId));

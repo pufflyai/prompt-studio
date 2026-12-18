@@ -247,3 +247,38 @@ export const requests = pgTable(
   },
   (table) => [primaryKey({ columns: [table.accountId, table.id] })],
 );
+
+// Controller keys that hold signed-in Cloud previews open. Removing the device, disabling the
+// account or restoring a snapshot requests revocation in the same transaction. The Workspaces
+// API carries it out. No foreign key: a restore deletes devices while their keys await revocation.
+export const previewKeys = pgTable(
+  "manager_preview_keys",
+  {
+    keyId: uuid().primaryKey(),
+    accountId: text().notNull(),
+    deviceId: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    revokeRequestedAt: timestamp({ withTimezone: true }),
+    retryAt: timestamp({ withTimezone: true }),
+    principalId: uuid().notNull(),
+  },
+  (table) => [
+    index("manager_preview_keys_by_device").on(table.accountId, table.deviceId),
+    index("manager_preview_keys_expiry").on(table.expiresAt),
+    index("manager_preview_keys_pending")
+      .on(table.retryAt, table.revokeRequestedAt)
+      .where(sql`${table.revokeRequestedAt} IS NOT NULL`),
+  ],
+);
+
+// A replacement manager can be missing every mapping, including previews opened after the backup.
+export const previewResets = pgTable(
+  "manager_preview_resets",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    accountId: text().notNull(),
+    cutoff: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    nextAttempt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("manager_preview_resets_due").on(table.nextAttempt)],
+);

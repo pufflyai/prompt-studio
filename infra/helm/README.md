@@ -52,11 +52,35 @@ release.
 | PSX when enabled | Retain the registry's database, storage and authentication inputs | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
 | PocketCoder | See the upstream chart's `store.database.urlSecret` and `keys.secretName` | Configured by the upstream subchart |
 
+For signed-in previews, put the same dedicated random bearer credential
+(`WORKSPACES_PREVIEW_SERVICE_TOKEN`, at least 32 characters) in the Account
+Manager and Workspaces runtime Secrets. Keep it separate from controller and
+signing credentials. Apply the manager migration and update Account Manager
+before Workspaces. Missing or mismatched credentials prevent new previews and
+delay pending revocations. Keep the worker credential configured until all
+previews expire, including when disabling new previews. Drain old previews
+before upgrading because earlier versions did not record their issuing keys.
+
+To verify cookie revocation before deployment, install dependencies in the
+pinned PocketCoder checkout with `bun install --frozen-lockfile`. From
+`services/account-manager`, run the following against a disposable PostgreSQL
+test instance with permission to create roles and databases. The external
+fixture starts a controller and supervisor on loopback. Without the checkout,
+the isolated integration suite exercises delivery with a controller fixture.
+
+```sh
+POCKETCODER_SRC=/absolute/path/to/pocketcoder MANAGER_TEST_ADMIN_URL="$TEST_DATABASE_URL" \
+  bun --no-env-file test ./src/preview-revocation.p1.integration.ts
+```
+
 Bootstrap a non-owner PocketCoder principal for the Workspace API with
-`principals:admin`, `keys:write`, `templates:read`, `workspaces:create`,
+`principals:admin`, `keys:read`, `keys:write`, `templates:read`, `workspaces:create`,
 `workspaces:read`, `workspaces:cancel`, `logs:read`, `conversations:read`,
 and `previews:open`. Grant the template families the controller uses for
-Cloud Workspaces. PocketCoder can issue the key through `principals.config`.
+Cloud Workspaces. After a restore, Workspaces uses `keys:read` to find and
+revoke preview-only keys issued before recovery for the restored accounts,
+including keys created after the backup. Keep the manager issuer URL stable
+and clocks synchronized across services. PocketCoder can issue the key through `principals.config`.
 The default controller RBAC writes Secrets in the workspace namespace. To
 write the token directly into the Workspace API Secret in the release
 namespace, precreate that Secret and grant the controller service account

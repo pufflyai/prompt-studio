@@ -1,6 +1,7 @@
 import { identitySchema } from "pstdio-sync-contracts";
 import { z } from "zod";
 import { readBearer } from "../device-http";
+import { DeviceAccessDenied } from "../renewal-errors";
 import { type ControllerOptions, createWorkspaceController } from "./controller";
 import { jobFamily } from "./job-template";
 import { jobRequest, lookupJob, submitJob, type WorkspaceJobs } from "./jobs";
@@ -11,8 +12,10 @@ import {
   type WorkspaceMonitoringOptions,
 } from "./monitoring";
 import { openWorkspacePreview, type WorkspacePreviewOrigins } from "./preview";
+import { registerPreviewKey } from "./preview-revocation";
 
 export interface WorkspaceGatewayOptions {
+  previewServiceToken?: string;
   managerOrigin: string;
   controller: ControllerOptions;
   preview?: WorkspacePreviewOrigins;
@@ -40,6 +43,11 @@ const workspaceCreate = z.strictObject({
 });
 const reply = (status: number, body: unknown) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
+
+const gatewayFailure = (error: unknown) =>
+  error instanceof DeviceAccessDenied
+    ? reply(401, { error: "Cloud sign-in required" })
+    : reply(503, { error: "Cloud Workspaces unavailable" });
 
 type Operation =
   | { kind: "users" }
@@ -173,7 +181,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     const { signal } = incoming;
     if (target.kind === "create" && !options.allowLaunch)
       return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
-    if (target.kind === "preview" && !options.preview)
+    if (target.kind === "preview" && (!options.preview || !options.previewServiceToken))
       return reply(503, { error: "Cloud preview service unavailable" });
     const stillAuthorized = async () => {
       const current = await authorize(grant, signal);
@@ -190,7 +198,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
             incoming,
             identity.accountId,
             () => admissionReady(signal),
-            !!options.preview,
+            !!options.preview && !!options.previewServiceToken,
             async (manifest) => (await stillAuthorized()) && controller.publishRuntime(manifest),
           )
         : await prepareRequest(
@@ -205,8 +213,8 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     const signedIn =
       (request: (path: string, init?: RequestInit) => Promise<Response>) => async (path: string, init?: RequestInit) =>
         (await stillAuthorized()) ? request(path, init) : reply(401, { error: "Cloud sign-in required" });
-    return controller.withCredential(identity.accountId, async (request) => {
-      const checkedRequest = signedIn(request);
+    return controller.withCredential(identity.accountId, async (runtimeRequest) => {
+      const checkedRequest = signedIn(runtimeRequest);
       // A retry can follow the last funded job. Recover its receipt without a new launch.
       if ("block" in prepared && prepared.block) {
         const { block, externalId, jobHash } = prepared;
@@ -221,8 +229,11 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
             previewReady: options.jobs?.previewReady,
             identity,
             request: checkedRequest,
-            previewRequest: async (expires) =>
-              signedIn(await controller.previewCredential(identity.accountId, expires)),
+            previewRequest: async (expires) => {
+              const key = await controller.previewCredential(identity.accountId, expires);
+              await registerPreviewKey(options, grant, key, request);
+              return signedIn(key.request);
+            },
             signal,
           }),
         );
@@ -283,8 +294,8 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
       if (target.kind === "users" || target.kind === "monitoring")
         return await operatorRead(target, identity.accountId, url, grant, incoming.signal);
       return await forward(target, incoming, identity, grant, url);
-    } catch {
-      return reply(503, { error: "Cloud Workspaces unavailable" });
+    } catch (error) {
+      return gatewayFailure(error);
     }
   };
 }

@@ -24,6 +24,7 @@ const auth = createManagerAuthentication(
     directoryAccounts: process.env.WORKSPACE_USER_DIRECTORY_ACCOUNTS?.split(",")
       .map((value) => value.trim())
       .filter(Boolean),
+    previewServiceToken: process.env.WORKSPACES_PREVIEW_SERVICE_TOKEN,
     workspaceApiBaseUrl: process.env.WORKSPACES_API_BASE_URL || undefined,
     secret: process.env.BETTER_AUTH_SECRET ?? "",
     projectDeletionRelayToken: process.env.PROJECT_DELETION_RELAY_TOKEN || undefined,
