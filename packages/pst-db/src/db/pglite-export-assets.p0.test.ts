@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { resolveExportWorker } from "./pglite-export-assets";
 
 test.each([
-  "../../pstdio-db/vendor/",
-  "packages/pstdio-db/vendor/",
+  "../../pst-db/vendor/",
+  "packages/pst-db/vendor/",
   "packages\\pstdio-db\\vendor\\",
 ])("extracts the database export worker from embedded assets under %s", async (prefix) => {
   const names = [

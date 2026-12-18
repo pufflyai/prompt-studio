@@ -808,7 +808,7 @@
         "@pstdio/cli-win-x64": "0.52.0",
       },
     },
-    "packages/pstdio-api": {
+    "packages/pst-api": {
       "name": "pstdio-api",
       "dependencies": {
         "@hono/swagger-ui": "^0.5.2",
@@ -918,7 +918,7 @@
         "ws": "^8.21.3",
       },
     },
-    "packages/pstdio-db": {
+    "packages/pst-db": {
       "name": "pstdio-db",
       "dependencies": {
         "@electric-sql/pglite": "0.4.6",
@@ -943,7 +943,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-diagnostics": {
+    "packages/pst-diagnostics": {
       "name": "pstdio-diagnostics",
       "dependencies": {
         "pstdio-api-contracts": "workspace:*",
@@ -953,7 +953,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-extensions": {
+    "packages/pst-extensions": {
       "name": "pstdio-extensions",
       "dependencies": {
         "@pstdio/sdk": "workspace:*",
@@ -1046,7 +1046,7 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-wt": {
+    "packages/pst-wt": {
       "name": "pstdio-wt",
       "dependencies": {
         "pstdio-file-types": "workspace:*",
@@ -4558,7 +4558,7 @@
 
     "pstdio-account-manager": ["pstdio-account-manager@workspace:services/account-manager"],
 
-    "pstdio-api": ["pstdio-api@workspace:packages/pstdio-api"],
+    "pstdio-api": ["pstdio-api@workspace:packages/pst-api"],
 
     "pstdio-api-contracts": ["pstdio-api-contracts@workspace:packages/pstdio-api-contracts"],
 
@@ -4568,11 +4568,11 @@
 
     "pstdio-dashboard": ["pstdio-dashboard@workspace:packages/pstdio-dashboard"],
 
-    "pstdio-db": ["pstdio-db@workspace:packages/pstdio-db"],
+    "pstdio-db": ["pstdio-db@workspace:packages/pst-db"],
 
-    "pstdio-diagnostics": ["pstdio-diagnostics@workspace:packages/pstdio-diagnostics"],
+    "pstdio-diagnostics": ["pstdio-diagnostics@workspace:packages/pst-diagnostics"],
 
-    "pstdio-extensions": ["pstdio-extensions@workspace:packages/pstdio-extensions"],
+    "pstdio-extensions": ["pstdio-extensions@workspace:packages/pst-extensions"],
 
     "pstdio-file-types": ["pstdio-file-types@workspace:packages/pstdio-file-types"],
 
@@ -4602,7 +4602,7 @@
 
     "pstdio-theme": ["pstdio-theme@workspace:packages/pstdio-theme"],
 
-    "pstdio-wt": ["pstdio-wt@workspace:packages/pstdio-wt"],
+    "pstdio-wt": ["pstdio-wt@workspace:packages/pst-wt"],
 
     "pump": ["pump@3.0.4", "", { "dependencies": { "end-of-stream": "^1.1.0", "once": "^1.3.1" } }, "sha512-VS7sjc6KR7e1ukRFhQSY5LM2uBWAUPiOPa/A3mkKmiMwSmRFUITt0xuj+/lesgnCv+dPIEYlkzrcyXgquIHMcA=="],
 

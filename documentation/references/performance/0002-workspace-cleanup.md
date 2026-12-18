@@ -68,10 +68,10 @@ The first serial sample was slower than the next two and remains included in the
 Run from the repository root after installing dependencies. These scripts create disposable fixtures; they never open the user's database or delete existing workspaces.
 
 ```sh
-bun --conditions=source packages/pstdio-db/src/services/sessions/session-query.p3.bench.ts
+bun --conditions=source packages/pst-db/src/services/sessions/session-query.p3.bench.ts
 
 BENCH_ROOT=/path/on/the/workspace/filesystem \
-  bun --conditions=source packages/pstdio-api/src/features/workspaces/worktree-cleanup.p3.bench.ts
+  bun --conditions=source packages/pst-api/src/features/workspaces/worktree-cleanup.p3.bench.ts
 ```
 
 `BENCH_FILES`, `BENCHMARK_SAMPLES`, and comma-separated `BENCH_LIMITS` control the filesystem fixture. Defaults are 5,000, 3, and `1,2,4,8,28`. Each run uses an owned temporary directory inside `BENCH_ROOT` and removes it afterward. Allow space for the fixture, and run while other build/test work is idle.
@@ -88,4 +88,4 @@ The packaged smoke test uses a disposable remote provider to hold cleanup open, 
 
 Targeted API and Planner tests, API/DB/Planner type checks, scoped Biome checks, and documentation link checks passed. Package verification built all platform binaries and passed published-type and package-consumer checks. Its CLI suite passed 92 tests. Six browser checks initially could not launch because the separate Playwright headless shell was absent; after installing that dependency, all six passed on rerun. The other seven browser checks passed on the initial run; four existing Firefox/WebKit cases were skipped by their environment conditions. The final host binary was rebuilt, its cleanup smoke passed again, and the remaining compiled-Bun smoke stage passed separately. The entire verification command was not repeated after fixing the browser dependency.
 
-See [workspace lifecycle ownership](../architecture/0023-worktrees.md), the [host deletion queue](../../../packages/pstdio-api/src/features/workspaces/workspace-deletion.ts), and [Planner linked-resource lookups](../../../extensions/pstdio-planner/src/data/ticket-linked-resources.ts).
+See [workspace lifecycle ownership](../architecture/0023-worktrees.md), the [host deletion queue](../../../packages/pst-api/src/features/workspaces/workspace-deletion.ts), and [Planner linked-resource lookups](../../../extensions/pstdio-planner/src/data/ticket-linked-resources.ts).
