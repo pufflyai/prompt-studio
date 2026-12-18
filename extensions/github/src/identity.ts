@@ -27,7 +27,8 @@ const parse = (url: string, path: "pull" | "actions/runs") => {
       return null;
     const repository = `${match[1]}/${match[2]}`.toLowerCase();
     const number = Number(match[3]);
-    if (!Number.isSafeInteger(number) || number < 1) return null;
+    // GitHub GraphQL accepts signed Ints for PR numbers. REST run IDs can be larger.
+    if (!Number.isSafeInteger(number) || number < 1 || (path === "pull" && number > 2147483647)) return null;
     return { id: `https://${host}/${repository}/${path}/${number}`, host, repository, number };
   } catch {
     return null;

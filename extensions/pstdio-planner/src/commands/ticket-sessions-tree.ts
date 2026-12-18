@@ -18,15 +18,6 @@ export interface TicketSession {
 const isAnchoredToTicket = (session: TicketSession, ticketId: string) =>
   (session.anchors_json ?? []).some((anchor) => anchor.type === "ticket" && anchor.id === ticketId);
 
-const sessionStatusIcon = (status: string) => {
-  if (status === "completed") return "CircleCheck";
-  if (status === "failed") return "CircleAlert";
-  if (status === "cancelled" || status === "disconnected") return "CirclePause";
-  if (status === "queued") return "ClockAlert";
-  if (status === "awaiting_input") return "CircleDot";
-  return "CircleDashed";
-};
-
 const sessionStatusColor = (status: string) => {
   if (status === "completed") return "fg.success";
   if (status === "failed") return "fg.error";
@@ -51,7 +42,7 @@ const sessionNode = (session: TicketSession): TreeNode => {
     id: `session-${session.id}`,
     label: session.title,
     resource,
-    icon: sessionStatusIcon(session.status),
+    icon: "message-circle",
     iconColor: sessionStatusColor(session.status),
     target: resourceLinkTarget({
       kind: "panel",
@@ -65,7 +56,7 @@ const sessionNode = (session: TicketSession): TreeNode => {
 const emptySessionsNode = (): TreeNode => ({
   id: "sessions-empty",
   label: "No sessions",
-  icon: "MessageCircle",
+  icon: "message-circle",
   disabled: true,
   rowVariant: "empty-state",
 });

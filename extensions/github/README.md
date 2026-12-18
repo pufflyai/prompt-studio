@@ -18,7 +18,7 @@ An up-right arrow marks a link that opens in your browser. Open resource views, 
 
 ## Link a PR and its checks
 
-Replace the example ID with a resource ID from the current project. Run once per source. The role defaults to `context`.
+Replace the example ID with a resource ID from the current project. Run once per source. New links default to `context`. Rerunning the command keeps existing roles and metadata unless you explicitly change the primary link’s role.
 
 ```sh
 pst pstdio.github link \

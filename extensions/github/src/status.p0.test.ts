@@ -175,3 +175,33 @@ test("a valid status survives another lookup finishing across the expiry boundar
     jest.useRealTimers();
   }
 });
+
+test("runs deferred by the shared deadline go first on the next refresh", async () => {
+  const ctx = context();
+  const resources = refs(
+    "ci-run",
+    Array.from({ length: 20 }, (_, i) => 200 + i),
+  );
+  const seen = new Set<string>();
+  let calls = 0;
+  ctx.process.run = async ({ command }) => {
+    const ref = resources.find((r) => command.includes(`repos/${r.id.split("github.com/")[1]}`))!;
+    seen.add(ref.id);
+    if (++calls % 8 === 0) jest.advanceTimersByTime(3600);
+    return {
+      exitCode: 0,
+      stdout: JSON.stringify({ url: ref.id, status: "completed", conclusion: "success" }),
+      stderr: "",
+    };
+  };
+  jest.useFakeTimers();
+  try {
+    for (let i = 0; i < 3; i++) {
+      await resolveRuns.run(ctx, { resources });
+      jest.advanceTimersByTime(30000);
+    }
+    expect(seen.size).toBe(resources.length);
+  } finally {
+    jest.useRealTimers();
+  }
+});

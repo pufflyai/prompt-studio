@@ -1,4 +1,12 @@
-import { defineCommand, l10n, params, type ResourceRef } from "@pstdio/sdk/extensions";
+import {
+  defineCommand,
+  type ExtensionResourcesApi,
+  l10n,
+  params,
+  type ResourceAnchor,
+  type ResourceRef,
+  resourceKey,
+} from "@pstdio/sdk/extensions";
 import { type GithubIdentity, parsePullRequest, parseRun, pullRequestResource, runResource } from "./identity";
 import { type Check, readPullRequests } from "./pull-requests";
 
@@ -9,6 +17,32 @@ const checkRuns = (pr: GithubIdentity, checks: Check[]) => {
     if (run?.host === pr.host && run.repository === pr.repository) urls.set(run.id, run);
   }
   return [...urls.values()];
+};
+
+// Only change an existing link if the caller explicitly requests a new role.
+// In particular, Planner records migration metadata on saved PR links.
+const linkChanges = async (
+  api: ExtensionResourcesApi,
+  from: ResourceRef,
+  primary: ResourceRef,
+  runs: ResourceRef[],
+  role?: string,
+) => {
+  const additions = new Map<string, ResourceAnchor>();
+  additions.set(resourceKey(primary), { ...primary, role: role === "result" ? "result" : "context" });
+  for (const run of runs) additions.set(resourceKey(run), { ...run, role: "context" });
+  let cursor: string | undefined;
+  do {
+    const page = await api.queryAnchors({ resource: from, direction: "outgoing", limit: 100, cursor });
+    for (const { target } of page.items) {
+      const key = resourceKey(target);
+      if (key === resourceKey(primary) && (role === "result" || role === "context") && role !== target.role)
+        additions.set(key, { ...target, role });
+      else additions.delete(key);
+    }
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor && additions.size);
+  return [...additions.values()];
 };
 
 export const link = defineCommand({
@@ -51,11 +85,9 @@ export const link = defineCommand({
       runs = checkRuns(pr, data.statusCheckRollup ?? []).map((item) => runResource(item, ctx.projectId));
       if (runs.length > 99) throw new Error("Link at most 99 CI runs with a pull request.");
     }
+    const changes = await linkChanges(ctx.resources, from, resource, runs, role);
     ctx.signal.throwIfAborted();
-    await ctx.resources.addAnchors(from, [
-      { ...resource, role: role === "result" ? "result" : "context" },
-      ...runs.map((item) => ({ ...item, role: "context" as const })),
-    ]);
+    if (changes.length) await ctx.resources.addAnchors(from, changes);
     return { resource, runs };
   },
 });

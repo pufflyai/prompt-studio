@@ -68,7 +68,10 @@ type Status = {
 };
 
 // Display hints only. Evidence and merge decisions never read this cache.
-const cache = new Map<string, { expires: number; value?: Status; pending?: Promise<Map<string, Status>> }>();
+const cache = new Map<
+  string,
+  { expires: number; lastStarted: number; value?: Status; pending?: Promise<Map<string, Status>> }
+>();
 const key = (ctx: Context, id: string) => `${ctx.projectId}:${id}`;
 const cached = (ctx: Context, id: string) => {
   const item = cache.get(key(ctx, id));
@@ -76,7 +79,13 @@ const cached = (ctx: Context, id: string) => {
 };
 export const cachedIndicator = (ctx: Context, id: string) => cached(ctx, id)?.value?.indicator;
 
-const readGroup = async (ctx: Context, prs: boolean, items: GithubIdentity[], deadline: number) => {
+const readGroup = async (
+  ctx: Context,
+  prs: boolean,
+  items: GithubIdentity[],
+  deadline: number,
+  onStart: () => void,
+) => {
   const { host, repository, number } = items[0]!;
   await requireKnownHost(ctx, host, deadline);
   const [owner, name] = repository.split("/");
@@ -94,6 +103,7 @@ const readGroup = async (ctx: Context, prs: boolean, items: GithubIdentity[], de
     ctx,
     { command: ["gh", "api", "--hostname", host, ...args], env: { GH_PROMPT_DISABLED: "1" } },
     deadline,
+    onStart,
   );
   const values = new Map<string, Status>();
   if (!prs) {
@@ -146,19 +156,25 @@ export const readStatuses = async (ctx: Context, resources: ResourceRef[]) => {
     items.push(item);
     groups.set(group, items);
   }
-  for (const items of groups.values()) {
-    const request = readGroup(ctx, !!parsePullRequest(items[0]!.id), items, deadline)
+  // Prioritize reads that never got a process slot last time, even across several busy pages.
+  const oldest = (items: GithubIdentity[]) =>
+    Math.min(...items.map((item) => cache.get(key(ctx, item.id))?.lastStarted ?? 0));
+  for (const items of [...groups.values()].sort((a, b) => oldest(a) - oldest(b))) {
+    let lastStarted = oldest(items);
+    const request = readGroup(ctx, !!parsePullRequest(items[0]!.id), items, deadline, () => {
+      lastStarted = Date.now();
+    })
       .catch(() => new Map<string, Status>())
       .then((values) => {
         for (const item of items) {
           if (cache.get(key(ctx, item.id))?.pending !== request) continue;
           const value = values.get(item.id);
-          cache.set(key(ctx, item.id), { expires: Date.now() + (value ? 20_000 : 5_000), value });
+          cache.set(key(ctx, item.id), { lastStarted, expires: Date.now() + (value ? 20_000 : 5_000), value });
         }
         while (cache.size > 512) cache.delete(cache.keys().next().value!);
         return values;
       });
-    for (const item of items) cache.set(key(ctx, item.id), { expires: deadline, pending: request });
+    for (const item of items) cache.set(key(ctx, item.id), { lastStarted, expires: deadline, pending: request });
     pending.add(request);
   }
   for (const values of await Promise.all(pending)) {

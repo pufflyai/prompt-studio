@@ -133,13 +133,27 @@ test("linking a PR with checks connects tickets and sessions to each distinct sa
     expect(links.items.map((edge) => edge.target.id).sort()).toEqual([runId, url]);
     expect(links.items.find((edge) => edge.target.id === url)?.target.role).toBe("result");
   }
+  const from = sources[0]!;
+  const metadata = { plannerLinkedAt: "2026-01-01", plannerLinkId: "original", reviewTitle: "Reviewed" };
+  const existing = (await ctx.resources.queryAnchors({ resource: from })).items;
+  await ctx.resources.addAnchors(
+    from,
+    existing.map(({ target }) => ({ ...target, metadata, role: "result" })),
+  );
+  await link.run(ctx, { from, url, includeRuns: true });
+  for (const { target } of (await ctx.resources.queryAnchors({ resource: from })).items)
+    expect(target).toMatchObject({ metadata, role: "result" });
+  await link.run(ctx, { from, url, includeRuns: true, role: "context" });
+  for (const { target } of (await ctx.resources.queryAnchors({ resource: from })).items)
+    expect(target).toMatchObject({ metadata, role: target.id === url ? "context" : "result" });
+  const fresh = { ...from, id: "new-session" };
   const writes: unknown[] = [];
   ctx.resources.addAnchors = async (source, targets) => {
     writes.push({ source, targets: targets.map((item) => item.id) });
     throw new Error("Rejected by owner");
   };
-  await expect(link.run(ctx, { from: sources[0]!, url, includeRuns: true })).rejects.toThrow("Rejected by owner");
-  expect(writes).toEqual([{ source: sources[0], targets: [url, runId] }]);
+  await expect(link.run(ctx, { from: fresh, url, includeRuns: true })).rejects.toThrow("Rejected by owner");
+  expect(writes).toEqual([{ source: fresh, targets: [url, runId] }]);
   await expect(link.run(ctx, { from: { ...sources[0]!, projectId: "another" }, url })).rejects.toThrow();
   expect(writes).toHaveLength(1);
 });

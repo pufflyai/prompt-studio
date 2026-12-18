@@ -8,6 +8,7 @@ export const runGithub = async (
   ctx: Pick<ExtensionContextBase, "process">,
   input: Parameters<ExtensionContextBase["process"]["run"]>[0],
   deadline?: number,
+  onStart?: () => void,
 ) => {
   if (active < 8) active++;
   else
@@ -33,6 +34,7 @@ export const runGithub = async (
     if (deadline !== undefined) {
       const timeoutMs = deadline - Date.now();
       if (timeoutMs <= 0) throw new Error("Status read expired.");
+      onStart?.();
       return await ctx.process.run({ ...input, timeoutMs });
     }
     return await ctx.process.run(input);

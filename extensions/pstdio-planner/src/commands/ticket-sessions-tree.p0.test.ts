@@ -70,6 +70,7 @@ describe("buildSessionsSection", () => {
 
     const node = buildSessionsSection({ sessions, ticketId: "ticket-1" })?.nodes[0];
 
+    expect(node?.icon).toBe("message-circle");
     expect(node?.resource).toEqual({ type: "session", extensionId: "pstdio", id: "a", label: "Refine ticket: PS-1" });
     const target = {
       kind: "panel",
