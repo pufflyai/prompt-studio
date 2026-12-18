@@ -1,7 +1,5 @@
 ---
-"planner": patch
 "skills": patch
-"session-browser": patch
 "channels": patch
 ---
 
