@@ -9,8 +9,9 @@ export const createActivityTyping = (
   publish: (projectId: string, frame: ActivityTypingFrame) => Promise<void>,
 ) => {
   const listeners = new Map<string, Set<Listener>>();
-  const receive = (projectId: string, frame: ActivityTypingFrame) => {
-    for (const listener of listeners.get(JSON.stringify([projectId, frame.scope])) ?? []) listener(frame.event);
+  const receive = (projectId: string, frame: ActivityTypingFrame, deviceId: string | null) => {
+    for (const listener of listeners.get(JSON.stringify([projectId, frame.scope])) ?? [])
+      listener({ ...frame.event, deviceId });
   };
   return {
     receive,
@@ -31,7 +32,7 @@ export const createActivityTyping = (
         scope: scopeOf(resource),
         event: { ...signal, name: label },
       };
-      receive(projectId, frame);
+      receive(projectId, frame, null);
       await publish(projectId, frame);
     },
     close: () => listeners.clear(),

@@ -56,7 +56,7 @@ export const streamResourceActivity = async (
   };
   const stopTyping = access.capabilities.comments
     ? deps.nativeDocuments.typing.watch(input.project_id, resourceKey(access.resource), (event) => {
-        typing.set(JSON.stringify([event.participantId, event.thread]), event);
+        typing.set(JSON.stringify([event.deviceId, event.participantId, event.thread]), event);
         void forwardTyping();
       })
     : undefined;

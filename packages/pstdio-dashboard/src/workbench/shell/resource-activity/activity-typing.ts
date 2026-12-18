@@ -1,12 +1,12 @@
-import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import type { ActivityTypingEvent } from "pstdio-api-contracts";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 
-export const participantId = crypto.randomUUID();
+export const participantId = globalThis.crypto?.randomUUID?.();
 export type TypingNames = Map<string | null, string[]>;
 
 export const observeTyping = (
-  local: string,
+  local: string | undefined,
   signal: AbortSignal,
   changed: (names: TypingNames) => void,
   leaseMs = 4000,
@@ -30,8 +30,8 @@ export const observeTyping = (
     { once: true },
   );
   return (event: ActivityTypingEvent) => {
-    if (signal.aborted || event.participantId === local) return;
-    const key = JSON.stringify([event.participantId, event.thread]);
+    if (signal.aborted || (event.deviceId === null && event.participantId === local)) return;
+    const key = JSON.stringify([event.deviceId, event.participantId, event.thread]);
     const previous = active.get(key);
     clearTimeout(previous?.timer);
     const remove = () => {
@@ -43,37 +43,50 @@ export const observeTyping = (
   };
 };
 
-// Serialize starts and stops so a slow request can't revive an already sent draft.
+// A reply popover can close and reopen before a previous request completes.
+// Keep one in-flight request and only its latest successor across mounts.
+type Pulse = () => Promise<void>;
+const outgoing = new Map<string, { next?: Pulse }>();
+const enqueue = async (key: string, pulse: Pulse) => {
+  const running = outgoing.get(key);
+  if (running) {
+    running.next = pulse;
+    return;
+  }
+  const queue: { next?: Pulse } = { next: pulse };
+  outgoing.set(key, queue);
+  while (queue.next) {
+    const send = queue.next;
+    queue.next = undefined;
+    try {
+      await send();
+    } catch {
+      // A missed pulse expires without blocking the draft.
+    }
+  }
+  outgoing.delete(key);
+};
+
 export const typingSender = (binding: ResourceActivityBinding, resource: ResourceRef, thread: string | null) => {
   let last: number | undefined;
-  let sending = false;
-  let pending: boolean | undefined;
-  const send = async (active: boolean) => {
-    pending = active;
-    if (sending) return;
-    sending = true;
-    while (pending !== undefined) {
-      const next = pending;
-      pending = undefined;
-      try {
-        await binding.typing?.(resource, { participantId, thread, active: next });
-      } catch {
-        // A missed pulse expires without blocking the draft.
-      }
-    }
-    sending = false;
+  const send = (active: boolean) => {
+    const publish = binding.typing;
+    if (!publish || !participantId) return;
+    void enqueue(JSON.stringify([resourceKey(resource), thread]), () =>
+      publish(resource, { participantId, thread, active }),
+    );
   };
   return {
     input() {
       const now = performance.now();
       if (last !== undefined && now - last < 1000) return;
       last = now;
-      void send(true);
+      send(true);
     },
     stop() {
       if (last === undefined) return;
       last = undefined;
-      void send(false);
+      send(false);
     },
   };
 };

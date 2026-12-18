@@ -77,7 +77,7 @@ export const createNativeSessionPresence = (input: {
       },
       receive(projectId: string, deviceId: string, frame: Frame) {
         if (frame.kind === "activity-typing") {
-          if (deviceId !== input.deviceId) typing.receive(projectId, frame);
+          if (deviceId !== input.deviceId) typing.receive(projectId, frame, deviceId);
         } else hub.receive(projectId, deviceId, frame);
       },
       republish: hub.republish,

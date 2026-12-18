@@ -285,8 +285,8 @@ test("Activity typing uses the encrypted project presence topic and stays on its
     await Promise.all(publishing);
     expect(await Promise.all(deliveries)).toEqual([true, true, true]);
     expect(events).toEqual([
-      { ...signal, name: "Alice private" },
-      { ...signal, name: "Alice private", active: false },
+      { ...signal, deviceId: "sender", name: "Alice private" },
+      { ...signal, deviceId: "sender", name: "Alice private", active: false },
     ]);
   } finally {
     await sender.close();
