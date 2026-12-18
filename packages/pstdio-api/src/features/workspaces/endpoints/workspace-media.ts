@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { AppBindings } from "../../../types";
 import { readDeviceCommandResult } from "../../account/device-command-response";
 import type { WorkspacesRouteDeps } from "../deps";
+import { openWorkspaceVideo } from "../workspace-file-content";
 import { resolveWorkspaceExecutionTarget } from "../workspace-provider-execution-target";
 import { mapFileError } from "./workspace-files";
 
@@ -14,9 +15,7 @@ const localMedia = async (deps: WorkspacesRouteDeps, id: string, path: string) =
   const target = await resolveWorkspaceExecutionTarget(deps, id, "files:read");
   if (!target) return { status: 404 } as const;
   try {
-    const entry = await createWorkspaceFilesMount(target.root).resolveEntryPath(path);
-    if (entry.type !== "file") return { status: 415 } as const;
-    const file = Bun.file(entry.absolutePath);
+    const file = await openWorkspaceVideo(createWorkspaceFilesMount(target.root), path);
     return { status: 200, file, size: file.size } as const;
   } catch (error) {
     return { status: mapFileError(error).status };

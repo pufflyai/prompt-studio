@@ -404,6 +404,22 @@ test("seeks beyond the preview limit and protects workspace media", async () => 
   writeFileSync(join(root, "demo.MP4"), Buffer.concat([Buffer.alloc(MAX_FILE_BYTES), Buffer.from("hello")]));
   const get = (path: string, range?: string, id = "workspace-1") =>
     app.request(`/workspaces/${id}/media?path=${encodeURIComponent(path)}`, { headers: range ? { range } : {} });
+  const preview = requestPath("workspace-1", "demo.MP4");
+  expect(await (await app.request(preview)).json()).toEqual({
+    workspace_id: "workspace-1",
+    path: "demo.MP4",
+    file_name: "demo.MP4",
+    mime_type: "video/mp4",
+    size,
+    encoding: "base64",
+    editable: false,
+  });
+  const overwrite = await app.request(preview, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ content: "replacement" }),
+  });
+  expect(overwrite.status).toBe(415);
   const response = await get("demo.MP4", `bytes=${MAX_FILE_BYTES}-`);
   expect(response.status).toBe(206);
   expect(response.headers.get("content-type")).toBe("video/mp4");

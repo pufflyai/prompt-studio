@@ -69,7 +69,7 @@ sequenceDiagram
 The Files flow uses the same workspace resource:
 
 1. `GET /v1/workspaces/:id/files` lists direct children or bounded search results.
-2. `GET /v1/workspaces/:id/file?path=...` reads one existing text file or supported image.
+2. `GET /v1/workspaces/:id/file?path=...` returns text, an image preview or read-only MP4 metadata. MP4 responses omit both `content` and `data_url`.
 3. Editable text opens in Monaco. Opening does not format, change, or save the file.
 4. Edits remain in the open editor until the user presses Command-S or Control-S. A dot beside the path marks unsaved edits. `PUT /v1/workspaces/:id/file?path=...` replaces an existing UTF-8 text file only on explicit save. Save before switching files or reloading; unsaved edits are not retained across those actions.
 5. `POST /v1/workspaces/:id/file?path=...` creates a file under an existing directory.

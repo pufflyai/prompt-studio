@@ -620,7 +620,7 @@ The table includes established services and the unreleased workspace presentatio
 | `ctx.workspaces.get(id)` | Returns a workspace in this project, or `null`. |
 | `ctx.workspaces.rename(id, { name })` | Renames a local workspace record in this project. Its ID, shorthand and path stay the same. Default workspace names cannot change. |
 | `ctx.workspaces.listFiles(id, { path?, query?, limit? })` | Lists direct children, or finds entries recursively when `query` is supplied. The default and maximum limit is 500; `truncated` reports more matches. |
-| `ctx.workspaces.readFile(id, path)` | Reads supported text or an image preview. `editable` reflects both the format and the provider's file permissions. |
+| `ctx.workspaces.readFile(id, path)` | Reads supported text, an image preview or read-only MP4 metadata. Binary previews use `encoding: "base64"`. Only images include a `data_url`. `editable` reflects both the format and the provider's file permissions. |
 | `ctx.workspaces.createDirectory(id, path)` / `createFile(id, path, { content })` | Creates a folder or text file without replacing an existing entry. |
 | `ctx.workspaces.writeFile(id, path, { content })` | Saves an existing supported text file; missing files are not recreated. |
 | `ctx.workspaces.moveEntry(id, path, destinationPath)` / `deleteEntry(id, path)` | Moves, renames or deletes an entry inside the workspace. An already existing destination is rejected before the move. |
