@@ -1,6 +1,6 @@
-import { Input, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Input, Stack, Text } from "@chakra-ui/react";
 import { UnresolvedSubmissionError } from "@pstdio/ui";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { Command, RegisteredMenuItem, WorkbenchCommandExecutionContext, WorkbenchCore } from "../../model";
 import { rememberSubmittedLabel } from "../../model/submitted-labels";
@@ -271,7 +271,13 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
       })}
     </>
   );
-  if (inline) return <InlineFields columns={entries.length}>{fields}</InlineFields>;
+  if (inline) {
+    return (
+      <Stack gap="sm" pb="md">
+        {fields}
+      </Stack>
+    );
+  }
   return (
     <CommandFormDialog
       workbench={props.workbench}
@@ -288,17 +294,3 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     />
   );
 };
-
-const InlineFields = ({ columns, children }: { columns: number; children: ReactNode }) => (
-  <SimpleGrid
-    columns={columns}
-    gap="sm"
-    pb="md"
-    css={{
-      "& > *": { minWidth: 0 },
-      "@container settings (max-width: 24rem)": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
-    }}
-  >
-    {children}
-  </SimpleGrid>
-);
