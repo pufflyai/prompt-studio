@@ -134,10 +134,10 @@ export const mergeTicketLinkSections = (
 };
 
 export const ticketLinkGroup = ({ type }: ResourceRef) => {
-  const words = type.replace(/[-_]+/g, " ");
+  const words = type.replace(/[-_]+/g, " ").replace(/^[a-z]{2} /, (word) => word.toUpperCase());
   const label = words.charAt(0).toUpperCase() + words.slice(1);
   const key = type.replace(/[-_]+([a-z])/g, (_, letter: string) => letter.toUpperCase());
-  return { id: `resource-type:${type}`, label: l10n(`navigation.${key}s`, `${label}s`) };
+  return { id: `resource-type:${type}`, label: l10n(`navigation.${key}s`, label.endsWith("s") ? label : `${label}s`) };
 };
 
 export const ticketLinkTypeNodes = (sections: TreeViewSection[]): TreeNode[] =>

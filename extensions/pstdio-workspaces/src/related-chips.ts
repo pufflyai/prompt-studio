@@ -9,8 +9,9 @@ export const relatedChips = (
     return {
       id: resourceKey(target),
       label: resolved?.resource.label ?? target.label ?? target.id,
+      icon: resolved?.resource.icon ?? target.icon,
       ...(resolved?.target ? { action: resolved.target } : {}),
       // Local badges keep their configured placement and compound actions.
-      ...(resolved?.target?.kind === "href" ? { resource: resolved.resource, icon: resolved.resource.icon } : {}),
+      ...(resolved?.target?.kind === "href" ? { resource: resolved.resource } : {}),
     };
   });

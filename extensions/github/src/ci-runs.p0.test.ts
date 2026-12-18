@@ -202,6 +202,7 @@ test("the palette resolves cold CI and PR status icons while keeping the saved l
     id: pr,
     indicator: { icon: "list-ordered", label: "Queued" },
   });
+  expect((await search("pull-requests", "Acme/Palette #90"))?.id).toBe(pr);
   expect((await search("ci-runs", url))?.target).toEqual({ kind: "href", href: url });
   expect(calls).toBe(2);
 });

@@ -167,6 +167,8 @@ test("canonical ticket links retain their hierarchy and deduplicate domain relat
 });
 
 test("unknown resource kind IDs keep readable headings even when they match object properties", () => {
+  expect(ticketLinkGroup({ type: "ci-run", id: "42" }).label).toMatchObject({ default: "CI runs" });
+  expect(ticketLinkGroup({ type: "status", id: "42" }).label).toMatchObject({ default: "Status" });
   for (const type of ["constructor", "toString"]) {
     const group = ticketLinkGroup({ type, id: "resource", extensionId: "example.resources" });
     expect(group.label).toMatchObject({ default: expect.any(String) });

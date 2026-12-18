@@ -73,8 +73,9 @@ export const relatedResourcesView = defineView({
       const rows = await queryWorkspaceResources(ctx, renderer.resource);
       const types = new Set(rows.flatMap(({ resource }) => (resource ? [resource.type] : [])));
       const options = [...types].map((value) => {
-        const words = value.replace(/[-_]+/g, " ");
-        return { value, label: `${words.charAt(0).toUpperCase()}${words.slice(1)}s` };
+        const words = value.replace(/[-_]+/g, " ").replace(/^[a-z]{2} /, (word) => word.toUpperCase());
+        const label = words.charAt(0).toUpperCase() + words.slice(1);
+        return { value, label: label.endsWith("s") ? label : `${label}s` };
       });
       return {
         rows,

@@ -10,11 +10,11 @@ import {
 import { resourceLinkTarget } from "./resource-link-target";
 
 const sectionFor = (type: string): TreeViewSection => {
-  const words = type.replace(/[-_]+/g, " ");
+  const words = type.replace(/[-_]+/g, " ").replace(/^[a-z]{2} /, (word) => word.toUpperCase());
   const label = words.charAt(0).toUpperCase() + words.slice(1);
   return {
     id: `resource-type:${type}`,
-    label: l10n(`links.${type}s`, `${label}s`),
+    label: l10n(`links.${type}s`, label.endsWith("s") ? label : `${label}s`),
     collapsible: true,
     defaultExpanded: true,
     nodes: [],

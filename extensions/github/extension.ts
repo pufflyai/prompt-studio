@@ -46,6 +46,7 @@ const discovery = (id: "pull-requests" | "ci-runs") => {
     async query(ctx, input) {
       const query = input.query?.trim().toLowerCase() ?? "";
       const url = parse(query);
+      const terms = query.split(/\s+/);
       const identities = url ? [url] : await ctx.storage.collection<GithubIdentity>(id).list();
       const matches = [];
       for (const identity of identities) {
@@ -53,7 +54,8 @@ const discovery = (id: "pull-requests" | "ci-runs") => {
         const parsed = parse(identity.id);
         if (!parsed) continue;
         const ref = resource(parsed, ctx.projectId);
-        if (!url && !`${ref.label} ${ref.id}`.toLowerCase().includes(query)) continue;
+        const searchText = `${ref.label} ${ref.id}`.toLowerCase();
+        if (!url && !terms.every((term) => searchText.includes(term))) continue;
         matches.push(ref);
       }
       // Resolve only the matching page. Keep the saved label independent of the current status.

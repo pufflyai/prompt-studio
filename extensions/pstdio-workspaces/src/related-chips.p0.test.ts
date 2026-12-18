@@ -36,3 +36,12 @@ test("mixed compound workspace chips preserve every authored step", () => {
   expect(chip.action).toEqual(action);
   expect(chip).not.toHaveProperty("resource");
 });
+
+test("linked sessions use the resolved icon and keep the configured local action", () => {
+  const ref = { type: "session", extensionId: "pstdio", id: "session-1" };
+  const resource = { ...ref, icon: "message-circle" };
+  const target = { kind: "page" as const, page: { kind: "page" as const, id: "conversation" }, resource: ref };
+  const [chip] = relatedChips([ref], [{ resource, target }]);
+  expect(chip).toMatchObject({ icon: "message-circle", action: target });
+  expect(chip).not.toHaveProperty("resource");
+});
