@@ -590,6 +590,30 @@
     "runner": "bun",
     "file": "packages/pstdio-api/src/services/personal-history/legacy-device-index.exclusive.p1.test.ts",
     "name": "a device index appends only changed rows and readers resume from their durable cursor",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "#3190",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50363405685/job/155380893972",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50353024428/job/155345099405",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50338932087/job/155300979201"
+    ],
+    "removalCriteria": "Diagnose and repair the intermittent Windows reader log-cache replacement denial. Restore after a first-attempt Windows x64 run with all 2,000 rows, changed-row append, durable cursor resume, restart, deletion and head checks intact at the original 30-second limit. The unchanged case and storage code passed in 11.65 s and 13.00 s before the rename failed at 15.46 s. Keep timeouts, receipt writes and other paths blocking.",
+    "failureMessageIncludes": [
+      "EPERM: operation not permitted, rename",
+      "\\index-log-",
+      "\\reader\\database-index-nodes\\",
+      "\\logs\\",
+      ".tmp' -> '",
+      "extension-storage/index-node-files.ts:154:26",
+      "extension-storage/ordered-receipts-blobs.ts:62:21",
+      "pstdio-sync/src/logs/log-transfer.ts:80:23"
+    ]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/services/personal-history/legacy-device-index.exclusive.p1.test.ts",
+    "name": "a device index appends only changed rows and readers resume from their durable cursor",
     "platforms": ["linux"],
     "arch": "x64",
     "owner": "PS-1195",
