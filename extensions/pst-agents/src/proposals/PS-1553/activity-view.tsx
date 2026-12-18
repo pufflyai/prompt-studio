@@ -1,0 +1,190 @@
+import { Box, Button, IconButton, Stack, Switch, Text } from "@chakra-ui/react";
+import { Activity, EmptyState, resolveIconComponent, ScrollArea, Tooltip } from "@pstdio/ui";
+import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import type { ReadImage } from "../../ui/activity-files";
+import type { ActivitySource } from "../../ui/activity-links";
+import { MessageComposer } from "../../ui/message-composer";
+import { groupThreads } from "../../ui/model";
+import { ErrorMessage, LoadingIndicator, type Translate } from "../../ui/shared";
+import { type UpcomingAction, UpcomingActions } from "../../ui/upcoming-actions";
+import { type MessageTurn, Thread } from "./activity-thread";
+
+export interface ActivityViewProps {
+  t: Translate;
+  enabled: boolean;
+  busy?: boolean;
+  refreshing?: boolean;
+  loading?: boolean;
+  error?: string;
+  replyError?: { threadId?: string; message: string };
+  sentId?: string;
+  name: string;
+  drafts: Record<string, string>;
+  files: Record<string, File[]>;
+  readImage?: ReadImage;
+  onFiles(files: File[], threadId?: string): void;
+  queryThread?: string;
+  upcoming: UpcomingAction[];
+  items: MessageTurn[];
+  end?: ReactNode;
+  onDraft(value: string, threadId?: string): void;
+  onSubmit(value: string, threadId?: string): void;
+  onCancelUpcoming(action: UpcomingAction): void;
+  onThread(id?: string): void;
+  onToggle(enabled: boolean): void;
+  onAction(actionId: "open", itemId: string): void;
+  onRetry?(): void;
+  /** Opens Prompt Studio links in messages through the host. */
+  linkHandler?: ChatLinkHandler;
+  /** Scroll to this message part once it renders, for example after Back from a followed link. */
+  focus?: ActivitySource;
+}
+
+const Down = resolveIconComponent("arrow-down");
+function remaining(node: HTMLDivElement) {
+  return node.scrollHeight - node.clientHeight - node.scrollTop;
+}
+
+export function ActivityView(props: ActivityViewProps) {
+  const { t, enabled, busy, loading, error, items, queryThread, end, onThread, onToggle, onRetry, upcoming } = props;
+  const viewport = useRef<HTMLDivElement>(null);
+  const footer = useRef<HTMLDivElement>(null);
+  const [footerHeight, setFooterHeight] = useState(0);
+  const content = useRef<HTMLDivElement>(null);
+  const followsTail = useRef(true);
+  const [showJump, setShowJump] = useState(false);
+  const lastThread = useRef(queryThread);
+  const lastSeen = useRef<string | undefined>(undefined);
+  const focus = useRef(props.focus);
+  const accepted = props.sentId && items.some((item) => item.id === props.sentId) ? props.sentId : undefined;
+  useLayoutEffect(() => {
+    if (lastThread.current !== queryThread) {
+      lastThread.current = queryThread;
+      followsTail.current = true;
+    }
+    if (accepted && accepted !== lastSeen.current) {
+      lastSeen.current = accepted;
+      followsTail.current = true;
+    }
+    const node = viewport.current;
+    const body = content.current;
+    if (loading || !node || !body) return;
+    const follow = () => {
+      if (!node.clientHeight) return;
+      setFooterHeight(footer.current?.offsetHeight ?? 0);
+      // A prompt and its answer share the turn ID, and an answer can load later: wait for the exact part.
+      const focused =
+        focus.current &&
+        body.querySelector(
+          `[data-activity-item="${CSS.escape(focus.current.id)}"][data-activity-part="${focus.current.part}"]`,
+        );
+      if (focused) {
+        focus.current = undefined;
+        followsTail.current = false;
+        // Scroll only the Activity list; scrollIntoView would also move the host page.
+        node.scrollTop += focused.getBoundingClientRect().top - node.getBoundingClientRect().top - 16;
+      }
+      if (followsTail.current) node.scrollTop = node.scrollHeight;
+      setShowJump(remaining(node) > 80);
+    };
+    follow();
+    const observer = new ResizeObserver(follow);
+    observer.observe(node);
+    if (footer.current) observer.observe(footer.current);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [queryThread, loading, accepted]);
+  const jump = t("agents.jumpLatest", "Scroll to latest");
+  return (
+    <Activity.Root h="100dvh" minH="0" gap="0" position="relative">
+      {queryThread && (
+        <Button size="sm" m="sm" alignSelf="start" type="button" variant="ghost" onClick={() => onThread()}>
+          {t("agents.allActivity", "← All activity")}
+        </Button>
+      )}
+      <ScrollArea
+        flex="1"
+        minH="0"
+        viewportRef={viewport}
+        contentRef={content}
+        viewportProps={{
+          "aria-label": t("agents.activity", "Activity"),
+          onScroll: (event) => {
+            const distance = remaining(event.currentTarget);
+            followsTail.current = distance < 32;
+            setShowJump(distance > 80);
+          },
+        }}
+      >
+        <Stack width="full" maxW="3xl" px="md" py="md" mx="auto" gap="md">
+          <Box>
+            {end}
+            <Activity.Feed gap="md" aria-busy={loading}>
+              {loading && <LoadingIndicator t={t} />}
+              {groupThreads(items).map((turns) => (
+                <Thread key={turns[0].threadId} turns={turns} view={props} />
+              ))}
+              {!loading && !items.length && !error && (
+                <EmptyState
+                  title={t("agents.emptyActivity", "No activity yet")}
+                  description={
+                    enabled
+                      ? t("agents.startTask", "Message Supervisor to start a thread.")
+                      : t("agents.supervisorOff", "Supervisor is off.")
+                  }
+                />
+              )}
+              {!queryThread && enabled && (
+                <UpcomingActions actions={upcoming} t={t} busy={busy} onCancel={props.onCancelUpcoming} />
+              )}
+            </Activity.Feed>
+          </Box>
+          <ErrorMessage error={error} onRetry={onRetry} t={t} />
+          <Stack ref={footer} position="sticky" bottom="0" bg="bg" zIndex="1" py="xs" gap="sm">
+            {!queryThread && enabled && <MessageComposer view={props} />}
+            <Switch.Root
+              alignSelf="start"
+              size="sm"
+              checked={enabled}
+              disabled={busy || props.refreshing}
+              onCheckedChange={({ checked }) => onToggle(checked)}
+            >
+              <Switch.HiddenInput aria-label={t("agents.agentOn", "Supervisor on")} />
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+              <Switch.Label>
+                <Text as="span" textStyle="label/XS/regular" color="fg.muted">
+                  {t("agents.title", "Supervisor")} · {enabled ? t("agents.on", "On") : t("agents.off", "Off")}
+                </Text>
+              </Switch.Label>
+            </Switch.Root>
+          </Stack>
+        </Stack>
+      </ScrollArea>
+      {showJump && (
+        <Box position="absolute" bottom={`calc(${footerHeight}px + {spacing.md})`} alignSelf="center" zIndex="2">
+          <Tooltip content={jump}>
+            <IconButton
+              type="button"
+              size="sm"
+              aria-label={jump}
+              variant="outline"
+              bg="bg"
+              shadow="sm"
+              rounded="full"
+              onClick={() => {
+                followsTail.current = true;
+                const node = viewport.current;
+                if (node) node.scrollTop = node.scrollHeight;
+              }}
+            >
+              {Down && <Down />}
+            </IconButton>
+          </Tooltip>
+        </Box>
+      )}
+    </Activity.Root>
+  );
+}

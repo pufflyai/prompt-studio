@@ -3,6 +3,7 @@ import type { WorkbenchCore } from "../../model";
 import { presentedWidgetId } from "../../model/controllers/resource-viewers/presented-widget";
 import { currentViewerSource } from "../../model/controllers/resource-viewers/viewer-source";
 import { isPlacementEligibleForRegion } from "../../model/registries/layout/panel-widget-eligibility";
+import { createUnsavedChangesReporter } from "../../model/registries/layout/placement-unsaved-changes";
 import { isWorkbenchRetiring } from "../../model/workbench-required-work";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
 import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adapters";
@@ -178,6 +179,10 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
               if (!isOverlay()) throw new Error("The calling viewer is no longer open");
               workbench.overlays.closeOverlay(placement.instanceId);
             },
+            setUnsavedChanges:
+              hostEvents && identity
+                ? createUnsavedChangesReporter(workbench, placement, hostEvents, projectId)
+                : undefined,
           }
         : undefined,
     pageParams: {

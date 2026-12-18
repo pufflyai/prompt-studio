@@ -1,7 +1,9 @@
 import { useUiScope } from "@pstdio/ui";
+import { parseWebviewCapabilityDeclaration, WEBVIEW_HOST_CAPABILITY_VERSION } from "pstdio-extensions/bridge/contract";
 import { createWebviewDiagnostics, type ExtensionFrameProps } from "pstdio-extensions/bridge/host";
 import { useContext, useState } from "react";
 import type { WorkbenchCore } from "../../model";
+import { viewerBindingKey } from "../../model/controllers/resource-viewers/viewer-captures";
 import { useWebviewKeyboardShortcuts } from "../../shell/keybindings/use-webview-keyboard-shortcuts";
 import { useWebviewObservation } from "../../shell/resource-changes/webview-observation";
 import { WebviewErrorContext } from "./client-error-context";
@@ -12,13 +14,34 @@ type FrameLifecycleInput = Pick<ExtensionFrameProps, "capabilities" | "onKeyboar
   observeAfterReady?: boolean;
 };
 
+const declaresUnsavedChanges = (declaration: string) => {
+  const { name, scope, version } = parseWebviewCapabilityDeclaration(declaration);
+  return name === "placement.setUnsavedChanges" && scope === undefined && version === WEBVIEW_HOST_CAPABILITY_VERSION;
+};
+
+const initialLifecycle = (editorKey: string | undefined) => ({
+  owner: { editorKey },
+  ready: false,
+  error: null as string | null,
+});
+
 export const useBridgeWebviewFrame = (input: FrameLifecycleInput) => {
   const { workbench, resource, visible, observeAfterReady, view } = input;
   const reportClientError = useContext(WebviewErrorContext);
   const surface = useUiScope();
   const keyboard = useWebviewKeyboardShortcuts(workbench);
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // An old async save must never call through the new document's host.
+  // Only editors opting into this contract get a document-scoped guest.
+  const editorKey =
+    workbench && view.webview.capabilities?.some(declaresUnsavedChanges)
+      ? JSON.stringify([workbench.pages.store.getState().projectId, viewerBindingKey(workbench, resource)])
+      : undefined;
+  const [lifecycle, setLifecycle] = useState(() => initialLifecycle(editorKey));
+  // Reset before the replacement renders. Even reopening A after B has a new owner.
+  if (lifecycle.owner.editorKey !== editorKey) setLifecycle(initialLifecycle(editorKey));
+  const { ready, error, owner } = lifecycle;
+  const update = (ready: boolean, error: string | null) =>
+    setLifecycle((current) => (current.owner === owner ? { owner, ready, error } : current));
   const capabilities = useWebviewObservation(
     workbench,
     resource,
@@ -38,8 +61,7 @@ export const useBridgeWebviewFrame = (input: FrameLifecycleInput) => {
     },
     onReady() {
       diagnostics.onReady();
-      setError(null);
-      if (observeAfterReady) setReady(true);
+      update(!!observeAfterReady, null);
     },
     onDiagnostics: diagnostics.onDiagnostics,
     onClientError(error) {
@@ -48,7 +70,7 @@ export const useBridgeWebviewFrame = (input: FrameLifecycleInput) => {
     onError(nextError) {
       void reportClientError(nextError, view);
       diagnostics.onError(nextError);
-      setError(nextError.message);
+      update(false, nextError.message);
     },
   } satisfies Pick<
     ExtensionFrameProps,
@@ -64,13 +86,13 @@ export const useBridgeWebviewFrame = (input: FrameLifecycleInput) => {
   >;
 
   return {
+    editorKey,
     ready,
     reportError: (err: Error) => reportClientError(err, view),
     error,
     frame,
     restart() {
-      setError(null);
-      setReady(false);
+      update(false, null);
     },
   };
 };

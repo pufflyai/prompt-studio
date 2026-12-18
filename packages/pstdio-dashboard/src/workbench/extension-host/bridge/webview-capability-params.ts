@@ -179,6 +179,7 @@ const schemas = {
   "navigation.open": z.object({ target: z.custom<NavigationTarget>(isNavigationTarget, "Invalid navigation target.") }),
   "page.params.update": z.object({ params: z.record(z.string(), pageParamValueSchema.nullable()) }),
   "placement.close": empty,
+  "placement.setUnsavedChanges": z.object({ unsaved: z.boolean() }).strict(),
   "notification.show": z.union([
     z.object({
       type: z.enum(["info", "success", "warning", "error"]),
