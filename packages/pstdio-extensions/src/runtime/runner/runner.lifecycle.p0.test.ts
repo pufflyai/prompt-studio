@@ -206,3 +206,122 @@ describe("createCommandRunner: lifecycle", () => {
     }
   });
 });
+
+describe("createCommandRunner: failures", () => {
+  test("a handler error is reported as a command failure", async () => {
+    const failures: string[] = [];
+    const runner = makeRunner(
+      {
+        commands: [
+          {
+            id: "boom",
+            ref: { kind: "command", id: "boom" },
+            title: "Boom",
+            async run() {
+              throw new Error("kaboom");
+            },
+          },
+        ],
+      },
+      { onCommandFailure: (_extensionId, commandId) => failures.push(commandId) },
+    );
+
+    const outcome = await runner.execute({
+      commandId: "pstdio.lab.command.boom",
+      projectId: "p1",
+      signal: new AbortController().signal,
+    });
+
+    expect(outcome).toMatchObject({ ok: false, status: "error", code: "handler_threw" });
+    expect(failures).toEqual(["pstdio.lab.command.boom"]);
+  });
+
+  // Closing a view releases its live streams and reads; the caller leaving is not a command failure.
+  test("a command cancelled because its caller went away is not a failure", async () => {
+    const failures: string[] = [];
+    const events: string[] = [];
+    const untilAborted = (signal: AbortSignal | undefined) =>
+      new Promise((_, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    // A host read the view body awaits fails once the request's connection closes.
+    const connection = Promise.withResolvers<never>();
+    const runner = makeRunner(
+      {
+        commands: [
+          {
+            id: "watch",
+            ref: { kind: "command", id: "watch" },
+            title: "Watch",
+            stream: { kind: "stream" },
+            run: (ctx) => untilAborted(ctx.signal),
+          },
+          {
+            id: "read",
+            ref: { kind: "command", id: "read" },
+            title: "Read",
+            run: (ctx) => untilAborted(ctx.signal),
+          },
+          { id: "guarded", ref: { kind: "command", id: "guarded" }, title: "Guarded", run: () => "unreachable" },
+        ],
+        middlewares: [
+          {
+            id: "checkGuarded",
+            ref: { kind: "middleware", id: "checkGuarded" },
+            command: { kind: "command", id: "guarded" },
+            run: (ctx) => untilAborted(ctx.signal) as never,
+          },
+        ],
+        views: [
+          {
+            id: "rows",
+            ref: { kind: "view", id: "rows" },
+            title: "Rows",
+            body: { kind: "kanban", query: () => connection.promise },
+          },
+        ],
+        hooks: ["watch", "read"].map((id) => ({
+          id: `${id}Failed`,
+          ref: { kind: "hook" as const, id: `${id}Failed` },
+          event: { kind: "event" as const, id: `command.failed:${id}` },
+          run: async () => {
+            events.push(`${id} failed`);
+          },
+        })),
+      },
+      { onCommandFailure: (_extensionId, commandId) => failures.push(commandId) },
+    );
+
+    const watch = new AbortController();
+    const watching = runner.execute({
+      commandId: "pstdio.lab.command.watch",
+      projectId: "p1",
+      signal: watch.signal,
+      onChunk: async () => {},
+    });
+    const read = new AbortController();
+    const reading = runner.execute({ commandId: "pstdio.lab.command.read", projectId: "p1", signal: read.signal });
+    const body = new AbortController();
+    const loadingBody = runner.execute({
+      commandId: "pstdio.lab.view.rows.kanban.query",
+      projectId: "p1",
+      params: { renderer: { rendererId: "lab.rows" } },
+      signal: body.signal,
+    });
+    const guard = new AbortController();
+    const guarding = runner.execute({ commandId: "pstdio.lab.command.guarded", projectId: "p1", signal: guard.signal });
+    await Bun.sleep(0);
+    guard.abort();
+    watch.abort();
+    read.abort(new DOMException("The connection was closed.", "AbortError"));
+    body.abort(new DOMException("The connection was closed.", "AbortError"));
+    connection.reject(body.signal.reason);
+
+    expect(await watching).toMatchObject({ ok: false, code: "command_stream_cancelled" });
+    expect(await reading).toMatchObject({ ok: false, reason: "The connection was closed." });
+    expect(await loadingBody).toMatchObject({ ok: false, reason: "The connection was closed." });
+    expect(await guarding).toMatchObject({ ok: false, code: "middleware_failed" });
+    expect(failures).toEqual([]);
+    expect(events).toEqual([]);
+  });
+});

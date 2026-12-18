@@ -26,6 +26,12 @@ test("isolated webviews preserve project storage and live updates, then dispose 
   try {
     const first = await create();
     const second = await create();
+    const inventoryModes = new Set<string | null>();
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (projects.some((id) => url.pathname === `/v1/projects/${id}/extensions`))
+        inventoryModes.add(url.searchParams.get("installedOnly"));
+    });
     const iframe = await open(first);
     const guest = iframe.contentFrame();
     await expect(iframe).not.toHaveAttribute("sandbox", /allow-same-origin/);
@@ -44,6 +50,7 @@ test("isolated webviews preserve project storage and live updates, then dispose 
     await expect(guest.getByLabel("Counter")).toHaveText("0");
     await open(first);
     await expect(guest.getByLabel("Counter")).toHaveText("1");
+    expect([...inventoryModes]).toEqual(["true"]);
     const inventory = await (await request.get(`${uiOrigin}/v1/projects/${first}/extensions`)).json();
     const extension = inventory.extensions.find(
       (entry: { installName: string }) => entry.installName === "webview-host",

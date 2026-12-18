@@ -202,6 +202,33 @@ export const deliveryJournal = (storage: ExtensionStorageApi): DeliveryJournal =
   },
 });
 
+// The Slack gateway polls its queues slowly while they are empty. Work queued in this process
+// wakes it at once; work queued elsewhere waits for its next poll.
+let queueChanges = 0;
+const queueWaiters = new Set<() => void>();
+
+export const queueChanged = () => {
+  queueChanges++;
+  for (const wake of queueWaiters) wake();
+};
+
+export const queueVersion = () => queueChanges;
+
+/** Waits until `ms` pass, the signal aborts, or work is queued after `version` was read. */
+export const waitForQueue = (version: number, ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted || version !== queueChanges) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      queueWaiters.delete(done);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    queueWaiters.add(done);
+    signal.addEventListener("abort", done, { once: true });
+  });
+
 export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Delivery, text: string) => {
   if (!text.trim() || text.length > 3000) throw new Error("Enter a Slack message with at most 3,000 characters.");
   const payloadDigest = Bun.CryptoHasher.hash("sha256", text, "hex");
@@ -225,7 +252,10 @@ export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Deli
   if (current.value) return checkReplay(current.value);
   const payload = await stageDeliveryPayload(storage, text);
   const next: StoredDelivery = { ...delivery, schema: 1, payloadDigest };
-  if (await save(storage, current.record, next, payload)) return next;
+  if (await save(storage, current.record, next, payload)) {
+    queueChanged();
+    return next;
+  }
   const winner = (await readDelivery(storage, delivery.id)).value;
   if (winner) return checkReplay(winner);
   throw new Error("The delivery receipt could not be saved.");

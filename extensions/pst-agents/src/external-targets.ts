@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { alertSession } from "./alert-session";
+import { changed } from "./events";
 import {
   currentTarget,
   installationSchema,
@@ -164,12 +165,12 @@ const submit = async (
         });
     if (input.operation === "continue") {
       if (!scope.thread) throw unavailable();
-      return admit({ kind: "existing", sessionId: scope.thread.sessionId });
+      return admit({ kind: "existing", sessionId: scope.thread.sessionId, steer: true });
     }
     if (scope.thread) throw unavailable();
     if (input.alertOccurrenceId) {
       const sessionId = await alertSession(ctx, agent.id, input.alertOccurrenceId, agent.deviceId);
-      return admit({ kind: "existing", sessionId });
+      return admit({ kind: "existing", sessionId, steer: true });
     }
     await requireExecutionWorkspace(ctx, agent);
     // A new thread starts from the instructions and memory of the agent record that guards admission.
@@ -265,6 +266,7 @@ const resolveExternal = async (
       if (saved.deleted || threadSchema.parse(saved.value).sessionId !== receipt.sessionId) throw unavailable();
     });
   }
+  if (!thread || operation !== "read") await changed(ctx, agent.id).catch(() => undefined);
   return reply(receipt, key, audiencePartition);
 };
 

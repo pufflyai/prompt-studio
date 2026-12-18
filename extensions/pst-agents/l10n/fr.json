@@ -79,6 +79,7 @@
   "routines.timezone": "Fuseau horaire",
   "routines.save": "Enregistrer la routine",
   "agents.cancel": "Annuler",
+  "agents.unavailableHistory": "Certains messages de session n’ont pas pu être chargés.",
   "agents.retry": "Réessayer",
   "agents.dismissError": "Fermer l’erreur",
   "agents.instructionsChanged": "Les instructions ont changé. Vérifiez la version enregistrée avant d’appliquer votre brouillon.",

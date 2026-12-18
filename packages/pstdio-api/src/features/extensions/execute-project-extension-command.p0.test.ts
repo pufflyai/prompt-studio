@@ -260,3 +260,42 @@ test("command warnings reach the host log with the command owner", async () => {
     warn.mockRestore();
   }
 });
+
+test("a stream whose subscriber leaves is not logged as a failed command; a handler error is", async () => {
+  const snapshot = await fixture.deps.extensionRuntimeCatalog.get("project-1");
+  const command = snapshot.runtime.commands[0]!;
+  command.stream = { kind: "stream" };
+  const ready = Promise.withResolvers<void>();
+  command.run = async (ctx) => {
+    ready.resolve();
+    const signal = ctx.signal!;
+    await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  };
+  const error = spyOn(apiLogger, "error");
+  const failures = () =>
+    error.mock.calls.filter(([fields]) => (fields as { event?: string }).event === "extension.command.failed");
+  try {
+    const subscriber = new AbortController();
+    const watching = executeProjectExtensionCommand(fixture.deps, {
+      projectId: "project-1",
+      commandId: command.id,
+      body: {},
+      signal: subscriber.signal,
+      onChunk: async () => {},
+    });
+    await ready.promise;
+    subscriber.abort();
+    expect((await watching).outcome).toMatchObject({ ok: false, code: "command_stream_cancelled" });
+    expect(failures()).toEqual([]);
+
+    command.run = async () => {
+      throw new Error("watch broke");
+    };
+    expect((await execute()).outcome).toMatchObject({ ok: false, code: "handler_threw" });
+    expect(failures()).toMatchObject([
+      [{ commandId: command.id, err: { message: "watch broke" } }, "Extension command failed"],
+    ]);
+  } finally {
+    error.mockRestore();
+  }
+});

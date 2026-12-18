@@ -10,7 +10,7 @@ import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { uiCommandMap } from "../agent-ui";
-import { type ActivityScope, createLoader, mergePage, readPages, refreshRows, subscribeAgentData } from "./model";
+import { type ActivityScope, createLoader, readPages, refreshRows, subscribeAgentData } from "./model";
 
 export type Client = ReturnType<typeof createWebviewClient<typeof uiCommandMap>>;
 export type Translate = ExtensionViewRenderContext["t"];
@@ -58,7 +58,7 @@ export function ErrorMessage({ error, onRetry, t }: { error?: string; onRetry?: 
 export function useRead<T>(
   client: Client,
   read: () => Promise<T>,
-  activity: boolean | ((data: T) => ActivityScope[]) = false,
+  activity: boolean | "sessions" | ((data: T) => ActivityScope[]) = false,
   patch?: (data: T, ids: string[]) => Promise<T>,
 ) {
   const latestPatch = useRef(patch);
@@ -72,12 +72,13 @@ export function useRead<T>(
         subscribeAgentData(
           client.events,
           refresh,
-          !!activity,
-          typeof activity !== "function"
+          activity === "sessions" ? activity : !!activity,
+          typeof activity === "boolean"
             ? undefined
             : () => {
                 const data = current();
-                return data ? activity(data) : undefined;
+                if (!data) return;
+                return activity === "sessions" ? [] : activity(data);
               },
         ),
       (data, ids) => latestPatch.current?.(data, ids) ?? current.current(),
@@ -110,7 +111,7 @@ export function EndOfList({ active, load }: { active: boolean; load: () => void 
 export function usePages<T extends { items: { id: string }[]; nextCursor: string | null }>(
   client: Client,
   read: (cursor?: string, ids?: string[]) => Promise<T>,
-  activity: boolean | ((data: T) => ActivityScope[]) = false,
+  activity: boolean | "sessions" | ((data: T) => ActivityScope[]) = false,
   scope?: string,
 ) {
   const currentScope = useRef(scope);
@@ -119,7 +120,13 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
     client,
     () => readPages(read, pages.current),
     activity,
-    (data, ids) => refreshRows(data, ids, async (selected) => (await read(undefined, selected)).items),
+    (data, ids) =>
+      refreshRows(
+        data,
+        ids,
+        async (selected) => (await read(undefined, selected)).items,
+        activity === "sessions" ? activity : undefined,
+      ),
   );
   useEffect(() => {
     if (currentScope.current === scope) return;
@@ -128,28 +135,26 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
     void query.refresh();
   }, [scope, query.refresh]);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string>();
+  const [failure, setFailure] = useState<{ cursor: string; message: string }>();
+  const error = failure?.cursor === query.data?.nextCursor ? failure?.message : undefined;
   const inFlight = useRef(false);
   const load = async () => {
     const before = query.snapshot();
     if (before.loading) return;
-    const nextCursor = before.data?.nextCursor;
-    if (inFlight.current || !nextCursor) return;
+    const cursor = before.data?.nextCursor;
+    if (inFlight.current || !cursor) return;
     inFlight.current = true;
+    setFailure(undefined);
     const finish = query.beginPage();
     setLoadingMore(true);
     try {
-      const next = await read(nextCursor);
-      if (query.snapshot() === before && before.data) {
+      const next = await readPages(read, pages.current + 1, error ? undefined : before.data);
+      if (query.snapshot() === before) {
         pages.current++;
-        query.replaceData({
-          ...before.data,
-          items: mergePage(before.data.items, next.items),
-          nextCursor: next.nextCursor,
-        });
+        query.replaceData(next);
       }
     } catch (cause) {
-      if (query.snapshot() === before) setError(String(cause));
+      if (query.snapshot() === before) setFailure({ cursor, message: String(cause) });
     } finally {
       finish();
       inFlight.current = false;
@@ -159,12 +164,7 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
   return {
     ...query,
     items: (query.data?.items ?? []) as T["items"],
-    retry: error
-      ? () => {
-          setError(undefined);
-          void load();
-        }
-      : query.refresh,
+    retry: error ? load : query.refresh,
     error: error ?? query.error,
     hasMore: !!query.data?.nextCursor,
     loadMore: () => {

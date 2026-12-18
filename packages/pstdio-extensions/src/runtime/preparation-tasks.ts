@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { hashExtensionSource } from "../authoring/hash-extension-source";
+import { fingerprintExtensionSource, hashExtensionSource } from "../authoring/hash-extension-source";
 import { discoverExtensionPackages } from "./discovery";
 import type { ExtensionApiProvider } from "./package-manifest";
 import { createPreparationHandler } from "./preparation-server";
@@ -21,6 +21,7 @@ export const runtimePreparationTasks = {
   "runtime.forget": (input: { sourcePath: string }) => rmSync(acceptedRevisionPath(input.sourcePath), { force: true }),
   "runtime.key": (input: { sourcePath: string }) => inspectRevisionLoadKeyAsync(input.sourcePath),
   "source.hash": (input: { sourcePath: string }) => hashExtensionSource(input.sourcePath),
+  "source.fingerprint": (input: { sourcePaths: string[] }) => input.sourcePaths.map(fingerprintExtensionSource),
   "source.discover": (input: { root: string }) => discoverExtensionPackages(input.root),
 };
 export const handleRuntimePreparation = createPreparationHandler(runtimePreparationTasks);

@@ -10,11 +10,20 @@ import { gatewayStream } from "./gateway-protocol";
 import { gatewayReactions, receiveReactions, recoverReaction } from "./gateway-reactions";
 import { gatewayStatus, receiveStatus } from "./gateway-status";
 import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
-import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
+import {
+  acceptInbound,
+  type Binding,
+  inboundId,
+  inboxIndexes,
+  readInbound,
+  writeBinding,
+  writeInbound,
+} from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
 import { conversations } from "./inspect";
 import { planOpening } from "./reply-plan";
 import { planEarlierReplySegments, planReplySegments } from "./reply-segments";
+import { requestOwner } from "./request-owner";
 import type { SlackMessage } from "./slack-ingress";
 import { openSlackOutbound } from "./slack-outbound";
 import {
@@ -191,8 +200,133 @@ test("a lost admission response is recovered, ordered replies reuse the one thre
   ]);
   await drain();
   await drain();
-  expect(submitted[2]?.target).toEqual({ kind: "existing", sessionId: "session-1" });
+  expect(submitted[2]?.target).toEqual({ kind: "existing", sessionId: "session-1", steer: true });
   expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
+});
+
+// The host delivers a steered reply into the running request, so its receipt shares that request.
+const joinSteeredReplies = ({ ctx, completed, submitted }: Awaited<ReturnType<typeof setup>>) => {
+  const submissions = ctx.sessions.submissions!;
+  const submit = submissions.submit.bind(submissions);
+  submissions.submit = async (input) => {
+    const receipt = await submit(input);
+    if (input.target.kind !== "existing" || !input.target.steer) return receipt;
+    const joined = { ...receipt, requestId: completed.get(submitted[0]!.key)!.requestId };
+    completed.set(input.key, joined);
+    return joined;
+  };
+};
+
+const taskCaller = (ctx: CommandContext, storage: CommandContext["storage"], sessionId: string, requestId: string) =>
+  makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      projectId: ctx.projectId,
+      sessions: ctx.sessions,
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      invocation: {
+        ...ctx.invocation,
+        authority: {
+          version: 1,
+          projectId: ctx.projectId,
+          deviceId: running.deviceId,
+          subject: { kind: "session-request", sessionId, requestId, deviceId: running.deviceId },
+        },
+      },
+    },
+  });
+
+test("a reply sent while the agent works joins its running request and the thread gets one answer", async () => {
+  const fixture = await setup();
+  const { storage, drain, submitted, posts, finish } = fixture;
+  joinSteeredReplies(fixture);
+  await acceptInbound(storage, root);
+  for (let pass = 0; pass < 3; pass++) await drain();
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("submitted");
+
+  await acceptInbound(storage, reply);
+  await drain();
+  await drain();
+  expect(submitted[1]?.target).toEqual({ kind: "existing", sessionId: "session-1", steer: true });
+  expect((await readInbound(storage, inboundId(reply))).value).toMatchObject({
+    status: "submitted",
+    requestId: "request-1",
+    joinedId: inboundId(root),
+  });
+
+  finish(0);
+  finish(1);
+  for (let pass = 0; pass < 4; pass++) await drain();
+  expect(posts.map(({ text }) => text)).toEqual(["Final text"]);
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
+  expect((await readInbound(storage, inboundId(reply))).value?.status).toBe("completed");
+  expect(submitted).toHaveLength(2);
+});
+
+test("a joined reply that the agent refuses gets its own request and posts its own answer", async () => {
+  const fixture = await setup();
+  const { storage, drain, submitted, posts, finish, completed } = fixture;
+  joinSteeredReplies(fixture);
+  await acceptInbound(storage, root);
+  for (let pass = 0; pass < 3; pass++) await drain();
+  await acceptInbound(storage, reply);
+  await drain();
+  await drain();
+  expect((await readInbound(storage, inboundId(reply))).value?.joinedId).toBe(inboundId(root));
+
+  // The agent refused the live input, so the host queued it as its own request.
+  const replyKey = submitted[1]!.key;
+  completed.set(replyKey, { ...completed.get(replyKey)!, requestId: "request-2", status: "queued" });
+  finish(0);
+  for (let pass = 0; pass < 3; pass++) await drain();
+  expect(posts).toHaveLength(1);
+  const requeued = (await readInbound(storage, inboundId(reply))).value;
+  expect(requeued).toMatchObject({ status: "submitted", requestId: "request-2" });
+  expect(requeued?.joinedId).toBeUndefined();
+
+  finish(1);
+  for (let pass = 0; pass < 4; pass++) await drain();
+  expect(posts).toHaveLength(2);
+  expect((await readInbound(storage, inboundId(reply))).value?.status).toBe("completed");
+});
+
+test("the agent can still set the thread's reply after a message joins its request", async () => {
+  const fixture = await setup();
+  const { storage, drain, posts, finish, ctx } = fixture;
+  joinSteeredReplies(fixture);
+  await writeConnection(storage, (await readConnection(storage)).record, running);
+  await acceptInbound(storage, root);
+  for (let pass = 0; pass < 3; pass++) await drain();
+  await acceptInbound(storage, reply);
+  await drain();
+  await drain();
+  expect((await readInbound(storage, inboundId(reply))).value?.joinedId).toBe(inboundId(root));
+
+  const caller = taskCaller(ctx, storage, "session-1", "request-1");
+  expect(await channelCommands.reply.run(caller, { message: "One answer for both" })).toMatchObject({
+    status: "pending",
+  });
+  finish(0);
+  finish(1);
+  for (let pass = 0; pass < 4; pass++) await drain();
+  expect(posts.map(({ text }) => text)).toEqual(["One answer for both"]);
+});
+
+test("a recovered reply finds the request's owner after the owner has answered", async () => {
+  const { storage } = await setup();
+  await acceptInbound(storage, root);
+  await acceptInbound(storage, reply);
+  const settle = async (id: string, fields: Record<string, unknown>) => {
+    const { record, value } = await readInbound(storage, id);
+    await writeInbound(storage, record!, { ...value!, sessionId: "session-1", requestId: "request-1", ...fields });
+  };
+  await settle(inboundId(root), { status: "completed" });
+  await settle(inboundId(reply), { status: "submitting" });
+
+  const recovered = (await readInbound(storage, inboundId(reply))).value!;
+  expect(await requestOwner(storage, recovered, "request-1")).toBe(inboundId(root));
+  expect(await requestOwner(storage, recovered, "request-2")).toBeUndefined();
 });
 
 test("reset after admission suppresses the old response and gives follow-ups a fresh session", async () => {
@@ -546,7 +680,7 @@ test.each([
     await drain();
     await drain();
     expect(submitted[index]?.target).toEqual(
-      index ? { kind: "existing", sessionId: "session-1" } : expect.objectContaining({ kind: "new" }),
+      index ? { kind: "existing", sessionId: "session-1", steer: true } : expect.objectContaining({ kind: "new" }),
     );
     if (index) expect(submitted[index]?.prompt).toContain("NO_SLACK_REPLY");
     expect(submitted[index]?.prompt).toEndWith(turn.text);
@@ -1070,7 +1204,7 @@ test.each(["completed", "disabled"])("selected session accepts only its exact re
   await acceptInbound(storage, root);
   for (let n = 0; n < 3; n++) await drain();
   expect(reactions).toEqual(["add"]);
-  expect(submitted[0]?.target).toEqual({ kind: "existing", sessionId: "chosen" });
+  expect(submitted[0]?.target).toEqual({ kind: "existing", sessionId: "chosen", steer: true });
   const caller = (requestId: string) =>
     makeCommandContext({
       storage,
