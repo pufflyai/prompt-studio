@@ -1,4 +1,4 @@
-import type { StorageOwner } from "pstdio-sync";
+import type { StorageOwner } from "pst-sync";
 import { documentFileRootFor } from "./document-file-context";
 import type { OrderedReturnSummary } from "./ordered-return-review";
 

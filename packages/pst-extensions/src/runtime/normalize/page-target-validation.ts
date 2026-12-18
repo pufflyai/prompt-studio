@@ -6,7 +6,7 @@ import {
   workbenchPageDefinitions,
   workbenchPanelDefinitions,
 } from "@pstdio/sdk/extensions";
-import { isNavigationHref } from "pstdio-api-contracts/extension-kernel";
+import { isNavigationHref } from "pst-api-contracts/extension-kernel";
 import type { RuntimeNavigationItemRecord, RuntimePageSlot } from "../../types/runtime";
 import type { Accumulator } from "./accumulator";
 import { addPageDiagnostic, normalizedRefId } from "./page-validation";

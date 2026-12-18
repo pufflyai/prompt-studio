@@ -1,5 +1,5 @@
 import type { ViewFilterGroup } from "@pstdio/sdk/extensions";
-import { isNavigationHref } from "pstdio-api-contracts/collections";
+import { isNavigationHref } from "pst-api-contracts/collections";
 import { createElement, type ReactNode } from "react";
 import { getAttributeStringValues, getAttributeValue } from "../collection-view/collection-view-fields";
 import { filterRowsByView } from "../collection-view/collection-view-filter";
