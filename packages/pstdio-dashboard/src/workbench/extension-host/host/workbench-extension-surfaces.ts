@@ -77,12 +77,11 @@ export const registerWebviewPanels = (
                   webviewId: panel.id,
                   placement: renderInput.instance,
                   textTarget: renderInput.textTarget,
-                  hostEvents: getBridgeWebviewHostEventPublisher(
-                    renderInput.workbench,
-                    renderInput.instance,
-                    input.projectId,
-                    panel.id,
-                  ),
+                  hostEvents: getBridgeWebviewHostEventPublisher(renderInput.workbench, renderInput.instance, {
+                    projectId: input.projectId,
+                    renderedViewId: panel.id,
+                    statusBar,
+                  }),
                 },
                 createHostAdapters: createExtensionHostAdapters(input, slotKind, metadata),
                 createProps:
