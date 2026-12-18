@@ -243,14 +243,17 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
         (await deps.extensionInstancesService.list({ installed_extension_id: sourceId, scope_type: "project" })).map(
           ({ scope_id }) => scope_id,
         ),
-      reconcileRestoredSource: (sourcePath: string) =>
-        mutateSource(sourcePath, async () => {
+      reconcileRestoredSource: async (sourcePath: string) => {
+        // Preparation can wait for an enable operation that needs source ownership.
+        // Never hold that ownership while sampling the watcher's background hash.
+        const sourceHash = await hashExtensionSourceAsync(sourcePath);
+        const restored = await mutateSource(sourcePath, async () => {
           const sources = deps.installedExtensionSourcesService;
           const observed = await sources.getBySourcePath(sourcePath);
-          const sourceHash = await hashExtensionSourceAsync(sourcePath);
-          const restored = observed && (await reconcileRestoredSource(sources, observed, sourceHash));
-          return { sourceHash, restored };
-        }),
+          return observed && reconcileRestoredSource(sources, observed, sourceHash);
+        });
+        return { sourceHash, restored };
+      },
       reloadInstalledSourceBySourcePath: (sourcePath: string) =>
         reloadInstalledSourceBySourcePathImpl(reloadDeps, sourcePath),
       removeProjectExtensionInstance,

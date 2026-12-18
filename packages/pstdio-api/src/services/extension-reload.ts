@@ -104,7 +104,9 @@ const recordFailedReload = async (
   const ownPending = pending?.updated_at === current.updated_at && current.status === "pending";
   if (
     current.source_path !== existing.source_path ||
-    current.loaded_revision !== existing.loaded_revision ||
+    // A view publication advances loaded_revision without adopting new source.
+    current.last_loaded_at !== existing.last_loaded_at ||
+    (!ownPending && current.status === "pending") ||
     (!ownPending && current.source_hash !== existing.source_hash)
   )
     throw error;
