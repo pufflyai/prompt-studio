@@ -93,6 +93,7 @@ test("status refreshes, survives another owner's reply and cleans up after a gat
   }
 });
 
+// The first loopback Slack exchange took 14.4s on a Windows x64 release runner.
 test.each([
   "ok",
   "missing_scope",
@@ -192,7 +193,7 @@ test.each([
     server.stop(true);
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 30_000);
 
 test("an in-flight clear finishes before a newer request sets status", async () => {
   const root = await directory();
