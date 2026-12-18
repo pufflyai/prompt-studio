@@ -77,10 +77,7 @@ export const editConnection = defineCommand({
     if (!value) throw new Error("Add a Slack connection first.");
     await onAssignedDevice(ctx, value);
     if (record.revision !== input.revision) throw new Error(stale);
-    const editing = { ...value, editing: true as const };
-    if (!(await writeConnection(ctx.storage, record, editing))) throw new Error(stale);
-    await ctx.events.emit(channelsChanged, { section: "connections" });
-    if (value.desired || value.runId) await stop(ctx);
+    await stop(ctx, record.revision, "edit");
   },
 });
 

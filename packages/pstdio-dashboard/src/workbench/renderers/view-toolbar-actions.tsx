@@ -138,7 +138,7 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
       workbench={workbench}
       request={locked && !inline ? null : request}
       renderParamField={renderParamField}
-      onClose={() => setRequest(null)}
+      onClose={() => setRequest((current) => (current === request ? null : current))}
     />
   );
   if (!inline)

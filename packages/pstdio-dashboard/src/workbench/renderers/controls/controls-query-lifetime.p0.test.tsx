@@ -456,6 +456,7 @@ test("an expandable settings action edits the bound row inline and cancels witho
   const core = createWorkbench();
   cores.push(core);
   const runs: unknown[] = [];
+  const pending = Promise.withResolvers<void>();
   getWorkbenchRenderers(core).registerControlsRenderer({
     id: "settings",
     title: "Settings",
@@ -467,6 +468,7 @@ test("an expandable settings action edits the bound row inline and cancels witho
         submitLabel: "Apply",
         run: (args) => {
           runs.push(args);
+          return pending.promise;
         },
       },
       { id: "remove", label: "Remove", icon: "Trash2", run: () => undefined },
@@ -509,4 +511,8 @@ test("an expandable settings action edits the bound row inline and cancels witho
   await act(async () => unlock());
   await act(async () => button("Apply").props.onClick());
   expect(runs).toEqual([{ name: "first" }]);
+  await act(async () => button("first").props.onClick());
+  await act(async () => button("first").props.onClick());
+  await act(async () => pending.resolve());
+  expect(button("first").props["aria-expanded"]).toBe(true);
 });

@@ -134,7 +134,7 @@ export const startConnection = async (ctx: ExtensionContextBase, expectedRevisio
   return queue(ctx, next);
 };
 
-export const stop = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
+export const stop = async (ctx: ExtensionContextBase, expectedRevision?: string, reason?: "edit") => {
   const { record, value } = await needConnection(ctx);
   if ((await ctx.workspaces.getDevice()).deviceId !== value.deviceId) {
     throw new Error("Open this connection on its assigned project device.");
@@ -142,7 +142,7 @@ export const stop = async (ctx: ExtensionContextBase, expectedRevision?: string)
   if (expectedRevision && expectedRevision !== record.revision) {
     throw new Error("The connection changed. Reload it before stopping.");
   }
-  const stopping = { ...value, desired: false };
+  const stopping = { ...value, desired: false, ...(reason === "edit" ? { editing: true as const } : {}) };
   if (!(await writeConnection(ctx.storage, record, stopping))) {
     throw new Error("The connection changed. Reload it before stopping.");
   }
