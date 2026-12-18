@@ -13,6 +13,7 @@ import { createLocalSession, SessionCreateRefused } from "./create-local-session
 import { recoverDispatchSender } from "./recover-dispatch-sender";
 import { sendSessionFollowUp } from "./send-session-followup";
 import { scheduleAdmittedSessionDispatch } from "./session-queue-drain";
+import { steerSubmission } from "./submission-steering";
 import { submittedRequestId } from "./submitted-message-identity";
 
 const runSchema = z
@@ -55,7 +56,12 @@ const inputSchema = z
         })
         .strict(),
       z
-        .object({ kind: z.literal("existing"), sessionId: z.string().min(1), expectedRun: runSchema.optional() })
+        .object({
+          kind: z.literal("existing"),
+          sessionId: z.string().min(1),
+          expectedRun: runSchema.optional(),
+          steer: z.boolean().optional(),
+        })
         .strict(),
     ]),
     prompt: z.string().min(1).max(2_000_000),
@@ -149,6 +155,26 @@ export const createSessionSubmissionsApi = (
     if (recovered.status === "queued") scheduleAdmittedSessionDispatch(deps);
     return recovered;
   };
+  /** Join the running request when asked and possible; otherwise queue a follow-up. */
+  const admitExisting = async (
+    target: Extract<SessionSubmissionInput["target"], { kind: "existing" }>,
+    input: Pick<SessionSubmissionInput, "prompt" | "attachments">,
+    submission: Parameters<typeof steerSubmission>[3],
+  ) => {
+    const session = await read(() => access.requireProjectSession(target.sessionId));
+    const steered =
+      target.steer &&
+      !target.expectedRun &&
+      (await steerSubmission(deps, session, input, submission, scope.workbenchOrigin));
+    if (!steered)
+      await sendSessionFollowUp(
+        deps,
+        session,
+        { prompt: input.prompt, attachments: input.attachments, source: { type: "user" } },
+        { signal: scope.signal, submission, expectedRun: target.expectedRun, workbenchOrigin: scope.workbenchOrigin },
+      );
+    scheduleAdmittedSessionDispatch(deps);
+  };
   const get = async ({ key }: { key: string }) => {
     z.string().min(1).max(256).parse(key);
     const owner = await identity(key);
@@ -193,19 +219,7 @@ export const createSessionSubmissionsApi = (
             { kind: "extension", signal: scope.signal, submission, workbenchOrigin: () => scope.workbenchOrigin },
           );
         } else {
-          const session = await read(() => access.requireProjectSession(target.sessionId));
-          await sendSessionFollowUp(
-            deps,
-            session,
-            { prompt: input.prompt, attachments: input.attachments, source: { type: "user" } },
-            {
-              signal: scope.signal,
-              submission,
-              expectedRun: target.expectedRun,
-              workbenchOrigin: scope.workbenchOrigin,
-            },
-          );
-          scheduleAdmittedSessionDispatch(deps);
+          await admitExisting(target, input, submission);
         }
         const row = await deps.sessionQueueEntriesService.getSubmission(owner);
         if (!row) throw new Error("Session admission was not persisted.");

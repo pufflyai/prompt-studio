@@ -6,7 +6,7 @@ import { resolvePiCommand } from "./cli";
 import { createPiHarness } from "./harness";
 import { startPiProcess } from "./process";
 
-export const piFixture = async (installed = false) => {
+export const piFixture = async (installed = false, slowMs = 1500) => {
   const resolved = installed
     ? resolvePiCommand({
         managed: () => {
@@ -31,6 +31,8 @@ export const piFixture = async (installed = false) => {
         );
       if (text.includes("wait"))
         return new Response(new ReadableStream({ start() {} }), { headers: { "Content-Type": "text/event-stream" } });
+      // Holds the first reply so a test can steer while the turn is running.
+      if (text.includes("slow") && body.messages.at(-1)?.role === "user") await Bun.sleep(slowMs);
       const tool = text.includes("tool") && body.messages.at(-1)?.role !== "tool";
       const delta = tool
         ? {

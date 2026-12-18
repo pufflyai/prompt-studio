@@ -760,6 +760,10 @@ The board applies these rules before paginating and counting cards. Selection be
 
 Lane providers require `^0.6.7` and a host that includes the contribution. Use a published SDK that exports the matching lane types. The lane target and its commands must resolve in the current project. Declare dedicated handlers with `readOnly: true`. They cannot stream, mutate, request confirmation, copy to the clipboard, or expose CLI, menu, palette or automation entry points.
 
+## Live replies to a running session (API 0.6.7)
+
+`ctx.sessions.submit` accepts `steer: true` on an existing-session target. When the session's agent accepts live input, the reply joins the running request and its receipt reports that request. Otherwise the host queues it as before. Hosts before this change, including earlier API 0.6.7 nightlies, reject the field and refuse the submission. Require `^0.6.7`, use a published SDK that declares `steer`, and test against a host that includes it.
+
 ## Desktop notifications (API 0.6.7)
 
 Use a desktop alert when someone may want to return to a specific resource now. For example, a review tool can let a person know a proposal is ready. Save durable feedback with `ctx.activity.publish`.

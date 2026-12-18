@@ -1,4 +1,4 @@
-import type { HarnessContext, HarnessProvider } from "@pstdio/sdk/extensions";
+import type { HarnessContext, HarnessEventSink, HarnessExit, HarnessProvider } from "@pstdio/sdk/extensions";
 import { l10n, params } from "@pstdio/sdk/extensions";
 import { authenticateOpencode } from "./account-action";
 import { opencodeCommandState, prepareOpencodeOperation } from "./commands";
@@ -11,6 +11,7 @@ import { resumeOpencodeQuestion } from "./opencode-question-session";
 import type { createOpencodeService } from "./opencode-service";
 import { toHarnessSession } from "./opencode-session-handle";
 import { pollOpencodeMessages, pollOpencodeUntilIdle } from "./opencode-session-poller";
+import { createOpencodeSteer } from "./opencode-steering";
 
 // --- Detection ---
 
@@ -64,6 +65,24 @@ const historyRecoveryLogger = (ctx: HarnessContext, sessionId: string) => {
     );
   };
 };
+
+// The run's poller publishes native history, which confirms when OpenCode takes steered input.
+const steerRun = (
+  opencode: ReturnType<typeof createOpencodeService>,
+  run: {
+    sessionId: string;
+    cwd?: string;
+    events: HarnessEventSink;
+    done: Promise<HarnessExit>;
+    abortController: AbortController;
+  },
+) =>
+  createOpencodeSteer({
+    events: run.events,
+    done: run.done,
+    stopped: run.abortController.signal,
+    post: (steering) => opencode.steerSessionMessage({ ...steering, sessionId: run.sessionId, cwd: run.cwd }),
+  });
 
 // --- Factory ---
 
@@ -201,6 +220,7 @@ export const createOpencodeHarness = (
             abortController,
             abortSession: () => opencode.abortSession(sessionId, input.cwd),
             done,
+            steer: steerRun(opencode, { ...input, sessionId, done, abortController }),
           }),
         );
       }),
@@ -255,6 +275,7 @@ export const createOpencodeHarness = (
             abortController,
             abortSession: () => opencode.abortSession(input.agentSessionId, input.cwd),
             done,
+            steer: steerRun(opencode, { ...input, sessionId: input.agentSessionId, done, abortController }),
           }),
         );
       }),
@@ -280,6 +301,7 @@ export const createOpencodeHarness = (
             abortController,
             abortSession: () => opencode.abortSession(input.agentSessionId, input.cwd),
             done,
+            steer: steerRun(opencode, { ...input, sessionId: input.agentSessionId, done, abortController }),
           }),
         );
       }),

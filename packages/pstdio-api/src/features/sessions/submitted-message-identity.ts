@@ -33,3 +33,9 @@ export const submittedMessageSender = (input: {
   const { type, id, name } = input.sender;
   return { type, id, name, requestId: submittedRequestId(input.sessionId, input.submittedQueuePosition) };
 };
+
+/** A live-delivered submission joins another request; its message and replies belong to that request. */
+export const deliveryRequestPosition = (entry: {
+  queue_position: number;
+  steering_delivery_json?: { requestPosition?: number } | null;
+}) => entry.steering_delivery_json?.requestPosition ?? entry.queue_position;

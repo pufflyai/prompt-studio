@@ -69,3 +69,13 @@ test("duplicate steering delivery identities stay ambiguous even when one alread
   const held = { ...request, steering_delivery_json: { id: "delivery", runStartedAt: new Date(50).toISOString() } };
   expect(recoverMessageSenders([known, delivered], [held])).toEqual([known, delivered]);
 });
+
+test("a live-delivered submission recovers the request it joined", () => {
+  const delivered = prompt("delivery");
+  const held = {
+    ...request,
+    queue_position: 7,
+    steering_delivery_json: { id: "delivery", runStartedAt: new Date(50).toISOString(), requestPosition: 1 },
+  };
+  expect(recoverMessageSenders([delivered], [held])).toEqual([{ ...delivered, sender: attributed }]);
+});

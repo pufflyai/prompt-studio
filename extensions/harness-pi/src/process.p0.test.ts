@@ -75,7 +75,7 @@ test("disposal stops pending history requests immediately", async () => {
 });
 
 test("an unexpected process signal reports failure", async () => {
-  const source = `console.log(JSON.stringify({type:'session', id:'native'})); setTimeout(() => process.kill(process.pid, 'SIGKILL'), 20);`;
+  const source = `process.stdin.once('data', (line) => { const { id } = JSON.parse(String(line).split('\\n')[0]); console.log(JSON.stringify({type:'response', id, success:true, data:{sessionId:'native'}})); setTimeout(() => process.kill(process.pid, 'SIGKILL'), 20); });`;
   const turn = startPiTurn(
     { prompt: "hello", sessionId: "crash", events: { getMessages: () => [], push() {} } },
     { command: [process.execPath, "-e", source, "--"] },
