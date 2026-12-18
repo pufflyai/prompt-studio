@@ -23,6 +23,7 @@ import type { createExtensionSourceMutations } from "./extension-source-mutation
 type JsonRecord = Record<string, unknown>;
 
 type ReloadDeps = {
+  mutateSource?: ReturnType<typeof createExtensionSourceMutations>;
   authorizeChange?: (sourceId: string) => Promise<void>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
   emitInstalledSource: (source: unknown) => void;
@@ -90,7 +91,7 @@ const restoreFailedReload = async (
   }
 };
 
-const reportFailedReload = async (
+const recordFailedReload = async (
   deps: ReloadDeps,
   existing: InstalledSource,
   pending: InstalledSource | undefined,
@@ -107,6 +108,21 @@ const reportFailedReload = async (
     (!ownPending && current.source_hash !== existing.source_hash)
   )
     throw error;
+  // Validation runs without ownership. A watcher may already have reconciled
+  // the accepted files while that validation was still running.
+  if (
+    !pending &&
+    code === "extension_webview_build_failed" &&
+    candidateHash &&
+    candidateHash !== existing.source_hash
+  ) {
+    const diskHash = await (deps.hashExtension ?? hashExtensionSourceAsync)(existing.source_path);
+    if (diskHash === current.source_hash) {
+      const restored = await reconcileRestoredSource(deps.installedExtensionSourcesService, current, diskHash);
+      if (restored) deps.emitInstalledSource(restored);
+      return restored ?? current;
+    }
+  }
   const views = webviewFailures((ownPending ? existing : current).last_error_json);
   const currentErrorJson = buildErrorJson(code, error, {
     ...(views.length && { otherWebviewFailures: views }),
@@ -128,8 +144,7 @@ const reportFailedReload = async (
   if (!updated) throw error;
 
   deps.emitInstalledSource(updated);
-  await deps.notifyInstalledSourcesChanged(existing.source_path);
-  return { installedSource: updated, check: null };
+  return updated;
 };
 
 // Only clear validation feedback for a different candidate. A view still
@@ -203,7 +218,11 @@ const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSou
     return { installedSource: completed, check: result.check };
   } catch (error) {
     await restoreFailedReload(deps, existing, previous, adopted);
-    return reportFailedReload(deps, existing, pending, nextSourceHash, error);
+    const record = () => recordFailedReload(deps, existing, pending, nextSourceHash, error);
+    const installedSource = deps.mutateSource ? await deps.mutateSource(existing.source_path, record) : await record();
+    // Refresh can report builds through the same source lock.
+    await deps.notifyInstalledSourcesChanged(existing.source_path);
+    return { installedSource, check: null };
   }
 };
 

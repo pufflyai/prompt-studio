@@ -21,7 +21,7 @@ import { existsSync } from "node:fs";
 import { dirname, relative } from "node:path";
 import { pstdioExtensionsRoot, withRequestedPreparation } from "pstdio-extensions";
 import { settlePreparedInstall } from "../features/extensions/extension-install-transaction";
-import type { LoadedExtensionSnapshot } from "../features/extensions/extension-runtime";
+import { hashExtensionSourceAsync, type LoadedExtensionSnapshot } from "../features/extensions/extension-runtime";
 import { activatePublishedExtensions } from "./activate-published-extension";
 import { createExtensionChoicePolicy } from "./extension-choice-policy";
 import { serializeExtensionChoices } from "./extension-choice-service";
@@ -33,6 +33,7 @@ import {
 } from "./extension-prune";
 import {
   createWebviewBuildReports,
+  reconcileRestoredSource,
   reloadInstalledSourceBySourcePath as reloadInstalledSourceBySourcePathImpl,
 } from "./extension-reload";
 import { createExtensionSourceMutations, createExtensionSourceRefresh } from "./extension-source-mutations";
@@ -66,6 +67,7 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
   };
 
   const reloadDeps = {
+    mutateSource,
     authorizeChange: assertInstalledSourceChoice,
     installedExtensionSourcesService: deps.installedExtensionSourcesService,
     emitInstalledSource,
@@ -241,6 +243,14 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
         (await deps.extensionInstancesService.list({ installed_extension_id: sourceId, scope_type: "project" })).map(
           ({ scope_id }) => scope_id,
         ),
+      reconcileRestoredSource: (sourcePath: string) =>
+        mutateSource(sourcePath, async () => {
+          const sources = deps.installedExtensionSourcesService;
+          const observed = await sources.getBySourcePath(sourcePath);
+          const sourceHash = await hashExtensionSourceAsync(sourcePath);
+          const restored = observed && (await reconcileRestoredSource(sources, observed, sourceHash));
+          return { sourceHash, restored };
+        }),
       reloadInstalledSourceBySourcePath: (sourcePath: string) =>
         reloadInstalledSourceBySourcePathImpl(reloadDeps, sourcePath),
       removeProjectExtensionInstance,

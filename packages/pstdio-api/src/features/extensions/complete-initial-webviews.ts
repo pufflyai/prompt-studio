@@ -95,25 +95,25 @@ const diagnoseRejectedBatch = async (input: InitialWebviewInput, ids: string[], 
   const { row, snapshot } = input.current;
   const isolate = ids.length > 1 && existsSync(join(row.source_path, "package.json"));
   const recovering = failedWebviewIds(row);
-  const results: Parameters<typeof reportViews>[1] = [];
   for (const id of ids) {
     input.signal.throwIfAborted();
-    let failure = error;
-    if (isolate) {
-      const loaded = { ...snapshot.loaded, preparedRevision: { ...snapshot.loaded.preparedRevision! } };
-      try {
-        await validateExtensionWebviews(loaded, row.source_path, row.install_name, input.signal, id);
-        const artifact = loaded.preparedRevision.webviews?.[id];
-        if (artifact && recovering.includes(id)) results.push([id, { status: "success", artifact }]);
-        continue;
-      } catch (cause) {
-        input.signal.throwIfAborted();
-        failure = cause;
+    const diagnose = async (): Promise<ViewResult | undefined> => {
+      let failure = error;
+      if (isolate) {
+        const loaded = { ...snapshot.loaded, preparedRevision: { ...snapshot.loaded.preparedRevision! } };
+        try {
+          await validateExtensionWebviews(loaded, row.source_path, row.install_name, input.signal, id);
+          const artifact = loaded.preparedRevision.webviews?.[id];
+          return artifact && recovering.includes(id) ? { status: "success", artifact } : undefined;
+        } catch (cause) {
+          input.signal.throwIfAborted();
+          failure = cause;
+        }
       }
-    }
-    results.push([id, { status: "failure", error: failure instanceof Error ? failure : new Error(String(failure)) }]);
+      return { status: "failure", error: failure instanceof Error ? failure : new Error(String(failure)) };
+    };
+    if (!(await reportView(input, id, diagnose))) return;
   }
-  await reportViews(input, results);
 };
 
 const isSameSource = (
@@ -124,22 +124,33 @@ const isSameSource = (
   current.row.source_hash === input.current.row.source_hash &&
   current.snapshot.loaded.preparedRevision?.id === input.current.snapshot.loaded.preparedRevision?.id &&
   current.snapshot.loadKey === input.current.snapshot.loadKey;
-const reportViews = async (
+type ViewResult = Parameters<InitialWebviewInput["reportResult"]>[2];
+const reportViews = async (input: InitialWebviewInput, results: [string, ViewResult][]) => {
+  for (const [id, result] of results) if (!(await reportView(input, id, () => result))) return false;
+  return true;
+};
+
+const reportView = async (
   input: InitialWebviewInput,
-  results: [string, Parameters<InitialWebviewInput["reportResult"]>[2]][],
+  id: string,
+  check: () => ViewResult | undefined | Promise<ViewResult | undefined>,
 ) => {
   const { row } = input.current;
-  for (const [id, result] of results) {
-    while (!input.signal.aborted) {
-      const current = await input.loadCurrent();
-      input.signal.throwIfAborted();
-      if (!isSameSource(input, current)) return false;
-      const outcome = await input.reportResult(row.id, id, result, expectedWebviewBuildSource(current!.row));
-      input.signal.throwIfAborted();
-      if (outcome === "failed") throw new Error(`Could not record webview build result: ${id}`);
-      if (outcome === "obsolete") return false;
-      if (outcome === "reported") break;
-    }
+  while (!input.signal.aborted) {
+    const current = await input.loadCurrent();
+    input.signal.throwIfAborted();
+    if (!isSameSource(input, current)) return false;
+    // Dependencies outside the load key can change during sibling reports or a write retry.
+    const result = await check();
+    input.signal.throwIfAborted();
+    if (!result) break;
+    const outcome = await input.reportResult(row.id, id, result, expectedWebviewBuildSource(current!.row));
+    input.signal.throwIfAborted();
+    if (outcome === "failed") throw new Error(`Could not record webview build result: ${id}`);
+    if (outcome === "obsolete") return false;
+    if (outcome !== "reported") continue;
+    if (result.status === "success" && (await check())?.status === "failure") continue;
+    break;
   }
   return true;
 };

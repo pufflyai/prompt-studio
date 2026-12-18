@@ -108,6 +108,22 @@ test("a rejected webview reload reports its build error while retaining the acce
   await reportWebviewBuildSuccess(deps, id, "other", await expected());
   expect(await failures()).toEqual([]);
   expect(await currentRow()).toMatchObject({ status: "loaded", last_error_json: null });
+  writeFileSync(view, "export const broken = ;");
+  await reload();
+  const late = await reloadInstalledSourceBySourcePath(
+    {
+      ...deps,
+      checkExtension: async () => {
+        const result = await checkCandidateSource(source);
+        writeFileSync(view, 'document.body.textContent = "Accepted view";');
+        await reconcile();
+        return result;
+      },
+    },
+    source,
+  );
+  expect(late.installedSource).toMatchObject({ status: "loaded", last_error_json: null });
+  expect(await currentRow()).toMatchObject({ status: "loaded", last_error_json: null });
   writeFileSync(view, 'document.body.textContent = "Repaired view";');
   const repaired = await reload();
   expect(repaired.installedSource).toMatchObject({ status: "loaded", last_error_json: null });

@@ -133,6 +133,7 @@ for (const scenario of ["single", "sibling", "late removal"] as const)
     const sibling = "pstdio.lab.view.other";
     const row = f.rows[0]!;
     const entry = join(f.sourcePath, "src/main.tsx");
+    let invalidateDependency: (() => void) | undefined;
     const errors: unknown[] = [];
     let removeDuringReport = scenario === "late removal";
     const manager = createExtensionWebviewBuildManager({
@@ -140,6 +141,7 @@ for (const scenario of ["single", "sibling", "late removal"] as const)
       webviewCacheRoot: join(f.root, "cache"),
       onError: (error) => errors.push(error),
       reportBuildFailure: async (_, webviewId, cause) => {
+        invalidateDependency?.();
         row.last_error_json = updateWebviewFailure(row.last_error_json, webviewId, {
           code: "extension_webview_build_failed",
           webviewId,
@@ -183,7 +185,19 @@ for (const scenario of ["single", "sibling", "late removal"] as const)
             .map((item) => item.webviewId)
             .sort(),
         ).toEqual([id, sibling].sort());
-        writeFileSync(other, "export const repaired = true;");
+        const dependency = join(f.sourcePath, "node_modules", "widget", "index.js");
+        await Bun.write(dependency, "export const value = true;");
+        writeFileSync(other, 'import { value } from "widget"; console.log(value);');
+        // While the first view's failure is recorded, invalidate the queued sibling repair.
+        invalidateDependency = () => writeFileSync(dependency, "export const value = ;");
+        await manager.refresh(f.sourcePath);
+        expect(
+          webviewFailures(row.last_error_json)
+            .map((item) => item.webviewId)
+            .sort(),
+        ).toEqual([id, sibling].sort());
+        invalidateDependency = undefined;
+        writeFileSync(dependency, "export const value = true;");
         await manager.refresh(f.sourcePath);
         expect(webviewFailures(row.last_error_json).map((item) => item.webviewId)).toEqual([id]);
         expect((await extensions.readAcceptedRevision(f.sourcePath))?.webviews).toEqual(revision.webviews);

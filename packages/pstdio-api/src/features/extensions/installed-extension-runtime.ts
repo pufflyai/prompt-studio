@@ -3,7 +3,6 @@ import { join } from "node:path";
 import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
 import { readAcceptedRevision, retainExtensionPreparation, stopUnownedExtensionPreparation } from "pstdio-extensions";
 import { apiLogger } from "../../lib/logger";
-import { reconcileRestoredSource } from "../../services/extension-reload";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createProjectService } from "../../services/project-service";
 import type { createWorkspaceService } from "../../services/workspace-service";
@@ -13,7 +12,7 @@ import { syncInstalledExtensionsForProjects } from "./default-extensions";
 import { createEnabledWebviewSourceInspection } from "./enabled-webview-source-inspection";
 import { runExtensionPreparation } from "./extension-preparation";
 import { createExtensionRootWatcher } from "./extension-root-watcher";
-import { hashExtensionSourceAsync, type LoadedExtensionSnapshot } from "./extension-runtime";
+import type { LoadedExtensionSnapshot } from "./extension-runtime";
 import { createExtensionSourceWatcher } from "./extension-source-watcher";
 import { createExtensionWatchProcess } from "./extension-watch-process";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
@@ -201,12 +200,8 @@ export const createInstalledExtensionRuntime = (input: {
   const provisionWhenSourceChanged = async (sourcePath: string) => {
     // The root watcher handles a removed folder.
     if (!existsSync(sourcePath)) return;
-    const observed = input.eventBus ? await input.installedExtensionSourcesService.getBySourcePath(sourcePath) : null;
-    const sourceHash = await hashExtensionSourceAsync(sourcePath);
-    if (observed) {
-      const restored = await reconcileRestoredSource(input.installedExtensionSourcesService, observed, sourceHash);
-      if (restored) input.eventBus?.emit("installed_extension_sources", "set", restored);
-    }
+    const { sourceHash, restored } = await input.extensionService.reconcileRestoredSource(sourcePath);
+    if (restored) input.eventBus?.emit("installed_extension_sources", "set", restored);
     if (provisionedSourceHashes.get(sourcePath) !== sourceHash) {
       await input.provisionWorkspacesUsingSource(sourcePath);
       provisionedSourceHashes.set(sourcePath, sourceHash);
