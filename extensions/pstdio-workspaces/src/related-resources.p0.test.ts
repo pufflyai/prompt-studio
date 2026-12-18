@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ExtensionContextBase, NavigationTarget, ResourceRef } from "@pstdio/sdk/extensions";
+import { viewDataEvents } from "@pstdio/sdk/extensions";
 import { fileView } from "./files";
 import { files, folder, history, overview, workspace as workspacePage } from "./pages";
 import { queryWorkspaceResources, relatedResourcesView } from "./related-resources";
@@ -21,6 +22,7 @@ test("opening project Files opens the file view by itself", () => {
 });
 
 test("Related resources is reachable from the workspace views", () => {
+  expect(relatedResourcesView.body.refreshEvents).toContainEqual(viewDataEvents.sessionsChanged);
   for (const page of [folder, history, overview, workspacePage]) {
     expect(page.slots).toContainEqual(
       expect.objectContaining({

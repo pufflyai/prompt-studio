@@ -67,7 +67,11 @@ export const relatedResourcesView = defineView({
   icon: "link",
   body: {
     kind: "resourceList",
-    refreshEvents: [viewDataEvents.resourceAnchorsChanged, viewDataEvents.resourcesChanged],
+    refreshEvents: [
+      viewDataEvents.resourceAnchorsChanged,
+      viewDataEvents.resourcesChanged,
+      viewDataEvents.sessionsChanged,
+    ],
     hideToolbar: true,
     async query(ctx, { renderer }) {
       const rows = await queryWorkspaceResources(ctx, renderer.resource);
