@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
-import type { TeamOwnershipDecision } from "pstdio-sync-contracts";
+import type { TeamOwnershipDecision } from "pst-sync-contracts";
 import type { ManagerTransaction } from "./database";
 import { accounts, teamMembers, teamOwnershipOffers } from "./schema";
 import { TeamMembershipDenied } from "./teams";

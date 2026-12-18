@@ -293,7 +293,7 @@ Whitespace around `||` is allowed. Numbers follow semver rules, so leading zeros
 
 Only caret ranges are accepted because each one stops below the next breaking version. On `0.x` that is the next minor. From `1.0.0` it is the next major. A declaration can never claim support for a breaking version that did not exist when it was written. Exact versions and tilde ranges would force an edit after each additive release.
 
-The host accepts an extension when `Bun.semver.satisfies(EXTENSION_API_VERSION, declaration)` is true. The parser lives in [`api-versions.ts`](../../../packages/pstdio-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
+The host accepts an extension when `Bun.semver.satisfies(EXTENSION_API_VERSION, declaration)` is true. The parser lives in [`api-versions.ts`](../../../packages/pst-api-contracts/src/extension-kernel/api-versions.ts). The runtime and `pst extensions check` both use it.
 
 ## Diagnostic
 
@@ -352,7 +352,7 @@ method. Deprecate it first, then remove it in the next breaking release.
 adapter; the separate extension terminal bridge is deprecated with the typed webview cleanup.
 
 Host routing, event resolution, capability tables and artifact mount normalization belong to
-`pstdio-api-contracts`. Hosts import them there. Their old `/extensions` exports are deprecated
+`pst-api-contracts`. Hosts import them there. Their old `/extensions` exports are deprecated
 aliases through 0.44. Keyboard forwarding is a private guest operation; an extension cannot
 declare it or invoke it through the public typed capability union.
 

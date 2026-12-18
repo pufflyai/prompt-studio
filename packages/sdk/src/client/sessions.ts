@@ -27,7 +27,7 @@ import type {
   SessionSteeringInput,
   SteerQueuedFollowUpInput,
   UpdateQueuedFollowUpInput,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import type { Session } from "../resources";
 import type { RequestFn } from "./request";
 import { createSessionImportsClient } from "./session-imports";

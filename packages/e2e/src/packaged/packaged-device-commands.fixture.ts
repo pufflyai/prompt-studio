@@ -1,5 +1,5 @@
-import { createLiveHub, defaultRelayLimits } from "pstdio-relay";
-import { syncPath, syncRoute } from "pstdio-sync-contracts";
+import { createLiveHub, defaultRelayLimits } from "pst-relay";
+import { syncPath, syncRoute } from "pst-sync-contracts";
 import { createPackagedSyncPeer } from "./packaged-sync-relay.fixture";
 
 /** Disposable manager identities with the production relay call router and frame limits. */

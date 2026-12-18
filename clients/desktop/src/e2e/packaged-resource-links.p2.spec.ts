@@ -1,7 +1,7 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
-import { defaultPageResourceCodec } from "pstdio-api-contracts/extension-kernel";
+import { defaultPageResourceCodec } from "pst-api-contracts/extension-kernel";
 import { test } from "../testing/packaged-fixture";
 import { allowPageClose } from "./lifecycle-actions";
 import {

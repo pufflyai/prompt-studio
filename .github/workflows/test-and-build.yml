@@ -925,7 +925,7 @@ jobs:
           install-strategy: native
           windows-dev-drive: "true"
       - name: "[phase:build] Build native contract dependencies"
-        run: bun run build -- --scope pstdio-api --scope pstdio-db --scope @pstdio/desktop --include-dependencies
+        run: bun run build -- --scope pst-api --scope pst-db --scope @pstdio/desktop --include-dependencies
       - name: "[phase:test] Check Windows native contracts"
         uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
@@ -1044,7 +1044,7 @@ jobs:
           path: .cache/ci-build
           key: nx-${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('bun.lock', 'package.json', 'nx.json') }}-${{ github.sha }}-provenance
       - name: "[phase:build] Build dashboard browser test dependencies"
-        run: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
+        run: bun run build -- --scope e2e --scope pst-dashboard --include-dependencies
       - name: Test basic dashboard flows
         uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
@@ -1119,7 +1119,7 @@ jobs:
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
-          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
+          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pst-dashboard --include-dependencies
         shell: bash
       - name: Test UI e2e
         uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
@@ -1175,7 +1175,7 @@ jobs:
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
-          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
+          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pst-dashboard --include-dependencies
         shell: bash
       - name: Test CLI e2e
         uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
@@ -1238,7 +1238,7 @@ jobs:
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
-          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
+          CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pst-dashboard --include-dependencies
         shell: bash
       - name: Test Vite terminal e2e
         if: matrix.suite == 'vite'
@@ -1409,7 +1409,7 @@ jobs:
         with:
           profile: playwright
       - name: "[phase:build] Build packaged test dependencies"
-        run: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
+        run: bun run build -- --scope e2e --scope pst-dashboard --include-dependencies
       - name: "[phase:build] Compile the packaged test CLI"
         run: bun run --cwd scripts build:host
       - name: Run quarantined browser cases once
@@ -1616,7 +1616,7 @@ jobs:
           - image: pstdio/landing-page
             dockerfile: clients/landing-page/Dockerfile
           - image: pstdio/api
-            dockerfile: packages/pstdio-api/Dockerfile
+            dockerfile: packages/pst-api/Dockerfile
       fail-fast: false
     steps:
       - uses: actions/checkout@v5

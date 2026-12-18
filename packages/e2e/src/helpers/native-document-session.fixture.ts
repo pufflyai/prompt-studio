@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@pstdio/sdk/client";
 import { EXTENSION_API_VERSION } from "@pstdio/sdk/extensions";
-import { createApp } from "pstdio-api/app";
-import { createNativeSourceKey } from "pstdio-api-contracts";
+import { createApp } from "pst-api/app";
+import { createNativeSourceKey } from "pst-api-contracts";
 import * as Y from "yjs";
 
 type DelayedSubscription = { id: string; release: Promise<void> };

@@ -96,7 +96,7 @@ Public pages and bundled skills reach readers who do not have the repository. Fo
 These checks run in the `static_checks` job of Test and Build on every pull request, in the merge queue, and on `main`. They work offline and finish in a few seconds. They run on every change because renaming a source file can break a documentation link.
 
 - `bun run --cwd scripts verify:docs-links` checks relative links and heading anchors in `documentation/`, every `README.md`, extension docs, and skills. It also checks unique ADR numbers, website docs URLs against the routes the website generates from the allow-list, GitHub links to `main`, the rules above, and exported skill folders.
-- `bun run --cwd scripts verify:sdk-reference` checks that the SDK references name every public method group and method. It reads `PstdioClient` from `@pstdio/sdk/client` for `references/sdk/`, and the extension context, view context, and webview client from the source files that declare them ([context](../../packages/pstdio-api-contracts/src/extension-kernel/types/context.ts), [view context](../../packages/sdk/src/extensions/define-extension-view.ts), and [webview client](../../packages/sdk/src/extensions/webview-client.ts)) for `references/extensions/` and `references/sdk/`. Generated API reports are not checked in, so the check reads source. A name counts as documented when a code span or code block names it in the same section or table row as its group or type, or as `group.method`. Deprecated methods are skipped.
+- `bun run --cwd scripts verify:sdk-reference` checks that the SDK references name every public method group and method. It reads `PstdioClient` from `@pstdio/sdk/client` for `references/sdk/`, and the extension context, view context, and webview client from the source files that declare them ([context](../../packages/pst-api-contracts/src/extension-kernel/types/context.ts), [view context](../../packages/sdk/src/extensions/define-extension-view.ts), and [webview client](../../packages/sdk/src/extensions/webview-client.ts)) for `references/extensions/` and `references/sdk/`. Generated API reports are not checked in, so the check reads source. A name counts as documented when a code span or code block names it in the same section or table row as its group or type, or as `group.method`. Deprecated methods are skipped.
 
 The weekly **Documentation links** workflow checks external URLs. It never runs on pull requests, so another site's outage cannot fail unrelated work. Failed URLs and the files that link to them appear in its job summary. Sites that refuse scripted requests (HTTP 401 or 403) are listed for a manual check but do not fail the run. Run it with `bun run --cwd scripts verify:docs-external-links`.
 
@@ -110,7 +110,7 @@ Each canonical page has an owner. The owner reviews changes to it and keeps it t
 | --- | --- |
 | `guidance/` | Project maintainers |
 | `guides/getting-started/`, `guides/features/`, `guides/concepts/`, `references/cli/` | CLI and runtime maintainers (`pstdio`) |
-| `guides/extensions/`, `references/extensions/` | Extension platform maintainers (`pstdio-extensions`, `@pstdio/sdk/extensions`) |
+| `guides/extensions/`, `references/extensions/` | Extension platform maintainers (`pst-extensions`, `@pstdio/sdk/extensions`) |
 | `guides/sdk/`, `references/sdk/` | SDK maintainers (`@pstdio/sdk`) |
 | `references/workbench/` | Dashboard Workbench maintainers |
 | `references/architecture/`, ADRs | Maintainers of the package each page describes |

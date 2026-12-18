@@ -5,9 +5,9 @@ import {
   createApp,
   disableExtensionPreparationTimeout,
   resolveAppConfig,
-} from "pstdio-api/app";
-import type { RuntimeHost, RuntimeOwnerType } from "pstdio-api/runtime";
-import { createLogger, drainLogWrites } from "pstdio-logging";
+} from "pst-api/app";
+import type { RuntimeHost, RuntimeOwnerType } from "pst-api/runtime";
+import { createLogger, drainLogWrites } from "pst-logging";
 import { CLI_VERSION } from "@/features/cli-version";
 import { DEFAULT_EXTENSION_RELEASE_REF } from "@/features/extension-release-ref";
 import { injectConfig } from "../../dashboard/serve-dashboard";

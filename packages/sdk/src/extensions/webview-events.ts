@@ -1,10 +1,10 @@
-import type { RendererEventReference } from "pstdio-api-contracts/extension-kernel";
-import { EXTENSION_EVENTS_SCOPE as hostExtensionEventsScope } from "pstdio-api-contracts/extension-kernel";
+import type { RendererEventReference } from "pst-api-contracts/extension-kernel";
+import { EXTENSION_EVENTS_SCOPE as hostExtensionEventsScope } from "pst-api-contracts/extension-kernel";
 import { resolveEventReferenceId } from "./event-reference";
 import type { GuestHost } from "./guest-host";
 import type { QueryChangeEnvelope } from "./query-dependency";
 
-/** @deprecated Host-only. Hosts import `EXTENSION_EVENTS_SCOPE` from `pstdio-api-contracts`. */
+/** @deprecated Host-only. Hosts import `EXTENSION_EVENTS_SCOPE` from `pst-api-contracts`. */
 export const EXTENSION_EVENTS_SCOPE = hostExtensionEventsScope;
 
 export type WebviewExtensionEvent =

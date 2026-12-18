@@ -167,7 +167,7 @@ packages/pstdio/files/extension-sources/
 /production-evidence/
 
 # Vendored PGlite runtime assets (regenerated from @electric-sql/pglite)
-packages/pstdio-db/vendor
+packages/pst-db/vendor
 
 # e2e
 playwright-report
@@ -207,5 +207,5 @@ infra/terraform/**/.terraform.lock.hcl
 # UI Canvas builds its preview catalog from source; it is never committed (AGENTS.md "Generated files").
 
 # The append-only sync module is source, not runtime log output.
-!packages/pstdio-sync/src/logs/
-!packages/pstdio-sync/src/logs/**
+!packages/pst-sync/src/logs/
+!packages/pst-sync/src/logs/**

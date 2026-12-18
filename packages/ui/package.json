@@ -192,8 +192,8 @@
     "@types/react-test-renderer": "^19.1.0",
     "@vitejs/plugin-react": "^5.2.0",
     "babel-plugin-react-compiler": "^1.0.0",
-    "pstdio-api-contracts": "workspace:*",
-    "pstdio-file-types": "workspace:*",
+    "pst-api-contracts": "workspace:*",
+    "pst-file-types": "workspace:*",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-test-renderer": "19.2.4",
@@ -202,6 +202,6 @@
     "typescript": "6.0.2",
     "vite": "^8.3.1",
     "@pstdio/canvas": "workspace:*",
-    "pstdio-theme": "workspace:*"
+    "pst-theme": "workspace:*"
   }
 }

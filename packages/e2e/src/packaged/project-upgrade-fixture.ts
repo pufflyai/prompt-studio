@@ -4,8 +4,8 @@ import { readdir, readFile, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect } from "@playwright/test";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { createRegistryClient } from "pstdio-extensions/distribution";
+import { canonicalExtensionId } from "pst-api-contracts/extension-host";
+import { createRegistryClient } from "pst-extensions/distribution";
 import {
   bakedExtensionReleaseRef,
   createStackApi,
@@ -14,7 +14,7 @@ import {
   type StackApi,
   writeLargeProjectFiles,
   writeSessionExport,
-} from "pstdio-scripts/testing";
+} from "pst-scripts/testing";
 import { folderProjectInput } from "../helpers/folder-project";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
@@ -76,7 +76,7 @@ export const installedProjectTools = async (api: StackApi, project: string) => {
 export const candidateToolVersions = async (root: string) => {
   // The trusted fixture can be newer than a stable-line patch candidate.
   const { EXTENSION_API_VERSION: apiVersion }: { EXTENSION_API_VERSION: unknown } = await import(
-    pathToFileURL(resolve(root, "packages/pstdio-api-contracts/src/extension-kernel/types/extension.ts")).href
+    pathToFileURL(resolve(root, "packages/pst-api-contracts/src/extension-kernel/types/extension.ts")).href
   );
   assert(typeof apiVersion === "string", "Candidate extension API version must be a string");
   const versions = new Map<string, string>();

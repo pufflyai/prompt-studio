@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { HeadObjectCommand } from "@aws-sdk/client-s3";
 import { SQL } from "bun";
-import { fingerprint, type Scope } from "pstdio-sync-contracts";
+import { fingerprint, type Scope } from "pst-sync-contracts";
 import { createAssetFixture, input, newScope, reference } from "./integration-fixture";
 
 const fixture = createAssetFixture();

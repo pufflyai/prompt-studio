@@ -6,7 +6,7 @@ import {
   extensionDependencyInputNames,
   hashExtensionDependencyInputs,
   hashExtensionSource,
-} from "pstdio-extensions/authoring";
+} from "pst-extensions/authoring";
 import type { Arguments, Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 import { findProjectRoot, readConfig } from "@/features/config/config";

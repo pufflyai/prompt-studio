@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { createThemeTokens, type UiCoreGeometry } from "pstdio-theme";
+import { createThemeTokens, type UiCoreGeometry } from "pst-theme";
 import { themeGeometryGlobalCss, themeGeometryTokens } from "./geometry";
 import system from "./theme";
 

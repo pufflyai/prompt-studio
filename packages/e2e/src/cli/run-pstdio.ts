@@ -5,7 +5,7 @@ if (!cwd) {
 }
 
 // Resolve workspace packages before switching to the temp repo cwd.
-await import("pstdio-extensions");
+await import("pst-extensions");
 
 process.chdir(cwd);
 

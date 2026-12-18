@@ -1,4 +1,4 @@
-import type { StorageComputedField, StorageExpression } from "pstdio-api-contracts/extension-kernel";
+import type { StorageComputedField, StorageExpression } from "pst-api-contracts/extension-kernel";
 import type { CollectionQueryField } from "./collection-view-filter";
 
 /** Native option groups combine missing and removed options into the empty group. */

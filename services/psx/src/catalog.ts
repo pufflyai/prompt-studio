@@ -1,5 +1,5 @@
 import { and, asc, countDistinct, eq, gt, inArray, ne, sql } from "drizzle-orm";
-import { supportsExtensionApiVersion } from "pstdio-extensions/distribution";
+import { supportsExtensionApiVersion } from "pst-extensions/distribution";
 import type { PsxDatabase } from "./database";
 import { extensionReleases } from "./schema";
 

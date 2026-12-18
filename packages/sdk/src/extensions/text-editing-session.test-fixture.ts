@@ -1,5 +1,5 @@
-import type { TextEditingRequest, TextWireSnapshot } from "pstdio-api-contracts/extension-kernel";
-import { applyTextEditorUpdate, readTextDocumentSeed, seedTextDocument } from "pstdio-sync/text";
+import type { TextEditingRequest, TextWireSnapshot } from "pst-api-contracts/extension-kernel";
+import { applyTextEditorUpdate, readTextDocumentSeed, seedTextDocument } from "pst-sync/text";
 import * as Y from "yjs";
 import type { GuestHost } from "./guest-host";
 import { createTextEditingClient } from "./text-editing-client";

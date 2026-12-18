@@ -1,4 +1,4 @@
-import type { CollectionPageRequest } from "pstdio-api-contracts/extension-kernel";
+import type { CollectionPageRequest } from "pst-api-contracts/extension-kernel";
 import {
   normalizeBooleanViewRule,
   type StoragePredicate,
@@ -6,7 +6,7 @@ import {
   type ViewFieldKind,
   type ViewFilterGroup,
   type ViewFilterRule,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import { collectionDatePredicate } from "./collection-view-date";
 import { scalarViewValues } from "./collection-view-values";
 

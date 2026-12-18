@@ -1,7 +1,7 @@
 [
   {
     "runner": "playwright-component",
-    "file": "packages/canvas-tests/src/ui/pstdio-dashboard/panel-drag-open.p1.spec.ts",
+    "file": "packages/canvas-tests/src/ui/pst-dashboard/panel-drag-open.p1.spec.ts",
     "name": "reopen the navigation, side, and bottom panels from their closed dividers",
     "platforms": ["darwin"],
     "arch": "arm64",
@@ -144,7 +144,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/process-command.windows.exclusive.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/process-command.windows.exclusive.p1.test.ts",
     "name": "runs a standalone PowerShell script",
     "platforms": ["win32"],
     "arch": "x64",
@@ -169,7 +169,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-extensions/src/runtime/backend-process/backend-process.p1.test.ts",
+    "file": "packages/pst-extensions/src/runtime/backend-process/backend-process.p1.test.ts",
     "name": "processes extension code starts stop with its worker",
     "platforms": ["linux"],
     "arch": "x64",
@@ -187,7 +187,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-extensions/src/runtime/backend-process/backend-process.p1.test.ts",
+    "file": "packages/pst-extensions/src/runtime/backend-process/backend-process.p1.test.ts",
     "name": "processes extension code starts stop when its worker crashes",
     "platforms": ["linux"],
     "arch": "x64",
@@ -205,7 +205,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/automation/automation-runs.p1.test.ts",
+    "file": "packages/pst-api/src/features/automation/automation-runs.p1.test.ts",
     "name": "automation run cancellation and credentials > cancels remote provisioning before a session is created and cleans up an accepted workspace",
     "platforms": ["linux"],
     "arch": "x64",
@@ -248,7 +248,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-dashboard/src/shared/extensions/webview-service-adapters.p0.test.ts",
+    "file": "packages/pst-dashboard/src/shared/extensions/webview-service-adapters.p0.test.ts",
     "name": "exact expiry retires an unknown resolve and settles a queued dismissal",
     "platforms": ["linux"],
     "arch": "x64",
@@ -268,7 +268,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-dashboard/src/shared/extensions/extension-setting-operations.p0.test.ts",
+    "file": "packages/pst-dashboard/src/shared/extensions/extension-setting-operations.p0.test.ts",
     "name": "a live authorized instance can verify a device write after its source project disappears",
     "platforms": ["linux"],
     "arch": "x64",
@@ -288,7 +288,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-dashboard/src/modules/settings/data/use-templates.p0.test.ts",
+    "file": "packages/pst-dashboard/src/modules/settings/data/use-templates.p0.test.ts",
     "name": "a lost template save keeps the same text across views and checks the exact template without saving again",
     "platforms": ["linux"],
     "arch": "x64",
@@ -349,7 +349,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/extension-process-spawn.p1.test.ts",
     "name": "closing the invocation stops a call-owned child and its descendants",
     "platforms": ["linux"],
     "arch": "x64",
@@ -363,7 +363,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/extension-process-spawn.p1.test.ts",
     "name": "an extension-owned child outlives its call and stops when the extension lifetime ends",
     "platforms": ["linux"],
     "arch": "x64",
@@ -377,7 +377,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/extension-process-spawn.p1.test.ts",
     "name": "revoking a grant stops a spawned child that received it",
     "platforms": ["linux"],
     "arch": "x64",
@@ -391,7 +391,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/extension-process-spawn.p1.test.ts",
     "name": "an extension-owned child starts even when its call returns before the target resolves",
     "platforms": ["linux"],
     "arch": "x64",
@@ -405,7 +405,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/extension-process-spawn.p1.test.ts",
     "name": "closing an owner does not wait for a target that is still opening, and a late target starts nothing",
     "platforms": ["linux"],
     "arch": "x64",
@@ -419,7 +419,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/extension-process-spawn.p1.test.ts",
     "name": "invocation cleanup stops the process group after its leader exited",
     "platforms": ["linux"],
     "arch": "x64",
@@ -433,7 +433,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/extension-process-targets.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/extension-process-targets.p1.test.ts",
     "name": "an extension-owned child survives its command and unchanged catalog rebuilds, and stops on disable",
     "platforms": ["linux"],
     "arch": "x64",
@@ -447,7 +447,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/extension-process-targets.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/extension-process-targets.p1.test.ts",
     "name": "shutdown stops extension-owned children and retries late cleanup after disable",
     "platforms": ["linux"],
     "arch": "x64",
@@ -461,7 +461,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/services/personal-history/legacy-device-index.exclusive.p1.test.ts",
+    "file": "packages/pst-api/src/services/personal-history/legacy-device-index.exclusive.p1.test.ts",
     "name": "a device index appends only changed rows and readers resume from their durable cursor",
     "platforms": ["linux"],
     "arch": "x64",
@@ -475,7 +475,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/ordered-owner-upgrade.p1.test.ts",
+    "file": "packages/pst-db/src/db/ordered-owner-upgrade.p1.test.ts",
     "name": "ordered owner upgrade preserves exact state, retries and sequence positions after normal",
     "platforms": ["linux"],
     "arch": "x64",
@@ -489,7 +489,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/ordered-owner-upgrade.p1.test.ts",
+    "file": "packages/pst-db/src/db/ordered-owner-upgrade.p1.test.ts",
     "name": "ordered owner upgrade preserves exact state, retries and sequence positions after schema",
     "platforms": ["linux"],
     "arch": "x64",
@@ -503,7 +503,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/ordered-owner-upgrade.p1.test.ts",
+    "file": "packages/pst-db/src/db/ordered-owner-upgrade.p1.test.ts",
     "name": "ordered owner upgrade preserves exact state, retries and sequence positions after restore",
     "platforms": ["linux"],
     "arch": "x64",
@@ -517,7 +517,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/project-extensions-upgrade.p1.test.ts",
+    "file": "packages/pst-db/src/db/project-extensions-upgrade.p1.test.ts",
     "name": "released extension configuration survives normal upgrade with exact original exports",
     "platforms": ["linux"],
     "arch": "x64",
@@ -531,7 +531,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/project-extensions-upgrade.p1.test.ts",
+    "file": "packages/pst-db/src/db/project-extensions-upgrade.p1.test.ts",
     "name": "released extension configuration survives schema upgrade with exact original exports",
     "platforms": ["linux"],
     "arch": "x64",
@@ -545,7 +545,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/project-extensions-upgrade.p1.test.ts",
+    "file": "packages/pst-db/src/db/project-extensions-upgrade.p1.test.ts",
     "name": "released extension configuration survives restore upgrade with exact original exports",
     "platforms": ["linux"],
     "arch": "x64",
@@ -559,7 +559,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/services/extension-storage/ordered-record-stream.p1.test.ts",
+    "file": "packages/pst-db/src/services/extension-storage/ordered-record-stream.p1.test.ts",
     "name": "a page of small shared edits keeps large record values and refuses a stale conditional group",
     "platforms": ["linux"],
     "arch": "x64",
@@ -573,7 +573,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/extension-preferences-upgrade.p1.test.ts",
+    "file": "packages/pst-db/src/db/extension-preferences-upgrade.p1.test.ts",
     "name": "released scoped preferences survive upgrade and reopen",
     "platforms": ["linux"],
     "arch": "x64",
@@ -587,7 +587,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/legacy-identity-admission.p1.test.ts",
+    "file": "packages/pst-db/src/db/legacy-identity-admission.p1.test.ts",
     "name": "a failed historical owner does not hide another project's healthy renamed data and index files",
     "platforms": ["linux"],
     "arch": "x64",
@@ -601,7 +601,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/record-row-upgrade.p1.test.ts",
+    "file": "packages/pst-db/src/db/record-row-upgrade.p1.test.ts",
     "name": "record consolidation keeps confirmed and query facets across restore and reopening",
     "platforms": ["linux"],
     "arch": "x64",
@@ -615,7 +615,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/services/extension-storage/extension-rename-sync.p1.test.ts",
+    "file": "packages/pst-db/src/services/extension-storage/extension-rename-sync.p1.test.ts",
     "name": "two upgraded devices, an offline return and a clean join share encrypted streams without rewriting queued history",
     "platforms": ["linux"],
     "arch": "x64",
@@ -629,7 +629,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/services/extension-storage/record-stream.p1.test.ts",
+    "file": "packages/pst-db/src/services/extension-storage/record-stream.p1.test.ts",
     "name": "a device that adopted a state omitting an accepted save loads the complete replacement",
     "platforms": ["linux"],
     "arch": "x64",
@@ -643,7 +643,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/services/extension-storage/record-stream.p1.test.ts",
+    "file": "packages/pst-db/src/services/extension-storage/record-stream.p1.test.ts",
     "name": "a save with thousands of files still fits in one relay update",
     "platforms": ["linux"],
     "arch": "x64",
@@ -657,7 +657,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-extensions/src/runtime/prepared-host-compatibility.p0.test.ts",
+    "file": "packages/pst-extensions/src/runtime/prepared-host-compatibility.p0.test.ts",
     "name": "a restarted host reuses prepared bundles but a replaced executable rejects their acceptance",
     "platforms": ["darwin"],
     "arch": "arm64",
@@ -671,7 +671,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/catalog-installation.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/catalog-installation.p1.test.ts",
     "name": "public selection resolves installed extensions by full ID across publishers: {\"publisher\":\"alice\",\"repoScoped\":true}",
     "platforms": ["win32"],
     "arch": "x64",
@@ -690,7 +690,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/catalog-selection.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/catalog-selection.p1.test.ts",
     "name": "catalog selection enables its configured identity while unrelated discovery is blocked",
     "platforms": ["darwin"],
     "arch": "arm64",
@@ -704,7 +704,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/extension-connections.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/extension-connections.p1.test.ts",
     "name": "selects one same-origin sign-in after an extension is disabled",
     "platforms": ["darwin"],
     "arch": "arm64",
@@ -718,7 +718,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-api/src/features/extensions/extension-root-watcher-ownership.p1.test.ts",
+    "file": "packages/pst-api/src/features/extensions/extension-root-watcher-ownership.p1.test.ts",
     "name": "root watching preserves a removed project during initial attachment while watching the live home",
     "platforms": ["darwin"],
     "arch": "arm64",

@@ -1,5 +1,5 @@
-import type { ExtensionStorageApi, JsonValue } from "pstdio-api-contracts/extension-kernel";
-import { findDocumentReplacements } from "pstdio-sync/records";
+import type { ExtensionStorageApi, JsonValue } from "pst-api-contracts/extension-kernel";
+import { findDocumentReplacements } from "pst-sync/records";
 import { createMemoryStorageDevice, type MemoryStorageOptions } from "./memory-storage";
 import { admitMemoryOperations } from "./ordered-memory-records";
 

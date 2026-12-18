@@ -1,8 +1,8 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { runScenario } from "pst-benchmarks/writer";
 import { isRuntimePidAlive, readRuntimeDescriptor, requestRuntimeShutdown } from "pstdio/runtime";
-import { runScenario } from "pstdio-benchmarks/writer";
 import { desktopWorkload, input } from "./desktop-lifecycle";
 import { projectActions, wait } from "./desktop-project";
 

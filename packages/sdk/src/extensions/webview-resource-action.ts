@@ -1,4 +1,4 @@
-import type { ResourceRef, WebviewResourceActionChoice } from "pstdio-api-contracts/extension-kernel";
+import type { ResourceRef, WebviewResourceActionChoice } from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 
 /** Adds a current-reader action to its native resource menus. Requires resources.actions.register.

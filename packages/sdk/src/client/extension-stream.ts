@@ -4,7 +4,7 @@ import type {
   CommandExecuteResponse,
   CommandExecutionResult,
   JsonValue,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 import { createCommandStreamController } from "../internal/command-stream";
 import { createStreamBuffer, jsonBytes, streamError } from "../internal/stream-buffer";
 import type { createSessionStreamTransport } from "./session-stream";

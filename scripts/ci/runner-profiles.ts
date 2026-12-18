@@ -9,17 +9,17 @@ export interface TestPackage {
 // Source-only overrides: package scripts never decide how a planned run executes.
 const bunFlags = (owner: string) => {
   const flags = ["--silent"];
-  if (["pstdio-dashboard", "@pstdio/ui", "pstdio"].includes(owner)) flags.push("--conditions", "production");
-  if (owner === "pstdio-extensions") flags.push("--conditions", "source");
-  if (owner === "pstdio-dashboard") flags.push("--tsconfig-override", "tsconfig.app.json");
-  if (owner === "pstdio-wt") flags.push("--timeout", "30000");
+  if (["pst-dashboard", "@pstdio/ui", "pstdio"].includes(owner)) flags.push("--conditions", "production");
+  if (owner === "pst-extensions") flags.push("--conditions", "source");
+  if (owner === "pst-dashboard") flags.push("--tsconfig-override", "tsconfig.app.json");
+  if (owner === "pst-wt") flags.push("--timeout", "30000");
   return flags;
 };
 
 export const runnerCommand = (runner: string, files: string[], owner: TestPackage, componentOwner?: string) => {
   const paths = files.map((file) => relative(owner.dir, file).replaceAll("\\", "/"));
   if (runner === "integration") {
-    if (["pstdio-account-manager", "pstdio-relay", "pstdio-relay-monitoring", "pstdio-psx"].includes(owner.name))
+    if (["pst-account-manager", "pst-relay", "pst-relay-monitoring", "pst-psx"].includes(owner.name))
       return [
         "bun",
         relative(owner.dir, "scripts/ci/run-service-integrations.ts").replaceAll("\\", "/"),

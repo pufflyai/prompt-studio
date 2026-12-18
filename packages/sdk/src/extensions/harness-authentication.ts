@@ -2,7 +2,7 @@ import type {
   HarnessAuthentication,
   HarnessAuthenticationChannel,
   HarnessAuthenticationInput,
-} from "pstdio-api-contracts";
+} from "pst-api-contracts";
 
 /** Select from the native harness catalog. Environment credentials are never removable. */
 export const chooseHarnessAuthentication = async (

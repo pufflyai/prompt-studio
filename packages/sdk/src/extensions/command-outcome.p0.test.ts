@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { CommandOutcome } from "pstdio-api-contracts/extension-kernel";
+import type { CommandOutcome } from "pst-api-contracts/extension-kernel";
 import { CommandOutcomeError, getCommandValue, unwrapCommandOutcome } from "./command-outcome";
 
 test("command value errors retain the complete rejected outcome", () => {

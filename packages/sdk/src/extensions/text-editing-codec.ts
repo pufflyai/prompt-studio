@@ -1,4 +1,4 @@
-import type { TextEditingError, TextEditingErrorCode, TextWireSnapshot } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingError, TextEditingErrorCode, TextWireSnapshot } from "pst-api-contracts/extension-kernel";
 
 export const encodeTextBytes = (bytes: Uint8Array) => {
   let value = "";

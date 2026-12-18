@@ -10,7 +10,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import type { CloudProjectState, cloudCommands } from "cloud/testing";
 import { createCloudQueries } from "cloud/testing";
-import { createAccountQuerySources } from "pstdio-dashboard/testing";
+import { createAccountQuerySources } from "pst-dashboard/testing";
 import { createRetainedExtensionQueryFixture } from "./retained-extension-query.fixture";
 export const cloudAccount: AccountStatus = {
   login: { managerOrigin: "https://account.test", relayOrigin: "https://relay.test", accountId: "a", deviceId: "d" },

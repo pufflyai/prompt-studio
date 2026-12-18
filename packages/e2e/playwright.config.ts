@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { playwrightQuarantineSelection } from "pstdio-scripts/testing";
+import { playwrightQuarantineSelection } from "pst-scripts/testing";
 import { e2eRunId, serveWebServer } from "./src/serve-web-server";
 import { uiOrigin } from "./src/ui-server";
 

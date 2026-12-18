@@ -1,4 +1,4 @@
-import type { LiveClientMessage, LiveServerMessage } from "pstdio-sync-contracts";
+import type { LiveClientMessage, LiveServerMessage } from "pst-sync-contracts";
 import type { RelayLimits } from "../limits";
 import type { RateLimit } from "./rate-limit";
 

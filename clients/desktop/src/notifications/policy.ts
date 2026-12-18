@@ -1,4 +1,4 @@
-import type { DesktopSignal, NotificationSettings } from "pstdio-api-contracts";
+import type { DesktopSignal, NotificationSettings } from "pst-api-contracts";
 
 // Apply only the changes made in this window. A stale copy must not restore a revoked grant.
 export const mergeNotificationSettings = (

@@ -1,5 +1,5 @@
 import { createLocalJWKSet, type JSONWebKeySet, jwtVerify } from "jose";
-import { identitySchema, publicationGrantSchema } from "pstdio-sync-contracts";
+import { identitySchema, publicationGrantSchema } from "pst-sync-contracts";
 import { z } from "zod";
 
 const trust = z.strictObject({

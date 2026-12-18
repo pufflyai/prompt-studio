@@ -1,6 +1,6 @@
 import { asc, eq, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { canonicalJson, fingerprint, identitySchema, spaceKeySchema } from "pstdio-sync-contracts";
+import { canonicalJson, fingerprint, identitySchema, spaceKeySchema } from "pst-sync-contracts";
 import { z } from "zod";
 import { session, verification } from "./auth-schema";
 import { ownerSchema } from "./contracts";

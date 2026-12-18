@@ -1,4 +1,4 @@
-import { applyRuntimeEnvironment } from "pstdio-paths/runtime-environment";
+import { applyRuntimeEnvironment } from "pst-paths";
 import { hideBin } from "yargs/helpers";
 import { bindCliOutput } from "./features/cli-output";
 import { CLI_VERSION } from "./features/cli-version";
@@ -15,18 +15,18 @@ if (rawArgs.length === 1 && (rawArgs[0] === "--version" || rawArgs[0] === "-v"))
 }
 
 if (rawArgs.length === 1 && rawArgs[0] === "extension-input-inspector") {
-  const { runExtensionInputInspector } = await import("pstdio-api/extension-input-inspector");
+  const { runExtensionInputInspector } = await import("pst-api/extension-input-inspector");
   await runExtensionInputInspector();
 } else if (rawArgs.length === 1 && rawArgs[0] === "extension-watch-worker") {
-  const { runExtensionWatchWorker } = await import("pstdio-api/extension-watch-worker");
+  const { runExtensionWatchWorker } = await import("pst-api/extension-watch-worker");
   runExtensionWatchWorker();
 } else if (rawArgs.length === 1 && rawArgs[0] === "extension-backend-worker") {
   // Extension backend code runs here, outside the API process and without its environment secrets.
-  const { runBackendWorker } = await import("pstdio-extensions/preparation-server");
+  const { runBackendWorker } = await import("pst-extensions/preparation-server");
   runBackendWorker();
 } else if (rawArgs.length === 1 && rawArgs[0] === "extension-bundler") {
   // Bundling can run extension macros, so it runs here with the extension's environment, not the host's.
-  const { runBundleChild } = await import("pstdio-extensions/preparation-server");
+  const { runBundleChild } = await import("pst-extensions/preparation-server");
   await runBundleChild();
 } else if (rawArgs.length === 1 && rawArgs[0] === "performance-observer") {
   // The desktop's private sampler must answer its first probe without loading

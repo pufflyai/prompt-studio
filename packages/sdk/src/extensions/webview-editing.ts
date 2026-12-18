@@ -3,7 +3,7 @@ import type {
   WebviewEditingChange,
   WebviewEditingSessionParams,
   WebviewEditingSnapshot,
-} from "pstdio-api-contracts/extension-kernel";
+} from "pst-api-contracts/extension-kernel";
 import type { GuestHost } from "./guest-host";
 import { createTextEditingClient } from "./text-editing-client";
 import type { TextEditingClient } from "./text-editing-types";

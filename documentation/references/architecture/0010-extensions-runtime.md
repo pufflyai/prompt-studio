@@ -28,7 +28,7 @@ A completed or failed webview build invalidates the relevant projected metadata 
 
 ## Isolation
 
-Each extension backend runs in a private worker process, and the API process never imports an extension entry (`packages/pstdio-extensions/src/runtime/backend-process`, [ADR 0058](../../adrs/0058-isolate-extension-backends.md)). A short-lived worker reads an entry's definition once per prepared revision and the host stores it with the revision, so workers start only when a handler runs. The worker cannot reach host memory or other extensions' module state, and its `ctx` calls reach only allowlisted host members. It is not a security sandbox: it gets the host environment without Prompt Studio's and the registry's credentials, so provider keys that started Prompt Studio are visible to it, and it runs as the user's account, so it can read the connection secret files (ADR 0034), `runtime.json`, and the database files. The extension context hides secret values, but that is an API boundary, not a security boundary. Child processes and terminals started through the context get an allowlisted environment, and connection requests pin their base URL.
+Each extension backend runs in a private worker process, and the API process never imports an extension entry (`packages/pst-extensions/src/runtime/backend-process`, [ADR 0058](../../adrs/0058-isolate-extension-backends.md)). A short-lived worker reads an entry's definition once per prepared revision and the host stores it with the revision, so workers start only when a handler runs. The worker cannot reach host memory or other extensions' module state, and its `ctx` calls reach only allowlisted host members. It is not a security sandbox: it gets the host environment without Prompt Studio's and the registry's credentials, so provider keys that started Prompt Studio are visible to it, and it runs as the user's account, so it can read the connection secret files (ADR 0034), `runtime.json`, and the database files. The extension context hides secret values, but that is an API boundary, not a security boundary. Child processes and terminals started through the context get an allowlisted environment, and connection requests pin their base URL.
 
 Commands inherit the host's profile directories, including `APPDATA` and `LOCALAPPDATA` on Windows. Other host variables reach a child only when the extension declares the name in `pstdio.processEnvironment`, the user allows it for the project and extension source, and the extension names it in `envFromHost` when starting that child. The host permission service in `features/extensions/process-environment` owns those grants. See [host environment names](../extensions/0002-manifest-and-installation.md#host-environment-names).
 
@@ -66,8 +66,8 @@ During atomic install replacement, a source directory can briefly disappear. The
 
 ## Implementation owners
 
-- [Installed runtime and watchers](../../../packages/pstdio-api/src/features/extensions/installed-extension-runtime.ts)
-- [Snapshot contracts](../../../packages/pstdio-api/src/features/extensions/project-extension-runtime-snapshot.ts)
-- [Source cache](../../../packages/pstdio-api/src/features/extensions/project-extension-runtime-sources.ts)
-- [Harness registry](../../../packages/pstdio-api/src/features/harnesses/harness-registry-service.ts)
-- [Extension package](../../../packages/pstdio-extensions)
+- [Installed runtime and watchers](../../../packages/pst-api/src/features/extensions/installed-extension-runtime.ts)
+- [Snapshot contracts](../../../packages/pst-api/src/features/extensions/project-extension-runtime-snapshot.ts)
+- [Source cache](../../../packages/pst-api/src/features/extensions/project-extension-runtime-sources.ts)
+- [Harness registry](../../../packages/pst-api/src/features/harnesses/harness-registry-service.ts)
+- [Extension package](../../../packages/pst-extensions)

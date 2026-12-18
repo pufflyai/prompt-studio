@@ -15,7 +15,7 @@ SQL owns the index. Its local row cache preserves unchanged object identities an
 
 ## Transport and snapshots
 
-The internal adapter is [index-projection-sync.ts](../../../packages/pstdio-api/src/services/personal-history/index-projection-sync.ts). It uses `pstdio-sync/logs`' shared encrypted batch preparation, immutable payload references and durable envelopes. Its device-specific document name and encrypted `device-index-projection` snapshot format are distinct from the public append-log format. The blind relay protocol is unchanged.
+The internal adapter is [index-projection-sync.ts](../../../packages/pst-api/src/services/personal-history/index-projection-sync.ts). It uses `pst-sync/logs`' shared encrypted batch preparation, immutable payload references and durable envelopes. Its device-specific document name and encrypted `device-index-projection` snapshot format are distinct from the public append-log format. The blind relay protocol is unchanged.
 
 A publish captures the pending prefix once. Entries appended while POST is in flight stay pending for the next publish. When an acknowledgment arrives, SQL records its canonical contribution without replacing a newer local pending value.
 

@@ -1,4 +1,4 @@
-import { scopeSchema, syncIdSchema } from "pstdio-sync-contracts";
+import { scopeSchema, syncIdSchema } from "pst-sync-contracts";
 import { z } from "zod";
 
 // Each encrypted sync blob is its own owner, so equal ciphertext does not share a verified

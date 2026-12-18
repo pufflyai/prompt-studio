@@ -1,5 +1,5 @@
 import type { ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
-import { normalizeSubGroupings } from "pstdio-api-contracts/collections";
+import { normalizeSubGroupings } from "pst-api-contracts/collections";
 import type { CollectionPageControl } from "../collection-view/collection-page";
 import { withTitleField } from "../collection-view/collection-view-fields";
 import { groupRowsByField } from "../collection-view/collection-view-grouping";

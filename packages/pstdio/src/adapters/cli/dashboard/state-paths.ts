@@ -1,5 +1,5 @@
-import { resolvePstdioDbPath, resolvePstdioStoragePath } from "pstdio-paths";
+import { resolvePstDbPath, resolvePstStoragePath } from "pst-paths";
 
-export const resolveDefaultDbPath = resolvePstdioDbPath;
+export const resolveDefaultDbPath = resolvePstDbPath;
 
-export const resolveDefaultStoragePath = resolvePstdioStoragePath;
+export const resolveDefaultStoragePath = resolvePstStoragePath;

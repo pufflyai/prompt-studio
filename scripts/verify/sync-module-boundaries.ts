@@ -1,6 +1,6 @@
 import path from "node:path";
 
-const prefix = "packages/pstdio-sync/src/";
+const prefix = "packages/pst-sync/src/";
 const dependencies: Record<string, readonly string[]> = {
   shared: [],
   text: ["shared"],
@@ -10,7 +10,7 @@ const dependencies: Record<string, readonly string[]> = {
   relay: ["shared", "records", "text", "encryption"],
   logs: ["shared", "records", "encryption", "relay"],
 };
-const external = new Set(["pstdio-sync-contracts", "yjs", "fast-diff"]);
+const external = new Set(["pst-sync-contracts", "yjs", "fast-diff"]);
 
 /** Keep reusable data engines below host, transport and editor adapters. */
 export const syncModuleViolation = (file: string, specifier: string) => {

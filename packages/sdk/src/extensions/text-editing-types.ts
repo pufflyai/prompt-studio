@@ -1,4 +1,4 @@
-import type { TextEditingError, TextOpenInput, TextSourceGrant } from "pstdio-api-contracts/extension-kernel";
+import type { TextEditingError, TextOpenInput, TextSourceGrant } from "pst-api-contracts/extension-kernel";
 import type * as Y from "yjs";
 
 export interface TextSelection {

@@ -1,0 +1,128 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { access, readFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { EXTENSION_API_VERSION } from "pst-api-contracts/extension-kernel";
+import { resolvePstHome } from "pst-paths";
+import type { ExtensionDiagnostic } from "../types/runtime";
+import type { ExtensionApiProvider, PackageManifest } from "./package-manifest";
+import { isPreparationHost, type PreparationOptions, runExtensionPreparation } from "./preparation-client";
+import { runtimeHostKey } from "./runtime-cache";
+
+// Bump when runtime bundling, or revision/webview formats change.
+export const PREPARATION_FORMAT = 4;
+// Bump when the file layout of a prepared copy changes. Release bundles carry no layout,
+// so this stays out of their host and published bundles remain usable.
+export const SNAPSHOT_FORMAT = 2;
+export const preparationHostIdentity = () =>
+  [PREPARATION_FORMAT, SNAPSHOT_FORMAT, EXTENSION_API_VERSION, runtimeHostKey, process.platform, process.arch].join(
+    ":",
+  );
+// A release runtime is compiled once for every executable sharing this identity.
+export const releaseBundleHost = () =>
+  [PREPARATION_FORMAT, EXTENSION_API_VERSION, Bun.version, Bun.revision, process.platform, process.arch].join(":");
+export const releaseBundleManifest = "release-bundle.json";
+export const revisionDigest = (value: string) => createHash("sha256").update(value).digest("hex");
+// Revision ids name cache folders that agent executables start from. 64 bits stay unique
+// across revisions while leaving room within Windows' path limit.
+export const revisionId = (value: string) => revisionDigest(value).slice(0, 16);
+export const preparedCacheRoot = () => join(resolvePstHome(), "cache", "extension-revisions");
+export const acceptedRevisionPath = (sourcePath: string) =>
+  join(preparedCacheRoot(), "accepted", `${revisionDigest(resolve(sourcePath))}.json`);
+export const preparedRevisionState = (revision: PreparedExtensionRevision | null) =>
+  revision
+    ? revisionDigest(
+        JSON.stringify([revision.id, Object.entries(revision.webviews ?? {}).sort(([a], [b]) => a.localeCompare(b))]),
+      )
+    : null;
+export interface PreparedExtensionRevision {
+  id: string;
+  host: string;
+  packagePath: string;
+  entryPath: string;
+  sourceHash: string;
+  loadKey: string;
+  contentKey?: string;
+  prebuiltRelease?: true;
+  /** Host-owned install origin, present only for an adopted catalog retrieval. */
+  verifiedInstall?: { sourcePath: string; ref: string | null };
+  manifest: PackageManifest;
+  diagnostics: ExtensionDiagnostic[];
+  webviews?: Record<string, { id: string; distDir: string }>;
+}
+
+export const compatibleReleaseHost = (host: string, target = releaseBundleHost()) => {
+  const actual = host.split(":");
+  const expected = target.split(":");
+  const api = expected[1];
+  return (
+    actual.length === 6 &&
+    expected.length === 6 &&
+    !!api &&
+    /^\d+\.\d+\.\d+$/.test(actual[1] ?? "") &&
+    actual.every((value, index) => (index === 1 ? Bun.semver.satisfies(api, `^${value}`) : value === expected[index]))
+  );
+};
+
+// A release install has no dependency tree to rebuild from. Additive API updates can
+// keep its verified runtime, but format, Bun build, platform and architecture must match.
+export const runsOnThisHost = (revision: PreparedExtensionRevision | null) => {
+  if (!revision) return false;
+  if (revision.host === preparationHostIdentity()) return true;
+  if (!revision.prebuiltRelease) return false;
+  try {
+    const bundle = JSON.parse(readFileSync(join(dirname(revision.packagePath), releaseBundleManifest), "utf8"));
+    return typeof bundle.host === "string" && compatibleReleaseHost(bundle.host);
+  } catch {
+    return false;
+  }
+};
+
+// This is deliberately the entire foreground cache check. Freshness is checked later in the
+// worker; source hashing here would put the same scan back on the startup critical path.
+export const readAcceptedRevision = async (sourcePath: string) => {
+  try {
+    const revision: PreparedExtensionRevision = JSON.parse(await readFile(acceptedRevisionPath(sourcePath), "utf8"));
+    if (!runsOnThisHost(revision)) return null;
+    await Promise.all([
+      access(revision.entryPath),
+      access(join(revision.packagePath, "package.json")),
+      ...Object.values(revision.webviews ?? {}).map((view) => access(join(view.distDir, "module.js"))),
+    ]);
+    return revision;
+  } catch {
+    return null;
+  }
+};
+export const prepareExtensionRevision = async (
+  sourcePath: string,
+  options: PreparationOptions & { apiProvider?: ExtensionApiProvider } = {},
+): Promise<PreparedExtensionRevision> => {
+  if (!isPreparationHost) {
+    const { prepareRevision } = await import("./prepare-revision");
+    return prepareRevision(sourcePath, options.apiProvider);
+  }
+  return runExtensionPreparation("runtime.prepare", { sourcePath, apiProvider: options.apiProvider }, options);
+};
+export const acceptPreparedRevision = async (
+  sourcePath: string,
+  revision: PreparedExtensionRevision,
+  options: PreparationOptions & { expectedId?: string | null; expectedState?: string | null } = {},
+) => {
+  if (!isPreparationHost) {
+    const { acceptRevision } = await import("./prepare-revision");
+    return acceptRevision(sourcePath, revision, options.expectedId, options.expectedState);
+  }
+  await runExtensionPreparation(
+    "runtime.accept",
+    { sourcePath, revision, expectedId: options.expectedId, expectedState: options.expectedState },
+    { ...options, priority: "requested" },
+  );
+};
+export const inspectExtensionLoadKey = async (sourcePath: string) => {
+  if (!isPreparationHost) {
+    const { inspectRevisionLoadKeyAsync } = await import("./prepare-revision");
+    return inspectRevisionLoadKeyAsync(sourcePath);
+  }
+  return runExtensionPreparation<string>("runtime.key", { sourcePath });
+};

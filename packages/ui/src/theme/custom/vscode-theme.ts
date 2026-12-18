@@ -4,7 +4,7 @@ import {
   type MonacoThemeData,
   parseVsCodeColorTheme,
   type VsCodeColorTheme,
-} from "pstdio-theme";
+} from "pst-theme";
 import type { ThemePreferenceMode, ThemePreferenceOption } from "../../utils/apply-theme-preference";
 
 export type { MonacoThemeData, VsCodeColorTheme };

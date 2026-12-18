@@ -8,7 +8,7 @@ import {
   createExtensionUpgradePool,
   extensionUpgradeNeedsReviewCode,
   selectExtensionUpgradeCandidates,
-} from "pstdio-api-contracts/extension-host";
+} from "pst-api-contracts/extension-host";
 import type { Arguments, Argv } from "yargs";
 import { apiClient } from "@/features/api-client";
 import {

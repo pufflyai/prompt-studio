@@ -1,4 +1,4 @@
-import { serviceFailures } from "pstdio-service-telemetry";
+import { serviceFailures } from "pst-service-telemetry";
 import { z } from "zod";
 
 const timestamp = z.string().regex(/^\d{19}$/);

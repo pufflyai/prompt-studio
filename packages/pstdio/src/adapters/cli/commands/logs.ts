@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readLogTail, resolveDefaultLogPath } from "pstdio-logging";
+import { readLogTail, resolveDefaultLogPath } from "pst-logging";
 import type { Arguments, Argv } from "yargs";
 
 export const command = "logs";
