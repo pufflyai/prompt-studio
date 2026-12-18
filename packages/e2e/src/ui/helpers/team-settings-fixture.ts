@@ -27,7 +27,9 @@ const openTeamSettings = async (page: Page, name: "Teams" | "Managed extensions"
   const navigation = page.getByRole("region", { name: "Settings navigation" });
   const entry = navigation.getByRole("option", { name: "Teams", exact: true });
   await expect(navigation).toBeVisible();
-  await expect.poll(() => revealTreeEntry(page, navigation, entry)).toBe(true);
+  await expect
+    .poll(() => revealTreeEntry(page, navigation, entry), { message: "Teams must appear in Settings navigation" })
+    .toBe(true);
   await entry.click();
   const frame = page.frameLocator('iframe[title="Teams"]');
   if (hasTeams)

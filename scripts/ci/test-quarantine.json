@@ -21,6 +21,25 @@
   },
   {
     "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/team-settings.p1.spec.ts",
+    "name": "a membership write completing after switching tabs refreshes the retained invitation list",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-829",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50272363387/job/155102264525",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50262467491/job/155038815702"
+    ],
+    "removalCriteria": "Restore stable execution after repairing Teams registration during settings startup (pufflyai/prompt-studio#3190) and showing a first-attempt Linux x64 Chromium pass with cleanup. Preserve the 15000 ms navigation poll, held revoke, tab switch and retained invitation assertions. The unchanged journey passed in 32 seconds before the navigation poll expired in the next dry run. Only this initial lookup qualifies. Membership failures and all other cases remain blocking.",
+    "failureMessageIncludes": [
+      "Teams must appear in Settings navigation",
+      "Expected: true",
+      "Received: false",
+      "Timeout 15000ms exceeded while waiting on the predicate"
+    ]
+  },
+  {
+    "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/notification-status-feedback.p2.spec.ts",
     "name": "dismissing a notification updates the inbox immediately and restores it on rejection",
     "platforms": ["linux"],
@@ -729,6 +748,24 @@
     ],
     "removalCriteria": "Diagnose why the live home root notification or preparation worker did not settle during initial attachment on Darwin arm64. The unchanged filesystem/Worker test and covered root-watcher, installed-runtime and preparation code passed dry-run candidate 84de163ca912756a95ff4f8bec6532671f7029a5 in 419.03 ms, then timed out after 30014.62 ms in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401. Restore this parameterized case after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving removed-project ownership, live-home notification and disposal assertions, the original workload and 30000 ms case allowance. The worker-replacement variant remains in the stable lane. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
     "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "packaged extension smoke reports empty-panels outside the checkout",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "au-re",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50272363387/job/155102264826",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/50262467491/job/155038816537"
+    ],
+    "removalCriteria": "Track the Windows readiness repair in pufflyai/prompt-studio#3190. Repair the project extensions request that kept the dashboard busy and restore this case after a first-attempt Windows x64 packaged CLI run reports the empty view and completes cleanup with the original 10000 ms readiness deadline and 30000 ms case allowance. The unchanged case passed in 8441.69 ms and failed after 17810.70 ms. Only a complete exit-1 report with page-load as the sole failure qualifies. Other readiness phases, setup, incomplete execution and cleanup failures remain blocking.",
+    "failureMessageIncludes": [
+      "Extension smoke missed the 10000 ms dashboard readiness deadline after complete setup (exit 1, page-load only) waiting for network idle; pending: GET http://127.0.0.1:",
+      "/v1/projects/",
+      "/extensions."
+    ]
   },
   {
     "runner": "packaged-bun",
