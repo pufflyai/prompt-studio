@@ -37,7 +37,9 @@ Explain alternatives considered and why they were not chosen. Link relevant ADRs
 <!--
 Use bullet points. Keep it brief.
 Describe trade-offs, known limitations, new failure cases, and performance costs.
-Call out breaking changes, migrations, and temporary workarounds. Write "None known" if appropriate.
+For breaking changes, add the orange `breaking` label. Name the affected
+callers, what stops working, and how to migrate. Include temporary workarounds.
+Write "None known" if appropriate.
 -->
 
 <details>
