@@ -95,6 +95,15 @@ test("unsaved edits remain accessible without clipping Close in a crowded tab", 
   ).toBe(true);
   await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
   await expect(next).toHaveAccessibleDescription("New activity");
+  expect(
+    await next.evaluate((tab) => {
+      const bounds = tab.getBoundingClientRect();
+      const label = tab.querySelector("[data-tab-label]")!.getBoundingClientRect();
+      const dot = tab.querySelector("[data-tab-activity]")!.getBoundingClientRect();
+      const close = tab.querySelector("[data-tab-close]")!.getBoundingClientRect();
+      return { width: bounds.width, clearOfLabel: dot.left - label.right >= 4, fits: close.right <= bounds.right };
+    }),
+  ).toEqual({ width: 58, clearOfLabel: true, fits: true });
   await editor.getByLabel("Draft").fill("Another draft");
   await expect(next.locator("[data-tab-unsaved]")).toBeVisible();
   await toggle.dispatchEvent("click");
