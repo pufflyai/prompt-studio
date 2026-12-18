@@ -41,6 +41,7 @@ export const deletePiece = async (files: ArtifactMount, id: string) => {
 
 /** Check both names before writing so an existing light piece blocks the whole export. */
 export const savePair = async (files: ArtifactMount, id: string, input: unknown) => {
+  if (id === "new") throw new Error("“new” is reserved for a blank piece. Choose a different pair name.");
   const recipe = recipeSchema.parse(input);
   const lightId = `${id}-light`;
   for (const name of [id, lightId]) {
