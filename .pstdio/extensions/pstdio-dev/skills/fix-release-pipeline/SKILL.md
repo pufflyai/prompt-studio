@@ -2,7 +2,7 @@
 name: fix-release-pipeline
 description: Get Prompt Studio's release pipeline (nightly, verify or stable Release Packages runs) green in one pass. Find every blocker at once, run the release-only gates locally, triage by root cause, fix in parallel and verify before dispatching the next run. Use when a nightly fails to publish, a verify or stable run is red, or the user asks to make the release pipeline green or stable.
 metadata:
-  version: 0.0.4
+  version: 0.0.5
 ---
 
 # Fix the release pipeline in one pass
@@ -60,7 +60,7 @@ Collect all failing tests and jobs from the run and the local gates into one lis
 
 Failures hide behind each other. A cancelled shard hides the tests it never ran, and one red job can mask a broken summary check. After fixing a batch, read everything the next run reports again, including the summary jobs.
 
-Frozen benchmark sources are the workflows and helpers hashed by `packages/benchmarks/catalog.lock.json`, for example `production-desktop.yml` and `packages/e2e/src/packaged/packaged-serve-helpers.ts`. They change only in a benchmark-labeled PR with a recomputed digest and the maintainer's direct approval. Run `bun run verify:benchmarks` before pushing any CI or e2e helper change.
+Frozen benchmark sources are the workflows and helpers hashed by `packages/benchmarks/catalog.lock.json`, for example `production-desktop.yml` and `packages/e2e/src/packaged/packaged-serve-helpers.ts`. Label changes to these sources `benchmark` and recompute the digest. Obtain explicit authorization for semantic workload changes under 005.10 and exact budget or benchmark timeout changes under 004.3.3. Run `bun run verify:benchmarks` before pushing any CI or e2e helper change.
 
 A failure that appears only after a merge is a regression in that merge. Find the merge before patching specs.
 
@@ -76,10 +76,10 @@ A failure that appears only after a merge is a regression in that merge. Find th
 
 ## 4. Land and dispatch
 
-1. Read the current PR labels immediately before any merge or queue action. If `benchmark` is present, leave the PR for human review and merge: never enqueue it, merge it, enable auto-merge, or remove the label to bypass this rule, even with green CI and resolved review (004.1.11). For other PRs, queue only when CI is green and review is resolved, using `enqueuePullRequest`. Queue the eligible PR that unblocks publication first.
+1. Read the current PR labels immediately before any merge or queue action. Inspect the current diff. Leave new benchmarks and budget changes for human review and merge under 004.1.11. Never enqueue those PRs, merge them or enable auto-merge. Keep the `benchmark` label on all benchmark changes. For other PRs, queue only when CI is green and review is resolved, using `enqueuePullRequest`. Queue the eligible PR that unblocks publication first.
 2. Two PRs that each need the other's spec fix: merge one branch into the other and land them together.
 3. A branch in the merge queue can't be pushed. Put follow-ups on a new branch.
-4. A background hand-off loop must re-read the current labels immediately before each queue attempt. If `benchmark` is present, stop automatic queueing for that PR and leave it to a human; do not reuse an earlier eligibility result. For other PRs, queue only when the current head checks are green and review is resolved, then dispatch the next run after it merges.
+4. A background hand-off loop must re-read the current labels immediately before each queue attempt. Check the latest diff again and stop automatic queueing for new benchmarks or budget changes. Apply 004.1.13 and 004.1.14 to all eligible PRs. For other PRs, queue only when the current head checks are green and review is resolved, then dispatch the next run after it merges.
 5. Dispatch the next run only after the local release gates pass on the merged code.
 
 ## 5. Prove stability
@@ -104,10 +104,11 @@ gh run view <run> --json jobs --jq '.jobs[]|select(.name=="plan")|.steps[]|selec
 gh api "repos/pufflyai/prompt-studio/commits/<sha>/check-runs?per_page=100" \
   --jq '[.check_runs[]|select(.conclusion!="skipped" and (.name|test("copilot")|not))|(.conclusion // "pending")]'
 
-# Inspect current labels first; never run the queue mutation for a benchmark PR.
+# Inspect current labels and diff. Never queue new benchmarks or budget changes.
 gh pr view <n> --json labels --jq '.labels[].name'
+gh pr diff <n>
 
-# Queue only an eligible non-benchmark PR after CI and review pass.
+# Queue only an eligible PR after CI and review pass.
 gh api graphql -f query='mutation($id:ID!){enqueuePullRequest(input:{pullRequestId:$id}){mergeQueueEntry{position}}}' \
   -f id="$(gh pr view <n> --json id -q .id)"
 ```
