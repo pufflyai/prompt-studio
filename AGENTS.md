@@ -16,6 +16,7 @@ Edit `AGENTS.md` only to add or remove guides. Put all other guidance changes in
 | [Contributing](documentation/guidance/0007-contributing.md)                             | Before writing a change or working with Git.                                |
 | [Planning and documentation](documentation/guidance/0008-planning.md)                   | Writing plans, tickets, documentation, architecture decisions, or messages. |
 | [Troubleshooting](documentation/guidance/0009-troubleshooting.md)                       | Diagnosing bugs, failed checks, unexpected behavior, or a blocked approach. |
+| [Supervision](documentation/guidance/0010-supervision.md)                               | Running as Supervisor or coordinating other agents.                         |
 
 ## Rule references
 

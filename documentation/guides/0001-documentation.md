@@ -15,6 +15,7 @@ The [design rules](../guidance/0002-design.md) guide interactions. The [nonfunct
 - [Contributing](../guidance/0007-contributing.md)
 - [Planning and documentation](../guidance/0008-planning.md)
 - [Troubleshooting](../guidance/0009-troubleshooting.md)
+- [Supervision](../guidance/0010-supervision.md)
 
 ## Start here
 
