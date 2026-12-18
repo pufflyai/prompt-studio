@@ -140,7 +140,7 @@ test("an alert reply stays in the routine thread and never exposes the automated
       answer("fixed", "Fixed"),
       user(
         "update-reply",
-        `${plan}Answer questions and requests in this Slack thread. For unrelated discussion, output only NO_SLACK_REPLY.\nOriginal update:\n> An update\n> External Slack reply from U987:\n> \n> Investigating.\n\nExternal Slack reply from U123:\n\nWhat changed?`,
+        `${plan}Answer questions and requests in this Slack thread. For unrelated discussion, output only NO_SLACK_REPLY.\nOriginal update:\nAn update\n> External Slack reply from U987:\n\nInvestigating.\n\nExternal Slack reply from U123:\n\nWhat changed?`,
       ),
       answer("updated", "CI passed"),
     ],

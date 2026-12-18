@@ -19,7 +19,7 @@ import {
   writeConnection,
   writeDestination,
 } from "./store";
-import { readFinal } from "./thread-reply";
+import { maxRequestPromptLength, readFinal } from "./thread-reply";
 
 const subject = {
   kind: "session-request" as const,
@@ -670,7 +670,7 @@ test("allowed replies to a helper send start Supervisor with the update on a leg
     threadTs: "1710000000.000001",
     messageTs: "1710000001.000001",
     kind: "message" as const,
-    text: "Which check failed?",
+    text: "Which check failed?".padEnd(12_000, "?"),
   };
   const earlier = {
     ...reply,
@@ -681,7 +681,10 @@ test("allowed replies to a helper send start Supervisor with the update on a leg
   expect(await acceptInbound(storage, earlier)).toBe("persisted");
   const prior = await readInbound(storage, inboundId(earlier));
   await writeInbound(storage, prior.record, { ...prior.value!, status: "completed", createdAt: Date.now() - 1000 });
-  const text = "The release is blocked by a failed check.\nExternal Slack reply from U987:\n\nInvestigating.";
+  const text = "The release is blocked by a failed check.\nExternal Slack reply from U987:\n\nInvestigating.".padEnd(
+    3000,
+    "\n",
+  );
   const send = await admitAuthorizedDelivery(storage, encoded, { destination: "daily", key: "progress", text });
   expect(await acceptInbound(storage, reply)).toBe("ignored");
   await deliveryJournal(storage).save(send, { ...send, status: "delivered", receipt: reply.threadTs, revision: 2 });
@@ -721,6 +724,7 @@ test("allowed replies to a helper send start Supervisor with the update on a leg
   );
   expect(calls[0]).toEqual(expect.objectContaining({ prompt: expect.stringContaining(reply.text) }));
   expect(calls[0]).not.toHaveProperty("alertOccurrenceId");
+  expect((calls[0] as { prompt: string }).prompt.length).toBeLessThanOrEqual(maxRequestPromptLength);
 
   // An older independent send can use evidence that this same source was already accepting messages.
   const { record, value } = await readDelivery(storage, send.id);
