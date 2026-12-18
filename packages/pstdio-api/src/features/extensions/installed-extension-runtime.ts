@@ -13,7 +13,7 @@ import { createEnabledWebviewSourceInspection } from "./enabled-webview-source-i
 import { runExtensionPreparation } from "./extension-preparation";
 import { createExtensionRootWatcher } from "./extension-root-watcher";
 import { hashExtensionSourceAsync, type LoadedExtensionSnapshot } from "./extension-runtime";
-import { createExtensionSourceWatcher } from "./extension-source-watcher";
+import { type CreateExtensionSourceWatcherInput, createExtensionSourceWatcher } from "./extension-source-watcher";
 import { createExtensionWatchProcess } from "./extension-watch-process";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
 import { createHoistedDependencyWatcher } from "./hoisted-dependency-watcher";
@@ -202,7 +202,6 @@ export const createInstalledExtensionRuntime = (input: {
   const provisionWhenSourceChanged = async (sourcePath: string) => {
     // The root watcher handles a removed folder.
     if (!existsSync(sourcePath)) return;
-    await checkHealth(input, sourcePath);
     const sourceHash = await hashExtensionSourceAsync(sourcePath);
     if (provisionedSourceHashes.get(sourcePath) !== sourceHash) {
       await input.provisionWorkspacesUsingSource(sourcePath);
@@ -218,17 +217,13 @@ export const createInstalledExtensionRuntime = (input: {
     candidateInspection.cancel(sourcePath);
     return webviewBuildManager.refresh(sourcePath, reason);
   };
-  const hoisted = createHoistedDependencyWatcher((path) => checkHealth(input, path), reportError);
+  const health = watchSourceHealth(input, listExistingInstalledSources, provisionWhenSourceChanged, reportError);
   const sourceWatcher = createSourceWatcher(
     {
-      listInstalledSources: async () => {
-        const rows = await listExistingInstalledSources();
-        hoisted.refresh(rows.map((row) => row.source_path));
-        return rows;
-      },
+      listInstalledSources: health.listInstalledSources,
       onSourceChanged: (sourcePath) => refreshFrontend(sourcePath),
       onSourceAttached: (sourcePath) => refreshFrontend(sourcePath, "attachment"),
-      afterSourceChanged: provisionWhenSourceChanged,
+      afterSourceChanged: health.afterSourceChanged,
       onError: (err) => apiLogger.error({ err, event: "extensions.source_watcher.error" }, "Extension watcher failed"),
     },
     watchProcess,
@@ -294,7 +289,7 @@ export const createInstalledExtensionRuntime = (input: {
       for (const result of await Promise.allSettled([rootWatcher, sourceWatcher])) {
         if (result.status === "fulfilled") await result.value.dispose();
       }
-      await hoisted.dispose();
+      await health.dispose();
       await stopUnownedExtensionPreparation();
     },
     ensureWebviews: webviewBuildManager.ensure,
@@ -330,4 +325,26 @@ const checkHealth = async (input: Parameters<typeof createInstalledExtensionRunt
   // Publish a new row version to the existing catalog feed without changing adoption or build state.
   const current = await input.installedExtensionSourcesService.updateLoadStateIfUnchanged(row.id, row.updated_at, {});
   if (current) input.eventBus.emit("installed_extension_sources", "set", current);
+};
+
+const watchSourceHealth = (
+  input: Parameters<typeof createInstalledExtensionRuntime>[0],
+  list: CreateExtensionSourceWatcherInput["listInstalledSources"],
+  provision: (path: string) => Promise<void>,
+  reportError: (error: unknown) => void,
+) => {
+  const hoisted = createHoistedDependencyWatcher((path) => checkHealth(input, path), reportError);
+  return {
+    listInstalledSources: async () => {
+      const rows = await list();
+      hoisted.refresh(rows.map((row) => row.source_path));
+      return rows;
+    },
+    afterSourceChanged: async (path: string) => {
+      if (!existsSync(path)) return;
+      await checkHealth(input, path);
+      await provision(path);
+    },
+    dispose: hoisted.dispose,
+  };
 };
