@@ -18,7 +18,7 @@ The `PR area labels` workflow marks changes that need focused review. Nine amber
 
 ## Human review before merge
 
-Under [004.1.14](../../guidance/0004-ci.md#1-finishing-a-pull-request), either automatic label requires human review before merge. A PR can have both. Other PRs need green CI and the independent review for agent changes. The separate [benchmark rule](#benchmark-review-and-merge) still requires human review and merge.
+Under [004.1.14](../../guidance/0004-ci.md#1-finishing-a-pull-request), either automatic label requires human review before merge. A PR can have both. Other PRs need green CI and the independent review for agent changes. The separate [benchmark rule](#benchmark-review-and-merge) reserves new benchmarks and budget changes for human review and merge.
 
 - **`large-change`** (purple `6F42C1`). The [trusted script](../../../scripts/ci/pr-risk-labels.ts) adds it when GitHub reports at least 8,000 PR additions and removes it below that threshold. Count every added line without subtracting deletions. Work can start without size approval.
 - **`visual-change`** (teal `006B75`). Provide a runnable demo in the PR or a screenshot for a small static fix. A screenshot cannot replace a required integration demo under 004.1.12.
@@ -59,9 +59,11 @@ The PR author owns `waiting-for-release`. Add it to an extension PR that uses SD
 
 ## Benchmark review and merge
 
-`benchmark` is a manual consequence label. Authors and agents must add it to every PR that changes benchmarks, their workloads, fixtures, metrics, budgets or runners, including stacked PRs. It is outside `.github/labeler.yml`, so automatic area-label synchronization preserves it.
+`benchmark` is a manual consequence label. Authors and agents must add it to every PR that changes benchmarks, their workloads, fixtures, metrics, budgets, harnesses or runners, including stacked PRs. It is outside `.github/labeler.yml`, so automatic area-label synchronization preserves it.
 
-Agents must read the current labels before any merge action. For a `benchmark` PR, leave review and merge to a human: do not merge directly, enable auto-merge, or add it to the merge queue, even when CI is green. Do not remove the label to bypass this rule. The PR and its review history retain the human decision; this policy does not use a deployment approval or a separate environment permission.
+Read the current labels and diff before any merge action. If the PR adds a benchmark or changes a performance budget, leave review and merge to a human. Agents must not merge, enable auto-merge or enqueue it. Keep the label on every benchmark PR.
+
+Agents may merge other benchmark changes, including harness, fixture, runner and metric-collection repairs, after green CI and all applicable reviews. The large and visual review rules still apply. Obtain [explicit authorization](0016-writing-benchmarks.md#human-authorization) for changes to frozen workload definitions and [approval for benchmark timeouts](../../guidance/0004-ci.md#3-ci-timeouts-and-performance-budgets) independently of merge eligibility.
 
 ## SDK and extension separation
 

@@ -55,7 +55,7 @@ export const readContract = (root: string) => {
   };
   if (lock.revision !== 1 || lock.digest !== catalogDigest(root))
     throw new Error(
-      "Frozen workload source changed; update the authorized contract in a benchmark-labeled PR for human review and merge",
+      "Frozen workload source changed. Update the authorized contract in a benchmark-labeled PR. See 004.1.11 for merge rules.",
     );
   return lock;
 };
