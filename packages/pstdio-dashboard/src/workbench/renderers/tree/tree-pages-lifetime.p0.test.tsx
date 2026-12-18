@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { Activity } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers, type TreeViewSection } from "../../model";
+import { createLevelNavigation } from "../../model/controllers/page-location/navigation-level-composition";
 import { useTreeData } from "./use-tree-data";
 
 test("visible fixed groups revalidate their retained child pages after refresh", async () => {
@@ -379,6 +380,97 @@ test("tree change hints refresh the mounted tree and detach when its presentatio
   } finally {
     await act(async () => renderer?.unmount());
     expect(subscriptions).toBe(0);
+    await workbench.dispose();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
+test("opening a session from a later Sidenav page keeps all loaded rows visible", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const workbench = createWorkbench();
+  const page = (id: string) => ({ kind: "page" as const, extensionId: "test", id });
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  for (const id of ["home", "sessions", "conversation"]) {
+    workbench.pages.registerPage({
+      id,
+      ref: page(id),
+      path: id,
+      modeId: "project",
+      parentId: id === "conversation" ? "sessions" : undefined,
+      resource: id === "conversation" ? { kinds: [{ kind: "resource-kind", id: "session" }] } : undefined,
+      main: { kind: "panels" },
+      slots: [],
+    });
+  }
+  workbench.navigationTrees.registerContribution({
+    id: "sessions",
+    owner: page("sessions"),
+    sourceExtensionId: "test",
+    declarationIndex: 0,
+    getSections: () => [
+      {
+        id: "history",
+        nodes: [{ id: "recent", label: "Recent" }],
+        nextPage: async () => ({ nodes: [{ id: "older", label: "Older" }] }),
+      },
+    ],
+  });
+  const navigation = createLevelNavigation(workbench);
+  workbench.views.registerView({
+    id: "navigation",
+    title: "Navigation",
+    body: {
+      kind: "tree",
+      getReadKey: navigation.getReadKey,
+      getGroupScope: navigation.getGroupScope,
+      getBody: () => navigation.getSections("content"),
+      getChildren: () => [],
+    },
+  });
+  workbench.pageLocations.setProject("project");
+  workbench.pageLocations.navigate({ kind: "page", page: page("home") });
+  workbench.pages.setNavigationLocation({ page: page("sessions") });
+  const renders: string[][] = [];
+  let value!: ReturnType<typeof useTreeData>;
+  const Capture = () => {
+    value = useTreeData(
+      workbench,
+      "navigation",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      navigation.getStateScope(),
+    );
+    renders.push(value.body.flatMap((section) => section.nodes.map((node) => node.id)));
+    return null;
+  };
+  let renderer: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      renderer = create(<Capture />);
+    });
+    await act(async () => {
+      await value.body[0]!.pagination!.loadMore();
+    });
+    expect(renders.at(-1)).toEqual(["recent", "older"]);
+    renders.length = 0;
+    await act(async () => {
+      workbench.pageLocations.navigate({
+        kind: "page",
+        page: page("conversation"),
+        resource: { type: "session", id: "older" },
+      });
+    });
+    expect(workbench.pages.store.getState().location?.page).toEqual(page("conversation"));
+    expect(renders.length).toBeGreaterThan(0);
+    for (const rows of renders) expect(rows).toEqual(["recent", "older"]);
+  } finally {
+    await act(async () => renderer?.unmount());
     await workbench.dispose();
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
   }
