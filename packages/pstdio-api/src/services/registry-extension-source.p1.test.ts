@@ -606,7 +606,12 @@ test("reuses verified published copies and protects edits and other projects whe
   });
   expect(failure.status).toBe("reported");
   // A folder scan in another project can finish between the failed build and the switch.
-  await syncInstalledExtensionsForProject({ extensionService: service, projectId: secondary, env: f.options.env });
+  const synced = await syncInstalledExtensionsForProject({
+    extensionService: service,
+    projectId: secondary,
+    env: f.options.env,
+  });
+  expect(synced).toContainEqual({ installName: active.install_name, sourceHash: active.source_hash });
   expect(await published()).toMatchObject({
     id: active.id,
     status: "error",
