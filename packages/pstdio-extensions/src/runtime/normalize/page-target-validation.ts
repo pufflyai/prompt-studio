@@ -1,5 +1,4 @@
 import {
-  isNavigationTarget,
   type NavigationTarget,
   type NavigationTargetPage,
   type NavigationTargetPanel,
@@ -7,6 +6,7 @@ import {
   workbenchPageDefinitions,
   workbenchPanelDefinitions,
 } from "@pstdio/sdk/extensions";
+import { isNavigationHref } from "pstdio-api-contracts/extension-kernel";
 import type { RuntimeNavigationItemRecord, RuntimePageSlot } from "../../types/runtime";
 import type { Accumulator } from "./accumulator";
 import { addPageDiagnostic, normalizedRefId } from "./page-validation";
@@ -289,7 +289,7 @@ export const validatePageNavigationTargets = (runtime: Accumulator) => {
 
 /** Check returned owner navigation against the enabled runtime without changing its diagnostics. */
 export const isRuntimeNavigationTargetAvailable = (runtime: Accumulator, target: NavigationTarget): boolean => {
-  if (target.kind === "href") return isNavigationTarget(target);
+  if (target.kind === "href") return isNavigationHref(target.href);
   if (target.kind === "compound")
     return target.targets.every((item) => isRuntimeNavigationTargetAvailable(runtime, item));
   if (target.kind !== "page" && target.kind !== "panel") return false;

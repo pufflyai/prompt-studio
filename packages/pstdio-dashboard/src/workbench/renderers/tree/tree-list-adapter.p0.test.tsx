@@ -607,6 +607,8 @@ test("external destinations keep the resource status and add an outbound arrow o
       nodes: [
         { id: "web", label: "Run", resource, target: { kind: "href", href: "https://example.org/run/42" } },
         { id: "local", label: "Local", resource },
+        { id: "internal", label: "Internal", target: { kind: "href", href: "/projects/p/home" } },
+        { id: "ref", label: "Ref", target: { kind: "href", href: "pst://extension-resource/note/1" } },
       ],
     },
     {},
@@ -617,4 +619,5 @@ test("external destinations keep the resource status and add an outbound arrow o
   });
   expect(section.nodes[0]?.endContent).toMatchObject({ props: { children: { props: { name: "arrow-up-right" } } } });
   expect(section.nodes[1]?.endContent).toBeUndefined();
+  for (const node of section.nodes.slice(2)) expect(node.endContent).toMatchObject({ props: { children: undefined } });
 });

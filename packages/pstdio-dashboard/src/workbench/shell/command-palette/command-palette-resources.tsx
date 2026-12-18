@@ -43,6 +43,7 @@ export const useWorkbenchCommandPaletteResourceEntries = (input: UseWorkbenchCom
     // Read so an explicit registry refresh (refreshToken bump) re-runs this query.
     void refreshToken;
     void revision;
+    setLive(false);
     const controller = new AbortController();
     const handle = setTimeout(() => {
       void workbench.commandPaletteResources

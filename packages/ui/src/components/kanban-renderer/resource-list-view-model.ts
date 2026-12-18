@@ -55,9 +55,12 @@ const resourceIcon = (name?: string) => {
   const icon: ComponentType | undefined = name ? resolveIconComponent(name) : undefined;
   return icon ?? getIconComponent(name);
 };
-const resourceStatusColor = (resource: unknown) => {
-  if (resource && typeof resource === "object" && "iconColor" in resource && typeof resource.iconColor === "string")
-    return resource.iconColor;
+const resourceStatus = ({ resource, icon }: KanbanRendererRow) => {
+  if (!resource || typeof resource !== "object") return { statusIcon: resourceIcon(icon) };
+  return {
+    statusIcon: resourceIcon("icon" in resource && typeof resource.icon === "string" ? resource.icon : icon),
+    statusColor: "iconColor" in resource && typeof resource.iconColor === "string" ? resource.iconColor : undefined,
+  };
 };
 
 export const buildResourceListItems = (input: ResourceListItemsInput): KanbanRendererListItem[] => {
@@ -81,8 +84,7 @@ export const buildResourceListItems = (input: ResourceListItemsInput): KanbanRen
     expandOnClick: false,
     eyebrow: typeof row.attributes.id === "string" ? row.attributes.id : undefined,
     highlight: search,
-    statusIcon: resourceIcon(row.icon),
-    statusColor: resourceStatusColor(row.resource),
+    ...resourceStatus(row),
     badges: collectDisplayBadges(row, attributes, properties),
     customSlots: collectDisplayCustomSlots(row, attributes, properties),
     onBadgeChange: input.onAttributeChange

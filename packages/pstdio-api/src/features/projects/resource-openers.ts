@@ -1,6 +1,7 @@
 import { commandRefId } from "@pstdio/sdk/extensions";
 import type { ResourceOpener, ResourceRef } from "pstdio-api-contracts";
 import {
+  isNavigationHref,
   isNavigationTarget,
   type NavigationTarget,
   qualifyNavigationTarget,
@@ -49,7 +50,8 @@ const canonicalOpeningTarget = async (
   requested: NavigationTarget,
   extensionId: string,
 ) => {
-  if (requested.kind === "href") return { kind: "href" as const, href: requested.href };
+  if (requested.kind === "href")
+    return isNavigationHref(requested.href) ? { kind: "href" as const, href: requested.href } : undefined;
   const sources = openingItems(requested);
   if (!sources) return undefined;
   const target = qualifyNavigationTarget(requested, extensionId, input.projectId);

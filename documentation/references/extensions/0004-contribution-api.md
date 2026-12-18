@@ -74,6 +74,12 @@ the link picker preserve the resource identity. The owner's `resolveMany` can
 return metadata and the same web target. Configure a command opener for saved
 links in the project composition.
 
+For changing statuses, return `icon`, `iconColor`, `iconLabel` and
+`metadata.liveStatus: true` on the resolved resource. Visible linked views
+refresh these resources every 30 seconds and when the tab becomes visible.
+Return an `indicator` with an icon, color and accessible label on web results
+to refresh their status in the command palette and link picker too.
+
 Use `ctx.resources.resolveOpenings(refs)` or the SDK client's
 `projects.resolveResourceOpenings(projectId, refs)` for bare resource links.
 `resolveMany` remains the data-owner metadata API. An opener can present an ordinary

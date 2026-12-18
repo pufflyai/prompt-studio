@@ -1,4 +1,5 @@
 import type { ViewFilterGroup } from "@pstdio/sdk/extensions";
+import { isNavigationHref } from "pstdio-api-contracts/collections";
 import { createElement, type ReactNode } from "react";
 import { getAttributeStringValues, getAttributeValue } from "../collection-view/collection-view-fields";
 import { filterRowsByView } from "../collection-view/collection-view-filter";
@@ -57,7 +58,8 @@ const normalizeCollectionBadgeItems = (value: unknown) => {
     const tooltip = textValue(item.tooltip);
     const resource = isCollectionResource(item.resource) ? item.resource : undefined;
     const action = item.action ?? item.target;
-    const external = isRecord(action) && action.kind === "href";
+    const external =
+      isRecord(action) && action.kind === "href" && isNavigationHref(action.href, globalThis.location?.origin);
     return [{ id, label, icon, color, tooltip, resource, external }];
   });
 };

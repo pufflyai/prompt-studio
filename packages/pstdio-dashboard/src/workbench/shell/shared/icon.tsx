@@ -1,5 +1,6 @@
 import { Icon, type IconProps } from "@chakra-ui/react";
 import { resolveIconComponent } from "@pstdio/ui";
+import { isNavigationHref } from "pstdio-api-contracts/extension-kernel";
 import { workbenchText } from "@/workbench/model/shared/localization";
 
 export interface WorkbenchIconProps extends Omit<IconProps, "as" | "size"> {
@@ -19,8 +20,11 @@ export const WorkbenchIcon = (props: WorkbenchIconProps) => {
   );
 };
 
+export const isExternalLink = (target?: { kind: string }) =>
+  target?.kind === "href" && "href" in target && isNavigationHref(target.href, globalThis.location?.origin);
+
 export const externalLinkIcon = (target?: { kind: string }) =>
-  target?.kind === "href" ? (
+  isExternalLink(target) ? (
     <WorkbenchIcon
       name="arrow-up-right"
       color="fg.muted"

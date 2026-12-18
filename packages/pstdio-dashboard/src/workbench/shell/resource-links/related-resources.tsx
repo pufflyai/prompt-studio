@@ -4,7 +4,7 @@ import { AlertMessage, ScopedDialog as Dialog, ListRow, ScrollArea } from "@pstd
 import { useEffect, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { WorkbenchResourcePaletteIcon } from "../command-palette/resource-palette";
-import { externalLinkIcon, WorkbenchIcon } from "../shared/icon";
+import { externalLinkIcon, isExternalLink, WorkbenchIcon } from "../shared/icon";
 import { ResourceLinkPicker } from "./resource-link-picker";
 import { ResourceLinkProgress } from "./resource-link-progress";
 import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
@@ -68,7 +68,7 @@ const RelatedResourceListRow = (props: {
                   {
                     id: "open",
                     label: translate("openResource"),
-                    icon: <WorkbenchIcon name={candidate.target?.kind === "href" ? "arrow-up-right" : "arrow-right"} />,
+                    icon: <WorkbenchIcon name={isExternalLink(candidate.target) ? "arrow-up-right" : "arrow-right"} />,
                     disabled: !candidate.open,
                     onAction: () => void onOpen(candidate),
                   },

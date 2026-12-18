@@ -1,5 +1,6 @@
 import type { WorkbenchExtensionCommandPaletteResourceRecord } from "@pstdio/sdk/api";
-import { isNavigationTarget, type NavigationTarget, type ResourceRef } from "@pstdio/sdk/extensions";
+import type { NavigationTarget, ResourceRef } from "@pstdio/sdk/extensions";
+import { isNavigationHref } from "pstdio-api-contracts/extension-kernel";
 import { text } from "pstdio-extensions/workbench";
 import type { CommandPaletteResourceResult, Disposable } from "../../model";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
@@ -63,7 +64,10 @@ const toResult = (
   groupLabel: string,
   item: ResourceItem,
 ): CommandPaletteResourceResult => {
-  const target = item.target.kind === "href" && isNavigationTarget(item.target) ? item.target : undefined;
+  const target =
+    item.target.kind === "href" && isNavigationHref(item.target.href, globalThis.location?.origin)
+      ? item.target
+      : undefined;
   return {
     id: `${record.id}:${item.id}`,
     target,

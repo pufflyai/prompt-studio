@@ -149,15 +149,20 @@ test("website resources keep valid owner links and open only through configured 
     }`,
     );
     const projectId = fixture.project.id;
-    const refs = ["https://example.org/items/42", "file:///tmp/other"].map((id) => ({
+    const refs = [
+      "https://example.org/items/42",
+      "file:///tmp/other",
+      "/projects/other/home",
+      "pst://extension-resource/note/1",
+    ].map((id) => ({
       extensionId: "example.reader",
       type: "item",
       id,
     }));
     const api = createResourcesApi(fixture.deps, { projectId, extensionId: "example.reader" });
     const target = { kind: "href" as const, href: refs[0]!.id };
-    expect((await api.resolveMany(refs)).map((item) => item.target)).toEqual([target, undefined]);
-    expect((await api.resolveOpenings(refs)).map((item) => item.target)).toEqual([undefined, undefined]);
+    expect((await api.resolveMany(refs)).map((item) => item.target)).toEqual([target, undefined, undefined, undefined]);
+    expect((await api.resolveOpenings(refs)).map((item) => item.target)).toEqual(refs.map(() => undefined));
     await fixture.deps.projectInfoService.write(projectId, {
       composition: JSON.stringify({
         resourceOpeners: [
@@ -168,7 +173,12 @@ test("website resources keep valid owner links and open only through configured 
         ],
       }),
     });
-    expect((await api.resolveOpenings(refs)).map((item) => item.target)).toEqual([target, undefined]);
+    expect((await api.resolveOpenings(refs)).map((item) => item.target)).toEqual([
+      target,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   } finally {
     await fixture.close();
   }

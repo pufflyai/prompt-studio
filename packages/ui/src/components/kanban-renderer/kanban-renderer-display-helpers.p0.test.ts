@@ -155,6 +155,7 @@ describe("collectDisplayCustomSlots", () => {
             action: { kind: "page" },
             target: { kind: "href", href: "https://example.com/old" },
           },
+          { id: "internal", label: "Internal", action: { kind: "href", href: "/projects/p/home" } },
         ],
       },
     };
@@ -167,6 +168,7 @@ describe("collectDisplayCustomSlots", () => {
       iconColor: "fg.error",
     });
     expect(slot[1].props.external).toBeFalsy();
+    expect(slot[2].props.external).toBeFalsy();
   });
 
   it("exposes every badge list resource", () => {

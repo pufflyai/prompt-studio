@@ -60,3 +60,53 @@ test("resource search completes while parent renders replace the close callback"
     }
   }
 });
+
+test("the refresh timer lets a slow resource search finish", async () => {
+  const workbench = createWorkbench();
+  const slow = Promise.withResolvers<void>();
+  let calls = 0;
+  let label: React.ReactNode;
+  workbench.commandPaletteResources.registerProvider({
+    id: "builds",
+    title: "Builds",
+    query: async () => {
+      if (++calls > 1) await slow.promise;
+      return [
+        {
+          id: "run",
+          label: calls === 1 ? "Running" : "Done",
+          target: { kind: "href", href: "https://example.org/run" },
+          indicator: { icon: "timer" },
+          activate() {},
+        },
+      ];
+    },
+  });
+  const Search = () => {
+    label = useWorkbenchCommandPaletteResourceEntries({ workbench, query: "", open: true, onClose() {} })[0]?.label;
+    return null;
+  };
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  let tree: ReactTestRenderer | undefined;
+  jest.useFakeTimers();
+  try {
+    await act(async () => {
+      tree = create(<Search />);
+    });
+    for (const ms of [150, 30000, 150, 30000, 150])
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+    expect(calls).toBe(2);
+    await act(async () => slow.resolve());
+    expect(label).toBe("Done");
+  } finally {
+    slow.resolve();
+    await act(async () => tree?.unmount());
+    jest.useRealTimers();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+    await workbench.dispose();
+  }
+});

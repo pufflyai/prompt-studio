@@ -4,7 +4,7 @@ import { AlertMessage, ListRow, ScopedMenu as Menu, ScrollArea } from "@pstdio/u
 import { useEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { WorkbenchResourcePaletteIcon } from "../command-palette/resource-palette";
-import { externalLinkIcon, WorkbenchIcon } from "../shared/icon";
+import { externalLinkIcon, isExternalLink, WorkbenchIcon } from "../shared/icon";
 import { useLiveResourceRefresh } from "../shared/use-live-resource-refresh";
 import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
 
@@ -25,9 +25,10 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
   const [role, setRole] = useState<ResourceRole>("context");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
+  const [refreshing, setRefreshing] = useState(false);
   const [revision, setRevision] = useState(0);
   useLiveResourceRefresh(
-    !busy && !loading && results.some((item) => item.target?.kind === "href" && item.indicator),
+    !busy && !refreshing && results.some((item) => isExternalLink(item.target) && item.indicator),
     () => setRevision((value) => value + 1),
   );
   useEffect(
@@ -41,6 +42,7 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
     void revision;
     let cancelled = false;
     const controller = new AbortController();
+    setRefreshing(true);
     setError(undefined);
     const timer = setTimeout(() => {
       void service
@@ -58,7 +60,10 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
           if (!cancelled) setError(cause instanceof Error ? cause.message : String(cause));
         })
         .finally(() => {
-          if (!cancelled) setLoading(false);
+          if (!cancelled) {
+            setLoading(false);
+            setRefreshing(false);
+          }
         });
     }, 150);
     return () => {

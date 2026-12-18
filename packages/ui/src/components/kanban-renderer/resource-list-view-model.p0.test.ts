@@ -324,7 +324,6 @@ test("resource lists keep the status icon and semantic color supplied by the own
       {
         id: "42",
         title: "Job",
-        icon: "circle-x",
         resource: { type: "run", id: "42", icon: "circle-x", iconColor: "fg.error" },
         attributes: {},
       },
