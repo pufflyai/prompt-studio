@@ -31,7 +31,7 @@ const runningTool = {
 };
 
 // A native OpenCode server whose first turn runs a long tool until steered input arrives.
-const fakeServer = (options: { deliver?: boolean; rejectSteer?: boolean } = {}) => {
+const fakeServer = (options: { deliver?: boolean; steerStatus?: number } = {}) => {
   const messages: NativeMessage[] = [];
   const steers: Record<string, unknown>[] = [];
   const idle = Promise.withResolvers<void>();
@@ -53,7 +53,7 @@ const fakeServer = (options: { deliver?: boolean; rejectSteer?: boolean } = {}) 
         return Response.json({ data: { id: "msg_first" } });
       }
       steers.push(body);
-      if (options.rejectSteer) return new Response("Internal Server Error", { status: 500 });
+      if (options.steerStatus) return new Response("refused", { status: options.steerStatus });
       if (options.deliver !== false) {
         // OpenCode takes the input after the running tool finishes.
         setTimeout(() => {
@@ -128,13 +128,25 @@ describe("OpenCode steering", () => {
     expect((await pending).status).toBe("uncertain");
   });
 
-  test("reports uncertain delivery when OpenCode refuses the request", async () => {
-    const server = fakeServer({ rejectSteer: true });
+  test("reports uncertain delivery when OpenCode fails with a server error", async () => {
+    const server = fakeServer({ steerStatus: 500 });
     const { session } = await startTurn(server);
 
-    const result = await session.steer!({ deliveryId: "delivery-4", prompt: "refused", attachments: [] });
+    const result = await session.steer!({ deliveryId: "delivery-4", prompt: "failed", attachments: [] });
 
     expect(result.status).toBe("uncertain");
+    server.finish();
+    await session.done;
+  });
+
+  // A refused input was never taken, so the host can queue it as a normal follow-up instead of holding it.
+  test("rejects input that OpenCode refuses with a client error", async () => {
+    const server = fakeServer({ steerStatus: 400 });
+    const { session } = await startTurn(server);
+
+    const result = await session.steer!({ deliveryId: "delivery-5", prompt: "refused", attachments: [] });
+
+    expect(result.status).toBe("rejected");
     server.finish();
     await session.done;
   });

@@ -14,6 +14,9 @@ export const DELIVERY_ID_METADATA = "pstdioDeliveryId";
 
 const DELIVERY_POLL_INTERVAL_MS = 250;
 
+/** OpenCode answered with a client error, so it did not take the input. */
+export class OpencodeSteerRefused extends Error {}
+
 export type OpencodeSteerInput = {
   sessionId: string;
   cwd?: string;
@@ -44,6 +47,10 @@ export const createSteeringApi = (input: { fetcher: OpencodeFetcher; withServerU
           },
         },
       );
+      const status = result.response.status;
+      if (status >= 400 && status < 500)
+        throw new OpencodeSteerRefused(`OpenCode refused the input: HTTP ${status} ${result.text.trim()}`.trim());
+      // A server error can follow a saved input, so the caller cannot treat it as a refusal.
       requireResponseOk(result.response, result.text, "OpenCode session.prompt failed");
       if (!result.parsed?.data?.id) throw new Error("OpenCode did not accept the input.");
     });
@@ -75,7 +82,8 @@ export const createOpencodeSteer = (input: {
     try {
       await input.post(steering);
     } catch (error) {
-      return { status: "uncertain", reason: error instanceof Error ? error.message : String(error) };
+      const reason = error instanceof Error ? error.message : String(error);
+      return { status: error instanceof OpencodeSteerRefused ? "rejected" : "uncertain", reason };
     }
     // OpenCode takes steered input after its current tool, which can run for a long time.
     // Wait until it does or the run ends rather than for a fixed time.
