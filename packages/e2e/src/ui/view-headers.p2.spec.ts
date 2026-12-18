@@ -194,8 +194,12 @@ headers(
     try {
       await page.goto(`/projects/${id}/extensions/test.panel-views/collection`);
       const main = panel(page, "main");
-      await expect(main.getByRole("tab", { name: "Letter browser", exact: true })).toBeVisible();
-      await expect(main.getByRole("navigation", { name: "breadcrumb" })).toBeVisible();
+      const pageHeader = main.locator('[data-workbench-panel-header="main"]');
+      const tabTray = main.locator('[data-workbench-tab-tray="main"]');
+      await expect(pageHeader.getByRole("navigation", { name: "breadcrumb" })).toBeVisible();
+      await expect(pageHeader.getByRole("tab")).toHaveCount(0);
+      await expect(tabTray.getByRole("tab", { name: "Letter browser", exact: true })).toBeVisible();
+      await expect(main.locator('[data-workbench-content-header="main"]:visible')).toHaveCount(0);
       await main.getByRole("button", { name: "Add panel", exact: true }).click();
       await page.getByRole("menuitem", { name: "New letter viewer", exact: true }).click();
       const header = main.locator('[data-workbench-content-header="main"]');

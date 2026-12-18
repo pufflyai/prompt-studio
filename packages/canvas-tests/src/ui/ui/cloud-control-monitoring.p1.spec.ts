@@ -20,10 +20,10 @@ test("Monitoring keeps charts reachable on narrow screens and marks stale Relay 
   await preview.owner().evaluate((iframe) => {
     iframe.style.width = "300px";
   });
-  await expect(extensions).toBeVisible();
-  await expect(accounts).toBeVisible();
-  await expect(cost.getByText(/Month to date · USD/)).toBeVisible();
-  await expect(cost.getByText(/Forecast · USD/)).toBeVisible();
+  await expect(extensions).toContainText("38");
+  await expect(accounts).toContainText("127");
+  await expect(cost.getByText(/Month to date · USD\s+53\.61/)).toBeVisible();
+  await expect(cost.getByText(/Forecast · USD\s+124\.64/)).toBeVisible();
 
   const templateChart = templates.locator("[data-pstdio-chart]");
   const templatePlot = templateChart.getByRole("img", { name: "Running workspaces by template" });
