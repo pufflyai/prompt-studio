@@ -1,5 +1,13 @@
 # agents
 
+## 0.5.1
+
+_2026-12-18_
+
+### Patch Changes
+
+- 25908a0: Open ticket and page links in Supervisor replies inside Prompt Studio, including links to another project. Links that cannot open show a message in Activity.
+
 ## 0.5.0
 
 _2026-12-17_
