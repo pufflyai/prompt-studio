@@ -2,6 +2,7 @@ import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import type { ActivityTypingEvent } from "pstdio-api-contracts";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 
+const typingLeaseMs = 4000;
 export const participantId = globalThis.crypto?.randomUUID?.();
 export type TypingNames = Map<string | null, string[]>;
 
@@ -9,7 +10,7 @@ export const observeTyping = (
   local: string | undefined,
   signal: AbortSignal,
   changed: (names: TypingNames) => void,
-  leaseMs = 4000,
+  leaseMs = typingLeaseMs,
 ) => {
   const active = new Map<string, { event: ActivityTypingEvent; timer: ReturnType<typeof setTimeout> }>();
   const notify = () => {
@@ -67,18 +68,25 @@ const enqueue = async (key: string, pulse: Pulse) => {
   outgoing.delete(key);
 };
 
-export const typingSender = (binding: ResourceActivityBinding, resource: ResourceRef, thread: string | null) => {
+export const typingSender = (
+  binding: ResourceActivityBinding,
+  resource: ResourceRef,
+  thread: string | null,
+  clock = () => performance.now(),
+) => {
   let last: number | undefined;
   const send = (active: boolean) => {
     const publish = binding.typing;
     if (!publish || !participantId) return;
-    void enqueue(JSON.stringify([resourceKey(resource), thread]), () =>
-      publish(resource, { participantId, thread, active }),
-    );
+    const expires = clock() + typingLeaseMs;
+    void enqueue(JSON.stringify([resourceKey(resource), thread]), async () => {
+      if (active && clock() >= expires) return;
+      await publish(resource, { participantId, thread, active });
+    });
   };
   return {
     input() {
-      const now = performance.now();
+      const now = clock();
       if (last !== undefined && now - last < 1000) return;
       last = now;
       send(true);

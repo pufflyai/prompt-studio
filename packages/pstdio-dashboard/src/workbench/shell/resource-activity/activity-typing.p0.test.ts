@@ -78,3 +78,30 @@ test("Activity can load without the secure context UUID API", async () => {
   ]);
   expect(await process.exited).toBe(0);
 });
+
+test("a delayed request drops expired queued input but still sends a stop", async () => {
+  let now = 0;
+  const release = Promise.withResolvers<void>();
+  const signals: boolean[] = [];
+  const binding: ResourceActivityBinding = {
+    capabilities: { comments: true },
+    api: createMemoryActivity(),
+    watch: async () => {},
+    typing: async (_, event) => {
+      signals.push(event.active);
+      await release.promise;
+    },
+  };
+  const resource = { projectId: "project", extensionId: "owner", type: "ticket", id: "ticket" };
+  const sender = typingSender(binding, resource, null, () => now);
+  const reply = typingSender(binding, resource, "thread", () => now);
+  sender.input();
+  reply.input();
+  now = 1100;
+  sender.input();
+  reply.stop();
+  now = 5200;
+  release.resolve();
+  await Bun.sleep(0);
+  expect(signals).toEqual([true, true, false]);
+});
