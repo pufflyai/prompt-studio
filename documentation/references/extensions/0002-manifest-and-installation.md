@@ -508,7 +508,8 @@ project. Use `--scope user` for user installations or omit the scope for both. I
 lists instance errors with the extension ID, source path, code and message.
 
 Restore the manifest or install the checkout's locked dependencies and check again. To adopt a
-changed definition, use **Update available → Upgrade**. Checking never adopts edits or installs packages.
+changed local definition, choose **Reload** in the extension details. When an upgrade is available,
+use **Update available → Upgrade**. Checking never adopts edits or installs packages.
 
 ## Changing The Extension API
 

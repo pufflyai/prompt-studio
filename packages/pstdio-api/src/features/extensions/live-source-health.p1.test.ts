@@ -22,13 +22,13 @@ test("reports a broken live source behind an accepted revision before navigation
   writeExtension(lab, "lab");
   writeExtension(home, "demo-home");
   const dep = join(lab, "node_modules/demo-dep");
-  const install = async () => {
-    await mkdir(dep, { recursive: true });
+  const install = async (target = dep) => {
+    await mkdir(target, { recursive: true });
     await writeFile(
-      join(dep, "package.json"),
+      join(target, "package.json"),
       JSON.stringify({ name: "demo-dep", main: "index.js", version: "1.0.0" }),
     );
-    await writeFile(join(dep, "index.js"), "export default {}");
+    await writeFile(join(target, "index.js"), "export default {}");
   };
   await install();
   const manifest = join(lab, "package.json");
@@ -67,7 +67,31 @@ test("reports a broken live source behind an accepted revision before navigation
       };
     expect((await snapshot()).extensions).toHaveLength(2);
     expect((await ui()).diagnostics).toHaveLength(0);
-    await rm(dep, { recursive: true });
+    const catalog = deps.extensionRuntimeCatalog;
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const invalidated = Promise.withResolvers<void>();
+    const installIndexes = deps.extensionStorageService.installIndexes;
+    deps.extensionStorageService.installIndexes = async (...args) => {
+      await installIndexes(...args);
+      entered.resolve();
+      await release.promise;
+    };
+    catalog.invalidate({ projectId: id, reason: "runtime_refresh" });
+    const pending = snapshot();
+    const unsubscribe = catalog.subscribeInvalidation((event) => {
+      if (event.sourcePath === lab && event.reason === "source_changed") invalidated.resolve();
+    });
+    try {
+      await entered.promise;
+      await rm(dep, { recursive: true });
+      expect(await Promise.race([invalidated.promise.then(() => true), Bun.sleep(5000).then(() => false)])).toBe(true);
+    } finally {
+      unsubscribe();
+      deps.extensionStorageService.installIndexes = installIndexes;
+      release.resolve();
+      await pending;
+    }
     await waitForIssues(1);
     await rm(join(home, "package.json"));
     await waitForIssues(2);
@@ -92,6 +116,11 @@ test("reports a broken live source behind an accepted revision before navigation
     expect(directory.some((d) => d.code === "extension_manifest_not_found")).toBe(true);
     expect(report.installed).toHaveLength(2);
     expect(report.installed.find((d) => d.extensionId === "pstdio.lab")?.message).toContain("demo-dep");
+    const hoisted = join(repo, "node_modules/demo-dep");
+    await install(hoisted);
+    await waitForIssues(1);
+    await rm(hoisted, { recursive: true });
+    await waitForIssues(2);
     await install();
     await waitForIssues(1);
     expect((await check()).installed.map((d) => d.extensionId)).toEqual(["pstdio.demo-home"]);

@@ -322,6 +322,10 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     get: ensureReady,
     catalogWaitMs: () => catalogWaitMs(states),
     ensureReady,
+    isSourceLoading: (projectId: string, path: string) => {
+      const state = states.get(projectId);
+      return Boolean(state?.loading && state.knownSourcePaths.has(canonicalSourcePath(path)));
+    },
     readPublishedSnapshot: (projectId: string) => readReadyRuntimeSnapshot(states.get(projectId)),
     getSourcesRuntime: sources.loadRuntime,
     getSourceWebview: sources.readWebview,

@@ -16,6 +16,7 @@ import { hashExtensionSourceAsync, type LoadedExtensionSnapshot } from "./extens
 import { createExtensionSourceWatcher } from "./extension-source-watcher";
 import { createExtensionWatchProcess } from "./extension-watch-process";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
+import { createHoistedDependencyWatcher } from "./hoisted-dependency-watcher";
 import { EXTENSION_INSTALLING_MARKER, resolvePstdioHome } from "./install-extension-source";
 import { installedSourceIssue } from "./live-source-health";
 import type { ProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
@@ -217,9 +218,14 @@ export const createInstalledExtensionRuntime = (input: {
     candidateInspection.cancel(sourcePath);
     return webviewBuildManager.refresh(sourcePath, reason);
   };
+  const hoisted = createHoistedDependencyWatcher((path) => checkHealth(input, path), reportError);
   const sourceWatcher = createSourceWatcher(
     {
-      listInstalledSources: listExistingInstalledSources,
+      listInstalledSources: async () => {
+        const rows = await listExistingInstalledSources();
+        hoisted.refresh(rows.map((row) => row.source_path));
+        return rows;
+      },
       onSourceChanged: (sourcePath) => refreshFrontend(sourcePath),
       onSourceAttached: (sourcePath) => refreshFrontend(sourcePath, "attachment"),
       afterSourceChanged: provisionWhenSourceChanged,
@@ -288,6 +294,7 @@ export const createInstalledExtensionRuntime = (input: {
       for (const result of await Promise.allSettled([rootWatcher, sourceWatcher])) {
         if (result.status === "fulfilled") await result.value.dispose();
       }
+      await hoisted.dispose();
       await stopUnownedExtensionPreparation();
     },
     ensureWebviews: webviewBuildManager.ensure,
@@ -306,9 +313,12 @@ const checkHealth = async (input: Parameters<typeof createInstalledExtensionRunt
   const affected = projects
     .map((id) => input.projectRuntimeCatalog.readPublishedSnapshot(id))
     .filter((snapshot) => snapshot?.enabledSources.some((source) => source.installedSource.id === row.id));
-  if (!affected.length) return;
+  // The candidate may have already sampled health while waiting to publish.
+  const loading = projects.some((id) => input.projectRuntimeCatalog.isSourceLoading(id, sourcePath));
+  if (!loading && !affected.length) return;
   const issue = await installedSourceIssue(sourcePath);
   if (
+    !loading &&
     affected.every(
       (snapshot) =>
         snapshot?.runtime.diagnostics.find((d) => d.metadata?.liveSourcePath === sourcePath)?.message ===
