@@ -321,6 +321,7 @@ export const openSlackOutbound = async ({
       }
       try {
         const thread = adapter.encodeThreadId({ channel: target.channelId, threadTs: target.threadTs ?? "" });
+        // Delivered text arrives with its links rewritten.
         const receipt = await adapter.postMessage(thread, { markdown: text });
         return slackMessageId.test(receipt.id) ? { kind: "delivered", messageId: receipt.id } : { kind: "uncertain" };
       } catch (error) {

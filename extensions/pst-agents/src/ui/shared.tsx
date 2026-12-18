@@ -18,6 +18,8 @@ export interface ScreenProps {
   client: Client;
   agentId: string;
   section?: string;
+  /** Page parameters such as the Activity thread and message to restore. */
+  pageParams?: Record<string, unknown>;
   locale?: string;
   t: Translate;
 }
@@ -164,6 +166,10 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
         }
       : query.refresh,
     error: error ?? query.error,
+    hasMore: !!query.data?.nextCursor,
+    loadMore: () => {
+      void load();
+    },
     end: (
       <EndOfList
         active={!!query.data?.nextCursor && !query.loading && !loadingMore && !error}
@@ -200,6 +206,7 @@ export function entry(Screen: ComponentType<ScreenProps>) {
           client={client}
           agentId={agentId}
           section={typeof props.pageParams["settings-tab"] === "string" ? props.pageParams["settings-tab"] : undefined}
+          pageParams={props.pageParams}
           locale={props.locale}
           t={context.t}
         />

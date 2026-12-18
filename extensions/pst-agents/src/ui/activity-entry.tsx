@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityView } from "./activity-view";
 import { createReplyLoader, createTaskSender } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
+import { restorableIds, restoredActivity, useActivityLinks, useLoadThroughReply } from "./use-activity-links";
 
 export function AgentActivity(props: ScreenProps) {
-  const { client, agentId, t } = props;
+  const { client, agentId, t, pageParams = {} } = props;
   const readImage = useCallback(
     (runId: string, fileId: string) => client.commands["ui.activity.image"]({ agentId, runId, fileId }),
     [client, agentId],
@@ -37,8 +38,13 @@ export function AgentActivity(props: ScreenProps) {
   const [error, setError] = useState<{ message: string; threadId?: string }>();
   const [sentId, setSentId] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [queryThread, setQueryThread] = useState<string>();
+  // Back from a followed link restores the thread and message it was followed from.
+  const [restored] = useState(() => restoredActivity(pageParams));
+  const [queryThread, setQueryThread] = useState<string | undefined>(restored.thread);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const linkHandler = useActivityLinks(client, queryThread, (message) =>
+    setError({ message: t("agents.linkFailed", "Could not open link: {{message}}", { message }) }),
+  );
 
   const query = usePages(
     client,
@@ -48,6 +54,12 @@ export function AgentActivity(props: ScreenProps) {
     queryThread,
   );
   const currentItems = query.data?.threadId === queryThread ? query.items : [];
+  const stopSeeking = useLoadThroughReply(restored.reply, {
+    ids: restorableIds(query.data, queryThread),
+    hasMore: query.hasMore,
+    failed: !!query.error,
+    loadMore: query.loadMore,
+  });
   const visible = currentItems.filter((item) => !item.isLearning);
   type Page = NonNullable<typeof query.data>;
   type Row = Page["items"][number];
@@ -119,6 +131,7 @@ export function AgentActivity(props: ScreenProps) {
       enabled={enabled}
       files={files}
       readImage={readImage}
+      linkHandler={linkHandler}
       onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
       busy={busy || !query.data}
       refreshing={query.loading}
@@ -130,6 +143,7 @@ export function AgentActivity(props: ScreenProps) {
       queryThread={queryThread}
       loading={query.loading && !query.data}
       items={items}
+      focus={restored.reply ? { id: restored.reply, part: restored.part } : undefined}
       upcoming={query.data?.upcoming ?? []}
       end={query.data?.threadId === queryThread ? query.end : undefined}
       onRetry={
@@ -174,7 +188,13 @@ export function AgentActivity(props: ScreenProps) {
           await query.refresh();
         });
       }}
-      onThread={setQueryThread}
+      onThread={(thread) => {
+        setQueryThread(thread);
+        stopSeeking();
+        // A remembered message no longer matches what is shown.
+        if (client.page.params().reply)
+          void client.page.updateParams({ thread: null, reply: null, part: null }).catch(() => undefined);
+      }}
       onToggle={(enabled) => {
         void run(async () => {
           if (!query.data) return;

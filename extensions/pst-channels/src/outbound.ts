@@ -10,7 +10,7 @@ import {
   connectionDeliveryGeneration,
   deliveryJournal,
   readConnection,
-  readDeliveryText,
+  readOutgoingText,
   reconcileInterruptedDeliveries,
 } from "./store";
 import { alertAllowed } from "./supervisor-alerts";
@@ -91,7 +91,7 @@ export const outboundWorker = async (
         },
         workerId: running.runId,
         authorize,
-        loadText: (pending) => readDeliveryText(ctx.storage, pending),
+        loadText: (pending) => readOutgoingText(ctx.storage, pending),
       }).catch(() => undefined);
       if (result) await ctx.events.emit(channelsChanged, { section: "deliveries" });
     }

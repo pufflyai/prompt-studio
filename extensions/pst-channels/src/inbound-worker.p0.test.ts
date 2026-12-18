@@ -14,6 +14,7 @@ import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writ
 import { drainInbound } from "./inbound-worker";
 import { conversations } from "./inspect";
 import { planOpening } from "./reply-plan";
+import { planEarlierReplySegments, planReplySegments } from "./reply-segments";
 import type { SlackMessage } from "./slack-ingress";
 import { openSlackOutbound } from "./slack-outbound";
 import {
@@ -24,6 +25,7 @@ import {
   readConnection,
   writeConnection,
 } from "./store";
+import { replyDelivery } from "./task-reply";
 
 const binding: Binding = {
   schema: 1,
@@ -682,6 +684,60 @@ test("multipart clears eyes after the first post while the second waits for retr
   } finally {
     setSystemTime();
   }
+});
+
+// Replies started before Channels rewrote Prompt Studio links were split without the rewrite.
+const ticketLink = "pst://extension-resource/ticket/PS-7?extensionId=pstdio.planner&projectId=project-a";
+const ticketPath = `/projects/project-a/extensions/pstdio.planner/ticket?resource=${encodeURIComponent(ticketLink)}`;
+
+test.each([
+  "earlier",
+  "link",
+  "mismatched",
+] as const)("a multipart reply started before an upgrade finishes its original split (%s)", async (staged) => {
+  const { storage, ctx, transport, finish } = await setup();
+  await writeBinding(storage, { ...binding, replyMode: "multipart" });
+  // 3,000 characters with a ticket link, then a tail: two posts in the earlier split. The tail is
+  // plain text, or holds another ticket link that must still open the ticket.
+  const head = `Filed [PS-7](${ticketPath}). ${"a".repeat(3_000 - 16 - ticketPath.length)}`;
+  const tail = staged === "link" ? ` Also [PS-8](${ticketPath.replace("PS-7", "PS-8")}).` : "a".repeat(51);
+  const answer = `${head}${tail}`;
+  const { messages } = await ctx.sessions.getConversation("session-1");
+  messages[0]!.parts = [{ type: "text", text: answer }];
+  const posts: string[] = [];
+  transport.post = async ({ text }) => {
+    posts.push(text);
+    return { kind: "delivered", messageId: "1710000010.123456" };
+  };
+  await acceptInbound(storage, root);
+  const drain = () => drainInbound(ctx, running, transport, async () => true);
+  await drain();
+  await drain();
+  // The earlier version delivered the first of its two posts, with the link as written, then Channels
+  // was upgraded.
+  const event = (await readInbound(storage, inboundId(root))).value!;
+  const earlier = planEarlierReplySegments(event.conversationId, "request-1", answer);
+  expect(earlier.map(({ text }) => text)).toEqual([head, tail]);
+  expect(planReplySegments(event.conversationId, "request-1", answer)[0]!.id).toBe(earlier[0]!.id);
+  const first = staged === "mismatched" ? `${head.slice(0, -1)}!` : head;
+  const delivery = await replyDelivery(ctx, event, earlier[0]!.id, first);
+  const journal = deliveryJournal(storage);
+  await journal.save(delivery, { ...delivery, revision: delivery.revision + 1, status: "delivered", receipt: "1.1" });
+  finish(0);
+  await drain();
+  await drain();
+  if (staged === "mismatched") {
+    // A staged post that matches neither split never counts as the reply.
+    expect(posts).toEqual([]);
+    expect((await readInbound(storage, inboundId(root))).value).toMatchObject({
+      status: "uncertain",
+      diagnostic: "delivery_uncertain",
+    });
+    return;
+  }
+  // The rest of the earlier split is sent once, with its ticket link rewritten.
+  expect(posts).toEqual([staged === "link" ? ` Also [PS-8](${ticketLink.replace("PS-7", "PS-8")}).` : tail]);
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
 });
 
 test.each([

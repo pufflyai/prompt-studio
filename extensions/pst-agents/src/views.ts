@@ -28,6 +28,8 @@ const agentPage = definePage({
   mode: workbenchModes.project,
   parent: agentSetupPageReference,
   resource: { kinds: [agentResource.ref] },
+  // A followed link records its thread and message, so Back returns to them.
+  params: { thread: { type: "string" }, reply: { type: "string" }, part: { type: "string" } },
   main: { kind: "view", view: agentActivityView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });

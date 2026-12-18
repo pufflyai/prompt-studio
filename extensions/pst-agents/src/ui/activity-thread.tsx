@@ -63,7 +63,12 @@ function Response({
   const { t, name, onAction } = view;
   const message = item.answer && (
     <>
-      <LazyRichMessage key={item.answer.text} defaultState={item.answer.text} fullWidth />
+      <LazyRichMessage
+        key={item.answer.text}
+        defaultState={item.answer.text}
+        linkHandler={view.linkHandler}
+        fullWidth
+      />
       {item.answer.truncated && item.canOpen && (
         <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("open", item.id)}>
           {t("agents.fullAnswer", "Read full answer ↗")}
@@ -76,6 +81,8 @@ function Response({
     <>
       {item.answer && (
         <Activity.Reply
+          data-activity-item={item.id}
+          data-activity-part="answer"
           actor={{ name }}
           borderTopWidth={divider ? "1px" : "0"}
           borderColor="border.subtle"
@@ -116,6 +123,8 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
   return (
     <>
       <Activity.Comment
+        data-activity-item={first.id}
+        data-activity-part={first.isAutomated ? "answer" : "prompt"}
         bg="bg.subtle"
         shadow="xs"
         actor={first.isAutomated ? { name: view.name } : first.actor}
@@ -144,12 +153,19 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
               <Fragment key={item.id}>
                 {!item.isAutomated && (
                   <Activity.Reply
+                    data-activity-item={item.id}
+                    data-activity-part="prompt"
                     actor={item.actor}
                     timestamp={<Stamp at={item.createdAt} />}
                     borderTopWidth="1px"
                     borderColor="border.subtle"
                   >
-                    <LazyRichMessage key={item.id} defaultState={item.markdown} fullWidth />
+                    <LazyRichMessage
+                      key={item.id}
+                      defaultState={item.markdown}
+                      linkHandler={view.linkHandler}
+                      fullWidth
+                    />
                     <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />
                   </Activity.Reply>
                 )}
@@ -168,7 +184,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
           <Response item={first} view={view} root />
         ) : (
           <>
-            <LazyRichMessage key={first.id} defaultState={first.markdown} fullWidth />
+            <LazyRichMessage key={first.id} defaultState={first.markdown} linkHandler={view.linkHandler} fullWidth />
             <Files files={first.attachments} runId={first.id} readImage={view.readImage} t={t} />
           </>
         )}

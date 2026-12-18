@@ -167,5 +167,6 @@
   "wakes.schedule": "Programmer un réveil ponctuel du superviseur",
   "wakes.list": "Lister les réveils programmés récents du superviseur",
   "wakes.cancel": "Annuler un réveil programmé du superviseur",
-  "routines.schedule": "Routines de Supervisor"
+  "routines.schedule": "Routines de Supervisor",
+  "agents.linkFailed": "Impossible d’ouvrir le lien : {{message}}"
 }
