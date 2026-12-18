@@ -34,6 +34,7 @@ const requests = {
   "files.list": {},
   "files.delete": { id: "file" },
   "artifacts.read": { op: "readText", mount: "notes", path: "note.md" },
+  "commands.discover": { contractId: "acme.dashboards.contract.data-source.query" },
   "account.read": { op: "status" },
   "account.manage": { op: "logout" },
 };
@@ -530,4 +531,17 @@ test("partial account services reject unavailable operations instead of resolvin
   await expect(read({ account: legacy }, { op: "query", query })).rejects.toMatchObject(unsupported);
   expect(await read({ account: legacy, accountQueries: queries }, { op: "status" })).toMatchObject({ login: null });
   expect(await read({ account: legacy, accountQueries: queries }, { op: "query", query })).toEqual(snapshot);
+});
+
+test("discovery accepts the same long contract ids as the declaration and runtime", async () => {
+  const contractId = `acme.owner.contract.${"a".repeat(513)}`;
+  const capabilities = createExtensionWebviewHostCapabilities({
+    commandContracts: {
+      discover: ({ contractId: id }) => {
+        expect(id).toBe(contractId);
+        return [];
+      },
+    },
+  });
+  expect(await capabilities["commands.discover"]({ contractId })).toEqual([]);
 });

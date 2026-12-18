@@ -9,6 +9,7 @@ import {
   restartBackendWorker,
 } from "pstdio-extensions";
 import { checkCandidateSource } from "../features/extensions/extension-candidate";
+import { hasBlockingErrors } from "../features/extensions/extension-diagnostics";
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
 import {
   type checkExtensionSource,
@@ -98,7 +99,7 @@ const reloadInstalledSourceRow = async (deps: ReloadDeps, existing: InstalledSou
   try {
     nextSourceHash = await hash(existing.source_path);
     const result = await check(existing.source_path, dirname(existing.source_path));
-    if (!result.loaded || result.check.errorCount > 0) throw validationError(result.check.diagnostics);
+    if (!result.loaded || hasBlockingErrors(result.check)) throw validationError(result.check.diagnostics);
     const loadKey = await inspectExtensionLoadKey(existing.source_path);
 
     const nextRevision = crypto.randomUUID();

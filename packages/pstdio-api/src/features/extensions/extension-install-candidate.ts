@@ -3,6 +3,7 @@ import { retainPreparedRevision } from "pstdio-extensions/prepared-cache";
 import { redactSensitiveText } from "pstdio-logging";
 import { extensionInstallLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
+import { hasBlockingErrors } from "./extension-diagnostics";
 import { checkFailed } from "./extension-install-errors";
 import {
   checkExtensionSource,
@@ -45,7 +46,7 @@ export const validatePreparedInstall = async (
       .filter((diagnostic) => diagnostic.severity === "error")
       .every((diagnostic) => diagnostic.code === "extension_manifest_unsupported_api_version");
   const keepForRecovery = allowUnsupportedApiVersion && unsupportedApiOnly;
-  if (check.errorCount > 0 && !keepForRecovery) throw loggedCheckFailure(check);
+  if (hasBlockingErrors(check) && !keepForRecovery) throw loggedCheckFailure(check);
 
   const loaded: LoadedExtension | null =
     compatibleSource ?? (keepForRecovery ? readExtensionSourceMetadata(installPath) : null);

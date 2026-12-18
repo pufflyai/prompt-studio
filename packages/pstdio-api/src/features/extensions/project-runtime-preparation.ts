@@ -3,6 +3,7 @@ import { type ExtensionRuntime, normalizeExtensionSources } from "pstdio-extensi
 import type { createExtensionService } from "../../services/extension-service";
 import type { createProjectService } from "../../services/project-service";
 import type { createWorkspaceService } from "../../services/workspace-service";
+import { blocksActivation } from "./extension-diagnostics";
 import { migrateRuntimeExtensionFiles } from "./migrate-runtime-extension-files";
 import {
   bindAdoptedSourceRevisions,
@@ -87,7 +88,7 @@ export const validateRuntimeReplacement = (
     if (healthyIds.has(id) && !runtimeIds.has(id)) affected.add(id);
   }
   for (const { severity, extensionId, message, code } of candidate.runtime.diagnostics) {
-    if (severity !== "error" || !extensionId || !healthyIds.has(extensionId)) continue;
+    if (!blocksActivation({ severity, code }) || !extensionId || !healthyIds.has(extensionId)) continue;
     if (
       !previous.diagnostics.some(
         (old) =>

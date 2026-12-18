@@ -5,6 +5,7 @@ import type { NormalizedExtension, RuntimeCliContribution, RuntimeCommandRecord 
 import { createDiagnostic } from "../diagnostics";
 import type { LoadedExtensionSource } from "../loader";
 import { type Accumulator, isRecord, type RegistryIndex } from "./accumulator";
+import { normalizeCommandContracts } from "./command-contracts";
 import { contributionArray, uniqueContributions } from "./contribution-collection";
 import { asLocalizableString, isLocalizableString } from "./localizable";
 import { hasCompatibleSlotKind } from "./slot-kind";
@@ -206,6 +207,16 @@ export const registerCommands = (
       });
     });
 
+    const params = normalizeCommandParams(ext, command.params);
+    const contracts = normalizeCommandContracts({
+      extensionId: ext.id,
+      commandId,
+      sourcePath: source.sourcePath,
+      params,
+      contracts: command.implements,
+    });
+    runtime.diagnostics.push(...contracts.diagnostics);
+
     const record: RuntimeCommandRecord = {
       id: commandId,
       localId,
@@ -214,7 +225,7 @@ export const registerCommands = (
       sourcePath: source.sourcePath,
       title: command.title,
       description: asLocalizableString(command.description),
-      params: normalizeCommandParams(ext, command.params),
+      params,
       menus: menus as RuntimeCommandRecord["menus"],
       palette: normalizeCommandPalette(command.palette),
       cli,
@@ -226,6 +237,7 @@ export const registerCommands = (
       resourceMutation: command.resourceMutation,
       confirmation: command.confirmation,
       requiresOwnerConfirmation: command.requiresOwnerConfirmation === true ? true : undefined,
+      implements: contracts.ids.length ? contracts.ids : undefined,
       run: command.run as RuntimeCommandRecord["run"],
     };
 

@@ -607,6 +607,23 @@ export const plannerCommands = {
 Consumers import `plannerCommands.publish`. They do not repeat the provider identity or rebuild runtime ids.
 
 
+## Shared contracts
+
+With extension API 0.6.7, publish a reference from a shared module using
+`contractRef.forExtension({ publisher, name })<Params, Result>(id, { schema })`.
+Use a local contribution ID such as `data-source.query`. A provider passes
+`implements: [search]` to `defineCommand`. The owner can be absent. Only the first declaration of a contract ID on a command counts. Use a new
+ID for a breaking change.
+
+The handler must accept the contract parameters and return a compatible result.
+For optional contract parameters, declare `required: false` explicitly.
+With an optional runtime schema, every contract parameter must exist with the
+same type, and every required command parameter must be required by the contract.
+Workspace providers and fixed choices must accept every value the contract allows.
+A mismatch produces `command_contract_params_mismatch` during checks and runtime
+loading. The command remains callable but drops out of that contract's results.
+See [command discovery](0003-command-and-process-api.md#discover-commands).
+
 ## Client and host files
 
 Installing never writes extensions or agent skills into the CLI machine's home. The host provisions local workspace skills. Install global agent skills separately with `pst agents install-skills` on the agent's machine.

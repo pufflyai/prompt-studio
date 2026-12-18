@@ -250,6 +250,7 @@ const schemas = {
     z.object({ op: z.literal("readText"), mount: identifier, path: z.string() }),
     z.object({ op: z.literal("imageUrl"), mount: identifier, path: z.string() }),
   ]),
+  "commands.discover": z.strictObject({ contractId: z.string().min(1) }),
   "account.read": z.discriminatedUnion("op", [
     z.object({ op: z.literal("projectPrivacyStatus"), ...projectId }),
     z.strictObject({ op: z.literal("query"), query: accountQuery }),

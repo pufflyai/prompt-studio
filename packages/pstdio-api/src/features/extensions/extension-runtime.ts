@@ -201,6 +201,7 @@ const addRuntimeDiagnostics = (
       severity: diagnostic.severity,
       sourcePath: diagnostic.sourcePath,
       extensionId: diagnostic.extensionId,
+      commandId: diagnostic.commandId,
       metadata: diagnostic.metadata,
     });
   }

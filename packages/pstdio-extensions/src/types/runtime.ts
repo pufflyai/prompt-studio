@@ -95,6 +95,8 @@ export interface RuntimeCommandRecord {
   confirmation?: import("@pstdio/sdk/extensions").CommandDefinition["confirmation"];
   requiresOwnerConfirmation?: true;
   resourceMutation?: import("@pstdio/sdk/extensions").CommandDefinition["resourceMutation"];
+  /** Runtime ids of the contracts this command implements and whose params check passed. */
+  implements?: readonly string[];
   // biome-ignore lint/suspicious/noExplicitAny: handler invoked with extension-specific params
   run: CommandRunHandler<any, any>;
 }

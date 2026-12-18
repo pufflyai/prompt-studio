@@ -126,6 +126,8 @@ export const accountEvents = {
 /** View dependencies delivered by the host when synced project data changes. */
 export const viewDataEvents = {
   projectsChanged: hostEventRef<{ projectId: string }>("view.projects.changed"),
+  /** Refresh command discovery after the project's extension metadata settles. */
+  extensionsChanged: hostEventRef<{ projectId: string }>("view.extensions.changed"),
   extensionCatalogChanged: hostEventRef<{ projectId?: string }>("view.extension-catalog.changed"),
   /** Accepted translation bundles changed the extension's host-rendered presentation. */
   extensionTranslationsChanged: hostEventRef<{ projectId: string; extensionId: string }>(

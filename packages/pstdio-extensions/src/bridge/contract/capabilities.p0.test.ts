@@ -187,3 +187,30 @@ test("clipboard permission validates without a host bridge handler", () => {
     [],
   );
 });
+
+test("webview discovery grants cover only the declared contract", async () => {
+  const contractId = "example.owner.contract.search";
+  const gate = createHostCapabilityGate({
+    capabilities: { "commands.discover": () => [] },
+    declaredCapabilities: [`commands.discover:${contractId}`],
+  });
+  expect(await gate.call({ method: "commands.discover", params: { contractId } })).toEqual([]);
+  await expectRejection(
+    gate.call({ method: "commands.discover", params: { contractId: `${contractId}.other` } }),
+  ).toThrow("Webview did not declare");
+  expect(validateWebviewCapabilityNames(["commands.discover"])).toHaveLength(1);
+});
+
+test("discovery grants require a qualified contract id", () => {
+  expect(validateWebviewCapabilityNames(["commands.discover:acme.my--tool.contract.data.query"])).toEqual([]);
+  for (const id of [
+    "*",
+    "bad",
+    "owner.contract.search",
+    "acme.tool.contract.",
+    "acme.tool.command.search",
+    "acme.tool.contract.*",
+  ]) {
+    expect(validateWebviewCapabilityNames([`commands.discover:${id}`])).toHaveLength(1);
+  }
+});

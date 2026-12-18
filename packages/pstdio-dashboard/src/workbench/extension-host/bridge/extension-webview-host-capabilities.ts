@@ -121,6 +121,7 @@ export const createExtensionWebviewHostCapabilities = (
     preferences,
     files,
     artifacts,
+    commandContracts,
     terminal,
   } = adapters;
   const terminalCapability = hostEvents ? terminalHandler(terminal, hostEvents, terminalOwnerId) : undefined;
@@ -134,6 +135,7 @@ export const createExtensionWebviewHostCapabilities = (
     "commands.execute": capability("commands.execute", commandExecution(adapters)),
     "commands.query": capability("commands.query", adapters.commandQueries?.request.bind(adapters.commandQueries)),
     "commands.stream": capability("commands.stream", commandStreaming(adapters)),
+    "commands.discover": capability("commands.discover", commandContracts?.discover),
     "editing.session": capability("editing.session", editingSession(adapters)),
     "editing.text": capability("editing.text", adapters.textEditing?.request.bind(adapters.textEditing)),
     "navigation.open": capability(

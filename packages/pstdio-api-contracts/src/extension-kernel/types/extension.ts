@@ -1,5 +1,5 @@
 import type { Localizable } from "../l10n";
-import type { CommandRef } from "./commands";
+import type { CommandRef, ImplementedContract } from "./commands";
 import type { ResourceHierarchyProvider, ResourceKindDefinition } from "./composition";
 import type { CommandMiddlewareHandler, CommandRunHandler, EventContext, ExtensionContextBase } from "./context";
 import type { ContributionDefinition, ResourceKindRef, ViewRef } from "./contribution-identity";
@@ -140,6 +140,14 @@ export interface CommandStreamDeclaration<TChunk extends JsonValue = JsonValue> 
   readonly chunk?: TChunk;
 }
 
+// A collection can forget a checked command's result type. A fresh contract
+// declaration still needs a concrete result before that erasure.
+type DeclaredContract<P extends object, R> = 0 extends 1 & R
+  ? ImplementedContract<P, never>
+  : unknown extends R
+    ? ImplementedContract<P, never> & { readonly result?: never }
+    : ImplementedContract<P, R>;
+
 export interface CommandDefinition<
   TSchema extends ParamObjectSchema | undefined = ParamObjectSchema | undefined,
   TResult = unknown,
@@ -178,7 +186,19 @@ export interface CommandDefinition<
   /** Declares a read eligible to run while its webview is retained. */
   readOnly?: true;
   stream?: CommandStreamDeclaration<TChunk>;
-  run: CommandRunHandler<SchemaParams<TSchema>, TResult, TSettings, TChunk>;
+  /**
+   * Contracts this command fulfils. Other extensions find it with `ctx.commands.discover`.
+   * Erased command collections accept all result types. defineCommand checks each concrete handler.
+   */
+  implements?: readonly DeclaredContract<SchemaParams<TSchema>, NoInfer<TResult>>[];
+  // Only a heterogeneous collection has an `any` schema. Preserve each
+  // command's own parameter type when checking its handler in that collection.
+  run: CommandRunHandler<
+    0 extends 1 & TSchema ? NonNullable<TSchema> : SchemaParams<TSchema>,
+    TResult,
+    TSettings,
+    TChunk
+  >;
 }
 
 /**

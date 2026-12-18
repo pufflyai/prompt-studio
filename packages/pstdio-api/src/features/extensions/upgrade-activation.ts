@@ -4,6 +4,7 @@ import { apiLogger } from "../../lib/logger";
 import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { provisionProjectWorkspaces } from "../workspaces/provision-coordinator";
 import type { ExtensionsRouteDeps } from "./deps";
+import { blocksActivation } from "./extension-diagnostics";
 import { compatibilityError } from "./project-extension-instance";
 import {
   ExtensionRuntimeLoadFailedError,
@@ -108,9 +109,7 @@ export const isUpgradeActivated = (snapshot: ProjectExtensionRuntimeSnapshot | n
         typeof metadata?.packagePath === "string" &&
         canonicalSourcePath(metadata.packagePath) === canonicalSourcePath(current.installedSource.source_path),
     );
-  return (
-    Boolean(targetSelected || targetOverridden) && !diagnosticForTarget.some(({ severity }) => severity === "error")
-  );
+  return Boolean(targetSelected || targetOverridden) && !diagnosticForTarget.some(blocksActivation);
 };
 
 export const completeUpgradeActivation = async (

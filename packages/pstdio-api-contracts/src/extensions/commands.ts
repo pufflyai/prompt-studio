@@ -16,8 +16,12 @@ export const extensionCommandRecordSchema = z.object({
   /** Structured identity for clients that retain historical contribution references. */
   localId: z.string().optional(),
   extensionId: z.string(),
+  /** The extension's display name, or its package name. */
+  extensionName: z.string().optional(),
   title: localizableStringSchema,
   description: localizableStringSchema.optional(),
+  /** Runtime ids of the contracts this command implements. */
+  implements: z.array(z.string()).optional(),
   cliPath: z.string().optional(),
   cliAliases: z.array(z.string()).optional(),
   examples: z.array(z.string()).optional(),

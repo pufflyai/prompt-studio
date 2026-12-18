@@ -149,7 +149,7 @@ export {
 } from "./page-url";
 export { params } from "./params";
 export { type QualifiedRef, qualifyRef } from "./qualify-ref";
-export { artifactChanged, commandEvent, commandRef, eventRef } from "./refs";
+export { artifactChanged, commandEvent, commandRef, contractRef, contractRefId, eventRef } from "./refs";
 export { resourceKey } from "./resource-key";
 export { applySessionMessagePatch, type SessionMessagePatch } from "./session-message-patch";
 export {
@@ -159,13 +159,14 @@ export {
   type TerminalSessionExit,
 } from "./terminal-session-bridge";
 export type { WebviewAccountClient } from "./webview-account-client";
-export { type ArtifactMountKey, artifactMountId, artifactsRead } from "./webview-capabilities";
+export { type ArtifactMountKey, artifactMountId, artifactsRead, commandsDiscover } from "./webview-capabilities";
 export {
   createWebviewClient,
   type WebviewArtifactsClient,
   type WebviewClient,
   type WebviewClientOptions,
   type WebviewCommandsClient,
+  type WebviewContractsClient,
   type WebviewSettingsClient,
 } from "./webview-client";
 export type {
