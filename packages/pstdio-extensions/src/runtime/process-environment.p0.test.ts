@@ -149,3 +149,17 @@ test("old grants and workers cannot expose short runtime credentials", () => {
   expect(() => createExtensionProcessEnvironment(host, {}, "win32", ["pst_api_token"])).toThrow("reserved");
   expect(createExtensionProcessEnvironment(host, {}, "linux", ["PST_PLUGIN"])).toEqual({ PST_PLUGIN: "plugin" });
 });
+
+test("an explicitly granted legacy provider name works without exposing a host token", () => {
+  const grant = ["PST_API_TOKEN"];
+  const host = { PST_API_TOKEN: "provider" };
+  expect(createBackendWorkerEnvironment(host)).toEqual({});
+  expect(createExtensionProcessEnvironment(host, {}, "linux")).toEqual({});
+  expect(createExtensionProcessEnvironment(host, {}, "linux", grant)).toEqual(host);
+  expect(createExtensionProcessEnvironment({ pst_api_token: "provider" }, {}, "win32", grant)).toEqual(host);
+  for (const original of ["PSTDIO_API_TOKEN", "pstdio_invocation_token", "PSTDIO_AUTOMATION_TOKEN"]) {
+    expect(() => createExtensionProcessEnvironment({ ...host, [original]: "provider" }, {}, "win32", grant)).toThrow(
+      "reserved",
+    );
+  }
+});
