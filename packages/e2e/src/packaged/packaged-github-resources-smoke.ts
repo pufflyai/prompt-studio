@@ -62,6 +62,7 @@ export const expectGithubResources = async (input: {
   const openings = await client.projects.resolveResourceOpenings(
     input.projectId,
     peers.items.map((edge) => edge.target),
+    { includeWeb: true },
   );
   expect(openings).toHaveLength(2);
   for (const entry of openings) expect(entry.target).toEqual({ kind: "href", href: entry.resource.id });
