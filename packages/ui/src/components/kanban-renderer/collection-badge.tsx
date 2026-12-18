@@ -7,6 +7,9 @@ import { Tooltip } from "../primitives/tooltip";
 export interface CollectionBadgeProps {
   label: string;
   icon?: string;
+  iconColor?: string;
+  iconLabel?: string;
+  external?: boolean;
   color?: string;
   tooltip?: string;
   onClick?: () => void;
@@ -32,15 +35,26 @@ const resolveIcon = (name: string | undefined) => {
 };
 
 export const CollectionBadge = (props: CollectionBadgeProps) => {
-  const { label, icon, color, tooltip, onClick } = props;
+  const { label, icon, iconColor, iconLabel, external, color, tooltip, onClick } = props;
   const BadgeIcon = resolveIcon(icon);
+  const name = tooltip ?? label;
+  const accessibleName = [
+    name,
+    iconLabel && !name.includes(iconLabel) ? iconLabel : undefined,
+    external ? "Opens in browser" : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const content = (
     <>
-      {BadgeIcon ? <Icon as={BadgeIcon} boxSize="3.5" flexShrink={0} aria-hidden="true" /> : null}
+      {BadgeIcon ? <Icon as={BadgeIcon} color={iconColor} boxSize="3.5" flexShrink={0} aria-hidden="true" /> : null}
       <Text as="span" textStyle="label/XS/medium" minW="0" maxW="10rem" truncate>
         {label}
       </Text>
+      {external && onClick ? (
+        <Icon as={lucideIcons.ArrowUpRight} boxSize="3.5" flexShrink={0} aria-hidden="true" />
+      ) : null}
     </>
   );
 
@@ -64,7 +78,7 @@ export const CollectionBadge = (props: CollectionBadgeProps) => {
     <Badge asChild {...sharedProps} cursor="pointer">
       <button
         type="button"
-        aria-label={tooltip}
+        aria-label={accessibleName}
         onClick={(event) => {
           event.stopPropagation();
           onClick();

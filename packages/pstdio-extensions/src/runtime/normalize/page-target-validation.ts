@@ -1,4 +1,5 @@
 import {
+  isNavigationTarget,
   type NavigationTarget,
   type NavigationTargetPage,
   type NavigationTargetPanel,
@@ -288,6 +289,7 @@ export const validatePageNavigationTargets = (runtime: Accumulator) => {
 
 /** Check returned owner navigation against the enabled runtime without changing its diagnostics. */
 export const isRuntimeNavigationTargetAvailable = (runtime: Accumulator, target: NavigationTarget): boolean => {
+  if (target.kind === "href") return isNavigationTarget(target);
   if (target.kind === "compound")
     return target.targets.every((item) => isRuntimeNavigationTargetAvailable(runtime, item));
   if (target.kind !== "page" && target.kind !== "panel") return false;

@@ -134,3 +134,42 @@ test("opener targets cannot disguise foreign host records in pages, panels, pare
     await fixture.close();
   }
 });
+
+test("website resources keep valid owner links and open only through configured openers", async () => {
+  const fixture = await createOpeningBoundaryFixture();
+  try {
+    await fixture.install(
+      "reader",
+      `{
+      commands:[
+        {id:"describe",title:"Describe",run:(_,p)=>p.resources.map(resource=>({resource,target:{kind:"href",href:resource.id}}))},
+        {id:"open",title:"Open",run:ctx=>({kind:"href",href:ctx.resource.id})}
+      ],
+      resourceKinds:[{id:"item",resolveMany:{kind:"command",id:"describe"}}]
+    }`,
+    );
+    const projectId = fixture.project.id;
+    const refs = ["https://example.org/items/42", "file:///tmp/other"].map((id) => ({
+      extensionId: "example.reader",
+      type: "item",
+      id,
+    }));
+    const api = createResourcesApi(fixture.deps, { projectId, extensionId: "example.reader" });
+    const target = { kind: "href" as const, href: refs[0]!.id };
+    expect((await api.resolveMany(refs)).map((item) => item.target)).toEqual([target, undefined]);
+    expect((await api.resolveOpenings(refs)).map((item) => item.target)).toEqual([undefined, undefined]);
+    await fixture.deps.projectInfoService.write(projectId, {
+      composition: JSON.stringify({
+        resourceOpeners: [
+          {
+            resourceKind: { kind: "resource-kind", id: "item", extensionId: "example.reader" },
+            opener: { kind: "command", id: "open", extensionId: "example.reader" },
+          },
+        ],
+      }),
+    });
+    expect((await api.resolveOpenings(refs)).map((item) => item.target)).toEqual([target, undefined]);
+  } finally {
+    await fixture.close();
+  }
+});

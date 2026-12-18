@@ -137,6 +137,38 @@ describe("collectDisplayCustomSlots", () => {
     expect(collectDisplayCustomSlots(row, renderedAttributes, ["diffOverview"])).toEqual([]);
   });
 
+  it("keeps status and marks only external badge destinations", () => {
+    const row = {
+      id: "1",
+      title: "Ticket",
+      attributes: {
+        workspaceItems: [
+          {
+            id: "run",
+            label: "Build",
+            resource: { type: "ci-run", id: "42", icon: "circle-x", iconLabel: "Failed", iconColor: "fg.error" },
+            action: { kind: "href", href: "https://example.com/42" },
+          },
+          {
+            id: "local",
+            label: "Workspace",
+            action: { kind: "page" },
+            target: { kind: "href", href: "https://example.com/old" },
+          },
+        ],
+      },
+    };
+    const slot = renderBadgeListDisplay(badgeListAttributes[0]!, "run", row, undefined, () => () => {});
+    if (!Array.isArray(slot)) throw Error("Missing rendered badges");
+    expect(slot[0].props).toMatchObject({
+      external: true,
+      icon: "circle-x",
+      iconLabel: "Failed",
+      iconColor: "fg.error",
+    });
+    expect(slot[1].props.external).toBeFalsy();
+  });
+
   it("exposes every badge list resource", () => {
     const row: KanbanRendererRow = {
       id: "1",

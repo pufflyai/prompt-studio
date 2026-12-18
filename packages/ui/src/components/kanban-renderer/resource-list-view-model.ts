@@ -1,5 +1,7 @@
 import type { ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
 import { normalizeSubGroupings } from "pstdio-api-contracts/collections";
+import type { ComponentType } from "react";
+import { resolveIconComponent } from "../../utils/resolve-icon-component";
 import type { CollectionPageControl } from "../collection-view/collection-page";
 import { withTitleField } from "../collection-view/collection-view-fields";
 import { groupRowsByField } from "../collection-view/collection-view-grouping";
@@ -49,6 +51,15 @@ export const resourceListRowId = (id: string) => JSON.stringify(["resource", id]
 export const countResourceListRows = (items: KanbanRendererListItem[]): number =>
   items.reduce((total, item) => total + (item.isGroup ? countResourceListRows(item.children ?? []) : 1), 0);
 
+const resourceIcon = (name?: string) => {
+  const icon: ComponentType | undefined = name ? resolveIconComponent(name) : undefined;
+  return icon ?? getIconComponent(name);
+};
+const resourceStatusColor = (resource: unknown) => {
+  if (resource && typeof resource === "object" && "iconColor" in resource && typeof resource.iconColor === "string")
+    return resource.iconColor;
+};
+
 export const buildResourceListItems = (input: ResourceListItemsInput): KanbanRendererListItem[] => {
   const { rows, attributes, filter, sorts, search, onRowClick, getRowContextMenuActions, onCreate } = input;
   const settings = resourceListSettings(input.settings);
@@ -70,7 +81,8 @@ export const buildResourceListItems = (input: ResourceListItemsInput): KanbanRen
     expandOnClick: false,
     eyebrow: typeof row.attributes.id === "string" ? row.attributes.id : undefined,
     highlight: search,
-    statusIcon: getIconComponent(row.icon),
+    statusIcon: resourceIcon(row.icon),
+    statusColor: resourceStatusColor(row.resource),
     badges: collectDisplayBadges(row, attributes, properties),
     customSlots: collectDisplayCustomSlots(row, attributes, properties),
     onBadgeChange: input.onAttributeChange

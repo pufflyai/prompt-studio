@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Circle, Monitor } from "lucide-react";
+import { Circle, CircleX, Monitor } from "lucide-react";
 import { flattenKanbanRendererListItems } from "./kanban-renderer-list";
 import { buildResourceListItems, countResourceListRows, resourceListSettings } from "./resource-list-view-model";
 import type { AttributeDescriptor, KanbanRendererRow } from "./types";
@@ -316,4 +316,25 @@ test("group note actions remain independent from creation and expansion", () => 
   items[0].onNoteClick?.();
   expect(opened).toBe(true);
   expect(items[0].onCreate).toBeUndefined();
+});
+
+test("resource lists keep the status icon and semantic color supplied by the owner", () => {
+  const [run] = buildResourceListItems({
+    rows: [
+      {
+        id: "42",
+        title: "Job",
+        icon: "circle-x",
+        resource: { type: "run", id: "42", icon: "circle-x", iconColor: "fg.error" },
+        attributes: {},
+      },
+    ],
+    attributes: [],
+    settings: resourceListSettings({}),
+    filter: { conjunction: "and", rules: [] },
+    sorts: [],
+    search: "",
+  });
+  expect(run.statusColor).toBe("fg.error");
+  expect(run.statusIcon).toBe(CircleX);
 });

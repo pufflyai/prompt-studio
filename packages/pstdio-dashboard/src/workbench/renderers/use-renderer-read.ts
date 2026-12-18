@@ -35,6 +35,9 @@ interface RendererReadOptions<T> {
   subscribe?(listener: () => void): Disposable | (() => void);
 }
 
+const rendererScopeKey = <T>(options: RendererReadOptions<T>) =>
+  JSON.stringify([options.queryScope, options.sourceId, options.dependency, options.queryEvents]);
+
 interface ReadState<T> {
   queryKey: string;
   request?: symbol;
@@ -77,14 +80,14 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
   const { workbench, ownerKey, queryKey, refreshKey } = options;
   const enabled = !useContext(ViewPreviewContext) && options.enabled !== false;
   const connected = useWorkbenchConnection();
-  const scopeKey = JSON.stringify([options.queryScope, options.sourceId, options.dependency, options.queryEvents]);
+  const scopeKey = rendererScopeKey(options);
   const [scopeRevision, setScopeRevision] = useState(0);
   const identity = JSON.stringify([queryKey, scopeKey, scopeRevision]);
   const cacheKey = JSON.stringify([queryKey, refreshKey]);
   const warm = enabled ? workbench.views.reads.peek<T>({ ...options, queryKey: cacheKey }) : undefined;
   const [state, setState] = useState(() => readState(identity, cacheKey, warm));
   const retryRef = useRef<(() => Promise<void>) | undefined>(undefined);
-  const refreshRef = useRef<((reason?: "observe") => Promise<void>) | undefined>(undefined);
+  const refreshRef = useRef<((reason?: "observe" | "refresh") => Promise<void>) | undefined>(undefined);
   const lastRefreshKey = useRef(refreshKey);
   const callbacks = useRef(options);
   // Created once in state, not read from a ref during render, so React Compiler keeps `retry` and
@@ -143,7 +146,7 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
         }
       },
     };
-    const refresh = (reason?: "retry" | "observe") => {
+    const refresh = (reason?: "retry" | "observe" | "refresh") => {
       clearReconnectTimer();
       if (owner.pending()) return Promise.resolve();
       const current = callbacks.current;
@@ -151,7 +154,8 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
       setState((previous) => {
         if (previous.queryKey !== identity) return readState(identity, cacheKey, warm);
         // Event-driven refreshes retain the loaded view too. Reconciliation is not another page load.
-        if (reason === "observe" && previous.value !== undefined && !previous.error) return previous;
+        if ((reason === "observe" || reason === "refresh") && previous.value !== undefined && !previous.error)
+          return previous;
         // Keep a transport failure active until a response arrives, including across automatic retries.
         const error = previous.error instanceof PstdioConnectionError ? previous.error : undefined;
         return { ...previous, loading: true, error };
@@ -182,19 +186,13 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
           },
           load: (signal, publish) => {
             const latest = callbacks.current;
-            const latestScope = JSON.stringify([
-              latest.queryScope,
-              latest.sourceId,
-              latest.dependency,
-              latest.queryEvents,
-            ]);
             // Presentation enrichment can update the loader without changing its query.
             // A surviving peer must still use the original scope after this presenter leaves it.
             const sameQuery =
               latest.workbench === workbench &&
               latest.queryKey === queryKey &&
               latest.refreshKey === current.refreshKey &&
-              latestScope === scopeKey;
+              rendererScopeKey(latest) === scopeKey;
             return (sameQuery ? latest : current).load(signal, publish, owner.value());
           },
           onProgress: (value: T) => {
@@ -259,6 +257,7 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
     acceptedValue: warm?.error ? current.value : (warm?.data ?? previousAccepted ?? current.value),
     error: connectionLost ? undefined : current.error?.message,
     loading: current.loading || (connectionLost && current.value === undefined),
+    refreshInBackground: () => refreshRef.current?.("refresh"),
     retry: () => retryRef.current?.() ?? Promise.resolve(),
     holdRefresh,
     mutate: (update: (value: T) => T, save: () => Promise<void> | void) => {

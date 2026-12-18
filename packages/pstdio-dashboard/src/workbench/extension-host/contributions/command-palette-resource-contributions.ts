@@ -1,5 +1,5 @@
 import type { WorkbenchExtensionCommandPaletteResourceRecord } from "@pstdio/sdk/api";
-import type { NavigationTarget, ResourceRef } from "@pstdio/sdk/extensions";
+import { isNavigationTarget, type NavigationTarget, type ResourceRef } from "@pstdio/sdk/extensions";
 import { text } from "pstdio-extensions/workbench";
 import type { CommandPaletteResourceResult, Disposable } from "../../model";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
@@ -62,26 +62,41 @@ const toResult = (
   record: WorkbenchExtensionCommandPaletteResourceRecord,
   groupLabel: string,
   item: ResourceItem,
-): CommandPaletteResourceResult => ({
-  id: `${record.id}:${item.id}`,
-  resource: (() => {
-    const resource = targetResource(item.target);
-    return resource
-      ? {
-          ...resource,
-          projectId: resource.projectId ?? context.projectId,
-          extensionId: resource.extensionId ?? record.extensionId,
-        }
-      : undefined;
-  })(),
-  label: item.label,
-  description: item.description,
-  icon: item.icon,
-  indicator: item.indicator,
-  keywords: item.keywords,
-  group: groupLabel,
-  activate: () => activateTarget(context, record, item),
-});
+): CommandPaletteResourceResult => {
+  const target = item.target.kind === "href" && isNavigationTarget(item.target) ? item.target : undefined;
+  return {
+    id: `${record.id}:${item.id}`,
+    target,
+    resource: (() => {
+      // A URL can be both the resource ID and its external destination.
+      if (target && record.resourceKind && item.id === target.href) {
+        return {
+          type: record.resourceKind,
+          id: item.id,
+          extensionId: record.resourceKindExtensionId ?? record.extensionId,
+          projectId: context.projectId,
+          label: item.label,
+          icon: item.icon,
+        };
+      }
+      const resource = targetResource(item.target);
+      return resource
+        ? {
+            ...resource,
+            projectId: resource.projectId ?? context.projectId,
+            extensionId: resource.extensionId ?? record.extensionId,
+          }
+        : undefined;
+    })(),
+    label: item.label,
+    description: item.description,
+    icon: item.icon,
+    indicator: item.indicator,
+    keywords: item.keywords,
+    group: groupLabel,
+    activate: () => activateTarget(context, record, item),
+  };
+};
 export const registerWorkbenchExtensionCommandPaletteResources = (
   context: WorkbenchExtensionCommandContext,
   records: readonly WorkbenchExtensionCommandPaletteResourceRecord[],

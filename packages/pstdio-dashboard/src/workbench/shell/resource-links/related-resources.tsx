@@ -3,7 +3,8 @@ import { type ResourceRef, type ResourceRole, resourceKey } from "@pstdio/sdk/ex
 import { AlertMessage, ScopedDialog as Dialog, ListRow, ScrollArea } from "@pstdio/ui";
 import { useEffect, useRef, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
-import { WorkbenchIcon } from "../shared/icon";
+import { WorkbenchResourcePaletteIcon } from "../command-palette/resource-palette";
+import { externalLinkIcon, WorkbenchIcon } from "../shared/icon";
 import { ResourceLinkPicker } from "./resource-link-picker";
 import { ResourceLinkProgress } from "./resource-link-progress";
 import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
@@ -29,18 +30,24 @@ const RelatedResourceListRow = (props: {
   const pendingLabel = pending === "unconfirmed" ? translate("unconfirmed") : translate("linking");
   const state = pending ? pendingLabel : undefined;
   const availability = state ?? (candidate.open ? undefined : "Unavailable");
+  const { resource } = candidate;
+  const label = resource.label ?? resource.shorthand ?? `${resource.type}: ${resource.id}`;
+  const status = resource.iconLabel && !label.includes(resource.iconLabel) ? resource.iconLabel : undefined;
   return (
     <ListRow
-      label={
-        candidate.resource.label ??
-        candidate.resource.shorthand ??
-        `${candidate.resource.type}: ${candidate.resource.id}`
-      }
-      description={[incoming ? "Incoming" : "Outgoing", edge.target.role ?? "context", availability]
+      label={label}
+      description={[incoming ? "Incoming" : "Outgoing", edge.target.role ?? "context", status, availability]
         .filter(Boolean)
         .join(" · ")}
       tooltip={`${candidate.resource.extensionId ?? "pstdio"} · ${candidate.resource.type}: ${candidate.resource.id}`}
-      icon={<WorkbenchIcon name={candidate.resource.icon ?? "file-text"} />}
+      icon={
+        <WorkbenchResourcePaletteIcon
+          icon={candidate.resource.icon ?? "file-text"}
+          iconLabel={candidate.resource.iconLabel}
+          iconColor={candidate.resource.iconColor}
+        />
+      }
+      endContent={externalLinkIcon(candidate.target)}
       onActivate={
         candidate.open
           ? () => {
@@ -61,7 +68,7 @@ const RelatedResourceListRow = (props: {
                   {
                     id: "open",
                     label: translate("openResource"),
-                    icon: <WorkbenchIcon name="arrow-up-right" />,
+                    icon: <WorkbenchIcon name={candidate.target?.kind === "href" ? "arrow-up-right" : "arrow-right"} />,
                     disabled: !candidate.open,
                     onAction: () => void onOpen(candidate),
                   },

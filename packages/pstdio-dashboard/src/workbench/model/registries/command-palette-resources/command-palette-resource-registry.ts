@@ -1,6 +1,7 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { createDisposable, type Disposable } from "../../shared/disposable";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
+import type { NavigationTargetHref } from "../navigation/navigation-registry";
 
 export const resourcePickerLimit = 20;
 
@@ -33,6 +34,7 @@ export interface CommandPaletteResourceQueryContext {
 export interface CommandPaletteResourceResult {
   id: string;
   resource?: ResourceRef;
+  target?: NavigationTargetHref;
   label: string;
   description?: string;
   icon?: string;

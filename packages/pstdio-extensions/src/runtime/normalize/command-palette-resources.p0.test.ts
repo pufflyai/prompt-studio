@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { defineCommandPaletteResource, defineExtension, defineResourceKind } from "@pstdio/sdk/extensions";
+import { workbenchExtensionMetadataSchema } from "pstdio-api-contracts";
+import { createWorkbenchExtensionMetadata } from "../../workbench/metadata/workbench-extension-metadata";
 import type { LoadedExtensionSource } from "../loader";
 import { normalizeExtensionSources } from "./index";
 
@@ -53,5 +55,24 @@ describe("normalizeExtensionSources command palette resources", () => {
 
     expect(runtime.commandPaletteResources).toEqual([]);
     expect(runtime.diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_command_palette_resource" }));
+  });
+});
+
+test("palette metadata preserves a foreign kind owner even with a matching local kind", () => {
+  const local = defineResourceKind({ id: "item" });
+  const provider = defineCommandPaletteResource({
+    id: "items",
+    title: "Items",
+    resourceKind: { ...local.ref, extensionId: "example.owner" },
+    query: async () => ({ items: [] }),
+  });
+  const runtime = normalizeExtensionSources([
+    wrap(defineExtension({ resourceKinds: [local], commandPaletteResources: [provider] })),
+  ]);
+  const metadata = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
+  expect(metadata.commandPaletteResources?.[0]).toMatchObject({
+    extensionId: "pstdio.planner",
+    resourceKind: "item",
+    resourceKindExtensionId: "example.owner",
   });
 });

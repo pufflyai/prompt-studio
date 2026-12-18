@@ -24,6 +24,7 @@ const bindingFor = (bindings: ResourceOpener[], resource: ResourceRef) =>
     ({ resourceKind }) => resourceKind.extensionId === resource.extensionId && resourceKind.id === resource.type,
   );
 const openingItems = (target: NavigationTarget) => {
+  if (target.kind === "href") return [];
   const pending: NavigationTarget[] = [target];
   const items: Extract<NavigationTarget, { kind: "page" | "panel" }>[] = [];
   while (pending.length) {
@@ -48,6 +49,7 @@ const canonicalOpeningTarget = async (
   requested: NavigationTarget,
   extensionId: string,
 ) => {
+  if (requested.kind === "href") return { kind: "href" as const, href: requested.href };
   const sources = openingItems(requested);
   if (!sources) return undefined;
   const target = qualifyNavigationTarget(requested, extensionId, input.projectId);

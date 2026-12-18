@@ -108,7 +108,7 @@ export const useTreeData = (
   useEffect(() => {
     for (const id of treeState?.expandedNodeIds ?? []) loadChildren(id, false);
   });
-  useTreeResourceRefresh(workbench, pages, read.retry);
+  useTreeResourceRefresh(workbench, pages, read.retry, read.refreshInBackground);
   const renderer = getWorkbenchRenderers(workbench).getTreeRenderer(treeViewId);
   const movement = useTreeMovement({
     workbench,

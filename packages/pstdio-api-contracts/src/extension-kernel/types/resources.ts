@@ -6,7 +6,7 @@ import type { PageOpenIntent } from "./pages";
 
 export interface ResourceResolution {
   resource: ResourceRef;
-  target?: Extract<NavigationTarget, { kind: "page" | "panel" | "compound" }>;
+  target?: Extract<NavigationTarget, { kind: "page" | "panel" | "compound" | "href" }>;
 }
 
 export interface RelatedResourceOpening {

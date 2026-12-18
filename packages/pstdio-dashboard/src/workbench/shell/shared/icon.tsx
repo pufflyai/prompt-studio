@@ -1,5 +1,6 @@
 import { Icon, type IconProps } from "@chakra-ui/react";
 import { resolveIconComponent } from "@pstdio/ui";
+import { workbenchText } from "@/workbench/model/shared/localization";
 
 export interface WorkbenchIconProps extends Omit<IconProps, "as" | "size"> {
   name?: string;
@@ -17,3 +18,14 @@ export const WorkbenchIcon = (props: WorkbenchIconProps) => {
     <Icon as={IconComponent} boxSize={typeof size === "number" ? `${size}px` : size} aria-hidden="true" {...rest} />
   );
 };
+
+export const externalLinkIcon = (target?: { kind: string }) =>
+  target?.kind === "href" ? (
+    <WorkbenchIcon
+      name="arrow-up-right"
+      color="fg.muted"
+      aria-hidden={false}
+      role="img"
+      aria-label={workbenchText("opensInBrowser")}
+    />
+  ) : undefined;

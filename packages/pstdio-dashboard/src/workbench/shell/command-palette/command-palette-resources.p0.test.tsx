@@ -13,14 +13,15 @@ test("resource search completes while parent renders replace the close callback"
     title: "Notes",
     query: async ({ query }) => {
       queries.push(query);
-      return query === title ? [{ id: "first", label: title, activate: () => {} }] : [];
+      return query === title ? [{ id: "first", label: title, description: "Synced", activate: () => {} }] : [];
     },
   });
   const Search = ({ onClose }: { onClose: () => void }) => {
     const entries = useWorkbenchCommandPaletteResourceEntries({ workbench, query: title, open: true, onClose });
-    return entries.map(({ id, label, onActivate }) => (
+    return entries.map(({ id, label, description, onActivate }) => (
       <button key={id} type="button" onClick={onActivate}>
         {label}
+        {description}
       </button>
     ));
   };
@@ -42,7 +43,7 @@ test("resource search completes while parent renders replace the close callback"
     }
     expect(queries).toEqual([title]);
     const result = tree!.root.findByType("button");
-    expect(result.props.children).toBe(title);
+    expect(result.children).toEqual([title]);
     await act(async () => {
       jest.advanceTimersByTime(150);
       result.props.onClick();

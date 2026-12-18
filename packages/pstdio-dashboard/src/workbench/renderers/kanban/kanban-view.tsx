@@ -22,6 +22,7 @@ import { rendererResourceDependency } from "../../model/registries/renderers/ren
 import { reportUserActionError } from "../../model/shared/run-user-action";
 import { setWorkbenchSelection } from "../../model/workbench-context";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-params-dialog";
+import { useLiveResourceRefresh } from "../../shell/shared/use-live-resource-refresh";
 import { useOperationAuthority } from "../../shell/shared/use-operation-authority";
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
 import {
@@ -44,6 +45,7 @@ import type { ReactRegisteredKanbanRendererContribution } from "./kanban-present
 import { loadKanbanRows, resolveKanbanQueryPresentation } from "./kanban-query-result";
 import { boardCreations, createRowWithRefreshHold } from "./kanban-view-creations";
 import { resolveKanbanRendererStorageKey } from "./kanban-view-storage";
+import { hasLiveRow } from "./live-row";
 import { projectAcknowledgedMove } from "./project-kanban-move-counts";
 import {
   kanbanBoardAwaitsSettling,
@@ -130,6 +132,12 @@ const useBoardViewSettings = (contribution: ReactRegisteredKanbanRendererContrib
     provider,
   );
   return { provider, viewsSource, storedSettings, filter, sorts, views };
+};
+
+const useAcceptedRows = (accepted: KanbanReadResult | undefined, visible: boolean | undefined, refresh: () => void) => {
+  const rows = accepted?.rows ?? emptyRows;
+  useLiveResourceRefresh(visible !== false && rows.some(hasLiveRow), refresh);
+  return rows;
 };
 
 export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
@@ -246,7 +254,7 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
     subscribe: contribution.subscribe,
   });
   const accepted = read.acceptedValue?.laneKey === laneKey ? read.acceptedValue : undefined;
-  const acceptedRows = accepted?.rows ?? emptyRows;
+  const acceptedRows = useAcceptedRows(accepted, props.visible, read.refreshInBackground);
   const mutations = useCollectionOperations<KanbanReadResult>(workbench, query, acceptedRows, (snapshot, move) =>
     projectAcknowledgedMove(snapshot, move, settings),
   );

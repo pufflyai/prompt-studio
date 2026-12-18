@@ -3,7 +3,9 @@ import { type ResourceRole, resourceKey } from "@pstdio/sdk/extensions";
 import { AlertMessage, ListRow, ScopedMenu as Menu, ScrollArea } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
-import { WorkbenchIcon } from "../shared/icon";
+import { WorkbenchResourcePaletteIcon } from "../command-palette/resource-palette";
+import { externalLinkIcon, WorkbenchIcon } from "../shared/icon";
+import { useLiveResourceRefresh } from "../shared/use-live-resource-refresh";
 import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
 
 interface ResourceLinkPickerProps {
@@ -24,6 +26,10 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [revision, setRevision] = useState(0);
+  useLiveResourceRefresh(
+    !busy && !loading && results.some((item) => item.target?.kind === "href" && item.indicator),
+    () => setRevision((value) => value + 1),
+  );
   useEffect(
     () =>
       service.subscribe(() => {
@@ -35,7 +41,6 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
     void revision;
     let cancelled = false;
     const controller = new AbortController();
-    setLoading(true);
     setError(undefined);
     const timer = setTimeout(() => {
       void service
@@ -70,6 +75,7 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
         placeholder={translate("searchResourcesPlaceholder")}
         value={query}
         onChange={(event) => {
+          setLoading(true);
           setQuery(event.target.value);
           setSelected(undefined);
           setResults([]);
@@ -93,7 +99,15 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
             key={resourceKey(item.resource)}
             label={item.resource.label ?? item.resource.shorthand ?? item.resource.id}
             description={item.description}
-            icon={<WorkbenchIcon name={item.resource.icon ?? "file-text"} />}
+            icon={
+              <WorkbenchResourcePaletteIcon
+                icon={item.resource.icon ?? "file-text"}
+                iconLabel={item.resource.iconLabel}
+                iconColor={item.resource.iconColor}
+                indicator={item.indicator}
+              />
+            }
+            endContent={externalLinkIcon(item.target)}
             isSelected={selected === item}
             onActivate={() => {
               if (!loading && !busy) setSelected(item);

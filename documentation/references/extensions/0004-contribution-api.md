@@ -64,9 +64,15 @@ Extension management and other available navigation remain usable. The public
 
 Each `resourceOpeners` entry binds a fully qualified resource kind to an ordinary
 page or command. An opener command reads `ctx.resource` and returns a normal page,
-panel, or compound navigation target. It can belong to another extension than the
+panel, compound target, or HTTP(S) `href`. It can belong to another extension than the
 data owner. A missing opener or unavailable target makes the operation unavailable.
 Explicit navigation targets keep their declared destination.
+
+For a linkable web resource, declare the command palette provider's `resourceKind`
+and use the same canonical URL for the item's `id` and its `href` target. This lets
+the link picker preserve the resource identity. The owner's `resolveMany` can
+return metadata and the same web target. Configure a command opener for saved
+links in the project composition.
 
 Use `ctx.resources.resolveOpenings(refs)` or the SDK client's
 `projects.resolveResourceOpenings(projectId, refs)` for bare resource links.

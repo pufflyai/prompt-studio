@@ -46,7 +46,9 @@ export const searchLinkResources = async (
           ? [
               {
                 resource: { ...item.resource, label: item.label, icon: item.resource.icon ?? item.icon },
-                description: item.description,
+                target: item.target,
+                description:
+                  item.description ?? [item.group ?? group.title, item.indicator?.label].filter(Boolean).join(" · "),
                 indicator: item.indicator,
                 group: item.group ?? group.title,
                 open: () => item.activate(),
