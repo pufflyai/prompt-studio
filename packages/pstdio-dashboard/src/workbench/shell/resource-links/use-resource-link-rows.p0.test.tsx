@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import type { ResourceAnchorPage } from "@pstdio/sdk/extensions";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import type { ResourceLinkChangePreview, ResourceLinksService } from "./resource-links-types";
@@ -90,5 +90,56 @@ test("moving to a new link page detaches a held obsolete reconciliation read", a
     await act(async () => tree?.unmount());
     if (previous) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", previous);
     else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  }
+});
+
+test("linked status survives an omitted result and stops after completion", async () => {
+  const source = { type: "session", projectId: "project", extensionId: "pstdio", id: "source" };
+  const target = { ...source, type: "build", extensionId: "example", id: "run" };
+  let reads = 0;
+  let liveStatus = true;
+  const service: ResourceLinksService = {
+    list: async () => ({ items: [{ source, target }] }),
+    add: async () => {},
+    remove: async () => {},
+    resolve: async () =>
+      ++reads === 2
+        ? []
+        : [{ resource: { ...target, iconLabel: reads === 1 ? "Running" : "Succeeded", metadata: { liveStatus } } }],
+    search: async () => [],
+    subscribe: () => () => {},
+  };
+  let result: string | undefined;
+  const Probe = () => {
+    result = useResourceLinkRows(service, source).rows[0]?.candidate.resource.iconLabel;
+    return null;
+  };
+  let tree: ReactTestRenderer | undefined;
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  jest.useFakeTimers();
+  try {
+    await act(async () => {
+      tree = create(<Probe />);
+    });
+    expect(result).toBe("Running");
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(result).toBeUndefined();
+    liveStatus = false;
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(result).toBe("Succeeded");
+    await act(async () => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(reads).toBe(3);
+  } finally {
+    await act(async () => tree?.unmount());
+    jest.useRealTimers();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
   }
 });

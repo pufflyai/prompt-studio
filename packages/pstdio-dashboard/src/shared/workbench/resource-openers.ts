@@ -35,7 +35,7 @@ export const resolveDashboardResourceOpening = async (
   const [opening] = await getApiClient().projects.resolveResourceOpenings(
     projectId,
     [canonicalDashboardResource(resource, projectId)],
-    { signal },
+    { signal, includeWeb: true },
   );
   if (!opening?.target) throw new Error("The configured resource opener is unavailable");
   return opening;

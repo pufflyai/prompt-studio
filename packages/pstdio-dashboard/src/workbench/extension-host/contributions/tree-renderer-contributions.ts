@@ -213,6 +213,8 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
       label: text(section.label),
       actions: section.actions?.map((action) => mapAction(action, undefined, ctx)),
       collapsible: section.collapsible,
+      defaultExpanded: section.defaultExpanded,
+      groupsAsSections: section.groupsAsSections,
       emptyState: mapEmptyState(section),
       nodes: section.nodes.map((node) => mapNode(node, ctx)),
       nextPage: treePageLoader(input, record, ctx, { kind: "section", id: section.id }, mapNode, section.nextCursor),

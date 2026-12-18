@@ -597,3 +597,27 @@ test("a retained row keeps its actions when its destination page is removed", as
     await workbench.dispose();
   }
 });
+
+test("external destinations keep the resource status and add an outbound arrow only to web links", () => {
+  const workbench = createWorkbench();
+  const resource = { type: "ci-run", id: "42", icon: "circle-check", iconColor: "fg.success", iconLabel: "Succeeded" };
+  const section = toTreeListSection(
+    {
+      id: "links",
+      nodes: [
+        { id: "web", label: "Run", resource, target: { kind: "href", href: "https://example.org/run/42" } },
+        { id: "local", label: "Local", resource },
+        { id: "internal", label: "Internal", target: { kind: "href", href: "/projects/p/home" } },
+        { id: "ref", label: "Ref", target: { kind: "href", href: "pst://extension-resource/note/1" } },
+      ],
+    },
+    {},
+    { workbench },
+  );
+  expect(section.nodes[0]?.icon).toMatchObject({
+    props: { name: "circle-check", color: "fg.success", "aria-label": "Succeeded" },
+  });
+  expect(section.nodes[0]?.endContent).toMatchObject({ props: { children: { props: { name: "arrow-up-right" } } } });
+  expect(section.nodes[1]?.endContent).toBeUndefined();
+  for (const node of section.nodes.slice(2)) expect(node.endContent).toMatchObject({ props: { children: undefined } });
+});

@@ -18,12 +18,12 @@ export default defineExtension({
     }),
     defineSkill({
       id: "create-pstdio-extension",
-      title: "Create a pstdio extension",
+      title: "Create a pst extension",
       source: packageAsset("./skills/create-pstdio-extension", import.meta.url),
     }),
     defineSkill({
       id: "pstdio",
-      title: "Use pstdio",
+      title: "Use pst",
       source: packageAsset("./skills/pstdio", import.meta.url),
     }),
   ],

@@ -45,7 +45,11 @@ import {
   prepareExtensionCommandArgs,
 } from "./extension-command-handler";
 import { documentImageFiles } from "./extension-document-image-files";
-import { createDashboardKanbanAdapter, toDashboardExtensionResource } from "./extension-kanban-adapter";
+import {
+  createDashboardKanbanAdapter,
+  toDashboardExtensionResource,
+  toDashboardRowResource,
+} from "./extension-kanban-adapter";
 import { registerExtensionResourceHierarchy } from "./extension-resource-hierarchy";
 import { watchOpenExtensionResource } from "./extension-resource-sync";
 import { registerExtensionSetupShortcuts } from "./extension-setup-shortcuts";
@@ -210,7 +214,7 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
         textEditing: getApiClient().textEditing,
         dataTableAdapter: {
           resolveRowResource: (_record, row) =>
-            toDashboardExtensionResource(row.resource, input.projectId, input.metadata.resourceKinds),
+            toDashboardRowResource(row.resource, input.projectId, input.metadata.resourceKinds),
           createViewsProvider: (record) => createSharedTableViews(input.projectId, record, input.metadata),
         },
         menuSlotsById: menuResult.menuSlotsById,

@@ -167,6 +167,11 @@ export const documentFilesFor = (db: object, database?: string) => {
   return files;
 };
 
+export const documentFileRootFor = (client: object) => {
+  const files = documentFilesFor(client);
+  return fileRoots.get(files) ?? files;
+};
+
 type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 /** Root reads join the same queue as writes/collection; existing transactions keep their lifetime. */
 export const withDocumentFileTransaction = <T>(client: object, run: (tx: Transaction) => Promise<T>) =>

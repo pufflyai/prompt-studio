@@ -25,7 +25,7 @@ import { runUserAction } from "../../model/shared/run-user-action";
 import { WorkbenchShortcutHint } from "../../shell/keybindings/shortcut-hint";
 import { ActivityDot } from "../../shell/resource-changes/activity-dot";
 import { resourceChangesFor } from "../../shell/resource-changes/change-store";
-import { WorkbenchIcon } from "../../shell/shared/icon";
+import { externalLinkIcon, WorkbenchIcon } from "../../shell/shared/icon";
 import { createTreeActionItems, createTreeContextMenuItems, type TreeActionParamsRequest } from "./tree-actions";
 import { createTreeCopyLinkAction } from "./tree-copy-link";
 import { mergeTreeResourceMenu } from "./tree-resource-menu";
@@ -119,6 +119,18 @@ const resolveTreeNodeEndContent = (node: TreeNode, resource: ResourceRef | undef
   }
   return <DiffBubble additions={additions} deletions={deletions} variant="ghost" size="small" />;
 };
+const treeEndContentWithLink = (node: TreeNode, resource: ResourceRef | undefined) => {
+  const content = resolveTreeNodeEndContent(node, resource);
+  const arrow = externalLinkIcon(node.target);
+  if (!arrow || !content) return arrow ?? content;
+  return (
+    <>
+      {content}
+      {arrow}
+    </>
+  );
+};
+
 const toTreeListSectionEmptyNode = (section: TreeViewSection): TreeListNode | undefined => {
   if (!section.emptyState || section.nodes.length > 0) return undefined;
   return {
@@ -241,7 +253,7 @@ const toTreeListNode = (
       onRequestParams: context.onRequestParams,
     }),
     get endContent() {
-      const original = resolveTreeNodeEndContent(node, resource);
+      const original = treeEndContentWithLink(node, resource);
       const existing =
         resource && resourceChangesFor(context.workbench)?.tracks(resource) ? (
           <>

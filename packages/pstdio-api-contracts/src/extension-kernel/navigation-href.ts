@@ -1,7 +1,8 @@
-export const isNavigationHref = (href: unknown) => {
+export const isNavigationHref = (href: unknown, dashboardOrigin?: string) => {
   if (typeof href !== "string") return false;
   try {
-    const { protocol } = new URL(href);
+    const { protocol, origin, pathname } = new URL(href);
+    if (origin === dashboardOrigin && pathname.startsWith("/projects/")) return false;
     return protocol === "https:" || protocol === "http:";
   } catch {
     return false;
