@@ -1052,7 +1052,7 @@ keeps those rows and shows Retry, which reloads from the first page.
 
 ## Project setup views (API 0.3.1 on main)
 
-An optional `projectSetup: { view, hiddenSetting?, statusCommand? }` on `defineExtension` offers an owned,
+An optional `projectSetup: { view, hiddenSetting? }` on `defineExtension` offers an owned,
 declared view after a newly created project opens. The host waits for authoritative enabled
 setup contributions before opening anything; absent, disabled or hidden setup shows no setup UI.
 Multiple contributions run in declaration order;
@@ -1065,17 +1065,17 @@ The host owns the dialog and focus trap: webviews render standalone content with
 providers, without nested dialogs. Declare `placement.close` to let Skip/Finish close the calling
 overlay; that capability cannot close another placement.
 
-To support recovery, set `statusCommand` to an owned command reference. Declare the command with `readOnly: true` and no parameters. Read the progress from the extension’s project storage. Return one of these strings.
+To support recovery, declare a command with the local ID `project-setup-status` in the same extension. Define it with `readOnly: true` and no parameters. Read the progress from the extension’s project storage. Return one of these strings.
 
 - `new` opens setup for a newly created project, including a retry of its first opening.
 - `started` also opens setup on reload or when returning to the project.
 - `skipped` and `completed` prevent automatic opening.
 
-A setup without this command keeps the new-project behavior. Older hosts ignore the optional field.
+A setup without this command keeps the new-project behavior. Older hosts do not call the command automatically.
 **Open project setup** in the command palette or the contributing extension’s settings opens eligible views on demand, even after Skip or Finish. The host supplies
 a close button even if the view fails to load. Leave space for it at the top right.
 The extension owns progress and decides which step to show. Disabled or removed
-extensions contribute no setup. Basic setup requires API 0.3.1 and `project-setup.v1`. Status-based recovery requires a host with API 0.6.7 and the matching SDK for typed declarations.
+extensions contribute no setup. Basic setup requires API 0.3.1 and `project-setup.v1`.
 
 ## Dashboard commands and session ordering (API 0.3.1 on main)
 

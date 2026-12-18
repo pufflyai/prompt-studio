@@ -1,11 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  defineCommand,
-  defineExtension,
-  defineView,
-  type ExtensionSettingProperty,
-  packageAsset,
-} from "@pstdio/sdk/extensions";
+import { defineExtension, defineView, type ExtensionSettingProperty, packageAsset } from "@pstdio/sdk/extensions";
 import { checkExtensionHostCompatibility, dashboardExtensionHostCapabilities } from "../../runtime/host-capabilities";
 import type { LoadedExtensionSource } from "../../runtime/loader";
 import { normalizeExtensionSources } from "../../runtime/normalize";
@@ -90,26 +84,5 @@ test("project setup rejects an undeclared or nonboolean visibility preference", 
     ]);
     expect(runtime.diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_project_setup" }));
     expect(createWorkbenchExtensionMetadata({ runtime }).projectSetups).toEqual([]);
-  }
-});
-
-test("only an owned read-only setup status command is exposed for automatic recovery", () => {
-  const status = defineCommand({ id: "status", title: "Status", readOnly: true, run: () => "started" });
-  const change = defineCommand({ id: "change", title: "Change", mutating: true, run: () => "changed" });
-  const normalize = (statusCommand: typeof status.ref) =>
-    normalizeExtensionSources([
-      source(
-        defineExtension({
-          views: [setupView],
-          commands: [status, change],
-          projectSetup: { view: setupView.ref, statusCommand },
-        }),
-      ),
-    ]);
-  expect(
-    createWorkbenchExtensionMetadata({ runtime: normalize(status.ref) }).projectSetups?.[0]?.statusCommand,
-  ).toMatchObject({ extensionId: "example.setup", id: "status" });
-  for (const ref of [change.ref, { ...status.ref, extensionId: "other.extension" }]) {
-    expect(normalize(ref).diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_project_setup" }));
   }
 });

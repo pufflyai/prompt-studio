@@ -21,6 +21,7 @@
   "onboarding.title": "초기 설정",
   "onboarding.dontShow": "초기 설정 표시 안 함",
   "retry": "Retry",
+  "commands.status": "프로젝트 설정 상태 읽기",
   "commands.preferences": "설정 환경설정 읽기",
   "commands.read": "설정 선택 항목 읽기",
   "commands.update": "설정 선택 항목 저장",

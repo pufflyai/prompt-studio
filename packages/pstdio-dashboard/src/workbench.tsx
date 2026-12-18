@@ -55,6 +55,7 @@ interface CreateDashboardWorkbenchInput {
 }
 
 type CreateDashboardModulesInput = {
+  storage?: WorkbenchStorageLike;
   initialProjectId?: string;
   openInitialSideChat?: boolean;
   performance?: PerformanceMonitoringController;
@@ -64,7 +65,7 @@ type CreateDashboardModulesInput = {
 };
 
 export const createDashboardModules = (input: CreateDashboardModulesInput & { settings: SettingsRegistry }) => {
-  const projectOpening = createProjectOpeningModule({ handoff: input.setupHandoff });
+  const projectOpening = createProjectOpeningModule({ handoff: input.setupHandoff, storage: input.storage });
   return [
     createSidenavModule(),
     createWorkspacesModule(),
@@ -157,6 +158,7 @@ export const createDashboardWorkbench = (input: CreateDashboardWorkbenchInput = 
       },
     });
     const modules = createDashboardModules({
+      storage,
       settings: workbench.settings,
       initialProjectId: input.projectTabs ? input.projectId : urlProjectId,
       openInitialSideChat,

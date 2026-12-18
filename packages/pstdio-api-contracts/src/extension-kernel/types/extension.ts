@@ -450,15 +450,13 @@ export interface ExtensionDefinition
   // biome-ignore lint/suspicious/noExplicitAny: each source retains its own inferred parameter schema
   textSources?: readonly import("./text-source").TextSourceDefinition<any>[];
   settings?: ExtensionSettingsContribution;
-  /** Offered for new projects, interrupted setup and explicit requests while this extension is enabled.
+  /** Offered once after a new project opens, only while this extension is enabled.
    * The host owns the dialog; the view supplies self-contained content, without a nested modal.
    */
   projectSetup?: {
     view: ViewRef;
     /** Optional extension-owned boolean setting. True suppresses automatic setup. */
     hiddenSetting?: string;
-    /** Owned read-only command returning "new", "started", "skipped" or "completed". */
-    statusCommand?: CommandRef;
   };
   /** Local record query definitions. The host registers their metadata before publishing this extension's runtime. */
   storageIndexes?: StorageRecordIndex[];

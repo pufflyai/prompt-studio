@@ -21,6 +21,7 @@
   "onboarding.title": "初始设置",
   "onboarding.dontShow": "不显示初始设置",
   "retry": "Retry",
+  "commands.status": "读取项目设置状态",
   "commands.preferences": "读取引导偏好设置",
   "commands.read": "读取引导选项",
   "commands.update": "保存引导选项",

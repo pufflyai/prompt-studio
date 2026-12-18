@@ -21,6 +21,7 @@
   "onboarding.title": "初始設定",
   "onboarding.dontShow": "不顯示初始設定",
   "retry": "Retry",
+  "commands.status": "讀取專案設定狀態",
   "commands.preferences": "讀取引導偏好設定",
   "commands.read": "讀取引導選項",
   "commands.update": "儲存引導選項",

@@ -20,6 +20,7 @@
   "onboarding.title": "Kom igång",
   "onboarding.dontShow": "Visa inte introduktionen",
   "retry": "Försök igen",
+  "commands.status": "Läs status för projektkonfigurationen",
   "commands.preferences": "Läs introduktionsinställningar",
   "commands.read": "Läs val för introduktionen",
   "commands.update": "Spara val för introduktionen",

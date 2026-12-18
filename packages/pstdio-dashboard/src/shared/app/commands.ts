@@ -1,6 +1,7 @@
 export const dashboardCommandIds = {
   chooseProjectFolder: "dashboard.chooseProjectFolder",
   clearSelectedProject: "dashboard.clearSelectedProject",
+  retryProjectTools: "dashboard.retryProjectTools",
   openProjectSetup: "dashboard.openProjectSetup",
   createProject: "dashboard.createProject",
   switchSession: "dashboard.switchSession",

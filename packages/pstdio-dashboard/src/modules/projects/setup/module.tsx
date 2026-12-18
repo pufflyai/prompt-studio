@@ -1,8 +1,11 @@
 import { dashboardCommandIds } from "@/shared/app/commands";
+import { resolveDashboardStorage } from "@/shared/app/dashboard-storage";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
 import {
+  failedExtensionRead,
   getDashboardExtensionsReadyProjectId,
   subscribeDashboardExtensionsReadyProject,
+  subscribeExtensionReadFailure,
 } from "@/shared/extensions/extension-readiness";
 import {
   type DashboardExtensionMetadata,
@@ -15,7 +18,9 @@ import {
   type WorkbenchModuleContribution,
   workbenchCommandPaletteMenuPath,
 } from "@/workbench/public/index";
+import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import type { ProjectSetupHandoff } from "./project-setup-handoff";
+import { type Reason, reportSetupFailure, resolveSetupViews } from "./setup-eligibility";
 
 const setupOverlayPrefix = "dashboard.project-opening.setup.";
 const ownedContributionPrefix = `workbench.overlay.${encodeURIComponent(setupOverlayPrefix)}`;
@@ -28,7 +33,7 @@ const overlayConfig = {
   contentMaxWidth: "calc(100vw - {spacing.xl})",
   contentMaxHeight: "calc(100dvh - {spacing.xl})",
 };
-type Reason = "created" | "return" | "manual";
+
 type OpeningRequest = {
   reason: Reason;
   checking?: DashboardExtensionMetadata;
@@ -40,59 +45,11 @@ type OpeningRequest = {
   finish(): void;
 };
 
-const unavailable = (context: WorkbenchModuleContext) =>
-  context.notifications.show({
-    id: "dashboard.project-opening.unavailable",
-    level: "error",
-    title: "Project setup couldn’t load",
-    message: "Check the extension errors, then choose Open project setup.",
-    actions: [{ commandId: dashboardCommandIds.openExtensions, title: "Open Extensions" }],
-  });
-const shouldOffer = async (ctx: WorkbenchModuleContext, command: string, reason: Reason) => {
-  const status = await ctx.commands.executeCommand(command);
-  if (status === "completed" || status === "skipped") return false;
-  if (status === "new") return reason === "created";
-  if (status === "started") return true;
-  throw new Error("Invalid setup status");
-};
-
-const hasSetupFailure = (metadata: DashboardExtensionMetadata) =>
-  metadata.diagnostics.some(
-    (entry) =>
-      entry.severity === "error" &&
-      (entry.code === "invalid_project_setup" || entry.extensionId === "pstdio.onboarding") &&
-      !metadata.projectSetups?.some((setup) => setup.extensionId === entry.extensionId),
-  );
-
-const resolveSetupViews = async (
-  context: WorkbenchModuleContext,
-  metadata: DashboardExtensionMetadata,
-  reason: Reason,
-  current: () => boolean,
-) => {
-  const setups = metadata.projectSetups ?? [];
-  if (hasSetupFailure(metadata)) unavailable(context);
-  const views: string[] = [];
-  for (const { view, statusCommand } of setups) {
-    if (!statusCommand && reason === "return") continue;
-    if (statusCommand && reason !== "manual") {
-      const offer = await shouldOffer(context, `${view.extensionId}.command.${statusCommand.id}`, reason).catch(
-        () => undefined,
-      );
-      if (!current()) return [];
-      if (offer === undefined) unavailable(context);
-      if (!offer) continue;
-    }
-    views.push(`${view.extensionId}.view.${view.id}`);
-  }
-  return views;
-};
-
 const setupCommand = (ctx: WorkbenchModuleContext, open: (id: string) => Promise<void> | undefined) => {
   let resume: Disposable[] = [];
   const eligibleProject = () => {
     const id = getDashboardSelectedProjectId(ctx);
-    if (!id || id !== getDashboardExtensionsReadyProjectId(ctx)) return;
+    if (!id) return;
     if (getCachedDashboardExtensionMetadata(id)?.projectSetups?.length) return id;
   };
   const syncResume = () => {
@@ -124,7 +81,10 @@ const setupCommand = (ctx: WorkbenchModuleContext, open: (id: string) => Promise
 };
 
 // Owns only a single explicit project-opening request. Enabled extensions own setup content/state.
-export const createProjectOpeningModule = (input: { handoff?: ProjectSetupHandoff } = {}) => {
+export const createProjectOpeningModule = (
+  input: { handoff?: ProjectSetupHandoff; storage?: WorkbenchStorageLike } = {},
+) => {
+  const intent = setupIntent(input.storage);
   let context: WorkbenchModuleContext;
   let request: OpeningRequest | undefined;
   let cleaning = false;
@@ -175,9 +135,13 @@ export const createProjectOpeningModule = (input: { handoff?: ProjectSetupHandof
   };
   const ready = async () => {
     const pending = request;
-    if (!pending?.projectId || pending.views || getDashboardExtensionsReadyProjectId(context) !== pending.projectId)
+    if (!pending?.projectId || pending.views || getDashboardSelectedProjectId(context) !== pending.projectId) return;
+    if (failedExtensionRead(context, pending.projectId)) {
+      offerRetry(context);
+      pending.finish();
       return;
-    if (getDashboardSelectedProjectId(context) !== pending.projectId) return;
+    }
+    if (getDashboardExtensionsReadyProjectId(context) !== pending.projectId) return;
     const metadata = getCachedDashboardExtensionMetadata(pending.projectId);
     if (!metadata || pending.checking === metadata) return;
     pending.checking = metadata;
@@ -186,8 +150,12 @@ export const createProjectOpeningModule = (input: { handoff?: ProjectSetupHandof
       pending.checking === metadata &&
       getDashboardExtensionsReadyProjectId(context) === pending.projectId &&
       getCachedDashboardExtensionMetadata(pending.projectId!) === metadata;
-    const views = await resolveSetupViews(context, metadata, pending.reason, current);
+    context.notifications.dismiss("dashboard.project-opening.retry");
+    const projectId = pending.projectId;
+    const { views, failed } = await resolveSetupViews(context, metadata, pending.reason, current, intent(projectId));
     if (!current() || pending.views) return;
+    // Retain the request across a reload before the webview records its first step.
+    if (views.length || !failed) intent(projectId, views.length > 0);
     pending.views = views;
     next(pending);
   };
@@ -211,6 +179,7 @@ export const createProjectOpeningModule = (input: { handoff?: ProjectSetupHandof
       if (request !== pending) return;
       // Existing folders only resume a setup that its owner reports as interrupted.
       const reason = opened.created ? "created" : "return";
+      if (opened.created) intent(opened.id, true);
       pending.reason = reason;
       pending.projectId = opened.id;
       if (input.handoff) {
@@ -261,11 +230,14 @@ export const createProjectOpeningModule = (input: { handoff?: ProjectSetupHandof
       });
       const { syncResume, dispose } = setupCommand(ctx, (id) => (request?.instanceId ? undefined : show(id, "manual")));
       const selection = subscribeDashboardSelectedProject(ctx, () => {
+        ctx.notifications.dismiss("dashboard.project-opening.unavailable");
+        ctx.notifications.dismiss("dashboard.project-opening.retry");
         checkSelection();
         syncResume();
       });
       checkSelection();
       syncResume();
+      const failure = subscribeExtensionReadFailure(ctx, () => void ready());
       const registration = subscribeDashboardExtensionsReadyProject(ctx, () => {
         syncResume();
         if (request && !request.views) request.checking = undefined;
@@ -281,10 +253,10 @@ export const createProjectOpeningModule = (input: { handoff?: ProjectSetupHandof
             void ready();
             return;
           }
+          const catalog = getCachedDashboardExtensionMetadata(pending.projectId);
+          if (catalog) reportSetupFailure(ctx, catalog);
           const allowed = new Set(
-            (getCachedDashboardExtensionMetadata(pending.projectId)?.projectSetups ?? []).map(
-              ({ view }) => `${view.extensionId}.view.${view.id}`,
-            ),
+            (catalog?.projectSetups ?? []).map(({ view }) => `${view.extensionId}.view.${view.id}`),
           );
           pending.views = pending.views.filter((viewId) => allowed.has(viewId));
           if (pending.viewId && !allowed.has(pending.viewId)) next(pending);
@@ -307,6 +279,7 @@ export const createProjectOpeningModule = (input: { handoff?: ProjectSetupHandof
             dispose();
             unsubscribeHandoff?.();
             selection();
+            failure();
             registration();
             metadata();
             layout();
@@ -318,4 +291,33 @@ export const createProjectOpeningModule = (input: { handoff?: ProjectSetupHandof
     },
   } satisfies WorkbenchModuleContribution;
   return { module, open };
+};
+
+const offerRetry = (context: WorkbenchModuleContext) =>
+  context.notifications.show({
+    id: "dashboard.project-opening.retry",
+    level: "warning",
+    title: "Project setup couldn’t load",
+    actions: [{ commandId: dashboardCommandIds.retryProjectTools, title: "Retry" }],
+  });
+
+// This marker bridges the gap before the extension can write progress. It must
+// survive secondary desktop windows, which have window-local layout storage.
+const setupIntent = (provided?: WorkbenchStorageLike) => {
+  let storage = provided;
+  return (projectId: string, value?: boolean) => {
+    const key = `dashboard:setup:${projectId}`;
+    try {
+      storage ??= resolveDashboardStorage(undefined);
+      if (value === undefined) return storage.getItem(key) === "pending";
+      if (value) {
+        storage.setItem(key, "pending");
+      } else {
+        if (storage.getItem(key)) storage.removeItem?.(key);
+      }
+    } catch {
+      // Storage may be full or denied. The current setup must still open.
+    }
+    return false;
+  };
 };

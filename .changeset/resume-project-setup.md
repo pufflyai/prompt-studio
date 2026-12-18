@@ -1,6 +1,5 @@
 ---
 "pstdio": patch
-"@pstdio/sdk": patch
 "onboarding": patch
 ---
 

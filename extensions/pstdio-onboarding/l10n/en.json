@@ -21,6 +21,7 @@
   "onboarding.title": "Onboarding",
   "onboarding.dontShow": "Don’t show onboarding",
   "retry": "Retry",
+  "commands.status": "Read project setup status",
   "commands.preferences": "Read onboarding preferences",
   "commands.read": "Read onboarding choices",
   "commands.update": "Save onboarding choices",

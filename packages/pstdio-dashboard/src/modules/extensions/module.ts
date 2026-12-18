@@ -8,6 +8,7 @@ import i18n from "@/i18n";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { cloudSettingsSectionId } from "@/shared/app/cloud-settings-section";
+import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { executeExtensionCommand } from "@/shared/extensions/api";
@@ -22,6 +23,7 @@ import { acceptExtensionPresentationTranslations } from "@/shared/extensions/ext
 import {
   clearDashboardExtensionsReadyProject,
   clearDashboardExtensionsRegisteredProject,
+  markExtensionReadFailure,
   setDashboardExtensionsReadyProject,
   setDashboardExtensionsRegisteredProject,
 } from "@/shared/extensions/extension-readiness";
@@ -97,9 +99,10 @@ interface CatalogObservation {
 const observeCatalogActivation = (
   ctx: WorkbenchModuleContext,
   projectId: () => string | undefined,
-  metadataRefresh: CatalogObservation,
+  metadataRefresh: CatalogObservation & { refresh(id: string): void },
   appearanceRefresh: CatalogObservation,
 ) => {
+  registerToolsRetry(ctx, metadataRefresh.refresh);
   return ctx.activation.store.subscribe((next, previous) => {
     if (next.active === previous.active) return;
     if (!next.active) {
@@ -110,6 +113,18 @@ const observeCatalogActivation = (
       metadataRefresh.resume(projectId()!);
     }
   });
+};
+
+const registerToolsRetry = (ctx: WorkbenchModuleContext, refresh: (id: string) => void) => {
+  ctx.commands.registerCommand(
+    { id: dashboardCommandIds.retryProjectTools, label: "Retry loading project tools" },
+    {
+      execute: () => {
+        const projectId = getDashboardSelectedProjectId(ctx);
+        if (projectId) refresh(projectId);
+      },
+    },
+  );
 };
 
 export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) =>
@@ -133,9 +148,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
 
       const clearContributions = (preserveChatOwners = false) => {
         replaceContributions.dispose();
-        if (!preserveChatOwners) {
-          chatRendererOwners.dispose();
-        }
+        if (!preserveChatOwners) chatRendererOwners.dispose();
       };
 
       const clearTranslations = () => {
@@ -224,9 +237,10 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
         activityRail.sync();
       };
 
+      const isAvailable = () =>
+        ctx.activation.isActive() && !owner.isDisposed() && !(input.queries ?? sharedQueries).isDisposed();
       const metadataRefresh = createExtensionQueryObservation<DashboardExtensionMetadata>({
-        isAvailable: () =>
-          ctx.activation.isActive() && !owner.isDisposed() && !(input.queries ?? sharedQueries).isDisposed(),
+        isAvailable,
         apply: (projectId, value) => {
           applyMetadata(projectId, value);
           // Providers can change without altering any visible workbench contributions.
@@ -247,11 +261,11 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
           });
         },
         fallback: () => emptyDashboardExtensionMetadata,
+        onFailure: (id) => markExtensionReadFailure(ctx, id),
         query: (id) => catalog.query(id).metadata,
       });
       const appearanceRefresh = createExtensionQueryObservation<ListExtensionAppearanceResponse>({
-        isAvailable: () =>
-          ctx.activation.isActive() && !owner.isDisposed() && !(input.queries ?? sharedQueries).isDisposed(),
+        isAvailable,
         apply: (nextProjectId, nextAppearance) => {
           if (!nextAppearance) return;
           applyAppearance(nextProjectId, nextAppearance);

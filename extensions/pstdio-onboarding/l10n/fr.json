@@ -21,6 +21,7 @@
   "onboarding.title": "Premiers pas",
   "onboarding.dontShow": "Ne pas afficher la configuration initiale",
   "retry": "Retry",
+  "commands.status": "Lire l’état de la configuration du projet",
   "commands.preferences": "Lire les préférences de configuration",
   "commands.read": "Lire les choix de configuration",
   "commands.update": "Enregistrer les choix de configuration",

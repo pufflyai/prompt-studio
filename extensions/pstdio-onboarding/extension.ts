@@ -24,7 +24,7 @@ export default defineExtension({
   },
   views: [setup],
   commands: Object.values(commands),
-  projectSetup: { view: setup.ref, hiddenSetting: "hidden", statusCommand: commands.status.ref },
+  projectSetup: { view: setup.ref, hiddenSetting: "hidden" },
   settings: {
     properties: {
       hidden: {

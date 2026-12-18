@@ -6,7 +6,7 @@ import { onboardingPacks, packMembers, updateOnboardingSchema } from "./types";
 const state = createSetupState();
 export const commands = {
   status: defineCommand({
-    id: "status",
+    id: "project-setup-status",
     title: l10n("commands.status", "Read project setup status"),
     readOnly: true,
     run: (ctx) => state.status(ctx),

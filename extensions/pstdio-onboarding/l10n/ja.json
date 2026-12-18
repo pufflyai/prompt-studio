@@ -21,6 +21,7 @@
   "onboarding.title": "初期設定",
   "onboarding.dontShow": "初期設定を表示しない",
   "retry": "Retry",
+  "commands.status": "プロジェクトのセットアップ状況を読み取る",
   "commands.preferences": "セットアップの設定を読む",
   "commands.read": "セットアップの選択を読む",
   "commands.update": "セットアップの選択を保存",

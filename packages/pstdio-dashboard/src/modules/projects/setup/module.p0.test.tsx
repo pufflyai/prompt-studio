@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
+import { createDesktopWorkbenchStorage, scopeDesktopWorkbenchStorage } from "@/lib/desktop-workbench-storage";
+import { resolveDashboardStorage } from "@/shared/app/dashboard-storage";
 import { selectDashboardProject } from "@/shared/app/project-context";
-import { setDashboardExtensionsReadyProject } from "@/shared/extensions/extension-readiness";
+import {
+  clearDashboardExtensionsReadyProject,
+  setDashboardExtensionsReadyProject,
+} from "@/shared/extensions/extension-readiness";
 import {
   emptyDashboardExtensionMetadata,
   setCachedDashboardExtensionMetadata,
@@ -9,11 +14,15 @@ import { createWorkbench, type LayoutPersistenceAdapter, type WorkbenchLayout } 
 import { createProjectOpeningModule } from "./module";
 import { createProjectSetupHandoff, type ProjectSetupHandoff } from "./project-setup-handoff";
 
-const fixture = (layoutPersistence?: LayoutPersistenceAdapter, handoff?: ProjectSetupHandoff) => {
+const fixture = (
+  layoutPersistence?: LayoutPersistenceAdapter,
+  handoff?: ProjectSetupHandoff,
+  storage = resolveDashboardStorage(undefined),
+) => {
   const workbench = createWorkbench({ layoutPersistence });
   workbench.modes.registerMode({ id: "project", label: "Project", activate: () => undefined });
   workbench.modes.setActiveMode("project");
-  const opening = createProjectOpeningModule({ handoff });
+  const opening = createProjectOpeningModule({ handoff, storage });
   const registration = workbench.registerModule(opening.module);
   const ready = (ids: string[] = ["example.setup"], track = false) => {
     for (const id of ids)
@@ -25,9 +34,16 @@ const fixture = (layoutPersistence?: LayoutPersistenceAdapter, handoff?: Project
         });
     setCachedDashboardExtensionMetadata("created", {
       ...emptyDashboardExtensionMetadata,
+      commands: track
+        ? ids.map((extensionId) => ({
+            id: `${extensionId}.command.project-setup-status`,
+            extensionId,
+            title: "Status",
+            readOnly: true as const,
+          }))
+        : [],
       projectSetups: ids.map((extensionId) => ({
         extensionId,
-        ...(track && { statusCommand: { kind: "command" as const, extensionId, id: "status" } }),
         view: { extensionId, kind: "view", id: "setup" },
       })),
     });
@@ -222,7 +238,7 @@ test("an interrupted setup resumes once while a completed retry stays closed", a
   try {
     let status = "started";
     workbench.commands.registerCommand(
-      { id: "example.setup.command.status", label: "Setup status" },
+      { id: "example.setup.command.project-setup-status", label: "Setup status" },
       { execute: () => status },
     );
     selectDashboardProject(workbench, { id: "created", name: "Returning" });
@@ -263,11 +279,121 @@ test("a broken setup offers extension recovery without trapping the project", as
     selectDashboardProject(workbench, { id: "created", name: "Returning" });
     setCachedDashboardExtensionMetadata("created", {
       ...emptyDashboardExtensionMetadata,
-      diagnostics: [{ severity: "error", code: "invalid_project_setup", message: "Setup view is missing" }],
+      diagnostics: [
+        {
+          severity: "error",
+          code: "extension_import_failed",
+          extensionId: "pstdio.onboarding",
+          message: "Failed to import",
+        },
+      ],
     });
     setDashboardExtensionsReadyProject(workbench, "created");
     expect(workbench.layout.getActivePanel("overlay")).toBeUndefined();
     expect(workbench.notifications.listNotifications()[0]?.actions?.[0]?.commandId).toBe("dashboard.openExtensions");
+  } finally {
+    registration.dispose();
+  }
+});
+
+test("an active setup that fails to import on refresh offers repair", async () => {
+  const { workbench, registration, ready } = fixture();
+  try {
+    selectDashboardProject(workbench, { id: "created", name: "Returning" });
+    ready(["pstdio.onboarding"]);
+    await workbench.commands.executeCommand("dashboard.openProjectSetup");
+    expect(workbench.layout.getActivePanel("overlay")).toBeDefined();
+    setCachedDashboardExtensionMetadata("created", {
+      ...emptyDashboardExtensionMetadata,
+      diagnostics: [
+        {
+          severity: "error",
+          code: "extension_import_failed",
+          extensionId: "pstdio.onboarding",
+          message: "Failed to import",
+        },
+      ],
+    });
+    setDashboardExtensionsReadyProject(workbench, "created");
+    expect(workbench.layout.getActivePanel("overlay")).toBeUndefined();
+    expect(workbench.notifications.listNotifications()[0]?.actions?.[0]?.commandId).toBe("dashboard.openExtensions");
+  } finally {
+    registration.dispose();
+  }
+});
+
+test("reload before the setup webview saves its first step retains the opening", async () => {
+  const durable = (await createDesktopWorkbenchStorage({
+    getWorkbenchState: async () => ({ values: {} }),
+    setWorkbenchItem: async () => {},
+  }))!;
+  const openTab = (offline = false) => {
+    const tab = fixture(
+      undefined,
+      undefined,
+      scopeDesktopWorkbenchStorage(durable, resolveDashboardStorage(undefined)),
+    );
+    tab.workbench.commands.registerCommand(
+      { id: "example.setup.command.project-setup-status", label: "Status" },
+      {
+        execute: () => {
+          if (offline) throw new Error("offline");
+          return "new";
+        },
+      },
+    );
+    selectDashboardProject(tab.workbench, { id: "created", name: "New" });
+    tab.ready(["example.setup"], true);
+    return tab;
+  };
+  const first = openTab();
+  await first.opening.open(Promise.resolve({ id: "created", created: true }));
+  first.registration.dispose();
+  const interrupted = openTab(true);
+  await Bun.sleep(0);
+  expect(interrupted.workbench.layout.getActivePanel("overlay")).toBeUndefined();
+  interrupted.registration.dispose();
+  const restored = openTab();
+  try {
+    await Bun.sleep(0);
+    expect(restored.workbench.layout.getActivePanel("overlay")?.viewId).toBe("example.setup.view.setup");
+  } finally {
+    restored.registration.dispose();
+  }
+});
+
+test("settings can request setup while the same project's catalog refreshes", async () => {
+  const { workbench, ready, registration } = fixture();
+  try {
+    selectDashboardProject(workbench, { id: "created", name: "New" });
+    ready();
+    clearDashboardExtensionsReadyProject(workbench);
+    const open = workbench.commands.executeCommand("dashboard.openProjectSetup");
+    expect(workbench.layout.getActivePanel("overlay")).toBeUndefined();
+    ready();
+    await open;
+    expect(workbench.layout.getActivePanel("overlay")?.viewId).toBe("example.setup.view.setup");
+  } finally {
+    registration.dispose();
+  }
+});
+
+test("an unavailable intent store does not block automatic or explicit setup", async () => {
+  const { workbench, registration, opening, ready } = fixture(undefined, undefined, {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error("Quota exceeded");
+    },
+  });
+  try {
+    selectDashboardProject(workbench, { id: "created", name: "Returning" });
+    ready();
+    await opening.open(Promise.resolve({ id: "created", created: true }));
+    const first = workbench.layout.getActivePanel("overlay")!;
+    expect(first).toBeDefined();
+    workbench.overlays.closeOverlay(first.instanceId);
+    await workbench.commands.executeCommand("dashboard.openProjectSetup");
+    expect(workbench.layout.getActivePanel("overlay")).toBeDefined();
   } finally {
     registration.dispose();
   }
