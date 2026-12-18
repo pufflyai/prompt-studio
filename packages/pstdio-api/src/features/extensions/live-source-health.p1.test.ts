@@ -136,7 +136,17 @@ test("reports a broken live source behind an accepted revision before navigation
     expect(await snapshot()).toBe(broken);
     await install(hoisted);
     await waitForIssues(1);
-    await rm(hoisted, { recursive: true });
+    const modules = join(workspace, "node_modules");
+    await fs.rename(modules, join(workspace, "old-modules"));
+    await waitForIssues(2);
+    await install(hoisted);
+    await waitForIssues(1);
+    // Replace a complete tree inside the debounce window. The next manifest
+    // removal must still be observed on the replacement directory.
+    await fs.rename(modules, join(workspace, "previous-modules"));
+    await fs.rename(join(workspace, "old-modules"), modules);
+    await Bun.sleep(400);
+    await rm(join(hoisted, "package.json"));
     await waitForIssues(2);
     await install();
     await waitForIssues(1);

@@ -1,6 +1,20 @@
 import { existsSync, type FSWatcher, watch } from "node:fs";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { dependencyManifests, knownRequirements, observeRequirements } from "./live-source-health";
+
+// Include the package, its optional scope and node_modules itself. If a
+// directory is missing, subscribe at the nearest existing parent.
+function* watchedEntries(manifest: string, scoped: boolean) {
+  const parent = dirname(dirname(manifest));
+  const modules = scoped ? dirname(parent) : parent;
+  let entry = modules;
+  while (!existsSync(dirname(entry)) && entry !== dirname(entry)) entry = dirname(entry);
+  yield entry;
+  if (!existsSync(modules)) return;
+  for (let target = manifest; target !== modules; target = dirname(target)) {
+    if (existsSync(dirname(target))) yield target;
+  }
+}
 
 // Share shallow native subscriptions, including for partially installed scoped
 // packages. Follow only declared package paths, never scan a node_modules tree.
@@ -25,12 +39,29 @@ export const createHoistedDependencyWatcher = (
     }, 100);
   };
 
+  // Native watches follow the old inode across a rename. Retire only the
+  // affected branch, even if a replacement already exists at the same path.
+  const detach = (dir: string) => {
+    const handle = handles.get(dir);
+    if (!handle) return;
+    handles.delete(dir);
+    handle.watcher.close();
+    for (const [path, names] of handle.interests) {
+      schedule(path);
+      for (const name of names) detach(join(dir, name));
+    }
+  };
+
   const subscribe = (dir: string) => {
     const interests = new Map<string, Set<string>>();
     try {
       const watcher = watch(dir, { persistent: false }, (event, file) => {
         if (event !== "rename") return;
-        for (const [path, names] of interests) if (!file || names.has(file)) schedule(path);
+        for (const [path, names] of interests) {
+          if (file && !names.has(file)) continue;
+          schedule(path);
+          for (const name of file ? [file] : names) detach(join(dir, name));
+        }
       });
       watcher.on("error", report);
       const handle = { watcher, interests };
@@ -52,11 +83,7 @@ export const createHoistedDependencyWatcher = (
 
   const followPackage = (path: string, name: string) => {
     for (const manifest of dependencyManifests(path, name)) {
-      let next = manifest;
-      while (!existsSync(dirname(next)) && next !== dirname(next)) next = dirname(next);
-      follow(path, next);
-      // Package managers may unlink the package directory as a unit.
-      if (next === manifest) follow(path, dirname(manifest));
+      for (const entry of watchedEntries(manifest, name.startsWith("@"))) follow(path, entry);
       if (existsSync(manifest)) break;
     }
   };
