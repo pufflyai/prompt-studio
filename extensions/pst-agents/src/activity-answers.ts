@@ -23,7 +23,7 @@ export const activityAnswers = defineCommand({
         if (!run || run.agentId !== agent.id || run.projectId !== ctx.projectId || run.triggerKind === "learning")
           return { id, answer: null };
         const { receipt, session } = await readActivityTurn(ctx, run, readSession);
-        const answer = receipt && (await readAnswer(receipt, run, session));
+        const answer = await readAnswer(receipt, run, session);
         return { id, answer: answer ?? null };
       }),
     );

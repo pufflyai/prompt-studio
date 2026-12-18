@@ -219,7 +219,11 @@ export const buildRuntime = (definition: LoadedExtensionSource["definition"]): E
 
 export const makeRunner = (
   definition: LoadedExtensionSource["definition"],
-  opts: { maxDepth?: number; onDidDispatchEvent?: (eventId: string) => void } = {},
+  opts: {
+    maxDepth?: number;
+    onDidDispatchEvent?: (eventId: string) => void;
+    onCommandFailure?: (extensionId: string, commandId: string, err: unknown) => void;
+  } = {},
 ) => {
   const runtime = buildRuntime(definition);
   const { api: storage } = makeStorage();
@@ -227,5 +231,6 @@ export const makeRunner = (
     buildEnvironment: () => stubEnvironment(storage),
     maxDepth: opts.maxDepth,
     onDidDispatchEvent: opts.onDidDispatchEvent,
+    onCommandFailure: opts.onCommandFailure,
   });
 };

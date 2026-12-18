@@ -5,8 +5,9 @@ import { releaseRuntimeCollections, retainRuntimeCollections } from "@/lib/sync/
 import { getProjectExtensionQueries } from "./project-extension-queries";
 import { useProjectExtensions } from "./use-project-extensions";
 
-test("refreshes unavailable installed controls after the full inventory obtains team policy", async () => {
+test.each(["marketplace", "webview"] as const)("%s refreshes controls after obtaining team policy", async (purpose) => {
   const projectId = "team-project";
+  const restriction = purpose === "webview" ? "sourceRestriction" : "choiceRestriction";
   const policy = Promise.withResolvers<void>();
   const extension = {
     id: "fixture",
@@ -27,7 +28,7 @@ test("refreshes unavailable installed controls after the full inventory obtains 
         await policy.promise;
         policyCached = true;
       }
-      const restrictions = policyCached ? {} : { choiceRestriction: "policy-unavailable" };
+      const restrictions = policyCached ? {} : { [restriction]: "policy-unavailable" };
       return Response.json({ extensions: [{ ...extension, ...restrictions }], marketplace: [] });
     },
   });
@@ -44,9 +45,9 @@ test("refreshes unavailable installed controls after the full inventory obtains 
   const queries = getProjectExtensionQueries(projectId, { owner });
   let view: ReactTestRenderer | undefined;
   const Controls = () => {
-    const inventory = useProjectExtensions(projectId);
+    const inventory = useProjectExtensions(projectId, purpose);
     const current = inventory.data?.extensions[0];
-    return <button disabled={!current || Boolean(current.choiceRestriction)}>Enable</button>;
+    return <button disabled={!current || Boolean(current[restriction])}>Enable</button>;
   };
   try {
     await act(async () => {
@@ -54,6 +55,7 @@ test("refreshes unavailable installed controls after the full inventory obtains 
       await queries.installed.read();
     });
     expect(view!.root.findByType("button").props.disabled).toBe(true);
+    expect(queries.extensions.getSnapshot().fetching).toBe(true);
 
     await act(async () => {
       policy.resolve();

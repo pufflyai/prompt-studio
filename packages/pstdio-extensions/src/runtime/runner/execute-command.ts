@@ -13,7 +13,7 @@ import { validateCollectionQueryRequest, validateCollectionQueryResult } from ".
 import { readCommandRejection } from "./command-rejection";
 import { createCommandStreamWriter } from "./command-stream";
 import type { RunnerState } from "./context";
-import { lifecycleEventId } from "./dispatch";
+import { type EventDispatcher, lifecycleEventId } from "./dispatch";
 import { createEnvironmentCache, environmentFailedOutcome, withNotices, withoutInvocationSubject } from "./environment";
 import { findCommand, findPrivateHandler, middlewaresFor, serializeError } from "./internals";
 import {
@@ -31,6 +31,13 @@ import type { CommandRunnerEnvironment, InternalExecuteInput } from "./types";
 
 const streamCancelled = (input: InternalExecuteInput, scope: InvocationScope) =>
   Boolean(input.onChunk && scope.signal.aborted);
+
+// The caller went away, such as a closed view releasing its stream or a dropped request. Releasing
+// that work is expected, so it is neither logged nor announced as a command failure.
+const callerCancelled = (input: InternalExecuteInput) => Boolean(input.signal?.aborted);
+
+const failureLifecycle = (lifecycle: EventDispatcher | undefined, input: InternalExecuteInput) =>
+  callerCancelled(input) ? undefined : lifecycle;
 
 const serializeCommandFailure = (state: RunnerState, error: unknown) => {
   if (error instanceof ExtensionDefinitionMismatchError)
@@ -75,7 +82,7 @@ export const executeExtensionCommand = async (
         runExtensionCommand(state, input, scope),
       );
     const outcome = await (admission ? withAdmission(admission, run) : run());
-    if (owner && !outcome.ok && outcome.status === "error")
+    if (owner && !outcome.ok && outcome.status === "error" && !callerCancelled(input))
       state.deps.onCommandFailure?.(
         owner.extensionId,
         owner.id,
@@ -264,7 +271,7 @@ const runExtensionCommand = async (
     }
     const elapsedMs = Date.now() - start;
     const error = serializeCommandFailure(state, err);
-    await lifecycle?.dispatch(
+    await failureLifecycle(lifecycle, input)?.dispatch(
       lifecycleEventId("failed", record.id),
       {
         ...startedPayload,
@@ -357,7 +364,7 @@ const executePrivateHandler = async (
   } catch (err) {
     const elapsedMs = Date.now() - start;
     const error = serializeCommandFailure(state, err);
-    await state.dispatcher.dispatch(
+    await failureLifecycle(state.dispatcher, input)?.dispatch(
       lifecycleEventId("failed", handler.id),
       {
         ...requestPayload,
