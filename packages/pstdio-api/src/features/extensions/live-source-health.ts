@@ -1,0 +1,57 @@
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { readAcceptedRevision } from "pstdio-extensions";
+import { runExtensionPreparation } from "./extension-preparation";
+
+const readRequirements = async (path: string) => {
+  const manifest = JSON.parse(await readFile(join(path, "package.json"), "utf8"));
+  return Object.keys(manifest.dependencies ?? {}).filter(
+    (name) => !Object.hasOwn(manifest.optionalDependencies ?? {}, name) && /^(?:@[\w.-]+\/)?[\w-][\w.-]*$/.test(name),
+  );
+};
+const requirements = new Map<string, { fingerprint: string; names: Promise<string[]> }>();
+
+// node_modules is outside the source fingerprint. Check presence independently,
+// including workspace packages installed in an ancestor directory.
+const installed = (path: string, name: string) => {
+  for (let dir = path; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, "node_modules", name, "package.json"))) return true;
+    if (dirname(dir) === dir) return false;
+  }
+};
+
+export const liveSourceHealth = async (path: string) => {
+  const manifest = join(path, "package.json");
+  if (!existsSync(manifest))
+    return { code: "extension_manifest_not_found", message: `Missing extension manifest at ${manifest}.` };
+  try {
+    const fingerprint = (
+      await runExtensionPreparation<string[]>(
+        "source.fingerprint",
+        { sourcePaths: [path] },
+        { preserveActiveContinuation: true },
+      )
+    )[0]!;
+    let cached = requirements.get(path);
+    if (cached?.fingerprint !== fingerprint) {
+      cached = { fingerprint, names: readRequirements(path) };
+      requirements.set(path, cached);
+      if (requirements.size > 1000) requirements.delete(requirements.keys().next().value!);
+    }
+    const missing = (await cached.names).filter((name) => !installed(path, name));
+    if (missing.length)
+      return {
+        code: "extension_import_failed",
+        message: `Missing dependencies declared in ${manifest}: ${missing.join(", ")}. Install the project's locked dependencies.`,
+      };
+  } catch (error) {
+    requirements.delete(path);
+    return { code: "extension_import_failed", message: `Cannot inspect ${manifest}: ${String(error)}` };
+  }
+};
+
+export const installedSourceIssue = async (path: string) => {
+  const accepted = await readAcceptedRevision(path);
+  if (accepted && !accepted.prebuiltRelease) return liveSourceHealth(path);
+};

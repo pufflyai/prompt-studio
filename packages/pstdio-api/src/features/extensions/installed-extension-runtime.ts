@@ -17,6 +17,7 @@ import { createExtensionSourceWatcher } from "./extension-source-watcher";
 import { createExtensionWatchProcess } from "./extension-watch-process";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
 import { EXTENSION_INSTALLING_MARKER, resolvePstdioHome } from "./install-extension-source";
+import { installedSourceIssue } from "./live-source-health";
 import type { ProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { listRepoExtensionRoots, readyRepoExtensionFolder } from "./repo-extension-roots";
 import { syncRepoExtensionsForProject } from "./repo-extensions";
@@ -35,7 +36,7 @@ export const createInstalledExtensionRuntime = (input: {
   createRootWatcher?: typeof createExtensionRootWatcher;
   createSourceWatcher?: typeof createExtensionSourceWatcher;
   createWebviewBuildManager?: typeof createExtensionWebviewBuildManager;
-  eventBus?: Pick<EventBus, "subscribe">;
+  eventBus?: Pick<EventBus, "subscribe" | "emit">;
   extensionService: ReturnType<typeof createExtensionService>;
   harnessRegistry: HarnessRegistryService;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
@@ -200,6 +201,7 @@ export const createInstalledExtensionRuntime = (input: {
   const provisionWhenSourceChanged = async (sourcePath: string) => {
     // The root watcher handles a removed folder.
     if (!existsSync(sourcePath)) return;
+    await checkHealth(input, sourcePath);
     const sourceHash = await hashExtensionSourceAsync(sourcePath);
     if (provisionedSourceHashes.get(sourcePath) !== sourceHash) {
       await input.provisionWorkspacesUsingSource(sourcePath);
@@ -292,4 +294,30 @@ export const createInstalledExtensionRuntime = (input: {
     refresh,
     refreshWatchers,
   };
+};
+
+// Dependency notifications can repeat the source hash. Compare health even
+// when no page has been opened and the frontend manager has nothing to do.
+const checkHealth = async (input: Parameters<typeof createInstalledExtensionRuntime>[0], sourcePath: string) => {
+  if (!input.eventBus) return;
+  const row = await input.installedExtensionSourcesService.getBySourcePath(sourcePath);
+  if (!row) return;
+  const projects = await input.extensionService.installedSourceProjectIds(row.id);
+  const affected = projects
+    .map((id) => input.projectRuntimeCatalog.readPublishedSnapshot(id))
+    .filter((snapshot) => snapshot?.enabledSources.some((source) => source.installedSource.id === row.id));
+  if (!affected.length) return;
+  const issue = await installedSourceIssue(sourcePath);
+  if (
+    affected.every(
+      (snapshot) =>
+        snapshot?.runtime.diagnostics.find((d) => d.metadata?.liveSourcePath === sourcePath)?.message ===
+        issue?.message,
+    )
+  )
+    return;
+  input.projectRuntimeCatalog.invalidate({ sourcePath, reason: "source_changed" });
+  // Publish a new row version to the existing catalog feed without changing adoption or build state.
+  const current = await input.installedExtensionSourcesService.updateLoadStateIfUnchanged(row.id, row.updated_at, {});
+  if (current) input.eventBus.emit("installed_extension_sources", "set", current);
 };
