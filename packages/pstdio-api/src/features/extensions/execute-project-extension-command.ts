@@ -200,6 +200,9 @@ const executeCommand = async (
   const eventKeys = new Set<string>();
   const events: NonNullable<CommandExecuteResponse["events"]> = [];
   const reloadRequired = new Map<string, string>();
+  // Automation runs can stay open for hours, such as a Slack gateway reporting its status.
+  // Their refresh events must reach open views while they run, not only when they finish.
+  const publishLive = Boolean(input.onChunk) || body.source === "automation";
   const runner = createCommandRunner(snapshot.runtime, {
     guardInvocation: runtimeInvocationGuard(snapshot, input.authoritySignal),
     authorizeInvocation: authorizeRuntimeInvocation(snapshot),
@@ -212,7 +215,7 @@ const executeCommand = async (
       // A subscription may stay open for the lifetime of a visible view. Its
       // refresh events must reach queries now, including repeated mutations
       // with the same envelope; response deduplication is only for finite calls.
-      if (input.onChunk) {
+      if (publishLive) {
         const { id: eventId, ...scope } = event;
         publishExtensionEventNotifications(deps.eventBus, snapshot.runtime, eventId, scope);
       }
@@ -273,7 +276,7 @@ const executeCommand = async (
       ...outcome,
       data: { ...outcome.data, fileStorageVersions: { ...expected, ...observed.versions } },
     };
-  if (!input.onChunk) {
+  if (!publishLive) {
     for (const { id: eventId, ...refresh } of events)
       publishExtensionEventNotifications(
         deps.eventBus,
