@@ -52,6 +52,9 @@ export const projectExtensionInstanceSchema = z.object({
   /** A shared folder, such as one synced by OneDrive, that this copy follows. Its edits arrive as updates. */
   linkedFolder: z.string().optional(),
   status: z.enum(["pending", "loaded", "error", "missing", "disabled"]),
+  /** Last change to this project instance, independent of global source loads. */
+  instanceUpdatedAt: z.string().optional(),
+  instanceCreatedAt: z.string().optional(),
   lastLoadedAt: z.string().nullable().optional(),
   lastError: jsonObjectSchema.nullable().optional(),
   enabled: z.boolean(),

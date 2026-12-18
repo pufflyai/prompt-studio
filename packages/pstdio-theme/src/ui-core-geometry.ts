@@ -27,7 +27,24 @@ export const uiCoreLengths = [
   "tabSelectedRise",
 ] as const;
 
-export type UiCoreGeometry = Partial<Record<(typeof uiCoreLengths)[number], number>> & {
+const numericSettings = [
+  ...uiCoreLengths,
+  "documentFontSize",
+  "documentH1Size",
+  "documentH2Size",
+  "documentH3Size",
+  "documentLineHeight",
+  "documentHeadingWeight",
+] as const;
+type NumericSetting = (typeof numericSettings)[number];
+
+const validNumber = (name: NumericSetting, value: unknown): value is number => {
+  if (typeof value !== "number" || !Number.isFinite(value)) return false;
+  if (name === "documentHeadingWeight") return value >= 1 && value <= 1000;
+  return name.startsWith("document") ? value > 0 : value >= 0;
+};
+
+export type UiCoreGeometry = Partial<Record<NumericSetting, number>> & {
   /** Measurements are in CSS pixels. Supported button border styles are solid and outset. */
   buttonBorderStyle?: string;
   inputBorderStyle?: "solid" | "inset";
@@ -91,9 +108,9 @@ export const uiCoreFontStack = (value: unknown) =>
 
 export const uiCoreGeometryTokens = (geometry?: UiCoreGeometry) => {
   const tokens: Record<string, string> = {};
-  for (const name of uiCoreLengths) {
+  for (const name of numericSettings) {
     const value = geometry?.[name];
-    if (typeof value === "number" && Number.isFinite(value) && value >= 0) tokens[prefix + name] = String(value);
+    if (validNumber(name, value)) tokens[prefix + name] = String(value);
   }
   for (const name of styleNames) {
     const value = geometry?.[name];
@@ -108,11 +125,11 @@ export const uiCoreGeometryTokens = (geometry?: UiCoreGeometry) => {
 
 export const uiCoreGeometryFromTokens = (tokens: Readonly<Record<string, string>>) => {
   const geometry: UiCoreGeometry = {};
-  for (const name of uiCoreLengths) {
+  for (const name of numericSettings) {
     const token = tokens[prefix + name];
     if (typeof token !== "string" || !/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(token)) continue;
     const value = Number(token);
-    if (Number.isFinite(value)) geometry[name] = value;
+    if (validNumber(name, value)) geometry[name] = value;
   }
   const styles: Partial<Record<StyleName, string>> = {};
   for (const name of styleNames) {

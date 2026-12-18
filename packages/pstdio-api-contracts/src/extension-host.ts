@@ -21,3 +21,7 @@ export type ExtensionReloadTarget = { extensionId: string; instanceId?: string }
 // A published alternative requires a separate decision to switch sources.
 export const selectExtensionUpgradeCandidates = <T extends { canUpgrade: boolean }>(extensions: T[]) =>
   extensions.filter(({ canUpgrade }) => canUpgrade);
+
+// A reviewed switch can leave a published installation alongside a local checkout.
+export const isReviewedInstallName = (name: string) =>
+  /^published-[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(name);

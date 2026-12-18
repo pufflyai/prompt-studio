@@ -11,7 +11,7 @@ test("held link changes project their rows before confirmation and restore rejec
   const repo = createGitRepo("pstdio-link-feedback-", "Resource link feedback");
   const release = Promise.withResolvers<void>();
   const intercepted = Promise.withResolvers<string>();
-  const newLink = Promise.withResolvers<void>();
+  const newLink = Promise.withResolvers<string>();
   const confirmLink = Promise.withResolvers<void>();
   let projectId: string | undefined;
   try {
@@ -72,7 +72,7 @@ test("held link changes project their rows before confirmation and restore rejec
     await expect(dialog.getByText(removed.label, { exact: true })).toBeVisible();
     await expect(dialog.getByText(unrelated.label, { exact: true })).toBeVisible();
     await page.route(`**/v1/projects/${projectId}/resource-anchors/add`, async (route) => {
-      newLink.resolve();
+      newLink.resolve(route.request().postDataJSON().anchors[0].id);
       await confirmLink.promise;
       await route.continue();
     });
@@ -80,14 +80,15 @@ test("held link changes project their rows before confirmation and restore rejec
     await page.getByRole("menuitem", { name: "Link resource", exact: true }).click();
     const picker = page.getByRole("dialog", { name: "Link resource", exact: true });
     await picker.getByRole("textbox", { name: "Search resources" }).fill(newTarget.label);
-    await picker.getByText(newTarget.label, { exact: true }).click();
+    // Session search can prefix the title with the session nickname.
+    await picker.getByRole("option", { name: newTarget.label }).click();
     await picker.getByRole("button", { name: "Link", exact: true }).click();
-    await newLink.promise;
+    expect(await newLink.promise).toBe(newTarget.id);
     const pending = picker.getByLabel("Pending links");
-    await expect(pending.getByText(newTarget.label, { exact: true })).toBeVisible();
+    await expect(pending.getByRole("option", { name: newTarget.label })).toBeVisible();
     await expect(pending.getByRole("button", { name: "Link actions" })).toHaveCount(0);
     confirmLink.resolve();
-    await expect(dialog.getByText(newTarget.label, { exact: true })).toHaveCount(1);
+    await expect(dialog.getByRole("option", { name: newTarget.label })).toHaveCount(1);
     await expect(dialog.getByLabel("Pending links")).toHaveCount(0);
   } finally {
     release.resolve();

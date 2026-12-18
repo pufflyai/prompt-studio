@@ -130,6 +130,10 @@ import { installWebviewKeyboardRelay as narrowKeyboardRelay, webviewKeyboardRela
 if (typeof narrowKeyboardRelay !== "function" || typeof narrowKeyboardDocument !== "string")
   throw new Error("Packed SDK keyboard entry is unavailable");
 import { type CollectionBadgeItem, defineNavigationTree, defineView, workbenchModes } from "@pstdio/sdk/extensions";
+import type { GuestHost, WebviewPlacementSetUnsavedChangesParams } from "@pstdio/sdk/extensions";
+const reportEdits = (host: GuestHost, params: WebviewPlacementSetUnsavedChangesParams): Promise<void> =>
+  host.call("placement.setUnsavedChanges", params);
+void reportEdits;
 const attentionBadge: CollectionBadgeItem = {
   id: "attention", label: "1",
   action: { kind: "panel", panel: { kind: "page-slot", page: { kind: "page", id: "tickets" }, id: "attention" }, resource: { type: "ticket", id: "one" } },

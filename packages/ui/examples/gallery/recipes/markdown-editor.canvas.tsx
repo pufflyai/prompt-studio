@@ -47,7 +47,7 @@ export const LazyEditor = {
 export const DocumentTypography = {
   name: "Document typography",
   description:
-    "Rich text in a theme that sets `pstdio.uiCore.documentFontFamily` and `displayFontFamily` to Georgia and `textLink.foreground` to violet. Switch the frame's theme to compare with the defaults.",
+    "Compare 16px Georgia text at 1.75 line height, semibold headings and a 22px H2 with the default theme. Links are violet.",
   defaultTheme: "document-serif",
   render: () => <Gallery title="Document typography" example={MarkdownEditorDocumentTypographyExamples} />,
 } satisfies CanvasFrame;
