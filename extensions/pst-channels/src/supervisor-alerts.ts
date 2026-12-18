@@ -1,7 +1,13 @@
-import type { ExtensionContextBase, ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import {
+  type CommandContext,
+  commandRef,
+  type ExtensionContextBase,
+  type ExtensionStorageApi,
+} from "@pstdio/sdk/extensions";
 import { lookupSupervisor } from "./agent-target";
+import type { Delivery } from "./delivery";
 import { type Binding, readBinding } from "./inbound-store";
-import { type Connection, readDestination } from "./store";
+import { type Connection, connectionDeliveryGeneration, readConnection, readDestination } from "./store";
 
 // Legacy inbound-only approvals did not enable routine alerts.
 function matchingSource(source: Binding | undefined, connection: Connection, agentId?: string): source is Binding {
@@ -52,4 +58,45 @@ export async function alertRoute(ctx: ExtensionContextBase, connection: Connecti
   if (target.revision !== agentTarget.revision) return "stale" as const;
   if (target.enabled === false) return "paused" as const;
   return route;
+}
+
+// Drain receipts queued before the routine JSON contract was removed.
+const showRoutine = commandRef<
+  { routineId: string },
+  { id: string; agentId: string; revision: string; deviceId: string; enabled: boolean; agentEnabled: boolean }
+>({ extensionId: "pstdio.agents", id: "routines.show" });
+
+async function currentRoute(ctx: CommandContext, routineId: string, revision: string) {
+  const { value: connection } = await readConnection(ctx.storage);
+  if (!connection?.desired || !connection.runId || !connection.inboundAppId) return;
+  const result = await ctx.commands.execute(showRoutine, { params: { routineId } }).catch(() => null);
+  if (!result?.ok) return "pending" as const;
+  const routine = result.value;
+  if (
+    !routine?.enabled ||
+    !routine.agentEnabled ||
+    routine.id !== routineId ||
+    !routine.agentId ||
+    routine.revision !== revision ||
+    routine.deviceId !== connection.deviceId
+  )
+    return;
+  const route = await alertRoute(ctx, connection, routine.agentId).catch(() => "pending" as const);
+  if (route === "pending") return route;
+  if (!route || typeof route === "string") return;
+  return { ...route, deviceId: connection.deviceId, generation: connectionDeliveryGeneration(connection) };
+}
+
+export async function legacyAlertAllowed(ctx: CommandContext, delivery: Delivery) {
+  if (!delivery.grantRevision || delivery.grantSubject?.kind !== "automation") return false;
+  const current = await currentRoute(ctx, delivery.grantId, delivery.grantRevision);
+  if (current === "pending") return current;
+  return (
+    !!current &&
+    current.deviceId === delivery.grantSubject.deviceId &&
+    current.revision === delivery.sourceRevision &&
+    current.source.teamId === delivery.target.teamId &&
+    current.source.channelId === delivery.target.channelId &&
+    current.generation === delivery.target.generation
+  );
 }

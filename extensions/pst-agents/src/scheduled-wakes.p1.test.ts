@@ -930,7 +930,7 @@ test.each([true, false])("deletion keeps a moved wake session's snapshots (recei
   });
 });
 
-test("a one-time wake shows the final question without substituting progress from history", async () => {
+test.each([true, false])("a one-time wake retains the opening (final question %s)", async (hasFinal) => {
   const f = await fixture();
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
   const run = await dispatch(f.ctx, wakeId);
@@ -962,12 +962,15 @@ test("a one-time wake shows the final question without substituting progress fro
         parts: [
           { type: "text", text: progress },
           { type: "tool", tool: "sample" },
-          { type: "text", text: question },
+          ...(hasFinal ? [{ type: "text" as const, text: question }] : []),
         ],
       },
     ],
   });
-  expect(await read()).toMatchObject({ answer: { text: question, truncated: false } });
+  expect(await read()).toMatchObject({
+    opening: { text: progress },
+    answer: hasFinal ? { text: question, truncated: false } : null,
+  });
   await scheduledWakeCompletionHook.run(
     { ...f.ctx, eventId: "completed", deliveryId: "wake-completed" },
     { sessionId: receipt.sessionId, projectId: f.ctx.projectId },
@@ -975,7 +978,10 @@ test("a one-time wake shows the final question without substituting progress fro
   f.ctx.sessions.getConversation = async () => {
     throw new Error("Conversation unavailable again");
   };
-  expect(await read()).toMatchObject({ answer: { text: question, truncated: false } });
+  expect(await read()).toMatchObject({
+    opening: { text: progress },
+    answer: hasFinal ? { text: question, truncated: false } : null,
+  });
 });
 
 test.each([true, false])("Activity can review a deleted wake (receipt error: %s)", async (error) => {

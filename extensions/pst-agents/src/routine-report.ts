@@ -9,12 +9,13 @@ export async function retainRoutineReply(ctx: CommandContext, run: AgentRun, edi
   const reply = await confirmedReply(ctx, receipt);
   if (reply === undefined) return "retry";
   if (!reply) return;
-  const { opening, ...answer } = reply;
+  const { opening, answer } = reply;
+  if (!opening && !answer) return;
   const saved = await loadRun(ctx.storage, run.id);
   if (!saved) return;
   edits.push({
     recordId: saved.record.recordId,
     expectedRevision: saved.record.revision,
-    set: { "/routineReply": answer, ...(opening ? { "/opening": opening } : {}) },
+    set: { ...(answer ? { "/routineReply": answer } : {}), ...(opening ? { "/opening": opening } : {}) },
   });
 }

@@ -96,7 +96,7 @@ export function ActivityView(props: ActivityViewProps) {
       const focused =
         focus.current &&
         body.querySelector(
-          `[data-activity-item="${CSS.escape(focus.current.id)}"][data-activity-part="${focus.current.part}"]`,
+          `[data-activity-item="${CSS.escape(focus.current.id)}"][data-activity-part="${CSS.escape(focus.current.part)}"]`,
         );
       if (focused) {
         focus.current = undefined;

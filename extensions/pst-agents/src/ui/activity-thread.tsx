@@ -78,7 +78,7 @@ function RunPost({
   return (
     <Activity.Reply
       data-activity-item={turnId}
-      data-activity-part="answer"
+      data-activity-part={post.sentTo ? `post-${post.id}` : "opening"}
       actor={{ name: view.name }}
       borderTopWidth={divider ? "1px" : "0"}
       borderColor="border.subtle"
@@ -202,7 +202,7 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
     <>
       <Activity.Comment
         data-activity-item={first.id}
-        data-activity-part={first.isAutomated ? "answer" : "prompt"}
+        data-activity-part={rootPart(first)}
         bg="bg.subtle"
         shadow="xs"
         actor={first.isAutomated ? { name: view.name } : first.actor}
@@ -274,4 +274,10 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
       <Events turns={turns} t={t} />
     </>
   );
+}
+
+function rootPart(first: ActivityTurn) {
+  if (!first.isAutomated) return "prompt";
+  if (first.opening) return "opening";
+  return first.posts?.length ? "header" : "answer";
 }

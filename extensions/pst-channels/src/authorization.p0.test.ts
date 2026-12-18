@@ -674,3 +674,31 @@ test("a saved alias works only while approved for the source and still pointing 
   expect(await commands.postAllowed(ctx, (await deliveryJournal(storage).read(next.id))!)).toBe(false);
   await expect(commands.post.run(automated, input)).rejects.toMatchObject({ code: "target_not_allowed" });
 });
+
+test("a failed Activity hook retries from the saved Slack post after restart without requeueing", async () => {
+  const { storage, automated, commands } = await alertFixture();
+  await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
+  const connection = await readConnection(storage);
+  await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: "A123" });
+  await writeBinding(storage, source);
+  const attempts: unknown[] = [];
+  automated.events.emit = async (ref, payload) => {
+    if (typeof ref === "string" || ref.id !== "posted") return { delivered: 0 };
+    attempts.push(payload);
+    if (attempts.length === 1)
+      return {
+        delivered: 0,
+        diagnostics: [
+          { extensionId: "pstdio.agents", severity: "warning", message: "Storage busy", code: "hook_failed" },
+        ],
+      };
+    return { delivered: 1 };
+  };
+  await commands.post.run(automated, { message: "Review?" });
+  const { recoverMirrors } = await import("./post-mirror");
+  await recoverMirrors({ ...automated });
+  await recoverMirrors({ ...automated });
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toEqual(attempts[0]);
+  expect((await listDeliveries(storage)).records).toHaveLength(1);
+});

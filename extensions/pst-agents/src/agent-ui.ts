@@ -120,7 +120,7 @@ export const activityList = defineCommand({
           attachments: run.attachments,
           status,
           posts: await readPosts(ctx, agent.id, sessionId, receipt?.requestId ?? run.requestId),
-          opening: run.opening ?? answer?.opening ?? (await readAnswer.runningOpening(receipt, session)),
+          opening: run.opening ?? (await readAnswer.readOpening(receipt, session, answer)),
           answer: answer ?? null,
           answerPending: answer === undefined,
           sessionId,

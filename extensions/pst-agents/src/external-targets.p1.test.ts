@@ -602,7 +602,11 @@ test("an accepted Slack receipt wins a competing admission refusal", async () =>
   expect(f.inputs).toHaveLength(1);
 });
 
-test("a reply to a routine alert resumes that run’s session, including after a lost response", async () => {
+test.each([
+  "running",
+  "completed",
+  "reconciled",
+])("a reply to a %s routine alert resumes that run’s session, including after a lost response", async (stage) => {
   const f = await fixture();
   const { revision } = await f.resolve();
   const routine = await createRoutine(f.ctx, {
@@ -613,9 +617,11 @@ test("a reply to a routine alert resumes that run’s session, including after a
   });
   const occurrence = await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T09:00:00.000Z", { manual: true });
   const receipt = [...f.receipts.values()][0]!;
-  receipt.status = "completed";
-  receipt.exitCause = "completed";
-  await reconcileRoutine(f.ctx, routine.id);
+  if (stage !== "running") {
+    receipt.status = "completed";
+    receipt.exitCause = "completed";
+  }
+  if (stage === "reconciled") await reconcileRoutine(f.ctx, routine.id);
   const input = { ...f.start(), revision, prompt: "Yes, prioritize it." };
   const ctx = f.context(gateway);
   const fromAlert = { ...input, alertOccurrenceId: occurrence.id };

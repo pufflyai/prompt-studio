@@ -170,7 +170,8 @@ const submit = async (
     if (scope.thread) throw unavailable();
     if (input.alertOccurrenceId) {
       const sessionId = await alertSession(ctx, agent.id, input.alertOccurrenceId, agent.deviceId);
-      return admit({ kind: "existing", sessionId, steer: true });
+      // Keep the routine's private answer separate from the incoming Slack question.
+      return admit({ kind: "existing", sessionId });
     }
     await requireExecutionWorkspace(ctx, agent);
     // A new thread starts from the instructions and memory of the agent record that guards admission.

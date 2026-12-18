@@ -113,7 +113,6 @@ const setup = async (beforeAdmission?: (input: SessionSubmissionInput) => void |
         id: "first",
         role: "assistant",
         parts: [
-          { type: "text", text: "Private preamble" },
           { type: "tool", tool: "sample" },
           { type: "reasoning", text: "Private reasoning" },
           { type: "text", text: "Final text" },
@@ -1428,6 +1427,7 @@ test("a fast Slack request sends the plan, queued thread post and final answer o
   for (let i = 0; i < 3; i++) await drain();
   expect(submitted[0]?.prompt).toContain(planOpening);
   const conversation = await ctx.sessions.getConversation("session-1");
+  conversation.messages[0]!.parts.unshift({ type: "text", text: "Checking." });
   conversation.messages.unshift({
     id: "prompt",
     role: "user",
@@ -1464,5 +1464,5 @@ test("a fast Slack request sends the plan, queued thread post and final answer o
   await dispatch();
   await drain();
   await drain();
-  expect(posts.map((p) => p.text)).toEqual(["Private preamble", "Skip this one?", "Final text"]);
+  expect(posts.map((p) => p.text)).toEqual(["Checking.", "Skip this one?", "Final text"]);
 });

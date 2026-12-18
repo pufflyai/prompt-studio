@@ -1,10 +1,11 @@
-import { type CommandContext, commandRef, defineCommand, eventRef, params } from "@pstdio/sdk/extensions";
+import { type CommandContext, commandRef, defineCommand, params } from "@pstdio/sdk/extensions";
 import { lookupSupervisor } from "./agent-target";
 import { alertSource } from "./alert-thread";
 import { channelError, destinationSource, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
 import { allowsInbound, type Binding, type Inbound, readBinding, readInbound } from "./inbound-store";
 import { planSkipped, planStepIds } from "./plan-opening";
+import { mirrorDelivery } from "./post-mirror";
 import { ownerOf } from "./request-owner";
 import {
   type Connection,
@@ -23,17 +24,7 @@ const routine = commandRef<
   { routineId: string },
   { id: string; enabled: boolean; agentEnabled: boolean; revision: string; agentId: string; deviceId: string }
 >({ extensionId: "pstdio.agents", id: "routines.show" });
-const posted = eventRef<{
-  sessionId: string;
-  requestId: string;
-  runId: string;
-  agentId?: string;
-  deviceId: string;
-  postId: string;
-  channelName: string;
-  text: string;
-  createdAt: number;
-}>({ extensionId: "pstdio.channels", id: "posted" });
+
 const denied = () => channelError("access_denied", "Post from a Slack or Supervisor request on the connected device.");
 const unavailable = () =>
   channelError("channel_unavailable", "Choose an active Slack source and check its Supervisor target.");
@@ -149,7 +140,7 @@ export const post = defineCommand({
     if (connection.deviceId !== deviceId) throw denied();
     const { sessionId, requestId } = subject;
     const route = await routeFor(ctx, connection, sessionId, requestId);
-    const { source, event, run } = route;
+    const { source, event } = route;
     const selected = await destination(ctx, connection, source, target);
     const text = messageFile ? await ctx.files.readText(messageFile) : message;
     if (!text?.trim() || text.length > 3000) throw invalid();
@@ -157,20 +148,8 @@ export const post = defineCommand({
     const { channelId } = selected;
     const channelName = `#${(selected.channelName ?? channelId).replace(/^#/, "")}`;
     const threadTs = target ? undefined : event?.threadTs;
-    const agentId = run?.agentId ?? source.agentTarget?.agentId;
-    const grantId = run?.runId ?? event!.id;
-    const saved = await queuePost(ctx, connection, route, selected, subject, id, text, target);
-    await ctx.events.emit(posted, {
-      sessionId,
-      requestId,
-      deviceId,
-      runId: grantId,
-      ...(agentId ? { agentId } : {}),
-      postId: id,
-      text,
-      channelName,
-      createdAt: saved.createdAt,
-    });
+    const saved = await queuePost(ctx, connection, route, selected, subject, id, text, channelName, target);
+    await mirrorDelivery(ctx, saved).catch(() => undefined);
     await ctx.events.emit(channelsChanged, { section: "deliveries" });
     return {
       id,
@@ -263,6 +242,7 @@ async function queuePost(
   subject: Extract<Delivery["grantSubject"], { kind: "session-request" }>,
   id: string,
   text: string,
+  channelName: string,
   target?: string,
 ) {
   const { source, revision, event, run } = route;
@@ -287,7 +267,9 @@ async function queuePost(
         ...(threadTs ? { threadTs } : {}),
         ...(threadTs && event?.botUserId ? { botUserId: event.botUserId } : {}),
       },
+      mirrorPending: true,
       post: {
+        channelName,
         source: source.channelId,
         ...(agentId ? { agentId } : {}),
         ...(event ? { inboundId: event.id } : {}),

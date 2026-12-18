@@ -38,3 +38,16 @@ function firstText(message: Messages[number]) {
   text = text.trim();
   return text;
 }
+
+export function lastText(parts: Messages[number]["parts"]) {
+  let text = "";
+  let previous = "";
+  for (const part of parts) {
+    if (part.type === "reasoning" || part.type === "step-finish") {
+      if (text.trim()) previous = text;
+      text = "";
+    }
+    if (part.type === "text") text += part.text;
+  }
+  return text.trim() ? text : previous;
+}

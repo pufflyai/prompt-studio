@@ -25,7 +25,7 @@ import { dispatchReply, type FinalReply, finalReplyComplete, firstReplyDelivery,
 import { finalMessage, finalSlackText, maxSlackReplyLength } from "./reply-segments";
 import { maxSlackStreamLength } from "./reply-stream";
 import { type Connection, deliveryJournal, readDeliveryText, save, schemaValue } from "./store";
-import { replyDelivery } from "./task-reply";
+import { draftReply, replyDelivery } from "./task-reply";
 import { readFinal, withoutPlan } from "./thread-reply";
 
 export const planOpening =
@@ -107,7 +107,7 @@ export const sendEarlyPlan = async (
       return;
     }
     if (!text || (await authorize()) !== true) return;
-    const opener = openingMessage(receipt.requestId, started);
+    const opener = openingMessage(receipt.requestId, started, receipt.assistantMessageIds);
     if (opener)
       // The opening can grow after it settled. Only the text posted here counts as the plan.
       await save(ctx.storage, await ctx.storage.records.read(planMessage(ctx, id)), {
@@ -271,14 +271,16 @@ const openingShape = async (
     await ctx.storage.records.read(planMessage(ctx, planId)),
   );
   const opener =
-    messages.find((message) => message.id === saved?.messageId) ?? openingMessage(receipt.requestId, messages);
+    messages.find((message) => message.id === saved?.messageId) ??
+    openingMessage(receipt.requestId, messages, receipt.assistantMessageIds);
   const final = finalMessage(receipt, messages);
   const sameMessage = !!opener && final?.id === opener.id && !final.parts.some(isTool);
   // Text the opening gained after it was posted is part of the answer, not the plan.
   const opening = opener ? openingText(opener).slice(0, saved?.length) : "";
+  // Trailing reasoning alone cannot turn a completed answer into a plan unless we posted it early.
   return {
     sameMessage,
-    worked: !!opener && workedAfterOpening(opener, messages),
+    worked: !!opener && workedAfterOpening(opener, sameMessage && !saved ? [opener] : messages),
     planOnly: sameMessage && finalSlackText(receipt, messages, Number.POSITIVE_INFINITY) === opening,
   };
 };
@@ -288,10 +290,13 @@ async function beforeAnswer(
   planId: string,
   messages: ConversationMessages,
 ) {
-  if (!(await deliveryJournal(ctx.storage).read(planId))) {
-    const opener = openingMessage(receipt.requestId, messages);
+  let plan = await deliveryJournal(ctx.storage).read(planId);
+  if (!plan) {
+    const opener = openingMessage(receipt.requestId, messages, receipt.assistantMessageIds);
     const opening = opener && openingText(opener);
-    const final = finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
+    const final = event.customReplyDigest
+      ? await draftReply(ctx, event)
+      : finalSlackText(receipt, messages, Number.POSITIVE_INFINITY);
     if (
       opener &&
       receipt.assistantMessageIds.includes(opener.id) &&
@@ -300,23 +305,23 @@ async function beforeAnswer(
       final &&
       final !== "NO_SLACK_REPLY" &&
       opening !== final &&
-      (workedAfterOpening(opener, messages) || opener.id !== finalMessage(receipt, messages)?.id)
+      (event.customReplyDigest ||
+        workedAfterOpening(opener, messages) ||
+        opener.id !== finalMessage(receipt, messages)?.id)
     ) {
-      const plan = await replyDelivery(ctx, event, planId, limitOpening(opening));
-      const result = await dispatchReply(
-        { ...ctx, clearReaction: undefined },
-        event,
-        plan,
-        running,
-        transport,
-        authorize,
-      );
-      if (!result || replyState(result) === "waiting") return true;
+      plan = await replyDelivery(ctx, event, planId, limitOpening(opening));
     } else if (await waitingForPosts(ctx, event)) {
       const skipped = await ctx.storage.records.read(planSkipped(ctx, planId));
       if (!schemaValue(skipped)) await save(ctx.storage, skipped, { schema: 1 });
     }
   }
+  if (!plan || replyState(plan) !== "waiting") return;
+  if (!event.customReplyDigest) {
+    const shape = await openingShape(ctx, planId, receipt, messages);
+    if (shape.planOnly && shape.worked) return;
+  }
+  const result = await dispatchReply({ ...ctx, clearReaction: undefined }, event, plan, running, transport, authorize);
+  return !result || replyState(result) === "waiting";
 }
 
 function repeatedAnswer(sameMessage: boolean, full: string, planText: string, plan?: Delivery) {

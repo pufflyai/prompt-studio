@@ -88,16 +88,21 @@ export function AgentActivity(props: ScreenProps) {
   const visible = currentItems.filter((item) => !item.isLearning);
   type Page = NonNullable<typeof query.data>;
   type Row = Page["items"][number];
-  const [replies, setReplies] = useState<{ page: Page; answers: Map<Row, Row["answer"]>; error?: string }>();
+  type Reply = Pick<Row, "answer" | "opening">;
+  const [replies, setReplies] = useState<{ page: Page; answers: Map<Row, Reply>; error?: string }>();
   const [loadReplies] = useState(() =>
-    createReplyLoader<Row, Row["answer"]>((ids) => client.commands["ui.activity.answers"]({ agentId, ids })),
+    createReplyLoader<Row, Reply>(async (ids) =>
+      (await client.commands["ui.activity.answers"]({ agentId, ids })).map((row) => ({
+        answer: { answer: row.answer, opening: row.opening },
+      })),
+    ),
   );
   useEffect(() => {
     const page = query.data;
     if (!page || page.threadId !== queryThread) return;
     let active = true;
     const rows = page.items.filter((item) => item.answerPending);
-    const answers = new Map<Row, Row["answer"]>();
+    const answers = new Map<Row, Reply>();
     let error: string | undefined;
     let scheduled = false;
     const publish = () => {
@@ -128,7 +133,7 @@ export function AgentActivity(props: ScreenProps) {
   const runs = visible.map((item) => ({
     ...item,
     opening: item.opening ?? replies?.answers.get(item)?.opening,
-    answer: item.answer ?? replies?.answers.get(item) ?? null,
+    answer: item.answer ?? replies?.answers.get(item)?.answer ?? null,
   }));
   const items = mergeActivity(runs, sessions);
   const [sendTask] = useState(() =>

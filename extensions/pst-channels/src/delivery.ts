@@ -19,7 +19,9 @@ export type Delivery = {
   grantRevision?: string;
   sourceRevision?: string;
   alertSource?: string;
+  mirrorPending?: boolean;
   post?: {
+    channelName: string;
     source: string;
     inboundId?: string;
     agentId?: string;

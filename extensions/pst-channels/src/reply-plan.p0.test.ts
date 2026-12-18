@@ -668,11 +668,11 @@ test("the plan never takes space from a long answer in the same message", async 
   expect(posts).toEqual([opening, long]);
 });
 
-test("a reply drafted with the reply command posts below the plan instead of a stopped note", async () => {
+test.each([true, false])("draft replies preserve the opening (early poll %s)", async (early) => {
   const { storage, state, posts, drain, finish, inbound } = await setup();
   await drain(2);
   state.messages = planned;
-  await drain(2);
+  if (early) await drain(2);
   const draft = "I assigned the fix to the build team.";
   const { record, value } = await readInbound(storage, inboundId(root));
   const customReplyDigest = Bun.CryptoHasher.hash("sha256", draft, "hex");
@@ -704,7 +704,7 @@ test("a stopped note Slack refuses leaves a visible problem instead of a plain f
   expect(await inbound()).toMatchObject({ status: "failed", diagnostic: "plan_note_failed" });
 });
 
-test("a plan that has not reached Slack when the run completes is withdrawn", async () => {
+test("a retryable plan is delivered before the final answer even after completion", async () => {
   const { storage, state, posts, transport, drain, finish, inbound } = await setup();
   await drain(2);
   state.messages = planned;
@@ -715,11 +715,24 @@ test("a plan that has not reached Slack when the run completes is withdrawn", as
   transport.post = post;
   finish("completed");
   await drain(4);
-  expect(posts).toEqual(["The build is green again."]);
-  expect((await inbound())?.status).toBe("completed");
-  // The outbound retry loop skips a withdrawn plan, so it can never arrive after the answer.
+  expect(posts).toEqual([]);
   const plan = await deliveryJournal(storage).read(planStepIds((await inbound())!, requestId).plan);
-  expect(plan).toMatchObject({ status: "abandoned", error: "superseded" });
+  try {
+    setSystemTime(plan!.retryAt! + 1);
+    await drain(4);
+    expect(posts).toEqual([opening, "The build is green again."]);
+    expect((await inbound())?.status).toBe("completed");
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("receipt IDs recover the opening without user request metadata", async () => {
+  const { posts, drain, finish } = await setup();
+  await drain(2);
+  finish("completed", answered.slice(1));
+  await drain(4);
+  expect(posts).toEqual([opening, "The build is green again."]);
 });
 
 // Fails the next save that marks a delivery delivered, after Slack accepted its post.

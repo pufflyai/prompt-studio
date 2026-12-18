@@ -9,7 +9,7 @@ import {
   storePreview,
 } from "./activity-cache";
 import { activityHistory } from "./activity-history";
-import { activityExcerpt, openingOf } from "./routine-reply";
+import { activityExcerpt, lastText, openingOf } from "./routine-reply";
 import { isExpired, isTerminalRequest } from "./run-expiry";
 import { isMatchingRunReceipt } from "./run-schema";
 import { type AgentRun, type loadRun, loadTask, projectRunStatus } from "./runs";
@@ -89,11 +89,7 @@ export function finalAnswer(newestFirst: Conversation["messages"]) {
     if (message.role !== "assistant") continue;
     let afterTool = message.parts.length;
     while (afterTool > 0 && message.parts[afterTool - 1]?.type !== "tool") afterTool--;
-    const parts = message.parts
-      .slice(afterTool)
-      .filter((part) => part.type === "text")
-      .map((part) => part.text);
-    const text = parts.join("");
+    const text = lastText(message.parts.slice(afterTool));
     if (!text.trim()) {
       if (afterTool > 0) return null;
       continue;
@@ -128,7 +124,13 @@ export async function confirmedReply(ctx: ExtensionContextBase, receipt: Session
   if (receipt.status !== "completed" || receipt.exitCause !== "completed") return null;
   // The scheduled worker can wait for cold harness history without holding the Activity page.
   const conversation = await activityConversation(ctx.sessions.getConversation(receipt.sessionId), 15_000);
-  return conversation ? conversationAnswer(indexConversation(conversation), receipt) : undefined;
+  if (!conversation) return;
+  const answer = conversationAnswer(indexConversation(conversation), receipt);
+  if (answer === undefined) return;
+  const opening = answer?.opening ?? (!answer ? requestOpening(conversation.messages, receipt) : undefined);
+  if (!answer) return { opening, answer: null };
+  const { opening: _opening, ...preview } = answer;
+  return { opening, answer: preview };
 }
 
 type Session = Awaited<ReturnType<ExtensionContextBase["sessions"]["get"]>>;
@@ -195,16 +197,15 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     );
     return completed ? (finalAnswer(completed.turn.reverse()) ?? null) : null;
   }
-  async function runningOpening(receipt: SessionSubmissionReceipt | null, session: Session | undefined) {
-    if (!receipt || !["running", "awaiting-input"].includes(receipt.status)) return;
+  async function readOpening(
+    receipt: SessionSubmissionReceipt | null,
+    session: Session | undefined,
+    answer: Preview | null | undefined,
+  ) {
+    if (answer) return answer.opening;
+    if (!receipt || answer === undefined || ["accepted", "queued"].includes(receipt.status)) return;
     const conversation = await readConversation(receipt.sessionId, session?.updatedAt, false);
-    if (!conversation) return;
-    const turn = splitHistoryTurns(conversation.messages).find(
-      ([user]) => (user.sender?.requestId ?? user.harnessRequestId) === receipt.requestId,
-    );
-    if (turn) return openingOf(turn);
-    const ids = new Set(receipt.assistantMessageIds);
-    return openingOf(conversation.messages.filter((message) => ids.has(message.id)));
+    return conversation ? requestOpening(conversation.messages, receipt) : undefined;
   }
   async function read(
     receipt: SessionSubmissionReceipt | null,
@@ -225,7 +226,7 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
     if (!identity) return resolveReply(receipt, run, identity);
     return sharePreview(identity, () => resolveReply(receipt, run, identity));
   }
-  return Object.assign(read, { runningOpening });
+  return Object.assign(read, { readOpening });
 }
 
 async function readSessionActions(ctx: ExtensionContextBase, sessionId: string) {
@@ -320,4 +321,13 @@ export function activityActions(ctx: ExtensionContextBase) {
     sessionActions.set(id, reading);
     return reading;
   };
+}
+
+function requestOpening(messages: Conversation["messages"], receipt: SessionSubmissionReceipt) {
+  const turn = splitHistoryTurns(messages).find(
+    ([user]) => (user.sender?.requestId ?? user.harnessRequestId) === receipt.requestId,
+  );
+  if (turn) return openingOf(turn);
+  const ids = new Set(receipt.assistantMessageIds);
+  return openingOf(messages.filter((message) => ids.has(message.id)));
 }

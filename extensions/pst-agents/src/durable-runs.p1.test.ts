@@ -457,7 +457,10 @@ test("Activity consults saved history when the conversation snapshot predates th
   expect(items[0]?.answer?.text).toBe("All done");
 });
 
-test("routine Activity shows the opening during work and retains the plain answer without automatic sends", async () => {
+test.each([
+  true,
+  false,
+])("routine Activity retains the opening with or without a final reply (%s)", async (hasFinal) => {
   const { ctx, agent, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex, routineIndex]);
   const routine = await createRoutine(ctx, {
@@ -478,7 +481,11 @@ test("routine Activity shows the opening during work and retains the plain answe
     session,
     messages: [
       { role: "assistant", id: "plan", parts: [{ type: "text", text: "Checking…" }] },
-      { role: "assistant", id: "answer", parts: [{ type: "text", text }] },
+      {
+        role: "assistant",
+        id: "answer",
+        parts: hasFinal ? [{ type: "text", text }] : [{ type: "tool", tool: "shell" }],
+      },
     ],
   });
   const read = async () => (await activityList.run(ctx, { agentId: agent.id })).items[0];
@@ -491,7 +498,7 @@ test("routine Activity shows the opening during work and retains the plain answe
     isAutomated: true,
     markdown: "",
     opening: { text: "Checking…" },
-    answer: { text },
+    answer: hasFinal ? { text } : null,
   });
 });
 
@@ -1116,4 +1123,41 @@ test("Activity posts and Slack mirrors stay on the calling request and retry onc
     { text: "Checking", sentTo: { kind: "activity" } },
     { text: "Ready?", sentTo: { kind: "slack", channel: "#eng" } },
   ]);
+});
+
+test.each(["reasoning", "step-finish"] as const)("Activity separates opening from the final after %s", async (type) => {
+  const { finalAnswer } = await import("./activity-details");
+  const boundary = type === "reasoning" ? { type, text: "private" } : { type };
+  const answer = finalAnswer([
+    { role: "assistant", id: "a", parts: [{ type: "text", text: "Plan." }, boundary, { type: "text", text: "Done." }] },
+  ]);
+  expect(answer).toMatchObject({ opening: { text: "Plan." }, text: "Done." });
+});
+
+test("a tool-ending Activity turn keeps the plan without inventing a final reply", async () => {
+  const { ctx, agent, receipts } = await routineFixture();
+  await ctx.storage.records.defineIndexes([runIndex]);
+  const run = await activitySubmit.run(ctx, { agentId: agent.id, key: "plan", prompt: "check" });
+  const receipt = receipts.get(run.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.exitCause = "completed";
+  receipt.assistantMessageIds = ["plan"];
+  const session = (await ctx.sessions.get(receipt.sessionId))!;
+  ctx.sessions.getConversation = async () => ({
+    session,
+    messages: [
+      {
+        role: "assistant",
+        id: "plan",
+        parts: [
+          { type: "text", text: "Plan." },
+          { type: "tool", tool: "shell" },
+        ],
+      },
+    ],
+  });
+  expect((await activityList.run(ctx, { agentId: agent.id })).items[0]).toMatchObject({
+    opening: { text: "Plan." },
+    answer: null,
+  });
 });

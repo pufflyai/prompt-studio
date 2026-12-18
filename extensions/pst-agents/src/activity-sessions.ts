@@ -124,9 +124,9 @@ function directMessage(turn: Turn, status: string) {
   const prompt = submittedPrompt(user) || files.join(", ");
   if (!prompt) return;
   const content = messageContent(prompt);
-  const answer = status === "completed" ? finalAnswer(messages.reverse()) : null;
+  const answer = status === "completed" ? finalAnswer([...messages].reverse()) : null;
   return {
-    opening: status === "completed" ? answer?.opening : openingOf(messages),
+    opening: answer ? answer.opening : openingOf(messages),
     actor: content.actor,
     markdown: activityExcerpt(content.markdown, 65536).text,
     status,
