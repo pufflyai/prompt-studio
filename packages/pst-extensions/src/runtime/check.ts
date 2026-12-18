@@ -110,7 +110,7 @@ const formatExtensionSection = (ext: NormalizedExtension, runtime: ExtensionRunt
       items: runtime.commands.filter((cmd) => cmd.extensionId === ext.id),
       renderItem: (cmd) => {
         const out = [`    ${cmd.id}`];
-        if (cmd.cli) out.push(`      CLI: pstdio ${cmd.cli.pathKey}`);
+        if (cmd.cli) out.push(`      CLI: pst ${cmd.cli.pathKey}`);
         return out;
       },
     }),

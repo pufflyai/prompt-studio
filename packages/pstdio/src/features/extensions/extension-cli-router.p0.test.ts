@@ -110,10 +110,10 @@ describe("extension CLI router", () => {
     // Mirrors the yargs command-group layout: scriptName-prefixed paths, a
     // Commands section, and an Options section.
     expect(namespaceHelp).toContain("Commands:");
-    expect(namespaceHelp).toContain("pstdio pstdio.lab counter bump");
+    expect(namespaceHelp).toContain("pst pstdio.lab counter bump");
     expect(namespaceHelp).toContain("Options:");
     expect(namespaceHelp).toContain("--help");
-    expect(renderCommandHelp(labCommands[0]!)).toContain("--amount");
+    expect(renderCommandHelp(labCommands[0]!)).toContain("pst pstdio.lab counter bump --amount 2");
     expect(renderCommandHelp(labCommands[0]!)).toContain("lab.counter.bump");
   });
 
@@ -324,7 +324,7 @@ describe("extension CLI router dispatch", () => {
 
     expect(exitCode).toBe(0);
     expect(error).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("pstdio pstdio.lab counter bump"));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("pst pstdio.lab counter bump"));
   });
 
   test("lists namespace commands for a command group", async () => {
@@ -341,7 +341,7 @@ describe("extension CLI router dispatch", () => {
     });
 
     expect(exitCode).toBe(0);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("pstdio pstdio.lab counter bump"));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("pst pstdio.lab counter bump"));
   });
 
   test("fails a mistyped subcommand without executing anything", async () => {
@@ -362,8 +362,8 @@ describe("extension CLI router dispatch", () => {
 
     expect(exitCode).toBe(1);
     expect(execute).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('Unknown command "pstdio pstdio.lab counter bmup"'));
-    expect(error).toHaveBeenCalledWith(expect.stringContaining("pstdio pstdio.lab counter bump"));
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('Unknown command "pst pstdio.lab counter bmup"'));
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("pst pstdio.lab counter bump"));
   });
 
   test("ignores unknown root commands outside extension namespaces", async () => {

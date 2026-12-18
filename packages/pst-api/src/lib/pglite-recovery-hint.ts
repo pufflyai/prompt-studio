@@ -10,4 +10,4 @@ export const isPgliteCheckpointFailure = (output: string) => CHECKPOINT_FAILURE.
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 export const pgliteRecoverySteps = (dbPath: string) =>
-  `Most data is usually recoverable: stop every pstdio process, back up ${dbPath}, then reset the write-ahead log with PostgreSQL 17's pg_resetwal (pg_resetwal -f ${shellQuote(dbPath)})`;
+  `Most data is usually recoverable: stop every pst process, back up ${dbPath}, then reset the write-ahead log with PostgreSQL 17's pg_resetwal (pg_resetwal -f ${shellQuote(dbPath)})`;

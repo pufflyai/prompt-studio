@@ -10,6 +10,7 @@ import { ID_SEGMENT_PATTERN } from "../contract-identity";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import { createDiagnostic } from "./diagnostics";
 import { readExtensionPack } from "./extension-pack";
+import { manifestFields } from "./manifest-fields";
 import { parseProcessEnvironmentDeclaration } from "./process-environment-declaration";
 
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
@@ -281,9 +282,18 @@ export const readPackageManifestMetadata = (
   const version = raw.version;
   const publisher = raw.publisher;
   const main = raw.main;
-  const engines = isStringRecord(raw.engines) ? raw.engines : undefined;
-  const enginesPstdio = engines?.pstdio;
-  const pstdio = validatePstdioMetadata(diagnostics, packagePath, raw.pstdio);
+  const { engine: enginesPstdio, metadata, conflict } = manifestFields(raw);
+  if (conflict) {
+    diagnostics.push(
+      createDiagnostic({
+        code: "extension_manifest_invalid_value",
+        message: "Conflicting pst and pstdio extension metadata.",
+        sourcePath: packagePath,
+      }),
+    );
+    return { manifest: null, entryPath: null, diagnostics };
+  }
+  const pstdio = validatePstdioMetadata(diagnostics, packagePath, metadata);
 
   const hasName = requireField(diagnostics, packagePath, "name", name);
   const hasVersion = requireField(diagnostics, packagePath, "version", version);

@@ -23,7 +23,7 @@ describe("cli help and feedback", () => {
         const result = runOffline(group);
 
         expect(result.exitCode, result.stderr).toBe(0);
-        expect(result.stdout).toContain(`pstdio ${group} [command]`);
+        expect(result.stdout).toContain(`pst ${group} [command]`);
         expect(result.stdout).toContain("Commands:");
       },
       TEST_TIMEOUT,
@@ -37,7 +37,7 @@ describe("cli help and feedback", () => {
 
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain("Unknown argument: bogus");
-      expect(result.stderr).toContain("pstdio agents list");
+      expect(result.stderr).toContain("pst agents list");
     },
     TEST_TIMEOUT,
   );
@@ -49,7 +49,7 @@ describe("cli help and feedback", () => {
 
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain("Unknown argument: bogus");
-      expect(result.stderr).toContain("pstdio auth tokens issue");
+      expect(result.stderr).toContain("pst auth tokens issue");
     },
     TEST_TIMEOUT,
   );

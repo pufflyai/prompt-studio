@@ -53,13 +53,13 @@ export const createHandler =
       return;
     }
 
-    if (args.host !== "127.0.0.1") throw new Error("Detached pstdio runtimes must bind to 127.0.0.1");
+    if (args.host !== "127.0.0.1") throw new Error("Detached pst runtimes must bind to 127.0.0.1");
     if (args.port !== 0) process.env.PSTDIO_API_PORT = String(args.port);
 
     const descriptor = await deps.ensureApi(undefined);
     if (!descriptor) throw new Error("Runtime discovery did not return a descriptor");
     await deps.promoteRuntime(descriptor);
-    deps.log(`pstdio serve: ${descriptor.origin}`);
+    deps.log(`pst serve: ${descriptor.origin}`);
   };
 
 export const handler = createHandler();

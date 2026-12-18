@@ -306,18 +306,18 @@ To use the `pst` / `pstdio` commands directly, backed by your working tree:
 ```bash
 bun install               # install dependencies
 bun run build             # build packages, including the dashboard assets `pst serve` serves
-bun run pstdio:local:add  # put `pst` and `pstdio` on your PATH, pointing at this checkout
+bun run pst:local:add  # put `pst` and `pstdio` on your PATH, pointing at this checkout
 pst --help                # inspect CLI help; use the isolated stack for development
 ```
 
-`pstdio:local:add` installs a thin `#!/bin/sh` wrapper that runs `bun packages/pstdio/src/index.ts` from this checkout (no `--conditions` flag), so edits to CLI or API source take effect on the next `pst` run with no rebuild. What `pst serve` still loads from disk has to be built first, though: rerun `bun run build` after changing the dashboard (served from `packages/pst-dashboard/dist`), and regenerate Drizzle migrations after a schema change (see [Database Development](#database-development) below). The initial `bun run build` above also vendors the PGlite runtime assets and writes `packages/pstdio/src/_embed-manifest.generated.ts`, which the CLI entry imports on startup. Remove the wrapper with `bun run pstdio:local:remove`.
+`pst:local:add` installs a thin `#!/bin/sh` wrapper that runs `bun packages/pstdio/src/index.ts` from this checkout (no `--conditions` flag), so edits to CLI or API source take effect on the next `pst` run with no rebuild. What `pst serve` still loads from disk has to be built first, though: rerun `bun run build` after changing the dashboard (served from `packages/pst-dashboard/dist`), and regenerate Drizzle migrations after a schema change (see [Database Development](#database-development) below). The initial `bun run build` above also vendors the PGlite runtime assets and writes `packages/pstdio/src/_embed-manifest.generated.ts`, which the CLI entry imports on startup. Remove the wrapper with `bun run pst:local:remove`.
 
 `pst` runs against the real `~/.pstdio` home, unlike `bun run dev:isolated` (Docker, isolated).
 
 For a one-off invocation without installing the wrapper:
 
 ```bash
-bun run --cwd packages/pstdio pstdio -- --help
+bun run --cwd packages/pstdio pst -- --help
 ```
 
 See [runtime commands](../../references/cli/0003-setup.md) for how the runtime starts and stops, and the other [CLI references](../../references/cli/0001-overview.md) for each command group. The user install steps are in [Install Prompt Studio](../getting-started/0001-install.md).

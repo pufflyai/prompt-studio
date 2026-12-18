@@ -339,3 +339,19 @@ describe("readPackageManifest validation", () => {
     );
   });
 });
+
+test("an extension can opt into pst metadata without changing its publisher, scope or permissions", () => {
+  const identity = { name: "notes", publisher: "acme", main: "./extension.ts", version: "1.0.0" };
+  const range = `^${EXTENSION_API_VERSION}`;
+  const pst = { scope: "repo", processEnvironment: ["NOTES_PATH"] };
+  const read = (fields: object) => readPackageManifest(createPackage({ ...identity, ...fields }));
+  expect(read({ engines: { pst: range }, pst }).manifest).toMatchObject({
+    id: "acme.notes",
+    enginesPstdio: range,
+    pstdio: pst,
+  });
+  const legacy = { engines: { pstdio: range, pst: "unrelated" }, pstdio: { scope: "user" }, pst };
+  expect(read(legacy).manifest?.pstdio).toEqual({ scope: "user" });
+  expect(read({ engines: { pst: range }, pst, pstdio: { scope: "user" } }).manifest).toBeNull();
+  expect(read({ engines: { pst: range }, pst: { processEnvironment: ["PSTDIO_API_TOKEN"] } }).manifest).toBeNull();
+});

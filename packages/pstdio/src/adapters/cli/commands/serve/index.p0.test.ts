@@ -57,7 +57,7 @@ describe("serve command", () => {
 
     await handler({ foreground: false, host: "127.0.0.1", owner: "persistent", port: 0 });
 
-    expect(calls).toEqual(["ready", "promote:runtime-one", "pstdio serve: http://127.0.0.1:43127"]);
+    expect(calls).toEqual(["ready", "promote:runtime-one", "pst serve: http://127.0.0.1:43127"]);
   });
 
   test("runs the internal sidecar in the foreground", async () => {

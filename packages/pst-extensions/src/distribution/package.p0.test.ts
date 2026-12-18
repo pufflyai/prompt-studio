@@ -211,3 +211,9 @@ test("a historical first-party archive retains its authored release identity", a
     unpackExtension(packed.bytes, target, { id: "pstdio.notes", version: raw.version, sha256: packed.sha256 }),
   ).toThrow("identity does not match");
 });
+
+test("registry and runtime agree on the extension API range for pst manifests", () => {
+  const raw = { publisher: "alice", name: "notes", version: "1.0.0", main: "extension.ts" };
+  expect(packageMetadata({ ...raw, engines: { pst: "^0.6.7" } }).enginesPstdio).toBe("^0.6.7");
+  expect(packageMetadata({ ...raw, engines: { pst: "other", pstdio: "^0.6.0" } }).enginesPstdio).toBe("^0.6.0");
+});

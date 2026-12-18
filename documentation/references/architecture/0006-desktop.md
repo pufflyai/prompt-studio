@@ -4,7 +4,7 @@ Prompt Studio desktop is a private Electron client in `clients/desktop`. Electro
 
 ## Process boundary
 
-- Electron main discovers the default-home runtime descriptor or starts the packaged `pstdio serve --foreground --owner desktop --host 127.0.0.1 --port 0` sidecar.
+- Electron main discovers the default-home runtime descriptor or starts the packaged `pst serve --foreground --owner desktop --host 127.0.0.1 --port 0` sidecar.
 - The Bun sidecar remains the only API, domain-service, extension, agent, terminal, storage, and database owner.
 - The visible workbench is the existing runtime-served dashboard. Electron bundles only small startup, recovery, and closing lifecycle surfaces. The quit confirmation is a dialog inside the dashboard.
 - The preload exposes a frozen typed capability object. It never exposes raw IPC, filesystem, shell, environment, process, or runtime credentials.
@@ -323,7 +323,7 @@ Package recovery distinguishes these failures before process launch:
 - `unsupported_target` or `target_mismatch`: the current platform/architecture has no package or the staged manifest names another target;
 - `invalid_permissions`: the POSIX executable bit was lost;
 - `invalid_manifest` or `checksum_mismatch`: package metadata or bytes are corrupt;
-- `version_mismatch`: Electron, the manifest, and `pstdio --version` disagree.
+- `version_mismatch`: Electron, the manifest, and `pst --version` disagree.
 
 Rebuild with `bun run --cwd clients/desktop package`. If an installed package reports one of these failures, reinstall the matching package artifact; do not copy an arbitrary CLI into `resources/bin` or point source Electron at a production-home runtime.
 
