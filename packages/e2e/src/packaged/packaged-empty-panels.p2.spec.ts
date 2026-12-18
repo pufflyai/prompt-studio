@@ -51,7 +51,10 @@ test("adding a tool keeps the other empty panel open", async () => {
     phase("browser ready; sign in");
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await signInBrowser(page, started.descriptor, `/projects/${project.id}/`);
-    phase("signed in; open project");
+    phase("signed in; wait for project Home");
+    // Signing in opens the project. Let its first webview mount before navigating there again.
+    await expect(homePage(page)).toBeVisible({ timeout: 15_000 });
+    phase("Home ready; reopen project");
     await page.goto(`${started.baseUrl}/projects/${project.id}/`);
     await expect(homePage(page)).toBeVisible();
     await expect(

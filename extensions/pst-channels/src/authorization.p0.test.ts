@@ -162,6 +162,56 @@ test("the owning local worker consumes authorized deliveries and a foreign devic
   });
 });
 
+test("an idle worker backs off and wakes at once when a delivery is queued", async () => {
+  const { storage, admit } = await setup();
+  const { value: connection } = await readConnection(storage);
+  if (!connection) throw new Error("Missing test connection");
+  const controller = new AbortController();
+  const query = storage.records.query.bind(storage.records);
+  let passes = 0;
+  storage.records.query = async (input) => {
+    if (JSON.stringify(input.where).includes('"queued"')) passes++;
+    return query(input);
+  };
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      projectId: "project-a",
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      events: {
+        emit: async () => {
+          controller.abort();
+          return { errors: [], delivered: 0 };
+        },
+      },
+    },
+  });
+  let postedAt = 0;
+  const worker = outboundWorker(
+    ctx,
+    connection,
+    {
+      async post() {
+        postedAt = performance.now();
+        return { kind: "delivered", messageId: "1710000000.123456" };
+      },
+    },
+    controller.signal,
+  );
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  // Polling every half second would make four passes by now; backing off makes two (0 s and 1 s).
+  await Bun.sleep(1700);
+  expect(passes).toBe(2);
+  // The next poll is not due until 3 s. Queuing a delivery wakes the worker instead.
+  const queuedAt = performance.now();
+  await admit();
+  await worker;
+  clearTimeout(timeout);
+  expect(postedAt).toBeGreaterThan(0);
+  expect(postedAt - queuedAt).toBeLessThan(500);
+});
+
 test("the owning worker keeps running when a delivered status fails to save, and recovers it as uncertain", async () => {
   const { storage, admit } = await setup();
   const controller = new AbortController();

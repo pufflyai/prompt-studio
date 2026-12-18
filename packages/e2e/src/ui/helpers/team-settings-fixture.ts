@@ -27,7 +27,8 @@ const openTeamSettings = async (page: Page, name: "Teams" | "Managed extensions"
   const navigation = page.getByRole("region", { name: "Settings navigation" });
   const entry = navigation.getByRole("option", { name: "Teams", exact: true });
   await expect(navigation).toBeVisible();
-  await expect.poll(() => revealTreeEntry(page, navigation, entry)).toBe(true);
+  // Teams registers after settings sync, which can overlap webview startup.
+  await expect.poll(() => revealTreeEntry(page, navigation, entry), { timeout: 30_000 }).toBe(true);
   await entry.click();
   const frame = page.frameLocator('iframe[title="Teams"]');
   if (hasTeams)

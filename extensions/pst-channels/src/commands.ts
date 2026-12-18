@@ -16,6 +16,7 @@ import {
   deliveryJournal,
   listDeliveries,
   listDestinations,
+  queueChanged,
   readConnection,
   readDestination,
   writeDestination,
@@ -276,11 +277,13 @@ const resolve = defineCommand({
   },
 });
 
+const retryDeliveryParams = { id: deliveryId };
+
 const retryDelivery = defineCommand({
   id: "deliveries-retry",
   title: l10n("deliveries.retry", "Retry Slack delivery"),
   cli: { path: ["deliveries", "retry"] },
-  params: { id: deliveryId },
+  params: retryDeliveryParams,
   async run(ctx, { id }) {
     const authority = requireTaskAuthority(ctx);
     const journal = deliveryJournal(ctx.storage);
@@ -296,6 +299,7 @@ const retryDelivery = defineCommand({
       throw channelError("connection_disabled", "The original connection generation is no longer active.");
     }
     const next = await requeueDelivery(journal, delivery);
+    queueChanged();
     await ctx.events.emit(channelsChanged, { section: "deliveries" });
     return publicDelivery(next);
   },
@@ -305,7 +309,7 @@ const ownerRetryDelivery = defineCommand({
   id: "deliveries-retry-owner",
   title: retryDelivery.title,
   requiresOwnerConfirmation: true,
-  params: retryDelivery.params,
+  params: retryDeliveryParams,
   run: retryDelivery.run,
 });
 

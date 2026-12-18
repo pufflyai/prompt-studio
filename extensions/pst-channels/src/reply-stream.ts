@@ -11,7 +11,7 @@ import {
 import { type InboundContext, replyJournal } from "./inbound-status";
 import type { Inbound } from "./inbound-store";
 import { planEarlierReplySegments, planReplySegments } from "./reply-segments";
-import { type Connection, readDelivery, save, schemaValue } from "./store";
+import { type Connection, queueChanged, readDelivery, save, schemaValue } from "./store";
 
 export const maxSlackStreamLength = 12_000;
 type Operation = { schema: 1; digest: string; delivery: Delivery };
@@ -53,7 +53,9 @@ const stageStreamOperation = async (
     streamAction: action.kind,
     ...(action.kind === "start" ? {} : { expectedReceipt: action.messageId }),
   });
-  if (saved) return delivery;
+  if (!saved) return;
+  queueChanged();
+  return delivery;
 };
 
 type StepReceipt = Pick<Delivery, "status" | "receipt" | "retryAt">;
