@@ -89,10 +89,12 @@ const waitForProjectTools = (device: CloudAcceptanceDevice, projectId: string, s
     .poll(async () => {
       const workspace = await device.client.workspaces.getByShorthand(projectId, shorthand);
       const params = workspace.provider_params_json;
-      if (workspace.setupError || params.toolSetupError) throw new Error(`${device.name} reported a tool setup error`);
-      return Boolean(params.toolSetupPending);
+      if (params.toolSetupPending) return false;
+      if (workspace.setupError || params.toolSetupError || params.toolProvisionError)
+        throw new Error(`${device.name} reported a tool setup error`);
+      return true;
     })
-    .toBe(false);
+    .toBe(true);
 
 // Setup completion is independent of tool activation. Wait for the command the scenario uses.
 const waitForAcceptanceTool = (device: CloudAcceptanceDevice, projectId: string) =>
