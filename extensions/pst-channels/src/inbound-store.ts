@@ -1,7 +1,7 @@
 import type { ExtensionStorageApi, StoragePredicate, StorageRecord, StorageRecordIndex } from "@pstdio/sdk/extensions";
 import { alertOccurrence } from "./alert-thread";
 import type { IngressDisposition, SlackMessage } from "./slack-ingress";
-import { save, schemaValue, stageDeliveryPayload } from "./store";
+import { queueChanged, save, schemaValue, stageDeliveryPayload } from "./store";
 import type { ThreadConversation } from "./thread-conversation";
 
 export type Binding = {
@@ -332,7 +332,10 @@ export const acceptInbound = async (
       { recordId: existing.record.recordId, expectedRevision: existing.record.revision, replace: next, asset },
     ],
   });
-  if (outcome.state !== "refused" && outcome.state !== "needs-attention") return "persisted";
+  if (outcome.state !== "refused" && outcome.state !== "needs-attention") {
+    queueChanged();
+    return "persisted";
+  }
   if ((await readInbound(storage, id)).value) return "persisted";
   if (rootId) await rememberDeferredRoot(storage, rootId);
   return "retry";

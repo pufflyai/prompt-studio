@@ -16,6 +16,7 @@ import {
   deliveryJournal,
   listDeliveries,
   listDestinations,
+  queueChanged,
   readConnection,
   readDestination,
   writeDestination,
@@ -296,6 +297,7 @@ const retryDelivery = defineCommand({
       throw channelError("connection_disabled", "The original connection generation is no longer active.");
     }
     const next = await requeueDelivery(journal, delivery);
+    queueChanged();
     await ctx.events.emit(channelsChanged, { section: "deliveries" });
     return publicDelivery(next);
   },
