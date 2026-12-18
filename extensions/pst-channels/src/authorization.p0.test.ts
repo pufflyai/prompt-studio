@@ -3,7 +3,15 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { admitAuthorizedDelivery, deliveryAllowed, requireDeliverySubject } from "./authorization";
 import { channelCommands } from "./commands";
 import { dispatchDelivery } from "./delivery";
-import { acceptInbound, inboundId, inboxIndexes, readInbound, writeBinding, writeInbound } from "./inbound-store";
+import {
+  acceptInbound,
+  inboundId,
+  inboxIndexes,
+  readBinding,
+  readInbound,
+  writeBinding,
+  writeInbound,
+} from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
 import { outboundWorker } from "./outbound";
 import { status } from "./setup-status";
@@ -651,7 +659,7 @@ test("an older task-created alias cannot receive project messages until the owne
   expect((await send()).target.channelId).toBe("C456");
 });
 
-test("allowed replies to a helper send start Supervisor with the update on a legacy source", async () => {
+test("allowed replies to a direct send start Supervisor with the update on a legacy source", async () => {
   const { storage, ctx } = await alertFixture();
   await storage.records.defineIndexes([...channelIndexes, ...inboxIndexes]);
   const connection = await readConnection(storage);
@@ -685,7 +693,8 @@ test("allowed replies to a helper send start Supervisor with the update on a leg
     3000,
     "\n",
   );
-  const send = await admitAuthorizedDelivery(storage, encoded, { destination: "daily", key: "progress", text });
+  const send = await admitAuthorizedDelivery(storage, owner, { destination: "daily", key: "progress", text });
+  expect(send.replySourceRevision).toBe((await readBinding(storage, source.channelId)).record.revision);
   expect(await acceptInbound(storage, reply)).toBe("ignored");
   await deliveryJournal(storage).save(send, { ...send, status: "delivered", receipt: reply.threadTs, revision: 2 });
   expect(await acceptInbound(storage, { ...reply, senderId: "U456" })).toBe("ignored");
@@ -698,7 +707,7 @@ test("allowed replies to a helper send start Supervisor with the update on a leg
     teamId: source.teamId,
     channelId: "C456",
   });
-  const other = await admitAuthorizedDelivery(storage, encoded, {
+  const other = await admitAuthorizedDelivery(storage, owner, {
     destination: "other",
     key: "progress",
     text: "Other update",
@@ -743,4 +752,57 @@ test("allowed replies to a helper send start Supervisor with the update on a leg
   expect(await acceptInbound(storage, { ...reply, messageTs: "1710000003.000001" })).toBe("ignored");
   await writeBinding(storage, { ...legacy, channelId: "C456", generation: 2 });
   expect(await acceptInbound(storage, { ...reply, channelId: "C456" })).toBe("ignored");
+});
+
+test("Supervisor destinations reject direct task notifications across aliases but preserve owner sends", async () => {
+  const { storage, ctx, automated, human } = await alertFixture();
+  const connection = await readConnection(storage);
+  await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: source.appId });
+  await save(storage, (await readDestination(storage, "default")).record, {
+    schema: 1,
+    alias: "default",
+    teamId: source.teamId,
+    channelId: source.channelId,
+    channelName: "progress",
+    fromSource: true,
+    audienceRevision: "saved",
+  });
+  const task = { ...ctx, invocation: { ...ctx.invocation, authority: encoded } };
+  const denied = { code: "access_denied", message: expect.stringContaining("Supervisor") };
+  for (const revision of ["legacy", "source:current"]) {
+    await writeBinding(storage, { ...source, agentTarget: { ...source.agentTarget, revision } });
+    await expect(channelCommands.send.run(task, { message: "report" })).rejects.toMatchObject(denied);
+    await expect(channelCommands.send.run(task, { channel: "#progress", message: "report" })).rejects.toMatchObject(
+      denied,
+    );
+    await expect(
+      channelCommands.send.run(task, { destination: "daily", messageFile: "private" }),
+    ).rejects.toMatchObject(denied);
+    await expect(channelCommands.testDestination.run(automated, { destination: "daily" })).rejects.toMatchObject(
+      denied,
+    );
+  }
+  expect((await listDeliveries(storage)).records).toHaveLength(0);
+  expect((await channelCommands.ownerTestDestination.run(human, {})).status).toBe("queued");
+});
+
+test("Supervisor destinations stop queued direct sends and retries during source changes", async () => {
+  const { storage, admit } = await setup();
+  const connection = await readConnection(storage);
+  await writeConnection(storage, connection.record, { ...connection.value!, inboundAppId: source.appId });
+  const queued = await admit();
+  const allowed = () => deliveryAllowed(storage, queued, encoded.projectId, encoded.deviceId);
+  await writeBinding(storage, { ...source, teamId: "T456" });
+  expect(await allowed()).toBe(true);
+  await writeBinding(storage, source);
+  expect(await allowed()).toBe(false);
+  await expect(requireDeliverySubject(storage, queued, encoded)).rejects.toMatchObject({ code: "access_denied" });
+  const retiring = { ...source, enabled: false, pendingRetirement: { previous: source, enableAfterRetirement: true } };
+  await writeBinding(storage, retiring);
+  await expect(admit()).rejects.toMatchObject({ code: "access_denied" });
+  const { agentTarget: _target, ...next } = retiring;
+  await writeBinding(storage, { ...next, sessionId: "next" });
+  expect(await allowed()).toBe(false);
+  await writeBinding(storage, { ...source, enabled: false });
+  expect(await allowed()).toBe(true);
 });
