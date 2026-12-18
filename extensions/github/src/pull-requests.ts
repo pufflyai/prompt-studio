@@ -1,5 +1,6 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { pullRequestsChanged } from "./events";
+import { gitHubApi } from "./github-api";
 import { evidenceReader, githubJson, requireKnownHost } from "./github-process";
 import { type GithubIdentity, parsePullRequest, pullRequestResource } from "./identity";
 
@@ -38,17 +39,20 @@ export const importPullRequest = async (
   return pullRequestResource(identity, ctx.projectId);
 };
 
-export const readPullRequests = evidenceReader(async (ctx, id) => {
+export const readPullRequests = evidenceReader(async (ctx, id, grant) => {
   const identity = parsePullRequest(id);
   if (!identity || identity.id !== id) throw new Error("Invalid pull request identity.");
   await requireKnownHost(ctx, identity.host);
-  const value = await githubJson<PullRequestEvidence>(ctx, [
-    "pr",
-    "view",
-    id,
-    "--json",
-    "title,author,headRefName,headRefOid,baseRefName,mergeable,statusCheckRollup,state,mergeCommit,isDraft,reviewDecision",
-  ]);
+  const value =
+    grant && identity.host === "github.com"
+      ? await gitHubApi(ctx, grant).pull(identity)
+      : await githubJson<PullRequestEvidence>(ctx, [
+          "pr",
+          "view",
+          id,
+          "--json",
+          "title,author,headRefName,headRefOid,baseRefName,mergeable,statusCheckRollup,state,mergeCommit,isDraft,reviewDecision",
+        ]);
   if (!value.headRefOid || !value.state || !value.baseRefName)
     throw new Error("GitHub returned incomplete pull request evidence.");
   return value;

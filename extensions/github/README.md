@@ -35,9 +35,18 @@ pst pstdio.github link \
 
 With `--include-runs`, the command reads the PR's current checks and links each distinct Actions run from the same repository to the source as context. Prompt Studio saves the PR and run links together. Rerun it to add new runs. Checks from other providers remain visible in the PR evidence. To link a run directly to a PR, use the PR as the source with `"type":"pull-request"`, `"extensionId":"pstdio.github"` and the canonical PR URL as its ID.
 
-## Setup and live evidence
+## Connect GitHub in the browser
 
-GitHub is an optional extension. Install it from PSX in your project on a host with extension API 0.6.7 or later. The default project composition includes both GitHub openers. Projects with custom `resourceOpeners` can copy the two `pstdio.github` entries from the [default project composition](https://github.com/pufflyai/prompt-studio/blob/main/packages/pstdio-api/files/default-project-composition.json).
+1. Open **Project Settings → Extensions**, install **GitHub** and open its **Connections** section.
+2. Select **Configure access** to [install Prompt Studio Connect](https://github.com/apps/prompt-studio-connect/installations/new) on the repositories you choose. Your organization may require an administrator to approve access.
+3. Select **Connect**. Copy the code shown in Prompt Studio, select **Open sign-in in browser**, then enter the code on GitHub and authorize **Prompt Studio Connect**. Only use a code from a sign-in you started.
+4. Return to the project. Open a linked pull request or CI run to see its current status.
+
+The app reads pull requests, checks, commit statuses, Actions and repository metadata on GitHub.com. GitHub limits access to what you and the app can both read. Prompt Studio keeps the credentials on this host for your account and project. **Disconnect** removes the local grant. To revoke access on GitHub, use [Authorized GitHub Apps](https://github.com/settings/apps/authorizations).
+
+## CLI and live evidence
+
+GitHub is an optional extension. Install it from PSX in your project on a host with extension API 0.6.8 or later. The default project composition includes both GitHub openers. Projects with custom `resourceOpeners` can copy the two `pstdio.github` entries from the [default project composition](https://github.com/pufflyai/prompt-studio/blob/main/packages/pstdio-api/files/default-project-composition.json).
 
 ```sh
 pst extensions add pstdio.github
@@ -45,7 +54,7 @@ gh auth login
 pst pstdio.github list
 ```
 
-Import and ordinary linking work offline. To read live data, sign in with the GitHub CLI on the machine running Prompt Studio. The list includes up to 20 open PRs and 20 recent runs from the default workspace, plus imported items. Read a PR for its branch, review decision and checks, or a run for its latest attempt, jobs and steps.
+Import and ordinary linking work offline. A connected project reads GitHub.com directly. Without a project connection, the extension uses the signed-in GitHub CLI on the host. Other GitHub hosts still require the CLI. The extension uses the local Git origin to discover the default repository. Imported URLs work without a checkout. The list includes up to 20 open PRs and 20 recent runs from the default workspace, plus imported items. Read a PR for its branch, review decision and checks, or a run for its latest attempt, jobs and steps.
 
 ```sh
 pst pstdio.github pull-requests import --url https://github.com/acme/tools/pull/12

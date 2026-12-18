@@ -1,5 +1,7 @@
 import { defineCommand, l10n, params, type ResourceRef } from "@pstdio/sdk/extensions";
 import { importRun, readRuns } from "./ci-runs";
+import { assertGrant } from "./connection";
+import { repositoryAccess } from "./github-api";
 import { runGithub } from "./github-process";
 import { parseRun, runResource } from "./identity";
 import { importPullRequest, parsePullRequest, pullRequestResource, readPullRequests } from "./pull-requests";
@@ -92,21 +94,41 @@ export const findMergedPrs = defineCommand({
     const results: { branch: string; id: string }[] = [];
     const branches = [...new Set(input.branches ?? [])];
     if (branches.length > 100) throw new Error("Read at most 100 branches.");
+    const access = await repositoryAccess(ctx, home.rootPath).catch(() => null);
+    if (!access) return [];
+    const readBranch = async (branch: string) => {
+      if (access.kind === "browser") return access.api.merged(access.origin.repository, branch);
+      const result = await runGithub(ctx, {
+        command: [
+          "gh",
+          "pr",
+          "list",
+          "--head",
+          branch,
+          "--state",
+          "merged",
+          "--json",
+          "url",
+          ...(access.origin ? ["--repo", `${access.origin.host}/${access.origin.repository}`] : []),
+        ],
+        cwd: home.rootPath!,
+      });
+      if (result.exitCode !== 0) return [];
+      return JSON.parse(result.stdout) as { url: string }[];
+    };
     let next = 0;
     await Promise.all(
       Array.from({ length: Math.min(8, branches.length) }, async () => {
         while (next < branches.length) {
           const branch = branches[next++]!;
           try {
-            const result = await runGithub(ctx, {
-              command: ["gh", "pr", "list", "--head", branch, "--state", "merged", "--json", "url"],
-              cwd: home.rootPath!,
-            });
-            if (result.exitCode !== 0) continue;
-            const prs = JSON.parse(result.stdout) as { url: string }[];
-            for (const value of prs) {
+            for (const value of await readBranch(branch)) {
               const pr = parsePullRequest(value.url);
-              if (pr) results.push({ branch, id: pr.id });
+              if (
+                pr &&
+                (!access.origin || (pr.host === access.origin.host && pr.repository === access.origin.repository))
+              )
+                results.push({ branch, id: pr.id });
             }
           } catch {
             /* Missing GitHub data cannot establish a merge. */
@@ -114,6 +136,7 @@ export const findMergedPrs = defineCommand({
         }
       }),
     );
+    if (access.kind !== "enterprise") await assertGrant(ctx, access.grant);
     return results;
   },
 });

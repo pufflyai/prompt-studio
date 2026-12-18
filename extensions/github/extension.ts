@@ -16,6 +16,7 @@ import {
   resolveRuns,
   targetFor,
 } from "./src/commands";
+import { github } from "./src/connection";
 import { pullRequestsChanged, runsChanged } from "./src/events";
 import { type GithubIdentity, parsePullRequest, parseRun, pullRequestResource, runResource } from "./src/identity";
 import { link } from "./src/link";
@@ -77,6 +78,7 @@ const discovery = (id: "pull-requests" | "ci-runs") => {
 };
 export default defineExtension({
   defaultLocale: "en",
+  connections: [github],
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   commands: [findMergedPrs, importPr, readPrs, resolvePrs, importCi, readCi, resolveRuns, list, link, resolveOpening],
   resourceKinds: [pullRequest, ciRun],

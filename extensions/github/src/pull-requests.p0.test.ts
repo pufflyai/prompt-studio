@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "./cli.fixture";
 import { parseRun } from "./identity";
 import { importPullRequest, parsePullRequest, readPullRequests } from "./pull-requests";
 

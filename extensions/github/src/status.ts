@@ -1,4 +1,6 @@
-import type { ExtensionContextBase, ResourceRef } from "@pstdio/sdk/extensions";
+import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { type ReaderContext, readAcrossHosts } from "./connection";
+import { gitHubApi } from "./github-api";
 import { requireKnownHost, runGithub } from "./github-process";
 import { type GithubIdentity, parsePullRequest, parseRun, pullRequestLabel } from "./identity";
 
@@ -62,7 +64,8 @@ export const runIndicator = (run: Partial<Run>) => {
   }
 };
 
-type Context = Pick<ExtensionContextBase, "projectId" | "process">;
+type Context = ReaderContext;
+type Scoped = Context & { grant?: string };
 type Status = {
   label?: string;
   indicator: ReturnType<typeof indicator>;
@@ -74,15 +77,14 @@ const cache = new Map<
   string,
   { expires: number; lastStarted: number; value?: Status; pending?: Promise<Map<string, Status>> }
 >();
-const key = (ctx: Context, id: string) => `${ctx.projectId}:${id}`;
-const cached = (ctx: Context, id: string) => {
+const key = (ctx: Scoped, id: string) => JSON.stringify([ctx.projectId, ctx.grant, id]);
+const cached = (ctx: Scoped, id: string) => {
   const item = cache.get(key(ctx, id));
   if (item && item.expires > Date.now()) return item;
 };
-export const cachedIndicator = (ctx: Context, id: string) => cached(ctx, id)?.value?.indicator;
 
-const readGroup = async (
-  ctx: Context,
+const queryGroup = async (
+  ctx: Scoped,
   prs: boolean,
   items: GithubIdentity[],
   deadline: number,
@@ -98,6 +100,19 @@ const readGroup = async (
     )
     .join(" ");
   const query = `query {repository(owner:"${owner}",name:"${name}"){${fields}}}`;
+  type Body = { data?: { repository?: Record<string, PullRequest | null> } };
+
+  if (ctx.grant && host === "github.com") {
+    const api = gitHubApi(ctx, ctx.grant);
+    if (prs) return { body: await api.request<Body>("/graphql", query, deadline, onStart) };
+    const data = await api.request<Run & { html_url: string }>(
+      `/repos/${repository}/actions/runs/${number}`,
+      undefined,
+      deadline,
+      onStart,
+    );
+    return { run: { ...data, url: data.html_url } };
+  }
   const args = prs
     ? ["graphql", "-f", `query=${query}`]
     : [`repos/${repository}/actions/runs/${number}`, "--jq", "{url:.html_url,status,conclusion}"];
@@ -107,10 +122,13 @@ const readGroup = async (
     deadline,
     onStart,
   );
+  if (prs) return { body: JSON.parse(response.stdout) as Body };
+  return { run: response.exitCode === 0 ? (JSON.parse(response.stdout) as Run) : undefined };
+};
+const readGroup = async (ctx: Scoped, prs: boolean, items: GithubIdentity[], deadline: number, onStart: () => void) => {
   const values = new Map<string, Status>();
-  if (!prs) {
-    if (response.exitCode !== 0) return values;
-    const run = JSON.parse(response.stdout) as Run;
+  const { run, body } = await queryGroup(ctx, prs, items, deadline, onStart);
+  if (run) {
     const status = runIndicator(run);
     if (status && parseRun(run.url)?.id === items[0]!.id)
       values.set(items[0]!.id, {
@@ -120,9 +138,8 @@ const readGroup = async (
     return values;
   }
   // GitHub may return usable siblings alongside a missing or inaccessible PR.
-  const body = JSON.parse(response.stdout) as { data?: { repository?: Record<string, PullRequest | null> } };
   for (const item of items) {
-    const pr = body.data?.repository?.[`pr${item.number}`];
+    const pr = body?.data?.repository?.[`pr${item.number}`];
     if (!pr || !["OPEN", "MERGED", "CLOSED"].includes(pr.state) || parsePullRequest(pr.url)?.id !== item.id) continue;
     const indicator = prIndicator(pr);
     values.set(item.id, {
@@ -140,6 +157,17 @@ const readGroup = async (
 };
 
 export const readStatuses = async (ctx: Context, resources: ResourceRef[]) => {
+  const { github, other } = await readAcrossHosts(
+    ctx,
+    resources,
+    (r) => r.id,
+    (items, grant) =>
+      readScoped({ projectId: ctx.projectId, process: ctx.process, connections: ctx.connections, grant }, items),
+  );
+  return new Map([...(github ?? []), ...other]);
+};
+
+const readScoped = async (ctx: Scoped, resources: ResourceRef[]) => {
   // Retain this page's hits even if their cache entries expire while other lookups finish.
   const snapshot = new Map<string, Status>();
   const groups = new Map<string, GithubIdentity[]>();

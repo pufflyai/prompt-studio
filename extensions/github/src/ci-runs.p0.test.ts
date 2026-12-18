@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
 import extension from "../extension";
+import { makeCommandContext } from "./cli.fixture";
 import { importCi, importPr, readCi, resolvePrs, resolveRuns } from "./commands";
 import { link } from "./link";
 import { list } from "./list";

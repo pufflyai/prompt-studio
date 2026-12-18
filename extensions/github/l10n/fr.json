@@ -1,4 +1,5 @@
 {
+  "connection.github": "GitHub",
   "commands.import": "Importer une pull request",
   "commands.read": "Lire les preuves de pull request",
   "commands.resolve": "Résoudre les pull requests",

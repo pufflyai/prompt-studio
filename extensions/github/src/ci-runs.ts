@@ -1,5 +1,6 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { runsChanged } from "./events";
+import { gitHubApi } from "./github-api";
 import { evidenceReader, githubJson, requireKnownHost } from "./github-process";
 import { type GithubIdentity, parseRun, runResource } from "./identity";
 
@@ -25,19 +26,22 @@ export const importRun = async (ctx: Pick<ExtensionContextBase, "storage" | "eve
   return runResource(run, ctx.projectId);
 };
 
-export const readRuns = evidenceReader(async (ctx, id) => {
+export const readRuns = evidenceReader(async (ctx, id, grant) => {
   const run = parseRun(id);
   if (!run || run.id !== id) throw new Error("Invalid CI run identity.");
   await requireKnownHost(ctx, run.host);
-  const value = await githubJson<RunEvidence>(ctx, [
-    "run",
-    "view",
-    String(run.number),
-    "--repo",
-    `${run.host}/${run.repository}`,
-    "--json",
-    "url,databaseId,workflowName,displayTitle,attempt,headSha,headBranch,event,status,conclusion,jobs",
-  ]);
+  const value =
+    grant && run.host === "github.com"
+      ? await gitHubApi(ctx, grant).run(run)
+      : await githubJson<RunEvidence>(ctx, [
+          "run",
+          "view",
+          String(run.number),
+          "--repo",
+          `${run.host}/${run.repository}`,
+          "--json",
+          "url,databaseId,workflowName,displayTitle,attempt,headSha,headBranch,event,status,conclusion,jobs",
+        ]);
   if (
     parseRun(value.url)?.id !== id ||
     value.databaseId !== run.number ||

@@ -1,5 +1,6 @@
 import { expect, jest, test } from "bun:test";
-import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { makeCommandContext } from "./cli.fixture";
 import { resolvePrs, resolveRuns } from "./commands";
 
 const context = () =>
